@@ -276,8 +276,8 @@ final class DocumentationVisibilityServiceTest
         $ref = new ReflectionClass(SystemSettingsController::class);
         $this->assert($ref->hasMethod('saveDocumentationVisibility'), 'SystemSettingsController::saveDocumentationVisibility() fehlt.');
 
-        $settingsView = (string) file_get_contents($this->rootDir . '/views/admin/settings/index.php');
-        $this->assert(str_contains($settingsView, '/admin/settings/documentation/visibility'), 'Formular für Handbuch-Sichtbarkeit in views/admin/settings/index.php fehlt.');
+        $settingsView = (string) file_get_contents($this->rootDir . '/views/admin/settings/platform.php');
+        $this->assert(str_contains($settingsView, '/admin/settings/documentation/visibility'), 'Formular für Handbuch-Sichtbarkeit in views/admin/settings/platform.php fehlt.');
 
         $sidebarView = (string) file_get_contents($this->rootDir . '/views/partials/sidebar.php');
         $this->assert(str_contains($sidebarView, 'has_visible_documentation()'), 'Sidebar muss has_visible_documentation() prüfen.');

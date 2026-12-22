@@ -35,7 +35,7 @@ $isLoggedIn = \App\Core\Session::has('user_id');
                     <?= _e('errors.module_disabled.admin_hint_body') ?>
                 </div>
                 <div class="mt-sm">
-                    <a href="/admin/settings?tab=modules" class="btn btn-secondary btn-sm">
+                    <a href="/admin/settings/platform?tab=modules" class="btn btn-secondary btn-sm">
                         <?= _e('errors.module_disabled.goto_modules_btn') ?>
                     </a>
                 </div>

@@ -32,7 +32,7 @@ $stateJson = (string) json_encode(
 <?php if (isset($isGlobalCsatEnabled) && !$isGlobalCsatEnabled): ?>
     <div class="adm-sc-csat-banner mb-lg">
         <?= svg_icon('warning', ['class' => 'adm-sc-banner-icon']) ?>
-        <span><strong><?= _e('admin.service_centers.csat_disabled_label') ?></strong> <?= _e('admin.service_centers.csat_disabled_prefix') ?> <a href="/admin/settings" class="adm-sc-banner-link"><?= _e('admin.service_centers.csat_disabled_link') ?></a>.</span>
+        <span><strong><?= _e('admin.service_centers.csat_disabled_label') ?></strong> <?= _e('admin.service_centers.csat_disabled_prefix') ?> <a href="/admin/csat?tab=settings" class="adm-sc-banner-link"><?= _e('admin.service_centers.csat_disabled_link') ?></a>.</span>
     </div>
 <?php endif; ?>
 

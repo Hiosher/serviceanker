@@ -66,6 +66,10 @@ return [
             'system_settings' => 'Systemeinstellungen',
             'report_export' => 'Berichtexport',
         ],
+        'tabs' => [
+            'overview' => 'Übersicht & Auswertung',
+            'settings' => 'Einstellungen',
+        ],
         'disabled_banner' => [
             'title' => 'CSAT ist global deaktiviert',
             'description' => 'Aktuell werden nach dem Lösen oder Schließen von Tickets systemweit keine Feedback-Einladungen versendet.',

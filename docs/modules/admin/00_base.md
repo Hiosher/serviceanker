@@ -13,7 +13,8 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Kern-Controller | Kern-Services |
 | :--- | :--- | :--- | :--- |
-| **Systemeinstellungen, Module, Sprache, DB & Wartung** | `/admin/settings` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `LocaleService`, `ModuleManagementService`, `ColorSchemeService`, `MaintenanceModeService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
+| **Plattform & Oberfläche** (Module, Farben, Sprache, Startseite, Handbuch-Sichtbarkeit) | `/admin/settings/platform` | `SystemSettingsController` | `ModuleManagementService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService` |
+| **Systembetrieb & Technik** (Diagnose, Wartungsmodus, SSL/TLS, Datenbank) | `/admin/settings/system` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
 | **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService`, `ServiceCenterScopeService` |
@@ -35,18 +36,23 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Systemeinstellungen & Modul-Steuerung (`/admin/settings`)
-1. **Tab „Komponenten & Lifecycle“ (inkl. Anwendungsversion, Sprache & Lokalisierung):** Echtzeit-Überwachung der installierten ServiceAnker-Version (zentral aus `VERSION`, zusätzlich im angemeldeten App-Footer sichtbar; der öffentliche Login-Footer legt aus Härtungsgründen bewusst keine Versionsnummer offen), des PHP-Supportstatus, der Dateisystem-Schreibrechte aller 12 Laufzeitverzeichnisse unter `storage/` sowie des Read-Only-Code- und Konfigurationsschutzes (`.`, `public/`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env` inkl. Härtungsbefehlen), des Datenbank-Migrationsstands, der OPcache-Hit-Rate und der Worker-Heartbeats sowie zentrale Konfiguration von Instanz-Standardsprache, für Benutzer freigegebenen Sprachpaketen (mit Abdeckungsanzeige) und automatischer Browser-Spracherkennung (`Accept-Language`) über `POST /admin/settings/localization` (`LocaleService`).
-2. **Tab „Module & Funktionen“:**
-   * Jedes der 15 Fachmodule (`App\Enums\SystemModule`) kann hier aktiviert oder deaktiviert werden.
-   * **Technisches Vier-Augen-Prinzip:** Ein Administrator reicht den Änderungsantrag mit Pflichtbegründung (mind. 10 Zeichen) ein; ein **zweiter Administrator** muss den Antrag freigeben (*Selbstfreigabe technisch gesperrt*).
-   * **`.env`-Vorrang:** Ist eine Variable wie `MODULE_IRM_ENABLED=true` fest in der `.env` gesetzt, ist der Schalter in der GUI gegen Überschreiben gesperrt.
-3. **Tab „Startseite & Widgets“:** Aktivierung und Sortierung der Dashboard-Widgets (inkl. `navigation_tiles` für Schnellzugriffs-Kacheln).
-4. **Tab „Erscheinungsbild & Farbschema“:** Instanzweite Auswahl des Corporate-Farbschemas aus 6 kuratierten, WCAG-2.1-AA-geprüften Enterprise-Paletten (*Blau*, *Ozean/Petrol*, *Smaragd*, *Indigo*, *Bernstein*, *Schiefer*) oder dem Modus *Eigenes Corporate-Design* (Color-Picker für Primär- & Sidebar-Farbe mit automatischer Nuancen- und Dark-Mode-Ableitung sowie Live-Vorschau).
-5. **Tab „Wartungsmodus“:** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
-5. **Tab „SSL/TLS & HTTPS“:** Zertifikats-Inspektor, Upload eigener Zertifikatsketten und HSTS-Steuerung (`SslCertificateService`).
-6. **Tab „Externe DB & Migration“:** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+ sowie umgebungsbewusster SQL-Grant- & `.env`-Generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) mit Schritt-für-Schritt-Befehlen und Live-Rechte-Check.
-7. **Tab „Organisatorische Stellen“:** Automatischer Fallback-Reiter zur Pflege des Organigramms, wenn das IRM-Modul deaktiviert ist.
+### 2.1 Plattform & Oberfläche (`/admin/settings/platform`) sowie Systembetrieb & Technik (`/admin/settings/system`)
+Die globalen Systemeinstellungen sind in zwei fokussierte Arbeitsbereiche unter **System & Betrieb** gegliedert (die historische URL `/admin/settings?tab=...` leitet rückwärtskompatibel weiter):
+
+**Plattform & Oberfläche (`/admin/settings/platform`):**
+1. **Tab „Module & Funktionen“:** Aktivieren/Deaktivieren aller 15 Fachmodule (`App\Enums\SystemModule`) über das **technische Vier-Augen-Prinzip** (Antrag mit mind. 10 Zeichen Begründung + Freigabe durch zweiten Administrator ohne Selbstfreigabe; `.env`-Vorrang wie `MODULE_IRM_ENABLED=true` sperrt den Schalter).
+2. **Tab „Erscheinungsbild & Farben“:** Instanzweite Auswahl des Corporate-Farbschemas aus 6 WCAG-2.1-AA-geprüften Enterprise-Paletten (*Blau*, *Ozean/Petrol*, *Smaragd*, *Indigo*, *Bernstein*, *Schiefer*) oder dem Modus *Eigenes Corporate-Design* (Color-Picker inkl. Live-Vorschau und Kontrastprüfung).
+3. **Tab „Sprache & Region“:** Zentrale Konfiguration von Instanz-Standardsprache, für Benutzer freigegebenen Sprachpaketen (inkl. Abdeckungsanzeige) und automatischer Browser-Spracherkennung (`Accept-Language`) über `POST /admin/settings/localization` (`LocaleService`).
+4. **Tab „Startseite & Widgets“:** Ein- und Ausschalten der Dashboard-Widgets (inkl. `navigation_tiles` für Schnellzugriffs-Kacheln).
+5. **Tab „Handbuch-Sichtbarkeit“:** Granulare Ein-/Ausblendung der 23 Benutzer-Handbücher mit direktem Link zum Vollbild-Dokumentations-Center (`/documentation/admin`).
+
+**Systembetrieb & Technik (`/admin/settings/system`):**
+1. **Tab „Systemzustand & Komponenten“:** Echtzeit-Überwachung der installierten ServiceAnker-Version (zentral aus `VERSION`), des PHP-Supportstatus, der Dateisystem-Schreibrechte aller 12 Laufzeitverzeichnisse unter `storage/` sowie des Read-Only-Code- und Konfigurationsschutzes (`.`, `public/`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env` inkl. Härtungsbefehlen), des Datenbank-Migrationsstands, der OPcache-Hit-Rate und der Worker-Heartbeats.
+2. **Tab „Wartungsmodus & Drain“:** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
+3. **Tab „SSL/TLS & HTTPS“:** Zertifikats-Inspektor, Upload eigener Zertifikatsketten und HSTS-Steuerung (`SslCertificateService`).
+4. **Tab „Datenbank & Migration“:** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+ sowie umgebungsbewusster SQL-Grant- & `.env`-Generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) mit Schritt-für-Schritt-Befehlen und Live-Rechte-Check.
+
+*(Ist das IRM-Modul deaktiviert, steht die Pflege organisatorischer Stellen als eigenständiger Menüpunkt unter **Benutzer & Zugriff → Organisatorische Stellen** unter `/admin/settings/positions` bereit.)*
 
 ### 2.2 Rollen, Berechtigungen & Dynamisches Vier-Augen-Prinzip (`/admin/roles`)
 * Unter `/admin/roles` werden Systemrollen und benutzerdefinierte Rollen verwaltet. Eigene Rollen lassen sich über **Bearbeiten** nachträglich in Name, Beschreibung und Basistyp anpassen (mit Live-Hinweis auf betroffene Benutzer und bestehende Service-Center-Zuweisungen; Basistyp-Wechsel in oder aus den privilegierten Typen *Administrator* und *Revisor* sind bei zugewiesenen Benutzern aus 4-Augen- und Schreibschutzgründen gesperrt).

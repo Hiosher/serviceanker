@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Gemeinsames Dokumentations-Explorer-Seitenpanel für `/documentation/*` und `/admin/settings?tab=documentation`.
+ * Gemeinsames Dokumentations-Explorer-Seitenpanel für das Dokumentations-Center (`/documentation/*`).
  *
  * Erwartete Variablen:
  * @var array<string, array<int, array{path: string, filename: string, title: string, display_title?: string, badge?: ?string, size: int}>>|null $docCatalog

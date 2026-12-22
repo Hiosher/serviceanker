@@ -97,7 +97,7 @@ $isRequesterView = $profile === 'requester';
             </a>
         <?php endif; ?>
         <?php if (($adminDualControlStats['pending_module_requests'] ?? 0) > 0): ?>
-            <a href="/admin/settings?tab=modules" class="btn btn-outline btn-sm">
+            <a href="/admin/settings/platform?tab=modules" class="btn btn-outline btn-sm">
                 <?= svg_icon('sliders') ?> <?= _e('portal.dashboard.dual_control_btn_modules', ['count' => (int) $adminDualControlStats['pending_module_requests']]) ?>
             </a>
         <?php endif; ?>
@@ -208,7 +208,7 @@ $isRequesterView = $profile === 'requester';
                     <?php endif; ?>
                 <?php else: ?>
                     <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
-                        <a href="/admin/settings" class="btn btn-primary btn-sm"><?= svg_icon('settings') ?> <?= _e('portal.dashboard.btn_open_settings') ?></a>
+                        <a href="/admin/settings/platform" class="btn btn-primary btn-sm"><?= svg_icon('settings') ?> <?= _e('portal.dashboard.btn_open_settings') ?></a>
                     <?php endif; ?>
                     <?php if (\App\Core\Session::hasPermission('user.view')): ?>
                         <a href="/admin/users" class="btn btn-outline btn-sm"><?= svg_icon('users') ?> <?= _e('portal.dashboard.btn_open_users') ?></a>

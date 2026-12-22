@@ -259,7 +259,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                     </span>
                 </div>
                 <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
-                <a href="/admin/settings?tab=maintenance" class="btn btn-sm btn-maintenance">
+                <a href="/admin/settings/system?tab=maintenance" class="btn btn-sm btn-maintenance">
                     <?= _e('common.maintenance_banner.manage_btn') ?> &rarr;
                 </a>
                 <?php endif; ?>

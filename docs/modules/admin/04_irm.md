@@ -13,7 +13,7 @@ Das Modul **Identity & Rights Management (`irm`)** stellt das zentrale Identity 
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
-| **Organisatorische Stellen & Sollkonzepte** | `/irm/positions` (Fallback: `/admin/settings?tab=positions`) | `PositionController` | `PositionService` (`org_positions`, `position_entitlements`, `user_positions`) |
+| **Organisatorische Stellen & Sollkonzepte** | `/irm/positions` (Fallback: `/admin/settings/positions`) | `PositionController` | `PositionService` (`org_positions`, `position_entitlements`, `user_positions`) |
 | **Berechtigungskatalog & Kritikalität** | `/irm/entitlements` | `EntitlementController` | `EntitlementService` (`entitlements`, `user_entitlements`) |
 | **Antrags- & Freigabe-Steuerung (`IRM#`)** | `/irm/request`, `/irm/team-access`, `/irm/my-access` | `AccessRequestController` | `AccessRequestService` (`access_requests`) |
 | **Provisionierungs-Queue & Auto-Provisioning** | `/irm/queue` | `ProvisioningQueueController` | `IrmProvisioningService`, `LdapService` (`irm_provisioning_queue`) |
@@ -21,7 +21,7 @@ Das Modul **Identity & Rights Management (`irm`)** stellt das zentrale Identity 
 | **Rezertifizierungskampagnen (Access Reviews)** | `/irm/certification` | `CertificationController` | `CertificationService` (`irm_certification_campaigns`, `irm_certification_items`) |
 
 ### Verhalten bei Deaktivierung (`MODULE_IRM_ENABLED=false`)
-Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menüpunkte (Katalog, Sollkonzepte, Rezertifizierung) aus. Da **organisatorische Stellen** jedoch auch für Genehmigungsworkflows und die Anwendungsbeschaffung benötigt werden, stellt `/admin/settings?tab=positions` automatisch eine schlanke Fallback-Verwaltung für Stellen und deren Besetzung bereit.
+Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menüpunkte (Katalog, Sollkonzepte, Rezertifizierung) aus. Da **organisatorische Stellen** jedoch auch für Genehmigungsworkflows und die Anwendungsbeschaffung benötigt werden, stellt `/admin/settings/positions` unter **Benutzer & Zugriff → Organisatorische Stellen** automatisch eine schlanke Fallback-Verwaltung für Stellen und deren Besetzung bereit.
 
 ---
 

@@ -16,7 +16,7 @@ Das Modul **Incident- & Request-Management (`ticketing`)** steuert die gesamte V
 | **Incident- & Service-Katalog-Vorlagen (DAG-Workflows)** | `/admin/templates` | `TemplateController`, `TemplateApiController` | `TemplateManagementService`, `ServiceCatalogValidator` (`service_catalog_items`) |
 | **SLA-Profile, Geschäftszeiten & Feiertage** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
 | **Automatische Routing-Regeln** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
-| **Ticket-Statusmaschine (ITIL vs. Individuell)** | `/admin/settings?tab=transitions` | `SystemSettingsController` | `TicketStateMachine` (`system_settings`) |
+| **Ticket-Statusmaschine (ITIL vs. Individuell)** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine` (`system_settings`) |
 | **Service-Center & Kategorien-Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
 | **E-Mail-Konten (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
 | **Zentrale Mail-Administration & Signaturen** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
@@ -44,7 +44,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
      * `sub_request` (Automatisches Child-Ticket in einem anderen Service-Center),
      * `webhook` (Aufruf eines externen Systems).
 
-### 2.2 Konfigurierbare Ticket-Statusübergänge (`/admin/settings?tab=transitions`)
+### 2.2 Konfigurierbare Ticket-Statusübergänge (`/admin/transitions`)
 * **ITIL-Standardmodus (`itil`):** Strikte Einhaltung der ITIL-Phasen (z. B. muss ein neues Ticket erst übernommen werden (`in_progress`), bevor eine Rückfrage (`pending_customer`) gestellt oder das Ticket gelöst werden kann).
 * **Individueller Modus (`custom` / KMU-Praxis-Preset):** Erlaubt die freie Konfiguration der Übergangsmatrix per Checkbox-Raster (z. B. direkte Rückfrage oder Sofortlösung aus Status `new`) sowie die Steuerung der Pflichtfeld-Regeln (*Lösungstext bei Gelöst*, *Kommentar bei Rückfrage*, *Begründung bei Wiedereröffnung*).
 

@@ -692,7 +692,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                placeholder="<?= _e('procurement.blueprints_form.completion_recipients_ph') ?>"
                                value="<?= e((string) implode(', ', (array) ($defaultPdfConfig['completion_recipients'] ?? []))) ?>">
                         <small class="form-hint">
-                            <?= _e('procurement.blueprints_form.completion_recipients_hint_before') ?> <a href="/admin/settings?tab=procurement"><?= _e('procurement.blueprints_form.completion_recipients_hint_link') ?></a>.
+                            <?= _e('procurement.blueprints_form.completion_recipients_hint_before') ?> <a href="/admin/app-procurement/blueprints?tab=pdf"><?= _e('procurement.blueprints_form.completion_recipients_hint_link') ?></a>.
                         </small>
                     </div>
                 </div>

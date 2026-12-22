@@ -355,7 +355,7 @@ return [
 
         'csat_disabled_label'    => 'Note:',
         'csat_disabled_prefix'   => 'Customer satisfaction surveys (CSAT) are globally disabled – configurable in',
-        'csat_disabled_link'     => 'System Settings',
+        'csat_disabled_link'     => 'CSAT settings',
 
         'count_badge'            => '{count, plural, =0 {0 service centers} one {# service center} other {# service centers}}',
         'btn_manage_groups'      => 'Manage groups',

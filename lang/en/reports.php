@@ -66,6 +66,10 @@ return [
             'system_settings' => 'System settings',
             'report_export' => 'Report export',
         ],
+        'tabs' => [
+            'overview' => 'Overview & Analytics',
+            'settings' => 'Settings',
+        ],
         'disabled_banner' => [
             'title' => 'CSAT is disabled globally',
             'description' => 'No feedback invitations are currently sent system-wide after tickets are resolved or closed.',

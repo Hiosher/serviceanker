@@ -381,7 +381,8 @@ final class NavigationService
             }
         }
 
-        $isTransitionsTab = $path === '/admin/settings' && $tab === 'transitions';
+        $isTransitionsPage = str_starts_with($path, '/admin/transitions')
+            || ($path === '/admin/settings' && $tab === 'transitions');
 
         // Reine category.view (Agent/Approver) öffnet nicht die administrative Service-Konfigurationsgruppe (F-092)
         if ($isAdmin || $this->can('service_center.manage', 'category.manage', 'audit.view', 'template.manage', 'template.view', 'change.manage', 'procurement.blueprint.manage', 'sla.override', 'system.settings', 'vulnerability.settings.manage')) {
@@ -394,6 +395,12 @@ final class NavigationService
             }
             if ($ticketing && ($isAdmin || $this->can('template.manage', 'template.view', 'system.settings'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.ticket_templates'), '/admin/templates', str_starts_with($path, '/admin/templates'));
+            }
+            if ($ticketing && ($isAdmin || $this->can('system.settings'))) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.status_transitions'), '/admin/transitions', $isTransitionsPage);
+            }
+            if ($ticketing && ($isAdmin || $this->can('system.settings', 'sla.override'))) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.sla_deadlines'), '/admin/sla', str_starts_with($path, '/admin/sla'));
             }
             if ($change && ($isAdmin || $this->can('change.manage'))) {
                 $items[] = new NavigationItemDto(
@@ -408,23 +415,17 @@ final class NavigationService
             if ($vuln && ($isAdmin || $this->can('vulnerability.settings.manage'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.vuln_admin'), '/admin/vulnerabilities', str_starts_with($path, '/admin/vulnerabilities'));
             }
-            if ($ticketing && ($isAdmin || $this->can('system.settings', 'sla.override'))) {
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.sla_deadlines'), '/admin/sla', str_starts_with($path, '/admin/sla'));
-            }
-            if ($ticketing && ($isAdmin || $this->can('system.settings'))) {
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.status_transitions'), '/admin/settings?tab=transitions', $isTransitionsTab);
-            }
             if ($items !== []) {
                 $groups[] = new NavigationGroupDto('service-config', Translator::trans('navigation.groups.service_config'), 'sliders', $items,
                     str_starts_with($path, '/admin/service-centers')
                     || str_starts_with($path, '/admin/categories')
                     || str_starts_with($path, '/admin/templates')
+                    || $isTransitionsPage
+                    || str_starts_with($path, '/admin/sla')
                     || str_starts_with($path, '/admin/change-templates')
                     || str_starts_with($path, '/admin/change-deployment-types')
                     || str_starts_with($path, '/admin/app-procurement/blueprints')
                     || str_starts_with($path, '/admin/vulnerabilities')
-                    || str_starts_with($path, '/admin/sla')
-                    || $isTransitionsTab
                 );
             }
         }
@@ -456,11 +457,11 @@ final class NavigationService
             );
         }
 
-        // F-065: E-Mail-Administration ist modulunabhängige Kern-Infrastruktur (Ausgangsversand wird modulübergreifend genutzt).
-        $canSeeMail = $isAdmin || $this->can('mail.manage', 'mail_account.view', 'mail_account.manage', 'mail_monitor.view');
-        if ($isAdmin || $this->can('user.view', 'system.settings', 'gdpr.execute', 'service_status.manage', 'ldap.view', 'ldap.manage', 'auth_security.view', 'auth_security.manage', 'scim.view', 'scim.manage') || $canSeeMail) {
-            $isSettingsPage = ($path === '/admin/settings' && $tab !== 'transitions')
-                || str_starts_with($path, '/admin/settings/positions');
+        // F-099: Klare Trennung in „Benutzer & Zugriff“ (Konten, Rollen, Stellen-Fallback, Verzeichnis, SSO, SCIM)
+        $canSeeOrgPositionsFallback = !$irm && ($isAdmin || $this->can('irm.positions.manage', 'system.settings', 'irm.audit.view'));
+        if ($isAdmin || $this->can('user.view', 'ldap.view', 'ldap.manage', 'auth_security.view', 'auth_security.manage', 'scim.view', 'scim.manage') || $canSeeOrgPositionsFallback) {
+            $isPositionsFallbackPage = str_starts_with($path, '/admin/settings/positions')
+                || ($path === '/admin/settings' && $tab === 'positions');
             $items = [];
             if ($this->can('user.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.users'), '/admin/users', str_starts_with($path, '/admin/users'));
@@ -474,6 +475,9 @@ final class NavigationService
                     $rolesBadge
                 );
             }
+            if ($canSeeOrgPositionsFallback) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.org_positions'), '/admin/settings/positions', $isPositionsFallbackPage);
+            }
             if ($this->can('ldap.view', 'ldap.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.directory_service'), '/admin/ldap', str_starts_with($path, '/admin/ldap'));
             }
@@ -483,6 +487,26 @@ final class NavigationService
             if ($scim && $this->can('scim.view', 'scim.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.scim_provisioning'), '/admin/scim', str_starts_with($path, '/admin/scim'));
             }
+            if ($items !== []) {
+                $groups[] = new NavigationGroupDto('users-access', Translator::trans('navigation.groups.users_access'), 'users', $items,
+                    str_starts_with($path, '/admin/users')
+                    || str_starts_with($path, '/admin/roles')
+                    || $isPositionsFallbackPage
+                    || str_starts_with($path, '/admin/ldap')
+                    || str_starts_with($path, '/admin/security/sso')
+                    || str_starts_with($path, '/admin/scim')
+                );
+            }
+        }
+
+        // F-065 & F-099: System & Betrieb (E-Mail, Status-Page, Datenschutz, Plattform & Oberfläche, Systembetrieb & Technik)
+        $canSeeMail = $isAdmin || $this->can('mail.manage', 'mail_account.view', 'mail_account.manage', 'mail_monitor.view');
+        if ($isAdmin || $this->can('system.settings', 'system.modules.manage', 'gdpr.execute', 'service_status.manage') || $canSeeMail) {
+            $isPlatformSettingsPage = str_starts_with($path, '/admin/settings/platform')
+                || ($path === '/admin/settings' && in_array($tab, ['', 'modules', 'appearance', 'localization', 'dashboard', 'documentation'], true));
+            $isSystemSettingsPage = str_starts_with($path, '/admin/settings/system')
+                || ($path === '/admin/settings' && in_array($tab, ['system', 'maintenance', 'ssl', 'database'], true));
+            $items = [];
             if ($canSeeMail) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.email'), '/admin/mail', str_starts_with($path, '/admin/mail'));
             }
@@ -492,23 +516,19 @@ final class NavigationService
             if ($this->can('gdpr.execute', 'system.settings')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.privacy_gdpr'), '/admin/gdpr', str_starts_with($path, '/admin/gdpr'));
             }
+            if ($this->can('system.settings', 'system.modules.manage')) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.platform_settings'), '/admin/settings/platform', $isPlatformSettingsPage);
+            }
             if ($this->can('system.settings')) {
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.documentation'), '/admin/documentation', str_starts_with($path, '/admin/documentation') || str_starts_with($path, '/admin/settings/documentation'));
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.system_settings'), '/admin/settings', $isSettingsPage);
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.system_operations'), '/admin/settings/system', $isSystemSettingsPage);
             }
             if ($items !== []) {
                 $groups[] = new NavigationGroupDto('administration', Translator::trans('navigation.groups.administration'), 'settings', $items,
-                    str_starts_with($path, '/admin/users')
-                    || str_starts_with($path, '/admin/roles')
-                    || str_starts_with($path, '/admin/ldap')
-                    || str_starts_with($path, '/admin/security/sso')
-                    || str_starts_with($path, '/admin/scim')
-                    || str_starts_with($path, '/admin/mail')
+                    str_starts_with($path, '/admin/mail')
                     || str_starts_with($path, '/admin/services')
                     || str_starts_with($path, '/admin/gdpr')
-                    || str_starts_with($path, '/admin/documentation')
-                    || str_starts_with($path, '/admin/settings/documentation')
-                    || $isSettingsPage
+                    || $isPlatformSettingsPage
+                    || $isSystemSettingsPage
                 );
             }
         }

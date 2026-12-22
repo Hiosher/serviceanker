@@ -9,7 +9,7 @@
 
 ## Module Manuals for Administration & Operations (`docs/en/modules/admin/`)
 
-In addition to this comprehensive administrative reference, standalone, in-depth **Administrator Module Manuals** are available for the **Application Core** and for **each of the 15 system modules** (`App\Enums\SystemModule`) — including a 1-click toggle to the corresponding User Manual at `/documentation/admin` and direct links in `/admin/settings?tab=modules`:
+In addition to this comprehensive administrative reference, standalone, in-depth **Administrator Module Manuals** are available for the **Application Core** and for **each of the 15 system modules** (`App\Enums\SystemModule`) — including a 1-click toggle to the corresponding User Manual at `/documentation/admin` and direct links in `/admin/settings/platform?tab=modules`:
 
 | No. | Module / Area | SystemModule Key | Administrative Focus (Configuration, RBAC & Workers) | Admin Manual |
 | :--- | :--- | :--- | :--- | :--- |
@@ -172,18 +172,21 @@ During deployment (via `./deploy.sh`, `deploy.ps1`, `deploy.bat`, `php cli/setup
 > Change the password of the `admin` user immediately after your first login under `/profile` (or preconfigure `ADMIN_INITIAL_PASSWORD` in `.env`). Always select Option 1 (`SEED_TEST_DATA=false`) in production and disable `AUTO_SEED=false` after initial installation.
 
 ### 1.3 Overview of Administration Areas
-The administration area is accessible via the navigation menu or directly through the following URIs:
+The administration navigation is organized into four clear domain groups: **Service Configuration**, **Automation & AI**, **Users & Access**, and **System & Operations** (legacy `/admin/settings` and `?tab=...` URLs redirect transparently to their new canonical destinations):
 
 | Area | URL Path | Responsible Controller | Required Permission |
 | :--- | :--- | :--- | :--- |
-| **System Settings, SSL, Procurement PDF & Positions Fallback** | `/admin/settings` (incl. `?tab=procurement`, `?tab=transitions`, `?tab=positions` when IRM is disabled) | `SystemSettingsController`, `PositionController` | `can:system.settings` / `can:irm.positions.manage` |
-| **Documentation Center (/docs)** | `/documentation/admin` (alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` or role `admin`/`revisor` |
+| **Platform & Interface** (Modules, Appearance, Language & Region, Home & Widgets, Manual Visibility) | `/admin/settings/platform` (`?tab=modules\|appearance\|localization\|dashboard\|documentation`) | `SystemSettingsController` (`ModuleManagementService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService`) | `can:system.settings` / `can:system.modules.manage` |
+| **System & Infrastructure** (System Health & Components, Maintenance Mode & Drain, SSL/TLS & HTTPS, Database & Migration) | `/admin/settings/system` (`?tab=system\|maintenance\|ssl\|database`) | `SystemSettingsController` (`SystemHealthService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`) | `can:system.settings` |
+| **Ticket Status Transitions** | `/admin/transitions` | `SystemSettingsController` (`TicketStateMachine`) | `can:system.settings` |
+| **Organizational Positions (Fallback when IRM disabled)** | `/admin/settings/positions` | `PositionController` | `can:system.settings` / `can:irm.positions.manage` |
+| **Documentation Center (/docs)** | `/documentation/admin` (Sidebar footer `/documentation`, alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` or role `admin`/`revisor` |
 | **User Management** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Roles & Permissions** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
 | **Service Centers (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
 | **Category Management** | `/admin/categories` | `CategoryController` | `can:category.view` / `can:category.manage` |
 | **Ticket & Catalog Templates** | `/admin/templates` | `TemplateController` | `can:template.manage` |
-| **Procurement Blueprints (Software Onboarding)** | `/admin/app-procurement/blueprints` | `AppProcurementBlueprintController` | `can:procurement.blueprint.manage` |
+| **Procurement Configuration (Blueprints & Compliance PDF)** | `/admin/app-procurement/blueprints` (`?tab=blueprints\|pdf`) | `AppProcurementBlueprintController`, `SystemSettingsController` | `can:procurement.blueprint.manage` / `can:system.settings` |
 | **Canned Responses** | `/admin/canned-responses` | `CannedResponseAdminController` | `can:canned_response.manage` / `can:canned_response.view` |
 | **1-Click Action Macros** | `/admin/macros` | `MacroAdminController` | `can:macro.manage` / `can:macro.view` |
 | **Ticket Routing & Dispatching** | `/admin/routing` | `RoutingRuleController` | `can:system.settings` |
@@ -197,11 +200,10 @@ The administration area is accessible via the navigation menu or directly throug
 | **OIDC Single Sign-On (SSO) & MFA** | `/admin/security/sso` | `OidcSecurityController` | `can:auth_security.view` / `can:auth_security.manage` |
 | **SCIM 2.0 Identity Provisioning** | `/admin/scim` | `ScimAdminController` | `can:scim.view` / `can:scim.manage` |
 | **LLM & AI Configuration** | `/admin/llm` | `LlmController` | `can:system.settings` |
-| **CSAT Satisfaction** | `/admin/csat`, `/admin/csat/settings` | `CsatController` | `can:csat.view` / `can:system.settings` |
-| **Status Page & Maintenance** | `/admin/services` | `StatusController` | `can:system.settings` |
-| **GDPR Cleanup & Privacy** | `/admin/gdpr` | `GdprController` | `can:system.settings` |
+| **CSAT Satisfaction & Settings** | `/admin/csat` (`?tab=overview\|settings`, alias `/admin/csat/settings`) | `CsatController` | `can:csat.view` / `can:system.settings` |
+| **Status Page & Broadcasts** | `/admin/services` | `StatusController` | `can:service_status.manage` |
+| **GDPR Cleanup & Privacy** | `/admin/gdpr` | `GdprController` | `can:gdpr.execute` / `can:system.settings` |
 | **Webhooks & Token Monitoring** | `/admin/webhooks` | `WebhookController` | `can:webhook.manage` |
-| **System Health Diagnostics & Language** | `/admin/settings?tab=system` | `SystemSettingsController` (`SystemHealthService`, `LocaleService`) | `can:system.settings` |
 | **Vulnerability Management Configuration** | `/admin/vulnerabilities` (`?tab=sla\|feeds\|watchlists\|scanners\|automation`) | `VulnerabilityAdminController` | `can:vulnerability.settings.manage` |
 
 ### 1.4 Ergonomics: Standardized Confirmation Dialogs & Toast Notifications
@@ -227,12 +229,12 @@ APP_TIMEZONE=UTC
 APP_DISPLAY_TIMEZONE=Europe/Berlin
 APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
-# Optional override of enabled locales (empty = controlled via /admin/settings?tab=system):
+# Optional override of enabled locales (empty = controlled via /admin/settings/platform?tab=localization):
 APP_ENABLED_LOCALES=
 ```
 
-* **Application Version & System Diagnostics (`/admin/settings?tab=system`):** The currently installed ServiceAnker version is read centrally from the `VERSION` file and displayed in the System Health diagnostics banner as well as in the footer for authenticated users. For security hardening, the public login screen intentionally omits the version number.
-* **Language & Localization (`/admin/settings?tab=system`):** In the *"Language & Localization"* card, you set the instance default language, enable or disable installed language packs (**German** and **English** are enabled by default, including a translation coverage indicator), and optionally control automatic browser language detection (`Accept-Language`) for guests and the demo environment. Every change is logged in the Audit Log. If `APP_ENABLED_LOCALES` is set in `.env`, it takes precedence over the database toggles.
+* **Application Version & System Diagnostics (`/admin/settings/system?tab=system`):** The currently installed ServiceAnker version is read centrally from the `VERSION` file and displayed in the System Health diagnostics banner under **System & Operations → System & Infrastructure** as well as in the footer for authenticated users. For security hardening, the public login screen intentionally omits the version number.
+* **Language & Region (`/admin/settings/platform?tab=localization`):** In the dedicated *"Language & Region"* tab under **System & Operations → Platform & Interface**, you set the instance default language, enable or disable installed language packs (**German** and **English** are enabled by default, including a translation coverage indicator), and optionally control automatic browser language detection (`Accept-Language`) for guests and the demo environment. Every change is logged in the Audit Log. If `APP_ENABLED_LOCALES` is set in `.env`, it takes precedence over the database toggles.
 
 ### 2.2 Cryptographic Key (APP_KEY)
 The `APP_KEY` is the fundamental master secret for AES-256-GCM encryption of all third-party system credentials (LDAP, IMAP, SMTP, MS Graph secrets).
@@ -248,7 +250,7 @@ The `APP_KEY` is the fundamental master secret for AES-256-GCM encryption of all
 > **Key Security:** Never lose the `APP_KEY`! Without this key, encrypted passwords stored in the database cannot be decrypted. Changing the key requires re-entering all external account passwords.
 
 ### 2.3 SSL/TLS Certificates & HTTPS Enforcement (HSTS)
-Under **Administration → System Settings → SSL/TLS & HTTPS** (`/admin/settings`), you can store custom PEM-format certificates:
+Under **System & Operations → System & Infrastructure → SSL/TLS & HTTPS** (`/admin/settings/system?tab=ssl`), you can store custom PEM-format certificates:
 
 1. **Certificate Chain (PEM):** Paste the server certificate and any intermediate CAs.
 2. **Private Key (PEM):** Paste the unencrypted RSA or EC private key.
@@ -261,7 +263,7 @@ Under **Administration → System Settings → SSL/TLS & HTTPS** (`/admin/settin
 ### 2.4 Maintenance Mode & Worker Drain Guard
 For planned updates or database migrations, Maintenance Mode can be enabled through the Web GUI or CLI:
 
-* **Enable via Web GUI:** Toggle *"Enable Maintenance Mode"* under `/admin/settings`.
+* **Enable via Web GUI:** Toggle *"Enable Maintenance Mode"* under **System & Operations → System & Infrastructure → Maintenance Mode & Drain** (`/admin/settings/system?tab=maintenance`).
 * **Enable via API / CLI:**
   ```bash
   # Create the flag file in the storage directory:
@@ -312,22 +314,21 @@ For native operation on dedicated Linux servers (e.g., Debian 12, Ubuntu 24.04, 
 
 ### 2.6 Central Documentation Center & Master Catalog (/docs)
 The complete system, architecture, and feature documentation is seamlessly integrated into the main navigation and Knowledge Base as a unified Documentation Center (`DocumentationController`):
-* **Administrative Document Explorer:** Under `/documentation/admin` (as well as via **Administration → Documentation** or the sidebar footer link *"ServiceAnker Documentation"*), the full-height Documentation Center provides access to:
+* **Administrative Document Explorer:** Under `/documentation/admin` (accessible via the sidebar footer *"ServiceAnker Documentation"* and the compatibility alias `/admin/documentation`), the full-height Documentation Center provides access to:
   * **Master Documentation:** Technical Documentation, Administrator Manual, User Manual, Permissions Reference, Roadmap.
   * **Architecture & Guidelines:** Architecture Decision Records (ADRs), Specifications v3, GUI Guidelines, AI Governance (`ai_guidelines.md`), Hardening Guide, Directory Tree.
   * **Feature Specifications:** All detailed specification documents for direct reference.
 * **Automatic Language Resolution & Fallback Notice:** The Documentation Center automatically loads manuals matching the user's active display language (`docs/en/` for English, `docs/` for German). If an individual document (such as a historical specification or architecture guideline) is not yet available in the active language, ServiceAnker seamlessly falls back to the reference edition and displays a contextual language-fallback banner above the document. All internal cross-references stay canonical so the active language is preserved when navigating between manuals.
 * **Automatic Link Standardization:** All internal cross-references to `.md` files (e.g., `hardening.md`, `PERMISSIONS.md`, `TECHNICAL_DOCUMENTATION.md`) as well as legacy manual paths are dynamically rewritten by the Markdown renderer to `/documentation/admin?doc=...` (or `/documentation/user?doc=...`). Broken relative browser links such as `/admin/hardening.md` are completely prevented.
 * **Role-Based Access Isolation:** Requesters and Agents receive a role-tailored view via `/documentation/user`, while unauthorized document requests are rejected with an error message.
-* **Configurable Visibility of User Manuals:** Under `/admin/settings?tab=documentation`, Administrators (`system.settings`) can individually show or hide each of the 23 user-facing documents (master manuals, role guides, Application Core, and 15 module manuals) via `POST /admin/settings/documentation/visibility` (saved directly with Audit Log recording). The technical module status always acts as the upper bound (disabled modules remain hidden automatically). When an active module manual is hidden (e.g., IRM when only organizational positions are used), the corresponding sections in the main User Manual (`USER_MANUAL.md`) are also stripped automatically; if a role has 0 visible documents, the entry links in the sidebar and Knowledge Base are hidden and `/documentation/user` shows an empty state. Administrators and Auditors always retain full access in the administrative Documentation Center (`/documentation/admin`).
+* **Configurable Visibility of User Manuals:** Under **System & Operations → Platform & Interface → Manual Visibility** (`/admin/settings/platform?tab=documentation`), Administrators (`system.settings`) can individually show or hide each of the 23 user-facing documents (master manuals, role guides, Application Core, and 15 module manuals) via `POST /admin/settings/documentation/visibility` (saved directly with Audit Log recording) and jump directly into the full-screen Documentation Center (`/documentation/admin`). The technical module status always acts as the upper bound (disabled modules remain hidden automatically). When an active module manual is hidden (e.g., IRM when only organizational positions are used), the corresponding sections in the main User Manual (`USER_MANUAL.md`) are also stripped automatically; if a role has 0 visible documents, the entry links in the sidebar and Knowledge Base are hidden and `/documentation/user` shows an empty state. Administrators and Auditors always retain full access in the administrative Documentation Center (`/documentation/admin`).
 * **Clean Collapsible Document Sidebar:** All categories (Master, Role Guides, Module Manuals, Architecture, Feature Specifications) can be collapsed or expanded individually with per-category counts (persisted locally in the browser; for large catalogs, only Master documentation and the active document's category start expanded). Module manuals display clean multi-line titles without redundant category or numeric prefixes, feature specifications show a compact ID chip before the title, and the entire sidebar can be collapsed on desktop for full reading width (while starting collapsed as a compact header bar on narrow screens). Live multi-word search matches titles, filenames, and categories, automatically expands matching groups, and hides empty categories.
-* **Integrated Settings Tab:** Alongside visibility controls, `/admin/settings?tab=documentation` provides the same unified document explorer with a direct link to the full-screen Documentation Center.
 * **Focused Full-Screen & Print View:** Every document can be addressed directly at `/documentation/admin?doc=<filepath>` and offers 1-click printing and PDF export.
 
 ### 2.7 Modular Architecture & Controlling Individual System Modules
 ServiceAnker supports a modular architecture so organizations can roll out the platform incrementally (for example, starting with pure Identity & Rights Management via IRM before enabling Ticketing or CMDB):
 
-* **Management Interface:** Under **Administration → System Settings → Modules & Features** (`/admin/settings?tab=modules`), configurable functional modules are managed:
+* **Management Interface:** Under **System & Operations → Platform & Interface → Modules & Features** (`/admin/settings/platform?tab=modules`), configurable functional modules are managed:
   * `ticketing` (Incidents, Service Requests, assignments, email ingest)
   * `change_management` (RFCs, approval chains, phase transitions)
   * `problem_management` (Problem Management, Root Cause Analysis / RCA, 5-Why, workaround broadcasting, KEDB)
@@ -354,7 +355,7 @@ ServiceAnker supports a modular architecture so organizations can roll out the p
   * In the sidebar, the *"Tickets"* menu is replaced by the lightweight *"Orders"* menu item (`/orders`) when Ticketing is inactive and IRM is active.
 
 ### 2.8 Home Page & Dashboard Personalization (Widget Control)
-Under **Administration → System Settings → Home & Widgets** (`/admin/settings?tab=dashboard`), Administrators can configure the central home page for all users:
+Under **System & Operations → Platform & Interface → Home & Widgets** (`/admin/settings/platform?tab=dashboard`), Administrators can configure the central home page for all users:
 
 * **Widget Selection:**
   * `smart_search`: Smart quick search & Knowledge Base
@@ -369,7 +370,7 @@ Under **Administration → System Settings → Home & Widgets** (`/admin/setting
 * **Audit Logging:** Every change to the home page configuration is recorded immutably in the Audit Log under `dashboard_widget_toggled`.
 
 ### 2.9 Configurable Ticket Status Transitions: ITIL Rulebook vs. Custom
-Under **Administration → System Settings → Ticket Status Transitions** (`/admin/settings?tab=transitions`), Administrators control which rulebook [`TicketStateMachine`](../../app/Services/TicketStateMachine.php) uses to validate ticket status changes:
+Under **Service Configuration → Ticket Status Transitions** (`/admin/transitions`, backwards-compatible alias `/admin/settings?tab=transitions`), Administrators control which rulebook [`TicketStateMachine`](../../app/Services/TicketStateMachine.php) uses to validate ticket status changes:
 
 1. **Mode 1: Strict ITIL v4 Rulebook (`itil` – Default):**
    * Enforces the classic multi-stage ITIL lifecycle model.
@@ -405,7 +406,7 @@ Under **Administration → System Settings → Ticket Status Transitions** (`/ad
 | **Closed (`closed`)** | *(Terminal status)* | `in_progress` *(Reopen)* | *(Terminal status)* | – |
 
 ### 2.10 Global Appearance, Color Schemes & Corporate Design
-Under **Administration → System Settings → Appearance & Color Scheme** (`/admin/settings?tab=appearance`), Administrators define the global corporate color scheme (`ColorSchemeService`) for the entire ServiceAnker instance (including login, MFA, password reset, and CSAT pages):
+Under **System & Operations → Platform & Interface → Appearance & Colors** (`/admin/settings/platform?tab=appearance`), Administrators define the global corporate color scheme (`ColorSchemeService`) for the entire ServiceAnker instance (including login, MFA, password reset, and CSAT pages):
 
 1. **Curated Enterprise Color Palettes (WCAG 2.1 AA):**
    * **ServiceAnker Blue (`blue` – Default):** Classic ITSM blue (`#2563eb`) with a dark slate sidebar (`#0f172a`).
@@ -423,7 +424,7 @@ Under **Administration → System Settings → Appearance & Color Scheme** (`/ad
    * Individual users continue to control their preferred display brightness mode independently (System / Light / Dark). Print views (`@media print`) and generated compliance PDF dossiers always stay in a neutral standard print layout for document authenticity.
 
 ### 2.11 Central Standard for Procurement & Compliance PDF Dossiers
-Under **Administration → System Settings → Procurement & Compliance PDF** (`/admin/settings?tab=procurement`, permission `can:system.settings`), you configure the organization-wide metadata for the generated Application Procurement completion and approval PDF dossier:
+Under **Service Configuration → Procurement Configuration → Compliance PDF** (`/admin/app-procurement/blueprints?tab=pdf`, permission `can:system.settings`, backwards-compatible alias `/admin/settings?tab=procurement`), you configure the organization-wide metadata for the generated Application Procurement completion and approval PDF dossier:
 * **Fixed Completeness Standard:** Every generated dossier invariably follows a uniform 10-stage audit and compliance standard at maximum detail (summary profile, intake questionnaire, stages & gates including skipped reviews with justification, checklist answers, consolidated conditions, approval table with individual quorum votes, QA test protocol, clarification loops, linked follow-up artifacts, and complete attachment index).
 * **No Manual Signature Blocks:** Analog paper signature lines are omitted entirely; auditability is ensured digitally via the cryptographic SHA-256 integrity seal and timestamps.
 * **Chronology & Audit Trail (Chapter 9):** The dossier automatically prints a chronological history of all status changes and phase transitions with timestamps (UTC) and acting users.

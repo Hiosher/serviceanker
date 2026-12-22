@@ -276,7 +276,7 @@ final class ConfigurableColorSchemesTest
                 $redirectUrl = $redirect->url;
             }
 
-            $this->assert($redirectUrl === '/admin/settings?tab=appearance', 'Controller leitet nach Speichern auf /admin/settings?tab=appearance weiter');
+            $this->assert($redirectUrl === '/admin/settings/platform?tab=appearance', 'Controller leitet nach Speichern auf /admin/settings/platform?tab=appearance weiter');
             $this->assert($schemeService->getSettings()->colorScheme === ColorScheme::EMERALD, 'Farbschema EMERALD wurde über Controller gespeichert');
 
             $appLayout = (string) file_get_contents(dirname(__DIR__, 2) . '/views/layouts/app.php');

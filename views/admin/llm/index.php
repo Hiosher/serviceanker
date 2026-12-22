@@ -30,12 +30,12 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
     <?php if ($canViewSettings): ?>
         <div class="page-toolbar">
             <div class="page-toolbar-left">
-                <a href="/admin/settings" class="btn btn-outline btn-sm">
+                <a href="/admin/settings/platform" class="btn btn-outline btn-sm">
                     <?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.system_settings') ?>
                 </a>
             </div>
             <div class="page-toolbar-right action-group">
-                <a href="/admin/modules" class="btn btn-outline btn-sm">
+                <a href="/admin/settings/platform?tab=modules" class="btn btn-outline btn-sm">
                     <?= svg_icon('sliders') ?> <?= _e('admin_settings.llm.module_management_btn') ?>
                 </a>
             </div>

@@ -13,7 +13,7 @@ The **Identity & Rights Management (`irm`)** module provides the central Identit
 
 | Administration Area | URL Path | Responsible Controller | Core Services & Tables |
 | :--- | :--- | :--- | :--- |
-| **Organizational Positions & Target Blueprints** | `/irm/positions` (Fallback: `/admin/settings?tab=positions`) | `PositionController` | `PositionService` (`org_positions`, `position_entitlements`, `user_positions`) |
+| **Organizational Positions & Target Blueprints** | `/irm/positions` (Fallback: `/admin/settings/positions`) | `PositionController` | `PositionService` (`org_positions`, `position_entitlements`, `user_positions`) |
 | **Entitlement Catalog & Criticality** | `/irm/entitlements` | `EntitlementController` | `EntitlementService` (`entitlements`, `user_entitlements`) |
 | **Request & Approval Control (`IRM#`)** | `/irm/request`, `/irm/team-access`, `/irm/my-access` | `AccessRequestController` | `AccessRequestService` (`access_requests`) |
 | **Provisioning Queue & Auto-Provisioning** | `/irm/queue` | `ProvisioningQueueController` | `IrmProvisioningService`, `LdapService` (`irm_provisioning_queue`) |
@@ -21,7 +21,7 @@ The **Identity & Rights Management (`irm`)** module provides the central Identit
 | **Recertification Campaigns (Access Reviews)** | `/irm/certification` | `CertificationController` | `CertificationService` (`irm_certification_campaigns`, `irm_certification_items`) |
 
 ### Behavior When Disabled (`MODULE_IRM_ENABLED=false`)
-When the IRM module is disabled, ServiceAnker hides all IGA-specific navigation items (catalog, Target Blueprints, recertification). However, because **organizational positions** are also required for approval workflows and Application Procurement, `/admin/settings?tab=positions` automatically provides a streamlined fallback interface for maintaining positions and their assignments.
+When the IRM module is disabled, ServiceAnker hides all IGA-specific navigation items (catalog, Target Blueprints, recertification). However, because **organizational positions** are also required for approval workflows and Application Procurement, `/admin/settings/positions` under **Users & Access → Organizational Positions** automatically provides a streamlined fallback interface for maintaining positions and their assignments.
 
 ---
 

@@ -35,13 +35,14 @@ final readonly class PositionController
     public function index(Request $request): void
     {
         $isIrmEnabled = $this->isIrmEnabled();
+        $path = $request->path();
 
-        if (!$isIrmEnabled) {
-            Response::redirect('/admin/settings?tab=positions');
+        if (!$isIrmEnabled && str_starts_with($path, '/irm/positions')) {
+            Response::redirect('/admin/settings/positions');
             return;
         }
 
-        if (str_starts_with($request->path(), '/admin/settings/positions')) {
+        if ($isIrmEnabled && str_starts_with($path, '/admin/settings/positions')) {
             Response::redirect('/irm/positions');
             return;
         }
@@ -50,9 +51,9 @@ final readonly class PositionController
 
         View::render('irm/positions_index', [
             'positions'        => $positions,
-            'isIrmEnabled'     => true,
-            'basePositionPath' => '/irm/positions',
-            'listUrl'          => '/irm/positions',
+            'isIrmEnabled'     => $isIrmEnabled,
+            'basePositionPath' => $this->basePositionPath($isIrmEnabled),
+            'listUrl'          => $this->listUrl($isIrmEnabled),
             'pageTitle'        => Translator::trans('irm.page_titles.positions_index'),
         ]);
     }
@@ -288,7 +289,7 @@ final readonly class PositionController
 
     private function listUrl(bool $isIrmEnabled): string
     {
-        return $isIrmEnabled ? '/irm/positions' : '/admin/settings?tab=positions';
+        return $isIrmEnabled ? '/irm/positions' : '/admin/settings/positions';
     }
 
     private function detailUrl(int $positionId, bool $isIrmEnabled): string

@@ -13,8 +13,8 @@ Das Modul **Anwendungsbeschaffung & Software-Onboarding (`app_procurement`)** bi
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
-| **Visueller Blueprint- & Prozess-Designer** | `/admin/procurement-blueprints` | `AppProcurementBlueprintController`, `AppProcurementApiController` | `AppProcurementService` (`app_procurement_blueprints`) |
-| **Globale PDF-Dossier-Governance** | `/admin/settings?tab=procurement` | `SystemSettingsController` | `AppProcurementService` (`system_settings`) |
+| **Visueller Blueprint- & Prozess-Designer** | `/admin/app-procurement/blueprints` (`?tab=blueprints`) | `AppProcurementBlueprintController`, `AppProcurementApiController` | `AppProcurementService` (`app_procurement_blueprints`) |
+| **Globale PDF-Dossier-Governance** | `/admin/app-procurement/blueprints?tab=pdf` | `AppProcurementBlueprintController`, `SystemSettingsController` | `AppProcurementPdfService` (`system_settings`) |
 | **Prozessmanagement- & SLA-Reporting** | `/app-procurement/reporting` | `ProcurementReportingController` | `AppProcurementService` (`app_procurements`, `app_procurement_gates`) |
 | **Operative Beschaffungsakten & Transition** | `/app-procurement/*` | `AppProcurementController` | `AppProcurementService`, `ProcurementDocumentExtractorService` |
 
@@ -42,8 +42,8 @@ Unter `/admin/procurement-blueprints` verwaltest du beliebig viele Prozess-Bluep
 5. **Go-Live-Transition-Konfiguration (`transition_config`):**
    * Steuere pro Blueprint, welche Zielobjekte beim Go-Live erzeugt werden dürfen bzw. standardmäßig angehakt sind (*CMDB-CI anlegen*, *Vertrag/SAM-Pool anlegen*, *IRM-Berechtigungen anlegen*, *Change Request erstellen*).
 
-### 2.2 Zentralisierte PDF-Dossier-Governance (`/admin/settings?tab=procurement`)
-Unter `/admin/settings?tab=procurement` legst du systemweit einheitlich den **Dokumenttitel**, **Untertitel / Organisationseinheit** und **Fußzeilentext** für das generierte PDF-Compliance-Dossier fest. Das Dossier enthält stets lückenlos alle 10 Prüf-, QS- und Korrespondenz-Kapitel (inkl. kompakter E-Mail-Übersicht und SHA-256-Integritätssiegel).
+### 2.2 Zentralisierte PDF-Dossier-Governance (`/admin/app-procurement/blueprints?tab=pdf`)
+Unter **Service-Konfiguration → Beschaffungs-Konfiguration → Compliance-PDF** (`/admin/app-procurement/blueprints?tab=pdf`, Alias `/admin/settings?tab=procurement`) legst du systemweit einheitlich den **Dokumenttitel**, **Untertitel / Organisationseinheit** und **Fußzeilentext** für das generierte PDF-Compliance-Dossier fest. Das Dossier enthält stets lückenlos alle 10 Prüf-, QS- und Korrespondenz-Kapitel (inkl. kompakter E-Mail-Übersicht und SHA-256-Integritätssiegel).
 
 ### 2.3 E-Mail-Integration & Vorlage für Hersteller-Antworten (`/admin/mail`)
 Ausgehende E-Mails aus Beschaffungsakten nutzen automatisch das konfigurierte Service-Center-Postfach (`MailCenterProfile` / `MailAccount`). Eingehende Antworten auf `[APP#YYYY-MM-DD-XXXX]` (oder per `In-Reply-To`/`References`) werden über `cli/cron_mail_ingest.php` (Microsoft Graph und IMAP) automatisch zugeordnet – auch bei deaktiviertem Ticketing-Modul. Im Reiter **Vorlagen** unter `/admin/mail` lässt sich zudem die Benachrichtigungs-E-Mail bei eingehenden Beschaffungs-E-Mails (`procurement.email_received`) global oder je Service-Center anpassen. Bei vertraulichen Service-Centern greift eine zusätzliche Absender- und Thread-Prüfung gegen Fremdzugriffe.

@@ -433,7 +433,7 @@ final class MaintenanceModeTest
     private function testMaintenanceUiAndJsHooksPresent(): void
     {
         $rootDir = dirname(__DIR__, 2);
-        $viewHtml = (string) file_get_contents($rootDir . '/views/admin/settings/index.php');
+        $viewHtml = (string) file_get_contents($rootDir . '/views/admin/settings/system.php');
         $jsSource = (string) file_get_contents($rootDir . '/public/assets/js/modules/admin_settings.js');
 
         $this->assertStringContains('id="btn-maint-refresh"', $viewHtml, 'Prüf-Button in Settings-View vorhanden');

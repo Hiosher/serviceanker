@@ -91,9 +91,12 @@ final class SystemSettingsController
         $this->irmRepository = $irmRepository;
     }
 
+    /**
+     * Kompatibilitäts-Weiche für historische `/admin/settings`- und `?tab=...`-Aufrufe (F-099).
+     */
     public function index(Request $request): void
     {
-        $activeTab = (string) $request->query('tab', 'system');
+        $tab = trim((string) $request->query('tab', ''));
 
         try {
             $isIrmEnabled = $this->moduleService->isEnabled(SystemModule::IRM);
@@ -101,34 +104,101 @@ final class SystemSettingsController
             $isIrmEnabled = true;
         }
 
-        if ($activeTab === 'positions' && $isIrmEnabled) {
-            Response::redirect('/irm/positions');
+        if ($tab === 'positions') {
+            Response::redirect($isIrmEnabled ? '/irm/positions' : '/admin/settings/positions');
             return;
         }
 
         if (!Session::hasPermission('system.settings')) {
+            if (Session::hasPermission('system.modules.manage')) {
+                Response::redirect('/admin/settings/platform?tab=modules');
+                return;
+            }
             Response::redirect('/admin/settings/positions');
             return;
         }
 
-        $userId = (int) Session::get('user_id', 0);
+        $target = match ($tab) {
+            'modules', 'appearance', 'localization', 'dashboard', 'documentation'
+                => '/admin/settings/platform?tab=' . $tab,
+            'system', 'maintenance', 'ssl', 'database'
+                => '/admin/settings/system?tab=' . $tab,
+            'transitions'
+                => '/admin/transitions',
+            'csat'
+                => '/admin/csat?tab=settings',
+            'procurement'
+                => '/admin/app-procurement/blueprints?tab=pdf',
+            default
+                => '/admin/settings/platform',
+        };
+
+        Response::redirect($target);
+    }
+
+    /**
+     * Systemeinstellungen: Plattform & Oberfläche (Module, Farben, Sprache, Startseite, Handbuch-Sichtbarkeit) (F-099).
+     */
+    public function platform(Request $request): void
+    {
+        $userId      = (int) Session::get('user_id', 0);
+        $allowedTabs = ['modules', 'appearance', 'localization', 'dashboard', 'documentation'];
+        $requested   = (string) $request->query('tab', 'modules');
+        $activeTab   = in_array($requested, $allowedTabs, true) ? $requested : 'modules';
+
+        if (!Session::hasPermission('system.settings')) {
+            $activeTab = 'modules';
+        }
 
         try {
-            $csatConfig = $this->csatService?->getSettings() ?? new CsatConfigurationDto(
-                enabled: false,
-                tokenValidityDays: 7,
-                cooldownDays: 14,
-                defaultSampleRate: 100,
-            );
+            $moduleStatuses        = $this->moduleService->getAllModuleStatuses();
+            $pendingModuleRequests = $this->moduleService->getPendingRequests();
+            $moduleRequestsHistory = $this->moduleService->getAllRequests(20);
+            $dashboardWidgets      = $this->moduleService->getDashboardWidgets();
         } catch (Throwable $e) {
-            error_log('[SystemSettingsController] Fehler beim Laden der CSAT-Konfiguration: ' . $e->getMessage());
-            $csatConfig = new CsatConfigurationDto(
-                enabled: false,
-                tokenValidityDays: 7,
-                cooldownDays: 14,
-                defaultSampleRate: 100,
-            );
+            error_log('[SystemSettingsController] Fehler beim Laden der Modulkonfiguration: ' . $e->getMessage());
+            $moduleStatuses        = [];
+            $pendingModuleRequests = [];
+            $moduleRequestsHistory = [];
+            $dashboardWidgets      = [];
         }
+
+        $appearanceSettings   = $this->colorSchemeService->getSettings();
+        $localizationSettings = $this->localeService->getSettings();
+        $localeCoverageStats  = $this->localeService->getLocaleCoverageStats();
+
+        try {
+            $docVisibilityItems = $this->documentationVisibilityService->getConfigurableItems();
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der Handbuch-Sichtbarkeit: ' . $e->getMessage());
+            $docVisibilityItems = [];
+        }
+
+        View::render('admin/settings/platform', [
+            'pageTitle'             => Translator::trans('admin_settings.settings.platform_page_title'),
+            'activeTab'             => $activeTab,
+            'moduleStatuses'        => $moduleStatuses,
+            'pendingModuleRequests' => $pendingModuleRequests,
+            'moduleRequestsHistory' => $moduleRequestsHistory,
+            'dashboardWidgets'      => $dashboardWidgets,
+            'appearanceSettings'    => $appearanceSettings,
+            'colorSchemeCases'      => ColorScheme::cases(),
+            'localizationSettings'  => $localizationSettings,
+            'localeCoverageStats'   => $localeCoverageStats,
+            'docVisibilityItems'    => $docVisibilityItems,
+            'currentUserId'         => $userId,
+        ]);
+    }
+
+    /**
+     * Systemeinstellungen: Systembetrieb & Technik (Komponenten, Wartungsmodus, SSL/TLS, Datenbank) (F-099).
+     */
+    public function system(Request $request): void
+    {
+        $userId      = (int) Session::get('user_id', 0);
+        $allowedTabs = ['system', 'maintenance', 'ssl', 'database'];
+        $requested   = (string) $request->query('tab', 'system');
+        $activeTab   = in_array($requested, $allowedTabs, true) ? $requested : 'system';
 
         try {
             $sslSettings = $this->sslService?->getSettings() ?? new \App\DTOs\SslSettingsDto(
@@ -166,26 +236,26 @@ final class SystemSettingsController
         }
 
         $migrationService = new \App\Services\DatabaseMigrationService();
+        $detectedDbEnv    = $this->grantGeneratorService->detectEnvironment((string) $request->server('SERVER_SOFTWARE', ''));
 
-        $requestedDoc = (string) $request->query('doc', 'TECHNICAL_DOCUMENTATION.md');
-        $docCatalog = $this->getDocumentationCatalog();
-        [$selectedDoc, $targetPath, $docContent, $selectedDocTitle] = $this->resolveDocPath($requestedDoc);
-        $techDocHtml = \App\Core\MarkdownHelper::render($docContent, '/documentation/admin', $selectedDoc);
-        $techDocSize = strlen($docContent);
+        View::render('admin/settings/system', [
+            'pageTitle'             => Translator::trans('admin_settings.settings.system_page_title'),
+            'activeTab'             => $activeTab,
+            'sslSettings'           => $sslSettings,
+            'systemHealth'          => $systemHealth,
+            'maintenanceStatus'     => $maintenanceStatus,
+            'dbInfo'                => $migrationService->getMaskedActiveDatabaseInfo(),
+            'dbHardening'           => $this->grantGeneratorService->getHardeningStatus(),
+            'detectedDbEnvironment' => $detectedDbEnv,
+            'dbEnvironments'        => DeploymentEnvironment::cases(),
+        ]);
+    }
 
-        try {
-            $moduleStatuses        = $this->moduleService->getAllModuleStatuses();
-            $pendingModuleRequests = $this->moduleService->getPendingRequests();
-            $moduleRequestsHistory = $this->moduleService->getAllRequests(20);
-            $dashboardWidgets      = $this->moduleService->getDashboardWidgets();
-        } catch (Throwable $e) {
-            error_log('[SystemSettingsController] Fehler beim Laden der Modulkonfiguration: ' . $e->getMessage());
-            $moduleStatuses        = [];
-            $pendingModuleRequests = [];
-            $moduleRequestsHistory = [];
-            $dashboardWidgets      = [];
-        }
-
+    /**
+     * Eigenständige Service-Konfigurationsansicht für Ticket-Statusübergänge (F-036 / F-099).
+     */
+    public function transitions(Request $request): void
+    {
         try {
             $stateMachineConfig = $this->ticketStateMachine->getConfiguration();
         } catch (Throwable $e) {
@@ -193,70 +263,13 @@ final class SystemSettingsController
             $stateMachineConfig = TicketStateMachine::createItilDefaultConfig();
         }
 
-        $procurementPdfSettings = $this->procurementPdfService->getPdfSettings();
-        $appearanceSettings     = $this->colorSchemeService->getSettings();
-        $localizationSettings   = $this->localeService->getSettings();
-        $localeCoverageStats    = $this->localeService->getLocaleCoverageStats();
-
-        try {
-            $docVisibilityItems = $this->documentationVisibilityService->getConfigurableItems();
-        } catch (Throwable $e) {
-            error_log('[SystemSettingsController] Fehler beim Laden der Handbuch-Sichtbarkeit: ' . $e->getMessage());
-            $docVisibilityItems = [];
-        }
-
-        $orgPositions = [];
-        if (!$isIrmEnabled) {
-            try {
-                $irmRepo = $this->irmRepository ?? new IrmRepository(Database::getConnection());
-                $orgPositions = $irmRepo->findAllPositions();
-            } catch (Throwable $e) {
-                error_log('[SystemSettingsController] Fehler beim Laden der organisatorischen Stellen: ' . $e->getMessage());
-                $orgPositions = [];
-            }
-        }
-
-        $allowedTabs = ['system', 'modules', 'dashboard', 'appearance', 'transitions', 'maintenance', 'ssl', 'csat', 'procurement', 'database', 'documentation'];
-        if (!$isIrmEnabled) {
-            $allowedTabs[] = 'positions';
-        }
-
-        $detectedDbEnv = $this->grantGeneratorService->detectEnvironment((string) $request->server('SERVER_SOFTWARE', ''));
-
-        View::render('admin/settings/index', [
-            'pageTitle'                   => Translator::trans('admin_settings.settings.page_title'),
-            'config'                      => $csatConfig,
-            'sslSettings'                 => $sslSettings,
-            'systemHealth'                => $systemHealth,
-            'maintenanceStatus'           => $maintenanceStatus,
-            'activeTab'                   => in_array($activeTab, $allowedTabs, true) ? $activeTab : 'system',
-            'procurementPdfSettings'      => $procurementPdfSettings,
-            'appearanceSettings'          => $appearanceSettings,
-            'localizationSettings'        => $localizationSettings,
-            'localeCoverageStats'         => $localeCoverageStats,
-            'colorSchemeCases'            => ColorScheme::cases(),
-            'dbInfo'                      => $migrationService->getMaskedActiveDatabaseInfo(),
-            'dbHardening'                 => $this->grantGeneratorService->getHardeningStatus(),
-            'detectedDbEnvironment'       => $detectedDbEnv,
-            'dbEnvironments'              => DeploymentEnvironment::cases(),
-            'techDocHtml'                 => $techDocHtml,
-            'techDocSize'                 => $techDocSize,
-            'docCatalog'                  => $docCatalog,
-            'docVisibilityItems'          => $docVisibilityItems,
-            'selectedDoc'                 => $selectedDoc,
-            'selectedDocTitle'            => $selectedDocTitle,
-            'moduleStatuses'              => $moduleStatuses,
-            'pendingModuleRequests'       => $pendingModuleRequests,
-            'moduleRequestsHistory'       => $moduleRequestsHistory,
-            'dashboardWidgets'            => $dashboardWidgets,
-            'stateMachineConfig'          => $stateMachineConfig,
-            'itilStaffTransitions'        => TicketStateMachine::getItilDefaultStaffTransitions(),
-            'itilRequesterTransitions'    => TicketStateMachine::getItilDefaultRequesterTransitions(),
-            'flexibleStaffTransitions'    => TicketStateMachine::getFlexibleDefaultStaffTransitions(),
-            'flexibleRequesterTransitions'=> TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
-            'currentUserId'               => $userId,
-            'isIrmEnabled'                => $isIrmEnabled,
-            'orgPositions'                => $orgPositions,
+        View::render('admin/transitions/index', [
+            'pageTitle'                    => Translator::trans('admin_settings.transitions.page_title'),
+            'stateMachineConfig'           => $stateMachineConfig,
+            'itilStaffTransitions'         => TicketStateMachine::getItilDefaultStaffTransitions(),
+            'itilRequesterTransitions'     => TicketStateMachine::getItilDefaultRequesterTransitions(),
+            'flexibleStaffTransitions'     => TicketStateMachine::getFlexibleDefaultStaffTransitions(),
+            'flexibleRequesterTransitions' => TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
         ]);
     }
 
@@ -289,7 +302,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.maintenance.flash_toggle_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=maintenance');
+        Response::redirect('/admin/settings/system?tab=maintenance');
     }
 
     public function saveCsat(Request $request): void
@@ -318,7 +331,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.csat.flash_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=csat');
+        Response::redirect('/admin/csat?tab=settings');
     }
 
     public function saveCertificate(Request $request): void
@@ -383,7 +396,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.ssl.flash_cert_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=ssl');
+        Response::redirect('/admin/settings/system?tab=ssl');
     }
 
     public function deleteCertificate(Request $request): void
@@ -402,7 +415,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.ssl.flash_cert_delete_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=ssl');
+        Response::redirect('/admin/settings/system?tab=ssl');
     }
 
     public function saveHttpsEnforcement(Request $request): void
@@ -432,7 +445,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.ssl.flash_https_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=ssl');
+        Response::redirect('/admin/settings/system?tab=ssl');
     }
 
     /**
@@ -592,7 +605,7 @@ final class SystemSettingsController
         $module = SystemModule::tryFrom($moduleKey);
         if ($module === null) {
             Session::flash('error', Translator::trans('admin_settings.modules.flash.invalid_module', ['module' => $moduleKey]));
-            Response::redirect('/admin/settings?tab=modules');
+            Response::redirect('/admin/settings/platform?tab=modules');
         }
 
         try {
@@ -617,7 +630,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.modules.flash.request_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=modules');
+        Response::redirect('/admin/settings/platform?tab=modules');
     }
 
     /**
@@ -640,7 +653,7 @@ final class SystemSettingsController
 
         if ($decision === null) {
             Session::flash('error', Translator::trans('admin_settings.modules.flash.invalid_decision'));
-            Response::redirect('/admin/settings?tab=modules');
+            Response::redirect('/admin/settings/platform?tab=modules');
         }
 
         try {
@@ -666,7 +679,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.modules.flash.review_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=modules');
+        Response::redirect('/admin/settings/platform?tab=modules');
     }
 
     /**
@@ -697,7 +710,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.dashboard.flash_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=dashboard');
+        Response::redirect('/admin/settings/platform?tab=dashboard');
     }
 
     /**
@@ -727,7 +740,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.docs.flash_visibility_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=documentation');
+        Response::redirect('/admin/settings/platform?tab=documentation');
     }
 
     /**
@@ -776,7 +789,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.transitions.flash_save_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=transitions');
+        Response::redirect('/admin/transitions');
     }
 
     /**
@@ -798,7 +811,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.transitions.flash_reset_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=transitions');
+        Response::redirect('/admin/transitions');
     }
 
     /**
@@ -827,7 +840,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.procurement.flash_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=procurement');
+        Response::redirect('/admin/app-procurement/blueprints?tab=pdf');
     }
 
     /**
@@ -872,7 +885,7 @@ final class SystemSettingsController
             Session::flash('error', Translator::trans('admin_settings.appearance.flash_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=appearance');
+        Response::redirect('/admin/settings/platform?tab=appearance');
     }
 
     /**
@@ -906,6 +919,6 @@ final class SystemSettingsController
             Session::flash('error', \App\Core\Translator::trans('common.localization_settings_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=system');
+        Response::redirect('/admin/settings/platform?tab=localization');
     }
 }

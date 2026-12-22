@@ -19,7 +19,7 @@ $canViewSettings = Session::hasPermission('system.settings');
 <?php if ($canViewSettings): ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <a href="/admin/settings" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.back_to_settings') ?></a>
+        <a href="/admin/settings/platform" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.back_to_settings') ?></a>
     </div>
 </div>
 <?php endif; ?>
@@ -79,7 +79,7 @@ $canViewSettings = Session::hasPermission('system.settings');
             <div class="alert alert-warning adm-scim-disabled-alert">
                 <?= _e('admin_settings.scim.disabled_alert_before_code') ?> <code>/api/scim/v2/*</code> <?= _e('admin_settings.scim.disabled_alert_after_code') ?>
                 <?php if ($canViewSettings): ?>
-                    <a href="/admin/settings?tab=modules"><?= _e('admin_settings.scim.disabled_alert_link_left') ?> <?= svg_icon('arrow-right') ?> <?= _e('admin_settings.scim.disabled_alert_link_right') ?></a> <?= _e('admin_settings.scim.disabled_alert_suffix') ?>
+                    <a href="/admin/settings/platform?tab=modules"><?= _e('admin_settings.scim.disabled_alert_link_left') ?> <?= svg_icon('arrow-right') ?> <?= _e('admin_settings.scim.disabled_alert_link_right') ?></a> <?= _e('admin_settings.scim.disabled_alert_suffix') ?>
                 <?php else: ?>
                     <strong><?= _e('admin_settings.scim.disabled_alert_link_left') ?> / <?= _e('admin_settings.scim.disabled_alert_link_right') ?></strong> <?= _e('admin_settings.scim.disabled_alert_suffix') ?>
                 <?php endif; ?>

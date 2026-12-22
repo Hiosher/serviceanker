@@ -144,7 +144,7 @@ final class SystemSettingsOrgPositionsFallbackTest
 
             $posControllerOff = new PositionController($irmService, $irmRepo, $userRepo, $moduleServiceIrmOff);
 
-            // 1. GET /irm/positions -> Weiterleitung auf /admin/settings?tab=positions
+            // 1. GET /irm/positions -> Weiterleitung auf /admin/settings/positions
             $_SERVER['REQUEST_METHOD'] = 'GET';
             $_SERVER['REQUEST_URI'] = '/irm/positions';
             $redirectUrl = null;
@@ -153,7 +153,7 @@ final class SystemSettingsOrgPositionsFallbackTest
             } catch (HttpRedirectException $e) {
                 $redirectUrl = $e->url;
             }
-            $this->assert($redirectUrl === '/admin/settings?tab=positions', 'Bei deaktiviertem IRM leitet /irm/positions auf /admin/settings?tab=positions weiter');
+            $this->assert($redirectUrl === '/admin/settings/positions', 'Bei deaktiviertem IRM leitet /irm/positions auf /admin/settings/positions weiter');
 
             // 2. GET /irm/positions/7 -> Weiterleitung auf /admin/settings/positions/7
             $_SERVER['REQUEST_URI'] = '/irm/positions/7';
@@ -395,13 +395,13 @@ final class SystemSettingsOrgPositionsFallbackTest
         $this->assert(str_contains($htmlIndexOff, 'Details &amp; Besetzung'), 'Button-Beschriftung lautet Details & Besetzung');
         $this->assert(!str_contains($htmlIndexOff, '/irm/entitlements'), 'Link zu Sollkonzepten ist bei inaktivem IRM ausgeblendet');
 
-        // 2. positions_show.php im Systemeinstellungs-Modus (isIrmEnabled = false)
-        $listUrl = '/admin/settings?tab=positions';
+        // 2. positions_show.php im Fallback-Modus (isIrmEnabled = false)
+        $listUrl = '/admin/settings/positions';
         ob_start();
         require dirname(__DIR__, 2) . '/views/irm/positions_show.php';
         $htmlShowOff = (string) ob_get_clean();
 
-        $this->assert(str_contains($htmlShowOff, 'href="/admin/settings?tab=positions"'), 'Zurück-Button führt zu /admin/settings?tab=positions');
+        $this->assert(str_contains($htmlShowOff, 'href="/admin/settings/positions"'), 'Zurück-Button führt zu /admin/settings/positions');
         $this->assert(str_contains($htmlShowOff, 'action="/admin/settings/positions/9"'), 'Update-Formular zeigt auf /admin/settings/positions/9');
         $this->assert(str_contains($htmlShowOff, 'action="/admin/settings/positions/9/assign"'), 'Zuweisungs-Formular zeigt auf /admin/settings/positions/9/assign');
         $this->assert(!str_contains($htmlShowOff, 'Sollkonzept: Standard-Berechtigungen dieser Stelle'), 'Sollkonzept-Karte ist bei inaktivem IRM ausgeblendet');
@@ -419,37 +419,45 @@ final class SystemSettingsOrgPositionsFallbackTest
 
     private function testNavigationServiceMarksSettingsActiveForPositionsDetail(): void
     {
-        $navService = new NavigationService(
-            permissionChecker: static fn (string $perm): bool => true
-        );
+        $_ENV['MODULE_IRM_ENABLED'] = 'false';
+        ModuleManagementService::clearCache();
 
-        $ctx = new NavigationContextDto(
-            currentPath: '/admin/settings/positions/9',
-            currentTab: '',
-            roleSlug: 'admin',
-            userId: 1,
-        );
+        try {
+            $navService = new NavigationService(
+                permissionChecker: static fn (string $perm): bool => true
+            );
 
-        $groups = $navService->buildForContext($ctx);
-        $adminGroup = null;
-        foreach ($groups as $g) {
-            if ($g->id === 'administration') {
-                $adminGroup = $g;
-                break;
+            $ctx = new NavigationContextDto(
+                currentPath: '/admin/settings/positions/9',
+                currentTab: '',
+                roleSlug: 'admin',
+                userId: 1,
+            );
+
+            $groups = $navService->buildForContext($ctx);
+            $usersGroup = null;
+            foreach ($groups as $g) {
+                if ($g->id === 'users-access') {
+                    $usersGroup = $g;
+                    break;
+                }
             }
-        }
 
-        $this->assert($adminGroup !== null, 'Gruppe Administration vorhanden');
-        $this->assert($adminGroup->isOpen, 'Gruppe Administration ist auf /admin/settings/positions/9 geöffnet');
+            $this->assert($usersGroup !== null, 'Gruppe Benutzer & Zugriff (users-access) vorhanden');
+            $this->assert($usersGroup->isOpen, 'Gruppe Benutzer & Zugriff ist auf /admin/settings/positions/9 geöffnet');
 
-        $settingsItemActive = false;
-        foreach ($adminGroup->items as $item) {
-            if ($item->href === '/admin/settings') {
-                $settingsItemActive = $item->isActive;
-                break;
+            $positionsItemActive = false;
+            foreach ($usersGroup->items as $item) {
+                if ($item->href === '/admin/settings/positions') {
+                    $positionsItemActive = $item->isActive;
+                    break;
+                }
             }
+            $this->assert($positionsItemActive, 'Menüpunkt Organisatorische Stellen ist auf /admin/settings/positions/9 als aktiv markiert');
+        } finally {
+            unset($_ENV['MODULE_IRM_ENABLED']);
+            ModuleManagementService::clearCache();
         }
-        $this->assert($settingsItemActive, 'Menüpunkt Systemeinstellungen ist auf /admin/settings/positions/9 als aktiv markiert');
     }
 
     private function testAppProcurementLoadsPositionsRegardlessOfIrmModule(): void

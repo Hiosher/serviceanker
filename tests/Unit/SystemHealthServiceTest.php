@@ -358,7 +358,7 @@ final class SystemHealthServiceTest
     {
         $rootDir = dirname(__DIR__, 2);
 
-        $viewHtml = (string) file_get_contents($rootDir . '/views/admin/settings/index.php');
+        $viewHtml = (string) file_get_contents($rootDir . '/views/admin/settings/system.php');
         $this->assertStringContains('id="system-health-filesystem-card"', $viewHtml);
         $this->assertStringContains('id="system-health-storage-writable-panel"', $viewHtml);
         $this->assertStringContains('id="system-health-filesystem-hardening-panel"', $viewHtml);
@@ -456,7 +456,7 @@ final class SystemHealthServiceTest
         $this->assertStringContains('icacls storage', (string) $actions[0]['steps'][2]['command']);
 
         // 3. View enthält den Bereich für empfohlene Handlungsschritte
-        $viewHtml = (string) file_get_contents(dirname(__DIR__, 2) . '/views/admin/settings/index.php');
+        $viewHtml = (string) file_get_contents(dirname(__DIR__, 2) . '/views/admin/settings/system.php');
         $this->assertStringContains('id="system-health-remediation-card"', $viewHtml);
         $this->assertStringContains('admin_settings.system.remediation_heading', $viewHtml);
         $this->assertStringContains(

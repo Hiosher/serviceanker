@@ -95,28 +95,33 @@ final readonly class CsatController
         $catalogItems = $this->serviceCatalogRepository->findAllActive();
         $agents = $this->userRepository->findAssignableStaff();
         $globalConfig = $this->csatService->getSettings();
+        $canManageSettings = !Session::isReadOnlyRevisor() && Session::hasPermission('system.settings');
+        $requestedTab = (string) $request->query('tab', 'overview');
+        $activeTab = ($requestedTab === 'settings' && $canManageSettings) ? 'settings' : 'overview';
 
         View::render('admin/csat/index', [
-            'pageTitle'       => Translator::trans('reports.csat.page_title'),
-            'metrics'         => $metrics,
-            'feedbacks'       => $feedbacks,
-            'totalFeedbacks'  => $totalFeedbacks,
-            'currentPage'     => $page,
-            'totalPages'      => $totalPages,
-            'filter'          => $filter,
-            'dateFromStr'     => $dateFromStr,
-            'dateToStr'       => $dateToStr,
-            'serviceCenters'  => $serviceCenters,
-            'catalogItems'    => $catalogItems,
-            'agents'          => $agents,
-            'globalConfig'    => $globalConfig,
-            'canManage'       => Session::hasPermission('csat.manage'),
+            'pageTitle'         => Translator::trans('reports.csat.page_title'),
+            'metrics'           => $metrics,
+            'feedbacks'         => $feedbacks,
+            'totalFeedbacks'    => $totalFeedbacks,
+            'currentPage'       => $page,
+            'totalPages'        => $totalPages,
+            'filter'            => $filter,
+            'dateFromStr'       => $dateFromStr,
+            'dateToStr'         => $dateToStr,
+            'serviceCenters'    => $serviceCenters,
+            'catalogItems'      => $catalogItems,
+            'agents'            => $agents,
+            'globalConfig'      => $globalConfig,
+            'canManage'         => Session::hasPermission('csat.manage'),
+            'canManageSettings' => $canManageSettings,
+            'activeTab'         => $activeTab,
         ]);
     }
 
     public function settings(Request $request): void
     {
-        Response::redirect('/admin/settings?tab=csat');
+        Response::redirect('/admin/csat?tab=settings');
     }
 
     public function saveSettings(Request $request): void
@@ -145,7 +150,7 @@ final readonly class CsatController
             Session::flash('error', Translator::trans('reports.csat.messages.settings_save_error', ['message' => $e->getMessage()]));
         }
 
-        Response::redirect('/admin/settings?tab=csat');
+        Response::redirect('/admin/csat?tab=settings');
     }
 
     private static function parseFilterDate(string $dateStr, string $timePart, DateTimeZone $utc): ?DateTimeImmutable

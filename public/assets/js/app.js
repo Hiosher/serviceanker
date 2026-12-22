@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (document.getElementById('ldap-config-form')) {
         importModule('./modules/ldap.js').then((m) => m.initLdapAdmin());
     }
-    if (document.querySelector('.markdown-body, .doc-toc, .tab-btn[data-tab="tab-documentation"]')) {
+    if (document.querySelector('.markdown-body, .doc-toc')) {
         importModule('./modules/docs.js').then((m) => m.initMarkdownDocs());
     }
     if (

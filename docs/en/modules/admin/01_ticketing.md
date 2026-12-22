@@ -16,7 +16,7 @@ The **Incident & Request Management (`ticketing`)** module controls the entire t
 | **Incident & Service Catalog Templates (DAG Workflows)** | `/admin/templates` | `TemplateController`, `TemplateApiController` | `TemplateManagementService`, `ServiceCatalogValidator` (`service_catalog_items`) |
 | **SLA Profiles, Business Hours & Holidays** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
 | **Automated Routing Rules** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
-| **Ticket State Machine (ITIL vs. Custom)** | `/admin/settings?tab=transitions` | `SystemSettingsController` | `TicketStateMachine` (`system_settings`) |
+| **Ticket State Machine (ITIL vs. Custom)** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine` (`system_settings`) |
 | **Service Centers & Category Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
 | **Email Accounts (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
 | **Central Email Administration & Signatures** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
@@ -44,7 +44,7 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
      * `sub_request` (automatic child ticket in another Service Center),
      * `webhook` (callout to an external system).
 
-### 2.2 Configurable Ticket Status Transitions (`/admin/settings?tab=transitions`)
+### 2.2 Configurable Ticket Status Transitions (`/admin/transitions`)
 * **Strict ITIL Standard Mode (`itil`):** Strictly enforces ITIL lifecycle phases (for example, a new ticket must first be accepted into `in_progress` before requesting clarification via `pending_customer` or resolving the ticket).
 * **Custom Mode (`custom` / Practical SMB Preset):** Allows free configuration of the transition matrix via a checkbox grid (e.g., direct customer inquiry or immediate resolution from status `new`) as well as control over mandatory field rules (*Resolution text on Resolved*, *Comment on Waiting on Customer*, *Justification on Reopen*).
 

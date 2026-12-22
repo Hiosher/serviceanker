@@ -355,7 +355,7 @@ return [
 
         'csat_disabled_label'    => 'Hinweis:',
         'csat_disabled_prefix'   => 'Zufriedenheitsumfragen (CSAT) sind global deaktiviert – konfigurierbar in den',
-        'csat_disabled_link'     => 'Systemeinstellungen',
+        'csat_disabled_link'     => 'CSAT-Einstellungen',
 
         'count_badge'            => '{count, plural, =0 {0 Service-Center} one {# Service-Center} other {# Service-Center}}',
         'btn_manage_groups'      => 'Gruppen verwalten',

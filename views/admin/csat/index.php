@@ -15,6 +15,8 @@ declare(strict_types=1);
  * @var list<\App\Models\User> $agents
  * @var \App\DTOs\Csat\CsatConfigurationDto $globalConfig
  * @var bool $canManage
+ * @var bool|null $canManageSettings
+ * @var string|null $activeTab
  */
 
 $baseQuery = [
@@ -25,9 +27,13 @@ $baseQuery = [
     'catalog_item_id'   => $filter->catalogItemId !== null ? (string) $filter->catalogItemId : '',
     'agent_id'          => $filter->agentId !== null ? (string) $filter->agentId : '',
 ];
-$canOpenCsatSettings = !empty($canManage) && !is_revisor() && \App\Core\Session::hasPermission('system.settings');
+$canOpenCsatSettings = (!empty($canManageSettings) || !empty($canManage))
+    && !is_revisor()
+    && \App\Core\Session::hasPermission('system.settings');
+$activeTab = (($activeTab ?? 'overview') === 'settings' && $canOpenCsatSettings) ? 'settings' : 'overview';
 $canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)
     && (\App\Core\Session::hasPermission('report.view') || \App\Core\Session::hasPermission('audit.view'));
+$csrfToken = e(\App\Core\Session::getCsrfToken());
 ?>
 <div id="admin-csat-root">
     <div class="page-toolbar">
@@ -35,11 +41,6 @@ $canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)
             <span class="badge badge-neutral"><?= _e('reports.csat.toolbar.feedback_count', ['count' => (int) $totalFeedbacks]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
-            <?php if ($canOpenCsatSettings): ?>
-                <a href="/admin/settings?tab=csat" class="btn btn-outline btn-sm">
-                    <?= svg_icon('edit') ?> <?= _e('reports.csat.toolbar.system_settings') ?>
-                </a>
-            <?php endif; ?>
             <?php if ($canOpenReports): ?>
                 <a href="/reports" class="btn btn-secondary btn-sm">
                     <?= svg_icon('download') ?> <?= _e('reports.csat.toolbar.report_export') ?>
@@ -48,6 +49,80 @@ $canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)
         </div>
     </div>
 
+    <?php if ($canOpenCsatSettings): ?>
+        <div class="orders-tabs-nav mb-lg">
+            <a href="/admin/csat?tab=overview" class="orders-tab-link <?= $activeTab === 'overview' ? 'active' : '' ?>">
+                <?= svg_icon('bar-chart') ?> <?= _e('reports.csat.tabs.overview') ?>
+            </a>
+            <a href="/admin/csat?tab=settings" class="orders-tab-link <?= $activeTab === 'settings' ? 'active' : '' ?>">
+                <?= svg_icon('sliders') ?> <?= _e('reports.csat.tabs.settings') ?>
+                <span class="badge <?= $globalConfig->enabled ? 'badge-success' : 'badge-neutral' ?>">
+                    <?= $globalConfig->enabled ? _e('admin_settings.common.active') : _e('admin_settings.common.inactive') ?>
+                </span>
+            </a>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($activeTab === 'settings' && $canOpenCsatSettings): ?>
+        <div class="card mb-lg">
+            <div class="card-body">
+                <form method="post" action="/admin/csat/settings" class="form-stack">
+                    <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+
+                    <fieldset class="schema-fieldset mb-lg">
+                        <legend><?= _e('admin_settings.csat.legend') ?></legend>
+
+                        <div class="form-group">
+                            <label class="adm-set-check-option">
+                                <input type="checkbox" name="csat_enabled" value="1" <?= $globalConfig->enabled ? 'checked' : '' ?>>
+                                <span>
+                                    <strong><?= _e('admin_settings.csat.enable_title') ?></strong><br>
+                                    <span class="text-muted"><?= _e('admin_settings.csat.enable_desc') ?></span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <div class="grid-two-col">
+                            <div class="form-group">
+                                <label for="token_validity_days"><?= _e('admin_settings.csat.token_validity_label') ?></label>
+                                <input type="number" id="token_validity_days" name="token_validity_days" class="form-control"
+                                       min="1" max="90" required value="<?= (int) $globalConfig->tokenValidityDays ?>">
+                                <small class="form-hint"><?= _e('admin_settings.csat.token_validity_hint') ?></small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="cooldown_days"><?= _e('admin_settings.csat.cooldown_label') ?></label>
+                                <input type="number" id="cooldown_days" name="cooldown_days" class="form-control"
+                                       min="0" max="365" required value="<?= (int) $globalConfig->cooldownDays ?>">
+                                <small class="form-hint"><?= _e('admin_settings.csat.cooldown_hint') ?></small>
+                            </div>
+                        </div>
+
+                        <div class="form-group adm-set-input-narrow">
+                            <label for="default_sample_rate"><?= _e('admin_settings.csat.sample_rate_label') ?></label>
+                            <input type="number" id="default_sample_rate" name="default_sample_rate" class="form-control"
+                                   min="1" max="100" required value="<?= (int) $globalConfig->defaultSampleRate ?>">
+                            <small class="form-hint"><?= _e('admin_settings.csat.sample_rate_hint') ?></small>
+                        </div>
+
+                        <div class="adm-set-note-box">
+                            <strong><?= _e('admin_settings.csat.cascade_prefix') ?></strong>
+                            <?= _e('admin_settings.csat.cascade_step1') ?> &bull;
+                            <?= _e('admin_settings.csat.cascade_step2_prefix') ?> <a href="/admin/service-centers"><?= _e('admin_settings.csat.cascade_step2_link') ?></a> &bull;
+                            <?= _e('admin_settings.csat.cascade_step3_prefix') ?> <a href="/admin/templates"><?= _e('admin_settings.csat.cascade_step3_link') ?></a>.
+                        </div>
+                    </fieldset>
+
+                    <div class="flex-between">
+                        <a href="/admin/csat?tab=overview" class="btn btn-outline"><?= _e('admin_settings.common.cancel') ?></a>
+                        <button type="submit" class="btn btn-primary">
+                            <?= svg_icon('check') ?> <?= _e('admin_settings.csat.save_btn') ?>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php else: ?>
     <?php if (!$globalConfig->enabled): ?>
         <div class="adm-csat-disabled-banner mb-lg">
             <div class="adm-csat-disabled-content">
@@ -59,7 +134,7 @@ $canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)
                     </div>
                 </div>
                 <?php if ($canOpenCsatSettings): ?>
-                    <a href="/admin/settings?tab=csat" class="btn btn-sm btn-outline">
+                    <a href="/admin/csat?tab=settings" class="btn btn-sm btn-outline">
                         <?= _e('reports.csat.disabled_banner.activate') ?>
                     </a>
                 <?php endif; ?>
@@ -315,4 +390,5 @@ $canOpenReports = is_module_enabled(\App\Enums\SystemModule::REPORTING_CSAT)
             </div>
         <?php endif; ?>
     </div>
+    <?php endif; ?>
 </div>

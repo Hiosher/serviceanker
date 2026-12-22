@@ -13,7 +13,7 @@ Das Modul **Berichte, Kennzahlen & CSAT (`reporting_csat`)** umfasst die Adminis
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
-| **CSAT-Auswertung & Antwortoptionen** | `/admin/csat`, `/admin/settings?tab=csat` | `CsatController`, `SystemSettingsController` | `CsatService` (`ticket_feedback`, `csat_options`) |
+| **CSAT-Auswertung & Einstellungen** | `/admin/csat` (`?tab=overview\|settings`) | `CsatController`, `SystemSettingsController` | `CsatService` (`ticket_feedback`, `csat_options`) |
 | **DSGVO-Aufbewahrung & Statistik-Erhalt** | `/admin/gdpr` | `GdprController` | `GdprService` (`gdpr_settings`, `gdpr_cleanup_logs`) |
 | **Operatives & Strategisches Reporting** | `/reports`, `/reports/export`, `/api/kpi/summary` | `ReportController`, `KpiController` | `ReportingService` |
 
@@ -21,9 +21,9 @@ Das Modul **Berichte, Kennzahlen & CSAT (`reporting_csat`)** umfasst die Adminis
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 CSAT-Kundenbefragung konfigurieren (`/admin/settings?tab=csat` & `/admin/csat`)
+### 2.1 CSAT-Kundenbefragung konfigurieren (`/admin/csat?tab=settings` & `/admin/csat`)
 1. **Globale & Service-Center-spezifische Aktivierung:**
-   * Öffne `/admin/settings?tab=csat`.
+   * Öffne `/admin/csat?tab=settings` (Reiter **Einstellungen** direkt in der CSAT-Verwaltung).
    * Lege fest, ob CSAT-Einladungen nach dem Schließen eines Tickets global oder nur für ausgewählte **Service-Center** versendet werden sollen.
    * Konfiguriere die **Token-Gültigkeitsdauer** (z. B. 14 Tage) sowie einen optionalen **Cooldown-Zeitraum** pro Melder (damit Vielmelder nicht bei jedem einzelnen Ticket am selben Tag eine Umfrage-Mail erhalten).
 2. **Strukturierte Rückmelde-Optionen pflegen (`/admin/csat`):**
@@ -44,7 +44,7 @@ Damit historische KPI-Zeitreihen (MTTR, SLA-Erfüllungsgrad, Ticketvolumen, CSAT
 | :--- | :--- | :--- |
 | `reports.view` / `reports.export` | KPI-Cockpit unter `/reports` einsehen und Berichte als CSV/JSON exportieren | `teamlead`, `revisor`, `admin` |
 | `csat.manage` | CSAT-Einzelbewertungen unter `/admin/csat` auswerten und Antwort-Tags pflegen | `admin`, `teamlead` |
-| `system.settings` | Globale CSAT-Parameter unter `/admin/settings?tab=csat` anpassen | `admin` |
+| `system.settings` | Globale CSAT-Parameter unter `/admin/csat?tab=settings` anpassen | `admin` |
 | `gdpr.manage` | DSGVO-Aufbewahrungsfristen und Pseudonymisierungslauf unter `/admin/gdpr` verwalten | `admin` |
 
 ---
@@ -63,5 +63,5 @@ Damit historische KPI-Zeitreihen (MTTR, SLA-Erfüllungsgrad, Ticketvolumen, CSAT
 * **Troubleshooting – Nach Ticket-Schließung wird keine CSAT-E-Mail versendet:**  
   Prüfe:
   1. Ist `SystemModule::REPORTING_CSAT` aktiv?
-  2. Ist unter `/admin/settings?tab=csat` die CSAT-Befragung für das betreffende Service-Center eingeschaltet?
+  2. Ist unter `/admin/csat?tab=settings` die CSAT-Befragung für das betreffende Service-Center eingeschaltet?
   3. Hat der Melder innerhalb des konfigurierten Cooldown-Zeitraums bereits eine CSAT-Einladung erhalten oder in `/profile/notifications` Feedback-Mails deaktiviert?

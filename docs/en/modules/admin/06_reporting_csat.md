@@ -13,7 +13,7 @@ The **Reports, KPIs & CSAT (`reporting_csat`)** module covers administration of 
 
 | Administration Area | URL Path | Responsible Admin / Domain Controller | Core Services & Tables |
 | :--- | :--- | :--- | :--- |
-| **CSAT Analytics & Response Options** | `/admin/csat`, `/admin/settings?tab=csat` | `CsatController`, `SystemSettingsController` | `CsatService` (`ticket_feedback`, `csat_options`) |
+| **CSAT Analytics & Settings** | `/admin/csat` (`?tab=overview\|settings`) | `CsatController`, `SystemSettingsController` | `CsatService` (`ticket_feedback`, `csat_options`) |
 | **GDPR Retention & Metrics Preservation** | `/admin/gdpr` | `GdprController` | `GdprService` (`gdpr_settings`, `gdpr_cleanup_logs`) |
 | **Operational & Strategic Reporting** | `/reports`, `/reports/export`, `/api/kpi/summary` | `ReportController`, `KpiController` | `ReportingService` |
 
@@ -21,9 +21,9 @@ The **Reports, KPIs & CSAT (`reporting_csat`)** module covers administration of 
 
 ## 2. Admin GUI & Module Configuration
 
-### 2.1 Configuring the CSAT Customer Survey (`/admin/settings?tab=csat` & `/admin/csat`)
+### 2.1 Configuring the CSAT Customer Survey (`/admin/csat?tab=settings` & `/admin/csat`)
 1. **Global & Service Center–Specific Activation:**
-   * Open `/admin/settings?tab=csat`.
+   * Open `/admin/csat?tab=settings` (the **Settings** tab directly inside CSAT administration).
    * Define whether CSAT survey invitations are sent after ticket closure globally or only for selected **Service Centers**.
    * Configure the **token validity period** (e.g., 14 days) as well as an optional **cooldown period** per Requester (so frequent Requesters do not receive a survey email for every single ticket on the same day).
 2. **Maintain Structured Feedback Options (`/admin/csat`):**
@@ -44,7 +44,7 @@ To keep historical KPI time series (MTTR, SLA compliance rate, ticket volume, av
 | :--- | :--- | :--- |
 | `reports.view` / `reports.export` | View the KPI cockpit at `/reports` and export reports as CSV/JSON | `teamlead`, `revisor`, `admin` |
 | `csat.manage` | Evaluate individual CSAT ratings under `/admin/csat` and maintain response tags | `admin`, `teamlead` |
-| `system.settings` | Adjust global CSAT parameters under `/admin/settings?tab=csat` | `admin` |
+| `system.settings` | Adjust global CSAT parameters under `/admin/csat?tab=settings` | `admin` |
 | `gdpr.manage` | Manage GDPR retention periods and pseudonymization runs under `/admin/gdpr` | `admin` |
 
 ---
@@ -63,5 +63,5 @@ To keep historical KPI time series (MTTR, SLA compliance rate, ticket volume, av
 * **Troubleshooting – No CSAT email is sent after ticket closure:**  
   Check the following:
   1. Is `SystemModule::REPORTING_CSAT` enabled?
-  2. Is the CSAT survey enabled for the relevant Service Center under `/admin/settings?tab=csat`?
+  2. Is the CSAT survey enabled for the relevant Service Center under `/admin/csat?tab=settings`?
   3. Has the Requester already received a CSAT invitation within the configured cooldown period, or disabled feedback emails under `/profile/notifications`?

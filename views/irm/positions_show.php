@@ -15,7 +15,7 @@ declare(strict_types=1);
  */
 $isIrmEnabled = (bool) ($isIrmEnabled ?? true);
 $basePositionPath = (string) ($basePositionPath ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings/positions'));
-$listUrl = (string) ($listUrl ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings?tab=positions'));
+$listUrl = (string) ($listUrl ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings/positions'));
 $canManage = \App\Core\Session::hasPermission('irm.positions.manage')
     || \App\Core\Session::hasPermission('irm.admin')
     || \App\Core\Session::hasPermission('system.settings');
@@ -25,7 +25,7 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="<?= e($listUrl) ?>" class="btn btn-sm btn-outline">
-            <?= svg_icon('arrow-left') ?> <?= $isIrmEnabled ? _e('irm.positions_show.btn_back_irm') : _e('irm.positions_show.btn_back_settings') ?>
+            <?= svg_icon('arrow-left') ?> <?= _e('irm.positions_show.btn_back_irm') ?>
         </a>
     </div>
     <div class="page-toolbar-right action-group">

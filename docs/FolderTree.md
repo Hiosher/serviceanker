@@ -1575,6 +1575,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 096-log-rotation-and-overflow-protection.md
 │   │   ├── 097-custom-role-editing-and-base-role-change.md
 │   │   ├── 098-filesystem-hardening-and-storage-diagnostics.md
+│   │   ├── 099-admin-navigation-and-settings-restructuring.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1763,6 +1764,7 @@ serviceanker/                       # Repository-Root
 │       └── .gitkeep
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
+│       ├── AdminNavigationAndSettingsRestructuringTest.php
 │       ├── AiDomainIntegrationAndAssistantsTest.php
 │       ├── AiIntegrationHardeningTest.php
 │       ├── AppProcurementAccessTest.php
@@ -1936,10 +1938,13 @@ serviceanker/                       # Repository-Root
 │   │   │   └── index.php
 │   │   ├── settings/
 │   │   │   ├── documentation.php
-│   │   │   └── index.php
+│   │   │   ├── platform.php
+│   │   │   └── system.php
 │   │   ├── sla_profiles.php
 │   │   ├── templates/
 │   │   │   ├── form.php
+│   │   │   └── index.php
+│   │   ├── transitions/
 │   │   │   └── index.php
 │   │   ├── users.php
 │   │   ├── user_edit.php

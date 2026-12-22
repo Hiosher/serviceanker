@@ -532,10 +532,13 @@ $router->get('/admin/csat', [CsatController::class, 'index'], [AuthMiddleware::c
 $router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
 
-// F-014: Systemeinstellungen, CSAT & SSL/TLS-Zertifikatsverwaltung
+// F-014 & F-099: Systemeinstellungen (Plattform & Oberfläche / Systembetrieb & Technik), Ticket-Statusübergänge & Legacy-Weiche
 $router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,system.modules.manage']);
-$router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
-$router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/settings/platform', [SystemSettingsController::class, 'platform'], [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
+$router->get('/admin/settings/system', [SystemSettingsController::class, 'system'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/transitions', [SystemSettingsController::class, 'transitions'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
+$router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings/platform?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
+$router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings/platform?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
 $router->get('/admin/settings/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/documentation', [SystemSettingsController::class, 'documentation'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings', [SystemSettingsController::class, 'saveCsat'], [AuthMiddleware::class, 'can:system.settings']);

@@ -2,7 +2,9 @@
  * ServiceAnker – Systemeinstellungen & Dokumentations-Explorer (Teilpaket 6E)
  *
  * Kapselt sämtliche Client-Logik für:
- * - views/admin/settings/index.php
+ * - views/admin/settings/platform.php
+ * - views/admin/settings/system.php
+ * - views/admin/transitions/index.php
  * - views/admin/settings/documentation.php
  */
 import { confirm as modalConfirm, toast } from './modal.js';

@@ -80,9 +80,9 @@ final class SystemSettingsDocumentationIntegrationTest
 
     private function testDocumentationTabIncludesExplorerListAndSearch(): void
     {
-        $settingsView = (string) file_get_contents($this->rootDir . '/views/admin/settings/index.php');
-        if (!str_contains($settingsView, 'doc-explorer-container') || !str_contains($settingsView, 'doc_explorer_sidebar.php')) {
-            throw new RuntimeException("views/admin/settings/index.php bindet das gemeinsame Dokumenten-Explorer-Partial nicht ein.");
+        $platformView = (string) file_get_contents($this->rootDir . '/views/admin/settings/platform.php');
+        if (!str_contains($platformView, '/admin/settings/documentation/visibility') || !str_contains($platformView, 'href="/documentation/admin"')) {
+            throw new RuntimeException("views/admin/settings/platform.php enthält nicht Sichtbarkeitsformular und Link ins Dokumentations-Center.");
         }
         $this->assertions += 2;
 
@@ -133,9 +133,9 @@ final class SystemSettingsDocumentationIntegrationTest
 
     private function testSettingsViewIncludesDocumentationTab(): void
     {
-        $viewContent = (string) file_get_contents($this->rootDir . '/views/admin/settings/index.php');
+        $viewContent = (string) file_get_contents($this->rootDir . '/views/admin/settings/platform.php');
         if (!str_contains($viewContent, 'data-tab="tab-documentation"') || !str_contains($viewContent, 'id="tab-documentation"')) {
-            throw new RuntimeException("views/admin/settings/index.php enthält nicht den Tab 'tab-documentation'.");
+            throw new RuntimeException("views/admin/settings/platform.php enthält nicht den Tab 'tab-documentation'.");
         }
         $this->assertions += 2;
     }

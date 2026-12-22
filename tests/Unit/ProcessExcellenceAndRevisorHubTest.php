@@ -360,7 +360,7 @@ final class ProcessExcellenceAndRevisorHubTest
 
             $csatRevisorHtml = $renderTemplate('views/admin/csat/index.php', $csatVars);
             $this->assertTrue(str_contains($csatRevisorHtml, 'href="/reports"'), 'Revisor sieht Berichtexport-Link in /admin/csat bei aktivem reporting_csat');
-            $this->assertTrue(!str_contains($csatRevisorHtml, '/admin/settings?tab=csat'), 'Revisor sieht keine Admin-CSAT-Einstellungsbuttons in /admin/csat');
+            $this->assertTrue(!str_contains($csatRevisorHtml, '/admin/csat?tab=settings'), 'Revisor sieht keine Admin-CSAT-Einstellungsbuttons in /admin/csat');
             $this->assertTrue(str_contains($csatRevisorHtml, 'INC-2026-00042'), 'Revisor sieht CSAT-Feedbackzeilen in /admin/csat');
 
             // 2. Rolle ADMIN bei aktivem Modul reporting_csat
@@ -376,7 +376,7 @@ final class ProcessExcellenceAndRevisorHubTest
             $this->assertTrue(str_contains($adminRevisorHtml, '192.0.2.10'), 'Admin mit audit.view_ip sieht Klartext-IP in /revisor');
 
             $csatAdminHtml = $renderTemplate('views/admin/csat/index.php', array_merge($csatVars, ['canManage' => true]));
-            $this->assertTrue(str_contains($csatAdminHtml, '/admin/settings?tab=csat'), 'Admin sieht Systemeinstellungen- und Aktivieren-Links in /admin/csat');
+            $this->assertTrue(str_contains($csatAdminHtml, '/admin/csat?tab=settings'), 'Admin sieht Einstellungs-Tab und Aktivieren-Link in /admin/csat');
             $this->assertTrue(str_contains($csatAdminHtml, 'href="/reports"'), 'Admin sieht Berichtexport-Link in /admin/csat');
 
             // 3. Deaktiviertes Modul reporting_csat: /revisor bleibt nutzbar mit CSV-Export, aber ohne PDF-Link

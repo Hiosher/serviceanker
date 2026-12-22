@@ -18,12 +18,14 @@ use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use App\Services\AppProcurementBlueprintService;
+use App\Services\AppProcurementPdfService;
 use PDO;
 use Throwable;
 
 final readonly class AppProcurementBlueprintController
 {
     private AppProcurementBlueprintService $blueprintService;
+    private AppProcurementPdfService $procurementPdfService;
     private ServiceCenterRepository $serviceCenterRepository;
     private RoleRepository $roleRepository;
     private UserRepository $userRepository;
@@ -37,6 +39,7 @@ final readonly class AppProcurementBlueprintController
         ?UserRepository $userRepository = null,
         ?IrmRepository $irmRepository = null,
         ?\App\Repositories\SlaRepository $slaRepository = null,
+        ?AppProcurementPdfService $procurementPdfService = null,
     ) {
         $pdo = null;
         try {
@@ -46,6 +49,7 @@ final readonly class AppProcurementBlueprintController
         }
 
         $this->blueprintService        = $blueprintService ?? new AppProcurementBlueprintService($pdo);
+        $this->procurementPdfService   = $procurementPdfService ?? new AppProcurementPdfService();
         $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
         $this->roleRepository          = $roleRepository ?? new RoleRepository($pdo);
         $this->userRepository          = $userRepository ?? new UserRepository($pdo);
@@ -56,10 +60,17 @@ final readonly class AppProcurementBlueprintController
     public function index(Request $request): void
     {
         $blueprints = $this->blueprintService->getAllBlueprints(false);
+        $canManagePdf = !Session::isReadOnlyRevisor() && Session::hasPermission('system.settings');
+        $requestedTab = (string) $request->query('tab', 'blueprints');
+        $activeTab = ($requestedTab === 'pdf' && $canManagePdf) ? 'pdf' : 'blueprints';
+        $procurementPdfSettings = $canManagePdf ? $this->procurementPdfService->getPdfSettings() : null;
 
         View::render('admin/procurement_blueprints/index', [
-            'pageTitle'  => Translator::trans('procurement.titles.blueprints_index'),
-            'blueprints' => $blueprints,
+            'pageTitle'              => Translator::trans('procurement.titles.blueprints_index'),
+            'blueprints'             => $blueprints,
+            'activeTab'              => $activeTab,
+            'canManagePdf'           => $canManagePdf,
+            'procurementPdfSettings' => $procurementPdfSettings,
         ]);
     }
 
