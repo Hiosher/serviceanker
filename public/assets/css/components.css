@@ -15111,6 +15111,135 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     max-width: 22rem;
 }
 
+.irm-blueprint-filter-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-md);
+    flex-wrap: wrap;
+}
+
+.irm-blueprint-filter-field {
+    min-width: 17.5rem;
+    max-width: 26rem;
+    flex: 1 1 17.5rem;
+}
+
+.irm-blueprint-save-footer {
+    padding: var(--space-md) var(--space-lg);
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-surface-subtle, var(--bg-surface));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.irm-blueprint-comment-group {
+    width: 100%;
+}
+
+.irm-history-diff-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+}
+
+.irm-history-diff-group {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+}
+
+.irm-template-desc-group {
+    margin-top: var(--space-md);
+}
+
+.irm-payload-details summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.irm-payload-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.irm-queue-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.irm-queue-table th,
+.irm-queue-table td {
+    vertical-align: top;
+}
+
+.irm-queue-col-job {
+    width: 12%;
+}
+
+.irm-queue-col-user {
+    width: 17%;
+}
+
+.irm-queue-col-entitlement {
+    width: 22%;
+}
+
+.irm-queue-col-provisioning {
+    width: 20%;
+}
+
+.irm-queue-col-status {
+    width: 17%;
+}
+
+.irm-queue-col-actions {
+    width: 12%;
+}
+
+.irm-queue-meta-row {
+    margin-top: var(--space-xs);
+}
+
+.irm-queue-badge {
+    white-space: normal;
+    line-height: 1.3;
+    text-align: left;
+}
+
+.irm-queue-wrap {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.irm-queue-ticket-link {
+    margin-top: var(--space-xs);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.irm-queue-status-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.irm-queue-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-xs);
+}
+
+@media (max-width: 1024px) {
+    .irm-queue-table {
+        table-layout: auto;
+    }
+}
+
 .adm-rbac-status-filter {
     width: auto;
     min-width: 10.5rem;

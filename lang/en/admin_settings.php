@@ -837,6 +837,7 @@ return [
 
     'webhooks' => [
         'page_title'                   => 'Webhooks & Monitoring Integrations – ServiceAnker',
+        'irm_connectors_btn'           => 'IRM Application Connectors',
         'new_token_alert_title'        => 'New monitoring API token',
         'new_token_alert_desc'         => 'Copy this token now. It will not be shown again.',
         'new_token_header_prefix'      => 'Header:',

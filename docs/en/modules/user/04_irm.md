@@ -17,6 +17,7 @@ The **Identity & Rights Management (`irm`)** module provides a full-featured Ide
 | **My Active Permissions & Requests** | `/irm/my-access` | `AccessRequestController` | All Users |
 | **Team Permissions (Managers)** | `/irm/team-access` | `AccessRequestController` | Approver (Managers), Teamlead |
 | **Entitlement Catalog & Target Blueprints** | `/irm/entitlements` | `EntitlementController` | Agent, Teamlead, Approver, Auditor (Revisor) |
+| **Provisioning Connectors (Webhooks)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | Teamlead, Auditor (Read-Only), Admin |
 | **Organizational Positions & Hierarchy** | `/irm/positions` | `PositionController` | Teamlead, Approver, Auditor (Revisor), Admin |
 | **Target System Import & Reconciliation** | `/irm/actual-entitlements` | `TargetSystemImportController` | Agent, Teamlead, Auditor (Revisor), Admin |
 | **Recertification Campaigns (Access Review)** | `/irm/certification` | `CertificationController` | Approver, Teamlead, Auditor (Revisor), Admin |
@@ -55,7 +56,7 @@ stateDiagram-v2
 1. **Review Your Own Access (`/irm/my-access`):**
    * View all permissions currently assigned to you with full transparency (separated into position-based target blueprints and individual requests) along with their expiration dates.
 2. **Request a New Permission (`/irm/request`):**
-   * Select the target application and the desired entitlement from the catalog.
+   * Select the target application (only systems with at least one active entitlement are listed automatically) and the desired entitlement from the catalog.
    * Enter a business **Justification** and optionally specify an **Expiration Date** (*Time-limited permission until*).
    * Click **Submit Request**. You receive a tracking number in the format `IRM#YYYY-MM-DD-SeqNo`.
 
@@ -72,10 +73,10 @@ stateDiagram-v2
 
 ### 3.3 For Access Managers & IT Agents: Provisioning & Target-Actual Reconciliation
 1. **Work Through the Provisioning Queue (`/irm/queue`):**
-   * While LDAP / Active Directory groups are provisioned fully automatically by the background worker, manual target-system tasks (access *Grant* or *Revoke*) land in `/irm/queue`.
-   * Perform the change in the target system and confirm the task by clicking **Mark as Completed**.
+   * While LDAP / Active Directory groups and configured application webhooks are processed automatically by the background worker, manual target-system tasks (access *Grant* or *Revoke*) generate a service request ticket linked directly inside `/irm/queue` for the access manager.
+   * If an automatic job fails, you can either re-run it via **Retry** or convert it into a linked manual work ticket via **Convert to Manual**.
 2. **Import & Reconcile Actual Target System Data (`/irm/actual-entitlements`):**
-   * Upload a current permission export (CSV) from the target system.
+   * Upload a current permission export (CSV) from the target system; existing column mapping templates can be edited at any time under `/irm/actual-entitlements/templates`.
    * ServiceAnker immediately computes the **Delta between Target (IRM) and Actual (Target System)**:
      * **Shadow Permissions (Orphaned / Unapproved):** Present in the target system without a valid IRM approval → create a revocation task in 1 click or retroactively document authorization.
      * **Missing Permissions (Missing in Target):** Approved in IRM but not yet configured in the target system → trigger follow-up provisioning.

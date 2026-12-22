@@ -28,6 +28,7 @@ use App\Exceptions\ValidationException;
 use App\Repositories\ChangeManagementRepository;
 use App\Repositories\CiSoftwareComponentRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SoftwareLicenseRepository;
 use App\Repositories\VulnerabilityAdvisoryRepository;
@@ -196,6 +197,30 @@ final readonly class CmdbController
             $openVulnerabilities = [];
         }
 
+        $isIrmModuleActive = $modService->isEnabled(SystemModule::IRM);
+        $canViewIrmConnectors = $isIrmModuleActive && (
+            $isGlobalPrivileged
+            || Session::hasPermission('irm.admin')
+            || Session::hasPermission('irm.entitlements.manage')
+            || Session::hasPermission('irm.ci.manage_entitlements')
+            || Session::hasPermission('webhook.manage')
+            || Session::hasPermission('irm.audit.view')
+        );
+        $canManageIrmConnectors = $isIrmModuleActive && !Session::isReadOnlyRevisor() && (
+            $roleSlug === 'admin'
+            || Session::hasPermission('irm.admin')
+            || Session::hasPermission('webhook.manage')
+        );
+        $irmConnectors = [];
+        if ($canViewIrmConnectors) {
+            try {
+                $pdo = Database::getConnection();
+                $irmConnectors = (new IrmProvisioningConnectorRepository($pdo))->findDirectlyBoundToCi($id);
+            } catch (Throwable) {
+                $irmConnectors = [];
+            }
+        }
+
         View::render('cmdb/show', [
             'pageTitle'              => Translator::trans('cmdb.page_titles.show', ['name' => $ci->name, 'ci_number' => $ci->ciNumber]),
             'ci'                     => $ci,
@@ -220,6 +245,10 @@ final readonly class CmdbController
             'canViewVulnerabilities' => $canViewVulnerabilities,
             'softwareComponents'     => $softwareComponents,
             'openVulnerabilities'    => $openVulnerabilities,
+            'isIrmModuleActive'      => $isIrmModuleActive,
+            'canViewIrmConnectors'   => $canViewIrmConnectors,
+            'canManageIrmConnectors' => $canManageIrmConnectors,
+            'irmConnectors'          => $irmConnectors,
             'securityCriticalities'  => CiSecurityCriticality::cases(),
             'networkExposures'       => CiNetworkExposure::cases(),
         ]);

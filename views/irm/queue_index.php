@@ -55,65 +55,107 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
 <div class="card">
 
     <div class="table-responsive">
-        <table class="table table-hover">
+        <table class="table table-hover irm-queue-table">
             <thead>
                 <tr>
-                    <th><?= _e('irm.queue.col_id') ?></th>
-                    <th><?= _e('irm.common.col_action') ?></th>
-                    <th><?= _e('irm.queue.col_user') ?></th>
-                    <th><?= _e('irm.common.col_ci') ?></th>
-                    <th><?= _e('irm.queue.col_entitlement') ?></th>
-                    <th><?= _e('irm.common.col_provisioning_type') ?></th>
-                    <th><?= _e('irm.queue.col_attempts') ?></th>
-                    <th><?= _e('irm.common.col_status') ?></th>
-                    <th class="text-right"><?= _e('irm.common.col_action') ?></th>
+                    <th class="irm-queue-col-job"><?= _e('irm.queue.col_job') ?></th>
+                    <th class="irm-queue-col-user"><?= _e('irm.queue.col_user') ?></th>
+                    <th class="irm-queue-col-entitlement"><?= _e('irm.queue.col_system_entitlement') ?></th>
+                    <th class="irm-queue-col-provisioning"><?= _e('irm.queue.col_provisioning_ticket') ?></th>
+                    <th class="irm-queue-col-status"><?= _e('irm.common.col_status') ?></th>
+                    <th class="text-right irm-queue-col-actions"><?= _e('irm.common.col_actions') ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($items)): ?>
                     <tr>
-                        <td colspan="9" class="empty-cell"><?= _e('irm.queue.empty') ?></td>
+                        <td colspan="6" class="empty-cell"><?= _e('irm.queue.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($items as $item): ?>
+                        <?php
+                        $ticketStatusEnum = $item->manualTicketStatus !== null
+                            ? \App\Enums\TicketStatus::tryFrom($item->manualTicketStatus)
+                            : null;
+                        $canConvertManual = $canManage
+                            && $item->status === \App\Enums\IrmQueueStatus::FAILED
+                            && $item->manualTicketId === null
+                            && $item->provisioningType !== \App\Enums\IrmProvisioningType::MANUAL_TICKET;
+                        ?>
                         <tr>
-                            <td><span class="text-mono fw-bold">#<?= (int) $item->id ?></span></td>
-                            <td>
-                                <span class="badge <?= $item->action === \App\Enums\IrmQueueAction::GRANT ? 'badge-success' : 'badge-danger' ?>">
-                                    <?= e($item->action->label()) ?>
-                                </span>
+                            <td class="irm-queue-col-job">
+                                <div class="text-mono fw-bold">#<?= (int) $item->id ?></div>
+                                <div class="irm-queue-meta-row">
+                                    <span class="badge irm-queue-badge <?= $item->action === \App\Enums\IrmQueueAction::GRANT ? 'badge-success' : 'badge-danger' ?>">
+                                        <?= e($item->action->label()) ?>
+                                    </span>
+                                </div>
                             </td>
-                            <td>
+                            <td class="irm-queue-col-user">
                                 <strong><?= e($item->userName) ?></strong>
-                                <div class="text-muted irm-subtext"><?= e($item->userEmail) ?></div>
+                                <div class="text-muted irm-subtext irm-queue-wrap"><?= e($item->userEmail) ?></div>
                             </td>
-                            <td><?= e($item->ciName ?? '–') ?></td>
-                            <td>
+                            <td class="irm-queue-col-entitlement">
+                                <div class="text-muted irm-subtext-xs"><?= e($item->ciName ?? '–') ?></div>
                                 <strong><?= e($item->entitlementName) ?></strong>
                                 <?php if ($item->provisioningTarget): ?>
-                                    <div class="text-muted text-mono irm-subtext-xs"><?= e($item->provisioningTarget) ?></div>
+                                    <div class="text-muted text-mono irm-subtext-xs irm-queue-wrap"><?= e($item->provisioningTarget) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td>
-                                <span class="badge <?= $item->provisioningType === \App\Enums\IrmProvisioningType::LDAP_GROUP ? 'badge-info' : 'badge-neutral' ?>">
+                            <td class="irm-queue-col-provisioning">
+                                <span class="badge irm-queue-badge <?= $item->provisioningType !== \App\Enums\IrmProvisioningType::MANUAL_TICKET ? 'badge-info' : 'badge-neutral' ?>">
                                     <?= e($item->provisioningType?->label() ?? __('irm.common.manual_fallback')) ?>
                                 </span>
-                            </td>
-                            <td><?= (int) $item->attempts ?></td>
-                            <td>
-                                <span class="badge <?= e($item->status->badgeClass()) ?>">
-                                    <?= e($item->status->label()) ?>
-                                </span>
-                                <?php if ($item->errorMessage): ?>
-                                    <div class="text-danger irm-subtext-xs"><?= e($item->errorMessage) ?></div>
+                                <?php if ($item->manualTicketId !== null): ?>
+                                    <div class="irm-queue-ticket-link">
+                                        <a href="<?= e(safe_href('/tickets/' . (int) $item->manualTicketId)) ?>" class="text-mono fw-bold">
+                                            <?= svg_icon('ticket') ?> <?= e($item->manualTicketNumber ?? ('#' . $item->manualTicketId)) ?>
+                                        </a>
+                                        <?php if ($ticketStatusEnum !== null): ?>
+                                            <span class="badge <?= e($ticketStatusEnum->badgeClass()) ?>">
+                                                <?= e($ticketStatusEnum->label()) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-right">
+                            <td class="irm-queue-col-status">
+                                <div class="irm-queue-status-head">
+                                    <span class="badge <?= e($item->status->badgeClass()) ?>">
+                                        <?= e($item->status->label()) ?>
+                                    </span>
+                                    <span class="text-muted irm-subtext-xs">
+                                        <?= _e('irm.queue.attempts_badge', ['count' => (int) $item->attempts]) ?>
+                                    </span>
+                                </div>
+                                <?php if ($item->errorMessage): ?>
+                                    <div class="text-danger irm-subtext-xs irm-queue-wrap"><?= e($item->errorMessage) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td class="text-right irm-queue-col-actions">
                                 <?php if ($canManage && ($item->status === \App\Enums\IrmQueueStatus::FAILED || $item->status === \App\Enums\IrmQueueStatus::PENDING)): ?>
-                                    <form method="POST" action="/irm/queue/<?= (int) $item->id ?>/retry" class="inline-form">
-                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-xs btn-outline"><?= _e('irm.queue.btn_retry') ?></button>
-                                    </form>
+                                    <div class="irm-queue-actions">
+                                        <form method="POST" action="/irm/queue/<?= (int) $item->id ?>/retry" class="inline-form">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <button type="submit" class="btn btn-xs btn-outline"><?= _e('irm.queue.btn_retry') ?></button>
+                                        </form>
+                                        <?php if ($canConvertManual): ?>
+                                            <form method="POST"
+                                                  action="/irm/queue/<?= (int) $item->id ?>/convert-manual"
+                                                  class="inline-form"
+                                                  data-confirm="<?= _e('irm.queue.convert_manual_confirm', ['id' => (int) $item->id]) ?>"
+                                                  data-confirm-title="<?= _e('irm.queue.convert_manual_title') ?>"
+                                                  data-confirm-type="warning"
+                                                  data-confirm-btn="<?= _e('irm.queue.btn_convert_manual') ?>">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <button type="submit" class="btn btn-xs btn-secondary">
+                                                    <?= svg_icon('ticket') ?> <?= _e('irm.queue.btn_convert_manual') ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="text-muted">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>

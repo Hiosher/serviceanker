@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Translator;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\Impact;
 use App\Enums\IrmEntitlementStatus;
@@ -13,6 +14,8 @@ use App\Enums\IrmQueueStatus;
 use App\Enums\Priority;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
 use App\Models\IrmProvisioningQueueItem;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmRepository;
@@ -24,13 +27,16 @@ use PDO;
 use Throwable;
 
 /**
- * Asynchroner Provisionierungs-Worker für die IRM-Provisioning-Queue (F-037 / F-041).
+ * Asynchroner Provisionierungs-Worker für die IRM-Provisioning-Queue (F-014 / F-100).
  *
  * Architektur- & Sicherheits-Invarianten:
- * - Verarbeitet ausstehende `GRANT`- und `REVOKE`-Jobs wahlweise vollautomatisch gegen
- *   LDAP/Active-Directory-Gruppen (`LDAP_GROUP`) oder erzeugt im manuellen Modus (`MANUAL`)
- *   ein dediziertes Service-Request-Arbeitsticket für den Access Manager.
- * - Fehlertolerantes Retry-Verhalten (max. 3 Versuche) und atomare Audit-Trail-Historisierung (Architekturregel 5 & 7).
+ * - Verarbeitet ausstehende `GRANT`- und `REVOKE`-Jobs vollautomatisch gegen LDAP/AD-Gruppen (`LDAP_GROUP`),
+ *   konfigurierte Anwendungs-Webhooks (`WEBHOOK`, SSRF-/TLS-gehärtet über `IrmProvisioningConnectorService`)
+ *   oder erzeugt im manuellen Modus (`MANUAL_TICKET`) ein direkt verlinktes Service-Request-Arbeitsticket
+ *   (`manual_ticket_id`) für den Berechtigungsmanager des CI.
+ * - Unterstützt die revisionssichere Überführung fehlgeschlagener automatischer Jobs in manuelle Aufträge
+ *   (`convertFailedJobToManual()`) sowie fehlertolerantes Retry-Verhalten (max. 3 Versuche) und atomare
+ *   Audit-Trail-Historisierung (Architekturregel 5 & 7).
  */
 final readonly class IrmProvisioningService
 {
@@ -43,6 +49,7 @@ final readonly class IrmProvisioningService
         private ?LdapClientInterface $ldapClient = null,
         private ?LdapConfigRepository $ldapConfigRepository = null,
         private ?CmdbRepository $cmdbRepository = null,
+        private ?IrmProvisioningConnectorService $connectorService = null,
     ) {}
 
     /**
@@ -64,8 +71,9 @@ final readonly class IrmProvisioningService
 
         foreach ($items as $item) {
             $counts['processed']++;
-            $success = false;
             $isManual = false;
+            $manualTicketInfo = null;
+            $webhookDispatchInfo = null;
 
             $this->irmRepository->updateQueueItemStatus(
                 id:           $item->id,
@@ -82,14 +90,14 @@ final readonly class IrmProvisioningService
 
                 if ($item->provisioningType === IrmProvisioningType::LDAP_GROUP) {
                     $this->processLdapProvisioning($item);
-                    $success = true;
                 } elseif ($item->provisioningType === IrmProvisioningType::MANUAL_TICKET) {
-                    $this->processManualTicketProvisioning($item);
-                    $success = true;
+                    $manualTicketInfo = $this->processManualTicketProvisioning($item);
                     $isManual = true;
+                } elseif ($item->provisioningType === IrmProvisioningType::WEBHOOK) {
+                    $webhookDispatchInfo = $this->processWebhookProvisioning($item);
                 } else {
-                    // Webhook oder sonstiges Zielsystem
-                    $success = true;
+                    $manualTicketInfo = $this->processManualTicketProvisioning($item);
+                    $isManual = true;
                 }
 
                 if ($item->action === IrmQueueAction::GRANT) {
@@ -107,6 +115,10 @@ final readonly class IrmProvisioningService
                     : IrmEntitlementStatus::REVOKED;
 
                 try {
+                    if ($manualTicketInfo !== null) {
+                        $this->irmRepository->linkManualTicketToQueueItem($item->id, $manualTicketInfo['ticket_id']);
+                    }
+
                     $this->irmRepository->updateQueueItemStatus(
                         id:           $item->id,
                         status:       IrmQueueStatus::COMPLETED,
@@ -116,19 +128,30 @@ final readonly class IrmProvisioningService
                     );
                     $this->irmRepository->updateUserEntitlementStatus($item->userEntitlementId, $newEntStatus);
 
+                    $auditNewValues = [
+                        'status'      => IrmQueueStatus::COMPLETED->value,
+                        'action'      => $item->action->value,
+                        'user_id'     => $item->userId,
+                        'entitlement' => $item->entitlementName,
+                        'connector'   => $item->provisioningType?->value,
+                    ];
+                    if ($manualTicketInfo !== null) {
+                        $auditNewValues['manual_ticket_id'] = $manualTicketInfo['ticket_id'];
+                        $auditNewValues['manual_ticket_number'] = $manualTicketInfo['ticket_number'];
+                    }
+                    if ($webhookDispatchInfo !== null) {
+                        $auditNewValues['connector_id'] = $webhookDispatchInfo['connector_id'];
+                        $auditNewValues['connector_name'] = $webhookDispatchInfo['connector_name'];
+                        $auditNewValues['http_code'] = $webhookDispatchInfo['http_code'];
+                    }
+
                     $this->auditLogger->record(new RecordAuditLogDto(
                         actorUserId: null,
                         entityType:  'irm_provisioning_queue',
                         entityId:    $item->id,
                         action:      'irm_provisioning_completed',
                         oldValues:   ['status' => 'processing'],
-                        newValues:   [
-                            'status'          => IrmQueueStatus::COMPLETED->value,
-                            'action'          => $item->action->value,
-                            'user_id'         => $item->userId,
-                            'entitlement'     => $item->entitlementName,
-                            'connector'       => $item->provisioningType?->value,
-                        ],
+                        newValues:   $auditNewValues,
                         ipAddress:   '127.0.0.1',
                         userAgent:   'CLI/IrmWorker',
                     ));
@@ -181,6 +204,125 @@ final readonly class IrmProvisioningService
         return $counts;
     }
 
+    /**
+     * Überführt einen fehlgeschlagenen automatischen Provisionierungsauftrag atomar und revisionssicher
+     * in einen manuellen Service-Request-Auftrag an den Berechtigungsmanager des CI (F-100).
+     *
+     * @return array{ticket_id: int, ticket_number: string}
+     */
+    public function convertFailedJobToManual(
+        int $queueId,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): array {
+        $item = $this->irmRepository->findQueueItemById($queueId);
+        if ($item === null) {
+            throw new NotFoundException(Translator::trans('irm.messages.queue_item_not_found', ['id' => $queueId]));
+        }
+
+        if ($item->status !== IrmQueueStatus::FAILED) {
+            throw new ValidationException(Translator::trans('irm.messages.queue_convert_only_failed'));
+        }
+
+        if ($item->manualTicketId !== null) {
+            throw new ValidationException(Translator::trans('irm.messages.queue_convert_already_linked', [
+                'ticket' => (string) ($item->manualTicketNumber ?? ('#' . $item->manualTicketId)),
+            ]));
+        }
+
+        if ($item->provisioningType === IrmProvisioningType::MANUAL_TICKET) {
+            throw new ValidationException(Translator::trans('irm.messages.queue_convert_already_manual'));
+        }
+
+        $escalationContext = sprintf(
+            "Hinweis (Manuelle Übernahme aus fehlgeschlagenem automatischem Provisionierungsauftrag #%d):\n" .
+            "- Ursprüngliche Bereitstellungsart: %s\n" .
+            "- Fehlgeschlagene Versuche: %d\n" .
+            "- Letzte Fehlermeldung: %s",
+            $item->id,
+            $item->provisioningType?->label() ?? 'Unbekannt',
+            $item->attempts,
+            $item->errorMessage !== null && trim($item->errorMessage) !== '' ? trim($item->errorMessage) : 'Keine Detailmeldung'
+        );
+
+        $newEntStatus = ($item->action === IrmQueueAction::GRANT)
+            ? IrmEntitlementStatus::ACTIVE
+            : IrmEntitlementStatus::REVOKED;
+
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $ticketInfo = $this->processManualTicketProvisioning($item, $escalationContext);
+
+            $this->irmRepository->linkManualTicketToQueueItem($item->id, $ticketInfo['ticket_id']);
+            $this->irmRepository->updateQueueItemStatus(
+                id:           $item->id,
+                status:       IrmQueueStatus::COMPLETED,
+                attempts:     $item->attempts,
+                errorMessage: null,
+                processedAt:  $this->clock->now(),
+            );
+            $this->irmRepository->updateUserEntitlementStatus($item->userEntitlementId, $newEntStatus);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_provisioning_queue',
+                entityId:    $item->id,
+                action:      'irm_provisioning_converted_manual',
+                oldValues:   [
+                    'status'            => $item->status->value,
+                    'provisioning_type' => $item->provisioningType?->value,
+                    'attempts'          => $item->attempts,
+                    'error_message'     => $item->errorMessage,
+                ],
+                newValues:   [
+                    'status'               => IrmQueueStatus::COMPLETED->value,
+                    'manual_ticket_id'     => $ticketInfo['ticket_id'],
+                    'manual_ticket_number' => $ticketInfo['ticket_number'],
+                    'action'               => $item->action->value,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            if ($ownTx) {
+                $this->pdo->commit();
+            }
+
+            return $ticketInfo;
+        } catch (Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @return array{http_code: int, connector_id: int, connector_name: string}
+     */
+    private function processWebhookProvisioning(IrmProvisioningQueueItem $item): array
+    {
+        if ($this->connectorService === null) {
+            throw new \RuntimeException(Translator::trans('irm.connectors.dispatch_missing', [
+                'ci' => (string) ($item->ciName ?? ('#' . (int) $item->ciId)),
+            ]));
+        }
+
+        $connector = $this->connectorService->resolveConnectorForQueueItem($item);
+        if ($connector === null) {
+            throw new \RuntimeException(Translator::trans('irm.connectors.dispatch_missing', [
+                'ci' => (string) ($item->ciName ?? ('#' . (int) $item->ciId)),
+            ]));
+        }
+
+        return $this->connectorService->dispatchProvisioningRequest($connector, $item);
+    }
+
     private function processLdapProvisioning(IrmProvisioningQueueItem $item): void
     {
         if ($this->ldapClient === null || $this->ldapConfigRepository === null) {
@@ -225,8 +367,13 @@ final readonly class IrmProvisioningService
         }
     }
 
-    private function processManualTicketProvisioning(IrmProvisioningQueueItem $item): void
-    {
+    /**
+     * @return array{ticket_id: int, ticket_number: string}
+     */
+    private function processManualTicketProvisioning(
+        IrmProvisioningQueueItem $item,
+        ?string $escalationContext = null,
+    ): array {
         $actionVerb = ($item->action === IrmQueueAction::GRANT) ? 'vergeben' : 'entziehen';
         $title = sprintf(
             "[IRM Auftrag] Berechtigung %s: %s für %s",
@@ -254,12 +401,28 @@ final readonly class IrmProvisioningService
             $actionVerb
         );
 
+        if ($escalationContext !== null && trim($escalationContext) !== '') {
+            $description .= "\n\n" . trim($escalationContext);
+        }
+
         $now = $this->clock->now();
         $tempNum = 'TMP-' . bin2hex(random_bytes(8));
 
-        $requesterId = $item->userId ?? $item->accessManagerId ?? 0;
+        $assigneeId = $this->resolveAccessManagerUserId($item);
+
+        $requesterId = $item->userId ?? $assigneeId ?? 0;
         if ($requesterId <= 0) {
             throw new \RuntimeException("IRM-Provisionierungs-Job #{$item->id} hat keinen gültigen Antragsteller (userId).");
+        }
+
+        $customFields = [
+            'irm_queue_item_id' => $item->id,
+            'ci_id'             => $item->ciId,
+            'action'            => $item->action->value,
+        ];
+        if ($escalationContext !== null) {
+            $customFields['escalated_from_failed'] = true;
+            $customFields['original_provisioning_type'] = $item->provisioningType?->value;
         }
 
         $ticketId = $this->ticketRepository->insertTicket(
@@ -267,7 +430,7 @@ final readonly class IrmProvisioningService
             type:            TicketType::SERVICE_REQUEST,
             catalogItemId:   null,
             requesterId:     $requesterId,
-            assignedAgentId: $item->accessManagerId,
+            assignedAgentId: $assigneeId,
             title:           $title,
             description:     $description,
             category:        'Zugriff & Identität',
@@ -275,11 +438,7 @@ final readonly class IrmProvisioningService
             impact:          Impact::LOW,
             urgency:         Urgency::MEDIUM,
             priority:        Priority::P3_MEDIUM,
-            customFields:    [
-                'irm_queue_item_id' => $item->id,
-                'ci_id'             => $item->ciId,
-                'action'            => $item->action->value,
-            ],
+            customFields:    $customFields,
             nowUtc:          $now,
             serviceCenterId: 1,
         );
@@ -287,13 +446,34 @@ final readonly class IrmProvisioningService
         $ticketNumber = $this->ticketRepository->nextTicketNumber('IRM', $now);
         $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
-        // Falls das CI einen expliziten Berechtigungsmanager besitzt, Ticket direkt zuweisen
-        if ($item->accessManagerId !== null) {
-            $this->ticketRepository->assignTicket($ticketId, $item->accessManagerId);
-        }
-
         if ($this->cmdbRepository !== null && $item->ciId !== null) {
             $this->cmdbRepository->linkTicketToAsset($ticketId, $item->ciId, 'affected');
         }
+
+        return [
+            'ticket_id'     => $ticketId,
+            'ticket_number' => $ticketNumber,
+        ];
+    }
+
+    private function resolveAccessManagerUserId(IrmProvisioningQueueItem $item): ?int
+    {
+        if ($item->accessManagerId !== null && $item->accessManagerId > 0) {
+            return $item->accessManagerId;
+        }
+
+        if ($item->accessManagerPositionId !== null && $item->accessManagerPositionId > 0) {
+            $holders = $this->irmRepository->findUsersByPosition($item->accessManagerPositionId, onlyActive: true);
+            foreach ($holders as $holder) {
+                if ($holder->isPrimary && $holder->userId > 0) {
+                    return $holder->userId;
+                }
+            }
+            if (isset($holders[0]) && $holders[0]->userId > 0) {
+                return $holders[0]->userId;
+            }
+        }
+
+        return null;
     }
 }

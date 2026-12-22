@@ -636,6 +636,53 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
     </div>
 </div>
 
+<?php if (!empty($isIrmModuleActive) && !empty($canViewIrmConnectors)): ?>
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('plug') ?> <?= _e('cmdb.show.irm_connectors_heading', ['count' => count($irmConnectors ?? [])]) ?></h3>
+        <?php if (!empty($canManageIrmConnectors)): ?>
+            <a href="<?= e(safe_href('/irm/entitlements/connectors?ci_id=' . (int) $ci->id)) ?>" class="btn btn-sm btn-outline">
+                <?= svg_icon('external-link') ?> <?= _e('cmdb.show.irm_connectors_manage') ?>
+            </a>
+        <?php endif; ?>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><?= _e('cmdb.show.irm_connectors_col_name') ?></th>
+                        <th><?= _e('cmdb.show.irm_connectors_col_url') ?></th>
+                        <th><?= _e('cmdb.show.irm_connectors_col_auth') ?></th>
+                        <th><?= _e('cmdb.show.irm_connectors_col_status') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($irmConnectors)): ?>
+                        <tr>
+                            <td colspan="4" class="empty-cell"><?= _e('cmdb.show.irm_connectors_empty') ?></td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($irmConnectors as $irmConn): ?>
+                            <tr>
+                                <td><strong><?= e($irmConn->name) ?></strong></td>
+                                <td class="text-mono"><?= e($irmConn->httpMethod) ?> <?= e($irmConn->targetUrl) ?></td>
+                                <td><span class="badge badge-info"><?= e($irmConn->authType->label()) ?></span></td>
+                                <td>
+                                    <span class="badge <?= $irmConn->isActive ? 'badge-success' : 'badge-neutral' ?>">
+                                        <?= $irmConn->isActive ? _e('irm.common.status_active') : _e('irm.common.status_inactive') ?>
+                                    </span>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php if ($canManageSbom): ?>
 <div id="modal-upload-sbom" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">

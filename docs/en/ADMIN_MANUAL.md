@@ -85,7 +85,7 @@ In addition to this comprehensive administrative reference, standalone, in-depth
    - 7.5 [External CMDB Connectors & i-doit Federation](#75-external-cmdb-connectors--i-doit-federation)
 8. [Identity & Rights Management (IRM) Administration](#8-identity--rights-management-irm-administration)
    - 8.1 [Target Systems (CMDB CIs) & Actual-State Import (`TargetSystemImportController`)](#81-target-systems-cmdb-cis--actual-state-import-targetsystemimportcontroller)
-   - 8.2 [Entitlement Catalog, Organizational Positions & Access Requests](#82-entitlement-catalog-organizational-positions--access-requests)
+   - 8.2 [Entitlement Catalog, Provisioning Connectors, Organizational Positions & Access Requests](#82-entitlement-catalog-provisioning-connectors-organizational-positions--access-requests)
    - 8.3 [Target-vs-Actual Reconciliation & Shadow Access Detection](#83-target-vs-actual-reconciliation--shadow-access-detection)
    - 8.4 [Recertification Campaigns (`CertificationController`)](#84-recertification-campaigns-certificationcontroller)
    - 8.5 [Provisioning Queue & Fulfillment (`ProvisioningQueueController`)](#85-provisioning-queue--fulfillment-provisioningqueuecontroller)
@@ -768,13 +768,14 @@ Under **CMDB → External CMDB** (`/admin/cmdb/external`, managed via `ExternalC
 
 ### 8.1 Target Systems (CMDB CIs) & Actual-State Import (`TargetSystemImportController`)
 In ServiceAnker, CMDB Configuration Items (`/cmdb`, e.g., *Active Directory*, *SAP ERP*, *Salesforce*, *GitHub Enterprise*) act directly as IRM target systems:
-* **Entitlement Objects on the CI:** In the CI detail view (`/cmdb/{id}`) or centrally in the entitlement catalog, you maintain the roles, groups, and system privileges available in each target system.
-* **Actual-State Import & Mapping Templates (`/irm/actual-entitlements`, `/irm/actual-entitlements/templates`):** Using `TargetSystemImportController`, import CSV or JSON exports of actual entitlement assignments from target systems (including reusable column mapping templates and automatic delimiter detection).
+* **Entitlement Objects & Connectors on the CI:** In the CI detail view (`/cmdb/{id}`), directly bound IRM provisioning connectors are displayed read-only with a direct link to IRM, while the available roles, groups, and system privileges are maintained centrally in the entitlement catalog.
+* **Actual-State Import & Editable Mapping Templates (`/irm/actual-entitlements`, `/irm/actual-entitlements/templates`):** Using `TargetSystemImportController`, import CSV exports of actual entitlement assignments from target systems; existing column mapping templates can be edited or deleted directly from the list.
 
-### 8.2 Entitlement Catalog, Organizational Positions & Access Requests
-* **Entitlements (`EntitlementController`, `/irm/entitlements`):** Maintain individual roles, groups, or system privileges (e.g., *SAP_FI_ACCOUNTANT*, *AD_VPN_ACCESS*) including criticality, System Owner approval requirements (`requires_owner_approval`), and Segregation of Duties (SoD) rules.
-* **Organizational Positions (`PositionController`, `/irm/positions` or `/admin/settings?tab=positions`):** Maintain position profiles (e.g., *Financial Accountant*, *Software Engineer*) with reporting hierarchy (`supervisor_position_id`), employee assignments (`user_positions`), and — when the IRM module is active — an automatic target entitlement matrix (`/irm/positions/{id}`, synchronized via `POST /irm/positions/{id}/sync-entitlements`). If the IRM module is disabled, maintaining position master data and assignments remains available as a dedicated **"Organizational Positions"** tab in System Settings (`/admin/settings?tab=positions` and `/admin/settings/positions/{id}`), ensuring CMDB, ticket approvals, and Application Procurement always have access to current organizational structures.
-* **Access Requests & Overviews (`AccessRequestController`, `/irm/request`, `/irm/my-access`, `/irm/team-access`):** Submit individual or position-based access requests with live SoD validation, view personal entitlements (*"My Permissions"*), and review subordinate access as a manager (*"Team Permissions"*).
+### 8.2 Entitlement Catalog, Provisioning Connectors, Organizational Positions & Access Requests
+* **Entitlements (`EntitlementController`, `/irm/entitlements`):** Maintain and edit individual roles, groups, or system privileges (e.g., *SAP_FI_ACCOUNTANT*, *AD_VPN_ACCESS*) including criticality, provisioning method (*Manual Task*, *LDAP/AD Group*, *REST Webhook*), and optional assignment of a provisioning connector.
+* **Application Provisioning Connectors (`ProvisioningConnectorController`, `/irm/entitlements/connectors`):** Central management of webhook connectors bound to specific applications (CIs) or global middleware endpoints (`POST`/`PUT`/`PATCH`, authentication via *Bearer*, *API Key Header*, or *HMAC-SHA256* with encrypted secrets, SSRF/TLS protection, anti-credential-rebinding on URL changes, and live connection tests). Directly linked from the CMDB CI detail page (`/cmdb/{id}`) and from `/admin/webhooks`.
+* **Organizational Positions (`PositionController`, `/irm/positions` or `/admin/settings/positions`):** Maintain position profiles (e.g., *Financial Accountant*, *Software Engineer*) with reporting hierarchy (`supervisor_position_id`), employee assignments (`user_positions`), and — when the IRM module is active — an application-filterable target entitlement matrix (`/irm/positions/{id}`, synchronized via `POST /irm/positions/{id}/sync-entitlements`) with a mandatory change comment and an inline change history loaded from the audit log. If the IRM module is disabled, maintaining position master data and assignments remains available under **Users & Access → Organizational Positions** (`/admin/settings/positions` and `/admin/settings/positions/{id}`).
+* **Access Requests & Overviews (`AccessRequestController`, `/irm/request`, `/irm/my-access`, `/irm/team-access`):** Submit individual or position-based access requests (`/irm/request` automatically lists only applications/CIs that have at least one active entitlement assigned), view personal entitlements (*"My Permissions"*), and review subordinate access as a manager (*"Team Permissions"*).
 
 ### 8.3 Target-vs-Actual Reconciliation & Shadow Access Detection
 When an actual-state snapshot is imported at `/irm/actual-entitlements` (`TargetSystemImportController`, `TargetSystemImportService`), ServiceAnker automatically reconciles the target system's real state against the approved target concept:
@@ -784,11 +785,11 @@ When an actual-state snapshot is imported at `/irm/actual-entitlements` (`Target
 * From any snapshot, Administrators can launch a **Target-vs-Actual Reconciliation Campaign** (`POST /irm/certification`) or generate remediation tasks in one click.
 
 ### 8.4 Recertification Campaigns (`CertificationController`)
-* Under `/irm/certification` (`CertificationController`), Administrators launch periodic reviews (regular manager recertification or target-system reconciliation) and monitor progress at `/irm/certification/{id}`.
-* Managers and reviewers receive automated notifications to certify, revoke, or document time-bounded justified exceptions for their employees' access (`POST /irm/certification/{id}/decide` or `POST /irm/certification/{id}/regularize`).
+* Under `/irm/certification` (`CertificationController`), Administrators launch periodic reviews (regular target-target recertification or target-system reconciliation) and monitor progress at `/irm/certification/{id}`.
+* Managers and reviewers receive automated notifications to certify, revoke, or document time-bounded justified exceptions individually or in bulk via the bulk selection bar (`POST /irm/certification/{id}/decide`, `POST /irm/certification/{id}/bulk-decide`, or `POST /irm/certification/{id}/regularize`).
 
 ### 8.5 Provisioning Queue & Fulfillment (`ProvisioningQueueController`)
-Under `/irm/queue` (`ProvisioningQueueController`), Administrators and IT staff view all pending grant and revocation fulfillment tasks (`POST /irm/queue/{id}/retry`, `POST /irm/queue/run-batch`) generated after approvals or recertification decisions.
+Under `/irm/queue` (`ProvisioningQueueController`), Administrators and IT staff view all pending, completed, and failed grant and revocation tasks (`POST /irm/queue/{id}/retry`, `POST /irm/queue/run-batch`). Directly created manual tasks link their service request ticket (`IRM#...`) right inside the queue table; failed automatic jobs (LDAP or webhook) can be converted into a manual ticket for the access manager including full failure context via **"Convert to Manual"** (`POST /irm/queue/{id}/convert-manual`).
 
 ---
 

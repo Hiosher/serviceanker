@@ -18,6 +18,11 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
 <div id="webhooks-admin-root" data-admin-integrations="true" data-initial-tab="<?= e($activeTab) ?>">
     <div class="page-toolbar">
         <div class="page-toolbar-right action-group">
+            <?php if (!empty($canViewIrmConnectors)): ?>
+                <a href="/irm/entitlements/connectors" class="btn btn-outline btn-sm">
+                    <?= svg_icon('plug') ?> <?= _e('admin_settings.webhooks.irm_connectors_btn') ?>
+                </a>
+            <?php endif; ?>
             <a href="/admin/webhooks" class="btn btn-outline btn-sm">
                 <?= svg_icon('refresh') ?> <?= _e('admin_settings.common.refresh') ?>
             </a>

@@ -18,5 +18,6 @@ final readonly class UpdateIrmEntitlementDto
         public IrmProvisioningType $provisioningType = IrmProvisioningType::MANUAL_TICKET,
         public ?string $provisioningTarget = null,
         public bool $isActive = true,
+        public ?int $provisioningConnectorId = null,
     ) {}
 }

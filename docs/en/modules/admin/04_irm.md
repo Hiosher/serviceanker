@@ -14,7 +14,8 @@ The **Identity & Rights Management (`irm`)** module provides the central Identit
 | Administration Area | URL Path | Responsible Controller | Core Services & Tables |
 | :--- | :--- | :--- | :--- |
 | **Organizational Positions & Target Blueprints** | `/irm/positions` (Fallback: `/admin/settings/positions`) | `PositionController` | `PositionService` (`org_positions`, `position_entitlements`, `user_positions`) |
-| **Entitlement Catalog & Criticality** | `/irm/entitlements` | `EntitlementController` | `EntitlementService` (`entitlements`, `user_entitlements`) |
+| **Entitlement Catalog & Criticality** | `/irm/entitlements` | `EntitlementController` | `IrmService` (`irm_entitlements`, `irm_user_entitlements`) |
+| **Provisioning Connectors (Webhooks)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | `IrmProvisioningConnectorService` (`irm_provisioning_connectors`) |
 | **Request & Approval Control (`IRM#`)** | `/irm/request`, `/irm/team-access`, `/irm/my-access` | `AccessRequestController` | `AccessRequestService` (`access_requests`) |
 | **Provisioning Queue & Auto-Provisioning** | `/irm/queue` | `ProvisioningQueueController` | `IrmProvisioningService`, `LdapService` (`irm_provisioning_queue`) |
 | **Target System Import & Reconciliation** | `/irm/actual-entitlements` | `TargetSystemImportController` | `TargetSystemReconciliationService` (`irm_target_imports`, `irm_reconciliation_findings`) |
@@ -33,19 +34,24 @@ When the IRM module is disabled, ServiceAnker hides all IGA-specific navigation 
    * The supervisor position automatically determines the **First Approver (Stage 1)** for access and service requests.
 2. **Define Target Blueprints:**
    * Assign each position the standard entitlements that every holder of that role strictly requires.
+   * Use the built-in **application filter** to focus on individual systems in large catalogs (selections in hidden applications remain preserved when saving).
+   * Every change to the Target Blueprint requires a **mandatory comment** (at least 5 characters) and is recorded directly in the inline **change history**.
 3. **Assign Users (Joiner / Mover):**
    * Assign employees to their position. `PositionService` immediately computes the delta: missing target entitlements are automatically queued for provisioning, while obsolete entitlements from a previous position are automatically flagged for revocation (`Revoke`).
 
-### 2.2 Configuring the Entitlement Catalog & Auto-Provisioning (`/irm/entitlements`)
-1. **Create an Entitlement:**
+### 2.2 Configuring the Entitlement Catalog, Provisioning Connectors & Auto-Provisioning (`/irm/entitlements`, `/irm/entitlements/connectors`)
+1. **Create & Edit an Entitlement:**
    * Link the entitlement to a **CMDB Application Configuration Item (CI)** (whose business owner / Data Owner acts as the **Second Approver in Stage 2**).
    * Choose the criticality level (*Low*, *Medium*, *High*, *Critical*) and provisioning mode:
      * **Automatic via LDAP/AD (`ldap_group`):** Specify the Distinguished Name (`DN`) of the target Active Directory group. After approval, `cron_irm_provision.php` adds the user to the group without manual intervention.
-     * **Manual / Ticket Queue (`manual`):** Creates a structured provisioning job in `/irm/queue`.
+     * **REST Webhook / External Interface (`webhook`):** Points to an SSRF-/TLS-hardened application connector maintained under `/irm/entitlements/connectors` (bound to a specific CI or global middleware gateway, with optional *Bearer*, *API Key Header*, or *HMAC-SHA256* secret and live connection tests). Bound connectors are shown read-only with a direct link on the CMDB CI detail page (`/cmdb/{id}`).
+     * **Manual / Ticket Queue (`manual_ticket`):** Creates a structured service request ticket for the access manager and links it directly on the job entry under `/irm/queue`.
+2. **Manual Fallback in `/irm/queue`:**
+   * If an automatic LDAP or webhook job permanently fails (`FAILED`), staff can click **"Convert to Manual"** in `/irm/queue` to create a linked manual service request ticket containing the failure context for the access manager.
 
 ### 2.3 Target System Reconciliation (`/irm/actual-entitlements`) & Recertification (`/irm/certification`)
-* **Actual-vs.-Target Reconciliation:** Regularly import CSV permission exports from target systems (or use templates from `/data`). The system flags unauthorized **shadow permissions (Orphaned)** and enables immediate 1-click revocation.
-* **Launch Recertification Campaigns:** Under `/irm/certification`, create access review campaigns scoped to specific applications, criticality levels, or departments with a firm deadline. Entitlements that are rejected or not confirmed before the deadline automatically enter the revocation workflow.
+* **Actual-vs.-Target Reconciliation & Editable Import Templates:** Regularly import CSV permission exports from target systems; under `/irm/actual-entitlements/templates`, existing column mapping templates can be created, edited, and deleted at any time. The system flags unauthorized **shadow permissions** and orphaned accounts for immediate cleanup.
+* **Launch Recertification Campaigns:** Under `/irm/certification`, create target-target or target-actual access review campaigns with a firm deadline. Reviewers can confirm or revoke pending items individually or in bulk via the bulk selection toolbar.
 
 ---
 

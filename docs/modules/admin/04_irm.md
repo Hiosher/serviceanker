@@ -14,7 +14,8 @@ Das Modul **Identity & Rights Management (`irm`)** stellt das zentrale Identity 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
 | **Organisatorische Stellen & Sollkonzepte** | `/irm/positions` (Fallback: `/admin/settings/positions`) | `PositionController` | `PositionService` (`org_positions`, `position_entitlements`, `user_positions`) |
-| **Berechtigungskatalog & Kritikalität** | `/irm/entitlements` | `EntitlementController` | `EntitlementService` (`entitlements`, `user_entitlements`) |
+| **Berechtigungskatalog & Kritikalität** | `/irm/entitlements` | `EntitlementController` | `IrmService` (`irm_entitlements`, `irm_user_entitlements`) |
+| **Provisionierungs-Schnittstellen (Webhooks)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | `IrmProvisioningConnectorService` (`irm_provisioning_connectors`) |
 | **Antrags- & Freigabe-Steuerung (`IRM#`)** | `/irm/request`, `/irm/team-access`, `/irm/my-access` | `AccessRequestController` | `AccessRequestService` (`access_requests`) |
 | **Provisionierungs-Queue & Auto-Provisioning** | `/irm/queue` | `ProvisioningQueueController` | `IrmProvisioningService`, `LdapService` (`irm_provisioning_queue`) |
 | **Zielsystem-Import & Soll-Ist-Reconciliation** | `/irm/actual-entitlements` | `TargetSystemImportController` | `TargetSystemReconciliationService` (`irm_target_imports`, `irm_reconciliation_findings`) |
@@ -33,19 +34,24 @@ Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menü
    * Die Vorgesetzten-Stelle bestimmt automatisch den **Erstgenehmiger (Stufe 1)** bei Berechtigungs- und Serviceanträgen.
 2. **Sollkonzept hinterlegen:**
    * Ordne jeder Stelle die Standard-Berechtigungen zu, die jeder Inhaber dieser Funktion zwingend benötigt.
+   * Nutze den integrierten **Anwendungsfilter**, um bei großen Berechtigungskatalogen gezielt einzelne Systeme zu bearbeiten (Auswahlen in ausgeblendeten Anwendungen bleiben beim Speichern erhalten).
+   * Jede Änderung am Sollkonzept erfordert einen **Pflichtkommentar** (mind. 5 Zeichen) und erscheint revisionssicher in der direkt angezeigten **Änderungshistorie**.
 3. **Benutzer zuordnen (Joiner / Mover):**
    * Weise Mitarbeitern ihre Stelle zu. Der `PositionService` berechnet sofort das Delta: Fehlende Soll-Berechtigungen werden automatisch zur Provisionierung eingereiht, nicht mehr gültige Stellenrechte der alten Position werden automatisch zum Entzug (`Revoke`) vorgemerkt.
 
-### 2.2 Berechtigungskatalog & Auto-Provisioning konfigurieren (`/irm/entitlements`)
-1. **Berechtigung anlegen:**
+### 2.2 Berechtigungskatalog, Provisionierungs-Schnittstellen & Auto-Provisioning (`/irm/entitlements`, `/irm/entitlements/connectors`)
+1. **Berechtigung anlegen & bearbeiten:**
    * Verknüpfe die Berechtigung mit einem **CMDB-Anwendungs-CI** (dessen Fachverantwortlicher / Data Owner als **Zweitgenehmiger in Stufe 2** fungiert).
    * Wähle Kritikalität (*Niedrig*, *Mittel*, *Hoch*, *Kritisch*) und Provisionierungsart:
      * **Automatisch via LDAP/AD (`ldap_group`):** Hinterlege den Distinguished Name (`DN`) der Ziel-Active-Directory-Gruppe. Nach Freigabe fügt `cron_irm_provision.php` den Benutzer ohne manuellen Eingriff der Gruppe hinzu.
-     * **Manuell / Ticket-Queue (`manual`):** Erzeugt einen strukturierten Provisionierungsauftrag in `/irm/queue`.
+     * **REST Webhook / Externe Schnittstelle (`webhook`):** Verweist auf einen unter `/irm/entitlements/connectors` gepflegten, SSRF-/TLS-gehärteten Anwendungs-Konnektor (direkt an das CI gebunden oder global als Middleware-Gateway, mit optionalem *Bearer*-, *API-Key-Header*- oder *HMAC-SHA256*-Secret und Live-Verbindungstest). Auf der CMDB-CI-Detailseite (`/cmdb/{id}`) werden zugeordnete Konnektoren schreibgeschützt mit Direktlink angezeigt.
+     * **Manuell / Ticket-Queue (`manual_ticket`):** Erzeugt ein strukturiertes Service-Request-Ticket an den Berechtigungsmanager und verlinkt es direkt im Eintrag unter `/irm/queue`.
+2. **Manueller Fallback in `/irm/queue`:**
+   * Schlägt ein automatischer LDAP- oder Webhook-Auftrag dauerhaft fehl (`FAILED`), lässt sich der Eintrag in `/irm/queue` per **„Manuell beauftragen“** revisionssicher inkl. Fehlerkontext in ein verlinktes manuelles Ticket an den Berechtigungsmanager überführen.
 
 ### 2.3 Zielsystem-Abgleich (`/irm/actual-entitlements`) & Rezertifizierung (`/irm/certification`)
-* **Soll-Ist-Abgleich:** Importiere regelmäßig CSV-Berechtigungslisten aus Zielsystemen (oder nutze Vorlagen aus `/data`). Das System markiert unautorisierte **Schatten-Rechte (Orphaned)** und ermöglicht deren sofortigen Entzug per 1-Klick.
-* **Rezertifizierungskampagnen starten:** Lege unter `/irm/certification` Kampagnen für bestimmte Anwendungen, Kritikalitätsstufen oder Abteilungen mit festem Stichtag an. Nicht fristgerecht bestätigte oder abgelehnte Rechte gehen automatisch in den Entzugs-Workflow.
+* **Soll-Ist-Abgleich & editierbare Import-Vorlagen:** Importiere regelmäßig CSV-Berechtigungslisten aus Zielsystemen; unter `/irm/actual-entitlements/templates` lassen sich bestehende Spalten-Mapping-Vorlagen jederzeit anlegen, bearbeiten und löschen. Das System markiert unautorisierte **Schatten-Rechte** und verwaiste Konten zur direkten Bereinigung.
+* **Rezertifizierungskampagnen starten:** Lege unter `/irm/certification` Soll-Soll- oder Soll-Ist-Kampagnen mit festem Stichtag an. Prüfer können offene Einträge einzeln oder gebündelt über die Sammelauswahl bestätigen oder entziehen.
 
 ---
 

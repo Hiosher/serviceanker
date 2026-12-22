@@ -17,6 +17,7 @@ Das Modul **Identity & Rights Management (`irm`)** bildet ein vollwertiges Ident
 | **Meine aktiven Berechtigungen & Anträge** | `/irm/my-access` | `AccessRequestController` | Alle Benutzer |
 | **Team-Berechtigungen (Führungskräfte)** | `/irm/team-access` | `AccessRequestController` | Approver (Vorgesetzte), Teamlead |
 | **Berechtigungskatalog & Sollkonzepte** | `/irm/entitlements` | `EntitlementController` | Agent, Teamlead, Approver, Revisor |
+| **Provisionierungs-Schnittstellen (Webhooks)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | Teamlead, Revisor (Lesen), Admin |
 | **Organisatorische Stellen & Hierarchie** | `/irm/positions` | `PositionController` | Teamlead, Approver, Revisor, Admin |
 | **Zielsystem-Import & Soll-Ist-Abgleich** | `/irm/actual-entitlements` | `TargetSystemImportController` | Agent, Teamlead, Revisor, Admin |
 | **Rezertifizierungskampagnen (Access Review)** | `/irm/certification` | `CertificationController` | Approver, Teamlead, Revisor, Admin |
@@ -55,7 +56,7 @@ stateDiagram-v2
 1. **Eigene Rechte prüfen (`/irm/my-access`):**
    * Hier siehst du transparent alle dir aktuell zugewiesenen Berechtigungen (getrennt nach Stellen-Sollkonzept und Einzelanträgen) sowie deren Gültigkeitsdauer.
 2. **Neue Berechtigung beantragen (`/irm/request`):**
-   * Wähle die Ziel-Anwendung und die gewünschte Berechtigung aus dem Katalog.
+   * Wähle die Ziel-Anwendung (es werden automatisch nur Systeme angezeigt, denen aktive Berechtigungen zugeordnet sind) und die gewünschte Berechtigung aus dem Katalog.
    * Gib eine fachliche **Begründung** ein und lege optional ein **Ablaufdatum** (*Befristete Berechtigung bis*) fest.
    * Klicke auf **Antrag einreichen**. Du erhältst eine Vorgangsnummer im Format `IRM#YYYY-MM-DD-lfd.Nummer`.
 
@@ -72,10 +73,10 @@ stateDiagram-v2
 
 ### 3.3 Für Berechtigungsmanager & IT-Bearbeiter (Agents): Provisionierung & Soll-Ist-Abgleich
 1. **Provisionierungs-Queue abarbeiten (`/irm/queue`):**
-   * Während LDAP-/Active-Directory-Gruppen über den Hintergrund-Worker vollautomatisch geschaltet werden, landen manuelle Zielsystem-Aufträge (Verleihung *Grant* oder Entzug *Revoke*) in `/irm/queue`.
-   * Führe die Änderung im Zielsystem durch und bestätige den Auftrag mit **Als erledigt markieren**.
+   * Während LDAP-/Active-Directory-Gruppen und angebundene Anwendungs-Webhooks über den Hintergrund-Worker vollautomatisch geschaltet werden, erzeugen manuelle Zielsystem-Aufträge (Verleihung *Grant* oder Entzug *Revoke*) ein direkt in `/irm/queue` verlinktes Service-Request-Ticket für den Berechtigungsmanager.
+   * Schlägt ein automatischer Auftrag fehl, kannst du ihn über **Wiederholen** erneut ausführen oder über **Manuell beauftragen** direkt in ein verlinktes manuelles Arbeitsticket überführen.
 2. **Zielsystem-Ist-Daten importieren & abgleichen (`/irm/actual-entitlements`):**
-   * Lade einen aktuellen Berechtigungsexport (CSV) aus dem Zielsystem hoch.
+   * Lade einen aktuellen Berechtigungsexport (CSV) aus dem Zielsystem hoch; bestehende Spalten-Mapping-Vorlagen können unter `/irm/actual-entitlements/templates` jederzeit bearbeitet werden.
    * ServiceAnker berechnet sofort das **Delta zwischen Soll (IRM) und Ist (Zielsystem)**:
      * **Schatten-Berechtigungen (Orphaned / Unapproved):** Im Zielsystem vorhanden, aber ohne gültige IRM-Genehmigung → per 1-Klick Entzugs-Auftrag erzeugen oder nachdokumentieren.
      * **Fehlende Berechtigungen (Missing in Target):** Im IRM genehmigt, aber im Zielsystem noch nicht eingerichtet → Nachprovisionierung anstoßen.

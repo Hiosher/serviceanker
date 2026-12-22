@@ -444,6 +444,14 @@ return [
             'webhook' => 'REST Webhook / Externe Schnittstelle',
         ],
     ],
+    'irm_connector_auth_type' => [
+        'label' => [
+            'none'           => 'Keine Authentifizierung',
+            'bearer'         => 'Bearer-Token (Authorization-Header)',
+            'api_key_header' => 'API-Key (Benutzerdefinierter Header)',
+            'hmac_sha256'    => 'HMAC-SHA256-Signatur (X-ServiceAnker-Signature)',
+        ],
+    ],
     'irm_queue_action' => [
         'label' => [
             'grant' => 'Berechtigung vergeben',

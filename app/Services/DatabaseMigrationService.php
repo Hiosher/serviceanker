@@ -81,6 +81,7 @@ final class DatabaseMigrationService
         'password_resets',
         'org_positions',
         'user_positions',
+        'irm_provisioning_connectors',
         'irm_entitlements',
         'irm_position_entitlements',
         'irm_user_entitlements',

@@ -37,6 +37,12 @@ final readonly class ProvisioningQueueController
 
     public function retry(Request $request, string $id): void
     {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0 || Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+            return;
+        }
+
         $queueId = (int) $id;
 
         try {
@@ -49,8 +55,42 @@ final readonly class ProvisioningQueueController
         Response::redirect('/irm/queue');
     }
 
+    public function convertToManual(Request $request, string $id): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0 || Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+            return;
+        }
+
+        $queueId = (int) $id;
+
+        try {
+            $ticketInfo = $this->provisioningService->convertFailedJobToManual(
+                queueId:     $queueId,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            Session::flash('success', Translator::trans('irm.messages.queue_converted_manual', [
+                'id'     => $queueId,
+                'ticket' => $ticketInfo['ticket_number'],
+            ]));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/irm/queue');
+    }
+
     public function runBatch(Request $request): void
     {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0 || Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+            return;
+        }
+
         try {
             $res = $this->provisioningService->processBatch(50);
             Session::flash('success', Translator::trans('irm.messages.queue_batch_completed', [

@@ -211,6 +211,8 @@ return [
         'no_entitlements_hint'      => 'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen hinterlegt.',
         'select_entitlement_prompt' => '-- Berechtigung / Rolle auswählen ({count} verfügbar) --',
         'entitlement_option_label'  => '{name} ({identifier}) [Risiko: {risk}]',
+        'blueprint_selected_badge'  => '{selected} ausgewählt',
+        'blueprint_visible_suffix'  => '{visible} sichtbar',
     ],
 
     'procurement_email' => [

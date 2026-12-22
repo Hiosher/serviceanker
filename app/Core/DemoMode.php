@@ -55,6 +55,7 @@ final class DemoMode
         '/admin/security/sso',
         '/admin/scim',
         '/admin/webhooks',
+        '/irm/entitlements/connectors',
         '/admin/cmdb/external',
         '/admin/cmdb/api-keys',
         '/admin/mail-accounts',

@@ -3,16 +3,19 @@ declare(strict_types=1);
 
 namespace App\Controllers\Irm;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\AssignUserPositionDto;
+use App\DTOs\AuditLogFilterDto;
 use App\DTOs\CreateOrgPositionDto;
 use App\DTOs\UpdateOrgPositionDto;
 use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\UserRepository;
 use App\Services\IrmService;
@@ -28,6 +31,7 @@ final readonly class PositionController
         private IrmRepository $irmRepository,
         private UserRepository $userRepository,
         ?ModuleManagementService $moduleService = null,
+        private ?AuditLogRepository $auditLogRepository = null,
     ) {
         $this->moduleService = $moduleService ?? new ModuleManagementService();
     }
@@ -87,12 +91,38 @@ final readonly class PositionController
         $allUsers = $this->userRepository->findAll();
         $supervisor = $this->irmRepository->findSupervisorUserForPosition($positionId);
 
+        // Eindeutige Anwendungen (CIs) für den Sollkonzept-Filter sowie Änderungshistorie aus audit_logs (F-100)
+        $blueprintCis = [];
+        foreach ($allEntitlements as $ent) {
+            if (!isset($blueprintCis[$ent->ciId])) {
+                $blueprintCis[$ent->ciId] = $ent->ciName ?? ('#' . $ent->ciId);
+            }
+        }
+        asort($blueprintCis, SORT_NATURAL | SORT_FLAG_CASE);
+
+        $blueprintHistory = [];
+        if ($isIrmEnabled) {
+            try {
+                $auditRepo = $this->auditLogRepository ?? new AuditLogRepository(Database::getConnection());
+                $blueprintHistory = $auditRepo->findByFilter(new AuditLogFilterDto(
+                    entityType: 'irm_position_entitlements',
+                    entityId:   $positionId,
+                    action:     'irm_sollkonzept_updated',
+                    limit:      25,
+                ));
+            } catch (Throwable) {
+                $blueprintHistory = [];
+            }
+        }
+
         View::render('irm/positions_show', [
             'position'         => $position,
             'allPositions'     => $allPositions,
             'assignedUsers'    => $assignedUsers,
             'sollEntitlements' => $sollEntitlements,
             'allEntitlements'  => $allEntitlements,
+            'blueprintCis'     => $blueprintCis,
+            'blueprintHistory' => $blueprintHistory,
             'allUsers'         => $allUsers,
             'supervisor'       => $supervisor,
             'isIrmEnabled'     => $isIrmEnabled,
@@ -255,6 +285,7 @@ final readonly class PositionController
         $positionId = (int) $id;
         $entitlementIdsRaw = (array) $request->input('entitlement_ids', []);
         $entitlementIds = array_map('intval', $entitlementIdsRaw);
+        $comment = trim((string) $request->input('comment', ''));
         $actorUserId = (int) Session::get('user_id', 0);
         if ($actorUserId <= 0) {
             Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
@@ -268,6 +299,7 @@ final readonly class PositionController
                 actorUserId:    $actorUserId,
                 ipAddress:      $request->ip(),
                 userAgent:      $request->userAgent(),
+                comment:        $comment,
             );
             Session::flash('success', Translator::trans('irm.messages.position_blueprint_updated'));
         } catch (Throwable $e) {

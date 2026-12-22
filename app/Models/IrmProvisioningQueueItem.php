@@ -31,6 +31,11 @@ final readonly class IrmProvisioningQueueItem
         public ?int $ciId = null,
         public ?string $ciName = null,
         public ?int $accessManagerId = null,
+        public ?int $accessManagerPositionId = null,
+        public ?int $provisioningConnectorId = null,
+        public ?int $manualTicketId = null,
+        public ?string $manualTicketNumber = null,
+        public ?string $manualTicketStatus = null,
     ) {}
 
     /**
@@ -66,6 +71,15 @@ final readonly class IrmProvisioningQueueItem
             ciId: isset($data['ci_id']) ? (int) $data['ci_id'] : null,
             ciName: isset($data['ci_name']) && $data['ci_name'] !== null ? (string) $data['ci_name'] : null,
             accessManagerId: isset($data['access_manager_id']) && $data['access_manager_id'] !== null ? (int) $data['access_manager_id'] : null,
+            accessManagerPositionId: isset($data['access_manager_position_id']) && $data['access_manager_position_id'] !== null ? (int) $data['access_manager_position_id'] : null,
+            provisioningConnectorId: isset($data['provisioning_connector_id']) && $data['provisioning_connector_id'] !== null && (int) $data['provisioning_connector_id'] > 0
+                ? (int) $data['provisioning_connector_id']
+                : null,
+            manualTicketId: isset($data['manual_ticket_id']) && $data['manual_ticket_id'] !== null && (int) $data['manual_ticket_id'] > 0
+                ? (int) $data['manual_ticket_id']
+                : null,
+            manualTicketNumber: isset($data['manual_ticket_number']) && $data['manual_ticket_number'] !== null ? (string) $data['manual_ticket_number'] : null,
+            manualTicketStatus: isset($data['manual_ticket_status']) && $data['manual_ticket_status'] !== null ? (string) $data['manual_ticket_status'] : null,
         );
     }
 }

@@ -211,6 +211,8 @@ return [
         'no_entitlements_hint'      => 'No entitlements or roles have been configured for the selected system yet.',
         'select_entitlement_prompt' => '-- Select entitlement / role ({count} available) --',
         'entitlement_option_label'  => '{name} ({identifier}) [Risk: {risk}]',
+        'blueprint_selected_badge'  => '{selected} selected',
+        'blueprint_visible_suffix'  => '{visible} visible',
     ],
 
     'procurement_email' => [

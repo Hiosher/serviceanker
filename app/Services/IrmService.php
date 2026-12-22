@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\EventDispatcher;
+use App\Core\Translator;
 use App\DTOs\AssignUserPositionDto;
 use App\DTOs\CreateCertificationCampaignDto;
 use App\DTOs\CreateIrmEntitlementDto;
@@ -39,6 +40,7 @@ use App\Models\IrmCertificationCampaign;
 use App\Models\IrmEntitlement;
 use App\Models\OrgPosition;
 use App\Repositories\CmdbRepository;
+use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\IrmTargetSystemRepository;
 use App\Repositories\TicketRepository;
@@ -68,6 +70,7 @@ final readonly class IrmService
         private ClockInterface $clock,
         private ?EventDispatcher $eventDispatcher = null,
         private ?IrmTargetSystemService $targetSystemService = null,
+        private ?IrmProvisioningConnectorRepository $connectorRepository = null,
     ) {}
 
     public function getTargetSystemService(): IrmTargetSystemService
@@ -297,6 +300,16 @@ final readonly class IrmService
             throw new ValidationException('Bitte eine technische Kennung (Identifier) eingeben.');
         }
 
+        if ($dto->provisioningConnectorId !== null && $this->connectorRepository !== null) {
+            $conn = $this->connectorRepository->findById($dto->provisioningConnectorId);
+            if ($conn === null) {
+                throw new ValidationException(Translator::trans('irm.connectors.not_found', ['id' => $dto->provisioningConnectorId]));
+            }
+            if ($conn->ciId !== null && $conn->ciId !== $dto->ciId) {
+                throw new ValidationException(Translator::trans('irm.connectors.validation_ci_mismatch'));
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $id = $this->irmRepository->insertEntitlement($dto);
@@ -308,13 +321,14 @@ final readonly class IrmService
                 action:      'irm_entitlement_created',
                 oldValues:   null,
                 newValues:   [
-                    'ci_id'                 => $dto->ciId,
-                    'name'                  => $name,
-                    'identifier'            => $identifier,
-                    'risk_level'            => $dto->riskLevel->value,
-                    'is_auto_provisionable' => $dto->isAutoProvisionable,
-                    'provisioning_type'     => $dto->provisioningType->value,
-                    'provisioning_target'   => $dto->provisioningTarget,
+                    'ci_id'                     => $dto->ciId,
+                    'name'                      => $name,
+                    'identifier'                => $identifier,
+                    'risk_level'                => $dto->riskLevel->value,
+                    'is_auto_provisionable'     => $dto->isAutoProvisionable,
+                    'provisioning_type'         => $dto->provisioningType->value,
+                    'provisioning_target'       => $dto->provisioningTarget,
+                    'provisioning_connector_id' => $dto->provisioningConnectorId,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -343,6 +357,16 @@ final readonly class IrmService
             throw new NotFoundException("Berechtigung #{$dto->id} nicht gefunden.");
         }
 
+        if ($dto->provisioningConnectorId !== null && $this->connectorRepository !== null) {
+            $conn = $this->connectorRepository->findById($dto->provisioningConnectorId);
+            if ($conn === null) {
+                throw new ValidationException(Translator::trans('irm.connectors.not_found', ['id' => $dto->provisioningConnectorId]));
+            }
+            if ($conn->ciId !== null && $conn->ciId !== $ent->ciId) {
+                throw new ValidationException(Translator::trans('irm.connectors.validation_ci_mismatch'));
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->irmRepository->updateEntitlement($dto);
@@ -353,16 +377,20 @@ final readonly class IrmService
                 entityId:    $dto->id,
                 action:      'irm_entitlement_updated',
                 oldValues:   [
-                    'name'              => $ent->name,
-                    'identifier'        => $ent->identifier,
-                    'risk_level'        => $ent->riskLevel->value,
-                    'provisioning_type' => $ent->provisioningType->value,
+                    'name'                      => $ent->name,
+                    'identifier'                => $ent->identifier,
+                    'risk_level'                => $ent->riskLevel->value,
+                    'provisioning_type'         => $ent->provisioningType->value,
+                    'provisioning_target'       => $ent->provisioningTarget,
+                    'provisioning_connector_id' => $ent->provisioningConnectorId,
                 ],
                 newValues:   [
-                    'name'              => $dto->name,
-                    'identifier'        => $dto->identifier,
-                    'risk_level'        => $dto->riskLevel->value,
-                    'provisioning_type' => $dto->provisioningType->value,
+                    'name'                      => $dto->name,
+                    'identifier'                => $dto->identifier,
+                    'risk_level'                => $dto->riskLevel->value,
+                    'provisioning_type'         => $dto->provisioningType->value,
+                    'provisioning_target'       => $dto->provisioningTarget,
+                    'provisioning_connector_id' => $dto->provisioningConnectorId,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -389,25 +417,70 @@ final readonly class IrmService
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
+        string $comment = '',
     ): void {
         $position = $this->irmRepository->findPositionById($positionId);
         if ($position === null) {
             throw new NotFoundException("Stelle #{$positionId} nicht gefunden.");
         }
 
+        // Revisionssicherheit (F-100): Jede Änderung am Stellen-Sollkonzept erfordert einen nachvollziehbaren Kommentar.
+        $cleanComment = trim($comment);
+        $commentLen = function_exists('mb_strlen') ? mb_strlen($cleanComment, 'UTF-8') : strlen($cleanComment);
+        if ($commentLen < 5) {
+            throw new ValidationException(Translator::trans('irm.messages.position_blueprint_comment_required'));
+        }
+        if ($commentLen > 1000) {
+            $cleanComment = function_exists('mb_substr')
+                ? mb_substr($cleanComment, 0, 1000, 'UTF-8')
+                : substr($cleanComment, 0, 1000);
+        }
+
         $existing = $this->irmRepository->findEntitlementIdsForPosition($positionId);
+        $existingNormalized = array_values(array_unique(array_filter(array_map('intval', $existing), static fn(int $v): bool => $v > 0)));
+        sort($existingNormalized);
+
+        $nextNormalized = array_values(array_unique(array_filter(array_map('intval', $entitlementIds), static fn(int $v): bool => $v > 0)));
+        sort($nextNormalized);
+
+        $addedIds = array_values(array_diff($nextNormalized, $existingNormalized));
+        $removedIds = array_values(array_diff($existingNormalized, $nextNormalized));
+
+        $labelsById = [];
+        if ($addedIds !== [] || $removedIds !== []) {
+            foreach ($this->irmRepository->findAllEntitlements(onlyActive: false) as $ent) {
+                $ciPrefix = ($ent->ciName !== null && $ent->ciName !== '') ? $ent->ciName . ': ' : '';
+                $labelsById[$ent->id] = $ciPrefix . $ent->name . ' (' . $ent->identifier . ')';
+            }
+        }
+
+        $addedLabels = array_values(array_map(
+            static fn(int $id): string => $labelsById[$id] ?? ('#' . $id),
+            $addedIds
+        ));
+        $removedLabels = array_values(array_map(
+            static fn(int $id): string => $labelsById[$id] ?? ('#' . $id),
+            $removedIds
+        ));
 
         $this->pdo->beginTransaction();
         try {
-            $this->irmRepository->syncPositionEntitlements($positionId, $entitlementIds);
+            $this->irmRepository->syncPositionEntitlements($positionId, $nextNormalized);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
                 entityType:  'irm_position_entitlements',
                 entityId:    $positionId,
                 action:      'irm_sollkonzept_updated',
-                oldValues:   ['entitlement_ids' => $existing],
-                newValues:   ['entitlement_ids' => $entitlementIds],
+                oldValues:   ['entitlement_ids' => $existingNormalized],
+                newValues:   [
+                    'entitlement_ids'         => $nextNormalized,
+                    'added_entitlement_ids'   => $addedIds,
+                    'removed_entitlement_ids' => $removedIds,
+                    'added_labels'            => $addedLabels,
+                    'removed_labels'          => $removedLabels,
+                    'comment'                 => $cleanComment,
+                ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
             ));

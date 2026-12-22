@@ -33,10 +33,23 @@ final readonly class AccessRequestController
         }
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: true);
         $allPositions = $this->irmRepository->findAllPositions(onlyActive: true);
-        $cis = $this->cmdbRepository->findAll();
         $allEntitlements = $this->irmRepository->findAllEntitlements(onlyActive: true);
+
+        // Nur CIs anbieten, denen mindestens eine aktive Berechtigung zugeordnet ist (F-100)
+        $ciIdsWithEntitlements = [];
+        foreach ($allEntitlements as $ent) {
+            $ciIdsWithEntitlements[$ent->ciId] = true;
+        }
+        $cis = array_values(array_filter(
+            $this->cmdbRepository->findAll(),
+            static fn(\App\Models\ConfigurationItem $ci): bool => isset($ciIdsWithEntitlements[$ci->id])
+        ));
+
         $allUsers = $this->userRepository->findAll();
         $selectedCiId = (int) $request->input('ci_id', 0);
+        if ($selectedCiId > 0 && !isset($ciIdsWithEntitlements[$selectedCiId])) {
+            $selectedCiId = 0;
+        }
 
         View::render('irm/request_index', [
             'userPositions'   => $userPositions,

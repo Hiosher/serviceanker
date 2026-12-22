@@ -199,7 +199,7 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(148, count($order), 'Genau 148 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(149, count($order), 'Genau 149 Tabellen im geordneten ETL-Transfer');
 
         // Abhängigkeitsprüfungen (Foreign Key Reihenfolge)
         $idxRoles = array_search('roles', $order, true);
@@ -216,8 +216,12 @@ final class ExternalDatabaseSupportTest
         $idxServiceCenters = array_search('service_centers', $order, true);
         $idxCatalog = array_search('service_catalog_items', $order, true);
         $idxCmdb = array_search('configuration_items', $order, true);
+        $idxIrmConnectors = array_search('irm_provisioning_connectors', $order, true);
         $idxEntitlements = array_search('irm_entitlements', $order, true);
         $idxIrmQueue = array_search('irm_provisioning_queue', $order, true);
+
+        $this->assertTrue($idxCmdb < $idxIrmConnectors && $idxIrmConnectors < $idxEntitlements, 'irm_provisioning_connectors muss nach configuration_items und vor irm_entitlements übertragen werden');
+        $this->assertTrue($idxTickets < $idxIrmQueue, 'tickets muss vor irm_provisioning_queue übertragen werden');
 
         $this->assertTrue($idxDeploymentTypes < $idxChangeTemplates, 'change_deployment_types muss vor change_templates übertragen werden');
         $this->assertTrue($idxChangeTemplates < $idxChanges, 'change_templates muss vor changes übertragen werden');

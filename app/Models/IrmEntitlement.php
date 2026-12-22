@@ -25,6 +25,8 @@ final readonly class IrmEntitlement
         public ?string $ciName = null,
         public ?int $assignedPositionsCount = null,
         public ?int $activeUsersCount = null,
+        public ?int $provisioningConnectorId = null,
+        public ?string $provisioningConnectorName = null,
     ) {}
 
     /**
@@ -48,6 +50,12 @@ final readonly class IrmEntitlement
             ciName: isset($data['ci_name']) && $data['ci_name'] !== null ? (string) $data['ci_name'] : null,
             assignedPositionsCount: isset($data['assigned_positions_count']) ? (int) $data['assigned_positions_count'] : null,
             activeUsersCount: isset($data['active_users_count']) ? (int) $data['active_users_count'] : null,
+            provisioningConnectorId: isset($data['provisioning_connector_id']) && $data['provisioning_connector_id'] !== null && (int) $data['provisioning_connector_id'] > 0
+                ? (int) $data['provisioning_connector_id']
+                : null,
+            provisioningConnectorName: isset($data['provisioning_connector_name']) && $data['provisioning_connector_name'] !== null
+                ? (string) $data['provisioning_connector_name']
+                : null,
         );
     }
 }

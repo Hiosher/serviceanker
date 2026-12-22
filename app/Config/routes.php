@@ -594,6 +594,12 @@ $router->post('/irm/positions/{id}/assign', [\App\Controllers\Irm\PositionContro
 $router->post('/irm/positions/{id}/sync-entitlements', [\App\Controllers\Irm\PositionController::class, 'syncEntitlements'], [AuthMiddleware::class, 'can:irm.positions.manage', 'module:irm']);
 
 $router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements,irm.audit.view', 'module:irm']);
+$router->get('/irm/entitlements/connectors', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'index'], [AuthMiddleware::class, 'can:irm.admin,irm.entitlements.manage,irm.ci.manage_entitlements,webhook.manage,irm.audit.view', 'module:irm']);
+$router->post('/irm/entitlements/connectors', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'store'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
+$router->post('/irm/entitlements/connectors/{id}', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'update'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
+$router->post('/irm/entitlements/connectors/{id}/toggle', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'toggle'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
+$router->post('/irm/entitlements/connectors/{id}/test', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'test'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
+$router->post('/irm/entitlements/connectors/{id}/delete', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'delete'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
 $router->post('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'store'], [AuthMiddleware::class, 'can:irm.entitlements.manage', 'module:irm']);
 $router->post('/irm/entitlements/{id}', [\App\Controllers\Irm\EntitlementController::class, 'update'], [AuthMiddleware::class, 'can:irm.entitlements.manage', 'module:irm']);
 
@@ -621,6 +627,7 @@ $router->post('/irm/actual-entitlements/{id}/delete', [\App\Controllers\Irm\Targ
 
 $router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process,irm.audit.view', 'module:irm']);
 $router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
+$router->post('/irm/queue/{id}/convert-manual', [\App\Controllers\Irm\ProvisioningQueueController::class, 'convertToManual'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 $router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 
 // F-017: Konfigurierbares Import- & Export-Modul (Datenverwaltung)

@@ -30,7 +30,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
 
             <div class="form-group">
                 <label for="ci_id"><?= _e('irm.request.step_ci') ?></label>
-                <select id="ci_id" name="ci_id" class="form-control" data-searchable="true" required>
+                <select id="ci_id" name="ci_id" class="form-control" data-searchable="true" required <?= empty($cis) ? 'disabled' : '' ?>>
                     <option value=""><?= _e('irm.request.select_ci') ?></option>
                     <?php foreach ($cis as $ci): ?>
                         <option value="<?= (int) $ci->id ?>" <?= $selectedCiId === $ci->id ? 'selected' : '' ?>>
@@ -38,6 +38,9 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
                         </option>
                     <?php endforeach; ?>
                 </select>
+                <?php if (empty($cis)): ?>
+                    <small class="text-muted d-block"><?= _e('irm.request.no_cis_available') ?></small>
+                <?php endif; ?>
             </div>
 
             <div class="form-group">
@@ -147,7 +150,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
             </div>
 
             <div class="form-actions-end">
-                <button type="submit" class="btn btn-primary"><?= _e('irm.request.btn_submit') ?></button>
+                <button type="submit" class="btn btn-primary" <?= empty($cis) ? 'disabled' : '' ?>><?= _e('irm.request.btn_submit') ?></button>
             </div>
         </form>
     </div>

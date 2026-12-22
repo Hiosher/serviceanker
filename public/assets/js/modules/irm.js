@@ -392,10 +392,351 @@ function initIrmBulkReview() {
     syncState();
 }
 
+function openModalOverlay(modalEl) {
+    if (!modalEl) {
+        return;
+    }
+    modalEl.style.display = 'flex';
+    const firstInput = modalEl.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])');
+    if (firstInput instanceof HTMLElement) {
+        firstInput.focus();
+    }
+}
+
+function initIrmBlueprintFilter() {
+    const root = document.querySelector('[data-irm-blueprint-root]');
+    if (!root) {
+        return;
+    }
+
+    const filterSelect = root.querySelector('[data-irm-blueprint-filter]');
+    const rows = Array.from(root.querySelectorAll('[data-irm-blueprint-row]'));
+    const emptyRow = root.querySelector('#irm-blueprint-filter-empty');
+    const selectedBadge = root.querySelector('[data-irm-blueprint-selected-count]');
+    const visibleBadge = root.querySelector('[data-irm-blueprint-visible-count]');
+
+    function updateCounters() {
+        let selectedCount = 0;
+        let visibleCount = 0;
+
+        rows.forEach((row) => {
+            const cb = row.querySelector('.irm-blueprint-checkbox');
+            if (cb instanceof HTMLInputElement && cb.checked) {
+                selectedCount++;
+                row.classList.add('irm-row-confirmed');
+            } else {
+                row.classList.remove('irm-row-confirmed');
+            }
+            if (!row.classList.contains('d-none')) {
+                visibleCount++;
+            }
+        });
+
+        if (selectedBadge) {
+            selectedBadge.textContent = t(
+                'irm.blueprint_selected_badge',
+                { selected: selectedCount },
+                `${selectedCount} ausgewählt`
+            );
+        }
+        if (visibleBadge) {
+            visibleBadge.textContent = t(
+                'irm.blueprint_visible_suffix',
+                { visible: visibleCount },
+                `${visibleCount} sichtbar`
+            );
+        }
+        if (emptyRow) {
+            emptyRow.classList.toggle('d-none', visibleCount > 0);
+        }
+    }
+
+    function applyFilter() {
+        const selectedCiId = filterSelect instanceof HTMLSelectElement ? filterSelect.value : '';
+        rows.forEach((row) => {
+            const rowCiId = row.getAttribute('data-ci-id') || '';
+            const matches = selectedCiId === '' || rowCiId === selectedCiId;
+            row.classList.toggle('d-none', !matches);
+        });
+        updateCounters();
+    }
+
+    if (filterSelect) {
+        filterSelect.addEventListener('change', applyFilter);
+    }
+
+    root.addEventListener('change', (e) => {
+        if (e.target && e.target.matches('.irm-blueprint-checkbox')) {
+            updateCounters();
+        }
+    });
+
+    updateCounters();
+}
+
+function initIrmTemplateEditModal() {
+    const root = document.querySelector('[data-irm-templates-root]');
+    if (!root) {
+        return;
+    }
+
+    const modal = document.getElementById('modal-edit-target-template');
+    const form = document.getElementById('irm-template-edit-form');
+    if (!modal || !form) {
+        return;
+    }
+
+    root.querySelectorAll('[data-irm-template-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            let data = null;
+            try {
+                data = JSON.parse(btn.getAttribute('data-template-payload') || '{}');
+            } catch {
+                return;
+            }
+            if (!data || !data.id) {
+                return;
+            }
+
+            form.setAttribute('action', '/irm/actual-entitlements/templates/' + String(data.id));
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) {
+                    el.value = val ?? '';
+                }
+            };
+
+            setVal('edit_tmpl_name', data.name);
+            setVal('edit_tmpl_ci_id', data.ci_id);
+            setVal('edit_tmpl_delimiter', data.delimiter);
+            setVal('edit_tmpl_user_mapping_field', data.user_mapping_field);
+            setVal('edit_tmpl_user_column_name', data.user_column_name);
+            setVal('edit_tmpl_entitlement_mapping_field', data.entitlement_mapping_field);
+            setVal('edit_tmpl_entitlement_column_name', data.entitlement_column_name);
+            setVal('edit_tmpl_account_name_column', data.account_name_column);
+            setVal('edit_tmpl_account_status_column', data.account_status_column);
+            setVal('edit_tmpl_valid_until_column', data.valid_until_column);
+            setVal('edit_tmpl_description', data.description);
+
+            openModalOverlay(modal);
+        });
+    });
+}
+
+function initIrmEntitlementModals() {
+    const root = document.querySelector('[data-irm-entitlements-root]');
+    if (!root) {
+        return;
+    }
+
+    function toggleConnectorGroup(selectEl) {
+        const targetGroupId = selectEl.getAttribute('data-irm-prov-type-select');
+        const group = targetGroupId ? document.getElementById(targetGroupId) : null;
+        if (!group) {
+            return;
+        }
+        group.classList.toggle('d-none', selectEl.value !== 'webhook');
+    }
+
+    root.querySelectorAll('[data-irm-prov-type-select]').forEach((sel) => {
+        if (sel instanceof HTMLSelectElement) {
+            sel.addEventListener('change', () => toggleConnectorGroup(sel));
+            toggleConnectorGroup(sel);
+        }
+    });
+
+    const modal = document.getElementById('modal-edit-entitlement');
+    const form = document.getElementById('irm-entitlement-edit-form');
+    if (!modal || !form) {
+        return;
+    }
+
+    root.querySelectorAll('[data-irm-entitlement-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            let data = null;
+            try {
+                data = JSON.parse(btn.getAttribute('data-entitlement-payload') || '{}');
+            } catch {
+                return;
+            }
+            if (!data || !data.id) {
+                return;
+            }
+
+            form.setAttribute('action', '/irm/entitlements/' + String(data.id));
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) {
+                    el.value = val ?? '';
+                }
+            };
+
+            setVal('edit_ent_name', data.name);
+            setVal('edit_ent_identifier', data.identifier);
+            setVal('edit_ent_risk_level', data.risk_level);
+            setVal('edit_ent_provisioning_type', data.provisioning_type);
+            setVal('edit_ent_provisioning_target', data.provisioning_target);
+            setVal('edit_ent_provisioning_connector_id', data.provisioning_connector_id);
+            setVal('edit_ent_description', data.description);
+
+            const activeCb = document.getElementById('edit_ent_is_active');
+            if (activeCb instanceof HTMLInputElement) {
+                activeCb.checked = !!data.is_active;
+            }
+
+            const provTypeEl = document.getElementById('edit_ent_provisioning_type');
+            if (provTypeEl instanceof HTMLSelectElement) {
+                toggleConnectorGroup(provTypeEl);
+            }
+
+            openModalOverlay(modal);
+        });
+    });
+}
+
+function initIrmConnectorModal() {
+    const root = document.querySelector('[data-irm-connectors-root]');
+    if (!root) {
+        return;
+    }
+
+    const modal = document.getElementById('modal-irm-connector');
+    const form = document.getElementById('irm-connector-form');
+    const titleEl = document.getElementById('irmConnectorModalTitle');
+    const authTypeSelect = document.getElementById('conn_auth_type');
+    const headerGroup = document.getElementById('conn_auth_header_group');
+    const headerInput = document.getElementById('conn_auth_header_name');
+    const secretGroup = document.getElementById('conn_auth_secret_group');
+    const secretInput = document.getElementById('conn_auth_secret');
+
+    if (!modal || !form) {
+        return;
+    }
+
+    let isEditMode = false;
+    let editHasSecret = false;
+
+    function syncAuthFields() {
+        const authVal = authTypeSelect instanceof HTMLSelectElement ? authTypeSelect.value : 'none';
+        const needsHeader = authVal === 'api_key_header';
+        const needsSecret = authVal !== 'none';
+
+        if (headerGroup) {
+            headerGroup.classList.toggle('d-none', !needsHeader);
+        }
+        if (headerInput instanceof HTMLInputElement) {
+            headerInput.required = needsHeader;
+        }
+        if (secretGroup) {
+            secretGroup.classList.toggle('d-none', !needsSecret);
+        }
+        if (secretInput instanceof HTMLInputElement) {
+            secretInput.required = needsSecret && (!isEditMode || !editHasSecret);
+            if (isEditMode && secretInput.dataset.placeholderEdit) {
+                secretInput.placeholder = secretInput.dataset.placeholderEdit;
+            } else if (!isEditMode && secretInput.dataset.placeholderCreate) {
+                secretInput.placeholder = secretInput.dataset.placeholderCreate;
+            }
+        }
+    }
+
+    function resetForCreate() {
+        isEditMode = false;
+        editHasSecret = false;
+        form.setAttribute('action', '/irm/entitlements/connectors');
+        if (titleEl && titleEl.dataset.titleCreate) {
+            titleEl.textContent = titleEl.dataset.titleCreate;
+        }
+
+        const ciSelect = document.getElementById('conn_ci_id');
+        const defaultCi = ciSelect ? (ciSelect.getAttribute('data-default-ci') || '') : '';
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
+                el.value = val;
+            }
+        };
+
+        setVal('conn_name', '');
+        setVal('conn_ci_id', defaultCi);
+        setVal('conn_target_url', '');
+        setVal('conn_http_method', 'POST');
+        setVal('conn_timeout_seconds', '10');
+        setVal('conn_auth_type', 'none');
+        setVal('conn_auth_header_name', '');
+        setVal('conn_auth_secret', '');
+
+        const activeCb = document.getElementById('conn_is_active');
+        if (activeCb instanceof HTMLInputElement) {
+            activeCb.checked = true;
+        }
+        syncAuthFields();
+    }
+
+    if (authTypeSelect) {
+        authTypeSelect.addEventListener('change', syncAuthFields);
+    }
+
+    root.querySelectorAll('[data-irm-connector-create]').forEach((btn) => {
+        btn.addEventListener('click', resetForCreate);
+    });
+
+    root.querySelectorAll('[data-irm-connector-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            let data = null;
+            try {
+                data = JSON.parse(btn.getAttribute('data-connector-payload') || '{}');
+            } catch {
+                return;
+            }
+            if (!data || !data.id) {
+                return;
+            }
+
+            isEditMode = true;
+            editHasSecret = !!data.has_secret;
+            form.setAttribute('action', '/irm/entitlements/connectors/' + String(data.id));
+            if (titleEl && titleEl.dataset.titleEdit) {
+                titleEl.textContent = titleEl.dataset.titleEdit;
+            }
+
+            const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
+                    el.value = val ?? '';
+                }
+            };
+
+            setVal('conn_name', data.name);
+            setVal('conn_ci_id', data.ci_id);
+            setVal('conn_target_url', data.target_url);
+            setVal('conn_http_method', data.http_method || 'POST');
+            setVal('conn_timeout_seconds', String(data.timeout_seconds || 10));
+            setVal('conn_auth_type', data.auth_type || 'none');
+            setVal('conn_auth_header_name', data.auth_header_name || '');
+            setVal('conn_auth_secret', '');
+
+            const activeCb = document.getElementById('conn_is_active');
+            if (activeCb instanceof HTMLInputElement) {
+                activeCb.checked = !!data.is_active;
+            }
+
+            syncAuthFields();
+            openModalOverlay(modal);
+        });
+    });
+
+    syncAuthFields();
+}
+
 export function initIrm() {
     initIrmRequestForm();
     initIrmCampaignForm();
     initIrmRegularizeToggles();
     initIrmResponsibilityTabs();
     initIrmBulkReview();
+    initIrmBlueprintFilter();
+    initIrmTemplateEditModal();
+    initIrmEntitlementModals();
+    initIrmConnectorModal();
 }

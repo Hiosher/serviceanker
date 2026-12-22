@@ -113,50 +113,6 @@ if ($isSollIst) {
         </div>
     </div>
 
-    <?php if ($showBulkCol): ?>
-<form id="irm-bulk-decide-form" method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/bulk-decide" class="card mb-lg irm-bulk-bar" data-irm-bulk-form>
-    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-    <div class="card-body irm-bulk-bar-inner">
-        <div class="irm-bulk-bar-left">
-            <label class="irm-bulk-select-all-label">
-                <input type="checkbox" id="irm-bulk-select-all">
-                <span><?= _e('irm.certification_show.bulk_select_all', ['count' => $bulkReviewableCount]) ?></span>
-            </label>
-            <span class="badge badge-info">
-                <span data-irm-bulk-count>0</span> <?= _e('irm.certification_show.bulk_selected_suffix') ?>
-            </span>
-        </div>
-        <div class="irm-bulk-bar-actions">
-            <label class="sr-only" for="irm-bulk-comment"><?= _e('irm.certification_show.bulk_comment_label') ?></label>
-            <input type="text"
-                   id="irm-bulk-comment"
-                   name="comment"
-                   class="form-control form-control-sm irm-bulk-comment-input"
-                   placeholder="<?= $isOverrideReview ? _e('irm.certification_show.override_comment_ph') : _e('irm.certification_show.bulk_comment_ph') ?>"
-                   <?= $isOverrideReview ? 'required' : '' ?>>
-            <button type="submit"
-                    name="decision"
-                    value="confirmed"
-                    class="btn btn-sm btn-secondary"
-                    data-irm-bulk-submit
-                    data-confirm="<?= _e('irm.certification_show.bulk_confirm_approve') ?>"
-                    disabled>
-                <?= svg_icon('check') ?> <?= _e('irm.certification_show.bulk_btn_confirm') ?>
-            </button>
-            <button type="submit"
-                    name="decision"
-                    value="revoked"
-                    class="btn btn-sm btn-danger"
-                    data-irm-bulk-submit
-                    data-confirm="<?= _e('irm.certification_show.bulk_confirm_revoke') ?>"
-                    disabled>
-                <?= svg_icon('x') ?> <?= _e('irm.certification_show.bulk_btn_revoke') ?>
-            </button>
-        </div>
-    </div>
-</form>
-<?php endif; ?>
-
 <?php if ($isSollIst): ?>
     <div class="irm-delta-kpi-grid">
         <div class="irm-delta-kpi irm-delta-kpi-danger">
@@ -221,6 +177,7 @@ if ($isSollIst) {
                     class="btn btn-sm btn-secondary"
                     data-irm-bulk-submit
                     data-confirm="<?= _e('irm.certification_show.bulk_confirm_approve') ?>"
+                    data-confirm-type="info"
                     disabled>
                 <?= svg_icon('check') ?> <?= _e('irm.certification_show.bulk_btn_confirm') ?>
             </button>

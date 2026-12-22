@@ -7,6 +7,8 @@ declare(strict_types=1);
  * @var list<\App\Models\UserPosition> $assignedUsers
  * @var list<\App\Models\IrmEntitlement> $sollEntitlements
  * @var list<\App\Models\IrmEntitlement> $allEntitlements
+ * @var array<int, string>|null $blueprintCis
+ * @var list<\App\Models\AuditLog>|null $blueprintHistory
  * @var list<\App\Models\User> $allUsers
  * @var \App\Models\User|null $supervisor
  * @var bool|null $isIrmEnabled
@@ -16,11 +18,20 @@ declare(strict_types=1);
 $isIrmEnabled = (bool) ($isIrmEnabled ?? true);
 $basePositionPath = (string) ($basePositionPath ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings/positions'));
 $listUrl = (string) ($listUrl ?? ($isIrmEnabled ? '/irm/positions' : '/admin/settings/positions'));
-$canManage = \App\Core\Session::hasPermission('irm.positions.manage')
+$canManage = !is_revisor() && (
+    \App\Core\Session::hasPermission('irm.positions.manage')
     || \App\Core\Session::hasPermission('irm.admin')
-    || \App\Core\Session::hasPermission('system.settings');
+    || \App\Core\Session::hasPermission('system.settings')
+);
 
 $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
+$blueprintCis = $blueprintCis ?? [];
+$blueprintHistory = $blueprintHistory ?? [];
+$entitlementLabelsById = [];
+foreach ($allEntitlements as $entObj) {
+    $ciPrefix = ($entObj->ciName !== null && $entObj->ciName !== '') ? $entObj->ciName . ': ' : '';
+    $entitlementLabelsById[$entObj->id] = $ciPrefix . $entObj->name . ' (' . $entObj->identifier . ')';
+}
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -173,12 +184,36 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 </div>
 
 <?php if ($isIrmEnabled): ?>
-<div class="card">
-    <div class="card-header">
+<div class="card mb-lg" data-irm-blueprint-root="true">
+    <div class="card-header flex-between">
         <h2><?= _e('irm.positions_show.blueprint_heading') ?></h2>
+        <?php if (!empty($allEntitlements)): ?>
+            <div class="action-group">
+                <span class="badge badge-info" data-irm-blueprint-selected-count>
+                    <?= _e('irm.positions_show.blueprint_selected_badge', ['selected' => count($sollIds)]) ?>
+                </span>
+                <span class="badge badge-neutral" data-irm-blueprint-visible-count>
+                    <?= _e('irm.positions_show.blueprint_visible_suffix', ['visible' => count($allEntitlements)]) ?>
+                </span>
+            </div>
+        <?php endif; ?>
     </div>
 
-    <form method="POST" action="/irm/positions/<?= (int) $position->id ?>/sync-entitlements">
+    <?php if (!empty($allEntitlements) && !empty($blueprintCis)): ?>
+        <div class="irm-card-section irm-blueprint-filter-bar">
+            <div class="form-group mb-0 irm-blueprint-filter-field">
+                <label for="irm-blueprint-ci-filter"><?= _e('irm.positions_show.blueprint_filter_ci') ?></label>
+                <select id="irm-blueprint-ci-filter" class="form-control form-control-sm" data-irm-blueprint-filter="true">
+                    <option value=""><?= _e('irm.positions_show.blueprint_filter_all', ['count' => count($blueprintCis)]) ?></option>
+                    <?php foreach ($blueprintCis as $bCiId => $bCiName): ?>
+                        <option value="<?= (int) $bCiId ?>"><?= e($bCiName) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <form method="POST" action="/irm/positions/<?= (int) $position->id ?>/sync-entitlements" data-irm-blueprint-form="true">
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
         <div class="table-responsive">
             <table class="table table-hover">
@@ -200,9 +235,9 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
                     <?php else: ?>
                         <?php foreach ($allEntitlements as $ent): ?>
                             <?php $checked = in_array($ent->id, $sollIds, true); ?>
-                            <tr class="<?= $checked ? 'irm-row-confirmed' : '' ?>">
+                            <tr class="<?= $checked ? 'irm-row-confirmed' : '' ?>" data-irm-blueprint-row="true" data-ci-id="<?= (int) $ent->ciId ?>">
                                 <td>
-                                    <input type="checkbox" name="entitlement_ids[]" value="<?= (int) $ent->id ?>" <?= $checked ? 'checked' : '' ?> <?= !$canManage ? 'disabled' : '' ?>>
+                                    <input type="checkbox" class="irm-blueprint-checkbox" name="entitlement_ids[]" value="<?= (int) $ent->id ?>" <?= $checked ? 'checked' : '' ?> <?= !$canManage ? 'disabled' : '' ?>>
                                 </td>
                                 <td><strong><?= e($ent->ciName ?? '–') ?></strong></td>
                                 <td><?= e($ent->name) ?></td>
@@ -219,15 +254,100 @@ $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
                                 </td>
                             </tr>
                         <?php endforeach; ?>
+                        <tr id="irm-blueprint-filter-empty" class="d-none">
+                            <td colspan="6" class="empty-cell"><?= _e('irm.positions_show.blueprint_filter_empty') ?></td>
+                        </tr>
                     <?php endif; ?>
                 </tbody>
             </table>
         </div>
         <?php if ($canManage && !empty($allEntitlements)): ?>
-            <div class="irm-card-footer-end">
-                <button type="submit" class="btn btn-secondary"><?= _e('irm.positions_show.btn_save_blueprint') ?></button>
+            <div class="irm-blueprint-save-footer">
+                <div class="form-group mb-0 irm-blueprint-comment-group">
+                    <label for="blueprint_comment"><?= _e('irm.positions_show.field_blueprint_comment') ?></label>
+                    <textarea id="blueprint_comment" name="comment" class="form-control" rows="2" minlength="5" maxlength="1000" placeholder="<?= _e('irm.positions_show.field_blueprint_comment_ph') ?>" required></textarea>
+                </div>
+                <div class="form-actions-end">
+                    <button type="submit" class="btn btn-secondary"><?= svg_icon('save') ?> <?= _e('irm.positions_show.btn_save_blueprint') ?></button>
+                </div>
             </div>
         <?php endif; ?>
     </form>
+</div>
+
+<div class="card">
+    <div class="card-header flex-between">
+        <h2><?= _e('irm.positions_show.history_heading', ['count' => count($blueprintHistory)]) ?></h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th><?= _e('irm.positions_show.history_col_timestamp') ?></th>
+                    <th><?= _e('irm.positions_show.history_col_actor') ?></th>
+                    <th><?= _e('irm.positions_show.history_col_changes') ?></th>
+                    <th><?= _e('irm.positions_show.history_col_comment') ?></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (empty($blueprintHistory)): ?>
+                    <tr>
+                        <td colspan="4" class="empty-cell"><?= _e('irm.positions_show.history_empty') ?></td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($blueprintHistory as $log): ?>
+                        <?php
+                        $oldIds = array_map('intval', is_array($log->oldValues['entitlement_ids'] ?? null) ? $log->oldValues['entitlement_ids'] : []);
+                        $newIds = array_map('intval', is_array($log->newValues['entitlement_ids'] ?? null) ? $log->newValues['entitlement_ids'] : []);
+                        $addedLabels = is_array($log->newValues['added_labels'] ?? null) ? $log->newValues['added_labels'] : null;
+                        $removedLabels = is_array($log->newValues['removed_labels'] ?? null) ? $log->newValues['removed_labels'] : null;
+
+                        if ($addedLabels === null) {
+                            $diffAdded = array_values(array_diff($newIds, $oldIds));
+                            $addedLabels = array_map(static fn(int $eid): string => $entitlementLabelsById[$eid] ?? ('#' . $eid), $diffAdded);
+                        }
+                        if ($removedLabels === null) {
+                            $diffRemoved = array_values(array_diff($oldIds, $newIds));
+                            $removedLabels = array_map(static fn(int $eid): string => $entitlementLabelsById[$eid] ?? ('#' . $eid), $diffRemoved);
+                        }
+                        $logComment = is_string($log->newValues['comment'] ?? null) ? trim($log->newValues['comment']) : '';
+                        $actorLabel = $log->actorFullName ?? $log->actorUsername ?? __('irm.common.system_fallback');
+                        ?>
+                        <tr>
+                            <td class="text-mono irm-subtext"><?= e(format_datetime($log->createdAt, true)) ?></td>
+                            <td><strong><?= e($actorLabel) ?></strong></td>
+                            <td>
+                                <?php if (empty($addedLabels) && empty($removedLabels)): ?>
+                                    <span class="text-muted irm-subtext"><?= _e('irm.positions_show.history_no_diff') ?></span>
+                                <?php else: ?>
+                                    <div class="irm-history-diff-stack">
+                                        <?php if (!empty($addedLabels)): ?>
+                                            <div class="irm-history-diff-group">
+                                                <span class="badge badge-success"><?= _e('irm.positions_show.history_added_prefix') ?></span>
+                                                <span class="irm-subtext"><?= e(implode(', ', array_map('strval', $addedLabels))) ?></span>
+                                            </div>
+                                        <?php endif; ?>
+                                        <?php if (!empty($removedLabels)): ?>
+                                            <div class="irm-history-diff-group">
+                                                <span class="badge badge-danger"><?= _e('irm.positions_show.history_removed_prefix') ?></span>
+                                                <span class="irm-subtext"><?= e(implode(', ', array_map('strval', $removedLabels))) ?></span>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
+                            </td>
+                            <td>
+                                <?php if ($logComment !== ''): ?>
+                                    <span><?= e($logComment) ?></span>
+                                <?php else: ?>
+                                    <span class="text-muted irm-subtext"><?= _e('irm.positions_show.history_no_comment') ?></span>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
 </div>
 <?php endif; ?>

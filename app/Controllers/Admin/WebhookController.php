@@ -11,10 +11,12 @@ use App\Core\View;
 use App\DTOs\CreateMonitoringTokenDto;
 use App\DTOs\CreateWebhookSubscriptionDto;
 use App\DTOs\UpdateWebhookSubscriptionDto;
+use App\Enums\SystemModule;
 use App\Enums\WebhookPayloadFormat;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\ServiceCenterRepository;
+use App\Services\ModuleManagementService;
 use App\Services\MonitoringIngestService;
 use App\Services\WebhookQueueService;
 use Throwable;
@@ -25,20 +27,31 @@ final readonly class WebhookController
         private WebhookQueueService $webhookService,
         private MonitoringIngestService $monitoringService,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     public function index(Request $request): void
     {
         $statusFilter = (string) $request->input('queue_status', '');
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $modService = $this->moduleService ?? new ModuleManagementService();
+        $isIrmModuleActive = $modService->isEnabled(SystemModule::IRM);
+        $canViewIrmConnectors = $isIrmModuleActive && (
+            Session::hasPermission('irm.admin')
+            || Session::hasPermission('irm.entitlements.manage')
+            || Session::hasPermission('irm.ci.manage_entitlements')
+            || Session::hasPermission('webhook.manage')
+            || Session::hasPermission('irm.audit.view')
+        );
 
         View::render('admin/webhooks', [
-            'pageTitle'      => Translator::trans('admin_settings.webhooks.page_title'),
-            'subscriptions'  => $this->webhookService->getAllSubscriptions(),
-            'tokens'         => $this->monitoringService->getAllTokens(),
-            'queueItems'     => $this->webhookService->getRecentQueueItems(50, $statusFilter !== '' ? $statusFilter : null),
-            'serviceCenters' => $serviceCenters,
-            'queueFilter'    => $statusFilter,
+            'pageTitle'            => Translator::trans('admin_settings.webhooks.page_title'),
+            'subscriptions'        => $this->webhookService->getAllSubscriptions(),
+            'tokens'               => $this->monitoringService->getAllTokens(),
+            'queueItems'           => $this->webhookService->getRecentQueueItems(50, $statusFilter !== '' ? $statusFilter : null),
+            'serviceCenters'       => $serviceCenters,
+            'queueFilter'          => $statusFilter,
+            'canViewIrmConnectors' => $canViewIrmConnectors,
         ]);
     }
 

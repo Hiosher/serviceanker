@@ -329,6 +329,7 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
     final class MockIrmRepositoryImplementation extends IrmRepository
     {
         public array $certifiedEntitlementIds = [];
+        public array $linkedManualTickets = [];
         public array $userEntitlementStatuses = [];
         public array $queuedRevokeEntitlementIds = [];
         public array $queuedGrantEntitlementIds = [];
@@ -499,6 +500,10 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
 
         public function updateQueueItemStatus(int $id, IrmQueueStatus $status, int $attempts, ?string $errorMessage, ?DateTimeImmutable $processedAt = null): void {}
 
+        public function linkManualTicketToQueueItem(int $id, int $ticketId): void {
+            $this->linkedManualTickets[$id] = $ticketId;
+        }
+
         public function findEntitlementById(int $id): ?IrmEntitlement {
             return $this->state['entitlements'][$id] ?? null;
         }
@@ -664,10 +669,6 @@ if (!class_exists('Tests\Unit\MockIrmTicketRepository')) {
         }
 
         public function updateTicketNumber(int $ticketId, string $ticketNumber): void {}
-
-        public function assignTicket(int $ticketId, ?int $assignedAgentId): void {
-            $this->assignedTickets[$ticketId] = $assignedAgentId;
-        }
 
         public function findCatalogItemBySlug(string $slug): ?ServiceCatalogItem {
             return new ServiceCatalogItem(
@@ -1468,6 +1469,7 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertSame(1, $mockLdapClient->addCalls, 'LDAP addMemberToGroup genau 1x aufgerufen');
         $this->assertSame(1, count($mockTicketRepo->insertedTickets), 'TicketRepository hat genau 1 manuellen Request angelegt');
         $this->assertSame(88, $mockTicketRepo->assignedTickets[1] ?? null, 'Manuelles Ticket wurde Berechtigungsmanager #88 zugewiesen');
+        $this->assertSame(1, $mockIrmRepo->linkedManualTickets[2] ?? null, 'Manuelles Ticket #1 wurde direkt am Queue-Job #2 verlinkt');
     }
 
     private function testCertificationCampaignCreationAndReviewDecisions(): void

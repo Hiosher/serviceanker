@@ -355,10 +355,12 @@ class IrmRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT e.*, ci.name AS ci_name,
+                   pc.name AS provisioning_connector_name,
                    (SELECT COUNT(*) FROM irm_position_entitlements pe WHERE pe.entitlement_id = e.id) AS assigned_positions_count,
                    (SELECT COUNT(*) FROM irm_user_entitlements ue WHERE ue.entitlement_id = e.id AND ue.status = 'active') AS active_users_count
             FROM irm_entitlements e
             JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN irm_provisioning_connectors pc ON e.provisioning_connector_id = pc.id
             WHERE e.id = :id
             LIMIT 1
         ");
@@ -375,10 +377,12 @@ class IrmRepository
     {
         $sql = "
             SELECT e.*, ci.name AS ci_name,
+                   pc.name AS provisioning_connector_name,
                    (SELECT COUNT(*) FROM irm_position_entitlements pe WHERE pe.entitlement_id = e.id) AS assigned_positions_count,
                    (SELECT COUNT(*) FROM irm_user_entitlements ue WHERE ue.entitlement_id = e.id AND ue.status = 'active') AS active_users_count
             FROM irm_entitlements e
             JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN irm_provisioning_connectors pc ON e.provisioning_connector_id = pc.id
             WHERE e.ci_id = :ci_id
         ";
         if ($onlyActive) {
@@ -400,10 +404,12 @@ class IrmRepository
     {
         $sql = "
             SELECT e.*, ci.name AS ci_name,
+                   pc.name AS provisioning_connector_name,
                    (SELECT COUNT(*) FROM irm_position_entitlements pe WHERE pe.entitlement_id = e.id) AS assigned_positions_count,
                    (SELECT COUNT(*) FROM irm_user_entitlements ue WHERE ue.entitlement_id = e.id AND ue.status = 'active') AS active_users_count
             FROM irm_entitlements e
             JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN irm_provisioning_connectors pc ON e.provisioning_connector_id = pc.id
         ";
         if ($onlyActive) {
             $sql .= " WHERE e.is_active = 1";
@@ -420,20 +426,21 @@ class IrmRepository
     {
         $stmt = $this->pdo->prepare("
             INSERT INTO irm_entitlements
-                (ci_id, name, identifier, description, risk_level, is_auto_provisionable, provisioning_type, provisioning_target, is_active, created_at, updated_at)
+                (ci_id, name, identifier, description, risk_level, is_auto_provisionable, provisioning_type, provisioning_target, provisioning_connector_id, is_active, created_at, updated_at)
             VALUES
-                (:ci_id, :name, :identifier, :description, :risk_level, :is_auto_provisionable, :provisioning_type, :provisioning_target, :is_active, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                (:ci_id, :name, :identifier, :description, :risk_level, :is_auto_provisionable, :provisioning_type, :provisioning_target, :provisioning_connector_id, :is_active, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         ");
         $stmt->execute([
-            ':ci_id'                 => $dto->ciId,
-            ':name'                  => $dto->name,
-            ':identifier'            => $dto->identifier,
-            ':description'           => $dto->description,
-            ':risk_level'            => $dto->riskLevel->value,
-            ':is_auto_provisionable' => $dto->isAutoProvisionable ? 1 : 0,
-            ':provisioning_type'     => $dto->provisioningType->value,
-            ':provisioning_target'   => $dto->provisioningTarget,
-            ':is_active'             => $dto->isActive ? 1 : 0,
+            ':ci_id'                     => $dto->ciId,
+            ':name'                      => $dto->name,
+            ':identifier'                => $dto->identifier,
+            ':description'               => $dto->description,
+            ':risk_level'                => $dto->riskLevel->value,
+            ':is_auto_provisionable'     => $dto->isAutoProvisionable ? 1 : 0,
+            ':provisioning_type'         => $dto->provisioningType->value,
+            ':provisioning_target'       => $dto->provisioningTarget,
+            ':provisioning_connector_id' => $dto->provisioningConnectorId,
+            ':is_active'                 => $dto->isActive ? 1 : 0,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -450,20 +457,22 @@ class IrmRepository
                 is_auto_provisionable = :is_auto_provisionable,
                 provisioning_type = :provisioning_type,
                 provisioning_target = :provisioning_target,
+                provisioning_connector_id = :provisioning_connector_id,
                 is_active = :is_active,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = :id
         ");
         $stmt->execute([
-            ':id'                    => $dto->id,
-            ':name'                  => $dto->name,
-            ':identifier'            => $dto->identifier,
-            ':description'           => $dto->description,
-            ':risk_level'            => $dto->riskLevel->value,
-            ':is_auto_provisionable' => $dto->isAutoProvisionable ? 1 : 0,
-            ':provisioning_type'     => $dto->provisioningType->value,
-            ':provisioning_target'   => $dto->provisioningTarget,
-            ':is_active'             => $dto->isActive ? 1 : 0,
+            ':id'                        => $dto->id,
+            ':name'                      => $dto->name,
+            ':identifier'                => $dto->identifier,
+            ':description'               => $dto->description,
+            ':risk_level'                => $dto->riskLevel->value,
+            ':is_auto_provisionable'     => $dto->isAutoProvisionable ? 1 : 0,
+            ':provisioning_type'         => $dto->provisioningType->value,
+            ':provisioning_target'       => $dto->provisioningTarget,
+            ':provisioning_connector_id' => $dto->provisioningConnectorId,
+            ':is_active'                 => $dto->isActive ? 1 : 0,
         ]);
     }
 
@@ -865,13 +874,15 @@ class IrmRepository
             SELECT q.*,
                    ue.user_id, u.first_name, u.last_name, u.email AS user_email, u.ldap_dn,
                    e.name AS entitlement_name, e.identifier AS entitlement_identifier,
-                   e.provisioning_type, e.provisioning_target,
-                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id
+                   e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
+                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
             FROM irm_provisioning_queue q
             JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
             JOIN users u ON ue.user_id = u.id
             JOIN irm_entitlements e ON ue.entitlement_id = e.id
             JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN tickets t ON q.manual_ticket_id = t.id
             WHERE q.status = 'pending'
               AND q.scheduled_at <= CURRENT_TIMESTAMP
             ORDER BY q.id ASC
@@ -890,13 +901,15 @@ class IrmRepository
             SELECT q.*,
                    ue.user_id, u.first_name, u.last_name, u.email AS user_email, u.ldap_dn,
                    e.name AS entitlement_name, e.identifier AS entitlement_identifier,
-                   e.provisioning_type, e.provisioning_target,
-                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id
+                   e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
+                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
             FROM irm_provisioning_queue q
             JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
             JOIN users u ON ue.user_id = u.id
             JOIN irm_entitlements e ON ue.entitlement_id = e.id
             JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN tickets t ON q.manual_ticket_id = t.id
             WHERE q.id = :id
             LIMIT 1
         ");
@@ -915,13 +928,15 @@ class IrmRepository
             SELECT q.*,
                    ue.user_id, u.first_name, u.last_name, u.email AS user_email, u.ldap_dn,
                    e.name AS entitlement_name, e.identifier AS entitlement_identifier,
-                   e.provisioning_type, e.provisioning_target,
-                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id
+                   e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
+                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
             FROM irm_provisioning_queue q
             JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
             JOIN users u ON ue.user_id = u.id
             JOIN irm_entitlements e ON ue.entitlement_id = e.id
             JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN tickets t ON q.manual_ticket_id = t.id
         ";
         $params = [];
         if ($status !== null) {
@@ -935,6 +950,19 @@ class IrmRepository
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => IrmProvisioningQueueItem::fromDatabaseRow($r), $rows);
+    }
+
+    public function linkManualTicketToQueueItem(int $id, int $ticketId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_provisioning_queue
+            SET manual_ticket_id = :ticket_id
+            WHERE id = :id
+        ");
+        $stmt->execute([
+            ':id'        => $id,
+            ':ticket_id' => $ticketId,
+        ]);
     }
 
     public function updateQueueItemStatus(

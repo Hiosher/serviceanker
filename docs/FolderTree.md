@@ -112,6 +112,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── CertificationController.php
 │   │   │   ├── EntitlementController.php
 │   │   │   ├── PositionController.php
+│   │   │   ├── ProvisioningConnectorController.php
 │   │   │   ├── ProvisioningQueueController.php
 │   │   │   └── TargetSystemImportController.php
 │   │   ├── KnowledgeBaseController.php
@@ -210,6 +211,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CreateHolidayDto.php
 │   │   ├── CreateIncidentDto.php
 │   │   ├── CreateIrmEntitlementDto.php
+│   │   ├── CreateIrmProvisioningConnectorDto.php
 │   │   ├── CreateKbArticleDto.php
 │   │   ├── CreateKnownErrorDto.php
 │   │   ├── CreateMonitoringTokenDto.php
@@ -407,6 +409,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateDualControlPermissionsDto.php
 │   │   ├── UpdateHolidayDto.php
 │   │   ├── UpdateIrmEntitlementDto.php
+│   │   ├── UpdateIrmProvisioningConnectorDto.php
 │   │   ├── UpdateKbArticleDto.php
 │   │   ├── UpdateLlmConfigDto.php
 │   │   ├── UpdateLocalizationSettingsDto.php
@@ -511,6 +514,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── IrmAssignmentType.php
 │   │   ├── IrmCampaignStatus.php
 │   │   ├── IrmCampaignType.php
+│   │   ├── IrmConnectorAuthType.php
 │   │   ├── IrmDecision.php
 │   │   ├── IrmDeltaStatus.php
 │   │   ├── IrmEntitlementMappingField.php
@@ -685,6 +689,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── IrmCertificationCampaign.php
 │   │   ├── IrmCertificationItem.php
 │   │   ├── IrmEntitlement.php
+│   │   ├── IrmProvisioningConnector.php
 │   │   ├── IrmProvisioningQueueItem.php
 │   │   ├── IrmTargetImportTemplate.php
 │   │   ├── IrmTargetSystemSnapshot.php
@@ -802,6 +807,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── EmailNotificationTemplateRepository.php
 │   │   ├── ImportExportTemplateRepository.php
 │   │   ├── ImportJobRepository.php
+│   │   ├── IrmProvisioningConnectorRepository.php
 │   │   ├── IrmRepository.php
 │   │   ├── IrmTargetSystemRepository.php
 │   │   ├── KnowledgeBaseRepository.php
@@ -921,6 +927,7 @@ serviceanker/                       # Repository-Root
 │       ├── ImportExportTemplateService.php
 │       ├── ImportService.php
 │       ├── IrmLifecycleService.php
+│       ├── IrmProvisioningConnectorService.php
 │       ├── IrmProvisioningService.php
 │       ├── IrmService.php
 │       ├── IrmTargetSystemService.php
@@ -1148,6 +1155,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   ├── 086_expand_asset_manager_role_permissions.sql
 │   │   ├── 087_add_service_center_teamlead_scope.sql
+│   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1234,7 +1242,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
 │   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   │   ├── 086_expand_asset_manager_role_permissions.sql
-│   │   │   └── 087_add_service_center_teamlead_scope.sql
+│   │   │   ├── 087_add_service_center_teamlead_scope.sql
+│   │   │   └── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1321,7 +1330,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 084_create_vulnerability_metric_snapshots.sql
 │   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   │   ├── 086_expand_asset_manager_role_permissions.sql
-│   │   │   └── 087_add_service_center_teamlead_scope.sql
+│   │   │   ├── 087_add_service_center_teamlead_scope.sql
+│   │   │   └── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1408,7 +1418,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 084_create_vulnerability_metric_snapshots.sql
 │   │       ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │       ├── 086_expand_asset_manager_role_permissions.sql
-│   │       └── 087_add_service_center_teamlead_scope.sql
+│   │       ├── 087_add_service_center_teamlead_scope.sql
+│   │       └── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1576,6 +1587,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 097-custom-role-editing-and-base-role-change.md
 │   │   ├── 098-filesystem-hardening-and-storage-diagnostics.md
 │   │   ├── 099-admin-navigation-and-settings-restructuring.md
+│   │   ├── 100-irm-usability-provisioning-connectors-and-manual-fallback.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1808,6 +1820,7 @@ serviceanker/                       # Repository-Root
 │       ├── I18nIntegrityTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmSollIstReconciliationTest.php
+│       ├── IrmUsabilityAndConnectorsTest.php
 │       ├── ItsmCoreUxAndAccessibilityTest.php
 │       ├── KnowledgeBaseManualIntegrationTest.php
 │       ├── LdapIntegrationTest.php
@@ -2012,6 +2025,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── my_access.php
 │   │   ├── positions_index.php
 │   │   ├── positions_show.php
+│   │   ├── provisioning_connectors.php
 │   │   ├── queue_index.php
 │   │   ├── request_index.php
 │   │   └── team_access.php
