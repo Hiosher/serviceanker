@@ -4,12 +4,14 @@
 .gitattributes
 .dockerignore
 
-# Dokumentation, Website & interne Richtlinien
-docs/
+# Website, MkDocs-Builds & interne KI-/Entwickler-Richtlinien
+# Hinweis: docs/ bleibt bewusst im Build-Kontext (read-only unter /var/www/html/docs),
+# da das RBAC-geschützte In-App-Dokumentations-Center (/documentation/*) die Handbücher zur Laufzeit lädt.
 website/
 site/
 site_src/
 mkdocs.yml
+mkdocs.en.yml
 GEMINI.md
 AGENTS.md
 .agents/

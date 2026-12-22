@@ -36,6 +36,7 @@ final class RoleBasedDocumentationCenterTest
         $this->testKnowledgeBaseViewLinksToDocumentationCenter();
         $this->testSidebarFooterContainsDocumentationLink();
         $this->testFilterUserManualByEnabledModules();
+        $this->testDockerignoreIncludesInAppDocsDirectory();
 
         echo "[OK] RoleBasedDocumentationCenterTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -264,6 +265,31 @@ final class RoleBasedDocumentationCenterTest
 
         unset($_ENV['MODULE_IRM_ENABLED'], $_ENV['MODULE_PROBLEM_MANAGEMENT_ENABLED']);
         \App\Services\ModuleManagementService::clearCache();
+    }
+
+    private function testDockerignoreIncludesInAppDocsDirectory(): void
+    {
+        $dockerignorePath = $this->rootDir . '/.dockerignore';
+        if (!file_exists($dockerignorePath)) {
+            throw new RuntimeException('.dockerignore wurde nicht gefunden.');
+        }
+        $lines = array_map('trim', file($dockerignorePath, FILE_IGNORE_NEW_LINES) ?: []);
+        $activeRules = array_values(array_filter(
+            $lines,
+            static fn (string $line): bool => $line !== '' && !str_starts_with($line, '#')
+        ));
+
+        if (in_array('docs/', $activeRules, true) || in_array('docs', $activeRules, true)) {
+            throw new RuntimeException('.dockerignore darf docs/ nicht ausschließen, da das In-App-Dokumentations-Center (/documentation/*) die Handbücher im Produktiv-Container (docker-compose.prod.yml) benötigt.');
+        }
+        $this->assertions++;
+
+        foreach (['website/', 'mkdocs.yml', 'mkdocs.en.yml', '.agents/', 'AGENTS.md', 'GEMINI.md'] as $expectedExcluded) {
+            if (!in_array($expectedExcluded, $activeRules, true)) {
+                throw new RuntimeException(".dockerignore muss '{$expectedExcluded}' weiterhin ausschließen.");
+            }
+            $this->assertions++;
+        }
     }
 }
 
