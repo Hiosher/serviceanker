@@ -46,7 +46,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
 <div class="sa-grid" markdown="0">
   <div class="sa-card">
     <h3>Service Desk &amp; Ticketing</h3>
-    <p>Strikte Trennung Störung (Incident) vs. Serviceanfrage, dynamischer Service-Katalog, Self-Service-Aufträge, Netto-SLA mit Geschäftszeiten &amp; Feiertagen, Textbausteine, 1-Klick-Makros, Echtzeit-Kollisionsschutz und mandantenfähige Service-Center inkl. Vertraulichkeitssperren.</p>
+    <p>Strikte Trennung Störung (Incident) vs. Serviceanfrage, rollenadaptive Startseite, zentraler 5-Domänen-Genehmigungs-Hub, dynamischer Service-Katalog, Self-Service-Aufträge, Netto-SLA mit Geschäftszeiten &amp; Feiertagen, Textbausteine, 1-Klick-Makros, Echtzeit-Kollisionsschutz, dynamische Viewport-Paginierung und mandantenfähige Service-Center mit Scoped-Teamlead-Steuerung und Vertraulichkeitssperren.</p>
   </div>
   <div class="sa-card">
     <h3>Change, Problem &amp; Major Incident</h3>
@@ -62,7 +62,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
-    <p>Organigramm, Stellenprofile, anwendungsbezogene Sollkonzepte, Soll-/Ist-Abgleich (Delta- &amp; Wildwuchs-Erkennung), Berechtigungs-Lifecycle, Rezertifizierungs-Kampagnen, LDAP-Auto-Provisioning und SCIM 2.0.</p>
+    <p>Organigramm, Stellenprofile &amp; JML-Workflows (Mover/Leaver), anwendungsbezogene Sollkonzepte, Soll-/Ist-Abgleich (Delta- &amp; Wildwuchs-Erkennung), empfängergeführte Berechtigungsanträge, turnusgesteuerte &amp; zweistufige Kombi-Rezertifizierung, LDAP- &amp; Webhook-Provisionierung sowie SCIM 2.0.</p>
   </div>
   <div class="sa-card">
     <h3>Anwendungsbeschaffung &amp; Governance</h3>
@@ -74,7 +74,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>Sicherheit, Audit &amp; Compliance</h3>
-    <p>Feingranulares RBAC inkl. Read-Only-Revisor, revisionssicherer Append-Only Audit-Trail, technisches 4-Augen-Prinzip mit Selbstfreigabesperre, LDAP/AD, OIDC-SSO, TOTP-MFA, AES-256-GCM Secrets-at-Rest und DSGVO-Pseudonymisierung.</p>
+    <p>Feingranulares RBAC inkl. Read-Only-Revisor &amp; Evidence-Hub, revisionssicherer Append-Only Audit-Trail, technisches 4-Augen-Prinzip mit Selbstfreigabesperre, LDAP/AD, OIDC-SSO, TOTP-MFA, AES-256-GCM Secrets-at-Rest, automatische Log-Rotation, Read-Only-Härtungsdiagnose und DSGVO-Pseudonymisierung.</p>
   </div>
   <div class="sa-card">
     <h3>Zero-Dependency &amp; Multi-DBMS</h3>

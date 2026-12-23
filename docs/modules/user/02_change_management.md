@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 02. Enterprise Change Management (ECM)
 
-> **Version:** 1.3.0  
+> **Version:** 1.4.0  
 > **Zielgruppe:** Agent, Teamlead, Approver (CAB), Asset Manager, Revisor  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::CHANGE_MANAGEMENT` (`change_management`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: Change Management](../admin/02_change_management.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

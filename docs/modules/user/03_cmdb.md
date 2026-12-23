@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 03. CMDB, Inventarverwaltung & SACM
 
-> **Version:** 1.3.0  
+> **Version:** 1.4.0  
 > **Zielgruppe:** Agent, Teamlead, Asset Manager, Approver, Revisor  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::CMDB` (`cmdb`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: CMDB & SACM](../admin/03_cmdb.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)

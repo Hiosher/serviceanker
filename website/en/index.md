@@ -45,7 +45,7 @@ Every functional domain can be enabled or disabled individually via feature togg
 <div class="sa-grid" markdown="0">
   <div class="sa-card">
     <h3>Service Desk &amp; Ticketing</h3>
-    <p>Strict Incident vs. Service Request separation, dynamic service catalog, self-service orders, business-hour net SLA engine with holidays, canned responses, 1-click macros, real-time collision detection, and multi-tenant service centers with confidentiality isolation.</p>
+    <p>Strict Incident vs. Service Request separation, role-adaptive dashboard, central 5-domain approval hub, dynamic service catalog, self-service orders, business-hour net SLA engine with holidays, canned responses, 1-click macros, real-time collision detection, adaptive viewport pagination, and multi-tenant service centers with scoped teamlead governance and confidentiality isolation.</p>
   </div>
   <div class="sa-card">
     <h3>Change, Problem &amp; Major Incidents</h3>
@@ -61,7 +61,7 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
-    <p>Org chart, job positions, target permission blueprints, target-vs-actual reconciliation, access lifecycle workflows, recertification campaigns, LDAP provisioning, and SCIM 2.0 API.</p>
+    <p>Org chart, job positions &amp; JML workflows (Mover/Leaver), target permission blueprints, target-vs-actual reconciliation, recipient-first access requests, scheduled &amp; two-phase combined recertification campaigns, LDAP &amp; webhook provisioning, and SCIM 2.0 API.</p>
   </div>
   <div class="sa-card">
     <h3>Application Procurement</h3>
@@ -73,7 +73,7 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>Security, Audit &amp; Compliance</h3>
-    <p>Fine-grained RBAC including read-only Auditor role, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, and GDPR anonymization.</p>
+    <p>Fine-grained RBAC including read-only Auditor &amp; Evidence Hub, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, automatic log rotation, read-only hardening diagnostics, and GDPR anonymization.</p>
   </div>
   <div class="sa-card">
     <h3>Zero-Dependency, Multi-DBMS &amp; i18n</h3>
