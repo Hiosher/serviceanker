@@ -1,5 +1,6 @@
 <?php
 use App\DTOs\SlaMetricsDto;
+use App\DTOs\TicketCustomFieldsViewDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\TicketCollaborationStatus;
 use App\Enums\TicketCollaborationTargetType;
@@ -22,6 +23,7 @@ use App\Models\User;
 /**
  * @var Ticket $ticket
  * @var ?ServiceCatalogItem $catalogItem
+ * @var ?TicketCustomFieldsViewDto $formattedCustomFields
  * @var list<TicketComment> $comments
  * @var list<TicketAttachment> $attachments
  * @var list<TicketStatus> $allowedNextStatuses
@@ -128,6 +130,9 @@ $cannedResponsesJson = ($hasStaffCenterAccess && $isCannedMacrosModuleEnabled &&
     ? json_encode($cannedResponses, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)
     : null;
 
+$formattedCustomFields = ($formattedCustomFields ?? null) instanceof TicketCustomFieldsViewDto
+    ? $formattedCustomFields
+    : null;
 $schemaFieldLabels = [];
 if ($catalogItem !== null) {
     foreach ($catalogItem->formSchema as $fDef) {
@@ -330,29 +335,51 @@ if ($catalogItem !== null) {
                     </div>
                 <?php endif; ?>
 
-                <?php if ($ticket->isServiceRequest() && $ticket->customFields !== null && $ticket->customFields !== []): ?>
+                <?php
+                $displayCustomFields = $formattedCustomFields?->fields;
+                $customFieldsContext = $formattedCustomFields !== null
+                    ? $formattedCustomFields->contextLabel
+                    : $ticket->catalogItemName;
+                $hasCustomFieldsToShow = $ticket->isServiceRequest() && (
+                    ($displayCustomFields !== null && $displayCustomFields !== [])
+                    || ($displayCustomFields === null && $ticket->customFields !== null && $ticket->customFields !== [])
+                );
+                ?>
+                <?php if ($hasCustomFieldsToShow): ?>
                     <div class="mt-lg">
-                        <h3 style="font-size:0.95rem;margin:0 0 0.5rem;">
+                        <h3 class="custom-fields-heading">
                             <?= _e('tickets.show.custom_fields_heading') ?>
-                            <?php if ($ticket->catalogItemName !== null): ?>
-                                (<?= e($ticket->catalogItemName) ?>)
+                            <?php if ($customFieldsContext !== null && $customFieldsContext !== ''): ?>
+                                (<?= e($customFieldsContext) ?>)
                             <?php endif; ?>
                         </h3>
                         <div class="custom-fields-grid">
-                            <?php foreach ($ticket->customFields as $fieldKey => $fieldVal): ?>
-                                <div class="custom-field-item">
-                                    <span class="custom-field-label"><?= e($schemaFieldLabels[$fieldKey] ?? $fieldKey) ?></span>
-                                    <span class="custom-field-value">
-                                        <?php if (is_bool($fieldVal)): ?>
-                                            <?= $fieldVal ? _e('common.yes') : _e('common.no') ?>
-                                        <?php elseif (is_array($fieldVal)): ?>
-                                            <?= e(implode(', ', array_map(static fn(mixed $v): string => is_scalar($v) ? (string) $v : (string) json_encode($v, JSON_UNESCAPED_UNICODE), $fieldVal))) ?>
-                                        <?php else: ?>
-                                            <?= e($fieldVal) ?>
-                                        <?php endif; ?>
-                                    </span>
-                                </div>
-                            <?php endforeach; ?>
+                            <?php if ($displayCustomFields !== null): ?>
+                                <?php foreach ($displayCustomFields as $cfItem): ?>
+                                    <div class="custom-field-item<?= $cfItem->isMultiline ? ' custom-field-item-wide' : '' ?>">
+                                        <span class="custom-field-label"><?= e($cfItem->label) ?></span>
+                                        <span class="custom-field-value">
+                                            <?= $cfItem->isMultiline ? nl2br(e($cfItem->value)) : e($cfItem->value) ?>
+                                        </span>
+                                    </div>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <?php foreach ($ticket->customFields as $fieldKey => $fieldVal): ?>
+                                    <?php if ($fieldVal === null || (is_string($fieldVal) && trim($fieldVal) === '')) { continue; } ?>
+                                    <div class="custom-field-item">
+                                        <span class="custom-field-label"><?= e($schemaFieldLabels[$fieldKey] ?? $fieldKey) ?></span>
+                                        <span class="custom-field-value">
+                                            <?php if (is_bool($fieldVal)): ?>
+                                                <?= $fieldVal ? _e('common.yes') : _e('common.no') ?>
+                                            <?php elseif (is_array($fieldVal)): ?>
+                                                <?= e(implode(', ', array_map(static fn(mixed $v): string => is_scalar($v) ? (string) $v : (string) json_encode($v, JSON_UNESCAPED_UNICODE), $fieldVal))) ?>
+                                            <?php else: ?>
+                                                <?= e($fieldVal) ?>
+                                            <?php endif; ?>
+                                        </span>
+                                    </div>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </div>
                     </div>
                 <?php endif; ?>

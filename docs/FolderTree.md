@@ -254,6 +254,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ExportExecutionRequestDto.php
 │   │   ├── ExternalAssetDto.php
 │   │   ├── FieldMappingItemDto.php
+│   │   ├── FormattedCustomFieldDto.php
 │   │   ├── GdprAnonymizationRequestDto.php
 │   │   ├── GdprAnonymizationResultDto.php
 │   │   ├── GeneratedConfigFilesDto.php
@@ -400,6 +401,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TestLdapBindDto.php
 │   │   ├── TestLdapConnectionDto.php
 │   │   ├── TestMsGraphConnectionDto.php
+│   │   ├── TicketCustomFieldsViewDto.php
 │   │   ├── TicketFilterDto.php
 │   │   ├── TicketHeartbeatDto.php
 │   │   ├── TicketStateMachineConfigDto.php
@@ -980,6 +982,7 @@ serviceanker/                       # Repository-Root
 │       ├── TemplateManagementService.php
 │       ├── TicketAiAssistantService.php
 │       ├── TicketCollaborationService.php
+│       ├── TicketCustomFieldFormatterService.php
 │       ├── TicketDeflectionService.php
 │       ├── TicketEmailService.php
 │       ├── TicketService.php
@@ -1888,6 +1891,7 @@ serviceanker/                       # Repository-Root
 │       ├── TemplateManagementTest.php
 │       ├── TicketActivityTrackingTest.php
 │       ├── TicketCollaborationAndAdhocApprovalsTest.php
+│       ├── TicketCustomFieldFormatterTest.php
 │       ├── TicketDetailErgonomicsTest.php
 │       ├── TicketEmailCommunicationTest.php
 │       ├── TicketListErgonomicsTest.php

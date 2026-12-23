@@ -415,14 +415,46 @@ final readonly class IrmProvisioningService
             throw new \RuntimeException("IRM-Provisionierungs-Job #{$item->id} hat keinen gültigen Antragsteller (userId).");
         }
 
+        $entitlementDisplay = $item->entitlementName !== null ? trim($item->entitlementName) : '';
+        $entitlementIdent   = $item->entitlementIdentifier !== null ? trim($item->entitlementIdentifier) : '';
+        if ($entitlementDisplay !== '' && $entitlementIdent !== '' && $entitlementIdent !== $entitlementDisplay) {
+            $entitlementDisplay .= ' (' . $entitlementIdent . ')';
+        }
+
+        $targetUserDisplay = $item->userName !== null ? trim($item->userName) : '';
+        $targetUserEmail   = $item->userEmail !== null ? trim($item->userEmail) : '';
+        if ($targetUserDisplay !== '' && $targetUserEmail !== '' && $targetUserEmail !== $targetUserDisplay) {
+            $targetUserDisplay .= ' (' . $targetUserEmail . ')';
+        }
+
         $customFields = [
             'irm_queue_item_id' => $item->id,
-            'ci_id'             => $item->ciId,
             'action'            => $item->action->value,
         ];
+        if ($item->ciId !== null && $item->ciId > 0) {
+            $customFields['ci_id'] = $item->ciId;
+        }
+        if ($item->ciName !== null && trim($item->ciName) !== '') {
+            $customFields['ci_name'] = trim($item->ciName);
+        }
+        if ($entitlementDisplay !== '') {
+            $customFields['entitlement_name'] = $entitlementDisplay;
+        }
+        if ($item->userId !== null && $item->userId > 0) {
+            $customFields['target_user_id'] = $item->userId;
+        }
+        if ($targetUserDisplay !== '') {
+            $customFields['target_user'] = $targetUserDisplay;
+        }
+        $provisioningTarget = $item->provisioningTarget ?? $item->entitlementIdentifier;
+        if ($provisioningTarget !== null && trim($provisioningTarget) !== '') {
+            $customFields['provisioning_target'] = trim($provisioningTarget);
+        }
         if ($escalationContext !== null) {
             $customFields['escalated_from_failed'] = true;
-            $customFields['original_provisioning_type'] = $item->provisioningType?->value;
+            if ($item->provisioningType !== null) {
+                $customFields['original_provisioning_type'] = $item->provisioningType->value;
+            }
         }
 
         $ticketId = $this->ticketRepository->insertTicket(

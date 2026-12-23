@@ -49,6 +49,7 @@ use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
 use App\Services\TicketCollaborationService;
+use App\Services\TicketCustomFieldFormatterService;
 use App\Services\TicketEmailService;
 use App\Services\TicketService;
 use App\Services\TicketTransferService;
@@ -86,6 +87,7 @@ final readonly class TicketController
         private ?\App\Repositories\LdapGroupMappingRepository $ldapGroupMappingRepository = null,
         private ?\App\Repositories\AuditLogRepository $auditLogRepository = null,
         private ?\App\Services\ServiceCenterScopeService $scopeService = null,
+        private ?TicketCustomFieldFormatterService $customFieldFormatter = null,
     ) {}
 
     public function index(Request $request): void
@@ -1032,10 +1034,29 @@ final readonly class TicketController
                 && $this->scopeService->canLeadCenter($userId, $currentRoleSlug, $ticket->serviceCenterId, false)
             );
 
+        $formattedCustomFields = null;
+        if ($ticket->isServiceRequest() && $ticket->customFields !== null && $ticket->customFields !== []) {
+            try {
+                $formatter = $this->customFieldFormatter ?? new TicketCustomFieldFormatterService(
+                    cmdbRepository: null,
+                    irmRepository:  $this->irmRepository,
+                    userRepository: $this->userRepository,
+                );
+                $formattedCustomFields = $formatter->formatForTicket(
+                    ticket:       $ticket,
+                    catalogItem:  $details['catalogItem'],
+                    linkedAssets: $linkedAssets,
+                );
+            } catch (Throwable) {
+                $formattedCustomFields = null;
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'                  => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'                     => $details['ticket'],
             'catalogItem'                => $details['catalogItem'],
+            'formattedCustomFields'      => $formattedCustomFields,
             'changeDetail'               => $changeDetail,
             'linkedProblem'              => $linkedProblem,
             'majorIncident'              => $majorIncident,

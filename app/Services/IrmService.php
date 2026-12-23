@@ -1321,6 +1321,22 @@ final readonly class IrmService
             $catalogItem = $this->ticketRepository->findCatalogItemBySlug('irm-access-request');
             $catalogItemId = $catalogItem?->id;
 
+            $positionCustomFields = [
+                'recipient_type'     => 'position',
+                'target_position_id' => $position->id,
+                'target_position'    => $position->name . ' (' . $position->code . ')',
+                'ci_id'              => $dto->ciId,
+                'ci_name'            => $ci->name . ($ci->ciNumber !== '' ? ' (' . $ci->ciNumber . ')' : ''),
+                'entitlement_id'     => $dto->entitlementId,
+                'entitlement_name'   => $entitlement->name . ($entitlement->identifier !== '' ? ' (' . $entitlement->identifier . ')' : ''),
+                'validity_type'      => $dto->validityType,
+                'justification'      => $justification,
+                'is_exception'       => false,
+            ];
+            if ($validUntil !== null && $validUntil !== '') {
+                $positionCustomFields['valid_until'] = $validUntil;
+            }
+
             $ticketId = $this->ticketRepository->insertTicket(
                 ticketNumber:    $tempNum,
                 type:            TicketType::SERVICE_REQUEST,
@@ -1334,17 +1350,7 @@ final readonly class IrmService
                 impact:          $catalogItem?->defaultImpact ?? \App\Enums\Impact::LOW,
                 urgency:         \App\Enums\Urgency::MEDIUM,
                 priority:        Priority::P3_MEDIUM,
-                customFields:    [
-                    'recipient_type'     => 'position',
-                    'target_position_id' => $position->id,
-                    'target_position'    => $position->name . ' (' . $position->code . ')',
-                    'ci_id'              => $dto->ciId,
-                    'entitlement_id'     => $dto->entitlementId,
-                    'validity_type'      => $dto->validityType,
-                    'valid_until'        => $validUntil,
-                    'justification'      => $justification,
-                    'is_exception'       => false,
-                ],
+                customFields:    $positionCustomFields,
                 nowUtc:          $this->clock->now(),
                 serviceCenterId: 1,
             );
@@ -1505,16 +1511,20 @@ final readonly class IrmService
             $catalogItemId = $catalogItem?->id;
 
             $customFields = [
-                'recipient_type'  => 'user',
-                'ci_id'           => $dto->ciId,
-                'entitlement_id'  => $dto->entitlementId,
-                'target_user_id'  => $dto->targetUserId,
-                'target_user'     => $targetUser->fullName(),
-                'validity_type'   => $dto->validityType,
-                'valid_until'     => $validUntil,
-                'justification'   => $justification,
-                'is_exception'    => !$isSoll,
+                'recipient_type'   => 'user',
+                'ci_id'            => $dto->ciId,
+                'ci_name'          => $ci->name . ($ci->ciNumber !== '' ? ' (' . $ci->ciNumber . ')' : ''),
+                'entitlement_id'   => $dto->entitlementId,
+                'entitlement_name' => $entitlement->name . ($entitlement->identifier !== '' ? ' (' . $entitlement->identifier . ')' : ''),
+                'target_user_id'   => $dto->targetUserId,
+                'target_user'      => $targetUser->fullName() . ($targetUser->username !== '' ? ' (' . $targetUser->username . ')' : ''),
+                'validity_type'    => $dto->validityType,
+                'justification'    => $justification,
+                'is_exception'     => !$isSoll,
             ];
+            if ($validUntil !== null && $validUntil !== '') {
+                $customFields['valid_until'] = $validUntil;
+            }
 
             if ($exceptionJustification !== null) {
                 $customFields['exception_justification'] = $exceptionJustification;
@@ -2059,6 +2069,19 @@ final readonly class IrmService
                     $assignedAgent = $ci?->accessManagerId ?? $ci?->ownerId ?? $dto->reviewerId;
                     $tempNumber = 'REQ-TMP-' . bin2hex(random_bytes(6));
 
+                    $certCustomFields = [
+                        'campaign_id'      => $dto->campaignId,
+                        'campaign_name'    => $campaign->name,
+                        'cert_item_id'     => $item->id,
+                        'delta_status'     => $item->deltaStatus->value,
+                        'ci_id'            => $campaign->ciId,
+                        'target_user'      => $targetUser,
+                        'entitlement_name' => $targetEnt,
+                    ];
+                    if ($ci !== null) {
+                        $certCustomFields['ci_name'] = $ci->name . ($ci->ciNumber !== '' ? ' (' . $ci->ciNumber . ')' : '');
+                    }
+
                     $ticketId = $this->ticketRepository->insertTicket(
                         ticketNumber:    $tempNumber,
                         type:            TicketType::SERVICE_REQUEST,
@@ -2072,12 +2095,7 @@ final readonly class IrmService
                         impact:          Impact::LOW,
                         urgency:         Urgency::MEDIUM,
                         priority:        Priority::P3_MEDIUM,
-                        customFields:    [
-                            'campaign_id'      => $dto->campaignId,
-                            'cert_item_id'     => $item->id,
-                            'delta_status'     => $item->deltaStatus->value,
-                            'ci_id'            => $campaign->ciId,
-                        ],
+                        customFields:    $certCustomFields,
                         nowUtc:          $now,
                         serviceCenterId: 1,
                     );

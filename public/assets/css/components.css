@@ -1221,6 +1221,11 @@ textarea.input {
     line-height: 1.6;
 }
 
+.custom-fields-heading {
+    font-size: 0.95rem;
+    margin: 0 0 0.5rem;
+}
+
 .custom-fields-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1237,6 +1242,10 @@ textarea.input {
     gap: 0.2rem;
 }
 
+.custom-field-item-wide {
+    grid-column: 1 / -1;
+}
+
 .custom-field-label {
     font-size: 0.75rem;
     text-transform: uppercase;
@@ -1249,6 +1258,7 @@ textarea.input {
     font-size: 0.92rem;
     font-weight: 600;
     color: var(--text-main);
+    overflow-wrap: anywhere;
 }
 
 .resolution-box {

@@ -1037,7 +1037,7 @@ final class DatabaseSeeder
                             ':form_schema'                  => json_encode([
                                 ['name' => 'ci_id', 'label' => 'Application / System (CI)', 'type' => 'cmdb_ci', 'required' => true],
                                 ['name' => 'entitlement_id', 'label' => 'Requested Entitlement', 'type' => 'number', 'required' => true],
-                                ['name' => 'target_user_id', 'label' => 'Entitlement Recipient (User ID)', 'type' => 'number', 'required' => true],
+                                ['name' => 'target_user_id', 'label' => 'Entitlement Recipient', 'type' => 'number', 'required' => true],
                                 ['name' => 'validity_type', 'label' => 'Validity Period', 'type' => 'select', 'required' => true, 'options' => ['permanent', 'temporary']],
                                 ['name' => 'valid_until', 'label' => 'Temporary Until (Date)', 'type' => 'date', 'required' => false],
                                 ['name' => 'justification', 'label' => 'Business Justification', 'type' => 'textarea', 'required' => true],
