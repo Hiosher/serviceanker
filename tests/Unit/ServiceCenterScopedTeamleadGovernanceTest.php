@@ -5,13 +5,20 @@ namespace Tests\Unit;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 \App\Core\Autoloader::register(dirname(__DIR__, 2));
+require_once dirname(__DIR__, 2) . '/app/Core/View.php';
 
+use App\Controllers\MajorIncidentController;
+use App\Controllers\TicketController;
 use App\Core\ClockInterface;
 use App\Core\EventDispatcher;
+use App\Core\LocaleContext;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Session;
+use App\Core\Translator;
+use App\DTOs\AuditLogFilterDto;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
-use App\Core\LocaleContext;
-use App\Core\Session;
 use App\DTOs\Csat\CsatMetricsDto;
 use App\DTOs\Csat\CsatReportFilterDto;
 use App\DTOs\EnqueueMailDto;
@@ -41,6 +48,8 @@ use App\Enums\ChangeCategory;
 use App\Enums\ChangePhase;
 use App\Enums\ChangeRiskLevel;
 use App\Enums\ChangeTargetType;
+use App\Enums\CiStatus;
+use App\Enums\CiType;
 use App\Enums\Impact;
 use App\Enums\LdapEncryption;
 use App\Enums\LdapSyncStatus;
@@ -63,6 +72,7 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowApproverSource;
 use App\Models\AppProcurementGateInstance;
 use App\Models\AppProcurementRequest;
+use App\Models\AuditLog;
 use App\Models\CannedResponse;
 use App\Models\ChangeApproval;
 use App\Models\ChangeRequest;
@@ -72,6 +82,7 @@ use App\Models\LdapGroupMapping;
 use App\Models\LdapUserRecord;
 use App\Models\MailCenterProfile;
 use App\Models\MajorIncident;
+use App\Models\MajorIncidentResponder;
 use App\Models\MonitoredService;
 use App\Models\Problem;
 use App\Models\Role;
@@ -118,6 +129,7 @@ use App\Services\AttachmentService;
 use App\Services\AuditLoggerService;
 use App\Services\CannedResponseService;
 use App\Services\ChangeWorkflowService;
+use App\Services\CmdbService;
 use App\Services\Contracts\LdapClientInterface;
 use App\Services\CsatService;
 use App\Services\LdapSyncService;
@@ -342,6 +354,7 @@ class ServiceCenterScopedTeamleadGovernanceTest
         $this->testDynamicSlaEscalationWithoutHardcodedTeamleadAddress();
         $this->testWorkflowApproverSourceServiceCenterLead();
         $this->testConfidentialCentersAndCustomAdminHardening();
+        $this->testTicketShowAndMajorIncidentWarRoomNonAdminRender();
 
         echo "✅ [OK] ServiceCenterScopedTeamleadGovernanceTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -1265,6 +1278,333 @@ class ServiceCenterScopedTeamleadGovernanceTest
     }
 
     // =========================================================================
+    // Test 8: Regression – TicketController::show() & MajorIncidentController::warRoom()
+    //         für Nicht-Admin-Benutzer (u. a. nach IRM-Berechtigungsantrag)
+    // =========================================================================
+
+    private function testTicketShowAndMajorIncidentWarRoomNonAdminRender(): void
+    {
+        $this->resetEnvironment();
+
+        // Realistisches IRM-Stellen-Berechtigungsantrag-Ticket (Melder = User 9, SC 1)
+        $this->store->tickets[501] = new Ticket(
+            id: 501,
+            ticketNumber: 'IRM#2026-12-23-0001',
+            type: TicketType::SERVICE_REQUEST,
+            catalogItemId: null,
+            catalogItemName: 'Berechtigungsantrag (IRM)',
+            requesterId: 9,
+            requesterName: 'Max Melder',
+            requesterDepartment: 'IT',
+            assignedAgentId: null,
+            assignedAgentName: null,
+            masterTicketId: null,
+            title: 'Berechtigungsantrag: ERP Lesen (ERP-System) für Stelle Sachbearbeitung',
+            description: 'Antrag auf Berechtigung im IRM für organisatorische Stelle.',
+            category: 'Zugriff & Identität',
+            status: TicketStatus::NEW,
+            impact: Impact::LOW,
+            urgency: Urgency::MEDIUM,
+            priority: Priority::P3_MEDIUM,
+            customFields: [
+                'recipient_type'     => 'position',
+                'target_position_id' => 10,
+                'target_position'    => 'Sachbearbeitung (SB-01)',
+                'ci_id'              => 7,
+                'entitlement_id'     => 14,
+                'validity_type'      => 'permanent',
+                'valid_until'        => null,
+                'justification'      => 'Erforderlich für das Tagesgeschäft',
+                'is_exception'       => false,
+            ],
+            resolutionSummary: null,
+            version: 1,
+            resolvedAt: null,
+            closedAt: null,
+            createdAt: $this->now,
+            updatedAt: $this->now,
+            slaProfileId: 3,
+            firstResponseDueAt: $this->now->modify('+4 hours'),
+            resolutionDueAt: $this->now->modify('+24 hours'),
+            isSlaExempt: false,
+            serviceCenterId: 1,
+        );
+        // Zweites Ticket in SC 2 (User 2 ist dort nur Agent, kein Lead)
+        $this->store->tickets[502] = $this->makeTicket(502, 'INC#2026-12-23-0002', 2, null, 9, $this->now, $this->now->modify('+4 hours'), $this->now->modify('+24 hours'));
+
+        $this->store->approvals[801] = new TicketApproval(
+            id: 801,
+            ticketId: 501,
+            stepNumber: 1,
+            approverId: 2,
+            approverName: 'Thomas LeadIT',
+            roleSlug: 'teamlead',
+            status: ApprovalStatus::PENDING,
+            comment: null,
+            decidedAt: null,
+            createdAt: $this->now,
+        );
+        $this->store->audits[] = new RecordAuditLogDto(
+            actorUserId: 9,
+            entityType:  'ticket',
+            entityId:    501,
+            action:      'ticket_created',
+            oldValues:   null,
+            newValues:   ['ticket_number' => 'IRM#2026-12-23-0001'],
+        );
+
+        $slaCalc     = new SlaCalculatorService($this->clock, $this->slaRepo, $this->ticketRepo, $this->userRepo, $this->auditLogger, $this->pdo, null, null, null, null, null, $this->scopeService, $this->createMailCenterProfileRepo());
+        $prioMatrix  = new PriorityMatrixService($slaCalc, $this->clock, $this->slaRepo);
+        $cmdbRepo    = $this->createCmdbRepo();
+        $approvalSvc = new ApprovalWorkflowService(
+            pdo:                        $this->pdo,
+            cmdbRepository:             $cmdbRepo,
+            ticketRepository:           $this->ticketRepo,
+            auditLogger:                $this->auditLogger,
+            clock:                      $this->clock,
+            workflowRepository:         $this->createWorkflowRepo(),
+            slaRepository:              $this->slaRepo,
+            deputyRepository:           $this->createUserDeputyRepo(),
+            customGroupRepository:      $this->createCustomGroupRepo(),
+            ldapGroupMappingRepository: $this->createLdapGroupMappingRepo(),
+            userRepository:             $this->userRepo,
+            serviceCenterRepository:    $this->scRepo,
+            scopeService:               $this->scopeService,
+        );
+        $ticketSvc = new TicketService(
+            pdo:                     $this->pdo,
+            ticketRepository:        $this->ticketRepo,
+            userRepository:          $this->userRepo,
+            slaRepository:           $this->slaRepo,
+            stateMachine:            new TicketStateMachine(),
+            catalogValidator:        new ServiceCatalogValidator(),
+            priorityMatrix:          $prioMatrix,
+            slaCalculator:           $slaCalc,
+            attachmentService:       new AttachmentService($this->ticketRepo, $this->clock),
+            auditLogger:             $this->auditLogger,
+            eventDispatcher:         new EventDispatcher(),
+            clock:                   $this->clock,
+            serviceCenterRepository: $this->scRepo,
+            scopeService:            $this->scopeService,
+            approvalWorkflowService: $approvalSvc,
+        );
+        $cmdbSvc = new CmdbService($this->pdo, $cmdbRepo, $this->auditLogger, $this->clock);
+
+        $ticketCtrl = new TicketController(
+            ticketService:      $ticketSvc,
+            approvalService:    $approvalSvc,
+            cmdbService:        $cmdbSvc,
+            ticketRepository:   $this->ticketRepo,
+            userRepository:     $this->userRepo,
+            auditLogRepository: $this->auditRepo,
+            scopeService:       $this->scopeService,
+        );
+
+        $capturedHtml   = '';
+        $capturedStatus = 0;
+        $warnings       = [];
+
+        $prevHandler = set_error_handler(static function (int $errno, string $errstr, string $errfile, int $errline) use (&$warnings): bool {
+            if (in_array($errno, [E_WARNING, E_USER_WARNING, E_NOTICE, E_USER_NOTICE], true)) {
+                $warnings[] = "{$errstr} ({$errfile}:{$errline})";
+                return true;
+            }
+            return false;
+        });
+
+        Response::$htmlHandler = static function (string $html, int $statusCode = 200) use (&$capturedHtml, &$capturedStatus): never {
+            $capturedHtml   = $html;
+            $capturedStatus = $statusCode;
+            throw new RuntimeException('__HTML_CAPTURED__');
+        };
+
+        try {
+            // 8a. Nicht-Admin-Melder (User 9) nach Weiterleitung von POST /irm/request -> GET /tickets/501
+            $_SESSION = [];
+            Session::set('user_id', 9);
+            Session::set('role', 'requester');
+            Session::set('role_slug', 'requester');
+            Session::set('base_role', 'requester');
+            Session::set('permissions', ['irm.catalog.request']);
+            Session::set('csrf_token', 'test-csrf-token');
+            Session::flash('success', Translator::trans('irm.messages.request_position_submitted'));
+
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_SERVER['REQUEST_URI']    = '/tickets/501';
+
+            try {
+                $ticketCtrl->show(new Request(), '501');
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__HTML_CAPTURED__') {
+                    throw $e;
+                }
+            }
+
+            $this->assertSame(200, $capturedStatus, 'TicketController::show() liefert HTTP 200 für Nicht-Admin-Melder nach IRM-Berechtigungsantrag');
+            $this->assertTrue(str_contains($capturedHtml, 'IRM#2026-12-23-0001'), 'Gerenderte Ticket-Ansicht enthält die IRM-Ticketnummer');
+            $this->assertTrue(str_contains($capturedHtml, 'Berechtigungsantrag für organisatorische Stelle eingereicht'), 'Flash-Meldung wird auf der Ziel-Ticketseite statt auf einer 500-Seite angezeigt');
+            $this->assertSame([], $warnings, 'TicketController::show() erzeugt für Nicht-Admin-Melder keine PHP-Warnungen (z. B. undefinierte Variablen)');
+
+            // 8b. SC-Teamlead (User 2: Lead in SC 1, Agent in SC 2) mit audit.view & sla.override
+            $_SESSION = [];
+            Session::set('user_id', 2);
+            Session::set('role', 'teamlead');
+            Session::set('role_slug', 'teamlead');
+            Session::set('base_role', 'teamlead');
+            Session::set('permissions', ['ticket.view.all', 'ticket.work', 'sla.override', 'audit.view']);
+            Session::set('csrf_token', 'test-csrf-token');
+
+            $capturedHtml   = '';
+            $capturedStatus = 0;
+            try {
+                $ticketCtrl->show(new Request(), '501');
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__HTML_CAPTURED__') {
+                    throw $e;
+                }
+            }
+            $this->assertSame(200, $capturedStatus, 'TicketController::show() liefert HTTP 200 für Teamlead im eigenen Lead-SC 1');
+            $this->assertTrue(str_contains($capturedHtml, '/tickets/501/priority'), 'SC-Lead in SC 1 sieht das SLA-/Prioritäts-Override-Formular ($canLeadTicketCenter = true)');
+            $this->assertTrue(str_contains($capturedHtml, 'ticket_created'), 'Ticket-Audit-Trail lädt über $ticket->id echte Audit-Log-Einträge');
+            $this->assertSame([], $warnings, 'TicketController::show() für Teamlead in SC 1 erzeugt keine PHP-Warnungen');
+
+            // SC 2: User 2 ist dort nur Agent -> canLeadTicketCenter = false (kein Override-Formular)
+            $capturedHtml   = '';
+            $capturedStatus = 0;
+            try {
+                $ticketCtrl->show(new Request(), '502');
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__HTML_CAPTURED__') {
+                    throw $e;
+                }
+            }
+            $this->assertSame(200, $capturedStatus, 'TicketController::show() liefert HTTP 200 für Teamlead als Agent in fremdem SC 2');
+            $this->assertFalse(str_contains($capturedHtml, '/tickets/502/priority'), 'SC-Agent in SC 2 erhält kein SLA-/Prioritäts-Override-Formular ($canLeadTicketCenter = false)');
+            $this->assertSame([], $warnings, 'TicketController::show() für Agent in SC 2 erzeugt keine PHP-Warnungen');
+
+            // 8c. MajorIncidentController::warRoom() für Nicht-Admin-Teamlead (SC 1 Lead vs. SC 2 Agent)
+            $miRepo       = $this->createMajorIncidentRepo();
+            $timelineRepo = $this->createMajorIncidentTimelineRepo();
+            $statusSvc    = new StatusPageService(
+                repository:              $this->createStatusPageRepo(),
+                auditLogger:             $this->auditLogger,
+                clock:                   $this->clock,
+                pdo:                     $this->pdo,
+                userRepository:          $this->userRepo,
+                ticketRepository:        $this->ticketRepo,
+                serviceCenterRepository: $this->scRepo,
+                scopeService:            $this->scopeService,
+            );
+            $mimSvc       = new MajorIncidentService(
+                pdo:                     $this->pdo,
+                majorIncidentRepository: $miRepo,
+                timelineRepository:      $timelineRepo,
+                auditLogRepository:      $this->auditRepo,
+                ticketRepository:        $this->ticketRepo,
+                statusPageService:       $statusSvc,
+                clock:                   $this->clock,
+                serviceCenterRepository: $this->scRepo,
+                scopeService:            $this->scopeService,
+                userRepository:          $this->userRepo,
+            );
+            $this->store->majorIncidents[901] = new MajorIncident(
+                id: 901,
+                ticketId: 501,
+                commanderUserId: 2,
+                bridgeUrl: null,
+                businessImpact: 'SC 1 Ausfall',
+                currentStatus: MajorIncidentStatus::ACTIVE,
+                startedAt: $this->now,
+                mitigatedAt: null,
+                resolvedAt: null,
+                nextBroadcastDueAt: null,
+                pirSummary: null,
+                createdAt: $this->now,
+                updatedAt: $this->now,
+                ticketNumber: 'IRM#2026-12-23-0001',
+                ticketTitle: 'SC 1 Störung',
+                ticketPriority: Priority::P1_CRITICAL,
+                ticketStatus: TicketStatus::IN_PROGRESS,
+                commanderName: 'Thomas LeadIT',
+            );
+            $this->store->majorIncidents[902] = new MajorIncident(
+                id: 902,
+                ticketId: 502,
+                commanderUserId: 11,
+                bridgeUrl: null,
+                businessImpact: 'SC 2 Ausfall',
+                currentStatus: MajorIncidentStatus::ACTIVE,
+                startedAt: $this->now,
+                mitigatedAt: null,
+                resolvedAt: null,
+                nextBroadcastDueAt: null,
+                pirSummary: null,
+                createdAt: $this->now,
+                updatedAt: $this->now,
+                ticketNumber: 'INC#2026-12-23-0002',
+                ticketTitle: 'SC 2 Störung',
+                ticketPriority: Priority::P1_CRITICAL,
+                ticketStatus: TicketStatus::IN_PROGRESS,
+                commanderName: 'Felix LeadSC2',
+            );
+
+            $mimCtrl = new MajorIncidentController(
+                majorIncidentService:    $mimSvc,
+                majorIncidentRepository: $miRepo,
+                ticketRepository:        $this->ticketRepo,
+                userRepository:          $this->userRepo,
+                serviceCenterRepository: $this->scRepo,
+                scopeService:            $this->scopeService,
+            );
+
+            $_SESSION = [];
+            Session::set('user_id', 2);
+            Session::set('role', 'teamlead');
+            Session::set('role_slug', 'teamlead');
+            Session::set('base_role', 'teamlead');
+            Session::set('permissions', ['major_incident.view', 'major_incident.manage', 'major_incident.broadcast']);
+            Session::set('csrf_token', 'test-csrf-token');
+
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_SERVER['REQUEST_URI']    = '/major-incidents/901/war-room';
+            $capturedHtml   = '';
+            $capturedStatus = 0;
+            try {
+                $mimCtrl->warRoom(new Request(), '901');
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__HTML_CAPTURED__') {
+                    throw $e;
+                }
+            }
+            $this->assertSame(200, $capturedStatus, 'MajorIncidentController::warRoom() liefert HTTP 200 für Nicht-Admin-Teamlead in SC 1 (kein Undefined $actorUserId)');
+            $this->assertTrue(str_contains($capturedHtml, '/major-incidents/901/status'), 'War-Room zeigt Steuerungsformular für SC-Lead in SC 1');
+            $this->assertSame([], $warnings, 'MajorIncidentController::warRoom() in SC 1 erzeugt keine PHP-Warnungen');
+
+            $_SERVER['REQUEST_URI'] = '/major-incidents/902/war-room';
+            $capturedHtml   = '';
+            $capturedStatus = 0;
+            try {
+                $mimCtrl->warRoom(new Request(), '902');
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__HTML_CAPTURED__') {
+                    throw $e;
+                }
+            }
+            $this->assertSame(200, $capturedStatus, 'MajorIncidentController::warRoom() liefert HTTP 200 für Nicht-Admin-Agent in SC 2');
+            $this->assertFalse(str_contains($capturedHtml, '/major-incidents/902/status'), 'War-Room blendet Leitungs-Statusformular für SC-Agent in SC 2 aus');
+            $this->assertSame([], $warnings, 'MajorIncidentController::warRoom() in SC 2 erzeugt keine PHP-Warnungen');
+        } finally {
+            Response::$htmlHandler = null;
+            if ($prevHandler !== null) {
+                set_error_handler($prevHandler);
+            } else {
+                restore_error_handler();
+            }
+            $_SESSION = [];
+        }
+    }
+
+    // =========================================================================
     // Test-Fixture & In-Memory-Repositories
     // =========================================================================
 
@@ -1567,6 +1907,9 @@ class ServiceCenterScopedTeamleadGovernanceTest
             public function findPermissionSlugsByRoleId(int $roleId): array {
                 return $this->s->rolePermissions[$roleId] ?? [];
             }
+            public function findAssignableStaff(): array {
+                return array_values(array_filter($this->s->users, static fn(User $u): bool => $u->isActive && $u->role->isStaff()));
+            }
             public function createLdapUser(string $username, string $email, string $firstName, string $lastName, ?string $department, ?string $phone, int $roleId, string $ldapGuid, string $ldapDn, DateTimeImmutable $nowUtc): int {
                 $id   = ++$this->s->seq;
                 $role = $this->s->roles[$roleId] ?? $this->s->roles[6];
@@ -1622,11 +1965,38 @@ class ServiceCenterScopedTeamleadGovernanceTest
     private function createAuditLogRepo(): AuditLogRepository
     {
         $store = $this->store;
-        return new class($this->pdo, $store) extends AuditLogRepository {
-            public function __construct(PDO $pdo, private F095MemoryStore $s) { parent::__construct($pdo); }
+        $now   = $this->now;
+        return new class($this->pdo, $store, $now) extends AuditLogRepository {
+            public function __construct(PDO $pdo, private F095MemoryStore $s, private DateTimeImmutable $now) { parent::__construct($pdo); }
             public function insert(RecordAuditLogDto $dto, DateTimeImmutable $createdAtUtc): int {
                 $this->s->audits[] = $dto;
                 return count($this->s->audits);
+            }
+            public function findByFilter(AuditLogFilterDto $filter): array {
+                $result = [];
+                foreach ($this->s->audits as $idx => $dto) {
+                    if ($filter->entityType !== null && $dto->entityType !== $filter->entityType) {
+                        continue;
+                    }
+                    if ($filter->entityId !== null && $dto->entityId !== $filter->entityId) {
+                        continue;
+                    }
+                    $result[] = new AuditLog(
+                        id:            $idx + 1,
+                        actorUserId:   $dto->actorUserId,
+                        actorUsername: 'actor',
+                        actorFullName: 'Test Akteur',
+                        entityType:    $dto->entityType,
+                        entityId:      $dto->entityId,
+                        action:        $dto->action,
+                        oldValues:     $dto->oldValues,
+                        newValues:     $dto->newValues,
+                        ipAddress:     $dto->ipAddress,
+                        userAgent:     $dto->userAgent,
+                        createdAt:     $this->now,
+                    );
+                }
+                return $result;
             }
         };
     }
@@ -1637,6 +2007,9 @@ class ServiceCenterScopedTeamleadGovernanceTest
         return new class($this->pdo, $store) extends TicketRepository {
             public function __construct(PDO $pdo, private F095MemoryStore $s) { parent::__construct($pdo); }
             public function findById(int $id): ?Ticket { return $this->s->tickets[$id] ?? null; }
+            public function findCatalogItemById(int $id): ?ServiceCatalogItem { return $this->s->templates[$id] ?? null; }
+            public function findCommentsByTicketId(int $ticketId, bool $includeInternal): array { return []; }
+            public function findAttachmentsByTicketId(int $ticketId, bool $includeInternal): array { return []; }
             public function findOpenTicketsForSlaCheck(): array {
                 return array_values(array_filter($this->s->tickets, static fn(Ticket $t): bool => $t->resolutionDueAt !== null && !$t->isSlaExempt));
             }
@@ -1675,6 +2048,7 @@ class ServiceCenterScopedTeamleadGovernanceTest
             }
             public function findHolidaysByCalendar(string $calendarCode = 'DE-BUND'): array { return []; }
             public function findPausesByTicketId(int $ticketId): array { return []; }
+            public function findSubtasksByTicketId(int $ticketId): array { return []; }
             public function findPriorityMatrix(): array { return []; }
             public function enqueueMail(EnqueueMailDto $dto, DateTimeImmutable $nowUtc): int {
                 $this->s->queuedMails[] = $dto;
@@ -1789,6 +2163,8 @@ class ServiceCenterScopedTeamleadGovernanceTest
                 return $id;
             }
             public function addResponder(int $majorIncidentId, int $userId, MIMResponderRole $role, DateTimeImmutable $now): int { return ++$this->s->seq; }
+            public function findResponders(int $majorIncidentId): array { return []; }
+            public function findResponder(int $majorIncidentId, int $userId): ?MajorIncidentResponder { return null; }
             public function updateNextBroadcastDue(int $id, ?DateTimeImmutable $nextDue, DateTimeImmutable $now): bool { return true; }
             public function updatePir(int $id, string $pirSummary, DateTimeImmutable $now): bool { return true; }
             public function updateStatus(int $id, MajorIncidentStatus $status, ?DateTimeImmutable $mitigatedAt, ?DateTimeImmutable $resolvedAt, ?DateTimeImmutable $nextBroadcastDue, DateTimeImmutable $now): bool {
@@ -1813,6 +2189,9 @@ class ServiceCenterScopedTeamleadGovernanceTest
             }
             public function findEntryById(int $entryId): ?\App\Models\MajorIncidentTimelineEntry {
                 return $this->entries[$entryId] ?? null;
+            }
+            public function findByIncidentId(int $majorIncidentId, bool $pinnedOnly = false, string $sort = 'pinned_first'): array {
+                return array_values(array_filter($this->entries, static fn($e): bool => $e->majorIncidentId === $majorIncidentId));
             }
         };
     }
@@ -1878,6 +2257,11 @@ class ServiceCenterScopedTeamleadGovernanceTest
             public function __construct(PDO $pdo, private F095MemoryStore $s, private DateTimeImmutable $now) { parent::__construct($pdo); }
             public function nextApprovalStepNumber(int $ticketId): int { return count($this->s->approvals) + 1; }
             public function findApprovalById(int $id): ?TicketApproval { return $this->s->approvals[$id] ?? null; }
+            public function findApprovalsByTicketId(int $ticketId): array {
+                return array_values(array_filter($this->s->approvals, static fn(TicketApproval $a): bool => $a->ticketId === $ticketId));
+            }
+            public function findAssetsByTicketId(int $ticketId): array { return []; }
+            public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array { return []; }
             public function insertAdhocApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status, string $approverSource, ?int $deputyUserId, ?int $positionId, ?int $customGroupId, ?string $ldapGroupName, string $title, string $requestReason, int $requestedByUserId, int $requiredApprovalsCount = 1, bool $confidentialAcknowledged = false, ?DateTimeImmutable $createdAtUtc = null): int {
                 $id = ++$this->s->seq;
                 $this->s->approvals[$id] = new TicketApproval(
@@ -1895,7 +2279,9 @@ class ServiceCenterScopedTeamleadGovernanceTest
 
     private function createWorkflowRepo(): WorkflowRepository
     {
-        return new class($this->pdo) extends WorkflowRepository {};
+        return new class($this->pdo) extends WorkflowRepository {
+            public function findStepsByTicketId(int $ticketId): array { return []; }
+        };
     }
 
     private function createUserDeputyRepo(): UserDeputyRepository

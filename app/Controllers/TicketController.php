@@ -769,6 +769,12 @@ final readonly class TicketController
             Response::abort($request, 403, $e->getMessage());
         }
 
+        $ticket               = $details['ticket'];
+        $hasStaffCenterAccess = (bool) ($details['hasStaffCenterAccess'] ?? $role->isStaff());
+        $isActiveCollaborator = (bool) ($details['isActiveCollaborator'] ?? false);
+        $isActiveApprover     = (bool) ($details['isActiveApprover'] ?? false);
+        $ticketIsOpen         = $ticket->status !== TicketStatus::CLOSED;
+
         $assignableStaff = [];
         if ($role->isStaff()) {
             try {
@@ -916,11 +922,6 @@ final readonly class TicketController
             } catch (Throwable) {
             }
         }
-
-        $hasStaffCenterAccess = (bool) ($details['hasStaffCenterAccess'] ?? $role->isStaff());
-        $isActiveCollaborator = (bool) ($details['isActiveCollaborator'] ?? false);
-        $isActiveApprover     = (bool) ($details['isActiveApprover'] ?? false);
-        $ticketIsOpen         = $details['ticket']->status !== TicketStatus::CLOSED;
 
         $canCollaborate = $hasStaffCenterAccess
             && !$role->isReadOnly()

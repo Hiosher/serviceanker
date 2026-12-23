@@ -193,7 +193,7 @@ final readonly class MajorIncidentController
             || (
                 $ticket !== null
                 && !Session::isReadOnlyRevisor()
-                && ($this->scopeService === null || $this->scopeService->canLeadCenter($actorUserId, $currentRoleSlug, $ticket->serviceCenterId, false))
+                && ($this->scopeService === null || $this->scopeService->canLeadCenter($userId, $currentRoleSlug, $ticket->serviceCenterId, false))
             );
 
         View::render('major_incidents/war_room', [
