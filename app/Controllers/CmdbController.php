@@ -7,31 +7,40 @@ use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\SystemClock;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Contract\RecordAssetDisposalDto;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\PaginationDto;
+use App\DTOs\UpdateCiAccessControlDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
 use App\DTOs\Vulnerability\VulnerabilityFindingFilterDto;
+use App\Enums\CiAccessControlStatus;
 use App\Enums\CiNetworkExposure;
 use App\Enums\CiRelationType;
 use App\Enums\CiSecurityCriticality;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
+use App\Enums\IrmCampaignType;
+use App\Enums\IrmCertificationInterval;
 use App\Enums\SoftwareComponentSource;
 use App\Enums\SystemModule;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
 use App\Repositories\ChangeManagementRepository;
 use App\Repositories\CiSoftwareComponentRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\IrmCertificationScheduleRepository;
 use App\Repositories\IrmProvisioningConnectorRepository;
+use App\Repositories\IrmRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SoftwareLicenseRepository;
+use App\Repositories\UserRepository;
 use App\Repositories\VulnerabilityAdvisoryRepository;
 use App\Repositories\VulnerabilityCampaignRepository;
 use App\Repositories\VulnerabilityFindingRepository;
@@ -41,6 +50,7 @@ use App\Services\AssetLabelService;
 use App\Services\AuditLoggerService;
 use App\Services\CmdbService;
 use App\Services\ContractService;
+use App\Services\IrmCertificationScheduleService;
 use App\Services\ModuleManagementService;
 use App\Services\SbomImportService;
 use App\Services\VulnerabilityAccessService;
@@ -99,17 +109,18 @@ final readonly class CmdbController
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/index', [
-            'pageTitle'     => Translator::trans('cmdb.page_titles.index'),
-            'cis'           => $cis,
-            'totalCis'      => $totalCis,
-            'pagination'    => $pagination,
-            'selectedType'  => $typeRaw,
-            'selectedStatus'=> $statusRaw,
-            'search'        => $search,
-            'ciTypes'       => CiType::cases(),
-            'ciStatuses'    => CiStatus::cases(),
-            'positions'     => $positions,
-            'typeTemplates' => $typeTemplates,
+            'pageTitle'             => Translator::trans('cmdb.page_titles.index'),
+            'cis'                   => $cis,
+            'totalCis'              => $totalCis,
+            'pagination'            => $pagination,
+            'selectedType'          => $typeRaw,
+            'selectedStatus'        => $statusRaw,
+            'search'                => $search,
+            'ciTypes'               => CiType::cases(),
+            'ciStatuses'            => CiStatus::cases(),
+            'accessControlStatuses' => CiAccessControlStatus::cases(),
+            'positions'             => $positions,
+            'typeTemplates'         => $typeTemplates,
         ]);
     }
 
@@ -244,36 +255,94 @@ final readonly class CmdbController
             }
         }
 
+        $irmCertScheduleRow = null;
+        $irmCertScheduleSettings = null;
+        $irmActiveUsers = [];
+        $canViewIrmCertPlanning = $isIrmModuleActive && (
+            $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor()
+            || Session::hasPermission('irm.audit.view')
+            || Session::hasPermission('irm.admin')
+            || Session::hasPermission('irm.entitlements.manage')
+            || Session::hasPermission('irm.ci.manage_entitlements')
+            || Session::hasPermission('irm.certification.review')
+        );
+        if ($isIrmModuleActive) {
+            try {
+                $pdo = Database::getConnection();
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $userRepo = new UserRepository($pdo);
+                $clock = new SystemClock();
+                $scheduleService = new IrmCertificationScheduleService(
+                    pdo:                $pdo,
+                    scheduleRepository: new IrmCertificationScheduleRepository($pdo),
+                    irmRepository:      new IrmRepository($pdo),
+                    cmdbRepository:     new CmdbRepository($pdo),
+                    userRepository:     $userRepo,
+                    auditLogger:        new AuditLoggerService(new AuditLogRepository($pdo), $clock),
+                    clock:              $clock,
+                );
+                $irmCertScheduleRow = $scheduleService->buildOverviewRowForCi(
+                    ciId:              $id,
+                    actorUserId:       $viewerUserId,
+                    actorRoleSlug:     $roleSlug,
+                    actorPermissions:  $perms,
+                    isReadOnlyRevisor: Session::isReadOnlyRevisor(),
+                );
+                $irmCertScheduleSettings = $scheduleService->getGlobalSettings();
+                if ($irmCertScheduleRow !== null && $irmCertScheduleRow->canEdit) {
+                    $irmActiveUsers = $userRepo->findAllActive();
+                }
+            } catch (Throwable) {
+                $irmCertScheduleRow = null;
+            }
+        }
+
         View::render('cmdb/show', [
-            'pageTitle'              => Translator::trans('cmdb.page_titles.show', ['name' => $ci->name, 'ci_number' => $ci->ciNumber]),
-            'ci'                     => $ci,
-            'relationships'          => $relationships,
-            'allCis'                 => $allCis,
-            'recentTickets'          => $recentTickets,
-            'relationTypes'          => CiRelationType::cases(),
-            'ciStatuses'             => CiStatus::cases(),
-            'positions'              => $positions,
-            'typeTemplates'          => $typeTemplates,
-            'isContractModuleActive' => $isContractModuleActive,
-            'canViewContracts'       => $canViewContracts,
-            'canViewLicenses'        => $canViewLicenses,
-            'linkedContracts'        => $linkedContracts,
-            'assignedLicenses'       => $assignedLicenses,
-            'disposal'               => $disposal,
-            'isChangeModuleActive'   => $isChangeModuleActive,
-            'canViewChanges'         => $canViewChanges,
-            'linkedChanges'          => $linkedChanges,
-            'isVulnModuleActive'     => $isVulnModuleActive,
-            'canManageSbom'          => $canManageSbom,
-            'canViewVulnerabilities' => $canViewVulnerabilities,
-            'softwareComponents'     => $softwareComponents,
-            'openVulnerabilities'    => $openVulnerabilities,
-            'isIrmModuleActive'      => $isIrmModuleActive,
-            'canViewIrmConnectors'   => $canViewIrmConnectors,
-            'canManageIrmConnectors' => $canManageIrmConnectors,
-            'irmConnectors'          => $irmConnectors,
-            'securityCriticalities'  => CiSecurityCriticality::cases(),
-            'networkExposures'       => CiNetworkExposure::cases(),
+            'pageTitle'                => Translator::trans('cmdb.page_titles.show', ['name' => $ci->name, 'ci_number' => $ci->ciNumber]),
+            'ci'                       => $ci,
+            'relationships'            => $relationships,
+            'allCis'                   => $allCis,
+            'recentTickets'            => $recentTickets,
+            'relationTypes'            => CiRelationType::cases(),
+            'ciStatuses'               => CiStatus::cases(),
+            'positions'                => $positions,
+            'typeTemplates'            => $typeTemplates,
+            'isContractModuleActive'   => $isContractModuleActive,
+            'canViewContracts'         => $canViewContracts,
+            'canViewLicenses'          => $canViewLicenses,
+            'linkedContracts'          => $linkedContracts,
+            'assignedLicenses'         => $assignedLicenses,
+            'disposal'                 => $disposal,
+            'isChangeModuleActive'     => $isChangeModuleActive,
+            'canViewChanges'           => $canViewChanges,
+            'linkedChanges'            => $linkedChanges,
+            'isVulnModuleActive'       => $isVulnModuleActive,
+            'canManageSbom'            => $canManageSbom,
+            'canViewVulnerabilities'   => $canViewVulnerabilities,
+            'softwareComponents'       => $softwareComponents,
+            'openVulnerabilities'      => $openVulnerabilities,
+            'isIrmModuleActive'        => $isIrmModuleActive,
+            'canViewIrmConnectors'     => $canViewIrmConnectors,
+            'canManageIrmConnectors'   => $canManageIrmConnectors,
+            'irmConnectors'            => $irmConnectors,
+            'irmCertScheduleRow'       => $irmCertScheduleRow,
+            'irmCertScheduleSettings'  => $irmCertScheduleSettings,
+            'irmCertScheduleIntervals' => IrmCertificationInterval::cases(),
+            'irmCertCampaignTypes'     => IrmCampaignType::cases(),
+            'irmActiveUsers'           => $irmActiveUsers,
+            'canViewIrmCertPlanning'   => $canViewIrmCertPlanning,
+            'accessControlStatuses'    => CiAccessControlStatus::cases(),
+            'canEditAccessControl'     => !Session::isReadOnlyRevisor() && (
+                $roleSlug === 'admin'
+                || Session::hasPermission('cmdb.manage')
+                || Session::hasPermission('irm.admin')
+                || Session::hasPermission('irm.entitlements.manage')
+                || ($irmCertScheduleRow !== null && $irmCertScheduleRow->canEdit)
+            ),
+            'securityCriticalities'    => CiSecurityCriticality::cases(),
+            'networkExposures'         => CiNetworkExposure::cases(),
         ]);
     }
 
@@ -526,12 +595,13 @@ final readonly class CmdbController
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         View::render('cmdb/edit', [
-            'pageTitle'     => Translator::trans('cmdb.page_titles.edit', ['name' => $ci->name]),
-            'ci'            => $ci,
-            'ciTypes'       => CiType::cases(),
-            'ciStatuses'    => CiStatus::cases(),
-            'positions'     => $positions,
-            'typeTemplates' => $typeTemplates,
+            'pageTitle'             => Translator::trans('cmdb.page_titles.edit', ['name' => $ci->name]),
+            'ci'                    => $ci,
+            'ciTypes'               => CiType::cases(),
+            'ciStatuses'            => CiStatus::cases(),
+            'accessControlStatuses' => CiAccessControlStatus::cases(),
+            'positions'             => $positions,
+            'typeTemplates'         => $typeTemplates,
         ]);
     }
 
@@ -568,6 +638,9 @@ final readonly class CmdbController
             $toPosId = $request->input('technical_owner_position_id') ? (int) $request->input('technical_owner_position_id') : null;
             $amPosId = $request->input('access_manager_position_id') ? (int) $request->input('access_manager_position_id') : null;
 
+            $acStatus = CiAccessControlStatus::tryFrom(trim((string) $request->input('access_control_status', 'unknown')))
+                ?? CiAccessControlStatus::UNKNOWN;
+
             $dto = new CreateConfigurationItemDto(
                 ciNumber:                 trim((string) $request->input('ci_number', '')),
                 name:                     trim((string) $request->input('name', '')),
@@ -582,6 +655,7 @@ final readonly class CmdbController
                 businessOwnerPositionId:  $boPosId,
                 technicalOwnerPositionId: $toPosId,
                 accessManagerPositionId:  $amPosId,
+                accessControlStatus:      $acStatus,
             );
 
             $createdRes = $this->cmdbService->createCiWithRecorrelation($dto, $userId);
@@ -630,6 +704,12 @@ final readonly class CmdbController
             $toPosId = $request->input('technical_owner_position_id') ? (int) $request->input('technical_owner_position_id') : null;
             $amPosId = $request->input('access_manager_position_id') ? (int) $request->input('access_manager_position_id') : null;
 
+            $acRaw = $request->input('access_control_status');
+            $acStatus = ($acRaw !== null && trim((string) $acRaw) !== '')
+                ? CiAccessControlStatus::tryFrom(trim((string) $acRaw))
+                : null;
+            $acReasonRaw = trim((string) $request->input('access_control_change_reason', ''));
+
             $dto = new UpdateConfigurationItemDto(
                 id:                        $ciId,
                 ciNumber:                  trim((string) $request->input('ci_number', '')),
@@ -644,6 +724,8 @@ final readonly class CmdbController
                 businessOwnerPositionId:   $boPosId,
                 technicalOwnerPositionId:  $toPosId,
                 accessManagerPositionId:   $amPosId,
+                accessControlStatus:       $acStatus,
+                accessControlChangeReason: $acReasonRaw !== '' ? $acReasonRaw : null,
             );
 
             $updatedRes = $this->cmdbService->updateCiWithRecorrelation($dto, $userId);
@@ -657,6 +739,95 @@ final readonly class CmdbController
         }
 
         Response::redirect("/cmdb/{$ciId}");
+    }
+
+    /**
+     * Aktualisiert das CI-Merkmal "Verfügt über Berechtigungssystem" (unknown / yes / no)
+     * für CMDB-Pfleger (`cmdb.manage`) und IRM-Berechtigte (`irm.admin`, `irm.entitlements.manage`,
+     * `irm.ci.manage_entitlements` für eigene CIs) (F-106).
+     */
+    public function updateAccessControl(Request $request, string $id): void
+    {
+        if (Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.access_control_forbidden'));
+            return;
+        }
+
+        $ciId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
+            return;
+        }
+
+        $returnTo = trim((string) $request->input('return_to', 'cmdb'));
+        $redirectUrl = $returnTo === 'schedules'
+            ? '/irm/certification?tab=schedules'
+            : '/cmdb/' . $ciId;
+
+        $ci = $this->cmdbService->getCiById($ciId);
+        if ($ci === null) {
+            Session::flash('error', Translator::trans('cmdb.messages.ci_not_found'));
+            Response::redirect($returnTo === 'schedules' ? '/irm/certification?tab=schedules' : '/cmdb');
+            return;
+        }
+
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $rawPerms = Session::get('permissions', []);
+        $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+
+        $canManage = $roleSlug === 'admin'
+            || Session::hasPermission('cmdb.manage')
+            || Session::hasPermission('irm.admin')
+            || Session::hasPermission('irm.entitlements.manage');
+
+        if (!$canManage && Session::hasPermission('irm.ci.manage_entitlements')) {
+            try {
+                $pdo = Database::getConnection();
+                $clock = new SystemClock();
+                $scheduleService = new IrmCertificationScheduleService(
+                    pdo:                $pdo,
+                    scheduleRepository: new IrmCertificationScheduleRepository($pdo),
+                    irmRepository:      new IrmRepository($pdo),
+                    cmdbRepository:     new CmdbRepository($pdo),
+                    userRepository:     new UserRepository($pdo),
+                    auditLogger:        new AuditLoggerService(new AuditLogRepository($pdo), $clock),
+                    clock:              $clock,
+                );
+                $canManage = $scheduleService->canManageScheduleForCi($ci, $actorUserId, $roleSlug, $perms, false);
+            } catch (Throwable) {
+                $canManage = false;
+            }
+        }
+
+        if (!$canManage) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.access_control_forbidden'));
+            return;
+        }
+
+        $status = CiAccessControlStatus::tryFrom(trim((string) $request->input('access_control_status', '')))
+            ?? $ci->accessControlStatus;
+        $reasonRaw = trim((string) $request->input('reason', ''));
+
+        try {
+            $updated = $this->cmdbService->updateAccessControlStatus(
+                dto:         new UpdateCiAccessControlDto(
+                    ciId:   $ciId,
+                    status: $status,
+                    reason: $reasonRaw !== '' ? $reasonRaw : null,
+                ),
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            Session::flash('success', Translator::trans('cmdb.messages.access_control_updated', [
+                'ci_number' => $updated->ciNumber,
+            ]));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect($redirectUrl);
     }
 
     public function updateStatus(Request $request, string $id): void

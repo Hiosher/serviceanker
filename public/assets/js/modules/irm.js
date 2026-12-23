@@ -611,7 +611,8 @@ function initIrmCampaignForm() {
         if (!snapGroup || !snapSelect) {
             return;
         }
-        if (type === 'soll_ist') {
+        const needsSnapshot = type === 'soll_ist' || type === 'combined';
+        if (needsSnapshot) {
             snapGroup.classList.remove('d-none');
             snapSelect.required = true;
         } else {
@@ -1398,6 +1399,311 @@ function initIrmPositionJmlModals() {
     }
 }
 
+function initIrmScheduleModals() {
+    function bindScheduleForm(form) {
+        const intervalSelect = form.querySelector('[data-schedule-interval]');
+        const typeSelect = form.querySelector('[data-schedule-type]');
+        const dueInput = form.querySelector('[data-schedule-due]');
+        const activeGroups = Array.from(form.querySelectorAll('[data-schedule-active-field]'));
+        const sollIstGroup = form.querySelector('[data-schedule-soll-ist-only]');
+        const reasonLabel = form.querySelector('[data-schedule-reason-label]');
+        const reasonInput = form.querySelector('[data-schedule-reason-input]');
+
+        function getSuggestedMap() {
+            try {
+                return JSON.parse(form.getAttribute('data-suggested-by-interval') || '{}');
+            } catch {
+                return {};
+            }
+        }
+
+        function syncFormState(autoPrefillDue = false) {
+            const intervalVal = intervalSelect ? intervalSelect.value : 'none';
+            const isScheduled = intervalVal !== 'none';
+            const typeVal = typeSelect ? typeSelect.value : 'soll_soll';
+
+            activeGroups.forEach((group) => {
+                group.classList.toggle('d-none', !isScheduled);
+            });
+
+            if (sollIstGroup) {
+                const requiresSnapshot = typeVal === 'soll_ist' || typeVal === 'combined';
+                sollIstGroup.classList.toggle('d-none', !(isScheduled && requiresSnapshot));
+            }
+
+            if (dueInput instanceof HTMLInputElement) {
+                dueInput.required = isScheduled;
+                if (isScheduled && autoPrefillDue && (!dueInput.value || dueInput.dataset.autoPrefilled === '1')) {
+                    const suggestedMap = getSuggestedMap();
+                    if (suggestedMap && typeof suggestedMap[intervalVal] === 'string' && suggestedMap[intervalVal] !== '') {
+                        dueInput.value = suggestedMap[intervalVal];
+                        dueInput.dataset.autoPrefilled = '1';
+                    }
+                }
+                if (!isScheduled) {
+                    dueInput.dataset.autoPrefilled = '0';
+                }
+            }
+
+            const originalInterval = form.getAttribute('data-original-interval') || 'none';
+            const originalDue = form.getAttribute('data-original-due') || '';
+            const wasScheduled = originalInterval !== 'none';
+            const isDeactivating = wasScheduled && !isScheduled;
+            const currentDue = dueInput instanceof HTMLInputElement ? dueInput.value : '';
+            const isPostponing = wasScheduled
+                && isScheduled
+                && originalDue !== ''
+                && currentDue !== ''
+                && currentDue > originalDue;
+
+            if (reasonInput instanceof HTMLTextAreaElement || reasonInput instanceof HTMLInputElement) {
+                reasonInput.required = isDeactivating || isPostponing;
+            }
+            if (reasonLabel) {
+                if (isDeactivating) {
+                    reasonLabel.textContent = t(
+                        'irm.schedule_reason_required_deactivate',
+                        {},
+                        'Begründung (Pflicht beim Deaktivieren eines aktiven Turnus) *'
+                    );
+                } else if (isPostponing) {
+                    reasonLabel.textContent = t(
+                        'irm.schedule_reason_required_postpone',
+                        {},
+                        'Begründung (Pflicht beim Verschieben des Stichtags nach hinten) *'
+                    );
+                } else {
+                    reasonLabel.textContent = t(
+                        'irm.schedule_reason_optional',
+                        {},
+                        'Änderungsbegründung (optional)'
+                    );
+                }
+            }
+        }
+
+        if (intervalSelect) {
+            intervalSelect.addEventListener('change', () => syncFormState(true));
+        }
+        if (typeSelect) {
+            typeSelect.addEventListener('change', () => syncFormState(false));
+        }
+        if (dueInput) {
+            dueInput.addEventListener('change', () => {
+                dueInput.dataset.autoPrefilled = '0';
+                syncFormState(false);
+            });
+            dueInput.addEventListener('input', () => {
+                dueInput.dataset.autoPrefilled = '0';
+                syncFormState(false);
+            });
+        }
+
+        form._syncScheduleState = syncFormState;
+        syncFormState(false);
+    }
+
+    document.querySelectorAll('form[data-irm-schedule-form]').forEach((form) => {
+        bindScheduleForm(form);
+    });
+
+    const editModal = document.getElementById('modal-irm-schedule-edit');
+    if (!editModal) {
+        return;
+    }
+
+    const editForm = editModal.querySelector('form[data-irm-schedule-form]');
+    const ciLabelEl = document.getElementById('irm-schedule-modal-ci-label');
+    const intervalEl = document.getElementById('sched_edit_interval');
+    const typeEl = document.getElementById('sched_edit_type');
+    const dueEl = document.getElementById('sched_edit_next_due');
+    const deadlineEl = document.getElementById('sched_edit_deadline_days');
+    const reviewerEl = document.getElementById('sched_edit_reviewer');
+    const autoSnapEl = document.getElementById('sched_edit_auto_snapshot');
+    const reasonEl = document.getElementById('sched_edit_reason');
+
+    document.addEventListener('click', (event) => {
+        const trigger = event.target instanceof Element ? event.target.closest('[data-irm-schedule-edit]') : null;
+        if (!trigger || !(editForm instanceof HTMLFormElement)) {
+            return;
+        }
+
+        let payload = null;
+        try {
+            payload = JSON.parse(trigger.getAttribute('data-payload') || 'null');
+        } catch {
+            payload = null;
+        }
+        if (!payload || !payload.ci_id) {
+            return;
+        }
+
+        editForm.action = `/irm/certification/schedules/${encodeURIComponent(String(payload.ci_id))}`;
+        editForm.setAttribute('data-original-interval', String(payload.interval_type || 'none'));
+        editForm.setAttribute('data-original-due', String(payload.next_due_date || ''));
+        editForm.setAttribute('data-suggested-by-interval', JSON.stringify(payload.suggested_by_interval || {}));
+
+        if (ciLabelEl) {
+            ciLabelEl.textContent = `${String(payload.ci_name || '')} (${String(payload.ci_number || '')})`;
+        }
+        if (intervalEl instanceof HTMLSelectElement) {
+            intervalEl.value = String(payload.interval_type || 'none');
+        }
+        if (typeEl instanceof HTMLSelectElement) {
+            typeEl.value = String(payload.campaign_type || 'soll_soll');
+        }
+        if (dueEl instanceof HTMLInputElement) {
+            dueEl.value = String(payload.next_due_date || '');
+            dueEl.dataset.autoPrefilled = '0';
+        }
+        if (deadlineEl instanceof HTMLInputElement) {
+            deadlineEl.value = payload.deadline_days_override !== '' && payload.deadline_days_override !== null
+                ? String(payload.deadline_days_override)
+                : '';
+        }
+        if (reviewerEl instanceof HTMLSelectElement) {
+            reviewerEl.value = payload.default_reviewer_id !== '' && payload.default_reviewer_id !== null
+                ? String(payload.default_reviewer_id)
+                : '';
+        }
+        if (autoSnapEl instanceof HTMLInputElement) {
+            autoSnapEl.checked = Boolean(payload.auto_start_on_fresh_snapshot);
+        }
+        if (reasonEl instanceof HTMLTextAreaElement) {
+            reasonEl.value = '';
+        }
+
+        if (typeof editForm._syncScheduleState === 'function') {
+            editForm._syncScheduleState(false);
+        }
+
+        openModalOverlay(editModal);
+    });
+}
+
+function initIrmSollCaptureModals() {
+    const form = document.querySelector('[data-irm-capture-soll-form]');
+    if (!form) {
+        return;
+    }
+
+    const posGroup = form.querySelector('[data-capture-position-group]');
+    const userGroup = form.querySelector('[data-capture-user-group]');
+    const validUntilGroup = form.querySelector('[data-capture-valid-until-group]');
+    const posSelect = form.querySelector('[data-capture-position-select]');
+    const userSelect = form.querySelector('[data-capture-user-select]');
+
+    function syncRecipientMode() {
+        const checked = form.querySelector('input[name="recipient_type"]:checked');
+        const isUser = checked instanceof HTMLInputElement && checked.value === 'user';
+        if (posGroup) {
+            posGroup.classList.toggle('d-none', isUser);
+        }
+        if (userGroup) {
+            userGroup.classList.toggle('d-none', !isUser);
+        }
+        if (validUntilGroup) {
+            validUntilGroup.classList.toggle('d-none', !isUser);
+        }
+        if (posSelect instanceof HTMLSelectElement) {
+            posSelect.required = !isUser;
+        }
+        if (userSelect instanceof HTMLSelectElement) {
+            userSelect.required = isUser;
+        }
+    }
+
+    form.querySelectorAll('input[name="recipient_type"]').forEach((radio) => {
+        radio.addEventListener('change', syncRecipientMode);
+    });
+    syncRecipientMode();
+}
+
+function initAccessControlForms() {
+    function bindAccessControlForm(form) {
+        const selectEl = form.querySelector('[data-ac-status-select]');
+        const reasonGroup = form.querySelector('[data-ac-reason-group]');
+        const reasonLabel = form.querySelector('[data-ac-reason-label]');
+        const reasonInput = form.querySelector('[data-ac-reason-input]');
+
+        function syncAcState() {
+            const original = form.getAttribute('data-original-ac-status') || 'unknown';
+            const current = selectEl instanceof HTMLSelectElement ? selectEl.value : original;
+            const requiresReason = original === 'yes' && current === 'no';
+
+            if (reasonGroup) {
+                const alwaysVisible = reasonGroup.getAttribute('data-ac-reason-always') === '1';
+                if (!alwaysVisible) {
+                    reasonGroup.classList.toggle('d-none', !requiresReason);
+                }
+            }
+            if (reasonInput instanceof HTMLTextAreaElement || reasonInput instanceof HTMLInputElement) {
+                reasonInput.required = requiresReason;
+            }
+            if (reasonLabel) {
+                reasonLabel.textContent = requiresReason
+                    ? t('irm.access_control_reason_required', {}, 'Begründung (Pflicht bei Wechsel von „Ja“ auf „Nein“) *')
+                    : t('irm.access_control_reason_optional', {}, 'Begründung (optional)');
+            }
+        }
+
+        if (selectEl) {
+            selectEl.addEventListener('change', syncAcState);
+        }
+        form._syncAcState = syncAcState;
+        syncAcState();
+    }
+
+    document.querySelectorAll('form[data-access-control-form]').forEach((form) => {
+        bindAccessControlForm(form);
+    });
+
+    const acModal = document.getElementById('modal-irm-access-control');
+    if (!acModal) {
+        return;
+    }
+
+    const acForm = acModal.querySelector('form[data-access-control-form]');
+    const ciLabelEl = document.getElementById('irm-ac-modal-ci-label');
+    const statusEl = document.getElementById('irm_ac_status_select');
+    const reasonEl = document.getElementById('irm_ac_reason_input');
+
+    document.addEventListener('click', (event) => {
+        const trigger = event.target instanceof Element ? event.target.closest('[data-irm-ac-classify]') : null;
+        if (!trigger || !(acForm instanceof HTMLFormElement)) {
+            return;
+        }
+
+        let payload = null;
+        try {
+            payload = JSON.parse(trigger.getAttribute('data-payload') || 'null');
+        } catch {
+            payload = null;
+        }
+        if (!payload || !payload.ci_id) {
+            return;
+        }
+
+        const origStatus = String(payload.access_control_status || 'unknown');
+        acForm.action = `/cmdb/${encodeURIComponent(String(payload.ci_id))}/access-control`;
+        acForm.setAttribute('data-original-ac-status', origStatus);
+
+        if (ciLabelEl) {
+            ciLabelEl.textContent = `${String(payload.ci_name || '')} (${String(payload.ci_number || '')})`;
+        }
+        if (statusEl instanceof HTMLSelectElement) {
+            statusEl.value = origStatus;
+        }
+        if (reasonEl instanceof HTMLTextAreaElement) {
+            reasonEl.value = '';
+        }
+        if (typeof acForm._syncAcState === 'function') {
+            acForm._syncAcState();
+        }
+        openModalOverlay(acModal);
+    });
+}
+
 export function initIrm() {
     initIrmRequestForm();
     initIrmCampaignForm();
@@ -1409,4 +1715,7 @@ export function initIrm() {
     initIrmEntitlementModals();
     initIrmConnectorModal();
     initIrmPositionJmlModals();
+    initIrmScheduleModals();
+    initIrmSollCaptureModals();
+    initAccessControlForms();
 }

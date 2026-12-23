@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\DTOs;
 
+use App\Enums\CiAccessControlStatus;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 
@@ -28,5 +29,7 @@ final readonly class UpdateConfigurationItemDto
         public ?int $ownerId = null,
         public ?int $businessOwnerId = null,
         public ?int $accessManagerId = null,
+        public ?CiAccessControlStatus $accessControlStatus = null,
+        public ?string $accessControlChangeReason = null,
     ) {}
 }

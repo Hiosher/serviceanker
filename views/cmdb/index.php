@@ -216,6 +216,17 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
                 </div>
             </div>
 
+            <div class="form-group mb-0">
+                <label for="create_access_control_status"><?= _e('cmdb.form.access_control_status') ?></label>
+                <select id="create_access_control_status" name="access_control_status" class="form-control">
+                    <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
+                        <option value="<?= e($acs->value) ?>" <?= $acs === \App\Enums\CiAccessControlStatus::UNKNOWN ? 'selected' : '' ?>>
+                            <?= e($acs->label()) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
             <div class="grid-two-col">
                 <div class="form-group mb-0">
                     <label for="ip_address"><?= _e('cmdb.form.ip_address') ?></label>

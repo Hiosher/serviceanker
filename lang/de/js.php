@@ -238,6 +238,11 @@ return [
         'mover_primary_suffix'                   => '(Primär)',
         'leaver_deactivate_self_hint'            => 'Dein eigenes Benutzerkonto kann hier nicht deaktiviert werden.',
         'leaver_deactivate_already_inactive_hint'=> 'Dieses Benutzerkonto ist bereits deaktiviert.',
+        'schedule_reason_optional'               => 'Änderungsbegründung (optional)',
+        'schedule_reason_required_deactivate'    => 'Begründung (Pflicht beim Deaktivieren eines aktiven Turnus) *',
+        'schedule_reason_required_postpone'      => 'Begründung (Pflicht beim Verschieben des Stichtags nach hinten) *',
+        'access_control_reason_optional'         => 'Begründung (optional)',
+        'access_control_reason_required'         => 'Begründung (Pflicht bei Wechsel von „Ja“ auf „Nein“) *',
     ],
 
     'procurement_email' => [

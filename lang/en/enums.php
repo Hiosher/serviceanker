@@ -110,6 +110,18 @@ return [
             'deployment_type' => 'Deployment Type',
         ],
     ],
+    'ci_access_control_status' => [
+        'label' => [
+            'unknown' => 'Unchecked',
+            'yes'     => 'Yes (has access control system)',
+            'no'      => 'No (no access control system)',
+        ],
+        'short_label' => [
+            'unknown' => 'Unchecked',
+            'yes'     => 'Yes',
+            'no'      => 'No',
+        ],
+    ],
     'ci_baseline_status' => [
         'label' => [
             'draft'      => 'Draft',
@@ -390,14 +402,58 @@ return [
             'cancelled' => 'Cancelled',
         ],
     ],
+    'irm_campaign_trigger_source' => [
+        'label' => [
+            'manual'    => 'Manual',
+            'scheduled' => 'Scheduled (Automatic)',
+        ],
+    ],
+    'irm_certification_interval' => [
+        'label' => [
+            'none'        => 'No Schedule',
+            'quarterly'   => 'Quarterly (3 Months)',
+            'semi_annual' => 'Semi-Annual (6 Months)',
+            'annual'      => 'Annual (12 Months)',
+        ],
+    ],
+    'irm_schedule_compliance_status' => [
+        'label' => [
+            'unscheduled'           => 'No Schedule',
+            'on_track'              => 'On Track',
+            'due_soon'              => 'Due Soon',
+            'overdue'               => 'Due / Overdue',
+            'active_campaign'       => 'Campaign Active',
+            'awaiting_snapshot'     => 'Awaiting Snapshot',
+            'blocked'               => 'Blocked',
+            'paused_decommissioned' => 'Paused (Decommissioned)',
+        ],
+    ],
     'irm_campaign_type' => [
         'label' => [
             'soll_soll' => 'Target-Target Recertification (Internal Review)',
             'soll_ist'  => 'Target-Actual Recertification (Target System Reconciliation)',
+            'combined'  => 'Target-Target + Target-Actual Recertification (Two-Phase)',
         ],
         'short_label' => [
             'soll_soll' => 'Target-Target',
             'soll_ist'  => 'Target-Actual',
+            'combined'  => 'Combined (Target-Target + Target-Actual)',
+        ],
+    ],
+    'irm_campaign_phase' => [
+        'label' => [
+            'soll_soll' => 'Phase 1: Target-Target (Target Blueprint Review)',
+            'soll_ist'  => 'Phase 2: Target-Actual (Target System Reconciliation)',
+        ],
+        'short_label' => [
+            'soll_soll' => 'Phase 1: Target-Target',
+            'soll_ist'  => 'Phase 2: Target-Actual',
+        ],
+    ],
+    'irm_soll_capture_provision_mode' => [
+        'label' => [
+            'document_only' => 'Document in target blueprint only (permission already exists in target system)',
+            'provision'     => 'Document in target blueprint & queue for provisioning (GRANT job)',
         ],
     ],
     'irm_decision' => [

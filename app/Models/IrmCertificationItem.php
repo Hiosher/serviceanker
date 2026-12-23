@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\IrmAssignmentType;
+use App\Enums\IrmCampaignPhase;
 use App\Enums\IrmDecision;
 use App\Enums\IrmDeltaStatus;
 use App\Enums\IrmRiskLevel;
@@ -38,6 +39,9 @@ final readonly class IrmCertificationItem
         public ?int $entitlementId = null,
         public ?int $regularizedUserEntitlementId = null,
         public bool $isOverride = false,
+        public IrmCampaignPhase $reviewPhase = IrmCampaignPhase::SOLL_SOLL,
+        public bool $isAutoResolved = false,
+        public bool $isCapturedInReview = false,
     ) {}
 
     /**
@@ -80,6 +84,10 @@ final readonly class IrmCertificationItem
             ? IrmDeltaStatus::tryFrom((string) $data['delta_status']) ?? IrmDeltaStatus::CONFORM
             : IrmDeltaStatus::CONFORM;
 
+        $reviewPhase = !empty($data['review_phase'])
+            ? IrmCampaignPhase::tryFrom((string) $data['review_phase']) ?? IrmCampaignPhase::SOLL_SOLL
+            : IrmCampaignPhase::SOLL_SOLL;
+
         return new self(
             id: (int) $data['id'],
             campaignId: (int) $data['campaign_id'],
@@ -107,6 +115,9 @@ final readonly class IrmCertificationItem
             entitlementId: isset($data['entitlement_id']) && $data['entitlement_id'] !== null ? (int) $data['entitlement_id'] : null,
             regularizedUserEntitlementId: isset($data['regularized_user_entitlement_id']) && $data['regularized_user_entitlement_id'] !== null ? (int) $data['regularized_user_entitlement_id'] : null,
             isOverride: !empty($data['is_override']),
+            reviewPhase: $reviewPhase,
+            isAutoResolved: !empty($data['is_auto_resolved']),
+            isCapturedInReview: !empty($data['is_captured_in_review']),
         );
     }
 }

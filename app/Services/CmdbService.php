@@ -4,15 +4,18 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Translator;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\CreateKnownErrorDto;
 use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\UpdateCiAccessControlDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\DTOs\Vulnerability\RecorrelationRequestDto;
 use App\DTOs\Vulnerability\RecorrelationResultDto;
+use App\Enums\CiAccessControlStatus;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Enums\KedbStatus;
@@ -26,6 +29,7 @@ use App\Models\KnownError;
 use App\Models\OrgPosition;
 use App\Repositories\CmdbRepository;
 use App\Repositories\CmdbTypeTemplateRepository;
+use App\Repositories\IrmRepository;
 use App\DTOs\CustomFieldDefinitionDto;
 use PDO;
 use Throwable;
@@ -148,6 +152,7 @@ final readonly class CmdbService
                     'business_owner_position_id'  => $dto->businessOwnerPositionId,
                     'technical_owner_position_id' => $dto->technicalOwnerPositionId,
                     'access_manager_position_id'  => $dto->accessManagerPositionId,
+                    'access_control_status'       => $dto->accessControlStatus->value,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
@@ -236,6 +241,17 @@ final readonly class CmdbService
             $amUserId = null;
         }
 
+        $targetAccessControl = $dto->accessControlStatus;
+        $accessControlChanged = $targetAccessControl !== null && $targetAccessControl !== $existing->accessControlStatus;
+        if ($accessControlChanged) {
+            $this->assertAccessControlTransitionAllowed(
+                existing: $existing,
+                next:     $targetAccessControl,
+                reason:   $dto->accessControlChangeReason,
+                irmRepo:  null,
+            );
+        }
+
         $this->pdo->beginTransaction();
         try {
             $cleanDto = new UpdateConfigurationItemDto(
@@ -255,33 +271,49 @@ final readonly class CmdbService
                 ownerId:                   $techUserId,
                 businessOwnerId:           $boUserId,
                 accessManagerId:           $amUserId,
+                accessControlStatus:       $targetAccessControl,
+                accessControlChangeReason: $dto->accessControlChangeReason,
             );
 
             $this->cmdbRepository->updateCi($cleanDto);
+
+            if ($accessControlChanged && $targetAccessControl !== null) {
+                $this->cmdbRepository->updateAccessControlStatus($dto->id, $targetAccessControl);
+            }
+
+            $oldAudit = [
+                'ci_number'                   => $existing->ciNumber,
+                'name'                        => $existing->name,
+                'type'                        => $existing->type->value,
+                'status'                      => $existing->status->value,
+                'business_owner_position_id'  => $existing->businessOwnerPositionId,
+                'technical_owner_position_id' => $existing->technicalOwnerPositionId,
+                'access_manager_position_id'  => $existing->accessManagerPositionId,
+            ];
+            $newAudit = [
+                'ci_number'                   => $ciNumber,
+                'name'                        => $name,
+                'type'                        => $dto->type->value,
+                'status'                      => $dto->status->value,
+                'business_owner_position_id'  => $dto->businessOwnerPositionId,
+                'technical_owner_position_id' => $dto->technicalOwnerPositionId,
+                'access_manager_position_id'  => $dto->accessManagerPositionId,
+            ];
+            if ($accessControlChanged && $targetAccessControl !== null) {
+                $oldAudit['access_control_status'] = $existing->accessControlStatus->value;
+                $newAudit['access_control_status'] = $targetAccessControl->value;
+                if ($dto->accessControlChangeReason !== null && trim($dto->accessControlChangeReason) !== '') {
+                    $newAudit['access_control_change_reason'] = trim($dto->accessControlChangeReason);
+                }
+            }
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $userId,
                 entityType:  'configuration_item',
                 entityId:    $dto->id,
                 action:      'ci_updated',
-                oldValues:   [
-                    'ci_number'                   => $existing->ciNumber,
-                    'name'                        => $existing->name,
-                    'type'                        => $existing->type->value,
-                    'status'                      => $existing->status->value,
-                    'business_owner_position_id'  => $existing->businessOwnerPositionId,
-                    'technical_owner_position_id' => $existing->technicalOwnerPositionId,
-                    'access_manager_position_id'  => $existing->accessManagerPositionId,
-                ],
-                newValues:   [
-                    'ci_number'                   => $ciNumber,
-                    'name'                        => $name,
-                    'type'                        => $dto->type->value,
-                    'status'                      => $dto->status->value,
-                    'business_owner_position_id'  => $dto->businessOwnerPositionId,
-                    'technical_owner_position_id' => $dto->technicalOwnerPositionId,
-                    'access_manager_position_id'  => $dto->accessManagerPositionId,
-                ],
+                oldValues:   $oldAudit,
+                newValues:   $newAudit,
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
             ));
@@ -302,6 +334,96 @@ final readonly class CmdbService
     public function updateCiStatus(UpdateConfigurationItemStatusDto $dto): void
     {
         $this->updateCiStatusWithRecorrelation($dto);
+    }
+
+    /**
+     * Aktualisiert die dreiwertige Klassifikation "Verfügt über Berechtigungssystem" (F-106)
+     * mit Schutz vor Herabstufung `yes -> no` bei noch aktiven IRM-Rechten/Turnussen und Pflichtbegründung.
+     */
+    public function updateAccessControlStatus(
+        UpdateCiAccessControlDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+        ?IrmRepository $irmRepo = null,
+    ): ConfigurationItem {
+        $existing = $this->cmdbRepository->findById($dto->ciId);
+        if ($existing === null) {
+            throw new NotFoundException("Configuration Item #{$dto->ciId} nicht gefunden.");
+        }
+
+        if ($existing->accessControlStatus === $dto->status) {
+            return $existing;
+        }
+
+        $this->assertAccessControlTransitionAllowed(
+            existing: $existing,
+            next:     $dto->status,
+            reason:   $dto->reason,
+            irmRepo:  $irmRepo,
+        );
+
+        $reason = $dto->reason !== null ? trim($dto->reason) : '';
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->cmdbRepository->updateAccessControlStatus($existing->id, $dto->status);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId > 0 ? $actorUserId : null,
+                entityType:  'configuration_item',
+                entityId:    $existing->id,
+                action:      'ci_access_control_updated',
+                oldValues:   ['access_control_status' => $existing->accessControlStatus->value],
+                newValues:   [
+                    'ci_number'             => $existing->ciNumber,
+                    'ci_name'               => $existing->name,
+                    'access_control_status' => $dto->status->value,
+                    'reason'                => $reason !== '' ? $reason : null,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->cmdbRepository->findById($existing->id)
+            ?? throw new NotFoundException("CI #{$existing->id} nach Aktualisierung nicht gefunden.");
+    }
+
+    private function assertAccessControlTransitionAllowed(
+        ConfigurationItem $existing,
+        CiAccessControlStatus $next,
+        ?string $reason,
+        ?IrmRepository $irmRepo,
+    ): void {
+        if ($existing->accessControlStatus !== CiAccessControlStatus::YES || $next !== CiAccessControlStatus::NO) {
+            return;
+        }
+
+        $repo = $irmRepo ?? new IrmRepository($this->pdo);
+        $blocking = $repo->countBlockingIrmRecordsForCi($existing->id);
+        if ($blocking['active_user_entitlements'] > 0
+            || $blocking['position_entitlements'] > 0
+            || $blocking['active_campaigns'] > 0
+            || $blocking['active_schedule']
+        ) {
+            throw new ValidationException(Translator::trans('irm.combined.error_access_control_no_blocked_by_irm', [
+                'entitlements' => $blocking['active_user_entitlements'],
+                'positions'    => $blocking['position_entitlements'],
+                'campaigns'    => $blocking['active_campaigns'],
+            ]));
+        }
+
+        if ($reason === null || trim($reason) === '') {
+            throw new ValidationException(Translator::trans('irm.combined.error_access_control_no_reason_required'));
+        }
     }
 
     /**

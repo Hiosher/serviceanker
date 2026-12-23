@@ -376,32 +376,80 @@ class CmdbRepository
         ?int $resolvedBusinessOwnerId = null,
         ?int $resolvedAccessManagerId = null
     ): int {
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `configuration_items`
+                    (`ci_number`, `asset_tag`, `barcode_data`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `discovery_source`, `last_discovery_sync_at`, `business_owner_position_id`, `technical_owner_position_id`, `access_manager_position_id`, `business_owner_id`, `access_manager_id`, `access_control_status`, `created_at`, `updated_at`)
+                VALUES
+                    (:ci_number, :asset_tag, :barcode_data, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, NULL, NULL, :business_owner_position_id, :technical_owner_position_id, :access_manager_position_id, :business_owner_id, :access_manager_id, :access_control_status, UTC_TIMESTAMP(), UTC_TIMESTAMP())
+            ");
+
+            $stmt->execute([
+                ':ci_number'                   => $dto->ciNumber,
+                ':asset_tag'                   => $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
+                ':barcode_data'                => $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
+                ':name'                        => $dto->name,
+                ':type'                        => $dto->type->value,
+                ':status'                      => $dto->status->value,
+                ':owner_id'                    => $resolvedOwnerId ?? $dto->ownerId,
+                ':location'                    => $dto->location,
+                ':ip_address'                  => $dto->ipAddress,
+                ':attributes'                  => $dto->attributes !== null ? json_encode($dto->attributes, JSON_THROW_ON_ERROR) : null,
+                ':business_owner_position_id'  => $dto->businessOwnerPositionId,
+                ':technical_owner_position_id' => $dto->technicalOwnerPositionId,
+                ':access_manager_position_id'  => $dto->accessManagerPositionId,
+                ':business_owner_id'           => $resolvedBusinessOwnerId,
+                ':access_manager_id'           => $resolvedAccessManagerId,
+                ':access_control_status'       => $dto->accessControlStatus->value,
+            ]);
+
+            return (int) $this->pdo->lastInsertId();
+        } catch (\PDOException $e) {
+            $msg = strtolower($e->getMessage());
+            if (!str_contains($msg, 'access_control_status') && !str_contains($msg, 'no such column') && !str_contains($msg, 'unknown column')) {
+                throw $e;
+            }
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `configuration_items`
+                    (`ci_number`, `asset_tag`, `barcode_data`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `discovery_source`, `last_discovery_sync_at`, `business_owner_position_id`, `technical_owner_position_id`, `access_manager_position_id`, `business_owner_id`, `access_manager_id`, `created_at`, `updated_at`)
+                VALUES
+                    (:ci_number, :asset_tag, :barcode_data, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, NULL, NULL, :business_owner_position_id, :technical_owner_position_id, :access_manager_position_id, :business_owner_id, :access_manager_id, UTC_TIMESTAMP(), UTC_TIMESTAMP())
+            ");
+
+            $stmt->execute([
+                ':ci_number'                   => $dto->ciNumber,
+                ':asset_tag'                   => $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
+                ':barcode_data'                => $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
+                ':name'                        => $dto->name,
+                ':type'                        => $dto->type->value,
+                ':status'                      => $dto->status->value,
+                ':owner_id'                    => $resolvedOwnerId ?? $dto->ownerId,
+                ':location'                    => $dto->location,
+                ':ip_address'                  => $dto->ipAddress,
+                ':attributes'                  => $dto->attributes !== null ? json_encode($dto->attributes, JSON_THROW_ON_ERROR) : null,
+                ':business_owner_position_id'  => $dto->businessOwnerPositionId,
+                ':technical_owner_position_id' => $dto->technicalOwnerPositionId,
+                ':access_manager_position_id'  => $dto->accessManagerPositionId,
+                ':business_owner_id'           => $resolvedBusinessOwnerId,
+                ':access_manager_id'           => $resolvedAccessManagerId,
+            ]);
+
+            return (int) $this->pdo->lastInsertId();
+        }
+    }
+
+    public function updateAccessControlStatus(int $ciId, \App\Enums\CiAccessControlStatus $status): void
+    {
         $stmt = $this->pdo->prepare("
-            INSERT INTO `configuration_items`
-                (`ci_number`, `asset_tag`, `barcode_data`, `name`, `type`, `status`, `owner_id`, `location`, `ip_address`, `attributes`, `discovery_source`, `last_discovery_sync_at`, `business_owner_position_id`, `technical_owner_position_id`, `access_manager_position_id`, `business_owner_id`, `access_manager_id`, `created_at`, `updated_at`)
-            VALUES
-                (:ci_number, :asset_tag, :barcode_data, :name, :type, :status, :owner_id, :location, :ip_address, :attributes, NULL, NULL, :business_owner_position_id, :technical_owner_position_id, :access_manager_position_id, :business_owner_id, :access_manager_id, UTC_TIMESTAMP(), UTC_TIMESTAMP())
+            UPDATE `configuration_items`
+            SET `access_control_status` = :status,
+                `updated_at` = UTC_TIMESTAMP()
+            WHERE `id` = :id
         ");
-
         $stmt->execute([
-            ':ci_number'                   => $dto->ciNumber,
-            ':asset_tag'                   => $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
-            ':barcode_data'                => $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
-            ':name'                        => $dto->name,
-            ':type'                        => $dto->type->value,
-            ':status'                      => $dto->status->value,
-            ':owner_id'                    => $resolvedOwnerId ?? $dto->ownerId,
-            ':location'                    => $dto->location,
-            ':ip_address'                  => $dto->ipAddress,
-            ':attributes'                  => $dto->attributes !== null ? json_encode($dto->attributes, JSON_THROW_ON_ERROR) : null,
-            ':business_owner_position_id'  => $dto->businessOwnerPositionId,
-            ':technical_owner_position_id' => $dto->technicalOwnerPositionId,
-            ':access_manager_position_id'  => $dto->accessManagerPositionId,
-            ':business_owner_id'           => $resolvedBusinessOwnerId,
-            ':access_manager_id'           => $resolvedAccessManagerId,
+            ':id'     => $ciId,
+            ':status' => $status->value,
         ]);
-
-        return (int) $this->pdo->lastInsertId();
     }
 
     public function updateCi(UpdateConfigurationItemDto $dto): void

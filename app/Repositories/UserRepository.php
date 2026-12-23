@@ -1324,6 +1324,51 @@ class UserRepository
     }
 
     /**
+     * Liefert alle aktiven, nicht anonymisierten Benutzer, deren Rolle eine bestimmte Berechtigung
+     * besitzt oder die eingebaute System-Administrator-Rolle (`roles.slug === 'admin'`) trägt.
+     *
+     * @return list<User>
+     */
+    public function findActiveUsersWithPermission(string $permissionSlug): array
+    {
+        $slug = trim($permissionSlug);
+        if ($slug === '') {
+            return [];
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT DISTINCT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            LEFT JOIN `role_permissions` rp ON rp.`role_id` = r.`id`
+            LEFT JOIN `permissions` p ON p.`id` = rp.`permission_id`
+            WHERE u.`is_active` = 1
+              AND (u.`is_anonymized` IS NULL OR u.`is_anonymized` = 0)
+              AND (r.`slug` = 'admin' OR p.`slug` = :perm_slug)
+            ORDER BY u.`id` ASC
+        ");
+        $stmt->execute([':perm_slug' => $slug]);
+
+        $users = [];
+        $seen = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $uid = (int) $row['id'];
+            if (isset($seen[$uid])) {
+                continue;
+            }
+            $seen[$uid] = true;
+            $users[] = $this->hydrate($row);
+        }
+
+        return $users;
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     private function hydrate(array $row): User

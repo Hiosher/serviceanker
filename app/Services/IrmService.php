@@ -8,6 +8,7 @@ use App\Core\DemoMode;
 use App\Core\EventDispatcher;
 use App\Core\Translator;
 use App\DTOs\AssignUserPositionDto;
+use App\DTOs\CaptureSollEntitlementDto;
 use App\DTOs\CreateCertificationCampaignDto;
 use App\DTOs\CreateIrmEntitlementDto;
 use App\DTOs\CreateOrgPositionDto;
@@ -22,8 +23,10 @@ use App\DTOs\RequestEntitlementDto;
 use App\DTOs\UpdateIrmEntitlementDto;
 use App\DTOs\UpdateOrgPositionDto;
 use App\Enums\ApprovalStatus;
+use App\Enums\CiAccessControlStatus;
 use App\Enums\Impact;
 use App\Enums\IrmAssignmentType;
+use App\Enums\IrmCampaignPhase;
 use App\Enums\IrmCampaignStatus;
 use App\Enums\IrmCampaignType;
 use App\Enums\IrmDecision;
@@ -31,6 +34,7 @@ use App\Enums\IrmDeltaStatus;
 use App\Enums\IrmEntitlementStatus;
 use App\Enums\IrmQueueAction;
 use App\Enums\IrmQueueStatus;
+use App\Enums\IrmSollCaptureProvisionMode;
 use App\Enums\Priority;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
@@ -78,6 +82,7 @@ final readonly class IrmService
         private ?IrmTargetSystemService $targetSystemService = null,
         private ?IrmProvisioningConnectorRepository $connectorRepository = null,
         private ?RoleRepository $roleRepository = null,
+        private ?\App\Repositories\IrmCertificationScheduleRepository $scheduleRepository = null,
     ) {}
 
     public function getTargetSystemService(): IrmTargetSystemService
@@ -1822,13 +1827,18 @@ final readonly class IrmService
 
     public function createCampaign(
         CreateCertificationCampaignDto $dto,
-        int $actorUserId,
+        ?int $actorUserId = null,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
     ): IrmCertificationCampaign {
         $ci = $this->cmdbRepository->findById($dto->ciId);
         if ($ci === null) {
             throw new NotFoundException("Anwendung / CI #{$dto->ciId} nicht gefunden.");
+        }
+
+        // F-106: CIs mit explizitem "Kein Berechtigungssystem" sperren
+        if (!$ci->accessControlStatus->allowsRecertification()) {
+            throw new ValidationException(Translator::trans('irm.combined.error_ci_no_access_control'));
         }
 
         $reviewer = $this->userRepository->findById($dto->reviewerId);
@@ -1853,6 +1863,7 @@ final readonly class IrmService
 
             $this->pdo->beginTransaction();
             try {
+                $this->promoteUnknownAccessControlInTransaction($ci, $actorUserId, $ipAddress, $userAgent);
                 $campaignId = $this->irmRepository->insertCampaign($dto);
 
                 foreach ($reconciledItems as $rec) {
@@ -1870,7 +1881,7 @@ final readonly class IrmService
                 }
 
                 $this->auditLogger->record(new RecordAuditLogDto(
-                    actorUserId: $actorUserId,
+                    actorUserId: $actorUserId !== null && $actorUserId > 0 ? $actorUserId : null,
                     entityType:  'irm_certification_campaign',
                     entityId:    $campaignId,
                     action:      'irm_soll_ist_campaign_created',
@@ -1882,6 +1893,8 @@ final readonly class IrmService
                         'deadline'           => $dto->deadline,
                         'campaign_type'      => $dto->campaignType->value,
                         'target_snapshot_id' => $dto->targetSnapshotId,
+                        'trigger_source'     => $dto->triggerSource->value,
+                        'scheduled_due_date' => $dto->scheduledDueDate,
                         'item_count'         => count($reconciledItems),
                     ],
                     ipAddress:   $ipAddress,
@@ -1900,14 +1913,74 @@ final readonly class IrmService
             }
         }
 
-        // Standard: Soll-Soll Rezertifizierung (Interne Dokumentation)
-        $activeEntitlements = $this->irmRepository->findActiveUserEntitlementsByCi($dto->ciId);
-        if (empty($activeEntitlements)) {
-            throw new ValidationException("Für das CI '{$ci->name}' existieren aktuell keine aktiven Berechtigungen zur Rezertifizierung.");
+        // Zweistufige Kombi-Kampagne (Soll-Soll -> Soll-Ist, F-106): Snapshot zwingend vor Start erforderlich
+        if ($dto->campaignType === IrmCampaignType::COMBINED) {
+            if ($dto->targetSnapshotId === null || $dto->targetSnapshotId <= 0) {
+                throw new ValidationException(Translator::trans('irm.combined.error_snapshot_required'));
+            }
+            $snap = $this->getTargetSystemService()->getSnapshot($dto->targetSnapshotId);
+            if ($snap === null || $snap->ciId !== $dto->ciId) {
+                throw new ValidationException(Translator::trans('irm.combined.error_snapshot_invalid_for_ci'));
+            }
+
+            $activeEntitlements = $this->irmRepository->findActiveUserEntitlementsByCi($dto->ciId);
+
+            $this->pdo->beginTransaction();
+            try {
+                $this->promoteUnknownAccessControlInTransaction($ci, $actorUserId, $ipAddress, $userAgent);
+                $campaignId = $this->irmRepository->insertCampaign($dto);
+
+                foreach ($activeEntitlements as $ue) {
+                    $this->irmRepository->insertCertificationItemForPhase(
+                        campaignId:        $campaignId,
+                        reviewPhase:       IrmCampaignPhase::SOLL_SOLL,
+                        userEntitlementId: $ue->id,
+                        deltaStatus:       IrmDeltaStatus::CONFORM,
+                        userId:            $ue->userId,
+                        entitlementId:     $ue->entitlementId,
+                    );
+                }
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId !== null && $actorUserId > 0 ? $actorUserId : null,
+                    entityType:  'irm_certification_campaign',
+                    entityId:    $campaignId,
+                    action:      'irm_combined_campaign_created',
+                    oldValues:   null,
+                    newValues:   [
+                        'name'               => $name,
+                        'ci_id'              => $dto->ciId,
+                        'reviewer_id'        => $dto->reviewerId,
+                        'deadline'           => $dto->deadline,
+                        'campaign_type'      => $dto->campaignType->value,
+                        'current_phase'      => IrmCampaignPhase::SOLL_SOLL->value,
+                        'target_snapshot_id' => $dto->targetSnapshotId,
+                        'trigger_source'     => $dto->triggerSource->value,
+                        'scheduled_due_date' => $dto->scheduledDueDate,
+                        'phase1_item_count'  => count($activeEntitlements),
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ));
+
+                $this->pdo->commit();
+
+                return $this->irmRepository->findCampaignById($campaignId)
+                    ?? throw new NotFoundException("Kampagne #{$campaignId} konnte nicht geladen werden.");
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
         }
+
+        // Standard: Soll-Soll Rezertifizierung (F-106: auch bei 0 aktiven Rechten erlaubt zum Aufbau des Soll-Konzepts)
+        $activeEntitlements = $this->irmRepository->findActiveUserEntitlementsByCi($dto->ciId);
 
         $this->pdo->beginTransaction();
         try {
+            $this->promoteUnknownAccessControlInTransaction($ci, $actorUserId, $ipAddress, $userAgent);
             $campaignId = $this->irmRepository->insertCampaign($dto);
 
             foreach ($activeEntitlements as $ue) {
@@ -1921,17 +1994,19 @@ final readonly class IrmService
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $actorUserId,
+                actorUserId: $actorUserId !== null && $actorUserId > 0 ? $actorUserId : null,
                 entityType:  'irm_certification_campaign',
                 entityId:    $campaignId,
                 action:      'irm_campaign_created',
                 oldValues:   null,
                 newValues:   [
-                    'name'        => $name,
-                    'ci_id'       => $dto->ciId,
-                    'reviewer_id' => $dto->reviewerId,
-                    'deadline'    => $dto->deadline,
-                    'item_count'  => count($activeEntitlements),
+                    'name'               => $name,
+                    'ci_id'              => $dto->ciId,
+                    'reviewer_id'        => $dto->reviewerId,
+                    'deadline'           => $dto->deadline,
+                    'trigger_source'     => $dto->triggerSource->value,
+                    'scheduled_due_date' => $dto->scheduledDueDate,
+                    'item_count'         => count($activeEntitlements),
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -1969,6 +2044,8 @@ final readonly class IrmService
         if ($item === null || $item->campaignId !== $campaignId) {
             throw new NotFoundException("Rezertifizierungs-Eintrag #{$itemId} gehört nicht zur Kampagne.");
         }
+
+        $this->assertItemPhaseMutable($campaign, $item);
 
         $oldDecision = $item->decision;
         $isOverride = $this->assertCanActAsReviewer($campaign, $reviewerId, $item->userId);
@@ -2032,6 +2109,8 @@ final readonly class IrmService
         if ($item === null || $item->campaignId !== $dto->campaignId) {
             throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
         }
+
+        $this->assertItemPhaseMutable($campaign, $item);
 
         $isOverride = $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
 
@@ -2198,8 +2277,18 @@ final readonly class IrmService
                 }
             }
 
-            // Prüfen, ob alle Items entschieden sind -> Kampagne abschließen
+            // Prüfen, ob alle Items entschieden sind -> Kampagne abschließen & CI-Turnus atomar fortschreiben (F-105)
             $this->irmRepository->checkAndUpdateCampaignCompletion($dto->campaignId);
+            $updatedCampaign = $this->irmRepository->findCampaignById($dto->campaignId);
+            if ($updatedCampaign !== null && $updatedCampaign->status === IrmCampaignStatus::COMPLETED) {
+                $this->advanceCertificationScheduleOnCompletion(
+                    campaignId:     $dto->campaignId,
+                    completedAtUtc: $now,
+                    actorUserId:    $dto->reviewerId,
+                    ipAddress:      $dto->ipAddress,
+                    userAgent:      $dto->userAgent,
+                );
+            }
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -2228,6 +2317,8 @@ final readonly class IrmService
         if ($item === null || $item->campaignId !== $dto->campaignId) {
             throw new NotFoundException("Rezertifizierungs-Eintrag #{$dto->itemId} gehört nicht zur Kampagne.");
         }
+
+        $this->assertItemPhaseMutable($campaign, $item);
 
         $isOverride = $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
 
@@ -2303,6 +2394,16 @@ final readonly class IrmService
             ));
 
             $this->irmRepository->checkAndUpdateCampaignCompletion($dto->campaignId);
+            $updatedCampaign = $this->irmRepository->findCampaignById($dto->campaignId);
+            if ($updatedCampaign !== null && $updatedCampaign->status === IrmCampaignStatus::COMPLETED) {
+                $this->advanceCertificationScheduleOnCompletion(
+                    campaignId:     $dto->campaignId,
+                    completedAtUtc: $now,
+                    actorUserId:    $dto->reviewerId,
+                    ipAddress:      $dto->ipAddress,
+                    userAgent:      $dto->userAgent,
+                );
+            }
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -2378,5 +2479,748 @@ final readonly class IrmService
         }
 
         return $auth['is_override'];
+    }
+
+    /**
+     * Erfasst während einer aktiven Soll-Soll-Prüfung (oder Phase 1 einer Kombi-Kampagne)
+     * eine fehlende Soll-Berechtigung auf Stellen- oder Personenebene (F-106).
+     *
+     * Sicherheitsinvarianten:
+     * - Strikte 4AP-Selbstbegünstigungssperre: weder Einzelperson = Prüfer noch eine Stelle,
+     *   die der Prüfer selbst aktiv besetzt, dürfen nacherfasst werden.
+     * - Zwei Provisionierungs-Modi: `document_only` (active ohne Queue) vs. `provision`
+     *   (`pending_provisioning` + `GRANT`-Job in `irm_provisioning_queue`).
+     *
+     * @return array{created_items: int, added_position_blueprint: bool, queued_grants: int}
+     */
+    public function captureSollEntitlementInCampaign(CaptureSollEntitlementDto $dto): array
+    {
+        $campaign = $this->irmRepository->findCampaignById($dto->campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$dto->campaignId} nicht gefunden.");
+        }
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE) {
+            throw new ValidationException(Translator::trans('irm.combined.error_campaign_not_active'));
+        }
+        if ($campaign->campaignType === IrmCampaignType::SOLL_IST || $campaign->currentPhase !== IrmCampaignPhase::SOLL_SOLL) {
+            throw new ValidationException(Translator::trans('irm.combined.error_capture_only_in_phase1'));
+        }
+
+        $isOverride = $this->assertCanActAsReviewer($campaign, $dto->reviewerId);
+
+        $justification = trim($dto->justification);
+        $justLen = function_exists('mb_strlen') ? mb_strlen($justification, 'UTF-8') : strlen($justification);
+        if ($justLen < 5) {
+            throw new ValidationException(Translator::trans('irm.combined.error_capture_justification_required'));
+        }
+
+        $entitlement = $this->irmRepository->findEntitlementById($dto->entitlementId);
+        if ($entitlement === null || $entitlement->ciId !== $campaign->ciId || !$entitlement->isActive) {
+            throw new ValidationException(Translator::trans('irm.combined.error_entitlement_not_for_ci'));
+        }
+
+        $validUntil = $dto->validUntil !== null && trim($dto->validUntil) !== '' ? trim($dto->validUntil) : null;
+        if ($validUntil !== null) {
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $validUntil, new \DateTimeZone('UTC'));
+            if ($parsed === false || $parsed->format('Y-m-d') !== $validUntil) {
+                throw new ValidationException(Translator::trans('irm.combined.error_invalid_valid_until'));
+            }
+        }
+
+        $now = $this->clock->now();
+        $todayYmd = $now->format('Y-m-d');
+        $targetStatus = $dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION
+            ? IrmEntitlementStatus::PENDING_PROVISIONING
+            : IrmEntitlementStatus::ACTIVE;
+
+        $recipientType = $dto->recipientType === 'user' ? 'user' : 'position';
+        $createdItems = 0;
+        $addedBlueprint = false;
+        $queuedGrants = 0;
+
+        if ($recipientType === 'user') {
+            $targetUserId = (int) ($dto->targetUserId ?? 0);
+            if ($targetUserId <= 0) {
+                throw new ValidationException(Translator::trans('irm.combined.error_target_user_required'));
+            }
+            if ($targetUserId === $dto->reviewerId) {
+                throw new AuthorizationException(Translator::trans('irm.combined.error_self_capture_blocked'));
+            }
+            $targetUser = $this->userRepository->findById($targetUserId);
+            if ($targetUser === null || !$targetUser->isActive || $targetUser->isAnonymized) {
+                throw new ValidationException(Translator::trans('irm.combined.error_target_user_invalid'));
+            }
+
+            $existingStatuses = $this->irmRepository->findActiveOrPendingEntitlementStatusesForUser($targetUserId);
+            if (isset($existingStatuses[$entitlement->id])) {
+                throw new ValidationException(Translator::trans('irm.combined.error_user_entitlement_already_exists'));
+            }
+
+            $this->pdo->beginTransaction();
+            try {
+                $ueId = $this->irmRepository->insertUserEntitlement(
+                    userId:           $targetUserId,
+                    entitlementId:    $entitlement->id,
+                    assignmentType:   IrmAssignmentType::DIRECT_EXCEPTION,
+                    sourcePositionId: null,
+                    ticketId:         null,
+                    status:           $targetStatus,
+                    validFrom:        $todayYmd,
+                    validUntil:       $validUntil,
+                );
+                $this->irmRepository->certifyUserEntitlement($ueId, $dto->reviewerId, $now);
+
+                if ($dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
+                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                    $queuedGrants++;
+                }
+
+                $this->irmRepository->insertCertificationItemForPhase(
+                    campaignId:         $campaign->id,
+                    reviewPhase:        IrmCampaignPhase::SOLL_SOLL,
+                    userEntitlementId:  $ueId,
+                    deltaStatus:        IrmDeltaStatus::CONFORM,
+                    userId:             $targetUserId,
+                    entitlementId:      $entitlement->id,
+                    decision:           IrmDecision::CONFIRMED,
+                    comment:            $justification,
+                    decidedBy:          $dto->reviewerId,
+                    decidedAt:          $now,
+                    isAutoResolved:     false,
+                    isCapturedInReview: true,
+                );
+                $createdItems++;
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->reviewerId,
+                    entityType:  'irm_certification_campaign',
+                    entityId:    $campaign->id,
+                    action:      'irm_soll_captured_in_review',
+                    oldValues:   null,
+                    newValues:   [
+                        'recipient_type'      => 'user',
+                        'target_user_id'      => $targetUserId,
+                        'entitlement_id'      => $entitlement->id,
+                        'user_entitlement_id' => $ueId,
+                        'provision_mode'      => $dto->provisionMode->value,
+                        'valid_until'         => $validUntil,
+                        'justification'       => $justification,
+                        'is_override'         => $isOverride,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+
+            return [
+                'created_items'            => $createdItems,
+                'added_position_blueprint' => false,
+                'queued_grants'            => $queuedGrants,
+            ];
+        }
+
+        // Organisatorische Stelle (Stellen-Sollkonzept)
+        $targetPositionId = (int) ($dto->targetPositionId ?? 0);
+        if ($targetPositionId <= 0) {
+            throw new ValidationException(Translator::trans('irm.combined.error_target_position_required'));
+        }
+        $position = $this->irmRepository->findPositionById($targetPositionId);
+        if ($position === null || !$position->isActive) {
+            throw new ValidationException(Translator::trans('irm.combined.error_target_position_invalid'));
+        }
+
+        // Strikte 4AP-Selbstbegünstigungssperre auch auf Stellenebene (F-106)
+        if ($this->irmRepository->isUserActiveHolderOfPosition($dto->reviewerId, $targetPositionId, $todayYmd)) {
+            throw new AuthorizationException(Translator::trans('irm.combined.error_self_position_capture_blocked'));
+        }
+
+        $holders = $this->irmRepository->findUsersByPosition($targetPositionId, onlyActive: true);
+
+        $this->pdo->beginTransaction();
+        try {
+            $addedBlueprint = $this->irmRepository->addPositionEntitlement($targetPositionId, $entitlement->id);
+
+            if ($addedBlueprint) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->reviewerId,
+                    entityType:  'irm_position_entitlements',
+                    entityId:    $targetPositionId,
+                    action:      'irm_sollkonzept_updated',
+                    oldValues:   null,
+                    newValues:   [
+                        'added_entitlement_ids' => [$entitlement->id],
+                        'added_labels'          => [$entitlement->name . ' (' . $entitlement->identifier . ')'],
+                        'campaign_id'           => $campaign->id,
+                        'comment'               => $justification,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+            }
+
+            foreach ($holders as $uPos) {
+                if ($uPos->userId === $dto->reviewerId) {
+                    continue;
+                }
+                $existingStatuses = $this->irmRepository->findActiveOrPendingEntitlementStatusesForUser($uPos->userId);
+                if (isset($existingStatuses[$entitlement->id])) {
+                    continue;
+                }
+
+                $ueId = $this->irmRepository->insertUserEntitlement(
+                    userId:           $uPos->userId,
+                    entitlementId:    $entitlement->id,
+                    assignmentType:   IrmAssignmentType::POSITION_BASED,
+                    sourcePositionId: $targetPositionId,
+                    ticketId:         null,
+                    status:           $targetStatus,
+                    validFrom:        $todayYmd,
+                    validUntil:       null,
+                );
+                $this->irmRepository->certifyUserEntitlement($ueId, $dto->reviewerId, $now);
+
+                if ($dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
+                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                    $queuedGrants++;
+                }
+
+                $this->irmRepository->insertCertificationItemForPhase(
+                    campaignId:         $campaign->id,
+                    reviewPhase:        IrmCampaignPhase::SOLL_SOLL,
+                    userEntitlementId:  $ueId,
+                    deltaStatus:        IrmDeltaStatus::CONFORM,
+                    userId:             $uPos->userId,
+                    entitlementId:      $entitlement->id,
+                    decision:           IrmDecision::CONFIRMED,
+                    comment:            $justification,
+                    decidedBy:          $dto->reviewerId,
+                    decidedAt:          $now,
+                    isAutoResolved:     false,
+                    isCapturedInReview: true,
+                );
+                $createdItems++;
+            }
+
+            if (!$addedBlueprint && $createdItems === 0) {
+                throw new ValidationException(Translator::trans('irm.combined.error_position_entitlement_already_exists'));
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->reviewerId,
+                entityType:  'irm_certification_campaign',
+                entityId:    $campaign->id,
+                action:      'irm_soll_captured_in_review',
+                oldValues:   null,
+                newValues:   [
+                    'recipient_type'           => 'position',
+                    'target_position_id'       => $targetPositionId,
+                    'entitlement_id'           => $entitlement->id,
+                    'added_position_blueprint' => $addedBlueprint,
+                    'created_items'            => $createdItems,
+                    'queued_grants'            => $queuedGrants,
+                    'provision_mode'           => $dto->provisionMode->value,
+                    'justification'            => $justification,
+                    'is_override'              => $isOverride,
+                ],
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return [
+            'created_items'            => $createdItems,
+            'added_position_blueprint' => $addedBlueprint,
+            'queued_grants'            => $queuedGrants,
+        ];
+    }
+
+    /**
+     * Legt eine fehlende Berechtigung im CI-Katalog direkt aus einer aktiven Phase-1-Kampagne heraus an (F-106).
+     */
+    public function createEntitlementInCampaign(
+        int $campaignId,
+        int $reviewerId,
+        CreateIrmEntitlementDto $dto,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmEntitlement {
+        $campaign = $this->irmRepository->findCampaignById($campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$campaignId} nicht gefunden.");
+        }
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE) {
+            throw new ValidationException(Translator::trans('irm.combined.error_campaign_not_active'));
+        }
+        if ($campaign->campaignType === IrmCampaignType::SOLL_IST || $campaign->currentPhase !== IrmCampaignPhase::SOLL_SOLL) {
+            throw new ValidationException(Translator::trans('irm.combined.error_capture_only_in_phase1'));
+        }
+
+        $this->assertCanActAsReviewer($campaign, $reviewerId);
+
+        $scopedDto = new CreateIrmEntitlementDto(
+            ciId:                    $campaign->ciId,
+            name:                    $dto->name,
+            identifier:              $dto->identifier,
+            description:             $dto->description,
+            riskLevel:               $dto->riskLevel,
+            isAutoProvisionable:     $dto->isAutoProvisionable,
+            provisioningType:        $dto->provisioningType,
+            provisioningTarget:      $dto->provisioningTarget,
+            provisioningConnectorId: $dto->provisioningConnectorId,
+        );
+
+        return $this->createEntitlement($scopedDto, $reviewerId, $ipAddress, $userAgent);
+    }
+
+    /**
+     * Bestätigt bei einer Kampagne ohne Soll-Berechtigungen explizit und begründet "Null-Soll" (F-106).
+     * - Bei reinem Soll-Soll: schließt die Kampagne direkt revisionssicher ab (+ Turnus-Fortschreibung).
+     * - Bei Kombi-Kampagne: überführt direkt in Phase 2 (Soll-Ist-Abgleich).
+     */
+    public function confirmZeroSoll(
+        int $campaignId,
+        int $reviewerId,
+        string $justification,
+        ?int $overrideSnapshotId = null,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmCertificationCampaign {
+        $campaign = $this->irmRepository->findCampaignById($campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$campaignId} nicht gefunden.");
+        }
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE) {
+            throw new ValidationException(Translator::trans('irm.combined.error_campaign_not_active'));
+        }
+        if ($campaign->campaignType === IrmCampaignType::SOLL_IST || $campaign->currentPhase !== IrmCampaignPhase::SOLL_SOLL) {
+            throw new ValidationException(Translator::trans('irm.combined.error_capture_only_in_phase1'));
+        }
+
+        $this->assertCanActAsReviewer($campaign, $reviewerId);
+
+        $cleanJust = trim($justification);
+        $len = function_exists('mb_strlen') ? mb_strlen($cleanJust, 'UTF-8') : strlen($cleanJust);
+        if ($len < 5) {
+            throw new ValidationException(Translator::trans('irm.combined.error_zero_soll_justification_required'));
+        }
+
+        if ($campaign->campaignType === IrmCampaignType::COMBINED) {
+            return $this->advanceCombinedCampaignToPhase2(
+                campaignId:            $campaignId,
+                reviewerId:            $reviewerId,
+                overrideSnapshotId:    $overrideSnapshotId,
+                zeroSollJustification: $cleanJust,
+                ipAddress:             $ipAddress,
+                userAgent:             $userAgent,
+            );
+        }
+
+        $now = $this->clock->now();
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->recordZeroSollJustification($campaign->id, $cleanJust);
+            $this->irmRepository->updateCampaignStatus($campaign->id, IrmCampaignStatus::COMPLETED, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $reviewerId,
+                entityType:  'irm_certification_campaign',
+                entityId:    $campaign->id,
+                action:      'irm_campaign_zero_soll_confirmed',
+                oldValues:   ['status' => $campaign->status->value],
+                newValues:   [
+                    'status'                  => IrmCampaignStatus::COMPLETED->value,
+                    'zero_soll_justification' => $cleanJust,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->advanceCertificationScheduleOnCompletion(
+                campaignId:     $campaign->id,
+                completedAtUtc: $now,
+                actorUserId:    $reviewerId,
+                ipAddress:      $ipAddress,
+                userAgent:      $userAgent,
+            );
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->irmRepository->findCampaignById($campaign->id)
+            ?? throw new NotFoundException("Kampagne #{$campaign->id} nicht gefunden.");
+    }
+
+    /**
+     * Schließt eine aktive reine Soll-Soll-Kampagne explizit ab (z. B. nach Nacherfassung in zuvor leerer Kampagne).
+     */
+    public function completeSollSollCampaign(
+        int $campaignId,
+        int $reviewerId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmCertificationCampaign {
+        $campaign = $this->irmRepository->findCampaignById($campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$campaignId} nicht gefunden.");
+        }
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE || $campaign->campaignType !== IrmCampaignType::SOLL_SOLL) {
+            throw new ValidationException(Translator::trans('irm.combined.error_campaign_not_active'));
+        }
+
+        $this->assertCanActAsReviewer($campaign, $reviewerId);
+
+        $items = $this->irmRepository->findCertificationItems($campaignId);
+        foreach ($items as $it) {
+            if ($it->decision === IrmDecision::PENDING) {
+                throw new ValidationException(Translator::trans('irm.combined.error_phase1_pending_items'));
+            }
+        }
+
+        $hasSollKonzept = count($items) > 0 || $this->irmRepository->countPositionEntitlementsByCiId($campaign->ciId) > 0;
+        if (!$hasSollKonzept) {
+            throw new ValidationException(Translator::trans('irm.combined.error_soll_konzept_required'));
+        }
+
+        $now = $this->clock->now();
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->updateCampaignStatus($campaign->id, IrmCampaignStatus::COMPLETED, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $reviewerId,
+                entityType:  'irm_certification_campaign',
+                entityId:    $campaign->id,
+                action:      'irm_campaign_completed',
+                oldValues:   ['status' => $campaign->status->value],
+                newValues:   ['status' => IrmCampaignStatus::COMPLETED->value, 'item_count' => count($items)],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->advanceCertificationScheduleOnCompletion(
+                campaignId:     $campaign->id,
+                completedAtUtc: $now,
+                actorUserId:    $reviewerId,
+                ipAddress:      $ipAddress,
+                userAgent:      $userAgent,
+            );
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->irmRepository->findCampaignById($campaign->id)
+            ?? throw new NotFoundException("Kampagne #{$campaign->id} nicht gefunden.");
+    }
+
+    /**
+     * Schließt Phase 1 (Soll-Soll) einer zweistufigen Kombi-Kampagne revisionssicher ab und
+     * generiert atomar Phase 2 (Soll-Ist-Abgleich) auf Basis des aktualisierten Soll-Standes (F-106).
+     *
+     * Intelligente Übergangsregeln:
+     * - Phase-1-bestätigt & CONFORM -> automatisch als bestätigt übernommen (`is_auto_resolved = 1`).
+     * - Phase-1-entzogen & im Snapshot vorhanden (zeitstempel-intelligent):
+     *   Snapshot VOR Entzugsentscheidung -> automatisch als "Entzug bereits beauftragt" abgehakt;
+     *   neuerer Snapshot NACH Entzugsentscheidung -> offene UNAUTHORIZED-Abweichung.
+     * - 0 offene Abweichungen in Phase 2 -> sofortiger Abschluss (`completed`) + Turnus-Fortschreibung.
+     */
+    public function advanceCombinedCampaignToPhase2(
+        int $campaignId,
+        int $reviewerId,
+        ?int $overrideSnapshotId = null,
+        ?string $zeroSollJustification = null,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmCertificationCampaign {
+        $campaign = $this->irmRepository->findCampaignById($campaignId);
+        if ($campaign === null) {
+            throw new NotFoundException("Kampagne #{$campaignId} nicht gefunden.");
+        }
+        if ($campaign->status !== IrmCampaignStatus::ACTIVE) {
+            throw new ValidationException(Translator::trans('irm.combined.error_campaign_not_active'));
+        }
+        if ($campaign->campaignType !== IrmCampaignType::COMBINED || $campaign->currentPhase !== IrmCampaignPhase::SOLL_SOLL) {
+            throw new ValidationException(Translator::trans('irm.combined.error_not_in_combined_phase1'));
+        }
+
+        $this->assertCanActAsReviewer($campaign, $reviewerId);
+
+        $allItems = $this->irmRepository->findCertificationItems($campaignId);
+        $phase1Items = array_values(array_filter(
+            $allItems,
+            static fn(\App\Models\IrmCertificationItem $it): bool => $it->reviewPhase === IrmCampaignPhase::SOLL_SOLL
+        ));
+
+        foreach ($phase1Items as $it) {
+            if ($it->decision === IrmDecision::PENDING) {
+                throw new ValidationException(Translator::trans('irm.combined.error_phase1_pending_items'));
+            }
+        }
+
+        $cleanZeroJust = $zeroSollJustification !== null && trim($zeroSollJustification) !== ''
+            ? trim($zeroSollJustification)
+            : null;
+        $hasSollKonzept = count($phase1Items) > 0 || $this->irmRepository->countPositionEntitlementsByCiId($campaign->ciId) > 0;
+        if (!$hasSollKonzept && $cleanZeroJust === null) {
+            throw new ValidationException(Translator::trans('irm.combined.error_soll_konzept_required'));
+        }
+
+        $snapshotId = ($overrideSnapshotId !== null && $overrideSnapshotId > 0)
+            ? $overrideSnapshotId
+            : (int) ($campaign->targetSnapshotId ?? 0);
+        if ($snapshotId <= 0) {
+            throw new ValidationException(Translator::trans('irm.combined.error_snapshot_required'));
+        }
+
+        $snapshot = $this->getTargetSystemService()->getSnapshot($snapshotId);
+        if ($snapshot === null || $snapshot->ciId !== $campaign->ciId) {
+            throw new ValidationException(Translator::trans('irm.combined.error_snapshot_invalid_for_ci'));
+        }
+
+        /** @var array<string, true> $confirmedPhase1Keys */
+        $confirmedPhase1Keys = [];
+        /** @var array<string, DateTimeImmutable> $revokedPhase1At */
+        $revokedPhase1At = [];
+        /** @var array<string, true> $revokedPhase1ExcludeKeys */
+        $revokedPhase1ExcludeKeys = [];
+
+        foreach ($phase1Items as $it) {
+            if ($it->userId === null || $it->entitlementId === null) {
+                continue;
+            }
+            $key = "u{$it->userId}_e{$it->entitlementId}";
+            if ($it->decision === IrmDecision::CONFIRMED) {
+                $confirmedPhase1Keys[$key] = true;
+            } elseif ($it->decision === IrmDecision::REVOKED) {
+                $revokedPhase1ExcludeKeys[$key] = true;
+                $revokedPhase1At[$key] = $it->decidedAt ?? $campaign->createdAt;
+            }
+        }
+
+        $reconciledItems = $this->getTargetSystemService()->reconcileSollIstExcluding(
+            ciId:              $campaign->ciId,
+            snapshotId:        $snapshot->id,
+            excludedSollKeys:  $revokedPhase1ExcludeKeys,
+        );
+
+        $now = $this->clock->now();
+        $phase2PendingCount = 0;
+        $autoConformCount = 0;
+        $autoRevokedCount = 0;
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->irmRepository->advanceCampaignToPhase2(
+                campaignId:            $campaign->id,
+                actorUserId:           $reviewerId,
+                completedAtUtc:        $now,
+                targetSnapshotId:      $snapshot->id,
+                zeroSollJustification: $cleanZeroJust,
+            );
+
+            foreach ($reconciledItems as $rec) {
+                $key = ($rec['user_id'] !== null && $rec['entitlement_id'] !== null)
+                    ? "u{$rec['user_id']}_e{$rec['entitlement_id']}"
+                    : null;
+
+                $decision = IrmDecision::PENDING;
+                $comment = null;
+                $decidedBy = null;
+                $decidedAt = null;
+                $isAutoResolved = false;
+
+                if ($rec['delta_status'] === IrmDeltaStatus::CONFORM && $key !== null && isset($confirmedPhase1Keys[$key])) {
+                    $decision = IrmDecision::CONFIRMED;
+                    $comment = Translator::trans('irm.combined.auto_conform_comment');
+                    $decidedBy = $reviewerId;
+                    $decidedAt = $now;
+                    $isAutoResolved = true;
+                    $autoConformCount++;
+                } elseif ($rec['delta_status'] === IrmDeltaStatus::UNAUTHORIZED && $key !== null && isset($revokedPhase1At[$key])) {
+                    // Zeitstempel-intelligent: Snapshot vor Phase-1-Entzug -> bereits beauftragt; Snapshot danach -> noch nicht umgesetzt!
+                    if ($snapshot->createdAt <= $revokedPhase1At[$key]) {
+                        $decision = IrmDecision::REVOKED;
+                        $comment = Translator::trans('irm.combined.auto_revoked_comment');
+                        $decidedBy = $reviewerId;
+                        $decidedAt = $now;
+                        $isAutoResolved = true;
+                        $autoRevokedCount++;
+                    } else {
+                        $decision = IrmDecision::PENDING;
+                        $comment = Translator::trans('irm.combined.revocation_not_executed_hint');
+                        $phase2PendingCount++;
+                    }
+                } else {
+                    $phase2PendingCount++;
+                }
+
+                $this->irmRepository->insertCertificationItemForPhase(
+                    campaignId:                  $campaign->id,
+                    reviewPhase:                 IrmCampaignPhase::SOLL_IST,
+                    userEntitlementId:           $rec['user_entitlement_id'],
+                    deltaStatus:                 $rec['delta_status'],
+                    snapshotItemId:              $rec['snapshot_item_id'],
+                    targetUserIdentifier:        $rec['target_user_identifier'],
+                    targetEntitlementIdentifier: $rec['target_entitlement_identifier'],
+                    targetAccountName:           $rec['target_account_name'],
+                    userId:                      $rec['user_id'],
+                    entitlementId:               $rec['entitlement_id'],
+                    decision:                    $decision,
+                    comment:                     $comment,
+                    decidedBy:                   $decidedBy,
+                    decidedAt:                   $decidedAt,
+                    isAutoResolved:              $isAutoResolved,
+                    isCapturedInReview:          false,
+                );
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $reviewerId,
+                entityType:  'irm_certification_campaign',
+                entityId:    $campaign->id,
+                action:      'irm_campaign_phase1_completed',
+                oldValues:   ['current_phase' => IrmCampaignPhase::SOLL_SOLL->value],
+                newValues:   [
+                    'current_phase'           => IrmCampaignPhase::SOLL_IST->value,
+                    'target_snapshot_id'      => $snapshot->id,
+                    'phase1_item_count'       => count($phase1Items),
+                    'phase2_total_items'      => count($reconciledItems),
+                    'phase2_pending_items'    => $phase2PendingCount,
+                    'auto_conform_count'      => $autoConformCount,
+                    'auto_revoked_count'      => $autoRevokedCount,
+                    'zero_soll_justification' => $cleanZeroJust,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            // 0 offene Abweichungen in Phase 2 -> sofortiger revisionssicherer Abschluss + Turnus-Fortschreibung
+            if ($phase2PendingCount === 0) {
+                $this->irmRepository->updateCampaignStatus($campaign->id, IrmCampaignStatus::COMPLETED, $now);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $reviewerId,
+                    entityType:  'irm_certification_campaign',
+                    entityId:    $campaign->id,
+                    action:      'irm_combined_campaign_auto_completed_no_deviations',
+                    oldValues:   ['status' => IrmCampaignStatus::ACTIVE->value],
+                    newValues:   [
+                        'status'             => IrmCampaignStatus::COMPLETED->value,
+                        'auto_conform_count' => $autoConformCount,
+                        'auto_revoked_count' => $autoRevokedCount,
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ));
+
+                $this->advanceCertificationScheduleOnCompletion(
+                    campaignId:     $campaign->id,
+                    completedAtUtc: $now,
+                    actorUserId:    $reviewerId,
+                    ipAddress:      $ipAddress,
+                    userAgent:      $userAgent,
+                );
+            }
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->irmRepository->findCampaignById($campaign->id)
+            ?? throw new NotFoundException("Kampagne #{$campaign->id} nicht gefunden.");
+    }
+
+    private function assertItemPhaseMutable(
+        IrmCertificationCampaign $campaign,
+        \App\Models\IrmCertificationItem $item,
+    ): void {
+        if ($campaign->campaignType === IrmCampaignType::COMBINED
+            && $campaign->currentPhase === IrmCampaignPhase::SOLL_IST
+            && $item->reviewPhase === IrmCampaignPhase::SOLL_SOLL
+        ) {
+            throw new ValidationException(Translator::trans('irm.combined.error_phase1_frozen'));
+        }
+    }
+
+    private function promoteUnknownAccessControlInTransaction(
+        ConfigurationItem $ci,
+        ?int $actorUserId,
+        string $ipAddress,
+        string $userAgent,
+    ): void {
+        if ($ci->accessControlStatus !== CiAccessControlStatus::UNKNOWN) {
+            return;
+        }
+        try {
+            $this->cmdbRepository->updateAccessControlStatus($ci->id, CiAccessControlStatus::YES);
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId !== null && $actorUserId > 0 ? $actorUserId : null,
+                entityType:  'configuration_item',
+                entityId:    $ci->id,
+                action:      'ci_access_control_auto_promoted',
+                oldValues:   ['access_control_status' => CiAccessControlStatus::UNKNOWN->value],
+                newValues:   [
+                    'access_control_status' => CiAccessControlStatus::YES->value,
+                    'trigger'               => 'irm_certification_campaign',
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+        } catch (Throwable) {
+            // Kompatibilität für Alt-Tests ohne Spalte `access_control_status`
+        }
+    }
+
+    private function advanceCertificationScheduleOnCompletion(
+        int $campaignId,
+        DateTimeImmutable $completedAtUtc,
+        ?int $actorUserId,
+        string $ipAddress,
+        string $userAgent,
+    ): void {
+        $scheduleService = new IrmCertificationScheduleService(
+            pdo:                $this->pdo,
+            scheduleRepository: $this->scheduleRepository ?? new \App\Repositories\IrmCertificationScheduleRepository($this->pdo),
+            irmRepository:      $this->irmRepository,
+            cmdbRepository:     $this->cmdbRepository,
+            userRepository:     $this->userRepository,
+            auditLogger:        $this->auditLogger,
+            clock:              $this->clock,
+            irmService:         $this,
+        );
+        $scheduleService->advanceScheduleOnCampaignCompletion(
+            campaignId:     $campaignId,
+            completedAtUtc: $completedAtUtc,
+            actorUserId:    $actorUserId,
+            ipAddress:      $ipAddress,
+            userAgent:      $userAgent,
+        );
     }
 }

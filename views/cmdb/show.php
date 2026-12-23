@@ -162,6 +162,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <dt><?= _e('cmdb.show.meta_network_exposure') ?></dt>
                 <dd><span class="badge <?= e($ci->networkExposure->badgeClass()) ?>"><?= e($ci->networkExposure->label()) ?></span></dd>
 
+                <dt><?= _e('cmdb.show.meta_access_control') ?></dt>
+                <dd><span class="badge <?= e($ci->accessControlStatus->badgeClass()) ?>"><?= e($ci->accessControlStatus->label()) ?></span></dd>
+
                 <dt><?= _e('cmdb.show.meta_business_owner') ?></dt>
                 <dd><?= e($ci->getFachverantwortlicherLabel()) ?></dd>
 
@@ -636,6 +639,255 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
     </div>
 </div>
 
+<?php if (!empty($isIrmModuleActive) && isset($irmCertScheduleRow) && $irmCertScheduleRow instanceof \App\DTOs\CertificationScheduleOverviewRowDto): ?>
+<?php
+    $ciSched = $irmCertScheduleRow->schedule;
+    $ciSchedInterval = $ciSched?->intervalType ?? \App\Enums\IrmCertificationInterval::NONE;
+    $ciSchedType = $ciSched?->campaignType ?? \App\Enums\IrmCampaignType::SOLL_SOLL;
+    $ciSchedSettings = $irmCertScheduleSettings ?? new \App\DTOs\CertificationScheduleSettingsDto();
+    $ciSchedIntervals = $irmCertScheduleIntervals ?? \App\Enums\IrmCertificationInterval::cases();
+    $ciSchedCampTypes = $irmCertCampaignTypes ?? \App\Enums\IrmCampaignType::cases();
+    $ciSchedSuggestedJson = json_encode(
+        $irmCertScheduleRow->suggestedDatesByInterval,
+        JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+    );
+?>
+<div class="card mb-lg">
+    <div class="card-header flex-between">
+        <h3><?= svg_icon('calendar') ?> <?= _e('cmdb.show.irm_cert_schedule_heading') ?></h3>
+        <div class="action-group">
+            <span class="badge <?= e($irmCertScheduleRow->complianceStatus->badgeClass()) ?>">
+                <?= e($irmCertScheduleRow->complianceStatus->label()) ?>
+            </span>
+            <?php if ($irmCertScheduleRow->activeCampaign !== null): ?>
+                <a href="<?= e(safe_href('/irm/certification/' . (int) $irmCertScheduleRow->activeCampaign->id)) ?>" class="btn btn-sm btn-outline">
+                    <?= _e('irm.schedules.btn_open_active') ?>
+                </a>
+            <?php elseif ($irmCertScheduleRow->canQuickStart && $ci->accessControlStatus->allowsRecertification()): ?>
+                <form method="POST" action="<?= e(safe_href('/irm/certification/schedules/' . (int) $ci->id . '/start')) ?>" class="inline-form">
+                    <?= \App\Core\Csrf::tokenField() ?>
+                    <input type="hidden" name="return_to" value="cmdb">
+                    <button type="submit"
+                            class="btn btn-sm btn-outline"
+                            data-confirm="<?= _e('irm.schedules.quick_start_confirm', ['ci' => $ci->name]) ?>"
+                            data-confirm-title="<?= _e('irm.schedules.quick_start_confirm_title') ?>">
+                        <?= svg_icon('play') ?> <?= _e('irm.schedules.btn_quick_start') ?>
+                    </button>
+                </form>
+            <?php endif; ?>
+            <?php if ($irmCertScheduleRow->canEdit && $ci->accessControlStatus->allowsRecertification()): ?>
+                <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-cmdb-irm-schedule">
+                    <?= svg_icon('edit') ?> <?= _e('cmdb.show.irm_cert_schedule_edit_btn') ?>
+                </button>
+            <?php endif; ?>
+            <?php if (!empty($canEditAccessControl)): ?>
+                <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-cmdb-access-control">
+                    <?= svg_icon('shield') ?> <?= _e('cmdb.show.btn_edit_access_control') ?>
+                </button>
+            <?php endif; ?>
+            <?php if (!empty($canViewIrmCertPlanning)): ?>
+                <a href="/irm/certification?tab=schedules" class="btn btn-sm btn-outline">
+                    <?= svg_icon('external-link') ?> <?= _e('cmdb.show.irm_cert_schedule_planning_link') ?>
+                </a>
+            <?php endif; ?>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="meta-list">
+            <dt><?= _e('cmdb.show.meta_access_control') ?></dt>
+            <dd><span class="badge <?= e($ci->accessControlStatus->badgeClass()) ?>"><?= e($ci->accessControlStatus->label()) ?></span></dd>
+
+            <dt><?= _e('cmdb.show.irm_cert_schedule_meta_interval') ?></dt>
+            <dd><span class="badge <?= e($ciSchedInterval->badgeClass()) ?>"><?= e($ciSchedInterval->label()) ?></span></dd>
+
+            <dt><?= _e('cmdb.show.irm_cert_schedule_meta_type') ?></dt>
+            <dd>
+                <?php if ($ciSchedInterval->isScheduled()): ?>
+                    <span class="badge <?= e($ciSchedType->badgeClass()) ?>"><?= e($ciSchedType->shortLabel()) ?></span>
+                <?php else: ?>
+                    <span class="text-muted">–</span>
+                <?php endif; ?>
+            </dd>
+
+            <dt><?= _e('cmdb.show.irm_cert_schedule_meta_next_due') ?></dt>
+            <dd>
+                <?php if ($ciSchedInterval->isScheduled() && $ciSched?->nextDueDate !== null): ?>
+                    <strong><?= e($ciSched->nextDueDate) ?></strong>
+                <?php else: ?>
+                    <span class="text-muted">–</span>
+                <?php endif; ?>
+            </dd>
+
+            <dt><?= _e('cmdb.show.irm_cert_schedule_meta_reviewer') ?></dt>
+            <dd>
+                <?php if ($irmCertScheduleRow->effectiveReviewerName !== null): ?>
+                    <?= e($irmCertScheduleRow->effectiveReviewerName) ?>
+                <?php else: ?>
+                    <span class="text-danger"><?= _e('irm.schedules.reviewer_missing') ?></span>
+                <?php endif; ?>
+            </dd>
+
+            <dt><?= _e('cmdb.show.irm_cert_schedule_meta_deadline') ?></dt>
+            <dd><?= _e('irm.schedules.deadline_days_meta', ['days' => (int) $irmCertScheduleRow->effectiveDeadlineDays]) ?></dd>
+
+            <dt><?= _e('cmdb.show.irm_cert_schedule_meta_last_completed') ?></dt>
+            <dd>
+                <?php if ($irmCertScheduleRow->latestCompletedCampaign !== null): ?>
+                    <a href="<?= e(safe_href('/irm/certification/' . (int) $irmCertScheduleRow->latestCompletedCampaign->id)) ?>">
+                        <?= e(format_date($irmCertScheduleRow->latestCompletedCampaign->completedAt ?? $irmCertScheduleRow->latestCompletedCampaign->createdAt)) ?>
+                    </a>
+                <?php else: ?>
+                    <span class="text-muted"><?= _e('irm.schedules.no_completed_yet') ?></span>
+                <?php endif; ?>
+            </dd>
+        </dl>
+
+        <?php if ($ci->accessControlStatus === \App\Enums\CiAccessControlStatus::NO): ?>
+            <p class="text-muted mb-0 mt-sm"><?= _e('irm.schedules.access_control_no_hint') ?></p>
+        <?php elseif ($ci->accessControlStatus === \App\Enums\CiAccessControlStatus::UNKNOWN): ?>
+            <p class="text-muted mb-0 mt-sm"><?= _e('irm.schedules.access_control_unknown_hint') ?></p>
+        <?php endif; ?>
+
+        <?php if ($irmCertScheduleRow->blockerMessage !== null && $irmCertScheduleRow->blockerMessage !== ''): ?>
+            <p class="text-danger mb-0 mt-sm"><?= svg_icon('warning') ?> <?= e($irmCertScheduleRow->blockerMessage) ?></p>
+        <?php endif; ?>
+
+        <?php if (!$irmCertScheduleRow->canEdit): ?>
+            <p class="text-muted mb-0 mt-sm"><?= _e('cmdb.show.irm_cert_schedule_readonly_hint') ?></p>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php if ($irmCertScheduleRow->canEdit): ?>
+<div id="modal-cmdb-irm-schedule" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('irm.schedules.modal_edit_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-cmdb-irm-schedule" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="POST"
+              action="<?= e(safe_href('/irm/certification/schedules/' . (int) $ci->id)) ?>"
+              class="form-stack"
+              data-irm-schedule-form="true"
+              data-original-interval="<?= e($ciSchedInterval->value) ?>"
+              data-original-due="<?= e($ciSched?->nextDueDate ?? '') ?>"
+              data-suggested-by-interval="<?= e((string) $ciSchedSuggestedJson) ?>">
+            <?= \App\Core\Csrf::tokenField() ?>
+            <input type="hidden" name="return_to" value="cmdb">
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="cmdb_sched_interval"><?= _e('irm.schedules.field_interval') ?></label>
+                    <select id="cmdb_sched_interval" name="interval_type" class="form-control" data-schedule-interval="true" required>
+                        <?php foreach ($ciSchedIntervals as $iv): ?>
+                            <option value="<?= e($iv->value) ?>" <?= $ciSchedInterval === $iv ? 'selected' : '' ?>><?= e($iv->label()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0" data-schedule-active-field="true">
+                    <label for="cmdb_sched_type"><?= _e('irm.schedules.field_campaign_type') ?></label>
+                    <select id="cmdb_sched_type" name="campaign_type" class="form-control" data-schedule-type="true">
+                        <?php foreach ($ciSchedCampTypes as $ct): ?>
+                            <option value="<?= e($ct->value) ?>" <?= $ciSchedType === $ct ? 'selected' : '' ?>><?= e($ct->shortLabel()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid-two-col" data-schedule-active-field="true">
+                <div class="form-group mb-0">
+                    <label for="cmdb_sched_next_due"><?= _e('irm.schedules.field_next_due_date') ?></label>
+                    <input type="date" id="cmdb_sched_next_due" name="next_due_date" class="form-control"
+                           data-schedule-due="true"
+                           value="<?= e($ciSched?->nextDueDate ?? '') ?>">
+                    <small class="text-muted"><?= _e('irm.schedules.field_next_due_hint') ?></small>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="cmdb_sched_deadline_days"><?= _e('irm.schedules.field_deadline_override') ?></label>
+                    <input type="number" id="cmdb_sched_deadline_days" name="deadline_days_override" class="form-control" min="1" max="365"
+                           value="<?= $ciSched?->deadlineDaysOverride !== null ? (int) $ciSched->deadlineDaysOverride : '' ?>"
+                           placeholder="<?= _e('irm.schedules.field_deadline_override_ph', ['days' => (int) $ciSchedSettings->defaultDeadlineDays]) ?>">
+                </div>
+            </div>
+
+            <div class="form-group mb-0" data-schedule-active-field="true">
+                <label for="cmdb_sched_reviewer"><?= _e('irm.schedules.field_default_reviewer') ?></label>
+                <select id="cmdb_sched_reviewer" name="default_reviewer_id" class="form-control">
+                    <option value=""><?= _e('irm.schedules.field_default_reviewer_auto') ?></option>
+                    <?php foreach (($irmActiveUsers ?? []) as $u): ?>
+                        <option value="<?= (int) $u->id ?>" <?= $ciSched?->defaultReviewerId === $u->id ? 'selected' : '' ?>>
+                            <?= e($u->fullName()) ?> (<?= e($u->username) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group mb-0 <?= $ciSchedType->requiresSnapshot() && $ciSchedInterval->isScheduled() ? '' : 'd-none' ?>" data-schedule-soll-ist-only="true">
+                <label class="checkbox-label">
+                    <input type="checkbox" id="cmdb_sched_auto_snapshot" name="auto_start_on_fresh_snapshot" value="1" <?= ($ciSched === null || $ciSched->autoStartOnFreshSnapshot) ? 'checked' : '' ?>>
+                    <span><?= _e('irm.schedules.field_auto_start_snapshot') ?></span>
+                </label>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="cmdb_sched_reason" data-schedule-reason-label="true"><?= _e('irm.schedules.field_change_reason') ?></label>
+                <textarea id="cmdb_sched_reason" name="change_reason" class="form-control" rows="2"
+                          data-schedule-reason-input="true"
+                          placeholder="<?= _e('irm.schedules.field_change_reason_ph') ?>"></textarea>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-cmdb-irm-schedule"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('irm.schedules.btn_save_schedule') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+<?php endif; ?>
+
+<?php if (!empty($canEditAccessControl)): ?>
+<div id="modal-cmdb-access-control" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('irm.schedules.modal_access_control_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-cmdb-access-control" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="POST"
+              action="<?= e(safe_href('/cmdb/' . (int) $ci->id . '/access-control')) ?>"
+              class="form-stack"
+              data-access-control-form="true"
+              data-original-ac-status="<?= e($ci->accessControlStatus->value) ?>">
+            <?= \App\Core\Csrf::tokenField() ?>
+            <input type="hidden" name="return_to" value="cmdb">
+
+            <div class="form-group mb-0">
+                <label for="cmdb_ac_status_select"><?= _e('cmdb.form.access_control_status') ?></label>
+                <select id="cmdb_ac_status_select" name="access_control_status" class="form-control" data-ac-status-select="true" required>
+                    <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
+                        <option value="<?= e($acs->value) ?>" <?= $ci->accessControlStatus === $acs ? 'selected' : '' ?>>
+                            <?= e($acs->label()) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group mb-0 d-none" data-ac-reason-group="true">
+                <label for="cmdb_ac_reason_input" data-ac-reason-label="true"><?= _e('cmdb.form.access_control_change_reason') ?></label>
+                <textarea id="cmdb_ac_reason_input" name="reason" class="form-control" rows="2"
+                          data-ac-reason-input="true"
+                          placeholder="<?= _e('cmdb.form.access_control_change_reason_ph') ?>"></textarea>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-cmdb-access-control"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.common.btn_save') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php if (!empty($isIrmModuleActive) && !empty($canViewIrmConnectors)): ?>
 <div class="card mb-lg">
     <div class="card-header flex-between">
@@ -851,6 +1103,8 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
               action="/cmdb/<?= (int) $ci->id ?>"
               class="form-stack"
               data-cmdb-attr-form="true"
+              data-access-control-form="true"
+              data-original-ac-status="<?= e($ci->accessControlStatus->value) ?>"
               data-id-prefix="modal_attr_"
               data-compact="true"
               data-type-templates="<?= e((string) $templatesJson) ?>"
@@ -895,6 +1149,25 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                             <option value="<?= e($s->value) ?>" <?= $ci->status === $s ? 'selected' : '' ?>><?= e($s->label()) ?></option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="edit_access_control_status"><?= _e('cmdb.form.access_control_status') ?></label>
+                    <select id="edit_access_control_status" name="access_control_status" class="form-control" data-ac-status-select="true">
+                        <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
+                            <option value="<?= e($acs->value) ?>" <?= $ci->accessControlStatus === $acs ? 'selected' : '' ?>>
+                                <?= e($acs->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0 d-none" data-ac-reason-group="true">
+                    <label for="edit_access_control_change_reason" data-ac-reason-label="true"><?= _e('cmdb.form.access_control_change_reason') ?></label>
+                    <input type="text" id="edit_access_control_change_reason" name="access_control_change_reason" class="form-control"
+                           data-ac-reason-input="true"
+                           placeholder="<?= _e('cmdb.form.access_control_change_reason_ph') ?>">
                 </div>
             </div>
 

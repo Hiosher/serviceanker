@@ -54,7 +54,7 @@ When the IRM module is disabled, ServiceAnker hides all IGA-specific navigation 
 
 ### 2.3 Target System Reconciliation (`/irm/actual-entitlements`) & Recertification (`/irm/certification`)
 * **Actual-vs.-Target Reconciliation & Editable Import Templates:** Regularly import CSV permission exports from target systems; under `/irm/actual-entitlements/templates`, existing column mapping templates can be created, edited, and deleted at any time. The system flags unauthorized **shadow permissions** and orphaned accounts for immediate cleanup.
-* **Launch Recertification Campaigns:** Under `/irm/certification`, create target-target or target-actual access review campaigns with a firm deadline. Reviewers can confirm or revoke pending items individually or in bulk via the bulk selection toolbar.
+* **Recertification Campaigns, Combined Phases, CI Classification & Schedule Planning:** Under `/irm/certification`, create manual campaigns (*Target-Target*, *Target-Actual*, or two-phase *Combined: Target-Target + Target-Actual*) or configure the CI classification *Has Access Control System* (*Unchecked*, *Yes*, *No* — blocking *Yes → No* while active IRM records exist and enforcing a justification) as well as fixed review intervals (*Quarterly*, *Semi-Annual*, *Annual*), campaign type, anchor due date, default reviewer, and review deadline in the **Recertification Schedules** tab (`/irm/certification?tab=schedules`, default filter *Relevant: Yes & Unchecked*) or directly on each CI detail page (`/cmdb/{id}`). During Phase 1 (*Target-Target*), reviewers can capture missing target entitlements (position/individual, document-only or queued `GRANT`) and new CI catalog entitlements directly under strict 4-eyes self-benefit blocks, or confirm *Zero-Target* with justification; advancing Combined campaigns to Phase 2 (*Target-Actual*) automatically adopts confirmed compliant rights and evaluates Phase-1 revocations by snapshot timestamp. IRM administrators maintain global defaults (default review deadline, Target-Actual / Combined advance reminder, snapshot freshness window, deadline warning) via **Schedule Defaults**; disabling an active schedule or postponing a due date requires an audited justification. Reviewers can confirm or revoke pending items individually or in bulk via the bulk selection toolbar.
 
 ---
 
@@ -77,7 +77,7 @@ When the IRM module is disabled, ServiceAnker hides all IGA-specific navigation 
 | CLI Script | Recommended Interval | Task & Functionality |
 | :--- | :--- | :--- |
 | `cli/cron_irm_provision.php` | Every 2–5 minutes | Processes automated provisioning and revocation jobs (e.g., LDAP/AD group memberships) from `irm_provisioning_queue`. |
-| `cli/cron_irm_lifecycle.php` | Daily (nightly) | Checks expired time-bound entitlements (`valid_until < NOW()`), overdue recertification campaigns, and scheduled position transfers, automatically generating revocation jobs (`Revoke`). |
+| `cli/cron_irm_lifecycle.php` | Daily (nightly) | Checks expired time-bound entitlements (`valid_until`), launches due scheduled recertification campaigns (Target-Target automatically, Target-Actual via snapshot reminder or auto-start on fresh snapshot), and queues deduplicated launch, deadline, escalation, and blocker alerts via `mail_queue`. |
 | `cli/seed_irm.php` | On demand (demo/testing) | Seeds a complete sample org chart with positions, Target Blueprints, and entitlements. |
 
 ---

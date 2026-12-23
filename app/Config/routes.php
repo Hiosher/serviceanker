@@ -278,6 +278,7 @@ $router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [Aut
 $router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMiddleware::class, 'can:asset.dispose', 'module:contract_and_license_management']);
 $router->post('/cmdb/{id}/security-classification', [CmdbController::class, 'updateSecurityClassification'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
+$router->post('/cmdb/{id}/access-control', [CmdbController::class, 'updateAccessControl'], [AuthMiddleware::class, 'can:cmdb.manage,irm.admin,irm.entitlements.manage,irm.ci.manage_entitlements', 'module:cmdb']);
 $router->post('/cmdb/{id}/sbom/upload', [CmdbController::class, 'uploadSbom'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb/{id}/components', [CmdbController::class, 'addSoftwareComponent'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb/{id}/components/{componentId}/delete', [CmdbController::class, 'deleteSoftwareComponent'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
@@ -621,11 +622,20 @@ $router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::
 
 $router->get('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'index'], [AuthMiddleware::class, 'module:irm']);
 $router->post('/irm/certification', [\App\Controllers\Irm\CertificationController::class, 'store'], [AuthMiddleware::class, 'can:irm.certification.review', 'module:irm']);
+$router->get('/irm/certification/schedules/export', [\App\Controllers\Irm\CertificationController::class, 'exportSchedulesCsv'], [AuthMiddleware::class, 'can:irm.reports.export,irm.audit.view,irm.admin,irm.entitlements.manage,irm.ci.manage_entitlements', 'module:irm']);
+$router->post('/irm/certification/schedules/settings', [\App\Controllers\Irm\CertificationController::class, 'saveScheduleSettings'], [AuthMiddleware::class, 'can:irm.admin', 'module:irm']);
+$router->post('/irm/certification/schedules/{ciId}', [\App\Controllers\Irm\CertificationController::class, 'saveSchedule'], [AuthMiddleware::class, 'can:irm.admin,irm.entitlements.manage,irm.ci.manage_entitlements', 'module:irm']);
+$router->post('/irm/certification/schedules/{ciId}/start', [\App\Controllers\Irm\CertificationController::class, 'startScheduledCampaign'], [AuthMiddleware::class, 'can:irm.certification.review,irm.admin', 'module:irm']);
 $router->get('/irm/certification/{id}', [\App\Controllers\Irm\CertificationController::class, 'show'], [AuthMiddleware::class, 'module:irm']);
 $router->get('/irm/certification/{id}/export', [\App\Controllers\Irm\CertificationController::class, 'exportCsv'], [AuthMiddleware::class, 'can:irm.reports.export,irm.audit.view', 'module:irm']);
 $router->post('/irm/certification/{id}/decide', [\App\Controllers\Irm\CertificationController::class, 'decide'], [AuthMiddleware::class, 'module:irm']);
 $router->post('/irm/certification/{id}/bulk-decide', [\App\Controllers\Irm\CertificationController::class, 'bulkDecide'], [AuthMiddleware::class, 'module:irm']);
 $router->post('/irm/certification/{id}/regularize', [\App\Controllers\Irm\CertificationController::class, 'regularize'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/capture-soll', [\App\Controllers\Irm\CertificationController::class, 'captureSoll'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/add-entitlement', [\App\Controllers\Irm\CertificationController::class, 'addEntitlement'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/confirm-zero-soll', [\App\Controllers\Irm\CertificationController::class, 'confirmZeroSoll'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/complete', [\App\Controllers\Irm\CertificationController::class, 'completeSollSoll'], [AuthMiddleware::class, 'module:irm']);
+$router->post('/irm/certification/{id}/advance-phase', [\App\Controllers\Irm\CertificationController::class, 'advancePhase'], [AuthMiddleware::class, 'module:irm']);
 
 $router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);
 $router->post('/irm/actual-entitlements/upload', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);

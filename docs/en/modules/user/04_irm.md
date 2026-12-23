@@ -67,10 +67,12 @@ stateDiagram-v2
    * **Stage 2 (Application Business Owner / Data Owner):** Reviews criticality, license availability, and any potential Segregation of Duties (SoD) conflicts.
 2. **Use the Team Overview (`/irm/team-access`):**
    * As a manager, you see at a glance which team members hold which permissions and can revoke permissions that are no longer needed at any time by clicking **Request Revocation**.
-3. **Complete a Recertification Campaign (`/irm/certification`):**
-   * Open an active campaign (e.g., *"Semi-Annual Review – Critical Financial Systems"*).
-   * Decide on each listed entitlement with one click: **Confirm (Still Required)** or **Revoke (Remove Access)** with a mandatory comment.
-   * Upon revocation, ServiceAnker automatically generates a deprovisioning task in the queue.
+3. **Complete a Recertification Campaign & Use Schedule Planning (`/irm/certification`):**
+   * Open an active campaign in the **Campaigns** tab (e.g., *"Recertification ERP System (H1/2026)"*), including origin badges indicating whether it was triggered automatically by a schedule or manually.
+   * Decide on each listed entitlement individually or in bulk: **Confirm (Still Required)** or **Revoke** (with a mandatory comment for override reviews). During a Target-Target review (or Phase 1 of a two-phase Combined campaign), you can directly record missing target rights via **Capture Target Entitlement** (position blueprint or individual exception, document-only or with provisioning) or add new CI catalog entitlements; for systems with no target rights, you can confirm **Zero-Target** with a mandatory justification.
+   * In two-phase **Combined campaigns (`Target-Target + Target-Actual`)**, once Phase 1 is complete you explicitly advance to Phase 2 (*Target-Actual*) against the target system snapshot: Phase 1 is archived read-only, confirmed compliant rights are adopted automatically, and if zero open deviations remain the campaign completes immediately.
+   * Upon revocation, ServiceAnker automatically generates a deprovisioning task in the queue; once a campaign is fully completed (for Combined campaigns after Phase 2), any configured recertification schedule automatically advances to the next fixed calendar due date without drift.
+   * In the **Recertification Schedules** tab (`/irm/certification?tab=schedules`) and directly on every application's CMDB detail page (`/cmdb/{id}`), you can view the compliance status of relevant systems (*Yes & Unchecked* for the *Access Control System* classification), classify systems as *Yes / Unchecked / No*, configure intervals (quarterly, semi-annual, annual) and campaign types (*Target-Target*, *Target-Actual*, *Combined*) for your own applications as business owner, launch due campaigns in one click, and export the planning table to CSV.
 
 ### 3.3 For Access Managers & IT Agents: Provisioning & Target-Actual Reconciliation
 1. **Work Through the Provisioning Queue (`/irm/queue`):**

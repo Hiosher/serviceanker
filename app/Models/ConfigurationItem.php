@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\CiAccessControlStatus;
 use App\Enums\CiNetworkExposure;
 use App\Enums\CiSecurityCriticality;
 use App\Enums\CiStatus;
@@ -52,6 +53,7 @@ final readonly class ConfigurationItem
         public ?string $externalSyncHash = null,
         public CiSecurityCriticality $securityCriticality = CiSecurityCriticality::NORMAL,
         public CiNetworkExposure $networkExposure = CiNetworkExposure::INTERNAL,
+        public CiAccessControlStatus $accessControlStatus = CiAccessControlStatus::UNKNOWN,
     ) {}
 
     /**
@@ -139,6 +141,9 @@ final readonly class ConfigurationItem
             networkExposure: isset($data['network_exposure']) && is_string($data['network_exposure'])
                 ? (CiNetworkExposure::tryFrom($data['network_exposure']) ?? CiNetworkExposure::INTERNAL)
                 : CiNetworkExposure::INTERNAL,
+            accessControlStatus: isset($data['access_control_status']) && is_string($data['access_control_status'])
+                ? (CiAccessControlStatus::tryFrom($data['access_control_status']) ?? CiAccessControlStatus::UNKNOWN)
+                : CiAccessControlStatus::UNKNOWN,
         );
     }
 

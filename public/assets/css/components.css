@@ -7329,6 +7329,130 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     align-items: end;
 }
 
+/* F-106: Zweistufiger Kampagnen-Stepper (Phase 1: Soll-Soll -> Phase 2: Soll-Ist) */
+.irm-phase-stepper {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.irm-phase-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+}
+
+.irm-phase-step-active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+.irm-phase-step-done {
+    border-color: var(--success);
+    background: var(--success-light);
+}
+
+.irm-phase-step-pending {
+    opacity: 0.8;
+}
+
+.irm-phase-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 50%;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    background: var(--bg-body);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+}
+
+.irm-phase-step-active .irm-phase-step-num {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--btn-primary-text, var(--bg-surface));
+}
+
+.irm-phase-step-done .irm-phase-step-num {
+    background: var(--success);
+    border-color: var(--success);
+    color: var(--bg-surface);
+}
+
+.irm-phase-step-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.irm-phase-step-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.irm-phase-step-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+
+.irm-phase-step-desc {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+}
+
+.irm-card-primary {
+    border-left: 4px solid var(--primary);
+}
+
+.irm-radio-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+}
+
+.irm-radio-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.irm-phase-protocol-details {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+}
+
+.irm-phase-protocol-details > summary {
+    padding: 0.9rem 1.2rem;
+    cursor: pointer;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+@media (max-width: 768px) {
+    .irm-phase-stepper {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (max-width: 768px) {
     .irm-regularize-grid {
         grid-template-columns: 1fr;

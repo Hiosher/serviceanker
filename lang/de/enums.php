@@ -110,6 +110,18 @@ return [
             'deployment_type' => 'Ausbringungstyp',
         ],
     ],
+    'ci_access_control_status' => [
+        'label' => [
+            'unknown' => 'Ungeprüft',
+            'yes'     => 'Ja (hat Berechtigungssystem)',
+            'no'      => 'Nein (kein Berechtigungssystem)',
+        ],
+        'short_label' => [
+            'unknown' => 'Ungeprüft',
+            'yes'     => 'Ja',
+            'no'      => 'Nein',
+        ],
+    ],
     'ci_baseline_status' => [
         'label' => [
             'draft' => 'Entwurf',
@@ -390,14 +402,58 @@ return [
             'cancelled' => 'Abgebrochen',
         ],
     ],
+    'irm_campaign_trigger_source' => [
+        'label' => [
+            'manual' => 'Manuell',
+            'scheduled' => 'Turnus (Automatisch)',
+        ],
+    ],
+    'irm_certification_interval' => [
+        'label' => [
+            'none' => 'Kein Turnus',
+            'quarterly' => 'Quartalsweise (3 Monate)',
+            'semi_annual' => 'Halbjährlich (6 Monate)',
+            'annual' => 'Jährlich (12 Monate)',
+        ],
+    ],
+    'irm_schedule_compliance_status' => [
+        'label' => [
+            'unscheduled' => 'Kein Turnus',
+            'on_track' => 'Aktuell',
+            'due_soon' => 'Bald fällig',
+            'overdue' => 'Fällig / Überfällig',
+            'active_campaign' => 'Kampagne aktiv',
+            'awaiting_snapshot' => 'Wartet auf Snapshot',
+            'blocked' => 'Blocker',
+            'paused_decommissioned' => 'Pausiert (Außer Betrieb)',
+        ],
+    ],
     'irm_campaign_type' => [
         'label' => [
             'soll_soll' => 'Soll-Soll Rezertifizierung (Interne Dokumentation)',
-            'soll_ist' => 'Soll-Ist Rezertifizierung (Abgleich Zielsystem-Export)',
+            'soll_ist'  => 'Soll-Ist Rezertifizierung (Abgleich Zielsystem-Export)',
+            'combined'  => 'Soll-Soll + Soll-Ist Rezertifizierung (Zweistufig)',
         ],
         'short_label' => [
             'soll_soll' => 'Soll-Soll',
-            'soll_ist' => 'Soll-Ist',
+            'soll_ist'  => 'Soll-Ist',
+            'combined'  => 'Kombi (Soll-Soll + Soll-Ist)',
+        ],
+    ],
+    'irm_campaign_phase' => [
+        'label' => [
+            'soll_soll' => 'Phase 1: Soll-Soll (Sollkonzept-Prüfung)',
+            'soll_ist'  => 'Phase 2: Soll-Ist (Zielsystem-Abgleich)',
+        ],
+        'short_label' => [
+            'soll_soll' => 'Phase 1: Soll-Soll',
+            'soll_ist'  => 'Phase 2: Soll-Ist',
+        ],
+    ],
+    'irm_soll_capture_provision_mode' => [
+        'label' => [
+            'document_only' => 'Nur im Soll dokumentieren (Berechtigung existiert bereits im Zielsystem)',
+            'provision'     => 'Im Soll dokumentieren & zur Provisionierung einreihen (GRANT-Auftrag)',
         ],
     ],
     'irm_decision' => [

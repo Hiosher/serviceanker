@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 /**
- * ServiceAnker CLI-Worker: IRM Lifecycle & Fristenüberwachung (F-014 / Architekturregel 9)
+ * ServiceAnker CLI-Worker: IRM Lifecycle, Fristenüberwachung & Rezertifizierungs-Turnus (F-014 / F-105)
  *
- * Einstiegspunkt für den täglichen Cronjob. Erwirbt einen exklusiven Dateisperr-Lock (flock)
- * und stößt das Deprovisioning für abgelaufene befristete Berechtigungen an.
+ * Einstiegspunkt für den täglichen Cronjob. Erwirbt einen exklusiven Dateisperr-Lock (flock),
+ * stößt das Deprovisioning für abgelaufene befristete Berechtigungen an und führt den
+ * periodischen Rezertifizierungs-Turnuslauf (Auto-Start, Snapshot-Erinnerungen, Eskalationen) aus.
  */
 
 use App\Core\Autoloader;
@@ -15,7 +16,9 @@ use App\Core\Database;
 use App\Core\Env;
 use App\Core\EventDispatcher;
 use App\Core\SystemClock;
+use App\Enums\SystemModule;
 use App\Services\IrmLifecycleService;
+use App\Services\ModuleManagementService;
 
 require_once __DIR__ . '/bootstrap_cli.php';
 
@@ -46,14 +49,27 @@ try {
         static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
     );
 
+    /** @var ModuleManagementService $moduleService */
+    $moduleService = $container->get(ModuleManagementService::class);
+    if (!$moduleService->isEnabled(SystemModule::IRM)) {
+        echo "[SKIP] cron_irm_lifecycle: Modul 'Identity & Rights Management (IRM)' ist derzeit deaktiviert." . PHP_EOL;
+        exit(0);
+    }
+
     /** @var IrmLifecycleService $lifecycleService */
     $lifecycleService = $container->get(IrmLifecycleService::class);
     $result           = $lifecycleService->expireTemporaryEntitlements();
+    $scheduleResult   = $lifecycleService->processScheduledCertifications();
 
     echo sprintf(
-        "[%s UTC] [OK] cron_irm_lifecycle: %d befristete Berechtigungen abgelaufen und zum Entzug vorgemerkt.%s",
+        "[%s UTC] [OK] cron_irm_lifecycle: %d befristete Berechtigungen abgelaufen | Turnusse geprüft: %d, Kampagnen gestartet: %d, wartend auf Snapshot: %d, blockiert: %d, E-Mails eingereiht: %d.%s",
         gmdate('Y-m-d H:i:s'),
         $result['expired'],
+        $scheduleResult['checked'],
+        $scheduleResult['started'],
+        $scheduleResult['awaiting_snapshot'],
+        $scheduleResult['blocked'],
+        $scheduleResult['emails_queued'],
         PHP_EOL
     );
 } catch (Throwable $e) {

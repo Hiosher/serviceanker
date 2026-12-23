@@ -3,11 +3,33 @@ declare(strict_types=1);
 
 /**
  * @var \App\Models\IrmCertificationCampaign $campaign
+ * @var \App\Models\ConfigurationItem|null $ci
  * @var list<\App\Models\IrmCertificationItem> $items
+ * @var list<\App\Models\IrmEntitlement>|null $ciEntitlements
+ * @var list<array{position_id: int, position_name: string, position_code: string, entitlement_id: int, entitlement_name: string, entitlement_identifier: string}>|null $ciPositionEntitlements
+ * @var list<\App\Models\OrgPosition>|null $positions
+ * @var list<\App\Models\User>|null $activeUsers
+ * @var list<\App\Models\IrmTargetSystemSnapshot>|null $ciSnapshots
+ * @var string|null $phase1CompletedByName
+ * @var list<\App\Enums\IrmSollCaptureProvisionMode>|null $provisionModes
+ * @var list<\App\Enums\IrmRiskLevel>|null $riskLevels
+ * @var list<\App\Enums\IrmProvisioningType>|null $provisioningTypes
  * @var int $currentUserId
  * @var bool|null $canReviewCampaign
  * @var bool|null $isOverrideReviewer
+ * @var bool|null $canExportCsv
  */
+$ciEntitlements = $ciEntitlements ?? [];
+$ciPositionEntitlements = $ciPositionEntitlements ?? [];
+$positions = $positions ?? [];
+$activeUsers = $activeUsers ?? [];
+$ciSnapshots = $ciSnapshots ?? [];
+$phase1CompletedByName = $phase1CompletedByName ?? $campaign->phase1CompletedByName;
+$provisionModes = $provisionModes ?? \App\Enums\IrmSollCaptureProvisionMode::cases();
+$riskLevels = $riskLevels ?? \App\Enums\IrmRiskLevel::cases();
+$provisioningTypes = $provisioningTypes ?? \App\Enums\IrmProvisioningType::cases();
+$csrfToken = \App\Core\Session::getCsrfToken();
+
 $canReview = isset($canReviewCampaign)
     ? (bool) $canReviewCampaign
     : ($campaign->reviewerId === $currentUserId
@@ -16,17 +38,42 @@ $canReview = isset($canReviewCampaign)
 $isOverrideReview = !empty($isOverrideReviewer);
 $canExportCsv     = !empty($canExportCsv);
 
+$isCombined = $campaign->campaignType === \App\Enums\IrmCampaignType::COMBINED;
+$isStandaloneSollIst = $campaign->campaignType === \App\Enums\IrmCampaignType::SOLL_IST;
+$isInPhase1 = !$isStandaloneSollIst && $campaign->currentPhase === \App\Enums\IrmCampaignPhase::SOLL_SOLL;
+$isShowingSollIst = $isStandaloneSollIst || ($isCombined && $campaign->currentPhase === \App\Enums\IrmCampaignPhase::SOLL_IST);
+
+$phase1Items = [];
+$phase2Items = [];
+if ($isStandaloneSollIst) {
+    $phase2Items = $items;
+} elseif (!$isCombined) {
+    $phase1Items = $items;
+} else {
+    foreach ($items as $it) {
+        if ($it->reviewPhase === \App\Enums\IrmCampaignPhase::SOLL_IST) {
+            $phase2Items[] = $it;
+        } else {
+            $phase1Items[] = $it;
+        }
+    }
+}
+
+$activePhaseItems = $isShowingSollIst ? $phase2Items : $phase1Items;
+$activeTotalCount = count($activePhaseItems);
+$activePendingCount = 0;
 $bulkReviewableCount = 0;
-if ($canReview) {
-    foreach ($items as $item) {
-        if ($item->decision === \App\Enums\IrmDecision::PENDING && $item->userId !== $currentUserId) {
+foreach ($activePhaseItems as $it) {
+    if ($it->decision === \App\Enums\IrmDecision::PENDING) {
+        $activePendingCount++;
+        if ($canReview && $it->userId !== $currentUserId) {
             $bulkReviewableCount++;
         }
     }
 }
 $showBulkCol = $canReview && $bulkReviewableCount > 0;
 
-$isSollIst = ($campaign->campaignType === \App\Enums\IrmCampaignType::SOLL_IST);
+$hasSollKonzept = count($phase1Items) > 0 || count($ciPositionEntitlements) > 0;
 
 $unauthorizedItems = [];
 $orphanItems = [];
@@ -36,8 +83,8 @@ $conformItems = [];
 $standardItems = [];
 $exceptionItems = [];
 
-if ($isSollIst) {
-    foreach ($items as $item) {
+if ($isShowingSollIst) {
+    foreach ($phase2Items as $item) {
         match ($item->deltaStatus) {
             \App\Enums\IrmDeltaStatus::UNAUTHORIZED => $unauthorizedItems[] = $item,
             \App\Enums\IrmDeltaStatus::ORPHAN       => $orphanItems[]       = $item,
@@ -46,7 +93,7 @@ if ($isSollIst) {
         };
     }
 } else {
-    foreach ($items as $item) {
+    foreach ($phase1Items as $item) {
         if ($item->assignmentType === \App\Enums\IrmAssignmentType::DIRECT_EXCEPTION) {
             $exceptionItems[] = $item;
         } else {
@@ -54,7 +101,13 @@ if ($isSollIst) {
         }
     }
 }
+
+$allPhase2AutoResolved = $isCombined
+    && $campaign->status === \App\Enums\IrmCampaignStatus::COMPLETED
+    && $isShowingSollIst
+    && count(array_filter($phase2Items, static fn(\App\Models\IrmCertificationItem $x): bool => !$x->isAutoResolved)) === 0;
 ?>
+<div data-irm-certification-show-root="true">
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/irm/certification" class="btn btn-sm btn-outline">
@@ -63,22 +116,81 @@ if ($isSollIst) {
     </div>
     <div class="action-group">
         <span class="badge <?= e($campaign->campaignType->badgeClass()) ?>"><?= e($campaign->campaignType->label()) ?></span>
+        <?php if ($isCombined): ?>
+            <span class="badge badge-info"><?= e($campaign->currentPhase->shortLabel()) ?></span>
+        <?php endif; ?>
         <span class="badge <?= e($campaign->status->badgeClass()) ?>"><?= e($campaign->status->label()) ?></span>
         <span class="text-muted"><?= _e('irm.certification_show.deadline_label') ?> <strong><?= e($campaign->deadline) ?></strong></span>
+        <?php if ($canReview && $isInPhase1): ?>
+            <button type="button" class="btn btn-sm btn-secondary" data-modal-open="modal-capture-soll">
+                <?= svg_icon('plus') ?> <?= _e('irm.combined.btn_capture_soll') ?>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-add-ci-entitlement">
+                <?= svg_icon('key') ?> <?= _e('irm.combined.btn_add_ci_entitlement') ?>
+            </button>
+        <?php endif; ?>
         <?php if ($canExportCsv): ?>
-            <a href="/irm/certification/<?= (int) $campaign->id ?>/export" class="btn btn-sm btn-outline">
+            <a href="<?= e(safe_href('/irm/certification/' . (int) $campaign->id . '/export')) ?>" class="btn btn-sm btn-outline">
                 <?= svg_icon('download') ?> <?= _e('irm.certification_show.btn_export_csv') ?>
             </a>
         <?php endif; ?>
     </div>
 </div>
 
+<?php if ($isCombined): ?>
+    <?php
+    $step1Done = $campaign->currentPhase === \App\Enums\IrmCampaignPhase::SOLL_IST
+        || $campaign->status === \App\Enums\IrmCampaignStatus::COMPLETED;
+    $step2Done = $campaign->status === \App\Enums\IrmCampaignStatus::COMPLETED;
+    $step2Active = !$step2Done && $campaign->currentPhase === \App\Enums\IrmCampaignPhase::SOLL_IST;
+    ?>
+    <nav class="irm-phase-stepper" aria-label="<?= _e('irm.combined.stepper_aria') ?>">
+        <div class="irm-phase-step <?= $step1Done ? 'irm-phase-step-done' : 'irm-phase-step-active' ?>">
+            <span class="irm-phase-step-num"><?= $step1Done ? svg_icon('check') : '1' ?></span>
+            <div class="irm-phase-step-body">
+                <div class="irm-phase-step-head">
+                    <span class="irm-phase-step-title"><?= _e('irm.combined.step1_title') ?></span>
+                    <span class="badge <?= $step1Done ? 'badge-success' : 'badge-info' ?>">
+                        <?= $step1Done ? _e('irm.combined.step_status_done') : _e('irm.combined.step_status_active') ?>
+                    </span>
+                </div>
+                <div class="irm-phase-step-desc"><?= _e('irm.combined.step1_desc') ?></div>
+            </div>
+        </div>
+        <div class="irm-phase-step <?= $step2Done ? 'irm-phase-step-done' : ($step2Active ? 'irm-phase-step-active' : 'irm-phase-step-pending') ?>">
+            <span class="irm-phase-step-num"><?= $step2Done ? svg_icon('check') : '2' ?></span>
+            <div class="irm-phase-step-body">
+                <div class="irm-phase-step-head">
+                    <span class="irm-phase-step-title"><?= _e('irm.combined.step2_title') ?></span>
+                    <span class="badge <?= $step2Done ? 'badge-success' : ($step2Active ? 'badge-info' : 'badge-neutral') ?>">
+                        <?= $step2Done
+                            ? _e('irm.combined.step_status_done')
+                            : ($step2Active ? _e('irm.combined.step_status_active') : _e('irm.combined.step_status_pending')) ?>
+                    </span>
+                </div>
+                <div class="irm-phase-step-desc"><?= _e('irm.combined.step2_desc') ?></div>
+            </div>
+        </div>
+    </nav>
+<?php endif; ?>
+
 <?php if ($campaign->status === \App\Enums\IrmCampaignStatus::COMPLETED): ?>
     <div class="alert alert-success irm-special-rights-alert mb-lg">
         <?= svg_icon('check-circle', ['class' => 'irm-alert-icon-lg']) ?>
         <div>
-            <strong><?= _e('irm.certification_show.completed_title') ?></strong><br>
-            <span><?= _e('irm.certification_show.completed_desc') ?></span>
+            <?php if ($allPhase2AutoResolved): ?>
+                <strong><?= _e('irm.combined.phase2_zero_deviations_title') ?></strong><br>
+                <span><?= _e('irm.combined.phase2_zero_deviations_desc') ?></span>
+            <?php else: ?>
+                <strong><?= _e('irm.certification_show.completed_title') ?></strong><br>
+                <span><?= _e('irm.certification_show.completed_desc') ?></span>
+            <?php endif; ?>
+            <?php if ($campaign->zeroSollJustification !== null && $campaign->zeroSollJustification !== ''): ?>
+                <div class="mt-sm">
+                    <strong><?= _e('irm.combined.zero_soll_confirmed_label') ?></strong>
+                    <?= e($campaign->zeroSollJustification) ?>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 <?php elseif ($canReview && $isOverrideReview): ?>
@@ -104,16 +216,16 @@ if ($isSollIst) {
             <div class="text-right">
                 <div class="irm-snapshot-kpi-val">
                     <?= _e('irm.certification_show.progress_reviewed', [
-                        'reviewed' => $campaign->totalItems - $campaign->pendingItems,
-                        'total'    => $campaign->totalItems,
+                        'reviewed' => $activeTotalCount - $activePendingCount,
+                        'total'    => $activeTotalCount,
                     ]) ?>
                 </div>
-                <small class="text-muted"><?= _e('irm.certification_show.progress_pending', ['count' => $campaign->pendingItems]) ?></small>
+                <small class="text-muted"><?= _e('irm.certification_show.progress_pending', ['count' => $activePendingCount]) ?></small>
             </div>
         </div>
     </div>
 
-<?php if ($isSollIst): ?>
+<?php if ($isShowingSollIst): ?>
     <div class="irm-delta-kpi-grid">
         <div class="irm-delta-kpi irm-delta-kpi-danger">
             <div class="irm-delta-kpi-title">
@@ -147,12 +259,98 @@ if ($isSollIst) {
             <small><?= _e('irm.certification_show.kpi_conform_desc') ?></small>
         </div>
     </div>
-    <?php endif; ?>
+<?php endif; ?>
 </div>
+
+<?php if ($canReview && $isInPhase1 && $activePendingCount === 0): ?>
+    <?php if (!$hasSollKonzept): ?>
+        <div class="card irm-card-warning mb-lg">
+            <div class="card-header irm-header-warning">
+                <h2 class="irm-heading-icon"><?= svg_icon('warning') ?> <?= _e('irm.combined.zero_soll_card_title') ?></h2>
+            </div>
+            <div class="card-body">
+                <p class="mt-0"><?= _e('irm.combined.zero_soll_card_desc') ?></p>
+                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/confirm-zero-soll" class="form-stack">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                    <?php if ($isCombined && !empty($ciSnapshots)): ?>
+                        <div class="form-group mb-0">
+                            <label for="zero_soll_snapshot_id"><?= _e('irm.combined.advance_snapshot_label') ?></label>
+                            <select id="zero_soll_snapshot_id" name="target_snapshot_id" class="form-control">
+                                <?php foreach ($ciSnapshots as $snap): ?>
+                                    <option value="<?= (int) $snap->id ?>" <?= $campaign->targetSnapshotId === $snap->id ? 'selected' : '' ?>>
+                                        <?= e($snap->name) ?> (<?= e($snap->snapshotDate) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+                    <div class="form-group mb-0">
+                        <label for="zero_soll_justification"><?= _e('irm.combined.zero_soll_field_justification') ?></label>
+                        <textarea id="zero_soll_justification" name="justification" class="form-control" rows="2" required minlength="5"
+                                  placeholder="<?= _e('irm.combined.zero_soll_field_justification_ph') ?>"></textarea>
+                    </div>
+                    <div class="form-actions-end">
+                        <button type="submit" class="btn btn-primary">
+                            <?= svg_icon('check-circle') ?> <?= _e('irm.combined.btn_confirm_zero_soll') ?>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php elseif ($isCombined): ?>
+        <div class="card irm-card-primary mb-lg">
+            <div class="card-header">
+                <h2 class="irm-heading-icon"><?= svg_icon('arrow-right') ?> <?= _e('irm.combined.advance_banner_title') ?></h2>
+            </div>
+            <div class="card-body">
+                <p class="mt-0"><?= _e('irm.combined.advance_banner_desc') ?></p>
+                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/advance-phase" class="form-stack">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                    <?php if (!empty($ciSnapshots)): ?>
+                        <div class="form-group mb-0">
+                            <label for="advance_snapshot_id"><?= _e('irm.combined.advance_snapshot_label') ?></label>
+                            <select id="advance_snapshot_id" name="target_snapshot_id" class="form-control">
+                                <?php foreach ($ciSnapshots as $snap): ?>
+                                    <option value="<?= (int) $snap->id ?>" <?= $campaign->targetSnapshotId === $snap->id ? 'selected' : '' ?>>
+                                        <?= e($snap->name) ?> (<?= e($snap->snapshotDate) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+                    <div class="form-actions-end">
+                        <button type="submit"
+                                class="btn btn-primary"
+                                data-confirm="<?= _e('irm.combined.advance_confirm_msg') ?>"
+                                data-confirm-title="<?= _e('irm.combined.advance_confirm_title') ?>"
+                                data-confirm-type="info">
+                            <?= svg_icon('arrow-right') ?> <?= _e('irm.combined.btn_advance_phase') ?>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php else: ?>
+        <div class="card irm-card-primary mb-lg">
+            <div class="card-header">
+                <h2 class="irm-heading-icon"><?= svg_icon('check-circle') ?> <?= _e('irm.combined.complete_banner_title') ?></h2>
+            </div>
+            <div class="card-body">
+                <p class="mt-0"><?= _e('irm.combined.complete_banner_desc') ?></p>
+                <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/complete" class="form-actions-end">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                    <button type="submit" class="btn btn-primary">
+                        <?= svg_icon('check-circle') ?> <?= _e('irm.combined.btn_complete_soll_soll') ?>
+                    </button>
+                </form>
+            </div>
+        </div>
+    <?php endif; ?>
+<?php endif; ?>
 
 <?php if ($showBulkCol): ?>
 <form id="irm-bulk-decide-form" method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/bulk-decide" class="card mb-lg irm-bulk-bar" data-irm-bulk-form>
-    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
     <div class="card-body irm-bulk-bar-inner">
         <div class="irm-bulk-bar-left">
             <label class="irm-bulk-select-all-label">
@@ -195,7 +393,7 @@ if ($isSollIst) {
 </form>
 <?php endif; ?>
 
-<?php if ($isSollIst): ?>
+<?php if ($isShowingSollIst): ?>
 <div class="card irm-card-danger mb-lg">
     <div class="card-header irm-header-danger">
         <h2 class="irm-heading-icon">
@@ -260,6 +458,9 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isAutoResolved): ?>
+                                    <span class="badge badge-info"><?= _e('irm.combined.badge_auto_resolved') ?></span>
+                                <?php endif; ?>
                                 <?php if ($item->isOverride): ?>
                                     <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
                                 <?php endif; ?>
@@ -274,7 +475,7 @@ if ($isSollIst) {
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <div class="action-group">
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="hidden" name="decision" value="revoked">
                                                 <?php if ($isOverrideReview): ?>
@@ -292,7 +493,7 @@ if ($isSollIst) {
 
                                         <div id="regularize_form_<?= (int) $item->id ?>" class="irm-regularize-panel d-none">
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/regularize">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
 
                                                 <div class="irm-regularize-title">
@@ -317,7 +518,7 @@ if ($isSollIst) {
                                         </div>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
                                             <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
@@ -401,7 +602,7 @@ if ($isSollIst) {
                                 <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="revoked">
                                             <?php if ($isOverrideReview): ?>
@@ -413,7 +614,7 @@ if ($isSollIst) {
                                         </form>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
                                             <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
@@ -496,7 +697,7 @@ if ($isSollIst) {
                                 <?php if ($canReview && $item->userId !== $currentUserId): ?>
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="confirmed">
                                             <?php if ($isOverrideReview): ?>
@@ -508,7 +709,7 @@ if ($isSollIst) {
                                         </form>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
                                             <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
@@ -528,7 +729,7 @@ if ($isSollIst) {
     </div>
 </div>
 
-<div class="card irm-card-success">
+<div class="card irm-card-success mb-lg">
     <div class="card-header irm-header-success">
         <h2 class="irm-heading-icon">
             <?= svg_icon('check-circle') ?> <?= _e('irm.certification_show.sec_conform_heading', ['count' => count($conformItems)]) ?>
@@ -592,8 +793,14 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isAutoResolved): ?>
+                                    <span class="badge badge-info"><?= _e('irm.combined.badge_auto_resolved') ?></span>
+                                <?php endif; ?>
                                 <?php if ($item->isOverride): ?>
                                     <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
+                                <?php if ($item->comment): ?>
+                                    <div class="text-muted irm-subtext-xs"><em><?= e($item->comment) ?></em></div>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
@@ -601,7 +808,7 @@ if ($isSollIst) {
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <?php if ($isOverrideReview): ?>
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="action-group">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
                                                 <button type="submit" name="decision" value="confirmed" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
@@ -610,13 +817,13 @@ if ($isSollIst) {
                                         <?php else: ?>
                                             <div class="action-group">
                                                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                     <input type="hidden" name="decision" value="confirmed">
                                                     <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
                                                 </form>
                                                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                     <input type="hidden" name="decision" value="revoked">
                                                     <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
@@ -625,7 +832,7 @@ if ($isSollIst) {
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
                                             <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
@@ -645,7 +852,97 @@ if ($isSollIst) {
     </div>
 </div>
 
+<?php if ($isCombined): ?>
+<details class="irm-phase-protocol-details mb-lg">
+    <summary>
+        <span class="irm-heading-icon">
+            <?= svg_icon('lock') ?>
+            <?= _e('irm.combined.phase1_protocol_summary', ['count' => count($phase1Items)]) ?>
+        </span>
+        <?php if ($campaign->phase1CompletedAt !== null): ?>
+            <span class="badge badge-success">
+                <?= _e('irm.combined.phase1_completed_meta', ['datetime' => format_datetime($campaign->phase1CompletedAt)]) ?>
+                <?php if ($phase1CompletedByName !== null && $phase1CompletedByName !== ''): ?>
+                    (<?= e($phase1CompletedByName) ?>)
+                <?php endif; ?>
+            </span>
+        <?php endif; ?>
+    </summary>
+    <div class="card-body">
+        <?php if ($campaign->zeroSollJustification !== null && $campaign->zeroSollJustification !== ''): ?>
+            <p class="mt-0">
+                <strong><?= _e('irm.combined.zero_soll_confirmed_label') ?></strong>
+                <?= e($campaign->zeroSollJustification) ?>
+            </p>
+        <?php endif; ?>
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th><?= _e('irm.common.col_employee') ?></th>
+                        <th><?= _e('irm.common.col_entitlement') ?></th>
+                        <th><?= _e('irm.certification_show.col_source_position') ?></th>
+                        <th><?= _e('irm.certification_show.col_decision') ?></th>
+                        <th><?= _e('irm.certification_show.csv_col_decided_at') ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($phase1Items)): ?>
+                        <tr>
+                            <td colspan="5" class="empty-cell"><?= _e('irm.certification_show.empty_standard') ?></td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($phase1Items as $p1): ?>
+                            <tr>
+                                <td>
+                                    <strong><?= e($p1->userName) ?></strong>
+                                    <div class="text-muted irm-subtext"><?= e($p1->userEmail) ?></div>
+                                </td>
+                                <td>
+                                    <strong><?= e($p1->entitlementName) ?></strong>
+                                    <div><code class="text-mono irm-code-sm"><?= e($p1->entitlementIdentifier) ?></code></div>
+                                </td>
+                                <td><?= e($p1->sourcePositionName ?? ($p1->assignmentType?->label() ?? '–')) ?></td>
+                                <td>
+                                    <span class="badge <?= e($p1->decision->badgeClass()) ?>"><?= e($p1->decision->label()) ?></span>
+                                    <?php if ($p1->isCapturedInReview): ?>
+                                        <span class="badge badge-info"><?= _e('irm.combined.badge_captured_in_review') ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($p1->comment): ?>
+                                        <div class="text-muted irm-subtext-xs"><em><?= e($p1->comment) ?></em></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= $p1->decidedAt !== null ? e(format_datetime($p1->decidedAt)) : '–' ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</details>
+<?php endif; ?>
+
 <?php else: ?>
+<?php if (!empty($ciPositionEntitlements)): ?>
+<div class="card mb-lg">
+    <div class="card-header">
+        <h2 class="irm-heading-icon">
+            <?= svg_icon('layers') ?> <?= _e('irm.combined.position_blueprints_heading', ['count' => count($ciPositionEntitlements)]) ?>
+        </h2>
+    </div>
+    <div class="card-body">
+        <div class="irm-badge-group">
+            <?php foreach ($ciPositionEntitlements as $pe): ?>
+                <span class="badge badge-neutral">
+                    <?= e($pe['position_name']) ?> (<?= e($pe['position_code']) ?>): <?= e($pe['entitlement_name']) ?>
+                </span>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="card irm-card-warning mb-lg">
     <div class="card-header irm-header-warning">
         <h2 class="irm-heading-icon">
@@ -712,6 +1009,9 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isCapturedInReview): ?>
+                                    <span class="badge badge-info"><?= _e('irm.combined.badge_captured_in_review') ?></span>
+                                <?php endif; ?>
                                 <?php if ($item->isOverride): ?>
                                     <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
                                 <?php endif; ?>
@@ -724,7 +1024,7 @@ if ($isSollIst) {
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <?php if ($isOverrideReview): ?>
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="action-group">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
                                                 <button type="submit" name="decision" value="confirmed" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_confirm_access_title') ?>"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
@@ -733,13 +1033,13 @@ if ($isSollIst) {
                                         <?php else: ?>
                                             <div class="action-group">
                                                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                     <input type="hidden" name="decision" value="confirmed">
                                                     <button type="submit" class="btn btn-xs btn-secondary" title="<?= _e('irm.certification_show.btn_confirm_access_title') ?>"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
                                                 </form>
                                                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                     <input type="hidden" name="decision" value="revoked">
                                                     <button type="submit" class="btn btn-xs btn-danger" title="<?= _e('irm.certification_show.btn_revoke_access_title') ?>"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
@@ -748,7 +1048,7 @@ if ($isSollIst) {
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
                                             <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
@@ -832,8 +1132,14 @@ if ($isSollIst) {
                                 <span class="badge <?= e($item->decision->badgeClass()) ?>">
                                     <?= e($item->decision->label()) ?>
                                 </span>
+                                <?php if ($item->isCapturedInReview): ?>
+                                    <span class="badge badge-info"><?= _e('irm.combined.badge_captured_in_review') ?></span>
+                                <?php endif; ?>
                                 <?php if ($item->isOverride): ?>
                                     <span class="badge badge-warning"><?= _e('irm.certification_show.override_badge') ?></span>
+                                <?php endif; ?>
+                                <?php if ($item->comment): ?>
+                                    <div class="text-muted irm-subtext-xs"><?= e($item->comment) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
@@ -841,7 +1147,7 @@ if ($isSollIst) {
                                     <?php if ($item->decision === \App\Enums\IrmDecision::PENDING): ?>
                                         <?php if ($isOverrideReview): ?>
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="action-group">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                 <input type="text" name="comment" class="form-control irm-input-xs" placeholder="<?= _e('irm.certification_show.override_comment_ph') ?>" required>
                                                 <button type="submit" name="decision" value="confirmed" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
@@ -850,13 +1156,13 @@ if ($isSollIst) {
                                         <?php else: ?>
                                             <div class="action-group">
                                                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                     <input type="hidden" name="decision" value="confirmed">
                                                     <button type="submit" class="btn btn-xs btn-secondary"><?= svg_icon('check') ?> <?= _e('irm.certification_show.btn_confirm') ?></button>
                                                 </form>
                                                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                                     <input type="hidden" name="decision" value="revoked">
                                                     <button type="submit" class="btn btn-xs btn-danger"><?= svg_icon('x') ?> <?= _e('irm.certification_show.btn_revoke') ?></button>
@@ -865,7 +1171,7 @@ if ($isSollIst) {
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/decide" class="inline-form">
-                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
                                             <input type="hidden" name="decision" value="pending">
                                             <button type="submit" class="btn btn-xs btn-outline" title="<?= _e('irm.certification_show.btn_reset_decision_title') ?>">
@@ -885,3 +1191,159 @@ if ($isSollIst) {
     </div>
 </div>
 <?php endif; ?>
+
+<?php if ($canReview && $isInPhase1): ?>
+<div id="modal-capture-soll" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('irm.combined.modal_capture_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-capture-soll" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/capture-soll" class="form-stack" data-irm-capture-soll-form="true">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+            <div class="form-group mb-0">
+                <label><?= _e('irm.combined.capture_recipient_type') ?></label>
+                <div class="irm-radio-group">
+                    <label class="irm-radio-option">
+                        <input type="radio" name="recipient_type" value="position" checked>
+                        <span><?= _e('irm.combined.capture_recipient_position') ?></span>
+                    </label>
+                    <label class="irm-radio-option">
+                        <input type="radio" name="recipient_type" value="user">
+                        <span><?= _e('irm.combined.capture_recipient_user') ?></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="form-group mb-0" data-capture-position-group="true">
+                <label for="capture_position_id"><?= _e('irm.combined.capture_field_position') ?></label>
+                <select id="capture_position_id" name="target_position_id" class="form-control" data-capture-position-select="true" required>
+                    <option value=""><?= _e('irm.combined.capture_select_position') ?></option>
+                    <?php foreach ($positions as $pos): ?>
+                        <option value="<?= (int) $pos->id ?>">
+                            <?= e($pos->name) ?> (<?= e($pos->code) ?>)<?= $pos->department ? ' – ' . e($pos->department) : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group mb-0 d-none" data-capture-user-group="true">
+                <label for="capture_user_id"><?= _e('irm.combined.capture_field_user') ?></label>
+                <select id="capture_user_id" name="target_user_id" class="form-control" data-capture-user-select="true">
+                    <option value=""><?= _e('irm.combined.capture_select_user') ?></option>
+                    <?php foreach ($activeUsers as $u): ?>
+                        <?php if ($u->id === $currentUserId) { continue; } ?>
+                        <option value="<?= (int) $u->id ?>">
+                            <?= e($u->fullName()) ?> (<?= e($u->username) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="capture_entitlement_id"><?= _e('irm.combined.capture_field_entitlement') ?></label>
+                <?php if (empty($ciEntitlements)): ?>
+                    <p class="text-muted mb-0"><?= _e('irm.combined.capture_no_entitlements_hint') ?></p>
+                <?php else: ?>
+                    <select id="capture_entitlement_id" name="entitlement_id" class="form-control" required>
+                        <option value=""><?= _e('irm.combined.capture_select_entitlement') ?></option>
+                        <?php foreach ($ciEntitlements as $ent): ?>
+                            <option value="<?= (int) $ent->id ?>">
+                                <?= e($ent->name) ?> (<?= e($ent->identifier) ?>) [<?= e($ent->riskLevel->label()) ?>]
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                <?php endif; ?>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="capture_provision_mode"><?= _e('irm.combined.capture_field_provision_mode') ?></label>
+                <select id="capture_provision_mode" name="provision_mode" class="form-control" required>
+                    <?php foreach ($provisionModes as $pm): ?>
+                        <option value="<?= e($pm->value) ?>"><?= e($pm->label()) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group mb-0 d-none" data-capture-valid-until-group="true">
+                <label for="capture_valid_until"><?= _e('irm.combined.capture_field_valid_until') ?></label>
+                <input type="date" id="capture_valid_until" name="valid_until" class="form-control">
+                <small class="text-muted"><?= _e('irm.combined.capture_field_valid_until_hint') ?></small>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="capture_justification"><?= _e('irm.combined.capture_field_justification') ?></label>
+                <textarea id="capture_justification" name="justification" class="form-control" rows="2" required minlength="5"
+                          placeholder="<?= _e('irm.combined.capture_field_justification_ph') ?>"></textarea>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-capture-soll"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary" <?= empty($ciEntitlements) ? 'disabled' : '' ?>>
+                    <?= svg_icon('plus') ?> <?= _e('irm.combined.capture_btn_submit') ?>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modal-add-ci-entitlement" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-0 mb-0"><?= _e('irm.combined.modal_add_entitlement_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-add-ci-entitlement" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/add-entitlement" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+            <div class="form-group mb-0">
+                <label for="add_ent_name"><?= _e('irm.entitlements.field_name') ?></label>
+                <input type="text" id="add_ent_name" name="name" class="form-control" required placeholder="<?= _e('irm.entitlements.field_name_ph') ?>">
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="add_ent_identifier"><?= _e('irm.entitlements.field_identifier') ?></label>
+                <input type="text" id="add_ent_identifier" name="identifier" class="form-control text-mono" required placeholder="<?= _e('irm.entitlements.field_identifier_ph') ?>">
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="add_ent_risk"><?= _e('irm.common.col_risk_level') ?></label>
+                    <select id="add_ent_risk" name="risk_level" class="form-control" required>
+                        <?php foreach ($riskLevels as $rl): ?>
+                            <option value="<?= e($rl->value) ?>"><?= e($rl->label()) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="add_ent_prov_type"><?= _e('irm.common.col_provisioning_type') ?></label>
+                    <select id="add_ent_prov_type" name="provisioning_type" class="form-control" required>
+                        <?php foreach ($provisioningTypes as $pt): ?>
+                            <option value="<?= e($pt->value) ?>" <?= $pt === \App\Enums\IrmProvisioningType::MANUAL_TICKET ? 'selected' : '' ?>>
+                                <?= e($pt->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="add_ent_target"><?= _e('irm.entitlements.field_target') ?></label>
+                <input type="text" id="add_ent_target" name="provisioning_target" class="form-control" placeholder="<?= _e('irm.entitlements.field_target_ph') ?>">
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="add_ent_desc"><?= _e('irm.entitlements.field_description') ?></label>
+                <textarea id="add_ent_desc" name="description" class="form-control" rows="2"></textarea>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-add-ci-entitlement"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('irm.common.btn_create') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+</div>

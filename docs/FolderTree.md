@@ -187,6 +187,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── BareMetalPreFlightResultDto.php
 │   │   ├── BareMetalSetupConfigDto.php
 │   │   ├── CancelAdhocApprovalDto.php
+│   │   ├── CaptureSollEntitlementDto.php
+│   │   ├── CertificationScheduleOverviewRowDto.php
+│   │   ├── CertificationScheduleSettingsDto.php
 │   │   ├── ChangePasswordDto.php
 │   │   ├── ChangeTicketStatusDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
@@ -364,6 +367,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveAppearanceSettingsDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCategoryDto.php
+│   │   ├── SaveCertificationScheduleDto.php
 │   │   ├── SaveChangeTemplateDto.php
 │   │   ├── SaveCustomGroupDto.php
 │   │   ├── SaveDeploymentTypeDto.php
@@ -409,6 +413,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TransferTicketServiceCenterDto.php
 │   │   ├── UpdateAiTaskConfigDto.php
 │   │   ├── UpdateChangeRequestDto.php
+│   │   ├── UpdateCiAccessControlDto.php
 │   │   ├── UpdateCmdbApiKeyDto.php
 │   │   ├── UpdateConfigurationItemDto.php
 │   │   ├── UpdateConfigurationItemStatusDto.php
@@ -485,6 +490,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ChangePhase.php
 │   │   ├── ChangeRiskLevel.php
 │   │   ├── ChangeTargetType.php
+│   │   ├── CiAccessControlStatus.php
 │   │   ├── CiBaselineStatus.php
 │   │   ├── CiDriftStatus.php
 │   │   ├── CiDriftType.php
@@ -518,8 +524,11 @@ serviceanker/                       # Repository-Root
 │   │   ├── ImportMode.php
 │   │   ├── ImportTransactionMode.php
 │   │   ├── IrmAssignmentType.php
+│   │   ├── IrmCampaignPhase.php
 │   │   ├── IrmCampaignStatus.php
+│   │   ├── IrmCampaignTriggerSource.php
 │   │   ├── IrmCampaignType.php
+│   │   ├── IrmCertificationInterval.php
 │   │   ├── IrmConnectorAuthType.php
 │   │   ├── IrmDecision.php
 │   │   ├── IrmDeltaStatus.php
@@ -529,6 +538,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── IrmQueueAction.php
 │   │   ├── IrmQueueStatus.php
 │   │   ├── IrmRiskLevel.php
+│   │   ├── IrmScheduleComplianceStatus.php
+│   │   ├── IrmSollCaptureProvisionMode.php
 │   │   ├── IrmUserMappingField.php
 │   │   ├── KedbStatus.php
 │   │   ├── LdapEncryption.php
@@ -694,6 +705,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ImportJob.php
 │   │   ├── IrmCertificationCampaign.php
 │   │   ├── IrmCertificationItem.php
+│   │   ├── IrmCertificationSchedule.php
 │   │   ├── IrmEntitlement.php
 │   │   ├── IrmProvisioningConnector.php
 │   │   ├── IrmProvisioningQueueItem.php
@@ -813,6 +825,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── EmailNotificationTemplateRepository.php
 │   │   ├── ImportExportTemplateRepository.php
 │   │   ├── ImportJobRepository.php
+│   │   ├── IrmCertificationScheduleRepository.php
 │   │   ├── IrmProvisioningConnectorRepository.php
 │   │   ├── IrmRepository.php
 │   │   ├── IrmTargetSystemRepository.php
@@ -932,6 +945,7 @@ serviceanker/                       # Repository-Root
 │       │   └── ValidationResultDto.php
 │       ├── ImportExportTemplateService.php
 │       ├── ImportService.php
+│       ├── IrmCertificationScheduleService.php
 │       ├── IrmLifecycleService.php
 │       ├── IrmProvisioningConnectorService.php
 │       ├── IrmProvisioningService.php
@@ -1163,6 +1177,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── 086_expand_asset_manager_role_permissions.sql
 │   │   ├── 087_add_service_center_teamlead_scope.sql
 │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
+│   │   ├── 089_create_irm_certification_schedules.sql
+│   │   ├── 090_add_combined_certification_and_access_control.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1250,7 +1266,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   │   ├── 086_expand_asset_manager_role_permissions.sql
 │   │   │   ├── 087_add_service_center_teamlead_scope.sql
-│   │   │   └── 088_irm_provisioning_connectors_and_queue_tickets.sql
+│   │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
+│   │   │   ├── 089_create_irm_certification_schedules.sql
+│   │   │   └── 090_add_combined_certification_and_access_control.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1338,7 +1356,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │   │   ├── 086_expand_asset_manager_role_permissions.sql
 │   │   │   ├── 087_add_service_center_teamlead_scope.sql
-│   │   │   └── 088_irm_provisioning_connectors_and_queue_tickets.sql
+│   │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
+│   │   │   ├── 089_create_irm_certification_schedules.sql
+│   │   │   └── 090_add_combined_certification_and_access_control.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1426,7 +1446,9 @@ serviceanker/                       # Repository-Root
 │   │       ├── 085_widen_vulnerability_cvss_vector_columns.sql
 │   │       ├── 086_expand_asset_manager_role_permissions.sql
 │   │       ├── 087_add_service_center_teamlead_scope.sql
-│   │       └── 088_irm_provisioning_connectors_and_queue_tickets.sql
+│   │       ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
+│   │       ├── 089_create_irm_certification_schedules.sql
+│   │       └── 090_add_combined_certification_and_access_control.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1599,6 +1621,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── 102-adaptive-viewport-table-pagination.md
 │   │   ├── 103-irm-positions-mover-and-leaver-workflows.md
 │   │   ├── 104-irm-request-recipient-first-filtering.md
+│   │   ├── 105-irm-certification-schedules-and-automation.md
+│   │   ├── 106-irm-combined-certification-access-control-and-soll-capture.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1832,6 +1856,8 @@ serviceanker/                       # Repository-Root
 │       ├── HybridErrorModalTest.php
 │       ├── I18nIntegrityTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
+│       ├── IrmCertificationScheduleTest.php
+│       ├── IrmCombinedCertificationAndSollCaptureTest.php
 │       ├── IrmPositionsMoverAndLeaverTest.php
 │       ├── IrmRequestRecipientFirstFilteringTest.php
 │       ├── IrmSollIstReconciliationTest.php

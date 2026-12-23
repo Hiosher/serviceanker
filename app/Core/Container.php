@@ -21,6 +21,9 @@ final class Container
     /** @var array<string, object> */
     private array $singletons = [];
 
+    /** @var array<string, bool> Aktiver Auto-Wiring-Stack zur Erkennung zirkulärer Abhängigkeiten */
+    private array $resolving = [];
+
     public static function getInstance(): self
     {
         if (self::$instance === null) {
@@ -99,6 +102,10 @@ final class Container
             throw new RuntimeException("Klasse oder Interface konnte nicht aufgelöst werden: {$className}");
         }
 
+        if (isset($this->resolving[$className])) {
+            throw new RuntimeException("Zirkuläre Abhängigkeit im DI-Container erkannt: {$className}");
+        }
+
         $reflection = new ReflectionClass($className);
         if (!$reflection->isInstantiable()) {
             throw new RuntimeException("Klasse ist nicht instanziierbar: {$className}");
@@ -109,41 +116,58 @@ final class Container
             return new $className();
         }
 
-        $dependencies = [];
-        foreach ($constructor->getParameters() as $param) {
-            $type = $param->getType();
-            if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
-                /** @var class-string $typeName */
-                $typeName = $type->getName();
+        $this->resolving[$className] = true;
+        try {
+            $dependencies = [];
+            foreach ($constructor->getParameters() as $param) {
+                $type = $param->getType();
+                if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
+                    /** @var class-string $typeName */
+                    $typeName = $type->getName();
 
-                // 1. Explizit im Container registriert?
-                if ($this->has($typeName)) {
+                    // 1. Explizit im Container registriert?
+                    if ($this->has($typeName)) {
+                        $dependencies[] = $this->get($typeName);
+                        continue;
+                    }
+
+                    // 2. Instanziierbare konkrete Klasse? (Keine DTOs oder Models automatisch instanziieren)
+                    if (
+                        class_exists($typeName)
+                        && !str_starts_with($typeName, 'App\\DTOs\\')
+                        && !str_starts_with($typeName, 'App\\Models\\')
+                    ) {
+                        $paramReflection = new ReflectionClass($typeName);
+                        if ($paramReflection->isInstantiable()) {
+                            if ($param->isDefaultValueAvailable()) {
+                                try {
+                                    $dependencies[] = $this->get($typeName);
+                                } catch (RuntimeException) {
+                                    $dependencies[] = $param->getDefaultValue();
+                                }
+                                continue;
+                            }
+                            $dependencies[] = $this->get($typeName);
+                            continue;
+                        }
+                    }
+
+                    // 3. Fallback auf Default-Wert (z. B. ?Closure $handler = null oder ?Interface $service = null)
+                    if ($param->isDefaultValueAvailable()) {
+                        $dependencies[] = $param->getDefaultValue();
+                        continue;
+                    }
+
+                    if ($param->allowsNull()) {
+                        $dependencies[] = null;
+                        continue;
+                    }
+
+                    // 4. Nicht auflösbare Pflichtabhängigkeit -> aussagekräftige Exception über get()
                     $dependencies[] = $this->get($typeName);
                     continue;
                 }
 
-                // 2. Instanziierbare konkrete Klasse? (Keine DTOs oder Models automatisch instanziieren)
-                if (
-                    class_exists($typeName)
-                    && !str_starts_with($typeName, 'App\\DTOs\\')
-                    && !str_starts_with($typeName, 'App\\Models\\')
-                ) {
-                    $paramReflection = new ReflectionClass($typeName);
-                    if ($paramReflection->isInstantiable()) {
-                        if ($param->isDefaultValueAvailable()) {
-                            try {
-                                $dependencies[] = $this->get($typeName);
-                            } catch (RuntimeException) {
-                                $dependencies[] = $param->getDefaultValue();
-                            }
-                            continue;
-                        }
-                        $dependencies[] = $this->get($typeName);
-                        continue;
-                    }
-                }
-
-                // 3. Fallback auf Default-Wert (z. B. ?Closure $handler = null oder ?Interface $service = null)
                 if ($param->isDefaultValueAvailable()) {
                     $dependencies[] = $param->getDefaultValue();
                     continue;
@@ -154,27 +178,15 @@ final class Container
                     continue;
                 }
 
-                // 4. Nicht auflösbare Pflichtabhängigkeit -> aussagekräftige Exception über get()
-                $dependencies[] = $this->get($typeName);
-                continue;
+                throw new RuntimeException(
+                    "Abhängigkeit \${$param->getName()} in {$className} kann nicht automatisch aufgelöst werden."
+                );
             }
 
-            if ($param->isDefaultValueAvailable()) {
-                $dependencies[] = $param->getDefaultValue();
-                continue;
-            }
-
-            if ($param->allowsNull()) {
-                $dependencies[] = null;
-                continue;
-            }
-
-            throw new RuntimeException(
-                "Abhängigkeit \${$param->getName()} in {$className} kann nicht automatisch aufgelöst werden."
-            );
+            /** @var T */
+            return $reflection->newInstanceArgs($dependencies);
+        } finally {
+            unset($this->resolving[$className]);
         }
-
-        /** @var T */
-        return $reflection->newInstanceArgs($dependencies);
     }
 }

@@ -67,10 +67,12 @@ stateDiagram-v2
    * **Stufe 2 (Fachverantwortlicher / Data Owner der Applikation):** Prüft Kritikalität, Lizenzverfügbarkeit und eventuelle Funktionstrennungskonflikte (SoD).
 2. **Team-Übersicht nutzen (`/irm/team-access`):**
    * Als Führungskraft siehst du auf einen Blick, welche Mitarbeiter deines Teams über welche Rechte verfügen, und kannst nicht mehr benötigte Einzelrechte jederzeit per **Entzug anfordern** widerrufen.
-3. **Rezertifizierungskampagne bearbeiten (`/irm/certification`):**
-   * Öffne eine laufende Kampagne (z. B. *„Halbjahres-Review Kritische Finanzsysteme“*).
-   * Entscheide für jede aufgelistete Berechtigung per Klick: **Bestätigen (Weiterhin erforderlich)** oder **Widerrufen (Recht entziehen)** mit Pflichtkommentar.
-   * Bei einem Widerruf erzeugt ServiceAnker automatisch einen Deprovisionierungs-Auftrag in der Queue.
+3. **Rezertifizierungskampagne bearbeiten & Turnus-Planung nutzen (`/irm/certification`):**
+   * Öffne im Reiter **Kampagnen** eine laufende Kampagne (z. B. *„Rezertifizierung ERP-System (H1/2026)“*) – inklusive Kennzeichnung, ob sie automatisch aus einem Turnus oder manuell gestartet wurde.
+   * Entscheide für jede aufgelistete Berechtigung einzeln oder über die Sammelauswahl: **Bestätigen (Weiterhin erforderlich)** oder **Entziehen** (mit Pflichtkommentar bei Sonderrechts-Prüfungen). Fehlende Soll-Berechtigungen kannst du während eines Soll-Soll-Reviews (bzw. in Phase 1 einer zweistufigen Kombi-Kampagne) direkt über **Soll-Berechtigung nacherfassen** (Stelle oder Einzelperson, nur dokumentieren oder inkl. Provisionierung) ergänzen oder bei Bedarf neue CI-Berechtigungen anlegen; bei leeren Systemen lässt sich alternativ begründet **Null-Soll** bestätigen.
+   * Bei zweistufigen **Kombi-Kampagnen (`Soll-Soll + Soll-Ist`)** schließt du nach vollständiger Phase-1-Prüfung den Soll-Soll-Teil verbindlich ab und startest Phase 2 (*Soll-Ist*) gegen den Zielsystem-Snapshot: Phase 1 bleibt schreibgeschützt im Prüfprotokoll erhalten, bestätigte konforme Rechte werden automatisch übernommen, und bei null offenen Abweichungen schließt die Kampagne sofort ab.
+   * Bei einem Widerruf erzeugt ServiceAnker automatisch einen Deprovisionierungs-Auftrag in der Queue; nach vollständigem Abschluss einer Kampagne (bei Kombi-Kampagnen nach Phase 2) wird ein hinterlegter Rezertifizierungs-Turnus automatisch auf den nächsten festen Kalender-Stichtag weitergeschaltet.
+   * Im Reiter **Turnus-Planung** (`/irm/certification?tab=schedules`) sowie direkt auf der Detailseite jeder Anwendung (`/cmdb/{id}`) siehst du die Compliance-Ampel aller relevanten Systeme (*Ja & Ungeprüft* beim Merkmal *Berechtigungssystem*), kannst Systeme als *Ja / Ungeprüft / Nein* klassifizieren, als Fachverantwortlicher den Prüf-Turnus (quartalsweise, halbjährlich, jährlich) inkl. Kampagnentyp (*Soll-Soll*, *Soll-Ist*, *Kombi*) für eigene Anwendungen pflegen, fällige Kampagnen mit einem Klick starten und den Planungsstand als CSV exportieren.
 
 ### 3.3 Für Berechtigungsmanager & IT-Bearbeiter (Agents): Provisionierung & Soll-Ist-Abgleich
 1. **Provisionierungs-Queue abarbeiten (`/irm/queue`):**

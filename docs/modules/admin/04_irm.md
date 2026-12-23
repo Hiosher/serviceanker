@@ -54,7 +54,7 @@ Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menü
 
 ### 2.3 Zielsystem-Abgleich (`/irm/actual-entitlements`) & Rezertifizierung (`/irm/certification`)
 * **Soll-Ist-Abgleich & editierbare Import-Vorlagen:** Importiere regelmäßig CSV-Berechtigungslisten aus Zielsystemen; unter `/irm/actual-entitlements/templates` lassen sich bestehende Spalten-Mapping-Vorlagen jederzeit anlegen, bearbeiten und löschen. Das System markiert unautorisierte **Schatten-Rechte** und verwaiste Konten zur direkten Bereinigung.
-* **Rezertifizierungskampagnen starten:** Lege unter `/irm/certification` Soll-Soll- oder Soll-Ist-Kampagnen mit festem Stichtag an. Prüfer können offene Einträge einzeln oder gebündelt über die Sammelauswahl bestätigen oder entziehen.
+* **Rezertifizierungskampagnen, Kombi-Phasen, CI-Klassifikation & Turnus-Planung:** Lege unter `/irm/certification` manuelle Kampagnen (*Soll-Soll*, *Soll-Ist* oder zweistufig *Kombi: Soll-Soll + Soll-Ist*) an oder konfiguriere im Reiter **Turnus-Planung** (`/irm/certification?tab=schedules`, Standardfilter *Relevant: Ja & Ungeprüft*) bzw. direkt auf der CI-Detailseite (`/cmdb/{id}`) das CI-Merkmal *Verfügt über Berechtigungssystem* (*Ungeprüft*, *Ja*, *Nein* – inkl. Schutz gegen `Ja → Nein` bei aktiven IRM-Datensätzen und Pflichtbegründung) sowie feste Prüfintervalle (*Quartalsweise*, *Halbjährlich*, *Jährlich*), Kampagnentyp, Stichtag, Standard-Prüfer und Bearbeitungsfrist. In Phase 1 (*Soll-Soll*) lassen sich fehlende Soll-Berechtigungen (Stelle/Person, nur dokumentieren oder inkl. `GRANT`-Queue) und CI-Katalogrechte direkt unter 4-Augen-Selbstbegünstigungssperre nacherfassen oder begründet als *Null-Soll* bestätigen; bei Kombi-Kampagnen übernimmt der Übergang zu Phase 2 (*Soll-Ist*) bestätigte konforme Rechte automatisch und wertet Entzüge aus Phase 1 zeitstempel-intelligent aus. Globale Vorgaben (Standard-Frist, Soll-Ist-/Kombi-Vorwarnung, Snapshot-Aktualität, Deadline-Warnung) werden von IRM-Administratoren über **Turnus-Vorgaben** gepflegt; das Deaktivieren oder Nach-hinten-Verschieben eines Turnus erfordert eine auditierte Begründung. Prüfer können offene Einträge einzeln oder gebündelt über die Sammelauswahl bestätigen oder entziehen.
 
 ---
 
@@ -77,7 +77,7 @@ Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menü
 | CLI-Skript | Empfohlenes Intervall | Aufgabe & Funktionsweise |
 | :--- | :--- | :--- |
 | `cli/cron_irm_provision.php` | Alle 2–5 Minuten | Verarbeitet automatische Provisionierungs- und Entzugsaufträge (z. B. LDAP/AD-Gruppenmitgliedschaften) aus `irm_provisioning_queue`. |
-| `cli/cron_irm_lifecycle.php` | Täglich (nachts) | Prüft abgelaufene befristete Berechtigungen (`valid_until < NOW()`), überfällige Rezertifizierungskampagnen sowie geplante Stellenwechsel und erzeugt automatisch Widerrufsaufträge (`Revoke`). |
+| `cli/cron_irm_lifecycle.php` | Täglich (nachts) | Prüft abgelaufene befristete Berechtigungen (`valid_until`), startet fällige turnusmäßige Rezertifizierungskampagnen (Soll-Soll automatisch, Soll-Ist per Snapshot-Erinnerung bzw. Auto-Start bei aktuellem Snapshot) und versendet deduplizierte Start-, Deadline-, Eskalations- und Blocker-Hinweise über `mail_queue`. |
 | `cli/seed_irm.php` | Bei Bedarf (Demo/Test) | Spielt ein vollständiges Beispiel-Organigramm mit Stellen, Sollkonzepten und Berechtigungen ein. |
 
 ---

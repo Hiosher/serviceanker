@@ -408,9 +408,19 @@ class IrmTargetSystemService
      *     entitlement_id: int,
      *     user_entitlement_id: ?int,
      *     source_type: string
-     * }> Key ist "user_{userId}_ent_{entitlementId}"
+    /**
+     * Ermittelt alle aktiven Soll-Berechtigungen für ein CI (inkl. optionaler Ausschlussliste
+     * für Rechte, die in Phase 1 einer zweistufigen Kombi-Kampagne gerade entzogen wurden).
+     *
+     * @param array<string, true> $excludedKeys Schlüssel im Format "u{userId}_e{entitlementId}"
+     * @return array<string, array{
+     *     user_id: int,
+     *     entitlement_id: int,
+     *     user_entitlement_id: ?int,
+     *     source_type: string
+     * }> Key ist "u{userId}_e{entitlementId}"
      */
-    public function getActiveSollMapForCi(int $ciId): array
+    public function getActiveSollMapForCi(int $ciId, array $excludedKeys = []): array
     {
         $map = [];
 
@@ -418,6 +428,9 @@ class IrmTargetSystemService
         $activeUes = $this->irmRepo->findActiveUserEntitlementsByCi($ciId);
         foreach ($activeUes as $ue) {
             $key = "u{$ue->userId}_e{$ue->entitlementId}";
+            if (isset($excludedKeys[$key])) {
+                continue;
+            }
             $map[$key] = [
                 'user_id'             => $ue->userId,
                 'entitlement_id'      => $ue->entitlementId,
@@ -443,6 +456,9 @@ class IrmTargetSystemService
             $uId = (int) $r['user_id'];
             $eId = (int) $r['entitlement_id'];
             $key = "u{$uId}_e{$eId}";
+            if (isset($excludedKeys[$key])) {
+                continue;
+            }
             if (!isset($map[$key])) {
                 $map[$key] = [
                     'user_id'             => $uId,
@@ -463,6 +479,7 @@ class IrmTargetSystemService
      * - CONFORM (Soll = Ist)
      * - MISSING (Soll ohne Ist)
      *
+     * @param array<string, true> $excludedSollKeys Optional in Phase 1 entzogene Schlüssel "u{uid}_e{eid}"
      * @return list<array{
      *     delta_status: IrmDeltaStatus,
      *     user_id: ?int,
@@ -476,12 +493,34 @@ class IrmTargetSystemService
      */
     public function reconcileSollIst(int $ciId, int $snapshotId): array
     {
+        return $this->reconcileSollIstExcluding($ciId, $snapshotId, []);
+    }
+
+    /**
+     * Wie `reconcileSollIst()`, schließt aber optional bereits in Phase 1 einer Kombi-Kampagne
+     * entzogene Benutzer-Berechtigungs-Kombinationen (`"u{userId}_e{entitlementId}" => true`)
+     * explizit aus der Soll-Menge aus (F-106).
+     *
+     * @param array<string, true> $excludedSollKeys
+     * @return list<array{
+     *     delta_status: IrmDeltaStatus,
+     *     user_id: ?int,
+     *     entitlement_id: ?int,
+     *     user_entitlement_id: ?int,
+     *     snapshot_item_id: ?int,
+     *     target_user_identifier: ?string,
+     *     target_entitlement_identifier: ?string,
+     *     target_account_name: ?string
+     * }>
+     */
+    public function reconcileSollIstExcluding(int $ciId, int $snapshotId, array $excludedSollKeys = []): array
+    {
         $snapshot = $this->targetSystemRepo->findSnapshotById($snapshotId);
         if ($snapshot === null || $snapshot->ciId !== $ciId) {
             throw new NotFoundException("Snapshot #{$snapshotId} existiert nicht für dieses CI.");
         }
 
-        $sollMap = $this->getActiveSollMapForCi($ciId);
+        $sollMap = $this->getActiveSollMapForCi($ciId, $excludedSollKeys);
         $snapshotItems = $this->targetSystemRepo->findSnapshotItems($snapshotId);
 
         $matchedSollKeys = [];

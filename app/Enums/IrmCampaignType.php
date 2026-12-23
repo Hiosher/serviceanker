@@ -7,6 +7,7 @@ enum IrmCampaignType: string
 {
     case SOLL_SOLL = 'soll_soll';
     case SOLL_IST  = 'soll_ist';
+    case COMBINED  = 'combined';
 
     public function label(?string $locale = null): string
     {
@@ -23,6 +24,22 @@ enum IrmCampaignType: string
         return match ($this) {
             self::SOLL_SOLL => 'badge-neutral',
             self::SOLL_IST  => 'badge-primary',
+            self::COMBINED  => 'badge-info',
         };
+    }
+
+    public function requiresSnapshot(): bool
+    {
+        return $this === self::SOLL_IST || $this === self::COMBINED;
+    }
+
+    public function isCombined(): bool
+    {
+        return $this === self::COMBINED;
+    }
+
+    public function initialPhase(): IrmCampaignPhase
+    {
+        return $this === self::SOLL_IST ? IrmCampaignPhase::SOLL_IST : IrmCampaignPhase::SOLL_SOLL;
     }
 }

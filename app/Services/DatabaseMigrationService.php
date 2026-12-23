@@ -87,6 +87,7 @@ final class DatabaseMigrationService
         'irm_user_entitlements',
         'irm_provisioning_queue',
         'irm_certification_campaigns',
+        'irm_certification_schedules',
         'irm_certification_items',
         'irm_target_import_templates',
         'irm_target_system_snapshots',

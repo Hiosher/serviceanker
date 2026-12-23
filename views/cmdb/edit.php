@@ -31,6 +31,8 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
               action="/cmdb/<?= (int) $ci->id ?>"
               class="form-stack"
               data-cmdb-attr-form="true"
+              data-access-control-form="true"
+              data-original-ac-status="<?= e($ci->accessControlStatus->value) ?>"
               data-id-prefix="attr_"
               data-type-templates="<?= e((string) $templatesJson) ?>"
               data-initial-attributes="<?= e((string) $attributesJson) ?>">
@@ -78,6 +80,25 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
                             </option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="access_control_status"><?= _e('cmdb.form.access_control_status') ?></label>
+                    <select id="access_control_status" name="access_control_status" class="form-control" data-ac-status-select="true">
+                        <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
+                            <option value="<?= e($acs->value) ?>" <?= $ci->accessControlStatus === $acs ? 'selected' : '' ?>>
+                                <?= e($acs->label()) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0 d-none" data-ac-reason-group="true">
+                    <label for="access_control_change_reason" data-ac-reason-label="true"><?= _e('cmdb.form.access_control_change_reason') ?></label>
+                    <input type="text" id="access_control_change_reason" name="access_control_change_reason" class="form-control"
+                           data-ac-reason-input="true"
+                           placeholder="<?= _e('cmdb.form.access_control_change_reason_ph') ?>">
                 </div>
             </div>
 

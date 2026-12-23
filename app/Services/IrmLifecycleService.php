@@ -7,16 +7,22 @@ use App\Core\ClockInterface;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\IrmEntitlementStatus;
 use App\Enums\IrmQueueAction;
+use App\Repositories\CmdbRepository;
+use App\Repositories\IrmCertificationScheduleRepository;
 use App\Repositories\IrmRepository;
+use App\Repositories\UserRepository;
 use PDO;
 use Throwable;
 
 /**
- * Täglicher Lifecycle-Worker für befristete IRM-Direktzuweisungen (F-037 / F-041).
+ * Täglicher Lifecycle-Worker für befristete IRM-Direktzuweisungen und periodische
+ * Rezertifizierungs-Turnusse (F-014 / F-037 / F-041 / F-105).
  *
  * Architektur- & Sicherheits-Invarianten:
  * - Prüft abgelaufene `valid_until`-Fristen aktiver Einzelberechtigungen, setzt diese
  *   atomar auf `PENDING_REVOCATION` und stellt einen `REVOKE`-Job in die Provisioning-Queue ein.
+ * - Orchestriert über `IrmCertificationScheduleService` den täglichen Hybrid-Rezertifizierungslauf
+ *   (Soll-Soll Auto-Start, Soll-Ist Snapshot-Erinnerung/Auto-Start, Deadline-Eskalationen).
  * - Revisionssichere Historisierung jedes Fristablaufs im Append-Only `audit_logs` (Architekturregel 5 & 7).
  */
 final readonly class IrmLifecycleService
@@ -26,7 +32,30 @@ final readonly class IrmLifecycleService
         private IrmRepository $irmRepository,
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
+        private ?IrmCertificationScheduleService $scheduleService = null,
     ) {}
+
+    /**
+     * Führt den täglichen Rezertifizierungs-Turnuslauf (Auto-Start, Erinnerungen, Eskalationen) aus (F-105).
+     *
+     * @return array{checked: int, started: int, awaiting_snapshot: int, blocked: int, emails_queued: int}
+     */
+    public function processScheduledCertifications(
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/IrmLifecycleWorker',
+    ): array {
+        $service = $this->scheduleService ?? new IrmCertificationScheduleService(
+            pdo:                $this->pdo,
+            scheduleRepository: new IrmCertificationScheduleRepository($this->pdo),
+            irmRepository:      $this->irmRepository,
+            cmdbRepository:     new CmdbRepository($this->pdo),
+            userRepository:     new UserRepository($this->pdo),
+            auditLogger:        $this->auditLogger,
+            clock:              $this->clock,
+        );
+
+        return $service->processScheduledCertifications($ipAddress, $userAgent);
+    }
 
     /**
      * Prüft abgelaufene Fristen von befristeten Direktzuweisungen und stößt das Deprovisioning an.

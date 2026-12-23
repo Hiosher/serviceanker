@@ -238,6 +238,11 @@ return [
         'mover_primary_suffix'                   => '(Primary)',
         'leaver_deactivate_self_hint'            => 'Your own user account cannot be deactivated here.',
         'leaver_deactivate_already_inactive_hint'=> 'This user account is already deactivated.',
+        'schedule_reason_optional'               => 'Change Reason (optional)',
+        'schedule_reason_required_deactivate'    => 'Reason (required when disabling an active schedule) *',
+        'schedule_reason_required_postpone'      => 'Reason (required when postponing the due date) *',
+        'access_control_reason_optional'         => 'Reason (optional)',
+        'access_control_reason_required'         => 'Reason (required when changing from "Yes" to "No") *',
     ],
 
     'procurement_email' => [

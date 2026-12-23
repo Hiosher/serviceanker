@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\IrmCampaignPhase;
 use App\Enums\IrmCampaignStatus;
+use App\Enums\IrmCampaignTriggerSource;
 use App\Enums\IrmCampaignType;
 use DateTimeImmutable;
 
@@ -30,6 +32,14 @@ final readonly class IrmCertificationCampaign
         public int $orphanCount = 0,
         public int $missingCount = 0,
         public int $conformCount = 0,
+        public IrmCampaignTriggerSource $triggerSource = IrmCampaignTriggerSource::MANUAL,
+        public ?string $scheduledDueDate = null,
+        public ?DateTimeImmutable $completedAt = null,
+        public IrmCampaignPhase $currentPhase = IrmCampaignPhase::SOLL_SOLL,
+        public ?DateTimeImmutable $phase1CompletedAt = null,
+        public ?int $phase1CompletedBy = null,
+        public ?string $phase1CompletedByName = null,
+        public ?string $zeroSollJustification = null,
     ) {}
 
     /**
@@ -44,9 +54,32 @@ final readonly class IrmCertificationCampaign
             $reviewerName = (string) $data['reviewer_name'];
         }
 
+        $phase1CompletedByName = null;
+        if (!empty($data['phase1_by_first_name']) || !empty($data['phase1_by_last_name'])) {
+            $phase1CompletedByName = trim(($data['phase1_by_first_name'] ?? '') . ' ' . ($data['phase1_by_last_name'] ?? ''));
+        } elseif (!empty($data['phase1_completed_by_name'])) {
+            $phase1CompletedByName = (string) $data['phase1_completed_by_name'];
+        }
+
         $campaignType = !empty($data['campaign_type'])
             ? IrmCampaignType::tryFrom((string) $data['campaign_type']) ?? IrmCampaignType::SOLL_SOLL
             : IrmCampaignType::SOLL_SOLL;
+
+        $triggerSource = !empty($data['trigger_source'])
+            ? IrmCampaignTriggerSource::tryFrom((string) $data['trigger_source']) ?? IrmCampaignTriggerSource::MANUAL
+            : IrmCampaignTriggerSource::MANUAL;
+
+        $completedAt = !empty($data['completed_at'])
+            ? new DateTimeImmutable((string) $data['completed_at'])
+            : null;
+
+        $currentPhase = !empty($data['current_phase'])
+            ? IrmCampaignPhase::tryFrom((string) $data['current_phase']) ?? $campaignType->initialPhase()
+            : $campaignType->initialPhase();
+
+        $phase1CompletedAt = !empty($data['phase1_completed_at'])
+            ? new DateTimeImmutable((string) $data['phase1_completed_at'])
+            : null;
 
         return new self(
             id: (int) $data['id'],
@@ -69,6 +102,14 @@ final readonly class IrmCertificationCampaign
             orphanCount: (int) ($data['orphan_count'] ?? 0),
             missingCount: (int) ($data['missing_count'] ?? 0),
             conformCount: (int) ($data['conform_count'] ?? 0),
+            triggerSource: $triggerSource,
+            scheduledDueDate: isset($data['scheduled_due_date']) && $data['scheduled_due_date'] !== '' ? (string) $data['scheduled_due_date'] : null,
+            completedAt: $completedAt,
+            currentPhase: $currentPhase,
+            phase1CompletedAt: $phase1CompletedAt,
+            phase1CompletedBy: isset($data['phase1_completed_by']) && $data['phase1_completed_by'] !== null ? (int) $data['phase1_completed_by'] : null,
+            phase1CompletedByName: $phase1CompletedByName,
+            zeroSollJustification: isset($data['zero_soll_justification']) && $data['zero_soll_justification'] !== '' ? (string) $data['zero_soll_justification'] : null,
         );
     }
 }

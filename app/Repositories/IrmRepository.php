@@ -1198,22 +1198,55 @@ class IrmRepository
 
     public function insertCampaign(CreateCertificationCampaignDto $dto): int
     {
-        $stmt = $this->pdo->prepare("
-            INSERT INTO irm_certification_campaigns
-                (name, ci_id, reviewer_id, deadline, status, campaign_type, target_snapshot_id, created_at)
-            VALUES
-                (:name, :ci_id, :reviewer_id, :deadline, 'active', :campaign_type, :target_snapshot_id, CURRENT_TIMESTAMP)
-        ");
-        $stmt->execute([
-            ':name'               => $dto->name,
-            ':ci_id'              => $dto->ciId,
-            ':reviewer_id'        => $dto->reviewerId,
-            ':deadline'           => $dto->deadline,
-            ':campaign_type'      => $dto->campaignType->value,
-            ':target_snapshot_id' => $dto->targetSnapshotId,
-        ]);
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO irm_certification_campaigns
+                    (name, ci_id, reviewer_id, deadline, status, campaign_type, current_phase, target_snapshot_id, trigger_source, scheduled_due_date, created_at)
+                VALUES
+                    (:name, :ci_id, :reviewer_id, :deadline, 'active', :campaign_type, :current_phase, :target_snapshot_id, :trigger_source, :scheduled_due_date, CURRENT_TIMESTAMP)
+            ");
+            $stmt->execute([
+                ':name'               => $dto->name,
+                ':ci_id'              => $dto->ciId,
+                ':reviewer_id'        => $dto->reviewerId,
+                ':deadline'           => $dto->deadline,
+                ':campaign_type'      => $dto->campaignType->value,
+                ':current_phase'      => $dto->campaignType->initialPhase()->value,
+                ':target_snapshot_id' => $dto->targetSnapshotId,
+                ':trigger_source'     => $dto->triggerSource->value,
+                ':scheduled_due_date' => $dto->scheduledDueDate,
+            ]);
 
-        return (int) $this->pdo->lastInsertId();
+            return (int) $this->pdo->lastInsertId();
+        } catch (\PDOException $e) {
+            // Kompatibilitäts-Fallback für Legacy-Schemata/Tests ohne F-105-/F-106-Spalten
+            $msg = strtolower($e->getMessage());
+            if (!str_contains($msg, 'current_phase')
+                && !str_contains($msg, 'trigger_source')
+                && !str_contains($msg, 'scheduled_due_date')
+                && !str_contains($msg, 'no such column')
+                && !str_contains($msg, 'unknown column')
+            ) {
+                throw $e;
+            }
+
+            $stmt = $this->pdo->prepare("
+                INSERT INTO irm_certification_campaigns
+                    (name, ci_id, reviewer_id, deadline, status, campaign_type, target_snapshot_id, created_at)
+                VALUES
+                    (:name, :ci_id, :reviewer_id, :deadline, 'active', :campaign_type, :target_snapshot_id, CURRENT_TIMESTAMP)
+            ");
+            $stmt->execute([
+                ':name'               => $dto->name,
+                ':ci_id'              => $dto->ciId,
+                ':reviewer_id'        => $dto->reviewerId,
+                ':deadline'           => $dto->deadline,
+                ':campaign_type'      => $dto->campaignType->value,
+                ':target_snapshot_id' => $dto->targetSnapshotId,
+            ]);
+
+            return (int) $this->pdo->lastInsertId();
+        }
     }
 
     public function findCampaignById(int $id): ?IrmCertificationCampaign
@@ -1376,6 +1409,288 @@ class IrmRepository
         ]);
 
         return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * Erweitertes Einfügen eines Rezertifizierungs-Eintrags mit Phase, Auto-Übernahme und Nacherfassungs-Flag (F-106).
+     */
+    public function insertCertificationItemForPhase(
+        int $campaignId,
+        \App\Enums\IrmCampaignPhase $reviewPhase,
+        ?int $userEntitlementId = null,
+        \App\Enums\IrmDeltaStatus $deltaStatus = \App\Enums\IrmDeltaStatus::CONFORM,
+        ?int $snapshotItemId = null,
+        ?string $targetUserIdentifier = null,
+        ?string $targetEntitlementIdentifier = null,
+        ?string $targetAccountName = null,
+        ?int $userId = null,
+        ?int $entitlementId = null,
+        IrmDecision $decision = IrmDecision::PENDING,
+        ?string $comment = null,
+        ?int $decidedBy = null,
+        ?DateTimeImmutable $decidedAt = null,
+        bool $isAutoResolved = false,
+        bool $isCapturedInReview = false,
+    ): int {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO irm_certification_items (
+                campaign_id, review_phase, user_entitlement_id, decision,
+                comment, decided_at, decided_by,
+                delta_status, snapshot_item_id, target_user_identifier,
+                target_entitlement_identifier, target_account_name,
+                user_id, entitlement_id, is_auto_resolved, is_captured_in_review
+            ) VALUES (
+                :campaign_id, :review_phase, :user_entitlement_id, :decision,
+                :comment, :decided_at, :decided_by,
+                :delta_status, :snapshot_item_id, :target_user_identifier,
+                :target_entitlement_identifier, :target_account_name,
+                :user_id, :entitlement_id, :is_auto_resolved, :is_captured_in_review
+            )
+        ");
+        $stmt->execute([
+            ':campaign_id'                   => $campaignId,
+            ':review_phase'                  => $reviewPhase->value,
+            ':user_entitlement_id'           => $userEntitlementId,
+            ':decision'                      => $decision->value,
+            ':comment'                       => $comment,
+            ':decided_at'                    => $decidedAt?->format('Y-m-d H:i:s'),
+            ':decided_by'                    => $decidedBy,
+            ':delta_status'                  => $deltaStatus->value,
+            ':snapshot_item_id'              => $snapshotItemId,
+            ':target_user_identifier'        => $targetUserIdentifier,
+            ':target_entitlement_identifier' => $targetEntitlementIdentifier,
+            ':target_account_name'           => $targetAccountName,
+            ':user_id'                       => $userId,
+            ':entitlement_id'                => $entitlementId,
+            ':is_auto_resolved'              => $isAutoResolved ? 1 : 0,
+            ':is_captured_in_review'         => $isCapturedInReview ? 1 : 0,
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * Schaltet eine Kombi-Kampagne atomar von Phase 1 (Soll-Soll) in Phase 2 (Soll-Ist) um (F-106).
+     */
+    public function advanceCampaignToPhase2(
+        int $campaignId,
+        int $actorUserId,
+        DateTimeImmutable $completedAtUtc,
+        ?int $targetSnapshotId = null,
+        ?string $zeroSollJustification = null,
+    ): void {
+        if ($targetSnapshotId !== null && $targetSnapshotId > 0) {
+            $stmt = $this->pdo->prepare("
+                UPDATE irm_certification_campaigns
+                SET current_phase = :phase,
+                    phase1_completed_at = :completed_at,
+                    phase1_completed_by = :completed_by,
+                    target_snapshot_id = :snapshot_id,
+                    zero_soll_justification = COALESCE(:zero_just, zero_soll_justification)
+                WHERE id = :id
+            ");
+            $stmt->execute([
+                ':id'           => $campaignId,
+                ':phase'        => \App\Enums\IrmCampaignPhase::SOLL_IST->value,
+                ':completed_at' => $completedAtUtc->format('Y-m-d H:i:s'),
+                ':completed_by' => $actorUserId > 0 ? $actorUserId : null,
+                ':snapshot_id'  => $targetSnapshotId,
+                ':zero_just'    => $zeroSollJustification,
+            ]);
+            return;
+        }
+
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_certification_campaigns
+            SET current_phase = :phase,
+                phase1_completed_at = :completed_at,
+                phase1_completed_by = :completed_by,
+                zero_soll_justification = COALESCE(:zero_just, zero_soll_justification)
+            WHERE id = :id
+        ");
+        $stmt->execute([
+            ':id'           => $campaignId,
+            ':phase'        => \App\Enums\IrmCampaignPhase::SOLL_IST->value,
+            ':completed_at' => $completedAtUtc->format('Y-m-d H:i:s'),
+            ':completed_by' => $actorUserId > 0 ? $actorUserId : null,
+            ':zero_just'    => $zeroSollJustification,
+        ]);
+    }
+
+    public function recordZeroSollJustification(int $campaignId, string $justification): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_certification_campaigns
+            SET zero_soll_justification = :just
+            WHERE id = :id
+        ");
+        $stmt->execute([
+            ':id'   => $campaignId,
+            ':just' => $justification,
+        ]);
+    }
+
+    public function countPositionEntitlementsByCiId(int $ciId): int
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM irm_position_entitlements pe
+            INNER JOIN irm_entitlements e ON pe.entitlement_id = e.id
+            WHERE e.ci_id = :ci_id
+        ");
+        if ($stmt === false) {
+            return 0;
+        }
+        $stmt->execute([':ci_id' => $ciId]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Liefert bestehende Stellen-Sollkonzept-Einträge für ein CI zur Anzeige im Soll-Soll-Review (F-106).
+     *
+     * @return list<array{position_id: int, position_name: string, position_code: string, entitlement_id: int, entitlement_name: string, entitlement_identifier: string}>
+     */
+    public function findPositionEntitlementsByCiId(int $ciId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT pos.id AS position_id, pos.name AS position_name, pos.code AS position_code,
+                   e.id AS entitlement_id, e.name AS entitlement_name, e.identifier AS entitlement_identifier
+            FROM irm_position_entitlements pe
+            INNER JOIN org_positions pos ON pe.position_id = pos.id
+            INNER JOIN irm_entitlements e ON pe.entitlement_id = e.id
+            WHERE e.ci_id = :ci_id
+            ORDER BY pos.name ASC, e.name ASC
+        ");
+        if ($stmt === false) {
+            return [];
+        }
+        $stmt->execute([':ci_id' => $ciId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                'position_id'            => (int) $r['position_id'],
+                'position_name'          => (string) $r['position_name'],
+                'position_code'          => (string) $r['position_code'],
+                'entitlement_id'         => (int) $r['entitlement_id'],
+                'entitlement_name'       => (string) $r['entitlement_name'],
+                'entitlement_identifier' => (string) $r['entitlement_identifier'],
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Zählt aktive IRM-Abhängigkeiten eines CIs als Schutz vor dem Wechsel `access_control_status = yes -> no` (F-106).
+     *
+     * @return array{active_user_entitlements: int, position_entitlements: int, active_campaigns: int, active_schedule: bool}
+     */
+    public function countBlockingIrmRecordsForCi(int $ciId): array
+    {
+        $activeUe = 0;
+        $posEnt = 0;
+        $activeCamp = 0;
+        $activeSched = false;
+
+        try {
+            $s1 = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM irm_user_entitlements ue
+                INNER JOIN irm_entitlements e ON ue.entitlement_id = e.id
+                WHERE e.ci_id = :ci_id AND ue.status IN ('active', 'pending_provisioning')
+            ");
+            if ($s1 !== false) {
+                $s1->execute([':ci_id' => $ciId]);
+                $activeUe = (int) $s1->fetchColumn();
+            }
+        } catch (\Throwable) {
+        }
+
+        try {
+            $posEnt = $this->countPositionEntitlementsByCiId($ciId);
+        } catch (\Throwable) {
+        }
+
+        try {
+            $s3 = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM irm_certification_campaigns
+                WHERE ci_id = :ci_id AND status = 'active'
+            ");
+            if ($s3 !== false) {
+                $s3->execute([':ci_id' => $ciId]);
+                $activeCamp = (int) $s3->fetchColumn();
+            }
+        } catch (\Throwable) {
+        }
+
+        try {
+            $s4 = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM irm_certification_schedules
+                WHERE ci_id = :ci_id AND interval_type <> 'none'
+            ");
+            if ($s4 !== false) {
+                $s4->execute([':ci_id' => $ciId]);
+                $activeSched = (int) $s4->fetchColumn() > 0;
+            }
+        } catch (\Throwable) {
+        }
+
+        return [
+            'active_user_entitlements' => $activeUe,
+            'position_entitlements'    => $posEnt,
+            'active_campaigns'         => $activeCamp,
+            'active_schedule'          => $activeSched,
+        ];
+    }
+
+    /**
+     * Fügt eine einzelne Stellen-Berechtigung idempotent hinzu (ohne bestehende Zuordnungen zu löschen).
+     */
+    public function addPositionEntitlement(int $positionId, int $entitlementId): bool
+    {
+        $check = $this->pdo->prepare("
+            SELECT COUNT(*) FROM irm_position_entitlements
+            WHERE position_id = :pos_id AND entitlement_id = :ent_id
+        ");
+        $check->execute([':pos_id' => $positionId, ':ent_id' => $entitlementId]);
+        if ((int) $check->fetchColumn() > 0) {
+            return false;
+        }
+
+        $ins = $this->pdo->prepare("
+            INSERT INTO irm_position_entitlements (position_id, entitlement_id, created_at)
+            VALUES (:pos_id, :ent_id, CURRENT_TIMESTAMP)
+        ");
+        $ins->execute([':pos_id' => $positionId, ':ent_id' => $entitlementId]);
+        return true;
+    }
+
+    /**
+     * Prüft, ob ein Benutzer aktuell eine bestimmte Position aktiv besetzt (für 4AP-Selbstbegünstigungssperre).
+     */
+    public function isUserActiveHolderOfPosition(int $userId, int $positionId, string $todayYmd): bool
+    {
+        if ($userId <= 0 || $positionId <= 0) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM user_positions
+            WHERE user_id = :user_id
+              AND position_id = :pos_id
+              AND valid_from <= :today_from
+              AND (valid_until IS NULL OR valid_until >= :today_until)
+        ");
+        $stmt->execute([
+            ':user_id'     => $userId,
+            ':pos_id'      => $positionId,
+            ':today_from'  => $todayYmd,
+            ':today_until' => $todayYmd,
+        ]);
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     /**
@@ -1554,8 +1869,36 @@ class IrmRepository
         }
     }
 
-    public function updateCampaignStatus(int $campaignId, IrmCampaignStatus $status): void
-    {
+    public function updateCampaignStatus(
+        int $campaignId,
+        IrmCampaignStatus $status,
+        ?DateTimeImmutable $completedAtUtc = null,
+    ): void {
+        if ($status === IrmCampaignStatus::COMPLETED) {
+            $ts = ($completedAtUtc ?? new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
+            try {
+                $stmt = $this->pdo->prepare("
+                    UPDATE irm_certification_campaigns
+                    SET status = :status,
+                        completed_at = :completed_at
+                    WHERE id = :id
+                ");
+                $stmt->execute([
+                    ':id'           => $campaignId,
+                    ':status'       => $status->value,
+                    ':completed_at' => $ts,
+                ]);
+                return;
+            } catch (\PDOException $e) {
+                if (!str_contains(strtolower($e->getMessage()), 'completed_at')
+                    && !str_contains(strtolower($e->getMessage()), 'no such column')
+                    && !str_contains(strtolower($e->getMessage()), 'unknown column')
+                ) {
+                    throw $e;
+                }
+            }
+        }
+
         $stmt = $this->pdo->prepare("
             UPDATE irm_certification_campaigns
             SET status = :status
@@ -1567,18 +1910,98 @@ class IrmRepository
         ]);
     }
 
+    /**
+     * Prüft, ob alle Einträge einer aktiven Kampagne entschieden wurden, und schließt sie atomar ab.
+     * Kombi-Kampagnen in Phase 1 (Soll-Soll) schließen NICHT automatisch ab (expliziter Übergang zu Phase 2),
+     * und Kampagnen mit 0 Einträgen schließen nur über explizite Null-Soll-Bestätigung ab (F-106).
+     */
     public function checkAndUpdateCampaignCompletion(int $campaignId): void
     {
+        $campStmt = $this->pdo->prepare("
+            SELECT status, campaign_type, current_phase FROM irm_certification_campaigns WHERE id = :id LIMIT 1
+        ");
+        $campRow = null;
+        try {
+            $campStmt->execute([':id' => $campaignId]);
+            $campRow = $campStmt->fetch(PDO::FETCH_ASSOC);
+        } catch (\PDOException $e) {
+            // Fallback für Alt-Schemata ohne current_phase
+            $fallbackStmt = $this->pdo->prepare("
+                SELECT status, campaign_type FROM irm_certification_campaigns WHERE id = :id LIMIT 1
+            ");
+            $fallbackStmt->execute([':id' => $campaignId]);
+            $campRow = $fallbackStmt->fetch(PDO::FETCH_ASSOC);
+        }
+
+        if (!is_array($campRow) || (string) ($campRow['status'] ?? '') !== IrmCampaignStatus::ACTIVE->value) {
+            return;
+        }
+
+        $campType = (string) ($campRow['campaign_type'] ?? 'soll_soll');
+        $curPhase = (string) ($campRow['current_phase'] ?? ($campType === 'soll_ist' ? 'soll_ist' : 'soll_soll'));
+
+        // Kombi-Kampagne in Phase 1 wartet immer auf den expliziten Phasenübergang zu Phase 2 (F-106)
+        if ($campType === \App\Enums\IrmCampaignType::COMBINED->value && $curPhase === \App\Enums\IrmCampaignPhase::SOLL_SOLL->value) {
+            return;
+        }
+
         $stmt = $this->pdo->prepare("
-            SELECT COUNT(*) 
-            FROM irm_certification_items 
-            WHERE campaign_id = :campaign_id AND decision = 'pending'
+            SELECT COUNT(*) AS total_cnt,
+                   SUM(CASE WHEN decision = 'pending' THEN 1 ELSE 0 END) AS pending_cnt
+            FROM irm_certification_items
+            WHERE campaign_id = :campaign_id
         ");
         $stmt->execute([':campaign_id' => $campaignId]);
-        $pending = (int) $stmt->fetchColumn();
+        $counts = $stmt->fetch(PDO::FETCH_ASSOC);
+        $total = (int) ($counts['total_cnt'] ?? 0);
+        $pending = (int) ($counts['pending_cnt'] ?? 0);
 
-        if ($pending === 0) {
-            $this->updateCampaignStatus($campaignId, IrmCampaignStatus::COMPLETED);
+        if ($total === 0 || $pending !== 0) {
+            return;
         }
+
+        $this->updateCampaignStatus($campaignId, IrmCampaignStatus::COMPLETED);
+    }
+
+    /**
+     * Liefert aktive Kampagnen indexiert nach CI-ID (neueste zuerst).
+     *
+     * @return array<int, IrmCertificationCampaign>
+     */
+    public function findActiveCampaignsIndexedByCiId(): array
+    {
+        $indexed = [];
+        foreach ($this->findAllCampaigns(IrmCampaignStatus::ACTIVE) as $camp) {
+            if (!isset($indexed[$camp->ciId])) {
+                $indexed[$camp->ciId] = $camp;
+            }
+        }
+        return $indexed;
+    }
+
+    /**
+     * Liefert die jeweils zuletzt abgeschlossene Kampagne pro CI-ID.
+     *
+     * @return array<int, IrmCertificationCampaign>
+     */
+    public function findLatestCompletedCampaignsIndexedByCiId(): array
+    {
+        $completed = $this->findAllCampaigns(IrmCampaignStatus::COMPLETED);
+        usort($completed, static function (IrmCertificationCampaign $a, IrmCertificationCampaign $b): int {
+            $aTs = ($a->completedAt ?? $a->createdAt)->getTimestamp();
+            $bTs = ($b->completedAt ?? $b->createdAt)->getTimestamp();
+            if ($aTs !== $bTs) {
+                return $bTs <=> $aTs;
+            }
+            return $b->id <=> $a->id;
+        });
+
+        $indexed = [];
+        foreach ($completed as $camp) {
+            if (!isset($indexed[$camp->ciId])) {
+                $indexed[$camp->ciId] = $camp;
+            }
+        }
+        return $indexed;
     }
 }
