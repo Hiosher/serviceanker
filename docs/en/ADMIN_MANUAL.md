@@ -87,7 +87,7 @@ In addition to this comprehensive administrative reference, standalone, in-depth
    - 8.1 [Target Systems (CMDB CIs) & Actual-State Import (`TargetSystemImportController`)](#81-target-systems-cmdb-cis--actual-state-import-targetsystemimportcontroller)
    - 8.2 [Entitlement Catalog, Provisioning Connectors, Organizational Positions & Access Requests](#82-entitlement-catalog-provisioning-connectors-organizational-positions--access-requests)
    - 8.3 [Target-vs-Actual Reconciliation & Shadow Access Detection](#83-target-vs-actual-reconciliation--shadow-access-detection)
-   - 8.4 [Recertification Campaigns (`CertificationController`)](#84-recertification-campaigns-certificationcontroller)
+   - 8.4 [Recertification Campaigns, Combined Phases, Access Control Classification & Schedule Planning (`CertificationController`)](#84-recertification-campaigns-combined-phases-access-control-classification--schedule-planning-certificationcontroller)
    - 8.5 [Provisioning Queue & Fulfillment (`ProvisioningQueueController`)](#85-provisioning-queue--fulfillment-provisioningqueuecontroller)
 9. [Enterprise Change Management & CAB Administration](#9-enterprise-change-management--cab-administration)
    - 9.1 [Change Classification: Standard, Normal, Emergency](#91-change-classification-standard-normal-emergency)

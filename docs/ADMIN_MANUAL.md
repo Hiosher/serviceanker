@@ -83,7 +83,7 @@ Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis**
    - 8.1 [Zielsysteme (CMDB-CIs) & Ist-Stand-Import](#81-zielsysteme-cmdb-cis--ist-stand-import-targetsystemimportcontroller)
    - 8.2 [Berechtigungskatalog, Provisionierungs-Schnittstellen, Organisationspositionen & Zugriffsanträge](#82-berechtigungskatalog-provisionierungs-schnittstellen-organisationspositionen--zugriffsanträge)
    - 8.3 [Soll-Ist-Abgleich (Reconciliation) & Schattenrechte-Erkennung](#83-soll-ist-abgleich-reconciliation--schattenrechte-erkennung)
-   - 8.4 [Rezertifizierungskampagnen](#84-rezertifizierungskampagnen-certificationcontroller)
+   - 8.4 [Rezertifizierungskampagnen, Kombi-Phasen, Berechtigungssystem-Klassifikation & Turnus-Planung](#84-rezertifizierungskampagnen-kombi-phasen-berechtigungssystem-klassifikation--turnus-planung-certificationcontroller)
    - 8.5 [Provisioning-Queue & Fulfillment](#85-provisioning-queue--fulfillment-provisioningqueuecontroller)
 9. [Enterprise Change Management & CAB-Administration](#9-enterprise-change-management--cab-administration)
    - 9.1 [Change-Klassifizierung: Standard, Normal, Emergency](#91-change-klassifizierung-standard-normal-emergency)
