@@ -9,6 +9,8 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\RequestEntitlementDto;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\UserRepository;
@@ -63,6 +65,51 @@ final readonly class AccessRequestController
         ]);
     }
 
+    /**
+     * Liefert für den im Antragsformular gewählten Empfänger (Stelle oder Einzelperson)
+     * die bereits vergebenen bzw. laufend beantragten Berechtigungen als JSON-Map (F-104).
+     */
+    public function recipientEntitlements(Request $request): void
+    {
+        $currentUserId = (int) Session::get('user_id', 0);
+        if ($currentUserId <= 0) {
+            Response::jsonError(Translator::trans('irm.messages.missing_login'), 403);
+            return;
+        }
+
+        $recipientType = trim((string) $request->input('recipient_type', ''));
+        $recipientId = (int) $request->input('recipient_id', 0);
+
+        if (!in_array($recipientType, ['position', 'user'], true) || $recipientId <= 0) {
+            Response::jsonError(Translator::trans('irm.messages.request_invalid_recipient'), 400);
+            return;
+        }
+
+        try {
+            $statuses = $this->irmService->getRecipientEntitlementStatuses($recipientType, $recipientId);
+        } catch (NotFoundException $e) {
+            Response::jsonError($e->getMessage(), 404);
+            return;
+        } catch (ValidationException $e) {
+            Response::jsonError($e->getMessage(), 400);
+            return;
+        } catch (Throwable) {
+            Response::jsonError(Translator::trans('irm.messages.request_recipient_load_error'), 500);
+            return;
+        }
+
+        $statusMap = [];
+        foreach ($statuses as $entId => $status) {
+            $statusMap[(string) $entId] = $status;
+        }
+
+        Response::jsonSuccess([
+            'recipient_type'       => $recipientType,
+            'recipient_id'         => $recipientId,
+            'entitlement_statuses' => (object) $statusMap,
+        ]);
+    }
+
     public function store(Request $request): void
     {
         $currentUserId = (int) Session::get('user_id', 0);
@@ -77,6 +124,27 @@ final readonly class AccessRequestController
         $validUntil = $request->input('valid_until') ? (string) $request->input('valid_until') : null;
         $justification = (string) $request->input('justification', '');
 
+        $targetPositionId = null;
+        $targetUserId = null;
+        $exceptionJustification = null;
+
+        if ($recipientType === 'user') {
+            $targetUserId = (int) $request->input('target_user_id', 0);
+            if ($targetUserId <= 0) {
+                Session::flash('error', Translator::trans('irm.messages.request_select_user'));
+                Response::redirect('/irm/request');
+                return;
+            }
+        } else {
+            $recipientType = 'position';
+            $targetPositionId = (int) $request->input('target_position_id', 0);
+            if ($targetPositionId <= 0) {
+                Session::flash('error', Translator::trans('irm.messages.request_select_position'));
+                Response::redirect('/irm/request');
+                return;
+            }
+        }
+
         if ($ciId <= 0) {
             Session::flash('error', Translator::trans('irm.messages.request_select_ci'));
             Response::redirect('/irm/request');
@@ -89,28 +157,10 @@ final readonly class AccessRequestController
             return;
         }
 
-        $targetPositionId = null;
-        $targetUserId = null;
-        $exceptionJustification = null;
-
         if ($recipientType === 'user') {
-            $targetUserId = (int) $request->input('target_user_id', 0);
-            if ($targetUserId <= 0) {
-                Session::flash('error', Translator::trans('irm.messages.request_select_user'));
-                Response::redirect('/irm/request');
-                return;
-            }
             $exceptionJustification = trim((string) $request->input('exception_justification', ''));
             if (strlen($exceptionJustification) < 5) {
                 Session::flash('error', Translator::trans('irm.messages.request_exception_justification_required'));
-                Response::redirect('/irm/request');
-                return;
-            }
-        } else {
-            $recipientType = 'position';
-            $targetPositionId = (int) $request->input('target_position_id', 0);
-            if ($targetPositionId <= 0) {
-                Session::flash('error', Translator::trans('irm.messages.request_select_position'));
                 Response::redirect('/irm/request');
                 return;
             }

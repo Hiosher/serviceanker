@@ -364,8 +364,10 @@ Funktioniert ein zentraler Dienst (z. B. E-Mail, ERP, Internet) nicht?
 
 ### 2.10 Neue Berechtigungen beantragen & eigene Zugriffe einsehen (IRM)
 Unter **IRM → Berechtigung anfordern** (`/irm/request`, `AccessRequestController`):
-* Beantrage Berechtigungen für Fachanwendungen (SAP, CRM, Netzlaufwerke) oder das vollständige Soll-Profil einer organisatorischen Stelle.
-* Wähle das Zielsystem und die gewünschte Berechtigung aus und gib eine geschäftliche Begründung an (inkl. automatischer Prüfung auf Funktionstrennung / SoD-Konflikte).
+* Wähle zuerst den **Berechtigungsempfänger** aus – entweder eine **organisatorische Stelle** (Standard) oder eine **Einzelperson** (personengebundenes Sonderrecht mit 4-Augen-Freigabe).
+* Nach der Empfängerwahl entsperrt die Auswahl **Anwendung / System** (automatisch auf Systeme mit aktiven Berechtigungen gefiltert; Anwendungen, deren Rechte bereits vollständig vergeben oder beantragt sind, erscheinen ausgegraut mit entsprechendem Hinweis).
+* Unter **Gewünschte Berechtigung / Rolle** stehen alle noch freien Rechte übersichtlich oben, während bereits vorhandene oder laufend beantragte Rechte (*Im Sollkonzept*, *Bereits aktiv*, *Bereits beantragt*) abgetrennt und ausgegraut darunter gelistet werden, um Doppelanträge zu vermeiden (abgelaufene oder entzogene Rechte bleiben wieder wählbar).
+* Lege anschließend die **Gültigkeitsdauer** (dauerhaft oder befristet bis Stichtag) sowie die **fachliche Begründung** fest (bei Einzelpersonen ergänzt um die gesonderte Begründung für das Sonderrecht).
 * Dein Vorgesetzter bzw. der System-Eigentümer erhält den Antrag automatisch zur Genehmigung.
 * **Meine Zugriffe (`/irm/my-access`):** Zeigt dir jederzeit transparent alle dir aktuell zugewiesenen Berechtigungen inkl. Herkunft (Stellen-Sollkonzept vs. Einzelantrag) und Gültigkeit.
 * **Team-Zugriffe (`/irm/team-access`):** Führungskräfte sehen hier die aktiven Berechtigungen ihrer direkt unterstellten Teammitglieder.

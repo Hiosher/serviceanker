@@ -615,6 +615,65 @@ class IrmRepository
         return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    /**
+     * Liefert alle Berechtigungs-IDs, für die bereits ein offener, nicht abgelehnter
+     * Genehmigungsantrag für die angegebene organisatorische Stelle vorliegt (F-104).
+     *
+     * Warum Auswertung von `custom_fields` in PHP statt `JSON_EXTRACT`:
+     * Garantiert strikte Multi-DBMS-Portabilität (MySQL/MariaDB, PostgreSQL, MS SQL Server, SQLite).
+     *
+     * @return list<int>
+     */
+    public function findPendingPositionEntitlementIds(int $positionId): array
+    {
+        if ($positionId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT t.custom_fields
+            FROM tickets t
+            WHERE t.ticket_number LIKE :prefix ESCAPE '!'
+              AND t.status NOT IN ('resolved', 'closed')
+              AND t.custom_fields IS NOT NULL
+              AND EXISTS (
+                  SELECT 1 FROM ticket_approvals ta_pending
+                  WHERE ta_pending.ticket_id = t.id
+                    AND ta_pending.status = 'pending'
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM ticket_approvals ta_rejected
+                  WHERE ta_rejected.ticket_id = t.id
+                    AND ta_rejected.status = 'rejected'
+              )
+        ");
+        $stmt->execute([':prefix' => 'IRM#%']);
+        $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+        $ids = [];
+        foreach ($rows as $rawCustomFields) {
+            if (!is_string($rawCustomFields) || $rawCustomFields === '') {
+                continue;
+            }
+            $decoded = json_decode($rawCustomFields, true);
+            if (!is_array($decoded)) {
+                continue;
+            }
+            if (($decoded['recipient_type'] ?? null) !== 'position') {
+                continue;
+            }
+            if ((int) ($decoded['target_position_id'] ?? 0) !== $positionId) {
+                continue;
+            }
+            $entId = (int) ($decoded['entitlement_id'] ?? 0);
+            if ($entId > 0) {
+                $ids[$entId] = $entId;
+            }
+        }
+
+        return array_values($ids);
+    }
+
     public function assignEntitlementToPosition(int $positionId, int $entitlementId): void
     {
         $checkStmt = $this->pdo->prepare("
@@ -728,6 +787,33 @@ class IrmRepository
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => IrmUserEntitlement::fromDatabaseRow($r), $rows);
+    }
+
+    /**
+     * Liefert alle aktuell aktiven oder in Genehmigung/Bereitstellung befindlichen
+     * Berechtigungs-IDs eines Benutzers samt normalisiertem Status (`active` | `pending`, F-104).
+     *
+     * @return array<int, 'active'|'pending'>
+     */
+    public function findActiveOrPendingEntitlementStatusesForUser(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        $statuses = [];
+        foreach ($this->findUserEntitlements($userId) as $ue) {
+            if ($ue->status === IrmEntitlementStatus::ACTIVE) {
+                $statuses[$ue->entitlementId] = 'active';
+            } elseif (
+                $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING
+                && !isset($statuses[$ue->entitlementId])
+            ) {
+                $statuses[$ue->entitlementId] = 'pending';
+            }
+        }
+
+        return $statuses;
     }
 
     public function findUserEntitlement(int $userId, int $entitlementId): ?IrmUserEntitlement

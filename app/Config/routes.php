@@ -614,6 +614,7 @@ $router->post('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::
 $router->post('/irm/entitlements/{id}', [\App\Controllers\Irm\EntitlementController::class, 'update'], [AuthMiddleware::class, 'can:irm.entitlements.manage', 'module:irm']);
 
 $router->get('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'index'], [AuthMiddleware::class, 'can:irm.catalog.request', 'module:irm']);
+$router->get('/irm/request/recipient-entitlements', [\App\Controllers\Irm\AccessRequestController::class, 'recipientEntitlements'], [AuthMiddleware::class, 'can:irm.catalog.request', 'module:irm']);
 $router->post('/irm/request', [\App\Controllers\Irm\AccessRequestController::class, 'store'], [AuthMiddleware::class, 'can:irm.catalog.request', 'module:irm']);
 $router->get('/irm/my-access', [\App\Controllers\Irm\AccessRequestController::class, 'myAccess'], [AuthMiddleware::class, 'module:irm']);
 $router->get('/irm/team-access', [\App\Controllers\Irm\AccessRequestController::class, 'teamAccess'], [AuthMiddleware::class, 'can:irm.team.view_rights,irm.requests.approve_supervisor,irm.audit.view', 'module:irm']);

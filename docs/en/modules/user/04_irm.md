@@ -56,9 +56,10 @@ stateDiagram-v2
 1. **Review Your Own Access (`/irm/my-access`):**
    * View all permissions currently assigned to you with full transparency (separated into position-based target blueprints and individual requests) along with their expiration dates.
 2. **Request a New Permission (`/irm/request`):**
-   * Select the target application (only systems with at least one active entitlement are listed automatically) and the desired entitlement from the catalog.
-   * Enter a business **Justification** and optionally specify an **Expiration Date** (*Time-limited permission until*).
-   * Click **Submit Request**. You receive a tracking number in the format `IRM#YYYY-MM-DD-SeqNo`.
+   * First select the **Access Recipient** (an organizational position or an individual person for a special entitlement).
+   * Then choose **Application / System** (only systems with active entitlements are listed; already fully covered applications appear disabled) and the **Requested Entitlement / Role** (available rights appear at the top, while rights already in the blueprint, active, or pending appear separated and disabled below; expired and revoked rights remain selectable).
+   * Choose the **Validity Period** (*Permanent* or *Temporary until cutoff date*) and enter the **Business Justification** (plus the separate exception justification for individual special entitlements).
+   * Click **Submit Access Request**. You receive a tracking number in the format `IRM#YYYY-MM-DD-SeqNo`.
 
 ### 3.2 For Managers & Business Owners (Approvers): Reviewing Requests & Recertifying Access
 1. **Two-Stage Request Approval (`/irm/team-access` or `/orders`):**

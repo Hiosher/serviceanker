@@ -6,6 +6,7 @@
  * - Verantwortlichkeits-Tabs unter "Meine Zugriffe" (views/irm/my_access.php)
  */
 
+import { apiRequest } from './api.js';
 import { t } from './i18n.js';
 
 function initIrmRequestForm() {
@@ -21,7 +22,18 @@ function initIrmRequestForm() {
         allEntitlements = [];
     }
 
+    let allCis = [];
+    try {
+        allCis = JSON.parse(form.getAttribute('data-cis') || '[]');
+    } catch {
+        allCis = [];
+    }
+
+    const recipientEndpoint = form.getAttribute('data-recipient-endpoint') || '/irm/request/recipient-entitlements';
+    let pendingInitialCiId = parseInt(form.getAttribute('data-initial-ci-id') || '0', 10) || 0;
+
     const ciSelect = document.getElementById('ci_id');
+    const ciHint = document.getElementById('ci_hint');
     const entSelect = document.getElementById('entitlement_id');
     const hint = document.getElementById('entitlement_hint');
     const detailBox = document.getElementById('entitlement_detail_box');
@@ -31,11 +43,59 @@ function initIrmRequestForm() {
     const userWrapper = document.getElementById('user_recipient_wrapper');
     const targetPosSelect = document.getElementById('target_position_id');
     const targetUserSelect = document.getElementById('target_user_id');
+    const recipientStatusHint = document.getElementById('recipient_status_hint');
+    const exceptionWrapper = document.getElementById('exception_justification_wrapper');
     const exceptionTextarea = document.getElementById('exception_justification');
 
     const validitySelect = document.getElementById('validity_type');
     const validUntilContainer = document.getElementById('valid_until_container');
     const validUntilInput = document.getElementById('valid_until');
+
+    let hasLoadedRecipient = false;
+    let recipientStatuses = {};
+    let fetchAbortController = null;
+
+    function getSelectedRecipientType() {
+        const checked = form.querySelector('input[name="recipient_type"]:checked');
+        return checked && checked.value === 'user' ? 'user' : 'position';
+    }
+
+    function getSelectedRecipient() {
+        const type = getSelectedRecipientType();
+        const rawVal = type === 'user'
+            ? (targetUserSelect ? targetUserSelect.value : '')
+            : (targetPosSelect ? targetPosSelect.value : '');
+        const id = parseInt(rawVal || '0', 10);
+        return { type, id: Number.isFinite(id) && id > 0 ? id : 0 };
+    }
+
+    function getStatusLabel(status) {
+        if (status === 'soll') {
+            return t('irm.status_in_blueprint', {}, 'Im Sollkonzept');
+        }
+        if (status === 'active') {
+            return t('irm.status_already_active', {}, 'Bereits aktiv');
+        }
+        return t('irm.status_already_pending', {}, 'Bereits beantragt');
+    }
+
+    function setHintEl(el, text, isError = false) {
+        if (!el) {
+            return;
+        }
+        if (!text) {
+            el.textContent = '';
+            el.classList.add('d-none');
+            el.classList.remove('d-block', 'text-danger');
+            el.classList.add('text-muted');
+            return;
+        }
+        el.textContent = text;
+        el.classList.remove('d-none');
+        el.classList.add('d-block');
+        el.classList.toggle('text-danger', isError);
+        el.classList.toggle('text-muted', !isError);
+    }
 
     function showEntitlementDescription(entId) {
         if (!detailBox || !detailDesc) {
@@ -64,12 +124,26 @@ function initIrmRequestForm() {
         }
 
         entSelect.innerHTML = '';
-        if (hint) {
-            hint.classList.add('d-none');
-            hint.textContent = '';
-        }
+        setHintEl(hint, '');
         if (detailBox) {
             detailBox.classList.add('d-none');
+        }
+        if (detailDesc) {
+            detailDesc.textContent = '';
+        }
+
+        if (!hasLoadedRecipient) {
+            entSelect.disabled = true;
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = t(
+                'irm.select_recipient_and_app_first',
+                {},
+                '-- Zuerst Empfänger und Anwendung auswählen --'
+            );
+            entSelect.appendChild(opt);
+            entSelect.value = '';
+            return;
         }
 
         const selectedCi = ciId ? parseInt(ciId, 10) : 0;
@@ -92,14 +166,63 @@ function initIrmRequestForm() {
             opt.textContent = t('irm.no_entitlements_option', {}, '-- Keine Berechtigungen für diese Anwendung vorhanden --');
             entSelect.appendChild(opt);
             entSelect.value = '';
-            if (hint) {
-                hint.classList.remove('d-none');
-                hint.textContent = t(
+            setHintEl(
+                hint,
+                t(
                     'irm.no_entitlements_hint',
                     {},
                     'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen hinterlegt.'
-                );
+                )
+            );
+            return;
+        }
+
+        const available = [];
+        const assigned = [];
+        matches.forEach((ent) => {
+            const existingStatus = recipientStatuses[String(ent.id)];
+            if (existingStatus) {
+                assigned.push({ ent, status: existingStatus });
+            } else {
+                available.push(ent);
             }
+        });
+
+        if (available.length === 0) {
+            entSelect.disabled = true;
+            const emptyOpt = document.createElement('option');
+            emptyOpt.value = '';
+            emptyOpt.textContent = t(
+                'irm.all_entitlements_assigned_option',
+                {},
+                '-- Alle Berechtigungen dieser Anwendung bereits vergeben oder beantragt --'
+            );
+            entSelect.appendChild(emptyOpt);
+
+            const assignedGroup = document.createElement('optgroup');
+            assignedGroup.label = t('irm.entitlement_group_assigned', {}, 'Bereits vergeben / beantragt');
+            assigned.forEach(({ ent, status }) => {
+                const opt = document.createElement('option');
+                opt.value = String(ent.id);
+                opt.disabled = true;
+                opt.textContent = t(
+                    'irm.entitlement_option_assigned',
+                    { name: ent.name, identifier: ent.identifier, status: getStatusLabel(status) },
+                    `${ent.name} (${ent.identifier}) [${getStatusLabel(status)}]`
+                );
+                assignedGroup.appendChild(opt);
+            });
+            entSelect.appendChild(assignedGroup);
+            entSelect.value = '';
+
+            setHintEl(
+                hint,
+                t(
+                    'irm.all_entitlements_assigned_hint',
+                    {},
+                    'Für den gewählten Empfänger sind bereits alle Berechtigungen dieser Anwendung vergeben oder laufend beantragt.'
+                )
+            );
             return;
         }
 
@@ -108,13 +231,13 @@ function initIrmRequestForm() {
         promptOpt.value = '';
         promptOpt.textContent = t(
             'irm.select_entitlement_prompt',
-            { count: matches.length },
-            `-- Berechtigung / Rolle auswählen (${matches.length} verfügbar) --`
+            { count: available.length },
+            `-- Berechtigung / Rolle auswählen (${available.length} verfügbar) --`
         );
         entSelect.appendChild(promptOpt);
 
         let hasMatchedSelected = false;
-        matches.forEach((ent) => {
+        const buildAvailableOption = (ent) => {
             const opt = document.createElement('option');
             opt.value = String(ent.id);
             opt.textContent = t(
@@ -129,32 +252,279 @@ function initIrmRequestForm() {
                 opt.selected = true;
                 hasMatchedSelected = true;
             }
-            entSelect.appendChild(opt);
-        });
+            return opt;
+        };
+
+        if (assigned.length > 0) {
+            const availableGroup = document.createElement('optgroup');
+            availableGroup.label = t('irm.entitlement_group_available', {}, 'Verfügbare Berechtigungen');
+            available.forEach((ent) => availableGroup.appendChild(buildAvailableOption(ent)));
+            entSelect.appendChild(availableGroup);
+
+            const assignedGroup = document.createElement('optgroup');
+            assignedGroup.label = t('irm.entitlement_group_assigned', {}, 'Bereits vergeben / beantragt');
+            assigned.forEach(({ ent, status }) => {
+                const opt = document.createElement('option');
+                opt.value = String(ent.id);
+                opt.disabled = true;
+                opt.textContent = t(
+                    'irm.entitlement_option_assigned',
+                    { name: ent.name, identifier: ent.identifier, status: getStatusLabel(status) },
+                    `${ent.name} (${ent.identifier}) [${getStatusLabel(status)}]`
+                );
+                if (ent.description) {
+                    opt.title = ent.description;
+                }
+                assignedGroup.appendChild(opt);
+            });
+            entSelect.appendChild(assignedGroup);
+        } else {
+            available.forEach((ent) => entSelect.appendChild(buildAvailableOption(ent)));
+        }
 
         if (!hasMatchedSelected) {
             entSelect.value = '';
         } else {
+            entSelect.value = String(selectedEntId);
             showEntitlementDescription(selectedEntId);
         }
     }
 
-    function toggleRecipientType(type) {
+    function rebuildCiOptions(preferredCiId = null, preferredEntId = null, isFromInitialUrl = false) {
+        if (!ciSelect) {
+            return;
+        }
+
+        ciSelect.innerHTML = '';
+        setHintEl(ciHint, '');
+
+        if (allCis.length === 0) {
+            ciSelect.disabled = true;
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = t(
+                'irm.no_apps_available_option',
+                {},
+                '-- Keine Anwendungen mit aktiven Berechtigungen vorhanden --'
+            );
+            ciSelect.appendChild(opt);
+            ciSelect.value = '';
+            filterEntitlements('');
+            return;
+        }
+
+        if (!hasLoadedRecipient) {
+            ciSelect.disabled = true;
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = t('irm.select_recipient_first', {}, '-- Zuerst einen Empfänger auswählen --');
+            ciSelect.appendChild(opt);
+            ciSelect.value = '';
+            filterEntitlements('');
+            return;
+        }
+
+        const availableCis = [];
+        const coveredCis = [];
+
+        allCis.forEach((ci) => {
+            const ciEnts = allEntitlements.filter((ent) => ent.ci_id === ci.id);
+            const freeCount = ciEnts.filter((ent) => !recipientStatuses[String(ent.id)]).length;
+            if (freeCount > 0) {
+                availableCis.push(ci);
+            } else {
+                coveredCis.push(ci);
+            }
+        });
+
+        ciSelect.disabled = false;
+
+        const placeholderOpt = document.createElement('option');
+        placeholderOpt.value = '';
+        placeholderOpt.textContent = availableCis.length > 0
+            ? t('irm.select_app', {}, '-- Anwendung auswählen --')
+            : t('irm.all_apps_covered_option', {}, '-- Alle Berechtigungen bereits vorhanden oder beantragt --');
+        ciSelect.appendChild(placeholderOpt);
+
+        let matchedCiId = '';
+        const buildAvailableCiOpt = (ci) => {
+            const opt = document.createElement('option');
+            opt.value = String(ci.id);
+            opt.textContent = `${ci.name} (${ci.ci_number})`;
+            if (preferredCiId && Number(preferredCiId) === ci.id) {
+                opt.selected = true;
+                matchedCiId = String(ci.id);
+            }
+            return opt;
+        };
+
+        const buildCoveredCiOpt = (ci) => {
+            const opt = document.createElement('option');
+            opt.value = String(ci.id);
+            opt.disabled = true;
+            opt.textContent = t(
+                'irm.app_option_all_covered',
+                { name: ci.name, number: ci.ci_number },
+                `${ci.name} (${ci.ci_number}) – alle Rechte vorhanden`
+            );
+            return opt;
+        };
+
+        if (coveredCis.length > 0) {
+            if (availableCis.length > 0) {
+                const availGroup = document.createElement('optgroup');
+                availGroup.label = t('irm.app_group_available', {}, 'Verfügbare Anwendungen');
+                availableCis.forEach((ci) => availGroup.appendChild(buildAvailableCiOpt(ci)));
+                ciSelect.appendChild(availGroup);
+            }
+
+            const coveredGroup = document.createElement('optgroup');
+            coveredGroup.label = t('irm.app_group_covered', {}, 'Bereits vollständig abgedeckt');
+            coveredCis.forEach((ci) => coveredGroup.appendChild(buildCoveredCiOpt(ci)));
+            ciSelect.appendChild(coveredGroup);
+        } else {
+            availableCis.forEach((ci) => ciSelect.appendChild(buildAvailableCiOpt(ci)));
+        }
+
+        if (availableCis.length === 0) {
+            setHintEl(
+                ciHint,
+                t(
+                    'irm.all_apps_covered_hint',
+                    {},
+                    'Für den gewählten Empfänger sind bereits alle verfügbaren Berechtigungen sämtlicher Anwendungen vergeben oder beantragt.'
+                )
+            );
+        } else if (
+            isFromInitialUrl
+            && preferredCiId
+            && !matchedCiId
+            && coveredCis.some((ci) => ci.id === Number(preferredCiId))
+        ) {
+            setHintEl(
+                ciHint,
+                t(
+                    'irm.preselected_app_covered_hint',
+                    {},
+                    'Für die vorausgewählte Anwendung sind bereits alle Berechtigungen vergeben oder beantragt.'
+                )
+            );
+        }
+
+        ciSelect.value = matchedCiId;
+        filterEntitlements(matchedCiId, matchedCiId ? preferredEntId : null);
+    }
+
+    async function loadRecipientEntitlements() {
+        const { type, id } = getSelectedRecipient();
+
+        if (fetchAbortController) {
+            fetchAbortController.abort();
+            fetchAbortController = null;
+        }
+
+        if (!id) {
+            hasLoadedRecipient = false;
+            recipientStatuses = {};
+            setHintEl(recipientStatusHint, '');
+            rebuildCiOptions(null, null, false);
+            return;
+        }
+
+        const currentCiVal = ciSelect && ciSelect.value ? parseInt(ciSelect.value, 10) : 0;
+        const currentEntVal = entSelect && entSelect.value ? entSelect.value : null;
+        const useInitialUrlCi = !currentCiVal && pendingInitialCiId > 0;
+        const preferredCi = currentCiVal || (useInitialUrlCi ? pendingInitialCiId : 0);
+
+        hasLoadedRecipient = false;
+        recipientStatuses = {};
+        if (ciSelect) {
+            ciSelect.disabled = true;
+        }
+        if (entSelect) {
+            entSelect.disabled = true;
+        }
+        setHintEl(
+            recipientStatusHint,
+            t('irm.loading_recipient_entitlements', {}, 'Bestehende Berechtigungen werden geprüft…')
+        );
+
+        const controller = new AbortController();
+        fetchAbortController = controller;
+        const url = `${recipientEndpoint}?recipient_type=${encodeURIComponent(type)}&recipient_id=${encodeURIComponent(String(id))}`;
+
+        try {
+            const data = await apiRequest(url, { method: 'GET', signal: controller.signal });
+            if (controller.signal.aborted) {
+                return;
+            }
+            const latest = getSelectedRecipient();
+            if (latest.type !== type || latest.id !== id) {
+                return;
+            }
+
+            recipientStatuses = data && typeof data.entitlement_statuses === 'object' && data.entitlement_statuses !== null
+                ? data.entitlement_statuses
+                : {};
+            hasLoadedRecipient = true;
+            if (useInitialUrlCi) {
+                pendingInitialCiId = 0;
+            }
+            setHintEl(recipientStatusHint, '');
+            rebuildCiOptions(preferredCi || null, currentEntVal, useInitialUrlCi);
+        } catch (err) {
+            if (controller.signal.aborted || (err && err.name === 'AbortError')) {
+                return;
+            }
+            const latest = getSelectedRecipient();
+            if (latest.type !== type || latest.id !== id) {
+                return;
+            }
+            // Resilienz-Fallback: Auswahl entsperren, das Backend prüft Duplikate beim Absenden strikt fail-closed.
+            recipientStatuses = {};
+            hasLoadedRecipient = true;
+            if (useInitialUrlCi) {
+                pendingInitialCiId = 0;
+            }
+            setHintEl(
+                recipientStatusHint,
+                t(
+                    'irm.recipient_load_error',
+                    {},
+                    'Bestehende Berechtigungen konnten nicht geladen werden. Das Backend prüft Duplikate beim Absenden weiterhin automatisch.'
+                ),
+                true
+            );
+            rebuildCiOptions(preferredCi || null, currentEntVal, useInitialUrlCi);
+        } finally {
+            if (fetchAbortController === controller) {
+                fetchAbortController = null;
+            }
+        }
+    }
+
+    function toggleRecipientType(type, { triggerLoad = true } = {}) {
         if (!posWrapper || !userWrapper) {
             return;
         }
         if (type === 'user') {
             posWrapper.classList.add('d-none');
             userWrapper.classList.remove('d-none');
+            if (exceptionWrapper) exceptionWrapper.classList.remove('d-none');
             if (targetPosSelect) targetPosSelect.required = false;
             if (targetUserSelect) targetUserSelect.required = true;
             if (exceptionTextarea) exceptionTextarea.required = true;
         } else {
             posWrapper.classList.remove('d-none');
             userWrapper.classList.add('d-none');
+            if (exceptionWrapper) exceptionWrapper.classList.add('d-none');
             if (targetPosSelect) targetPosSelect.required = true;
             if (targetUserSelect) targetUserSelect.required = false;
             if (exceptionTextarea) exceptionTextarea.required = false;
+        }
+
+        if (triggerLoad) {
+            loadRecipientEntitlements();
         }
     }
 
@@ -175,15 +545,27 @@ function initIrmRequestForm() {
         ciSelect.addEventListener('change', () => {
             filterEntitlements(ciSelect.value);
         });
-        if (ciSelect.value) {
-            const initialEntId = entSelect ? entSelect.value : null;
-            filterEntitlements(ciSelect.value, initialEntId);
-        }
     }
 
     if (entSelect) {
         entSelect.addEventListener('change', () => {
             showEntitlementDescription(entSelect.value);
+        });
+    }
+
+    if (targetPosSelect) {
+        targetPosSelect.addEventListener('change', () => {
+            if (getSelectedRecipientType() === 'position') {
+                loadRecipientEntitlements();
+            }
+        });
+    }
+
+    if (targetUserSelect) {
+        targetUserSelect.addEventListener('change', () => {
+            if (getSelectedRecipientType() === 'user') {
+                loadRecipientEntitlements();
+            }
         });
     }
 
@@ -199,7 +581,10 @@ function initIrmRequestForm() {
         validitySelect.addEventListener('change', () => {
             toggleValidityDate(validitySelect.value);
         });
+        toggleValidityDate(validitySelect.value);
     }
+
+    toggleRecipientType(getSelectedRecipientType(), { triggerLoad: true });
 }
 
 function initIrmCampaignForm() {

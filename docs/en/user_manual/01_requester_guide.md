@@ -243,10 +243,10 @@ Suspect a global outage (e.g., corporate Wi-Fi completely down, intranet unreach
 ## 12. Requesting New Permissions & Viewing Your Access (IRM) (`AccessRequestController`)
 
 Under **Identity & Rights → Request Access** (`/irm/request`, `AccessRequestController`):
-* Request access permissions for business target systems (e.g., network drives, SAP roles, CRM tenants) or the target profile of an organizational position.
-* Select the target system and the desired permission.
-* Enter a clear business justification (including automatic checks for Segregation of Duties / SoD conflicts).
-* The system automatically routes the request for dual-control review to your line manager and/or the data owner.
+* First choose the **Access Recipient** (an **organizational position** as the default path, or an **individual person** as a documented special entitlement).
+* Next select **Application / System** and **Requested Entitlement / Role**: permissions already assigned or currently pending for the chosen recipient are detected automatically, separated into a disabled group with status labels (*In blueprint*, *Already active*, *Already requested*) to prevent duplicate requests, and fully covered applications are shown as disabled.
+* Set the **Validity Period** and enter a clear **Business Justification** (plus the separate exception justification directly in step 5 when requesting for an individual).
+* The system automatically routes the request for review to your line manager and/or the business owner.
 * **My Permissions (`/irm/my-access`):** Gives you full transparency into all permissions currently assigned to you, including origin (Position Target Blueprint vs. individual request) and validity period.
 * **Team Permissions (`/irm/team-access`):** Managers can view the active permissions of their direct reports here.
 

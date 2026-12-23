@@ -431,6 +431,10 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
             return $this->state['position_entitlements'][$positionId] ?? [];
         }
 
+        public function findPendingPositionEntitlementIds(int $positionId): array {
+            return $this->state['pending_position_entitlements'][$positionId] ?? [];
+        }
+
         public function findEntitlementIdsForPositions(array $positionIds): array {
             $res = [];
             foreach ($positionIds as $pid) {
@@ -1644,13 +1648,13 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertTrue(str_contains($output, 'target_position_id'), 'request_index renders position dropdown');
         $this->assertTrue(str_contains($output, 'Vermerk zu Sonderrechten'), 'request_index renders special rights notice');
         $this->assertTrue(str_contains($output, 'exception_justification'), 'request_index renders separate exception justification');
-        $this->assertTrue(str_contains($output, '-- Zuerst eine Anwendung auswählen --'), 'request_index renders placeholder when no CI selected');
+        $this->assertTrue(str_contains($output, '-- Zuerst Empfänger und Anwendung auswählen --'), 'request_index renders recipient-first placeholder when no recipient selected');
 
-        // Test filtering behavior when entitlements are present
+        // Test recipient-first serialized payload & initial CI preselection metadata (F-104)
         $ent1 = new IrmEntitlement(id: 1, ciId: 10, name: 'SAP Buchhaltung', identifier: 'SAP-ACC', description: 'Finanzen', riskLevel: IrmRiskLevel::HIGH, isAutoProvisionable: false, provisioningType: IrmProvisioningType::MANUAL_TICKET, provisioningTarget: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now(), ciName: 'SAP ERP');
         $ent2 = new IrmEntitlement(id: 2, ciId: 20, name: 'Git Admin', identifier: 'GIT-ADM', description: 'GitLab', riskLevel: IrmRiskLevel::CRITICAL, isAutoProvisionable: false, provisioningType: IrmProvisioningType::MANUAL_TICKET, provisioningTarget: null, isActive: true, createdAt: $this->clock->now(), updatedAt: $this->clock->now(), ciName: 'GitLab');
 
-        // Default state: no CI selected
+        // Default state: no recipient / no CI selected
         $outputNoCi = $this->renderTemplate($baseViewsDir . 'request_index.php', [
             'userPositions'   => [],
             'allPositions'    => [],
@@ -1660,13 +1664,14 @@ final class IdentityAndRightsManagementIrmTest
             'currentUserId'   => 1,
             'selectedCiId'    => 0,
         ]);
-        $this->assertTrue(str_contains($outputNoCi, '-- Zuerst eine Anwendung auswählen --'), 'Initial select has placeholder');
-        $this->assertFalse(str_contains($outputNoCi, 'SAP Buchhaltung (SAP-ACC)'), 'Entitlement 1 option is not rendered when no CI selected');
-        $this->assertFalse(str_contains($outputNoCi, 'Git Admin (GIT-ADM)'), 'Entitlement 2 option is not rendered when no CI selected');
+        $this->assertTrue(str_contains($outputNoCi, '-- Zuerst Empfänger und Anwendung auswählen --'), 'Initial entitlement select has recipient-first placeholder');
+        $this->assertFalse(str_contains($outputNoCi, 'SAP Buchhaltung (SAP-ACC)'), 'Entitlement 1 option is not rendered before recipient & CI selection');
+        $this->assertFalse(str_contains($outputNoCi, 'Git Admin (GIT-ADM)'), 'Entitlement 2 option is not rendered before recipient & CI selection');
         $this->assertTrue(str_contains($outputNoCi, 'data-irm-request-form="true"'), 'Form mounts modular IRM request handler');
-        $this->assertTrue(str_contains($outputNoCi, 'data-entitlements='), 'Form carries serialized entitlements for CI filtering');
+        $this->assertTrue(str_contains($outputNoCi, 'data-entitlements='), 'Form carries serialized entitlements for dynamic filtering');
+        $this->assertTrue(str_contains($outputNoCi, 'data-recipient-endpoint="/irm/request/recipient-entitlements"'), 'Form carries recipient entitlement status endpoint');
 
-        // Filtered state: CI 10 selected
+        // URL-Vorauswahl CI 10 wird über data-initial-ci-id für die Empfänger-geführte Filterung durchgereicht
         $outputCi10 = $this->renderTemplate($baseViewsDir . 'request_index.php', [
             'userPositions'   => [],
             'allPositions'    => [],
@@ -1676,8 +1681,8 @@ final class IdentityAndRightsManagementIrmTest
             'currentUserId'   => 1,
             'selectedCiId'    => 10,
         ]);
-        $this->assertTrue(str_contains($outputCi10, 'SAP Buchhaltung (SAP-ACC)'), 'Matching entitlement 1 is rendered for CI 10');
-        $this->assertFalse(str_contains($outputCi10, 'Git Admin (GIT-ADM)'), 'Non-matching entitlement 2 is NOT rendered for CI 10');
+        $this->assertTrue(str_contains($outputCi10, 'data-initial-ci-id="10"'), 'Initial CI preselection 10 is passed via data-initial-ci-id');
+        $this->assertFalse(str_contains($outputCi10, 'SAP Buchhaltung (SAP-ACC)'), 'Entitlements remain locked until recipient is selected');
 
         // 2. positions_index.php
         $output = $this->renderTemplate($baseViewsDir . 'positions_index.php', [

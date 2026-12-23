@@ -761,6 +761,7 @@ final class TicketCustomFieldFormatterTest
             public function findEntitlementById(int $id): ?IrmEntitlement { return $id === 7 ? $this->ent : null; }
             public function findPositionById(int $id): ?OrgPosition { return $id === 7 ? $this->pos : null; }
             public function findEntitlementIdsForPosition(int $positionId): array { return []; }
+            public function findPendingPositionEntitlementIds(int $positionId): array { return []; }
             public function findSupervisorUserForPosition(int $positionId): ?User { return null; }
             public function findSupervisorUserForUser(int $userId): ?User { return null; }
             public function findUsersByPosition(int $positionId, bool $onlyActive = true): array { return []; }

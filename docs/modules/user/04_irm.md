@@ -56,9 +56,10 @@ stateDiagram-v2
 1. **Eigene Rechte prüfen (`/irm/my-access`):**
    * Hier siehst du transparent alle dir aktuell zugewiesenen Berechtigungen (getrennt nach Stellen-Sollkonzept und Einzelanträgen) sowie deren Gültigkeitsdauer.
 2. **Neue Berechtigung beantragen (`/irm/request`):**
-   * Wähle die Ziel-Anwendung (es werden automatisch nur Systeme angezeigt, denen aktive Berechtigungen zugeordnet sind) und die gewünschte Berechtigung aus dem Katalog.
-   * Gib eine fachliche **Begründung** ein und lege optional ein **Ablaufdatum** (*Befristete Berechtigung bis*) fest.
-   * Klicke auf **Antrag einreichen**. Du erhältst eine Vorgangsnummer im Format `IRM#YYYY-MM-DD-lfd.Nummer`.
+   * Wähle zuerst den **Berechtigungsempfänger** (eine organisatorische Stelle oder eine Einzelperson als Sonderrecht).
+   * Wähle anschließend **Anwendung / System** (es werden nur Systeme mit aktiven Berechtigungen gelistet; bereits vollständig abgedeckte Anwendungen erscheinen ausgegraut) und die **gewünschte Berechtigung / Rolle** (verfügbare Rechte stehen oben, bereits im Sollkonzept enthaltene, aktive oder laufend beantragte Rechte erscheinen abgetrennt und ausgegraut darunter; abgelaufene und entzogene Rechte bleiben wieder wählbar).
+   * Lege die **Gültigkeitsdauer** (*Dauerhaft* oder *Befristet bis Stichtag*) sowie die **fachliche Begründung** fest (bei Einzelpersonen zusätzlich die gesonderte Begründung für das Sonderrecht).
+   * Klicke auf **Berechtigungsantrag einreichen**. Du erhältst eine Vorgangsnummer im Format `IRM#YYYY-MM-DD-lfd.Nummer`.
 
 ### 3.2 Für Vorgesetzte & Fachverantwortliche (Approver): Anträge prüfen & rezertifizieren
 1. **Zweistufige Antragsfreigabe (`/irm/team-access` bzw. `/orders`):**

@@ -368,8 +368,10 @@ Is a central service (e.g., email, ERP, internet) not working?
 
 ### 2.10 Requesting New Permissions & Viewing Your Access (IRM)
 Under **Identity & Rights → Request Access** (`/irm/request`, `AccessRequestController`):
-* Request permissions for business applications (SAP, CRM, network drives) or the complete target blueprint of an organizational position.
-* Select the target system and desired permission and provide a business justification (including automatic Segregation of Duties / SoD conflict detection).
+* First choose the **Access Recipient** – either an **organizational position** (default) or an **individual person** (personal special entitlement with four-eyes approval).
+* Once a recipient is chosen, **Application / System** unlocks automatically (showing only systems with active entitlements; applications whose permissions are already fully assigned or pending appear disabled with a clear notice).
+* Under **Requested Entitlement / Role**, all available permissions appear cleanly at the top, while already assigned or pending permissions (*In blueprint*, *Already active*, *Already requested*) are separated below as disabled entries to prevent duplicate requests (expired or revoked rights remain selectable again).
+* Finally, specify the **Validity Period** (permanent or temporary until a cutoff date) and the **Business Justification** (plus the separate exception justification when requesting for an individual).
 * Your supervisor or the system owner automatically receives the request for approval.
 * **My Permissions (`/irm/my-access`):** Gives you full visibility into all permissions currently assigned to you, including their source (position target blueprint vs. individual request) and validity period.
 * **Team Permissions (`/irm/team-access`):** Supervisors can review the active permissions of their direct reports here.

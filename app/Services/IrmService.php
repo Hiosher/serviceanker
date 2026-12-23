@@ -1229,6 +1229,56 @@ final readonly class IrmService
     // =========================================================================
 
     /**
+     * Ermittelt alle für einen Empfänger (Stelle oder Einzelperson) bereits vorhandenen
+     * oder laufend beantragten Berechtigungen samt normalisiertem Status (F-104).
+     *
+     * Rückgabewerte je `entitlement_id`:
+     * - Stelle (`position`): `'soll'` (im Sollkonzept) oder `'pending'` (offener Stellenantrag)
+     * - Einzelperson (`user`): `'active'` (aktiv zugewiesen) oder `'pending'` (`pending_provisioning`)
+     *
+     * @return array<int, 'soll'|'active'|'pending'>
+     */
+    public function getRecipientEntitlementStatuses(string $recipientType, int $recipientId): array
+    {
+        if ($recipientId <= 0) {
+            throw new ValidationException(Translator::trans('irm.messages.request_invalid_recipient'));
+        }
+
+        if ($recipientType === 'position') {
+            $position = $this->irmRepository->findPositionById($recipientId);
+            if ($position === null || !$position->isActive) {
+                throw new NotFoundException(Translator::trans('irm.messages.position_not_found', ['id' => $recipientId]));
+            }
+
+            $statuses = [];
+            foreach ($this->irmRepository->findPendingPositionEntitlementIds($position->id) as $entId) {
+                if ($entId > 0) {
+                    $statuses[$entId] = 'pending';
+                }
+            }
+            // Warum Sollkonzept nach offenen Anträgen eintragen: Bestehendes Sollrecht hat Vorrang.
+            foreach ($this->irmRepository->findEntitlementIdsForPosition($position->id) as $entId) {
+                if ($entId > 0) {
+                    $statuses[$entId] = 'soll';
+                }
+            }
+
+            return $statuses;
+        }
+
+        if ($recipientType === 'user') {
+            $user = $this->userRepository->findById($recipientId);
+            if ($user === null) {
+                throw new NotFoundException(Translator::trans('irm.messages.request_user_not_found', ['id' => $recipientId]));
+            }
+
+            return $this->irmRepository->findActiveOrPendingEntitlementStatusesForUser($user->id);
+        }
+
+        throw new ValidationException(Translator::trans('irm.messages.request_invalid_recipient'));
+    }
+
+    /**
      * @return array{ticket_id: int, user_entitlement_id: int, is_exception: bool}
      */
     public function requestEntitlement(RequestEntitlementDto $dto): array
@@ -1281,10 +1331,21 @@ final readonly class IrmService
             throw new NotFoundException("Die gewählte organisatorische Stelle #{$dto->targetPositionId} existiert nicht.");
         }
 
-        // Prüfen, ob Berechtigung bereits im Sollkonzept der Stelle hinterlegt ist
+        // Prüfen, ob Berechtigung bereits im Sollkonzept der Stelle hinterlegt ist oder bereits beantragt wurde (F-104)
         $existingPosEntitlements = $this->irmRepository->findEntitlementIdsForPosition($position->id);
         if (in_array($dto->entitlementId, $existingPosEntitlements, true)) {
-            throw new ValidationException("Die Berechtigung '{$entitlement->name}' ist bereits im Sollkonzept der Stelle '{$position->name}' enthalten.");
+            throw new ValidationException(Translator::trans('irm.messages.request_duplicate_position_soll', [
+                'entitlement' => $entitlement->name,
+                'position'    => $position->name,
+            ]));
+        }
+
+        $pendingPosEntitlements = $this->irmRepository->findPendingPositionEntitlementIds($position->id);
+        if (in_array($dto->entitlementId, $pendingPosEntitlements, true)) {
+            throw new ValidationException(Translator::trans('irm.messages.request_duplicate_position_pending', [
+                'entitlement' => $entitlement->name,
+                'position'    => $position->name,
+            ]));
         }
 
         $assignmentType = IrmAssignmentType::POSITION_BASED;
@@ -1471,6 +1532,19 @@ final readonly class IrmService
             if (!$isSoll && empty($justification)) {
                 throw new ValidationException('Sonderberechtigungen / Abweichungen vom Sollkonzept erfordern zwingend eine Begründung.');
             }
+        }
+
+        // Fail-Closed-Duplikatsprüfung für Einzelpersonen (F-104):
+        // Bereits aktive oder laufend beantragte Rechte dürfen nicht doppelt beantragt werden.
+        $existingUserStatuses = $this->irmRepository->findActiveOrPendingEntitlementStatusesForUser($targetUser->id);
+        if (isset($existingUserStatuses[$dto->entitlementId])) {
+            $msgKey = $existingUserStatuses[$dto->entitlementId] === 'active'
+                ? 'irm.messages.request_duplicate_user_active'
+                : 'irm.messages.request_duplicate_user_pending';
+            throw new ValidationException(Translator::trans($msgKey, [
+                'entitlement' => $entitlement->name,
+                'user'        => $targetUser->fullName(),
+            ]));
         }
 
         // Primäre Stelle & Vorgesetzter des Nutzers ermitteln

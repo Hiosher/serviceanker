@@ -22,61 +22,28 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
         'description' => $ent->description ?? '',
     ];
 }, $allEntitlements ?? [])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+
+$cisJson = json_encode(array_values(array_map(static function (\App\Models\ConfigurationItem $ci): array {
+    return [
+        'id'        => $ci->id,
+        'name'      => $ci->name,
+        'ci_number' => $ci->ciNumber,
+    ];
+}, $cis ?? [])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
 <div class="card">
     <div class="card-body">
-        <form method="POST" action="/irm/request" class="form-stack" data-irm-request-form="true" data-entitlements="<?= e((string) $entitlementsJson) ?>">
+        <form
+            method="POST"
+            action="/irm/request"
+            class="form-stack"
+            data-irm-request-form="true"
+            data-entitlements="<?= e((string) $entitlementsJson) ?>"
+            data-cis="<?= e((string) $cisJson) ?>"
+            data-recipient-endpoint="/irm/request/recipient-entitlements"
+            data-initial-ci-id="<?= (int) $selectedCiId ?>"
+        >
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-
-            <div class="form-group">
-                <label for="ci_id"><?= _e('irm.request.step_ci') ?></label>
-                <select id="ci_id" name="ci_id" class="form-control" data-searchable="true" required <?= empty($cis) ? 'disabled' : '' ?>>
-                    <option value=""><?= _e('irm.request.select_ci') ?></option>
-                    <?php foreach ($cis as $ci): ?>
-                        <option value="<?= (int) $ci->id ?>" <?= $selectedCiId === $ci->id ? 'selected' : '' ?>>
-                            <?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if (empty($cis)): ?>
-                    <small class="text-muted d-block"><?= _e('irm.request.no_cis_available') ?></small>
-                <?php endif; ?>
-            </div>
-
-            <div class="form-group">
-                <label for="entitlement_id"><?= _e('irm.request.step_entitlement') ?></label>
-                <?php
-                $initialMatching = $selectedCiId > 0
-                    ? array_values(array_filter($allEntitlements ?? [], static fn($e) => $e->ciId === $selectedCiId))
-                    : [];
-                ?>
-                <select id="entitlement_id" name="entitlement_id" class="form-control" data-searchable="true" required <?= $selectedCiId > 0 && !empty($initialMatching) ? '' : 'disabled' ?>>
-                    <?php if ($selectedCiId > 0): ?>
-                        <?php if (empty($initialMatching)): ?>
-                            <option value=""><?= _e('irm.request.entitlement_select_empty') ?></option>
-                        <?php else: ?>
-                            <option value=""><?= _e('irm.request.entitlement_select_available', ['count' => count($initialMatching)]) ?></option>
-                            <?php foreach ($initialMatching as $ent): ?>
-                                <option value="<?= (int) $ent->id ?>" title="<?= e($ent->description ?? '') ?>">
-                                    <?= _e('irm.request.entitlement_option', [
-                                        'name'       => $ent->name,
-                                        'identifier' => $ent->identifier,
-                                        'risk'       => $ent->riskLevel->label(),
-                                    ]) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    <?php else: ?>
-                        <option value=""><?= _e('irm.request.entitlement_select_first_ci') ?></option>
-                    <?php endif; ?>
-                </select>
-                <small id="entitlement_hint" class="text-muted <?= $selectedCiId > 0 && empty($initialMatching) ? 'd-block' : 'd-none' ?>">
-                    <?= $selectedCiId > 0 && empty($initialMatching) ? _e('irm.request.entitlement_empty_hint') : '' ?>
-                </small>
-                <div id="entitlement_detail_box" class="irm-entitlement-detail-box d-none">
-                    <span id="entitlement_detail_desc"></span>
-                </div>
-            </div>
 
             <div class="form-group">
                 <label><?= _e('irm.request.step_recipient') ?></label>
@@ -111,7 +78,7 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
                         </div>
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group mb-0">
                         <label for="target_user_id"><?= _e('irm.request.field_target_user') ?></label>
                         <select id="target_user_id" name="target_user_id" class="form-control" data-searchable="true">
                             <option value="<?= (int) $currentUserId ?>"><?= _e('irm.request.target_user_self') ?></option>
@@ -122,11 +89,34 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
                             <?php endforeach; ?>
                         </select>
                     </div>
+                </div>
 
-                    <div class="form-group mb-0">
-                        <label for="exception_justification"><?= _e('irm.request.field_exception_justification') ?></label>
-                        <textarea id="exception_justification" name="exception_justification" class="form-control" rows="3" placeholder="<?= _e('irm.request.field_exception_ph') ?>"></textarea>
-                    </div>
+                <small id="recipient_status_hint" class="text-muted d-none" role="status" aria-live="polite"></small>
+            </div>
+
+            <div class="form-group">
+                <label for="ci_id"><?= _e('irm.request.step_ci') ?></label>
+                <select id="ci_id" name="ci_id" class="form-control" data-searchable="true" required disabled>
+                    <?php if (empty($cis)): ?>
+                        <option value=""><?= _e('irm.request.no_cis_available_option') ?></option>
+                    <?php else: ?>
+                        <option value=""><?= _e('irm.request.ci_select_first_recipient') ?></option>
+                    <?php endif; ?>
+                </select>
+                <?php if (empty($cis)): ?>
+                    <small class="text-muted d-block"><?= _e('irm.request.no_cis_available') ?></small>
+                <?php endif; ?>
+                <small id="ci_hint" class="text-muted d-none" role="status" aria-live="polite"></small>
+            </div>
+
+            <div class="form-group">
+                <label for="entitlement_id"><?= _e('irm.request.step_entitlement') ?></label>
+                <select id="entitlement_id" name="entitlement_id" class="form-control" data-searchable="true" required disabled>
+                    <option value=""><?= _e('irm.request.entitlement_select_first_recipient_and_ci') ?></option>
+                </select>
+                <small id="entitlement_hint" class="text-muted d-none" role="status" aria-live="polite"></small>
+                <div id="entitlement_detail_box" class="irm-entitlement-detail-box d-none">
+                    <span id="entitlement_detail_desc"></span>
                 </div>
             </div>
 
@@ -147,6 +137,11 @@ $entitlementsJson = json_encode(array_values(array_map(static function (\App\Mod
             <div class="form-group mb-0">
                 <label for="justification"><?= _e('irm.request.step_justification') ?></label>
                 <textarea id="justification" name="justification" class="form-control" rows="4" placeholder="<?= _e('irm.request.field_justification_ph') ?>" required></textarea>
+            </div>
+
+            <div id="exception_justification_wrapper" class="form-group mb-0 d-none">
+                <label for="exception_justification"><?= _e('irm.request.field_exception_justification') ?></label>
+                <textarea id="exception_justification" name="exception_justification" class="form-control" rows="3" placeholder="<?= _e('irm.request.field_exception_ph') ?>"></textarea>
             </div>
 
             <div class="form-actions-end">
