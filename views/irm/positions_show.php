@@ -4,13 +4,17 @@ declare(strict_types=1);
 /**
  * @var \App\Models\OrgPosition $position
  * @var list<\App\Models\OrgPosition> $allPositions
+ * @var list<\App\Models\OrgPosition>|null $activePositions
  * @var list<\App\Models\UserPosition> $assignedUsers
  * @var list<\App\Models\IrmEntitlement> $sollEntitlements
  * @var list<\App\Models\IrmEntitlement> $allEntitlements
  * @var array<int, string>|null $blueprintCis
  * @var list<\App\Models\AuditLog>|null $blueprintHistory
  * @var list<\App\Models\User> $allUsers
+ * @var list<\App\Models\User>|null $activeUsers
  * @var \App\Models\User|null $supervisor
+ * @var bool|null $canDeactivateAccounts
+ * @var int|null $currentUserId
  * @var bool|null $isIrmEnabled
  * @var string|null $basePositionPath
  * @var string|null $listUrl
@@ -23,6 +27,15 @@ $canManage = !is_revisor() && (
     || \App\Core\Session::hasPermission('irm.admin')
     || \App\Core\Session::hasPermission('system.settings')
 );
+$csrfToken = \App\Core\Session::getCsrfToken();
+$activePositionsList = $activePositions ?? array_values(array_filter($allPositions, static fn($p): bool => $p->isActive));
+$activeUsersList = $activeUsers ?? array_values(array_filter($allUsers, static fn($u): bool => $u->isActive && !$u->isAnonymized));
+$canDeactivateAccounts = (bool) ($canDeactivateAccounts ?? (
+    \App\Core\Session::hasPermission('user.manage')
+    || strtolower(trim((string) \App\Core\Session::get('role_slug', ''))) === 'admin'
+));
+$currentUserId = (int) ($currentUserId ?? \App\Core\Session::get('user_id', 0));
+$todayIso = date('Y-m-d');
 
 $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 $blueprintCis = $blueprintCis ?? [];
@@ -32,7 +45,12 @@ foreach ($allEntitlements as $entObj) {
     $ciPrefix = ($entObj->ciName !== null && $entObj->ciName !== '') ? $entObj->ciName . ': ' : '';
     $entitlementLabelsById[$entObj->id] = $ciPrefix . $entObj->name . ' (' . $entObj->identifier . ')';
 }
+$targetMovePositions = array_values(array_filter(
+    $activePositionsList,
+    static fn($p): bool => (int) $p->id !== (int) $position->id
+));
 ?>
+<div data-irm-position-detail-root="true">
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="<?= e($listUrl) ?>" class="btn btn-sm btn-outline">
@@ -119,19 +137,19 @@ foreach ($allEntitlements as $entObj) {
         <?php if ($canManage): ?>
         <div class="irm-card-section">
             <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/assign" class="irm-assign-grid">
-                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                 <div class="form-group mb-0">
                     <label for="user_id"><?= _e('irm.positions_show.field_assign_user') ?></label>
                     <select id="user_id" name="user_id" class="form-control" data-searchable="true" required>
                         <option value=""><?= _e('irm.positions_show.select_user') ?></option>
-                        <?php foreach ($allUsers as $u): ?>
+                        <?php foreach ($activeUsersList as $u): ?>
                             <option value="<?= (int) $u->id ?>"><?= e($u->fullName()) ?> (<?= e($u->username) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group mb-0">
                     <label for="valid_from"><?= _e('irm.positions_show.field_valid_from') ?></label>
-                    <input type="date" id="valid_from" name="valid_from" class="form-control" value="<?= e(date('Y-m-d')) ?>">
+                    <input type="date" id="valid_from" name="valid_from" class="form-control" value="<?= e($todayIso) ?>">
                 </div>
                 <div>
                     <button type="submit" class="btn btn-sm btn-secondary irm-btn-block"><?= _e('irm.positions_show.btn_assign') ?></button>
@@ -149,31 +167,82 @@ foreach ($allEntitlements as $entObj) {
                         <th><?= _e('irm.positions_show.col_valid_from') ?></th>
                         <th><?= _e('irm.common.col_valid_until') ?></th>
                         <th><?= _e('irm.common.col_status') ?></th>
+                        <?php if ($canManage): ?>
+                            <th class="text-right"><?= _e('irm.common.col_actions') ?></th>
+                        <?php endif; ?>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($assignedUsers)): ?>
                         <tr>
-                            <td colspan="5" class="empty-cell"><?= _e('irm.positions_show.holders_empty') ?></td>
+                            <td colspan="<?= $canManage ? '6' : '5' ?>" class="empty-cell"><?= _e('irm.positions_show.holders_empty') ?></td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($assignedUsers as $up): ?>
+                            <?php
+                            $isNowActive = ($up->validUntil === null || $up->validUntil >= $todayIso);
+                            $holderAccountActive = $up->userIsActive !== false;
+                            $jmlPayload = json_encode([
+                                'user_id'        => (int) $up->userId,
+                                'user_name'      => (string) ($up->userName ?? ('#' . $up->userId)),
+                                'position_id'    => (int) $position->id,
+                                'position_name'  => $position->name . ' (' . $position->code . ')',
+                                'is_primary'     => (bool) $up->isPrimary,
+                                'user_is_active' => $holderAccountActive,
+                                'is_self'        => (int) $up->userId === $currentUserId,
+                            ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                            ?>
                             <tr>
                                 <td>
                                     <strong><?= e($up->userName) ?></strong>
                                     <?php if ($up->isPrimary): ?>
                                         <span class="badge badge-success"><?= _e('irm.positions_show.badge_primary') ?></span>
                                     <?php endif; ?>
+                                    <?php if (!$holderAccountActive): ?>
+                                        <span class="badge badge-neutral"><?= _e('irm.positions_jml.badge_account_inactive') ?></span>
+                                    <?php endif; ?>
                                 </td>
                                 <td><?= e($up->department ?? '–') ?></td>
                                 <td><?= e($up->validFrom) ?></td>
                                 <td><?= e($up->validUntil ?? __('irm.common.unlimited')) ?></td>
                                 <td>
-                                    <?php $isNowActive = ($up->validUntil === null || $up->validUntil >= date('Y-m-d')); ?>
                                     <span class="badge <?= $isNowActive ? 'badge-success' : 'badge-neutral' ?>">
                                         <?= $isNowActive ? _e('irm.positions_show.status_occupied') : _e('irm.common.status_ended') ?>
                                     </span>
                                 </td>
+                                <?php if ($canManage): ?>
+                                    <td class="table-actions">
+                                        <?php if ($isNowActive): ?>
+                                            <div class="irm-jml-row-actions">
+                                                <?php if ($holderAccountActive && !empty($targetMovePositions)): ?>
+                                                    <button type="button"
+                                                            class="btn btn-xs btn-outline"
+                                                            data-irm-mover-trigger="true"
+                                                            data-jml-payload="<?= e((string) $jmlPayload) ?>"
+                                                            title="<?= _e('irm.positions_jml.btn_row_mover_title') ?>">
+                                                        <?= svg_icon('arrow-right') ?> <?= _e('irm.positions_jml.btn_row_mover') ?>
+                                                    </button>
+                                                <?php endif; ?>
+                                                <button type="button"
+                                                        class="btn btn-xs btn-outline"
+                                                        data-irm-end-pos-trigger="true"
+                                                        data-jml-payload="<?= e((string) $jmlPayload) ?>"
+                                                        title="<?= _e('irm.positions_jml.btn_row_end_title') ?>">
+                                                    <?= svg_icon('slash') ?> <?= _e('irm.positions_jml.btn_row_end') ?>
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-xs btn-outline text-danger"
+                                                        data-irm-leaver-trigger="true"
+                                                        data-jml-payload="<?= e((string) $jmlPayload) ?>"
+                                                        title="<?= _e('irm.positions_jml.btn_row_leaver_title') ?>">
+                                                    <?= svg_icon('user-x') ?> <?= _e('irm.positions_jml.btn_row_leaver') ?>
+                                                </button>
+                                            </div>
+                                        <?php else: ?>
+                                            <span class="text-muted">–</span>
+                                        <?php endif; ?>
+                                    </td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -351,3 +420,170 @@ foreach ($allEntitlements as $entObj) {
     </div>
 </div>
 <?php endif; ?>
+
+<?php if ($canManage): ?>
+<div id="modal-irm-mover" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmMoverDetailModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="irmMoverDetailModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.mover_modal_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-mover" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form id="irm-mover-detail-form" method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/mover" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+            <input type="hidden" id="detail_mover_user_id" name="user_id" value="0">
+
+            <div class="irm-jml-summary">
+                <div class="irm-jml-summary-row">
+                    <span class="text-muted"><?= _e('irm.positions_jml.summary_employee') ?>:</span>
+                    <strong id="detail_mover_user_name">–</strong>
+                </div>
+                <div class="irm-jml-summary-row">
+                    <span class="text-muted"><?= _e('irm.positions_jml.summary_current_position') ?>:</span>
+                    <strong><?= e($position->name) ?> (<?= e($position->code) ?>)</strong>
+                </div>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="detail_mover_new_position_id"><?= _e('irm.positions_jml.mover_field_new_position') ?></label>
+                <select id="detail_mover_new_position_id" name="new_position_id" class="form-control" required>
+                    <option value=""><?= _e('irm.positions_jml.mover_select_new_position') ?></option>
+                    <?php foreach ($targetMovePositions as $tp): ?>
+                        <option value="<?= (int) $tp->id ?>"><?= e($tp->name) ?> (<?= e($tp->code) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="detail_mover_effective_date"><?= _e('irm.positions_jml.mover_field_effective_date') ?></label>
+                <input type="date" id="detail_mover_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
+            </div>
+
+            <div class="form-group mb-0">
+                <label class="irm-checkbox-label">
+                    <input type="checkbox" id="detail_mover_is_primary" name="is_primary" value="1" checked>
+                    <span><?= _e('irm.positions_jml.mover_field_is_primary') ?></span>
+                </label>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="detail_mover_comment"><?= _e('irm.positions_jml.mover_field_comment') ?></label>
+                <textarea id="detail_mover_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.mover_field_comment_ph') ?>"></textarea>
+            </div>
+
+            <p class="text-muted irm-subtext mb-0">
+                <?= $isIrmEnabled ? _e('irm.positions_jml.mover_hint_irm') : _e('irm.positions_jml.mover_hint_basic') ?>
+            </p>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-irm-mover"><?= _e('irm.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-secondary"><?= svg_icon('arrow-right') ?> <?= _e('irm.positions_jml.mover_btn_submit') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modal-irm-end-assignment" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmEndAssignmentModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="irmEndAssignmentModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.end_modal_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-end-assignment" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form id="irm-end-assignment-form" method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/end-assignment" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+            <input type="hidden" id="detail_end_user_id" name="user_id" value="0">
+
+            <div class="irm-jml-summary">
+                <div class="irm-jml-summary-row">
+                    <span class="text-muted"><?= _e('irm.positions_jml.summary_employee') ?>:</span>
+                    <strong id="detail_end_user_name">–</strong>
+                </div>
+                <div class="irm-jml-summary-row">
+                    <span class="text-muted"><?= _e('irm.positions_jml.summary_current_position') ?>:</span>
+                    <strong><?= e($position->name) ?> (<?= e($position->code) ?>)</strong>
+                </div>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="detail_end_effective_date"><?= _e('irm.positions_jml.end_field_effective_date') ?></label>
+                <input type="date" id="detail_end_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="detail_end_comment"><?= _e('irm.positions_jml.end_field_comment') ?></label>
+                <textarea id="detail_end_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.end_field_comment_ph') ?>"></textarea>
+            </div>
+
+            <p class="text-muted irm-subtext mb-0">
+                <?= $isIrmEnabled ? _e('irm.positions_jml.end_hint_irm') : _e('irm.positions_jml.end_hint_basic') ?>
+            </p>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-irm-end-assignment"><?= _e('irm.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-secondary"><?= svg_icon('slash') ?> <?= _e('irm.positions_jml.end_btn_submit') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modal-irm-leaver" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmLeaverDetailModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="irmLeaverDetailModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.leaver_modal_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-leaver" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form id="irm-leaver-detail-form" method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/leaver" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+            <input type="hidden" id="detail_leaver_user_id" name="user_id" value="0">
+
+            <div class="irm-jml-summary">
+                <div class="irm-jml-summary-row">
+                    <span class="text-muted"><?= _e('irm.positions_jml.summary_employee') ?>:</span>
+                    <strong id="detail_leaver_user_name">–</strong>
+                </div>
+                <div class="irm-jml-summary-row">
+                    <span class="text-muted"><?= _e('irm.positions_jml.summary_current_position') ?>:</span>
+                    <strong><?= e($position->name) ?> (<?= e($position->code) ?>)</strong>
+                </div>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="detail_leaver_effective_date"><?= _e('irm.positions_jml.leaver_field_effective_date') ?></label>
+                <input type="date" id="detail_leaver_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
+            </div>
+
+            <div class="form-group mb-0">
+                <label class="irm-checkbox-label">
+                    <input type="checkbox"
+                           id="detail_leaver_deactivate_account"
+                           name="deactivate_account"
+                           value="1"
+                           data-can-deactivate="<?= $canDeactivateAccounts ? '1' : '0' ?>"
+                           <?= $canDeactivateAccounts ? 'checked' : 'disabled' ?>>
+                    <span><?= _e('irm.positions_jml.leaver_field_deactivate_account') ?></span>
+                </label>
+                <small id="detail_leaver_deactivate_hint" class="text-muted<?= $canDeactivateAccounts ? ' d-none' : '' ?>">
+                    <?= !$canDeactivateAccounts ? _e('irm.positions_jml.leaver_deactivate_no_permission_hint') : '' ?>
+                </small>
+            </div>
+
+            <div class="form-group mb-0">
+                <label for="detail_leaver_comment"><?= _e('irm.positions_jml.leaver_field_comment') ?></label>
+                <textarea id="detail_leaver_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.leaver_field_comment_ph') ?>"></textarea>
+            </div>
+
+            <p class="text-muted irm-subtext mb-0">
+                <?= $isIrmEnabled ? _e('irm.positions_jml.leaver_hint_irm') : _e('irm.positions_jml.leaver_hint_basic') ?>
+            </p>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-irm-leaver"><?= _e('irm.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-danger"><?= svg_icon('user-x') ?> <?= _e('irm.positions_jml.leaver_btn_submit') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+</div>

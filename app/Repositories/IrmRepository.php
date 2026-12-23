@@ -49,7 +49,9 @@ class IrmRepository
                    sup.name AS supervisor_position_name,
                    (SELECT COUNT(DISTINCT up.user_id) 
                     FROM user_positions up 
+                    INNER JOIN users u ON u.id = up.user_id
                     WHERE up.position_id = p.id 
+                      AND u.is_active = 1
                       AND (up.valid_until IS NULL OR up.valid_until >= CURRENT_DATE())) AS assigned_users_count
             FROM org_positions p
             LEFT JOIN org_positions sup ON p.supervisor_position_id = sup.id
@@ -87,7 +89,9 @@ class IrmRepository
                    sup.name AS supervisor_position_name,
                    (SELECT COUNT(DISTINCT up.user_id) 
                     FROM user_positions up 
+                    INNER JOIN users u ON u.id = up.user_id
                     WHERE up.position_id = p.id 
+                      AND u.is_active = 1
                       AND (up.valid_until IS NULL OR up.valid_until >= CURRENT_DATE())) AS assigned_users_count
             FROM org_positions p
             LEFT JOIN org_positions sup ON p.supervisor_position_id = sup.id
@@ -218,7 +222,7 @@ class IrmRepository
     public function findUsersByPosition(int $positionId, bool $onlyActive = true): array
     {
         $sql = "
-            SELECT up.*, u.first_name, u.last_name, u.department, p.name AS position_name, p.code AS position_code
+            SELECT up.*, u.first_name, u.last_name, u.username AS user_username, u.is_active AS user_is_active, u.department, p.name AS position_name, p.code AS position_code
             FROM user_positions up
             JOIN users u ON up.user_id = u.id
             JOIN org_positions p ON up.position_id = p.id
@@ -231,6 +235,29 @@ class IrmRepository
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute([':position_id' => $positionId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static fn(array $r) => UserPosition::fromDatabaseRow($r), $rows);
+    }
+
+    /**
+     * Liefert alle aktuell aktiven Stellenbesetzungen aktiver Benutzer über alle Stellen hinweg
+     * (z. B. für die zentrale Mover-/Leaver-Erfassung unter /irm/positions).
+     *
+     * @return list<UserPosition>
+     */
+    public function findAllActiveUserPositions(): array
+    {
+        $stmt = $this->pdo->query("
+            SELECT up.*, u.first_name, u.last_name, u.username AS user_username, u.is_active AS user_is_active, u.department,
+                   p.name AS position_name, p.code AS position_code
+            FROM user_positions up
+            JOIN users u ON up.user_id = u.id
+            JOIN org_positions p ON up.position_id = p.id
+            WHERE (up.valid_until IS NULL OR up.valid_until >= CURRENT_DATE())
+              AND u.is_active = 1
+            ORDER BY u.last_name ASC, u.first_name ASC, up.is_primary DESC, p.name ASC, up.id ASC
+        ");
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => UserPosition::fromDatabaseRow($r), $rows);
@@ -251,13 +278,21 @@ class IrmRepository
             $clearStmt->execute([':user_id' => $userId]);
         }
 
+        // Warum: Historische, bereits beendete Zuordnungen bleiben erhalten; nur aktive/überlappende
+        // oder tagesgleiche (uq_user_pos_period) Einträge derselben Stelle werden aktualisiert.
         $checkStmt = $this->pdo->prepare("
             SELECT id FROM user_positions
-            WHERE user_id = :user_id AND position_id = :position_id
+            WHERE user_id = :user_id
+              AND position_id = :position_id
+              AND (valid_from = :valid_from_exact OR valid_until IS NULL OR valid_until >= :valid_from_check)
+            ORDER BY id DESC
+            LIMIT 1
         ");
         $checkStmt->execute([
-            ':user_id'     => $userId,
-            ':position_id' => $positionId,
+            ':user_id'          => $userId,
+            ':position_id'      => $positionId,
+            ':valid_from_exact' => $validFrom,
+            ':valid_from_check' => $validFrom,
         ]);
         $existingId = $checkStmt->fetchColumn();
 

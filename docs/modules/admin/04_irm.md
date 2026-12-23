@@ -36,8 +36,11 @@ Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menü
    * Ordne jeder Stelle die Standard-Berechtigungen zu, die jeder Inhaber dieser Funktion zwingend benötigt.
    * Nutze den integrierten **Anwendungsfilter**, um bei großen Berechtigungskatalogen gezielt einzelne Systeme zu bearbeiten (Auswahlen in ausgeblendeten Anwendungen bleiben beim Speichern erhalten).
    * Jede Änderung am Sollkonzept erfordert einen **Pflichtkommentar** (mind. 5 Zeichen) und erscheint revisionssicher in der direkt angezeigten **Änderungshistorie**.
-3. **Benutzer zuordnen (Joiner / Mover):**
-   * Weise Mitarbeitern ihre Stelle zu. Der `PositionService` berechnet sofort das Delta: Fehlende Soll-Berechtigungen werden automatisch zur Provisionierung eingereiht, nicht mehr gültige Stellenrechte der alten Position werden automatisch zum Entzug (`Revoke`) vorgemerkt.
+3. **Personalveränderungen erfassen (Joiner / Mover / Stellenbeendigung / Leaver):**
+   * **Eintritt (Joiner):** Weise Mitarbeitern in der Detailansicht (`/irm/positions/{id}`) ihre Stelle zu. Fehlende Soll-Berechtigungen werden automatisch zur Provisionierung (`Grant`) eingereiht.
+   * **Stellenwechsel (Mover):** Starte direkt über die Toolbar unter `/irm/positions` (*Stellenwechsel (Mover)*) oder direkt an einem aktiven Stelleninhaber unter `/irm/positions/{id}` (*Wechseln*) den Stellenwechsel inkl. Wechseldatum und optionaler Begründung. Die bisherige Stelle wird zum Vortag beendet, die neue Stelle ab Stichtag besetzt und das Sollkonzept-Delta sofort berechnet (neue Soll-Rechte `Grant`, nicht mehr gedeckte stellenbasierte Altrechte `Revoke`; direkte Sonderrechte bleiben erhalten).
+   * **Einzelstelle beenden:** Über *Beenden* an einem aktiven Stelleninhaber unter `/irm/positions/{id}` beendest du ausschließlich diese eine Besetzung (z. B. Zweitstelle oder Vertretung), ohne weitere Stellen, Sonderrechte oder das Benutzerkonto zu beeinträchtigen.
+   * **Austritt (Leaver):** Über *Austritt (Leaver)* in der Toolbar von `/irm/positions` oder *Austritt* an einem Stelleninhaber unter `/irm/positions/{id}` werden alle aktiven Stellen beendet, sämtliche aktiven und anstehenden Berechtigungen (inkl. direkter Sonderrechte) zum Entzug (`Revoke`) eingereiht und – sofern du über `user.manage` verfügst (für privilegierte Admin-/Revisor-/4AP-Konten ausschließlich Systemadministratoren, unter Wahrung des Min-2-Admin-Lockout-Schutzes) – das Benutzerkonto gleichzeitig deaktiviert.
 
 ### 2.2 Berechtigungskatalog, Provisionierungs-Schnittstellen & Auto-Provisioning (`/irm/entitlements`, `/irm/entitlements/connectors`)
 1. **Berechtigung anlegen & bearbeiten:**

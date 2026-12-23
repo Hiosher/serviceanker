@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DemoMode;
 use App\Core\EventDispatcher;
 use App\Core\Translator;
 use App\DTOs\AssignUserPositionDto;
@@ -11,7 +12,10 @@ use App\DTOs\CreateCertificationCampaignDto;
 use App\DTOs\CreateIrmEntitlementDto;
 use App\DTOs\CreateOrgPositionDto;
 use App\DTOs\DecideCertificationItemDto;
+use App\DTOs\EndUserPositionDto;
 use App\DTOs\IrmDeltaResultDto;
+use App\DTOs\MoveUserPositionDto;
+use App\DTOs\ProcessUserDepartureDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\RegularizeCertificationItemDto;
 use App\DTOs\RequestEntitlementDto;
@@ -39,10 +43,12 @@ use App\Models\ConfigurationItem;
 use App\Models\IrmCertificationCampaign;
 use App\Models\IrmEntitlement;
 use App\Models\OrgPosition;
+use App\Models\User;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\IrmTargetSystemRepository;
+use App\Repositories\RoleRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use DateTimeImmutable;
@@ -50,11 +56,11 @@ use PDO;
 use Throwable;
 
 /**
- * Zentraler Domänen-Service für das Identity & Rights Management (F-037 / F-041).
+ * Zentraler Domänen-Service für das Identity & Rights Management (F-014 / F-058 / F-100 / F-103).
  *
  * Architektur- & Sicherheits-Invarianten:
  * - Orchestriert organisatorische Stellen (`org_positions`), CI-bezogene Berechtigungen (`irm_entitlements`),
- *   automatisierte JML-Delta-Prozesse (Joiner/Mover/Leaver), die 2-stufige Antrags-Policy-Engine
+ *   automatisierte JML-Delta-Prozesse (Joiner/Mover/Stellenbeendigung/Leaver), die 2-stufige Antrags-Policy-Engine
  *   (Vorgesetzten- und System-Owner-Freigabe) sowie Access-Review-/Rezertifizierungskampagnen.
  * - Transaktionshoheit (Architekturregel 5) und lückenloser Append-Only Audit-Trail (Architekturregel 7).
  */
@@ -71,6 +77,7 @@ final readonly class IrmService
         private ?EventDispatcher $eventDispatcher = null,
         private ?IrmTargetSystemService $targetSystemService = null,
         private ?IrmProvisioningConnectorRepository $connectorRepository = null,
+        private ?RoleRepository $roleRepository = null,
     ) {}
 
     public function getTargetSystemService(): IrmTargetSystemService
@@ -514,14 +521,27 @@ final readonly class IrmService
         if ($user === null) {
             throw new NotFoundException("Benutzer #{$dto->userId} nicht gefunden.");
         }
+        if (!$user->isActive) {
+            throw new ValidationException(Translator::trans('irm.messages.jml_user_inactive'));
+        }
 
         $pos = $this->irmRepository->findPositionById($dto->positionId);
         if ($pos === null) {
             throw new NotFoundException("Stelle #{$dto->positionId} nicht gefunden.");
         }
+        if (!$pos->isActive) {
+            throw new ValidationException(Translator::trans('irm.messages.jml_position_inactive'));
+        }
 
         $today = $this->clock->now()->format('Y-m-d');
-        $validFrom = $dto->validFrom !== '' ? $dto->validFrom : $today;
+        $validFrom = $this->parseIsoDate($dto->validFrom, $today);
+        $validUntil = null;
+        if ($dto->validUntil !== null && trim($dto->validUntil) !== '') {
+            $validUntil = $this->parseIsoDate($dto->validUntil, null);
+            if ($validUntil < $validFrom) {
+                throw new ValidationException(Translator::trans('irm.messages.jml_invalid_date_range'));
+            }
+        }
 
         $this->pdo->beginTransaction();
         try {
@@ -530,7 +550,7 @@ final readonly class IrmService
                 positionId: $dto->positionId,
                 isPrimary:  $dto->isPrimary,
                 validFrom:  $validFrom,
-                validUntil: $dto->validUntil,
+                validUntil: $validUntil,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -545,7 +565,7 @@ final readonly class IrmService
                     'position'    => $pos->name,
                     'is_primary'  => $dto->isPrimary,
                     'valid_from'  => $validFrom,
-                    'valid_until' => $dto->validUntil,
+                    'valid_until' => $validUntil,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -620,138 +640,191 @@ final readonly class IrmService
     }
 
     /**
-     * Stellenwechsel (Mover):
-     * Beendet die alte Stelle, weist die neue Stelle zu, berechnet das Delta:
-     * Delta_Neu: wird provisioniert
-     * Delta_Alt: wird entzogen (sofern nicht durch andere aktive Stellen oder Ausnahmen abgedeckt)
+     * Stellenwechsel (Mover, F-103):
+     * Beendet die alte Stelle zum Vortag des Stichtags (inklusive `valid_until`-Semantik),
+     * weist die neue Stelle ab Stichtag zu und berechnet bei aktivem IRM das Sollkonzept-Delta:
+     * - Delta_Neu: wird provisioniert (GRANT)
+     * - Delta_Alt: wird entzogen (REVOKE), sofern nicht durch andere aktive Stellen oder Ausnahmen gedeckt.
      */
-    public function changeUserPosition(
-        int $userId,
-        int $oldPositionId,
-        int $newPositionId,
-        bool $isPrimary,
+    public function moveUserPosition(
+        MoveUserPositionDto $dto,
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
+        bool $evaluateSollEntitlements = true,
     ): IrmDeltaResultDto {
-        $user = $this->userRepository->findById($userId);
+        $user = $this->userRepository->findById($dto->userId);
         if ($user === null) {
-            throw new NotFoundException("Benutzer #{$userId} nicht gefunden.");
+            throw new NotFoundException("Benutzer #{$dto->userId} nicht gefunden.");
+        }
+        if (!$user->isActive) {
+            throw new ValidationException(Translator::trans('irm.messages.jml_user_inactive'));
         }
 
-        $oldPos = $this->irmRepository->findPositionById($oldPositionId);
-        $newPos = $this->irmRepository->findPositionById($newPositionId);
+        if ($dto->oldPositionId === $dto->newPositionId) {
+            throw new ValidationException(Translator::trans('irm.messages.mover_same_position'));
+        }
+
+        $oldPos = $this->irmRepository->findPositionById($dto->oldPositionId);
+        $newPos = $this->irmRepository->findPositionById($dto->newPositionId);
         if ($oldPos === null || $newPos === null) {
             throw new NotFoundException('Alte oder neue Stelle nicht gefunden.');
         }
+        if (!$newPos->isActive) {
+            throw new ValidationException(Translator::trans('irm.messages.jml_position_inactive'));
+        }
 
         $today = $this->clock->now()->format('Y-m-d');
+        $effectiveDate = $this->resolveImmediateEffectiveDate($dto->effectiveDate, $today);
+        // Warum: `valid_until` wird in allen Abfragen und Views inklusiv (`>= CURRENT_DATE()`) geprüft.
+        // Das Enddatum auf `effectiveDate - 1 Tag` stellt sicher, dass die alte Stelle ab dem Stichtag
+        // sofort als beendet gilt und nahtlos an die neue Stelle ab `effectiveDate` anschließt.
+        $endDate = (new DateTimeImmutable($effectiveDate))->modify('-1 day')->format('Y-m-d');
+        $cleanComment = $this->normalizeOptionalComment($dto->comment);
+
+        $currentActivePositions = $this->irmRepository->findUserPositions($dto->userId, onlyActive: true);
+        $holdsOldPosition = false;
+        foreach ($currentActivePositions as $up) {
+            if ($up->positionId === $dto->oldPositionId) {
+                $holdsOldPosition = true;
+                break;
+            }
+        }
+        if (!$holdsOldPosition) {
+            throw new ValidationException(Translator::trans('irm.messages.mover_source_not_held'));
+        }
 
         $this->pdo->beginTransaction();
         try {
-            // 1. Alte Stelle beenden
-            $this->irmRepository->endUserPosition($userId, $oldPositionId, $today);
+            // 1. Alte Stelle zum Vortag des Wechseldatums beenden
+            $this->irmRepository->endUserPosition($dto->userId, $dto->oldPositionId, $endDate);
 
-            // 2. Neue Stelle zuweisen
+            // 2. Neue Stelle ab Stichtag zuweisen
             $this->irmRepository->assignUserToPosition(
-                userId:     $userId,
-                positionId: $newPositionId,
-                isPrimary:  $isPrimary,
-                validFrom:  $today,
+                userId:     $dto->userId,
+                positionId: $dto->newPositionId,
+                isPrimary:  $dto->isPrimary,
+                validFrom:  $effectiveDate,
                 validUntil: null,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
                 entityType:  'user_position',
-                entityId:    $userId,
+                entityId:    $dto->userId,
                 action:      'user_position_changed',
-                oldValues:   ['position_id' => $oldPositionId, 'position' => $oldPos->name],
-                newValues:   ['position_id' => $newPositionId, 'position' => $newPos->name],
+                oldValues:   [
+                    'position_id' => $dto->oldPositionId,
+                    'position'    => $oldPos->name,
+                ],
+                newValues:   [
+                    'position_id'              => $dto->newPositionId,
+                    'position'                 => $newPos->name,
+                    'is_primary'               => $dto->isPrimary,
+                    'effective_date'           => $effectiveDate,
+                    'old_position_valid_until' => $endDate,
+                    'comment'                  => $cleanComment !== '' ? $cleanComment : null,
+                ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
             ));
-
-            // 3. Delta ermitteln
-            // Alle aktiven Stellen des Users ermitteln
-            $activeUserPositions = $this->irmRepository->findUserPositions($userId, onlyActive: true);
-            $activePositionIds = array_map(static fn($p) => $p->positionId, $activeUserPositions);
-
-            // Ziel-Sollrechte über alle aktiven Stellen
-            $targetSollIds = $this->irmRepository->findEntitlementIdsForPositions($activePositionIds);
-
-            // Aktuelle Benutzer-Rechte
-            $currentEntitlements = $this->irmRepository->findUserEntitlements($userId);
-            $currentActiveIds = [];
-            $positionBasedMap = []; // entitlement_id => user_entitlement
-            foreach ($currentEntitlements as $ue) {
-                if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
-                    $currentActiveIds[] = $ue->entitlementId;
-                    if ($ue->assignmentType === IrmAssignmentType::POSITION_BASED) {
-                        $positionBasedMap[$ue->entitlementId] = $ue;
-                    }
-                }
-            }
 
             $addedIds = [];
             $revokedIds = [];
             $queuedJobIds = [];
 
-            // 3a. Neu hinzukommende Rechte provisionieren
-            foreach ($targetSollIds as $targetId) {
-                if (!in_array($targetId, $currentActiveIds, true)) {
-                    $ueId = $this->irmRepository->insertUserEntitlement(
-                        userId:             $userId,
-                        entitlementId:      $targetId,
-                        assignmentType:     IrmAssignmentType::POSITION_BASED,
-                        sourcePositionId:   $newPositionId,
-                        ticketId:           null,
-                        status:             IrmEntitlementStatus::PENDING_PROVISIONING,
-                        validFrom:          $today,
-                        validUntil:         null,
-                    );
-                    $addedIds[] = $targetId;
-                    $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
-                    $queuedJobIds[] = $qId;
-
-                    $this->auditLogger->record(new RecordAuditLogDto(
-                        actorUserId: $actorUserId,
-                        entityType:  'irm_user_entitlement',
-                        entityId:    $ueId,
-                        action:      'irm_entitlement_granted_by_mover',
-                        oldValues:   null,
-                        newValues:   ['entitlement_id' => $targetId, 'position_id' => $newPositionId],
-                        ipAddress:   $ipAddress,
-                        userAgent:   $userAgent,
-                    ));
+            if ($evaluateSollEntitlements) {
+                // 3. Delta über alle verbleibenden aktiven Stellen des Benutzers ermitteln
+                $activeUserPositions = $this->irmRepository->findUserPositions($dto->userId, onlyActive: true);
+                $activePositionIds = [];
+                foreach ($activeUserPositions as $up) {
+                    if ($up->positionId !== $dto->oldPositionId) {
+                        $activePositionIds[] = $up->positionId;
+                    }
                 }
-            }
+                if (!in_array($dto->newPositionId, $activePositionIds, true)) {
+                    $activePositionIds[] = $dto->newPositionId;
+                }
+                $activePositionIds = array_values(array_unique($activePositionIds));
 
-            // 3b. Nicht mehr im Sollkonzept enthaltene Rechte entziehen
-            foreach ($positionBasedMap as $heldEntId => $ue) {
-                if (!in_array($heldEntId, $targetSollIds, true)) {
-                    $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
-                    $revokedIds[] = $heldEntId;
-                    $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
-                    $queuedJobIds[] = $qId;
+                $targetSollIds = $this->irmRepository->findEntitlementIdsForPositions($activePositionIds);
 
-                    $this->auditLogger->record(new RecordAuditLogDto(
-                        actorUserId: $actorUserId,
-                        entityType:  'irm_user_entitlement',
-                        entityId:    $ue->id,
-                        action:      'irm_entitlement_revoked_by_mover',
-                        oldValues:   ['status' => $ue->status->value, 'entitlement_id' => $heldEntId],
-                        newValues:   ['status' => IrmEntitlementStatus::PENDING_REVOCATION->value, 'action' => 'revoke'],
-                        ipAddress:   $ipAddress,
-                        userAgent:   $userAgent,
-                    ));
+                $currentEntitlements = $this->irmRepository->findUserEntitlements($dto->userId);
+                $currentActiveIds = [];
+                $positionBasedList = [];
+                foreach ($currentEntitlements as $ue) {
+                    if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
+                        $currentActiveIds[] = $ue->entitlementId;
+                        if ($ue->assignmentType === IrmAssignmentType::POSITION_BASED) {
+                            $positionBasedList[] = $ue;
+                        }
+                    }
+                }
+
+                // 3a. Neu hinzukommende Rechte provisionieren
+                foreach ($targetSollIds as $targetId) {
+                    if (!in_array($targetId, $currentActiveIds, true)) {
+                        $ueId = $this->irmRepository->insertUserEntitlement(
+                            userId:             $dto->userId,
+                            entitlementId:      $targetId,
+                            assignmentType:     IrmAssignmentType::POSITION_BASED,
+                            sourcePositionId:   $dto->newPositionId,
+                            ticketId:           null,
+                            status:             IrmEntitlementStatus::PENDING_PROVISIONING,
+                            validFrom:          $effectiveDate,
+                            validUntil:         null,
+                        );
+                        $addedIds[] = $targetId;
+                        $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                        $queuedJobIds[] = $qId;
+
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $actorUserId,
+                            entityType:  'irm_user_entitlement',
+                            entityId:    $ueId,
+                            action:      'irm_entitlement_granted_by_mover',
+                            oldValues:   null,
+                            newValues:   [
+                                'entitlement_id' => $targetId,
+                                'position_id'    => $dto->newPositionId,
+                                'effective_date' => $effectiveDate,
+                            ],
+                            ipAddress:   $ipAddress,
+                            userAgent:   $userAgent,
+                        ));
+                    }
+                }
+
+                // 3b. Nicht mehr im Sollkonzept enthaltene stellenbasierte Rechte entziehen
+                foreach ($positionBasedList as $ue) {
+                    if (!in_array($ue->entitlementId, $targetSollIds, true)) {
+                        $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
+                        $revokedIds[] = $ue->entitlementId;
+                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        $queuedJobIds[] = $qId;
+
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $actorUserId,
+                            entityType:  'irm_user_entitlement',
+                            entityId:    $ue->id,
+                            action:      'irm_entitlement_revoked_by_mover',
+                            oldValues:   ['status' => $ue->status->value, 'entitlement_id' => $ue->entitlementId],
+                            newValues:   [
+                                'status'         => IrmEntitlementStatus::PENDING_REVOCATION->value,
+                                'action'         => 'revoke',
+                                'effective_date' => $effectiveDate,
+                            ],
+                            ipAddress:   $ipAddress,
+                            userAgent:   $userAgent,
+                        ));
+                    }
                 }
             }
 
             $this->pdo->commit();
 
             return new IrmDeltaResultDto(
-                userId:                $userId,
+                userId:                $dto->userId,
                 addedEntitlementIds:   $addedIds,
                 revokedEntitlementIds: $revokedIds,
                 queuedJobIds:          $queuedJobIds,
@@ -765,77 +838,144 @@ final readonly class IrmService
     }
 
     /**
-     * Austritt (Leaver):
-     * Schließt alle aktiven Stellen und entzieht ausnahmslos ALLE aktiven und anstehenden Berechtigungen.
+     * Abwärtskompatibler Wrapper für Stellenwechsel (Mover).
      */
-    public function handleUserDeparture(
+    public function changeUserPosition(
         int $userId,
+        int $oldPositionId,
+        int $newPositionId,
+        bool $isPrimary,
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
-        bool $deactivateAccount = true,
+        bool $evaluateSollEntitlements = true,
     ): IrmDeltaResultDto {
-        $user = $this->userRepository->findById($userId);
+        return $this->moveUserPosition(
+            dto: new MoveUserPositionDto(
+                userId:        $userId,
+                oldPositionId: $oldPositionId,
+                newPositionId: $newPositionId,
+                isPrimary:     $isPrimary,
+            ),
+            actorUserId:              $actorUserId,
+            ipAddress:                $ipAddress,
+            userAgent:                $userAgent,
+            evaluateSollEntitlements: $evaluateSollEntitlements,
+        );
+    }
+
+    /**
+     * Beendet eine einzelne aktive Stellenbesetzung (z. B. Aufgabe einer Zweitstelle / Stellvertretung, F-103).
+     * Entzieht bei aktivem IRM ausschließlich stellenbasierte Rechte, die durch keine verbleibende
+     * aktive Stelle mehr gedeckt sind; direkte Sonderrechte und das Benutzerkonto bleiben unverändert.
+     */
+    public function endUserPositionAssignment(
+        EndUserPositionDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+        bool $evaluateSollEntitlements = true,
+    ): IrmDeltaResultDto {
+        $user = $this->userRepository->findById($dto->userId);
         if ($user === null) {
-            throw new NotFoundException("Benutzer #{$userId} nicht gefunden.");
+            throw new NotFoundException("Benutzer #{$dto->userId} nicht gefunden.");
+        }
+
+        $pos = $this->irmRepository->findPositionById($dto->positionId);
+        if ($pos === null) {
+            throw new NotFoundException("Stelle #{$dto->positionId} nicht gefunden.");
         }
 
         $today = $this->clock->now()->format('Y-m-d');
+        $effectiveDate = $this->resolveImmediateEffectiveDate($dto->effectiveDate, $today);
+        $endDate = (new DateTimeImmutable($effectiveDate))->modify('-1 day')->format('Y-m-d');
+        $cleanComment = $this->normalizeOptionalComment($dto->comment);
+
+        $currentActivePositions = $this->irmRepository->findUserPositions($dto->userId, onlyActive: true);
+        $holdsPosition = false;
+        foreach ($currentActivePositions as $up) {
+            if ($up->positionId === $dto->positionId) {
+                $holdsPosition = true;
+                break;
+            }
+        }
+        if (!$holdsPosition) {
+            throw new ValidationException(Translator::trans('irm.messages.end_position_not_held'));
+        }
 
         $this->pdo->beginTransaction();
         try {
-            // Alle Stellen beenden
-            $this->irmRepository->endAllUserPositions($userId, $today);
-
-            if ($deactivateAccount) {
-                if ($user->isActive && $user->role === \App\Enums\UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
-                    throw new \App\Exceptions\ValidationException(
-                        'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
-                    );
-                }
-                $this->userRepository->deactivateUser($userId, $this->clock->now());
-            }
+            $this->irmRepository->endUserPosition($dto->userId, $dto->positionId, $endDate);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
-                entityType:  'user',
-                entityId:    $userId,
-                action:      'user_departure_processed',
-                oldValues:   ['is_active' => $user->isActive],
-                newValues:   ['is_active' => false, 'departure_date' => $today],
+                entityType:  'user_position',
+                entityId:    $dto->userId,
+                action:      'user_position_ended',
+                oldValues:   [
+                    'position_id' => $dto->positionId,
+                    'position'    => $pos->name,
+                ],
+                newValues:   [
+                    'position_id'    => $dto->positionId,
+                    'position'       => $pos->name,
+                    'effective_date' => $effectiveDate,
+                    'valid_until'    => $endDate,
+                    'comment'        => $cleanComment !== '' ? $cleanComment : null,
+                ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
             ));
 
-            $activeEntitlements = $this->irmRepository->findUserEntitlements($userId);
             $revokedIds = [];
             $queuedJobIds = [];
 
-            foreach ($activeEntitlements as $ue) {
-                if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
-                    $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
-                    $revokedIds[] = $ue->entitlementId;
+            if ($evaluateSollEntitlements) {
+                $remainingPositions = $this->irmRepository->findUserPositions($dto->userId, onlyActive: true);
+                $remainingPositionIds = [];
+                foreach ($remainingPositions as $up) {
+                    if ($up->positionId !== $dto->positionId) {
+                        $remainingPositionIds[] = $up->positionId;
+                    }
+                }
+                $remainingPositionIds = array_values(array_unique($remainingPositionIds));
+                $targetSollIds = $this->irmRepository->findEntitlementIdsForPositions($remainingPositionIds);
 
-                    $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
-                    $queuedJobIds[] = $qId;
+                $currentEntitlements = $this->irmRepository->findUserEntitlements($dto->userId);
+                foreach ($currentEntitlements as $ue) {
+                    if (
+                        ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING)
+                        && $ue->assignmentType === IrmAssignmentType::POSITION_BASED
+                        && !in_array($ue->entitlementId, $targetSollIds, true)
+                    ) {
+                        $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
+                        $revokedIds[] = $ue->entitlementId;
+                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        $queuedJobIds[] = $qId;
 
-                    $this->auditLogger->record(new RecordAuditLogDto(
-                        actorUserId: $actorUserId,
-                        entityType:  'irm_user_entitlement',
-                        entityId:    $ue->id,
-                        action:      'irm_entitlement_revoked_by_leaver',
-                        oldValues:   ['status' => $ue->status->value],
-                        newValues:   ['status' => IrmEntitlementStatus::PENDING_REVOCATION->value],
-                        ipAddress:   $ipAddress,
-                        userAgent:   $userAgent,
-                    ));
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $actorUserId,
+                            entityType:  'irm_user_entitlement',
+                            entityId:    $ue->id,
+                            action:      'irm_entitlement_revoked_by_position_end',
+                            oldValues:   ['status' => $ue->status->value, 'entitlement_id' => $ue->entitlementId],
+                            newValues:   [
+                                'status'         => IrmEntitlementStatus::PENDING_REVOCATION->value,
+                                'action'         => 'revoke',
+                                'position_id'    => $dto->positionId,
+                                'effective_date' => $effectiveDate,
+                            ],
+                            ipAddress:   $ipAddress,
+                            userAgent:   $userAgent,
+                        ));
+                    }
                 }
             }
 
             $this->pdo->commit();
 
             return new IrmDeltaResultDto(
-                userId:                $userId,
+                userId:                $dto->userId,
                 addedEntitlementIds:   [],
                 revokedEntitlementIds: $revokedIds,
                 queuedJobIds:          $queuedJobIds,
@@ -845,6 +985,242 @@ final readonly class IrmService
                 $this->pdo->rollBack();
             }
             throw $e;
+        }
+    }
+
+    /**
+     * Austritt (Leaver, F-103):
+     * Beendet alle aktiven Stellenbesetzungen zum Vortag des Stichtags, entzieht bei aktivem IRM
+     * ausnahmslos ALLE aktiven und anstehenden Berechtigungen (inkl. direkter Sonderrechte)
+     * und deaktiviert optional – unter Wahrung aller Sicherheits- und Lockout-Invarianten – das Benutzerkonto.
+     */
+    public function processUserDeparture(
+        ProcessUserDepartureDto $dto,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+        bool $evaluateSollEntitlements = true,
+        ?bool $actorIsSystemAdmin = null,
+        ?bool $actorCanManageUsers = null,
+    ): IrmDeltaResultDto {
+        $user = $this->userRepository->findById($dto->userId);
+        if ($user === null) {
+            throw new NotFoundException("Benutzer #{$dto->userId} nicht gefunden.");
+        }
+
+        $today = $this->clock->now()->format('Y-m-d');
+        $effectiveDate = $this->resolveImmediateEffectiveDate($dto->effectiveDate, $today);
+        $endDate = (new DateTimeImmutable($effectiveDate))->modify('-1 day')->format('Y-m-d');
+        $cleanComment = $this->normalizeOptionalComment($dto->comment);
+
+        if ($dto->deactivateAccount) {
+            if ($dto->userId === $actorUserId) {
+                throw new ValidationException(Translator::trans('irm.messages.leaver_self_deactivate_forbidden'));
+            }
+            if ($actorCanManageUsers === false) {
+                throw new AuthorizationException(Translator::trans('irm.messages.leaver_deactivate_permission_denied'));
+            }
+            if ($actorIsSystemAdmin === false && $this->isPrivilegedUserAccount($user)) {
+                throw new AuthorizationException(Translator::trans('irm.messages.leaver_privileged_deactivate_forbidden'));
+            }
+            DemoMode::assertDemoAccountMutable($user->username, Translator::trans('irm.messages.leaver_demo_action_label'));
+
+            if (
+                $user->isActive
+                && ($user->isSystemAdmin() || $user->role === UserRole::ADMIN)
+                && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS
+            ) {
+                throw new ValidationException(
+                    'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
+                );
+            }
+        }
+
+        $activePositionsBefore = $this->irmRepository->findUserPositions($dto->userId, onlyActive: true);
+        $endedPositionIds = array_values(array_unique(array_map(static fn($up): int => $up->positionId, $activePositionsBefore)));
+        $endedPositionNames = array_values(array_filter(array_map(static fn($up): ?string => $up->positionName, $activePositionsBefore)));
+
+        $this->pdo->beginTransaction();
+        try {
+            // Alle aktiven Stellen zum Vortag des Austrittsdatums beenden
+            $this->irmRepository->endAllUserPositions($dto->userId, $endDate);
+
+            $accountDeactivated = false;
+            if ($dto->deactivateAccount && $user->isActive) {
+                $this->userRepository->deactivateUser($dto->userId, $this->clock->now());
+                $accountDeactivated = true;
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'user',
+                entityId:    $dto->userId,
+                action:      'user_departure_processed',
+                oldValues:   [
+                    'is_active'           => $user->isActive,
+                    'active_position_ids' => $endedPositionIds,
+                ],
+                newValues:   [
+                    'is_active'             => $accountDeactivated ? false : $user->isActive,
+                    'account_deactivated'   => $accountDeactivated,
+                    'departure_date'        => $effectiveDate,
+                    'positions_valid_until' => $endDate,
+                    'ended_positions'       => $endedPositionNames,
+                    'comment'               => $cleanComment !== '' ? $cleanComment : null,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $revokedIds = [];
+            $queuedJobIds = [];
+
+            if ($evaluateSollEntitlements) {
+                $activeEntitlements = $this->irmRepository->findUserEntitlements($dto->userId);
+
+                foreach ($activeEntitlements as $ue) {
+                    if ($ue->status === IrmEntitlementStatus::ACTIVE || $ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
+                        $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
+                        $revokedIds[] = $ue->entitlementId;
+
+                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        $queuedJobIds[] = $qId;
+
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $actorUserId,
+                            entityType:  'irm_user_entitlement',
+                            entityId:    $ue->id,
+                            action:      'irm_entitlement_revoked_by_leaver',
+                            oldValues:   ['status' => $ue->status->value],
+                            newValues:   [
+                                'status'         => IrmEntitlementStatus::PENDING_REVOCATION->value,
+                                'departure_date' => $effectiveDate,
+                            ],
+                            ipAddress:   $ipAddress,
+                            userAgent:   $userAgent,
+                        ));
+                    }
+                }
+            }
+
+            $this->pdo->commit();
+
+            return new IrmDeltaResultDto(
+                userId:                $dto->userId,
+                addedEntitlementIds:   [],
+                revokedEntitlementIds: $revokedIds,
+                queuedJobIds:          $queuedJobIds,
+            );
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Abwärtskompatibler Wrapper für Austritt (Leaver).
+     */
+    public function handleUserDeparture(
+        int $userId,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+        bool $deactivateAccount = true,
+        bool $evaluateSollEntitlements = true,
+    ): IrmDeltaResultDto {
+        return $this->processUserDeparture(
+            dto: new ProcessUserDepartureDto(
+                userId:            $userId,
+                deactivateAccount: $deactivateAccount,
+            ),
+            actorUserId:              $actorUserId,
+            ipAddress:                $ipAddress,
+            userAgent:                $userAgent,
+            evaluateSollEntitlements: $evaluateSollEntitlements,
+        );
+    }
+
+    private function parseIsoDate(string $rawDate, ?string $fallback): string
+    {
+        $clean = trim($rawDate);
+        if ($clean === '') {
+            if ($fallback !== null) {
+                return $fallback;
+            }
+            throw new ValidationException(Translator::trans('irm.messages.jml_invalid_date'));
+        }
+
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $clean);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $clean) {
+            throw new ValidationException(Translator::trans('irm.messages.jml_invalid_date'));
+        }
+
+        return $clean;
+    }
+
+    private function resolveImmediateEffectiveDate(string $rawDate, string $today): string
+    {
+        $date = $this->parseIsoDate($rawDate, $today);
+        if ($date > $today) {
+            throw new ValidationException(Translator::trans('irm.messages.jml_future_date_not_supported'));
+        }
+
+        return $date;
+    }
+
+    private function normalizeOptionalComment(string $comment): string
+    {
+        $clean = trim($comment);
+        $len = function_exists('mb_strlen') ? mb_strlen($clean, 'UTF-8') : strlen($clean);
+        if ($len > 1000) {
+            return function_exists('mb_substr')
+                ? mb_substr($clean, 0, 1000, 'UTF-8')
+                : substr($clean, 0, 1000);
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Prüft fail-closed, ob ein Benutzerkonto privilegiert ist (System-Admin, Revisor oder 4AP-Rolle),
+     * sodass nur ein echter System-Administrator (`role_slug === 'admin'`) dessen Konto deaktivieren darf.
+     */
+    private function isPrivilegedUserAccount(User $user): bool
+    {
+        if (
+            $user->isSystemAdmin()
+            || $user->role === UserRole::ADMIN
+            || $user->role === UserRole::REVISOR
+            || $user->roleSlug === 'revisor'
+        ) {
+            return true;
+        }
+
+        try {
+            $roleRepo = $this->roleRepository ?? new RoleRepository($this->pdo);
+            $perms = $roleRepo->findPermissionSlugsByRoleId($user->roleId);
+            if ($perms === []) {
+                return false;
+            }
+
+            $dualControlSlugs = RoleService::DUAL_CONTROL_PERMISSIONS;
+            try {
+                $stmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+                if ($stmt !== false) {
+                    $dbSlugs = array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN) ?: []));
+                    if ($dbSlugs !== []) {
+                        $dualControlSlugs = array_values(array_unique(array_merge($dualControlSlugs, $dbSlugs)));
+                    }
+                }
+            } catch (Throwable) {
+                // Fallback auf Konstantenliste bei Minimal-Test-DB
+            }
+
+            return array_intersect($perms, $dualControlSlugs) !== [];
+        } catch (Throwable) {
+            return true;
         }
     }
 

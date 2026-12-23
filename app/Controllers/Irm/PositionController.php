@@ -12,10 +12,15 @@ use App\Core\View;
 use App\DTOs\AssignUserPositionDto;
 use App\DTOs\AuditLogFilterDto;
 use App\DTOs\CreateOrgPositionDto;
+use App\DTOs\EndUserPositionDto;
+use App\DTOs\MoveUserPositionDto;
 use App\DTOs\PaginationDto;
+use App\DTOs\ProcessUserDepartureDto;
 use App\DTOs\UpdateOrgPositionDto;
 use App\Enums\SystemModule;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
+use App\Models\User;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\UserRepository;
@@ -53,6 +58,11 @@ final readonly class PositionController
         }
 
         $allPositions = $this->irmRepository->findAllPositions();
+        $activePositions = array_values(array_filter($allPositions, static fn($p): bool => $p->isActive));
+        $activeAssignments = $this->irmRepository->findAllActiveUserPositions();
+        $allUsers = $this->userRepository->findAll();
+        $activeUsers = array_values(array_filter($allUsers, static fn(User $u): bool => $u->isActive && !$u->isAnonymized));
+
         $listUrl = $this->listUrl($isIrmEnabled);
         $paged = PaginationDto::paginateArray(
             allItems:        $allPositions,
@@ -64,13 +74,18 @@ final readonly class PositionController
         );
 
         View::render('irm/positions_index', [
-            'positions'        => $paged['items'],
-            'allPositions'     => $allPositions,
-            'pagination'       => $paged['pagination'],
-            'isIrmEnabled'     => $isIrmEnabled,
-            'basePositionPath' => $this->basePositionPath($isIrmEnabled),
-            'listUrl'          => $listUrl,
-            'pageTitle'        => Translator::trans('irm.page_titles.positions_index'),
+            'positions'             => $paged['items'],
+            'allPositions'          => $allPositions,
+            'activePositions'       => $activePositions,
+            'activeAssignments'     => $activeAssignments,
+            'activeUsers'           => $activeUsers,
+            'canDeactivateAccounts' => $this->canCurrentActorDeactivateUsers(),
+            'currentUserId'         => (int) Session::get('user_id', 0),
+            'pagination'            => $paged['pagination'],
+            'isIrmEnabled'          => $isIrmEnabled,
+            'basePositionPath'      => $this->basePositionPath($isIrmEnabled),
+            'listUrl'               => $listUrl,
+            'pageTitle'             => Translator::trans('irm.page_titles.positions_index'),
         ]);
     }
 
@@ -97,10 +112,12 @@ final readonly class PositionController
         }
 
         $allPositions = $this->irmRepository->findAllPositions();
+        $activePositions = array_values(array_filter($allPositions, static fn($p): bool => $p->isActive));
         $assignedUsers = $this->irmRepository->findUsersByPosition($positionId, onlyActive: false);
         $sollEntitlements = $isIrmEnabled ? $this->irmRepository->findEntitlementsForPosition($positionId) : [];
         $allEntitlements = $isIrmEnabled ? $this->irmRepository->findAllEntitlements(onlyActive: true) : [];
         $allUsers = $this->userRepository->findAll();
+        $activeUsers = array_values(array_filter($allUsers, static fn(User $u): bool => $u->isActive && !$u->isAnonymized));
         $supervisor = $this->irmRepository->findSupervisorUserForPosition($positionId);
 
         // Eindeutige Anwendungen (CIs) für den Sollkonzept-Filter sowie Änderungshistorie aus audit_logs (F-100)
@@ -128,19 +145,23 @@ final readonly class PositionController
         }
 
         View::render('irm/positions_show', [
-            'position'         => $position,
-            'allPositions'     => $allPositions,
-            'assignedUsers'    => $assignedUsers,
-            'sollEntitlements' => $sollEntitlements,
-            'allEntitlements'  => $allEntitlements,
-            'blueprintCis'     => $blueprintCis,
-            'blueprintHistory' => $blueprintHistory,
-            'allUsers'         => $allUsers,
-            'supervisor'       => $supervisor,
-            'isIrmEnabled'     => $isIrmEnabled,
-            'basePositionPath' => $this->basePositionPath($isIrmEnabled),
-            'listUrl'          => $this->listUrl($isIrmEnabled),
-            'pageTitle'        => Translator::trans('irm.page_titles.positions_show', [
+            'position'              => $position,
+            'allPositions'          => $allPositions,
+            'activePositions'       => $activePositions,
+            'assignedUsers'         => $assignedUsers,
+            'sollEntitlements'      => $sollEntitlements,
+            'allEntitlements'       => $allEntitlements,
+            'blueprintCis'          => $blueprintCis,
+            'blueprintHistory'      => $blueprintHistory,
+            'allUsers'              => $allUsers,
+            'activeUsers'           => $activeUsers,
+            'supervisor'            => $supervisor,
+            'canDeactivateAccounts' => $this->canCurrentActorDeactivateUsers(),
+            'currentUserId'         => (int) Session::get('user_id', 0),
+            'isIrmEnabled'          => $isIrmEnabled,
+            'basePositionPath'      => $this->basePositionPath($isIrmEnabled),
+            'listUrl'               => $this->listUrl($isIrmEnabled),
+            'pageTitle'             => Translator::trans('irm.page_titles.positions_show', [
                 'name' => $position->name,
                 'code' => $position->code,
             ]),
@@ -292,6 +313,184 @@ final readonly class PositionController
         Response::redirect($this->detailUrl($positionId, $isIrmEnabled));
     }
 
+    public function moveUser(Request $request, ?string $id = null): void
+    {
+        $isIrmEnabled = $this->isIrmEnabled();
+        $contextPositionId = $id !== null && (int) $id > 0 ? (int) $id : null;
+        $redirectTarget = $contextPositionId !== null
+            ? $this->detailUrl($contextPositionId, $isIrmEnabled)
+            : $this->listUrl($isIrmEnabled);
+
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+            return;
+        }
+
+        $userId = (int) $request->input('user_id', 0);
+        $oldPositionId = $contextPositionId ?? (int) $request->input('old_position_id', 0);
+        $newPositionId = (int) $request->input('new_position_id', 0);
+        $isPrimary = (bool) (int) $request->input('is_primary', 0);
+        $effectiveDate = trim((string) $request->input('effective_date', ''));
+        $comment = trim((string) $request->input('comment', ''));
+
+        if ($userId <= 0 || $oldPositionId <= 0 || $newPositionId <= 0) {
+            Session::flash('error', Translator::trans('irm.messages.mover_fields_required'));
+            Response::redirect($redirectTarget);
+            return;
+        }
+
+        $dto = new MoveUserPositionDto(
+            userId:        $userId,
+            oldPositionId: $oldPositionId,
+            newPositionId: $newPositionId,
+            isPrimary:     $isPrimary,
+            effectiveDate: $effectiveDate,
+            comment:       $comment,
+        );
+
+        try {
+            $delta = $this->irmService->moveUserPosition(
+                dto:                      $dto,
+                actorUserId:              $actorUserId,
+                ipAddress:                $request->ip(),
+                userAgent:                $request->userAgent(),
+                evaluateSollEntitlements: $isIrmEnabled,
+            );
+
+            if ($isIrmEnabled) {
+                Session::flash('success', Translator::trans('irm.messages.position_user_moved_irm', [
+                    'added'   => count($delta->addedEntitlementIds),
+                    'revoked' => count($delta->revokedEntitlementIds),
+                ]));
+            } else {
+                Session::flash('success', Translator::trans('irm.messages.position_user_moved'));
+            }
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect($redirectTarget);
+    }
+
+    public function endAssignment(Request $request, string $id): void
+    {
+        $positionId = (int) $id;
+        $isIrmEnabled = $this->isIrmEnabled();
+        $redirectTarget = $this->detailUrl($positionId, $isIrmEnabled);
+
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+            return;
+        }
+
+        $userId = (int) $request->input('user_id', 0);
+        $effectiveDate = trim((string) $request->input('effective_date', ''));
+        $comment = trim((string) $request->input('comment', ''));
+
+        if ($userId <= 0 || $positionId <= 0) {
+            Session::flash('error', Translator::trans('irm.messages.end_position_user_required'));
+            Response::redirect($redirectTarget);
+            return;
+        }
+
+        $dto = new EndUserPositionDto(
+            userId:        $userId,
+            positionId:    $positionId,
+            effectiveDate: $effectiveDate,
+            comment:       $comment,
+        );
+
+        try {
+            $delta = $this->irmService->endUserPositionAssignment(
+                dto:                      $dto,
+                actorUserId:              $actorUserId,
+                ipAddress:                $request->ip(),
+                userAgent:                $request->userAgent(),
+                evaluateSollEntitlements: $isIrmEnabled,
+            );
+
+            if ($isIrmEnabled) {
+                Session::flash('success', Translator::trans('irm.messages.position_user_ended_irm', [
+                    'revoked' => count($delta->revokedEntitlementIds),
+                ]));
+            } else {
+                Session::flash('success', Translator::trans('irm.messages.position_user_ended'));
+            }
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect($redirectTarget);
+    }
+
+    public function processLeaver(Request $request, ?string $id = null): void
+    {
+        $isIrmEnabled = $this->isIrmEnabled();
+        $contextPositionId = $id !== null && (int) $id > 0 ? (int) $id : null;
+        $redirectTarget = $contextPositionId !== null
+            ? $this->detailUrl($contextPositionId, $isIrmEnabled)
+            : $this->listUrl($isIrmEnabled);
+
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+            return;
+        }
+
+        $userId = (int) $request->input('user_id', 0);
+        $deactivateAccount = (bool) (int) $request->input('deactivate_account', 0);
+        $effectiveDate = trim((string) $request->input('effective_date', ''));
+        $comment = trim((string) $request->input('comment', ''));
+
+        if ($userId <= 0) {
+            Session::flash('error', Translator::trans('irm.messages.leaver_user_required'));
+            Response::redirect($redirectTarget);
+            return;
+        }
+
+        $dto = new ProcessUserDepartureDto(
+            userId:            $userId,
+            deactivateAccount: $deactivateAccount,
+            effectiveDate:     $effectiveDate,
+            comment:           $comment,
+        );
+
+        try {
+            $delta = $this->irmService->processUserDeparture(
+                dto:                      $dto,
+                actorUserId:              $actorUserId,
+                ipAddress:                $request->ip(),
+                userAgent:                $request->userAgent(),
+                evaluateSollEntitlements: $isIrmEnabled,
+                actorIsSystemAdmin:       $this->isCurrentActorSystemAdmin(),
+                actorCanManageUsers:      $this->canCurrentActorDeactivateUsers(),
+            );
+
+            if ($isIrmEnabled) {
+                $msgKey = $deactivateAccount
+                    ? 'irm.messages.position_user_leaver_irm_deactivated'
+                    : 'irm.messages.position_user_leaver_irm_kept_active';
+                Session::flash('success', Translator::trans($msgKey, [
+                    'revoked' => count($delta->revokedEntitlementIds),
+                ]));
+            } else {
+                $msgKey = $deactivateAccount
+                    ? 'irm.messages.position_user_leaver_deactivated'
+                    : 'irm.messages.position_user_leaver_kept_active';
+                Session::flash('success', Translator::trans($msgKey));
+            }
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect($redirectTarget);
+    }
+
     public function syncEntitlements(Request $request, string $id): void
     {
         $positionId = (int) $id;
@@ -319,6 +518,21 @@ final readonly class PositionController
         }
 
         Response::redirect('/irm/positions/' . $positionId);
+    }
+
+    private function isCurrentActorSystemAdmin(): bool
+    {
+        $sessionUser = Session::get('user');
+        if ($sessionUser instanceof User) {
+            return $sessionUser->isSystemAdmin();
+        }
+
+        return strtolower(trim((string) Session::get('role_slug', ''))) === 'admin';
+    }
+
+    private function canCurrentActorDeactivateUsers(): bool
+    {
+        return $this->isCurrentActorSystemAdmin() || Session::hasPermission('user.manage');
     }
 
     private function isIrmEnabled(): bool

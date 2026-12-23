@@ -36,8 +36,11 @@ When the IRM module is disabled, ServiceAnker hides all IGA-specific navigation 
    * Assign each position the standard entitlements that every holder of that role strictly requires.
    * Use the built-in **application filter** to focus on individual systems in large catalogs (selections in hidden applications remain preserved when saving).
    * Every change to the Target Blueprint requires a **mandatory comment** (at least 5 characters) and is recorded directly in the inline **change history**.
-3. **Assign Users (Joiner / Mover):**
-   * Assign employees to their position. `PositionService` immediately computes the delta: missing target entitlements are automatically queued for provisioning, while obsolete entitlements from a previous position are automatically flagged for revocation (`Revoke`).
+3. **Record Workforce Changes (Joiner / Mover / Position End / Leaver):**
+   * **Onboarding (Joiner):** Assign employees to their position inside the detail view (`/irm/positions/{id}`). Missing target entitlements are automatically queued for provisioning (`Grant`).
+   * **Position Change (Mover):** Launch a position change directly from the `/irm/positions` toolbar (*Position Change (Mover)*) or inline on any active holder under `/irm/positions/{id}` (*Move*) with an effective date and optional note. The previous position ends on the prior day, the new position takes effect on the chosen date, and the target delta is queued immediately (new baseline rights `Grant`, obsolete position-based rights `Revoke`; direct exceptions remain intact).
+   * **End Single Position:** Clicking *End* on an active holder under `/irm/positions/{id}` terminates only that single assignment (e.g., secondary role or temporary deputy) and revokes only position-based entitlements no longer covered by remaining active positions, without affecting direct exceptions or the user account.
+   * **Departure (Leaver):** Via *Departure (Leaver)* in the `/irm/positions` toolbar or *Offboard* on a holder under `/irm/positions/{id}`, all active positions are terminated, all active and pending entitlements (including direct exceptions) are queued for revocation (`Revoke`), and — if you hold `user.manage` (exclusively System Administrators for privileged Admin/Auditor/dual-control accounts, while protecting the minimum of 2 active admins) — the user account can be deactivated in the same step.
 
 ### 2.2 Configuring the Entitlement Catalog, Provisioning Connectors & Auto-Provisioning (`/irm/entitlements`, `/irm/entitlements/connectors`)
 1. **Create & Edit an Entitlement:**

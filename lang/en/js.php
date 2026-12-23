@@ -206,13 +206,18 @@ return [
     ],
 
     'irm' => [
-        'select_app_first'          => '-- Select an application first --',
-        'no_entitlements_option'    => '-- No entitlements available for this application --',
-        'no_entitlements_hint'      => 'No entitlements or roles have been configured for the selected system yet.',
-        'select_entitlement_prompt' => '-- Select entitlement / role ({count} available) --',
-        'entitlement_option_label'  => '{name} ({identifier}) [Risk: {risk}]',
-        'blueprint_selected_badge'  => '{selected} selected',
-        'blueprint_visible_suffix'  => '{visible} visible',
+        'select_app_first'                       => '-- Select an application first --',
+        'no_entitlements_option'                 => '-- No entitlements available for this application --',
+        'no_entitlements_hint'                   => 'No entitlements or roles have been configured for the selected system yet.',
+        'select_entitlement_prompt'              => '-- Select entitlement / role ({count} available) --',
+        'entitlement_option_label'               => '{name} ({identifier}) [Risk: {risk}]',
+        'blueprint_selected_badge'               => '{selected} selected',
+        'blueprint_visible_suffix'               => '{visible} visible',
+        'mover_select_employee_first'            => '-- Select an employee first --',
+        'mover_no_positions_for_employee'        => '-- No active positions available --',
+        'mover_primary_suffix'                   => '(Primary)',
+        'leaver_deactivate_self_hint'            => 'Your own user account cannot be deactivated here.',
+        'leaver_deactivate_already_inactive_hint'=> 'This user account is already deactivated.',
     ],
 
     'procurement_email' => [

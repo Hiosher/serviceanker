@@ -247,6 +247,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── DocumentationVisibilityItemDto.php
 │   │   │   ├── ResolvedDocumentationFileDto.php
 │   │   │   └── SaveDocumentationVisibilityDto.php
+│   │   ├── EndUserPositionDto.php
 │   │   ├── EnqueueMailDto.php
 │   │   ├── EvaluateCiPolicyResultDto.php
 │   │   ├── ExportDocumentDto.php
@@ -297,6 +298,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── RequestModuleStateChangeDto.php
 │   │   │   └── ReviewModuleStateChangeDto.php
 │   │   ├── MonitoringAlertDto.php
+│   │   ├── MoveUserPositionDto.php
 │   │   ├── MsGraphTokenResponseDto.php
 │   │   ├── Navigation/
 │   │   │   ├── NavigationContextDto.php
@@ -315,6 +317,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ResolveProblemDto.php
 │   │   │   ├── UnlinkIncidentDto.php
 │   │   │   └── UpdateProblemRcaDto.php
+│   │   ├── ProcessUserDepartureDto.php
 │   │   ├── Procurement/
 │   │   │   ├── AddProcurementCommentDto.php
 │   │   │   ├── AnalyzeProcurementDocumentsRequestDto.php
@@ -1591,6 +1594,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 100-irm-usability-provisioning-connectors-and-manual-fallback.md
 │   │   ├── 101-unified-table-pagination.md
 │   │   ├── 102-adaptive-viewport-table-pagination.md
+│   │   ├── 103-irm-positions-mover-and-leaver-workflows.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1824,6 +1828,7 @@ serviceanker/                       # Repository-Root
 │       ├── HybridErrorModalTest.php
 │       ├── I18nIntegrityTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
+│       ├── IrmPositionsMoverAndLeaverTest.php
 │       ├── IrmSollIstReconciliationTest.php
 │       ├── IrmUsabilityAndConnectorsTest.php
 │       ├── ItsmCoreUxAndAccessibilityTest.php

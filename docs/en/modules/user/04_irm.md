@@ -87,7 +87,7 @@ stateDiagram-v2
 
 * **Self-Service Orders & Requests (`15_self_service_orders`):** All IRM requests, pending approvals, and provisioning tasks are also consolidated in the streamlined orders view under `/orders`.
 * **CMDB (`03_cmdb`) & Application Procurement (`13_app_procurement`):** Every entitlement is linked to its corresponding application CI in the CMDB. When a newly procured application goes live, initial entitlements can be created directly in IRM.
-* **Automated JML Lifecycle (`cron_irm_lifecycle.php`):** When an employee moves to a different organizational position (*Mover*), ServiceAnker automatically revokes the old position's permissions and provisions the rights for the new position. Expired time-limited permissions are revoked right on schedule.
+* **JML Lifecycle (`/irm/positions` & `cron_irm_lifecycle.php`):** Onboarding (*Joiner*), position transfers (*Mover*), ending individual secondary assignments, and departures (*Leaver*) are recorded directly via position management under `/irm/positions`. ServiceAnker immediately calculates the entitlement delta, revokes obsolete position rights or all rights (including direct exceptions) on departure, and revokes expired temporary permissions on schedule via `cron_irm_lifecycle.php`.
 
 ---
 

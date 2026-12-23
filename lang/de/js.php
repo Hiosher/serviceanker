@@ -206,13 +206,18 @@ return [
     ],
 
     'irm' => [
-        'select_app_first'          => '-- Zuerst eine Anwendung auswählen --',
-        'no_entitlements_option'    => '-- Keine Berechtigungen für diese Anwendung vorhanden --',
-        'no_entitlements_hint'      => 'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen hinterlegt.',
-        'select_entitlement_prompt' => '-- Berechtigung / Rolle auswählen ({count} verfügbar) --',
-        'entitlement_option_label'  => '{name} ({identifier}) [Risiko: {risk}]',
-        'blueprint_selected_badge'  => '{selected} ausgewählt',
-        'blueprint_visible_suffix'  => '{visible} sichtbar',
+        'select_app_first'                       => '-- Zuerst eine Anwendung auswählen --',
+        'no_entitlements_option'                 => '-- Keine Berechtigungen für diese Anwendung vorhanden --',
+        'no_entitlements_hint'                   => 'Für das ausgewählte System wurden noch keine Berechtigungen oder Rollen hinterlegt.',
+        'select_entitlement_prompt'              => '-- Berechtigung / Rolle auswählen ({count} verfügbar) --',
+        'entitlement_option_label'               => '{name} ({identifier}) [Risiko: {risk}]',
+        'blueprint_selected_badge'               => '{selected} ausgewählt',
+        'blueprint_visible_suffix'               => '{visible} sichtbar',
+        'mover_select_employee_first'            => '-- Zuerst Mitarbeiter auswählen --',
+        'mover_no_positions_for_employee'        => '-- Keine aktiven Stellen vorhanden --',
+        'mover_primary_suffix'                   => '(Primär)',
+        'leaver_deactivate_self_hint'            => 'Dein eigenes Benutzerkonto kann hier nicht deaktiviert werden.',
+        'leaver_deactivate_already_inactive_hint'=> 'Dieses Benutzerkonto ist bereits deaktiviert.',
     ],
 
     'procurement_email' => [

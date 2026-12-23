@@ -87,7 +87,7 @@ stateDiagram-v2
 
 * **Aufträge & Anträge (`15_self_service_orders`):** Alle IRM-Anträge, offenen Freigaben und Provisionierungs-Aufgaben erscheinen gebündelt auch in der schlanken Auftragsansicht `/orders`.
 * **CMDB (`03_cmdb`) & Anwendungsbeschaffung (`13_app_procurement`):** Jede Berechtigung ist mit dem jeweiligen Anwendungs-CI in der CMDB verknüpft. Beim Go-Live einer neuen Anwendung aus der Beschaffung können Initial-Berechtigungen direkt im IRM angelegt werden.
-* **Automatischer JML-Lebenszyklus (`cron_irm_lifecycle.php`):** Wechselt ein Mitarbeiter die organisatorische Stelle (*Mover*), entzieht ServiceAnker automatisch die alten Stellenrechte und provisioniert die Rechte der neuen Stelle. Abgelaufene befristete Rechte werden pünktlich zum Stichtag widerrufen.
+* **JML-Lebenszyklus (`/irm/positions` & `cron_irm_lifecycle.php`):** Eintritte (*Joiner*), Stellenwechsel (*Mover*), das Beenden einzelner Zweitstellen sowie Austritte (*Leaver*) werden direkt über die Stellenverwaltung unter `/irm/positions` erfasst. ServiceAnker berechnet sofort das Berechtigungs-Delta, entzieht veraltete Stellenrechte bzw. bei Austritt sämtliche Rechte (inkl. Sonderrechte) und widerruft abgelaufene befristete Rechte über `cron_irm_lifecycle.php` pünktlich zum Stichtag.
 
 ---
 

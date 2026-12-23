@@ -730,6 +730,289 @@ function initIrmConnectorModal() {
     syncAuthFields();
 }
 
+function initIrmPositionJmlModals() {
+    // 1. Stellenübersicht (/irm/positions & /admin/settings/positions)
+    const indexRoot = document.querySelector('[data-irm-positions-root]');
+    if (indexRoot) {
+        const moverForm = document.getElementById('irm-mover-index-form');
+        const userSelect = document.getElementById('mover_user_id');
+        const oldPosSelect = document.getElementById('mover_old_position_id');
+        const newPosSelect = document.getElementById('mover_new_position_id');
+
+        if (moverForm && userSelect instanceof HTMLSelectElement && oldPosSelect instanceof HTMLSelectElement) {
+            let userPosMap = {};
+            try {
+                userPosMap = JSON.parse(moverForm.getAttribute('data-user-positions-map') || '{}') || {};
+            } catch {
+                userPosMap = {};
+            }
+
+            const syncTargetPositionExclusions = () => {
+                if (!(newPosSelect instanceof HTMLSelectElement)) {
+                    return;
+                }
+                const selectedOldId = oldPosSelect.value;
+                Array.from(newPosSelect.options).forEach((opt) => {
+                    if (!opt.value) {
+                        opt.disabled = false;
+                        return;
+                    }
+                    const isSame = selectedOldId !== '' && opt.value === selectedOldId;
+                    opt.disabled = isSame;
+                    if (isSame && opt.selected) {
+                        newPosSelect.value = '';
+                    }
+                });
+            };
+
+            const populateOldPositions = () => {
+                const uid = userSelect.value;
+                oldPosSelect.innerHTML = '';
+
+                if (!uid) {
+                    oldPosSelect.disabled = true;
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = t('irm.mover_select_employee_first', {}, '-- Zuerst Mitarbeiter auswählen --');
+                    oldPosSelect.appendChild(opt);
+                    syncTargetPositionExclusions();
+                    return;
+                }
+
+                const list = Array.isArray(userPosMap[uid]) ? userPosMap[uid] : [];
+                if (list.length === 0) {
+                    oldPosSelect.disabled = true;
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = t('irm.mover_no_positions_for_employee', {}, '-- Keine aktiven Stellen vorhanden --');
+                    oldPosSelect.appendChild(opt);
+                    syncTargetPositionExclusions();
+                    return;
+                }
+
+                oldPosSelect.disabled = false;
+                const primarySuffix = t('irm.mover_primary_suffix', {}, '(Primär)');
+                list.forEach((pos, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = String(pos.id);
+                    const codePart = pos.code ? ` (${pos.code})` : '';
+                    const primPart = pos.is_primary ? ` ${primarySuffix}` : '';
+                    opt.textContent = `${pos.name}${codePart}${primPart}`;
+                    if (idx === 0) {
+                        opt.selected = true;
+                    }
+                    oldPosSelect.appendChild(opt);
+                });
+                syncTargetPositionExclusions();
+            };
+
+            userSelect.addEventListener('change', populateOldPositions);
+            oldPosSelect.addEventListener('change', syncTargetPositionExclusions);
+            populateOldPositions();
+        }
+
+        const leaverUserSelect = document.getElementById('leaver_user_id');
+        const leaverDeactivateCb = document.getElementById('leaver_deactivate_account');
+        const leaverHint = document.getElementById('leaver_deactivate_hint');
+        if (leaverUserSelect instanceof HTMLSelectElement && leaverDeactivateCb instanceof HTMLInputElement) {
+            const baseCanDeactivate = leaverDeactivateCb.getAttribute('data-can-deactivate') === '1';
+            const baseHintText = leaverHint ? (leaverHint.textContent || '').trim() : '';
+
+            const syncIndexLeaverDeactivate = () => {
+                const opt = leaverUserSelect.options[leaverUserSelect.selectedIndex];
+                const isSelf = opt ? opt.getAttribute('data-is-self') === '1' : false;
+                const isActive = opt ? opt.getAttribute('data-is-active') !== '0' : true;
+
+                if (!baseCanDeactivate) {
+                    leaverDeactivateCb.checked = false;
+                    leaverDeactivateCb.disabled = true;
+                    if (leaverHint) {
+                        leaverHint.textContent = baseHintText;
+                        leaverHint.classList.remove('d-none');
+                    }
+                    return;
+                }
+
+                if (isSelf) {
+                    leaverDeactivateCb.checked = false;
+                    leaverDeactivateCb.disabled = true;
+                    if (leaverHint) {
+                        leaverHint.textContent = t(
+                            'irm.leaver_deactivate_self_hint',
+                            {},
+                            'Dein eigenes Benutzerkonto kann hier nicht deaktiviert werden.'
+                        );
+                        leaverHint.classList.remove('d-none');
+                    }
+                } else if (!isActive) {
+                    leaverDeactivateCb.checked = false;
+                    leaverDeactivateCb.disabled = true;
+                    if (leaverHint) {
+                        leaverHint.textContent = t(
+                            'irm.leaver_deactivate_already_inactive_hint',
+                            {},
+                            'Dieses Benutzerkonto ist bereits deaktiviert.'
+                        );
+                        leaverHint.classList.remove('d-none');
+                    }
+                } else {
+                    leaverDeactivateCb.disabled = false;
+                    if (leaverHint) {
+                        leaverHint.textContent = '';
+                        leaverHint.classList.add('d-none');
+                    }
+                }
+            };
+
+            leaverUserSelect.addEventListener('change', syncIndexLeaverDeactivate);
+            indexRoot.querySelectorAll('[data-irm-leaver-open]').forEach((btn) => {
+                btn.addEventListener('click', syncIndexLeaverDeactivate);
+            });
+            syncIndexLeaverDeactivate();
+        }
+    }
+
+    // 2. Stellen-Detailansicht (/irm/positions/{id} & /admin/settings/positions/{id})
+    const detailRoot = document.querySelector('[data-irm-position-detail-root]');
+    if (!detailRoot) {
+        return;
+    }
+
+    const parsePayload = (btn) => {
+        try {
+            const parsed = JSON.parse(btn.getAttribute('data-jml-payload') || '{}');
+            return parsed && parsed.user_id ? parsed : null;
+        } catch {
+            return null;
+        }
+    };
+
+    const moverModal = document.getElementById('modal-irm-mover');
+    const detailMoverUserId = document.getElementById('detail_mover_user_id');
+    const detailMoverUserName = document.getElementById('detail_mover_user_name');
+    const detailMoverNewPos = document.getElementById('detail_mover_new_position_id');
+    const detailMoverPrimary = document.getElementById('detail_mover_is_primary');
+    const detailMoverComment = document.getElementById('detail_mover_comment');
+
+    if (moverModal && detailMoverUserId instanceof HTMLInputElement) {
+        detailRoot.querySelectorAll('[data-irm-mover-trigger]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const data = parsePayload(btn);
+                if (!data) {
+                    return;
+                }
+                detailMoverUserId.value = String(data.user_id);
+                if (detailMoverUserName) {
+                    detailMoverUserName.textContent = String(data.user_name || '');
+                }
+                if (detailMoverNewPos instanceof HTMLSelectElement) {
+                    detailMoverNewPos.value = '';
+                }
+                if (detailMoverPrimary instanceof HTMLInputElement) {
+                    detailMoverPrimary.checked = !!data.is_primary;
+                }
+                if (detailMoverComment instanceof HTMLTextAreaElement) {
+                    detailMoverComment.value = '';
+                }
+                openModalOverlay(moverModal);
+            });
+        });
+    }
+
+    const endModal = document.getElementById('modal-irm-end-assignment');
+    const detailEndUserId = document.getElementById('detail_end_user_id');
+    const detailEndUserName = document.getElementById('detail_end_user_name');
+    const detailEndComment = document.getElementById('detail_end_comment');
+
+    if (endModal && detailEndUserId instanceof HTMLInputElement) {
+        detailRoot.querySelectorAll('[data-irm-end-pos-trigger]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const data = parsePayload(btn);
+                if (!data) {
+                    return;
+                }
+                detailEndUserId.value = String(data.user_id);
+                if (detailEndUserName) {
+                    detailEndUserName.textContent = String(data.user_name || '');
+                }
+                if (detailEndComment instanceof HTMLTextAreaElement) {
+                    detailEndComment.value = '';
+                }
+                openModalOverlay(endModal);
+            });
+        });
+    }
+
+    const leaverModal = document.getElementById('modal-irm-leaver');
+    const detailLeaverUserId = document.getElementById('detail_leaver_user_id');
+    const detailLeaverUserName = document.getElementById('detail_leaver_user_name');
+    const detailLeaverDeactivateCb = document.getElementById('detail_leaver_deactivate_account');
+    const detailLeaverHint = document.getElementById('detail_leaver_deactivate_hint');
+    const detailLeaverComment = document.getElementById('detail_leaver_comment');
+
+    if (leaverModal && detailLeaverUserId instanceof HTMLInputElement) {
+        const baseCanDeactivate = detailLeaverDeactivateCb instanceof HTMLInputElement
+            && detailLeaverDeactivateCb.getAttribute('data-can-deactivate') === '1';
+        const baseHintText = detailLeaverHint ? (detailLeaverHint.textContent || '').trim() : '';
+
+        detailRoot.querySelectorAll('[data-irm-leaver-trigger]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const data = parsePayload(btn);
+                if (!data) {
+                    return;
+                }
+                detailLeaverUserId.value = String(data.user_id);
+                if (detailLeaverUserName) {
+                    detailLeaverUserName.textContent = String(data.user_name || '');
+                }
+                if (detailLeaverComment instanceof HTMLTextAreaElement) {
+                    detailLeaverComment.value = '';
+                }
+                if (detailLeaverDeactivateCb instanceof HTMLInputElement) {
+                    if (!baseCanDeactivate) {
+                        detailLeaverDeactivateCb.checked = false;
+                        detailLeaverDeactivateCb.disabled = true;
+                        if (detailLeaverHint) {
+                            detailLeaverHint.textContent = baseHintText;
+                            detailLeaverHint.classList.remove('d-none');
+                        }
+                    } else if (data.is_self) {
+                        detailLeaverDeactivateCb.checked = false;
+                        detailLeaverDeactivateCb.disabled = true;
+                        if (detailLeaverHint) {
+                            detailLeaverHint.textContent = t(
+                                'irm.leaver_deactivate_self_hint',
+                                {},
+                                'Dein eigenes Benutzerkonto kann hier nicht deaktiviert werden.'
+                            );
+                            detailLeaverHint.classList.remove('d-none');
+                        }
+                    } else if (!data.user_is_active) {
+                        detailLeaverDeactivateCb.checked = false;
+                        detailLeaverDeactivateCb.disabled = true;
+                        if (detailLeaverHint) {
+                            detailLeaverHint.textContent = t(
+                                'irm.leaver_deactivate_already_inactive_hint',
+                                {},
+                                'Dieses Benutzerkonto ist bereits deaktiviert.'
+                            );
+                            detailLeaverHint.classList.remove('d-none');
+                        }
+                    } else {
+                        detailLeaverDeactivateCb.disabled = false;
+                        detailLeaverDeactivateCb.checked = true;
+                        if (detailLeaverHint) {
+                            detailLeaverHint.textContent = '';
+                            detailLeaverHint.classList.add('d-none');
+                        }
+                    }
+                }
+                openModalOverlay(leaverModal);
+            });
+        });
+    }
+}
+
 export function initIrm() {
     initIrmRequestForm();
     initIrmCampaignForm();
@@ -740,4 +1023,5 @@ export function initIrm() {
     initIrmTemplateEditModal();
     initIrmEntitlementModals();
     initIrmConnectorModal();
+    initIrmPositionJmlModals();
 }

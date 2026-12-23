@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if (
         document.querySelector(
-            '[data-irm-request-form], [data-irm-campaign-form], [data-irm-regularize-toggle], [data-irm-bulk-form], [data-irm-blueprint-root], [data-irm-templates-root], [data-irm-entitlements-root], [data-irm-connectors-root], .ci-tab-btn[data-ci-tab]'
+            '[data-irm-request-form], [data-irm-campaign-form], [data-irm-regularize-toggle], [data-irm-bulk-form], [data-irm-blueprint-root], [data-irm-positions-root], [data-irm-position-detail-root], [data-irm-templates-root], [data-irm-entitlements-root], [data-irm-connectors-root], .ci-tab-btn[data-ci-tab]'
         )
     ) {
         importModule('./modules/irm.js').then((m) => m.initIrm());
