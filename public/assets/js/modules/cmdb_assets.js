@@ -698,9 +698,170 @@ export function initDataTemplateMapping() {
     });
 }
 
+function posixQuote(value) {
+    const str = String(value ?? '');
+    if (/^[A-Za-z0-9_./:@=,-]+$/.test(str) && str !== '') {
+        return str;
+    }
+    return "'" + str.replace(/'/g, "'\"'\"'") + "'";
+}
+
+export function initLinuxSbomAssistant() {
+    const root = document.querySelector('[data-sbom-assistant="true"]');
+    if (!root) {
+        return;
+    }
+
+    const ciId = root.getAttribute('data-ci-id') || '0';
+    const ciNumber = root.getAttribute('data-ci-number') || '';
+    const baseUrl = (root.getAttribute('data-base-url') || 'https://serviceanker.example.local').replace(/\/+$/, '');
+
+    const tabBtns = root.querySelectorAll('[data-sbom-tab-btn]');
+    const tabPanels = root.querySelectorAll('[data-sbom-tab-panel]');
+
+    const activateTab = (tabName) => {
+        tabBtns.forEach((btn) => {
+            const active = btn.getAttribute('data-sbom-tab-btn') === tabName;
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+            btn.classList.toggle('btn-secondary', active);
+            btn.classList.toggle('btn-outline', !active);
+        });
+        tabPanels.forEach((panel) => {
+            const active = panel.getAttribute('data-sbom-tab-panel') === tabName;
+            panel.classList.toggle('is-hidden', !active);
+        });
+    };
+
+    tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            activateTab(btn.getAttribute('data-sbom-tab-btn') || 'upload');
+        });
+    });
+
+    document.querySelectorAll('[data-sbom-open-tab]').forEach((trigger) => {
+        trigger.addEventListener('click', () => {
+            activateTab(trigger.getAttribute('data-sbom-open-tab') || 'upload');
+        });
+    });
+
+    const modeSelect = root.querySelector('[data-sbom-mode="true"]');
+    const docInput = root.querySelector('[data-sbom-doc-input="true"]');
+    const scanPathInput = root.querySelector('[data-sbom-scan-path="true"]');
+    const pipCb = root.querySelector('[data-sbom-flag="pip"]');
+    const containersCb = root.querySelector('[data-sbom-flag="containers"]');
+    const syncOsCb = root.querySelector('[data-sbom-flag="sync_os"]');
+    const gzipCb = root.querySelector('[data-sbom-flag="gzip"]');
+    const pushOnlyEls = root.querySelectorAll('[data-sbom-push-only="true"]');
+    const cmdOutput = root.querySelector('[data-sbom-cmd-output="true"]');
+    const altOutput = root.querySelector('[data-sbom-alt-output="true"]');
+
+    const renderCommands = () => {
+        const mode = modeSelect ? modeSelect.value : 'local';
+        const isPush = mode === 'push_ci' || mode === 'push_fleet';
+        pushOnlyEls.forEach((el) => el.classList.toggle('is-hidden', !isPush));
+
+        const docName = (docInput ? docInput.value.trim() : '') || 'linux-os-sbom.cdx.json';
+        const scanPath = scanPathInput ? scanPathInput.value.trim() : '';
+
+        const args = ['sh', 'serviceanker-linux-sbom.sh'];
+        if (mode === 'local') {
+            args.push('--output', posixQuote(docName));
+        } else if (mode === 'push_ci') {
+            args.push('--push-url', posixQuote(`${baseUrl}/api/v1/cmdb/cis/${ciId}/sbom`));
+            args.push('--api-key-file', '/etc/serviceanker/sbom.key');
+            args.push('--doc-name', posixQuote(docName));
+        } else {
+            args.push('--push-url', posixQuote(`${baseUrl}/api/v1/cmdb/sbom/ingest`));
+            args.push('--api-key-file', '/etc/serviceanker/sbom.key');
+            args.push('--doc-name', posixQuote(docName));
+            if (ciNumber !== '') {
+                args.push('--ci-number', posixQuote(ciNumber));
+            }
+        }
+
+        if (scanPath !== '') {
+            args.push('--scan-path', posixQuote(scanPath));
+        }
+        if (pipCb && pipCb.checked) {
+            args.push('--include-pip');
+        }
+        if (containersCb && containersCb.checked) {
+            args.push('--include-containers');
+        }
+        if (syncOsCb && !syncOsCb.checked) {
+            args.push('--no-sync-os');
+        }
+        if (isPush && gzipCb && gzipCb.checked) {
+            args.push('--gzip');
+        }
+
+        if (cmdOutput) {
+            const prefix = isPush
+                ? `${t('cmdb.sbom_api_key_comment', {}, '# API-Key einmalig geschuetzt ablegen (chmod 0600 /etc/serviceanker/sbom.key)')}\n`
+                : '';
+            cmdOutput.textContent = prefix + args.join(' ');
+        }
+
+        if (altOutput) {
+            const pushTarget = mode === 'push_fleet'
+                ? `${baseUrl}/api/v1/cmdb/sbom/ingest`
+                : `${baseUrl}/api/v1/cmdb/cis/${ciId}/sbom`;
+            const syftLine = `syft dir:/ -o cyclonedx-json=${posixQuote(docName)}`;
+            const trivyLine = `trivy rootfs --format cyclonedx --output ${posixQuote(docName)} /`;
+            if (isPush) {
+                const pushLine = `curl -fsS -X POST ${posixQuote(pushTarget)} -H "X-API-Key: \${SA_API_KEY}" -H "Content-Type: application/json" -H ${posixQuote(`X-SBOM-Filename: ${docName}`)} --data-binary @${posixQuote(docName)}`;
+                altOutput.textContent = `${syftLine}\n# oder / or:\n${trivyLine}\n\n# Upload:\n${pushLine}`;
+            } else {
+                altOutput.textContent = `${syftLine}\n# oder / or:\n${trivyLine}`;
+            }
+        }
+    };
+
+    [modeSelect, docInput, scanPathInput, pipCb, containersCb, syncOsCb, gzipCb].forEach((el) => {
+        if (!el) return;
+        el.addEventListener('change', renderCommands);
+        if (el.tagName === 'INPUT' && el.type === 'text') {
+            el.addEventListener('input', renderCommands);
+        }
+    });
+
+    root.querySelectorAll('[data-sbom-copy]').forEach((copyBtn) => {
+        copyBtn.addEventListener('click', async () => {
+            const which = copyBtn.getAttribute('data-sbom-copy');
+            const targetEl = which === 'alt' ? altOutput : cmdOutput;
+            const text = targetEl ? targetEl.textContent || '' : '';
+            if (!text) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                window.ServiceAnker?.toast?.(
+                    t('cmdb.sbom_cmd_copied', {}, 'Befehl in die Zwischenablage kopiert.'),
+                    'success'
+                );
+            } catch {
+                window.ServiceAnker?.toast?.(
+                    t('cmdb.sbom_cmd_copy_failed', {}, 'Befehl konnte nicht kopiert werden.'),
+                    'error'
+                );
+            }
+        });
+    });
+
+    renderCommands();
+}
+
 export function initCmdbAndAssets() {
     initCmdbAttributeForms();
     initCmdbTopology();
     initLicenseAssignmentModal();
     initDataTemplateMapping();
+    initLinuxSbomAssistant();
 }

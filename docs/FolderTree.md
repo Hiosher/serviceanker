@@ -447,6 +447,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── BulkTriageAdvisoriesDto.php
 │   │   │   ├── BulkTriageResultDto.php
 │   │   │   ├── CiSoftwareComponentDto.php
+│   │   │   ├── CiSoftwareComponentFilterDto.php
 │   │   │   ├── CreateFindingsForNewMatchesDto.php
 │   │   │   ├── CreateVulnerabilityAdvisoryDto.php
 │   │   │   ├── CreateVulnerabilityCampaignDto.php
@@ -457,6 +458,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── NormalizedScanBatchDto.php
 │   │   │   ├── NormalizedScannerFindingDto.php
 │   │   │   ├── NormalizedScannerHostDto.php
+│   │   │   ├── ParsedPurlDto.php
 │   │   │   ├── RecorrelationRequestDto.php
 │   │   │   ├── RecorrelationResultDto.php
 │   │   │   ├── RequestVulnerabilityExceptionDto.php
@@ -467,6 +469,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── SaveVulnerabilityMitigationTemplateDto.php
 │   │   │   ├── SaveVulnerabilitySlaPolicyDto.php
 │   │   │   ├── SaveVulnerabilityWatchlistDto.php
+│   │   │   ├── SbomDocumentSummaryDto.php
+│   │   │   ├── SbomHostMetadataDto.php
 │   │   │   ├── SbomImportResultDto.php
 │   │   │   ├── ScanIngestSummaryDto.php
 │   │   │   ├── TriageAdvisoryDto.php
@@ -1026,6 +1030,8 @@ serviceanker/                       # Repository-Root
 │       │   ├── NvdCveFeedAdapter.php
 │       │   ├── OpenVasScannerAdapter.php
 │       │   ├── OsvFeedAdapter.php
+│       │   ├── PackageVersionComparator.php
+│       │   ├── PurlHelper.php
 │       │   ├── QualysVmdrScannerAdapter.php
 │       │   ├── SarifScannerAdapter.php
 │       │   ├── ScannerAdapterFactory.php
@@ -1060,6 +1066,7 @@ serviceanker/                       # Repository-Root
 │   ├── generate_folder_tree.php            # Automatisierter FolderTree-Generator
 │   ├── install-hooks.sh                    # Aktiviert Git-Pre-Commit-Hooks lokal
 │   ├── migrate.php
+│   ├── serviceanker-linux-sbom.sh          # Abhängigkeitsfreier POSIX-sh Linux-SBOM-Generator & API-Push-Client (CycloneDX 1.5, dpkg/rpm/apk)
 │   ├── sync_doc_version.php                # Synchronisiert Versionszeilen aller verwalteten DE/EN-Dokumente mit VERSION
 │   ├── test.php                            # CLI-Test-Runner für PHP-Unit-Tests
 │   ├── verify_docs.php                     # Documentation-as-Code Integritätsprüfer
@@ -1636,6 +1643,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 105-irm-certification-schedules-and-automation.md
 │   │   ├── 106-irm-combined-certification-access-control-and-soll-capture.md
 │   │   ├── 107-cmdb-numbering-templates.md
+│   │   ├── 108-linux-sbom-inventory-and-distro-correlation.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1879,6 +1887,7 @@ serviceanker/                       # Repository-Root
 │       ├── ItsmCoreUxAndAccessibilityTest.php
 │       ├── KnowledgeBaseManualIntegrationTest.php
 │       ├── LdapIntegrationTest.php
+│       ├── LinuxSbomAndDistroCorrelationTest.php
 │       ├── LocaleAndTranslatorTest.php
 │       ├── LogRotationAndOverflowProtectionTest.php
 │       ├── MailAccountIntegrationTest.php

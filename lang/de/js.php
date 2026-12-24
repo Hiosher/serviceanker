@@ -210,6 +210,9 @@ return [
         'numbering_ci_label_optional'=> 'CI-Nummer (automatisch)',
         'numbering_ci_label_required'=> 'CI-Nummer *',
         'numbering_edit_gen_label'   => 'Inventarnummer beim Speichern automatisch vergeben (Vorschau: {preview})',
+        'sbom_cmd_copied'            => 'Befehl in die Zwischenablage kopiert.',
+        'sbom_cmd_copy_failed'       => 'Befehl konnte nicht kopiert werden.',
+        'sbom_api_key_comment'       => '# API-Key einmalig geschuetzt ablegen (chmod 0600 /etc/serviceanker/sbom.key)',
     ],
 
     'irm' => [

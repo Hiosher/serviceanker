@@ -96,6 +96,7 @@ final class FolderTreeGenerator
         'bin' => 'Wartungs-, Test- & Dokumentationsskripte',
         'bin/generate_folder_tree.php' => 'Automatisierter FolderTree-Generator',
         'bin/install-hooks.sh' => 'Aktiviert Git-Pre-Commit-Hooks lokal',
+        'bin/serviceanker-linux-sbom.sh' => 'Abhängigkeitsfreier POSIX-sh Linux-SBOM-Generator & API-Push-Client (CycloneDX 1.5, dpkg/rpm/apk)',
         'bin/sync_doc_version.php' => 'Synchronisiert Versionszeilen aller verwalteten DE/EN-Dokumente mit VERSION',
         'bin/test.php' => 'CLI-Test-Runner für PHP-Unit-Tests',
         'bin/verify_docs.php' => 'Documentation-as-Code Integritätsprüfer',

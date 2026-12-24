@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         importModule('./modules/procurement_blueprint_designer.js').then((m) => m.initProcurementBlueprintDesigner());
     }
     if (
-        document.querySelector('[data-cmdb-attr-form], #topology-root, #modal-assign-license, #template-form:not([data-admin-template-form])')
+        document.querySelector('[data-cmdb-attr-form], [data-sbom-assistant], #topology-root, #modal-assign-license, #template-form:not([data-admin-template-form])')
     ) {
         importModule('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
     }

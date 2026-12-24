@@ -15823,3 +15823,26 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     gap: 0.35rem;
     flex-wrap: wrap;
 }
+
+.sbom-command-pre {
+    margin: 0;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius);
+    background: var(--bg-body);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    font-family: var(--font-mono, monospace);
+    font-size: 0.82rem;
+    line-height: 1.45;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.sbom-doc-hash {
+    white-space: nowrap;
+}
+
+.action-group-end {
+    justify-content: flex-end;
+}

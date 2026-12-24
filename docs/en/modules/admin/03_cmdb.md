@@ -32,8 +32,8 @@ Under `/admin/cmdb/templates`, you define both **automatic numbering schemes** a
 ### 2.2 Connecting Automated Discovery Scanners (`/admin/cmdb-api-keys`)
 1. Under `/admin/cmdb-api-keys`, create a dedicated API key for your network or endpoint scanner (e.g., *Microsoft Intune*, *Lansweeper*, *OCS Inventory*).
 2. The plaintext token is displayed only once upon creation and stored in the database exclusively as a **SHA-256 hash**.
-3. The scanner submits inventory payloads via `POST /api/cmdb/discovery` with `Authorization: Bearer <TOKEN>`.
-4. **SACM Drift Detection on Ingest:** If an updated CI has an active SACM baseline and reported attributes deviate from the target state outside an approved Change maintenance window, `SacmService` automatically logs a Configuration Drift (`/cmdb/drifts`).
+3. The scanner submits inventory payloads via `POST /api/v1/cmdb/ingest` using `Authorization: Bearer <TOKEN>` or `X-API-Key: <TOKEN>`. The same API keys (enforcing `allowed_ci_types`) also power automated Linux SBOM ingestion (`POST /api/v1/cmdb/cis/{id}/sbom` for fixed CI IDs and `POST /api/v1/cmdb/sbom/ingest` as a fleet-ready endpoint for Cron/Ansible with deterministic host resolution and optional `gzip` compression).
+4. **SACM Drift Detection on Ingest:** If an updated CI has an active SACM baseline and reported attributes (including OS/kernel metadata optionally synced from a Linux SBOM) deviate from the target state outside an approved Change maintenance window, `SacmService` automatically logs a Configuration Drift (`/cmdb/drifts`).
 
 ### 2.3 Bidirectional External CMDB Connector – i-doit (`/admin/external-cmdb`)
 1. **Configure Connector:** Enter the JSON-RPC API URL of your i-doit instance, the API key (encrypted with AES-256-GCM), optional tenant credentials, and the object-type mapping.

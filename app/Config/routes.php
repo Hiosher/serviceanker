@@ -272,6 +272,9 @@ $router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest
 $router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class, 'can:cmdb.view,ticket.create,ticket.work', 'module:cmdb']);
 $router->get('/api/cmdb/{id}/attributes', [CmdbController::class, 'attributes'], [AuthMiddleware::class, 'can:cmdb.view,ticket.work,ticket.create', 'module:cmdb']);
 
+// F-108: Download des abhängigkeitsfreien Linux-SBOM-Generators (muss vor Wildcard /cmdb/{id} stehen)
+$router->get('/cmdb/sbom/linux-script', [CmdbController::class, 'downloadLinuxSbomScript'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
+
 // CI-Detailansichten & Modifikationen (Wildcard /cmdb/{id} muss nach allen spezifischen /cmdb/* Routen stehen)
 $router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
@@ -281,6 +284,8 @@ $router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMid
 $router->post('/cmdb/{id}/security-classification', [CmdbController::class, 'updateSecurityClassification'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb/{id}/access-control', [CmdbController::class, 'updateAccessControl'], [AuthMiddleware::class, 'can:cmdb.manage,irm.admin,irm.entitlements.manage,irm.ci.manage_entitlements', 'module:cmdb']);
 $router->post('/cmdb/{id}/sbom/upload', [CmdbController::class, 'uploadSbom'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
+$router->post('/cmdb/{id}/sbom/documents/delete', [CmdbController::class, 'deleteSbomDocument'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
+$router->post('/cmdb/{id}/sbom/osv-sync', [CmdbController::class, 'syncCiOsv'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage,vulnerability.triage,vulnerability.settings.manage', 'module:cmdb', 'module:vulnerability_management']);
 $router->post('/cmdb/{id}/components', [CmdbController::class, 'addSoftwareComponent'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb/{id}/components/{componentId}/delete', [CmdbController::class, 'deleteSoftwareComponent'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);
 $router->get('/cmdb/{id}', [CmdbController::class, 'show'], [AuthMiddleware::class, 'module:cmdb']);
@@ -841,9 +846,10 @@ $router->post('/admin/vulnerabilities/automation/{id}/delete', [VulnerabilityAdm
 $router->post('/admin/vulnerabilities/mitigations', [VulnerabilityAdminController::class, 'saveMitigationTemplate'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 $router->post('/admin/vulnerabilities/mitigations/{id}/delete', [VulnerabilityAdminController::class, 'deleteMitigationTemplate'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);
 
-// Zustandslose REST-APIs für Scanner-Push & CI/CD-SBOM sowie authentifizierte KI-Entwürfe & Watchlist-Trockenlauf
+// Zustandslose REST-APIs für Scanner-Push & CI/CD-/Flotten-SBOM sowie authentifizierte KI-Entwürfe & Watchlist-Trockenlauf
 $router->post('/api/v1/vulnerabilities/ingest', [VulnerabilityApiController::class, 'ingestPush']);
 $router->post('/api/v1/cmdb/cis/{id}/sbom', [VulnerabilityApiController::class, 'uploadCiSbom']);
+$router->post('/api/v1/cmdb/sbom/ingest', [VulnerabilityApiController::class, 'ingestFleetSbom']);
 $router->post('/api/vulnerabilities/advisories/{id}/ai-summary', [VulnerabilityApiController::class, 'aiAdvisorySummary'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management', 'module:ai_assistant']);
 $router->post('/api/vulnerabilities/advisories/{id}/ai-triage-draft', [VulnerabilityApiController::class, 'aiTriageDraft'], [AuthMiddleware::class, 'can:vulnerability.triage', 'module:vulnerability_management', 'module:ai_assistant']);
 $router->post('/api/admin/vulnerabilities/watchlists/preview', [VulnerabilityApiController::class, 'previewWatchlist'], [AuthMiddleware::class, 'can:vulnerability.settings.manage', 'module:vulnerability_management']);

@@ -213,6 +213,183 @@ class CmdbRepository
         return null;
     }
 
+    /**
+     * Ermittelt alle aktiven (nicht stillgelegten) CIs zu einem Identifikator für Fail-Closed Flotten-Ingest (F-108).
+     * Liefert alle Treffer (0 = nicht gefunden, 1 = eindeutig, >1 = mehrdeutig -> HTTP 409).
+     *
+     * @param 'ci_number'|'asset_tag'|'hostname'|'ip_address'|'serial_number'|'mac_address' $kind
+     * @return list<ConfigurationItem>
+     */
+    public function findActiveByIdentifier(string $kind, string $rawValue): array
+    {
+        $val = trim($rawValue);
+        if ($val === '') {
+            return [];
+        }
+
+        $activeClause = "ci.`status` NOT IN ('decommissioned', 'retired')";
+
+        if ($kind === 'ci_number') {
+            $stmt = $this->pdo->prepare("
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE {$activeClause} AND LOWER(ci.`ci_number`) = LOWER(:val)
+                LIMIT 5
+            ");
+            $stmt->execute([':val' => $val]);
+            return array_map(static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        }
+
+        if ($kind === 'asset_tag') {
+            $stmt = $this->pdo->prepare("
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE {$activeClause} AND LOWER(ci.`asset_tag`) = LOWER(:val)
+                LIMIT 5
+            ");
+            $stmt->execute([':val' => $val]);
+            return array_map(static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        }
+
+        if ($kind === 'ip_address') {
+            $stmt = $this->pdo->prepare("
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE {$activeClause} AND ci.`ip_address` = :val
+                LIMIT 5
+            ");
+            $stmt->execute([':val' => $val]);
+            return array_map(static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r), $stmt->fetchAll(PDO::FETCH_ASSOC));
+        }
+
+        if ($kind === 'hostname') {
+            $lower = strtolower($val);
+            $short = str_contains($lower, '.') ? explode('.', $lower, 2)[0] : $lower;
+            $needleFull = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $lower) . '%';
+            $needleShort = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $short) . '%';
+
+            $stmt = $this->pdo->prepare("
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE {$activeClause}
+                  AND (LOWER(ci.`name`) = :h1
+                       OR LOWER(ci.`name`) = :h2
+                       OR LOWER(COALESCE(ci.`attributes`, '')) LIKE :h3 ESCAPE '!'
+                       OR LOWER(COALESCE(ci.`attributes`, '')) LIKE :h4 ESCAPE '!')
+                LIMIT 25
+            ");
+            $stmt->execute([
+                ':h1' => $lower,
+                ':h2' => $short,
+                ':h3' => $needleFull,
+                ':h4' => $needleShort,
+            ]);
+
+            $exact = [];
+            $shortMatches = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $ci = ConfigurationItem::fromDatabaseRow($row);
+                $ciNameLower = strtolower(trim($ci->name));
+                $attrs = $ci->attributes ?? [];
+                $attrFqdn = strtolower(trim((string) ($attrs['fqdn'] ?? '')));
+                $attrHost = strtolower(trim((string) ($attrs['hostname'] ?? '')));
+
+                if ($ciNameLower === $lower || ($attrFqdn !== '' && $attrFqdn === $lower) || ($attrHost !== '' && $attrHost === $lower)) {
+                    $exact[$ci->id] = $ci;
+                    continue;
+                }
+                if ($short !== $lower && ($ciNameLower === $short || ($attrHost !== '' && $attrHost === $short))) {
+                    $shortMatches[$ci->id] = $ci;
+                }
+            }
+
+            return $exact !== [] ? array_values($exact) : array_values($shortMatches);
+        }
+
+        if ($kind === 'serial_number') {
+            $needle = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], strtolower($val)) . '%';
+            $stmt = $this->pdo->prepare("
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE {$activeClause}
+                  AND LOWER(COALESCE(ci.`attributes`, '')) LIKE :needle ESCAPE '!'
+                LIMIT 25
+            ");
+            $stmt->execute([':needle' => $needle]);
+            $matches = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $ci = ConfigurationItem::fromDatabaseRow($row);
+                $attrs = $ci->attributes ?? [];
+                $sn = trim((string) ($attrs['serial_number'] ?? $attrs['serial'] ?? ''));
+                if ($sn !== '' && strcasecmp($sn, $val) === 0) {
+                    $matches[$ci->id] = $ci;
+                }
+            }
+            return array_values($matches);
+        }
+
+        if ($kind === 'mac_address') {
+            $normTarget = strtolower(preg_replace('/[^0-9a-f]/i', '', $val) ?? '');
+            if (strlen($normTarget) !== 12) {
+                return [];
+            }
+            $colonMac = implode(':', str_split($normTarget, 2));
+            $dashMac = implode('-', str_split($normTarget, 2));
+            $stmt = $this->pdo->prepare("
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE {$activeClause}
+                  AND (LOWER(COALESCE(ci.`attributes`, '')) LIKE :m1 ESCAPE '!'
+                       OR LOWER(COALESCE(ci.`attributes`, '')) LIKE :m2 ESCAPE '!'
+                       OR LOWER(COALESCE(ci.`attributes`, '')) LIKE :m3 ESCAPE '!')
+                LIMIT 25
+            ");
+            $stmt->execute([
+                ':m1' => '%' . $colonMac . '%',
+                ':m2' => '%' . $dashMac . '%',
+                ':m3' => '%' . $normTarget . '%',
+            ]);
+            $matches = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $ci = ConfigurationItem::fromDatabaseRow($row);
+                $attrs = $ci->attributes ?? [];
+                $rawMac = (string) ($attrs['mac_address'] ?? $attrs['mac'] ?? '');
+                $normMac = strtolower(preg_replace('/[^0-9a-f]/i', '', $rawMac) ?? '');
+                if ($normMac === $normTarget) {
+                    $matches[$ci->id] = $ci;
+                }
+            }
+            return array_values($matches);
+        }
+
+        return [];
+    }
+
+    /**
+     * Aktualisiert gezielt das JSON-Attributfeld eines CIs Multi-DBMS-portabel (ohne UTC_TIMESTAMP()).
+     *
+     * @param array<string, mixed> $attributes
+     */
+    public function updateAttributes(int $id, array $attributes, DateTimeImmutable $nowUtc): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `configuration_items`
+            SET `attributes` = :attributes, `updated_at` = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':attributes' => json_encode($attributes, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ':updated_at' => $nowUtc->format('Y-m-d H:i:s'),
+            ':id'         => $id,
+        ]);
+    }
+
     public function findByNameOrHost(string $host): ?ConfigurationItem
     {
         $stmt = $this->pdo->prepare("

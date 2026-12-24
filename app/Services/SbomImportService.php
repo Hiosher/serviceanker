@@ -8,6 +8,7 @@ use App\DTOs\RecordAuditLogDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
 use App\DTOs\Vulnerability\RecorrelationRequestDto;
 use App\DTOs\Vulnerability\RecorrelationResultDto;
+use App\DTOs\Vulnerability\SbomHostMetadataDto;
 use App\DTOs\Vulnerability\SbomImportResultDto;
 use App\Enums\CiNetworkExposure;
 use App\Enums\CiSecurityCriticality;
@@ -16,24 +17,28 @@ use App\Enums\SystemModule;
 use App\Enums\VulnerabilityCorrelationScope;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Models\ConfigurationItem;
 use App\Repositories\CiSoftwareComponentRepository;
 use App\Repositories\CmdbRepository;
 use PDO;
 use Throwable;
 
 /**
- * Abhängigkeitsfreier SBOM-Parser & Synchronisations-Service für CycloneDX (1.4–1.6 JSON)
- * und SPDX (2.2/2.3 JSON) pro CMDB-Configuration-Item (F-081).
+ * Abhängigkeitsfreier SBOM-Parser, OS-Metadaten-Sync & Flotten-Ingest-Service für CycloneDX (1.4–1.6 JSON)
+ * und SPDX (2.2/2.3 JSON) pro CMDB-Configuration-Item (F-081, F-086, F-090, F-108).
  *
  * Sicherheits-Invarianten:
- * - Begrenzt Payload-Größe (`MAX_SBOM_BYTES = 10 MiB`), JSON-Tiefe (`64`) und Komponenten-Anzahl (`5000`).
+ * - Begrenzt Payload-Größe (`MAX_SBOM_BYTES = 10 MiB`, inkl. inkrementellem Gzip-Bomb-Schutz), JSON-Tiefe (`64`)
+ *   und Komponenten-Anzahl (`MAX_COMPONENTS = 10000`).
  * - Synchronisiert atomar mit `ci_software_components`, entfernt veraltete Einträge derselben SBOM-Quelle
- *   und dokumentiert den SHA-256-Hash im revisionssicheren Audit-Trail.
+ *   (`source_type` + `sbom_document_name`) gebatcht und dokumentiert den SHA-256-Hash im revisionssicheren Audit-Trail.
+ * - Optionaler OS-/Kernel-Metadaten-Sync aktualisiert gezielt nur `attributes[os|kernel|architecture]` (audit-protokolliert).
+ * - Flotten-CI-Auflösung arbeitet strikt fail-closed (`404` unbekannt, `409` mehrdeutig).
  */
 final readonly class SbomImportService
 {
     public const MAX_SBOM_BYTES = 10485760; // 10 MiB
-    public const MAX_COMPONENTS = 5000;
+    public const MAX_COMPONENTS = 10000;
 
     public function __construct(
         private PDO $pdo,
@@ -44,6 +49,7 @@ final readonly class SbomImportService
         private ?VulnerabilityCorrelationService $correlationService = null,
         private ?VulnerabilityService $vulnerabilityService = null,
         private ?ModuleManagementService $moduleService = null,
+        private ?CiDriftDetectionService $driftDetectionService = null,
     ) {}
 
     public function importSbomJson(
@@ -51,7 +57,8 @@ final readonly class SbomImportService
         string $rawJson,
         string $documentName,
         int $actorUserId = 0,
-        bool $pruneMissing = true
+        bool $pruneMissing = true,
+        bool $syncOsMetadata = true
     ): SbomImportResultDto {
         if (strlen($rawJson) > self::MAX_SBOM_BYTES) {
             throw new ValidationException('Die SBOM-Datei überschreitet das maximale Größenlimit von 10 MB.');
@@ -62,15 +69,7 @@ final readonly class SbomImportService
             throw new NotFoundException('Ziel-CMDB-Asset nicht gefunden.');
         }
 
-        try {
-            $decoded = json_decode($rawJson, true, 64, JSON_THROW_ON_ERROR);
-        } catch (Throwable) {
-            throw new ValidationException('Ungültiges JSON-Format in der SBOM-Datei.');
-        }
-
-        if (!is_array($decoded)) {
-            throw new ValidationException('SBOM-Inhalt muss ein JSON-Objekt sein.');
-        }
+        $decoded = self::decodeSbomJson($rawJson);
 
         $docHash = hash('sha256', $rawJson);
         $cleanDocName = (function_exists('mb_substr') ? mb_substr(trim($documentName) !== '' ? trim($documentName) : 'sbom.json', 0, 191) : substr(trim($documentName) !== '' ? trim($documentName) : 'sbom.json', 0, 191));
@@ -85,10 +84,13 @@ final readonly class SbomImportService
             throw new ValidationException('Unbekanntes SBOM-Format. Unterstützt werden CycloneDX JSON (1.4–1.6) und SPDX JSON (2.2/2.3).');
         }
 
+        $hostMeta = $this->extractHostMetadata($decoded);
         $now = $this->clock->now();
         $inserted = 0;
         $updated = 0;
         $retainedIds = [];
+        $osMetadataUpdated = false;
+        $osMetadataChanges = [];
 
         $inTx = $this->pdo->inTransaction();
         if (!$inTx) {
@@ -109,6 +111,47 @@ final readonly class SbomImportService
                 ? $this->componentRepository->pruneStaleSbomComponents($ciId, $format->value, $cleanDocName, $retainedIds)
                 : 0;
 
+            // Optionaler OS-/Kernel-/Architektur-Sync am CI (F-108): berührt ausschließlich diese drei Attribut-Schlüssel
+            if ($syncOsMetadata && $hostMeta->hasOsInfo()) {
+                $oldAttrs = is_array($ci->attributes) ? $ci->attributes : [];
+                $newAttrs = $oldAttrs;
+
+                if ($hostMeta->osPrettyName !== null && $hostMeta->osPrettyName !== '') {
+                    $oldOs = $oldAttrs['os'] ?? null;
+                    if ($oldOs !== $hostMeta->osPrettyName) {
+                        $newAttrs['os'] = $hostMeta->osPrettyName;
+                        $osMetadataChanges['os'] = ['old' => $oldOs, 'new' => $hostMeta->osPrettyName];
+                    }
+                }
+                if ($hostMeta->kernel !== null && $hostMeta->kernel !== '') {
+                    $oldKernel = $oldAttrs['kernel'] ?? null;
+                    if ($oldKernel !== $hostMeta->kernel) {
+                        $newAttrs['kernel'] = $hostMeta->kernel;
+                        $osMetadataChanges['kernel'] = ['old' => $oldKernel, 'new' => $hostMeta->kernel];
+                    }
+                }
+                if ($hostMeta->architecture !== null && $hostMeta->architecture !== '') {
+                    $oldArch = $oldAttrs['architecture'] ?? null;
+                    if ($oldArch !== $hostMeta->architecture) {
+                        $newAttrs['architecture'] = $hostMeta->architecture;
+                        $osMetadataChanges['architecture'] = ['old' => $oldArch, 'new' => $hostMeta->architecture];
+                    }
+                }
+
+                if ($osMetadataChanges !== []) {
+                    $this->cmdbRepository->updateAttributes($ciId, $newAttrs, $now);
+                    $osMetadataUpdated = true;
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $actorUserId > 0 ? $actorUserId : null,
+                        entityType:  'configuration_item',
+                        entityId:    $ciId,
+                        action:      'cmdb_sbom_os_synced',
+                        oldValues:   array_map(static fn(array $c): mixed => $c['old'], $osMetadataChanges),
+                        newValues:   array_map(static fn(array $c): mixed => $c['new'], $osMetadataChanges),
+                    ));
+                }
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId > 0 ? $actorUserId : null,
                 entityType:  'ci_software_component',
@@ -124,11 +167,24 @@ final readonly class SbomImportService
                     'inserted'      => $inserted,
                     'updated'       => $updated,
                     'removed'       => $removed,
+                    'os_synced'     => $osMetadataUpdated,
                 ],
             ));
 
             if (!$inTx) {
                 $this->pdo->commit();
+            }
+
+            // Optionaler SACM-Drift-Check bei geänderten OS-/Kernel-Attributen
+            if ($osMetadataUpdated && $this->driftDetectionService !== null) {
+                try {
+                    $driftPayload = [];
+                    foreach ($osMetadataChanges as $k => $diff) {
+                        $driftPayload[$k] = $diff['new'];
+                    }
+                    $this->driftDetectionService->checkDiscoveryDrift($ciId, ['attributes' => $driftPayload]);
+                } catch (Throwable) {
+                }
             }
 
             // F-086 / F-090: Nach Commit gezielter Bestandsabgleich nur bei aktivem Schwachstellenmanagement
@@ -144,6 +200,8 @@ final readonly class SbomImportService
                 componentsUpdated:  $updated,
                 componentsRemoved:  $removed,
                 recorrelation:      $recorrelation,
+                osMetadataUpdated:  $osMetadataUpdated,
+                osMetadataChanges:  $osMetadataChanges,
             );
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
@@ -154,6 +212,264 @@ final readonly class SbomImportService
     }
 
     /**
+     * Extrahiert Host- & OS-Metadaten aus einem SBOM-JSON-String (z. B. vor Flotten-CI-Auflösung, F-108).
+     */
+    public function extractHostMetadataFromJson(string $rawJson): SbomHostMetadataDto
+    {
+        if (strlen($rawJson) > self::MAX_SBOM_BYTES) {
+            throw new ValidationException('Die SBOM-Datei überschreitet das maximale Größenlimit von 10 MB.');
+        }
+        return $this->extractHostMetadata(self::decodeSbomJson($rawJson));
+    }
+
+    /**
+     * Löst für den Flotten-SBOM-Ingest (`POST /api/v1/cmdb/sbom/ingest`) deterministisch und fail-closed
+     * genau ein aktives CMDB-CI auf (F-108).
+     *
+     * Kaskade: `ci_number` -> `asset_tag` -> `hostname` -> `ip_address` -> `serial_number` -> `mac_address`.
+     * - 0 Treffer über alle Stufen -> `NotFoundException` (HTTP 404).
+     * - >1 Treffer auf einer Stufe -> `ValidationException` mit Code `409` (HTTP 409 Conflict).
+     *
+     * @param array{ci_number?: ?string, asset_tag?: ?string, hostname?: ?string, ip_address?: ?string, serial_number?: ?string, mac_address?: ?string} $headerHints
+     */
+    public function resolveTargetCiForFleetIngest(SbomHostMetadataDto $meta, array $headerHints = []): ConfigurationItem
+    {
+        /** @var list<array{kind: 'ci_number'|'asset_tag'|'hostname'|'ip_address'|'serial_number'|'mac_address', value: ?string}> $stages */
+        $stages = [
+            ['kind' => 'ci_number',     'value' => $this->firstNonEmpty($headerHints['ci_number'] ?? null, $meta->ciNumber)],
+            ['kind' => 'asset_tag',     'value' => $this->firstNonEmpty($headerHints['asset_tag'] ?? null, $meta->assetTag)],
+            ['kind' => 'hostname',      'value' => $this->firstNonEmpty($headerHints['hostname'] ?? null, $meta->hostname)],
+            ['kind' => 'ip_address',    'value' => $this->firstNonEmpty($headerHints['ip_address'] ?? null, $meta->ipAddress)],
+            ['kind' => 'serial_number', 'value' => $this->firstNonEmpty($headerHints['serial_number'] ?? null, $meta->serialNumber)],
+            ['kind' => 'mac_address',   'value' => $this->firstNonEmpty($headerHints['mac_address'] ?? null, $meta->macAddress)],
+        ];
+
+        $hasAnyIdentifier = false;
+        foreach ($stages as $stage) {
+            if ($stage['value'] === null) {
+                continue;
+            }
+            $hasAnyIdentifier = true;
+            $matches = $this->cmdbRepository->findActiveByIdentifier($stage['kind'], $stage['value']);
+            if (count($matches) === 1) {
+                return $matches[0];
+            }
+            if (count($matches) > 1) {
+                throw new ValidationException(
+                    sprintf(
+                        'Mehrdeutige CMDB-Asset-Zuordnung über %s „%s“ (%d aktive CIs gefunden). Bitte übergib X-CI-Number oder X-Asset-Tag.',
+                        $stage['kind'],
+                        $stage['value'],
+                        count($matches)
+                    ),
+                    [],
+                    409
+                );
+            }
+        }
+
+        if (!$hasAnyIdentifier) {
+            throw new ValidationException('Keine Host-Identifikatoren (CI-Nummer, Asset-Tag, Hostname, IP, Seriennummer oder MAC) im SBOM-Request enthalten.');
+        }
+
+        throw new NotFoundException('Kein aktives CMDB-Asset für diesen Host gefunden (Fail-Closed).');
+    }
+
+    /**
+     * Entfernt sämtliche Komponenten eines importierten SBOM-Dokuments an einem CI atomar
+     * inkl. Audit-Log und gezielter 1-CI-Rekorrelation (Stale-Match-Cleanup, F-108).
+     *
+     * @return array{removed: int, recorrelation: ?RecorrelationResultDto}
+     */
+    public function deleteSbomDocument(
+        int $ciId,
+        SoftwareComponentSource $sourceType,
+        string $documentName,
+        int $actorUserId
+    ): array {
+        $ci = $this->cmdbRepository->findById($ciId);
+        if ($ci === null) {
+            throw new NotFoundException('Ziel-CMDB-Asset nicht gefunden.');
+        }
+
+        $cleanDoc = trim($documentName);
+        if ($cleanDoc === '') {
+            throw new ValidationException('Dokumentname des SBOM-Dokuments darf nicht leer sein.');
+        }
+
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $removed = $this->componentRepository->deleteByDocument($ciId, $sourceType->value, $cleanDoc);
+            if ($removed === 0) {
+                throw new NotFoundException('Kein passendes SBOM-Dokument an diesem CMDB-Asset gefunden.');
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId > 0 ? $actorUserId : null,
+                entityType:  'ci_software_component',
+                entityId:    $ciId,
+                action:      'cmdb_sbom_document_deleted',
+                oldValues:   [
+                    'ci_id'         => $ciId,
+                    'source_type'   => $sourceType->value,
+                    'document_name' => $cleanDoc,
+                    'removed_count' => $removed,
+                ],
+                newValues:   null,
+            ));
+
+            if (!$inTx) {
+                $this->pdo->commit();
+            }
+
+            $recorrelation = $this->triggerCiRecorrelation($ciId, 'sbom_document_delete', $actorUserId);
+            return ['removed' => $removed, 'recorrelation' => $recorrelation];
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Entpackt `Content-Encoding: gzip` strikt speicherbegrenzt gegen Gzip-Bombs (F-108).
+     */
+    public static function decodeBoundedGzipPayload(string $rawBytes, int $maxBytes = self::MAX_SBOM_BYTES): string
+    {
+        if ($rawBytes === '') {
+            throw new ValidationException('Leerer komprimierter SBOM-Body.');
+        }
+        if (strlen($rawBytes) > $maxBytes) {
+            throw new ValidationException('Die komprimierte SBOM-Datei überschreitet das Größenlimit von 10 MB.');
+        }
+
+        if (function_exists('inflate_init') && function_exists('inflate_add')) {
+            $ctx = @inflate_init(ZLIB_ENCODING_GZIP);
+            if ($ctx === false) {
+                throw new ValidationException('Gzip-Dekompression konnte nicht initialisiert werden.');
+            }
+            $out = '';
+            $len = strlen($rawBytes);
+            $chunkSize = 32768;
+            for ($offset = 0; $offset < $len; $offset += $chunkSize) {
+                $chunk = substr($rawBytes, $offset, $chunkSize);
+                $decoded = @inflate_add($ctx, $chunk, ($offset + $chunkSize >= $len) ? ZLIB_FINISH : ZLIB_NO_FLUSH);
+                if ($decoded === false) {
+                    throw new ValidationException('Ungültige Gzip-Komprimierung im SBOM-Body.');
+                }
+                $out .= $decoded;
+                if (strlen($out) > $maxBytes) {
+                    throw new ValidationException('Die entpackte SBOM-Datei überschreitet das maximale Größenlimit von 10 MB (Gzip-Bomb-Schutz).');
+                }
+            }
+            return $out;
+        }
+
+        if (function_exists('gzdecode')) {
+            $decoded = @gzdecode($rawBytes, $maxBytes + 1);
+            if ($decoded === false) {
+                throw new ValidationException('Ungültige oder zu große Gzip-SBOM-Datei.');
+            }
+            if (strlen($decoded) > $maxBytes) {
+                throw new ValidationException('Die entpackte SBOM-Datei überschreitet das maximale Größenlimit von 10 MB.');
+            }
+            return $decoded;
+        }
+
+        throw new ValidationException('Gzip-Dekompression (ext-zlib) ist auf dem Server nicht verfügbar.');
+    }
+
+    /**
+     * @param array<string, mixed> $doc
+     */
+    private function extractHostMetadata(array $doc): SbomHostMetadataDto
+    {
+        $props = [];
+        if (isset($doc['metadata']['properties']) && is_array($doc['metadata']['properties'])) {
+            foreach ($doc['metadata']['properties'] as $prop) {
+                if (is_array($prop) && !empty($prop['name']) && isset($prop['value'])) {
+                    $k = strtolower(trim((string) $prop['name']));
+                    $v = trim((string) $prop['value']);
+                    if ($k !== '' && $v !== '') {
+                        $props[$k] = $v;
+                    }
+                }
+            }
+        }
+
+        $metaComp = isset($doc['metadata']['component']) && is_array($doc['metadata']['component'])
+            ? $doc['metadata']['component']
+            : [];
+        $metaType = strtolower(trim((string) ($metaComp['type'] ?? '')));
+
+        $osPretty = $this->firstNonEmpty(
+            $props['serviceanker:os_pretty_name'] ?? null,
+            $props['syft:distro:prettyname'] ?? null,
+            ($metaType === 'operating-system' && !empty($metaComp['description'])) ? (string) $metaComp['description'] : null
+        );
+        $osId = $this->firstNonEmpty(
+            $props['serviceanker:os_id'] ?? null,
+            $props['syft:distro:id'] ?? null
+        );
+        $osVersionId = $this->firstNonEmpty(
+            $props['serviceanker:os_version_id'] ?? null,
+            $props['syft:distro:versionid'] ?? null,
+            ($metaType === 'operating-system' && !empty($metaComp['version'])) ? (string) $metaComp['version'] : null
+        );
+
+        // Fallback: falls eine `operating-system`-Komponente in `components` liegt (z. B. Syft)
+        if ($osPretty === null && isset($doc['components']) && is_array($doc['components'])) {
+            foreach ($doc['components'] as $c) {
+                if (!is_array($c) || strtolower((string) ($c['type'] ?? '')) !== 'operating-system') {
+                    continue;
+                }
+                $cName = trim((string) ($c['name'] ?? ''));
+                if ($cName !== '' && strtolower($cName) !== 'linux-kernel') {
+                    $cVer = trim((string) ($c['version'] ?? ''));
+                    $osPretty = trim((string) ($c['description'] ?? '')) ?: trim($cName . ($cVer !== '' ? ' ' . $cVer : ''));
+                    break;
+                }
+            }
+        }
+        if ($osPretty === null && $osId !== null) {
+            $osPretty = ucfirst($osId) . ($osVersionId !== null ? ' ' . $osVersionId : '');
+        }
+
+        $kernel = $this->firstNonEmpty($props['serviceanker:kernel'] ?? null);
+        if ($kernel === null && isset($doc['components']) && is_array($doc['components'])) {
+            foreach ($doc['components'] as $c) {
+                if (is_array($c) && strtolower(trim((string) ($c['name'] ?? ''))) === 'linux-kernel' && !empty($c['version'])) {
+                    $kernel = trim((string) $c['version']);
+                    break;
+                }
+            }
+        }
+
+        $hostname = $this->firstNonEmpty(
+            $props['serviceanker:hostname'] ?? null,
+            ($metaType === 'operating-system' || $metaType === 'device') && !empty($metaComp['name']) ? (string) $metaComp['name'] : null
+        );
+
+        return new SbomHostMetadataDto(
+            osPrettyName: $osPretty !== null ? self::truncateStr($osPretty, 191) : null,
+            osId:         $osId !== null ? self::truncateStr(strtolower($osId), 64) : null,
+            osVersionId:  $osVersionId !== null ? self::truncateStr($osVersionId, 64) : null,
+            kernel:       $kernel !== null ? self::truncateStr($kernel, 120) : null,
+            architecture: isset($props['serviceanker:architecture']) ? self::truncateStr($props['serviceanker:architecture'], 64) : null,
+            hostname:     $hostname !== null ? self::truncateStr($hostname, 191) : null,
+            ipAddress:    isset($props['serviceanker:ip_address']) ? self::truncateStr($props['serviceanker:ip_address'], 64) : null,
+            macAddress:   isset($props['serviceanker:mac_address']) ? self::truncateStr($props['serviceanker:mac_address'], 64) : null,
+            serialNumber: isset($props['serviceanker:serial_number']) ? self::truncateStr($props['serviceanker:serial_number'], 120) : null,
+            ciNumber:     isset($props['serviceanker:ci_number']) ? self::truncateStr($props['serviceanker:ci_number'], 64) : null,
+            assetTag:     isset($props['serviceanker:asset_tag']) ? self::truncateStr($props['serviceanker:asset_tag'], 64) : null,
+        );
+    }
+
+    /**
      * @param array<string, mixed> $doc
      * @return list<CiSoftwareComponentDto>
      */
@@ -161,7 +477,13 @@ final readonly class SbomImportService
     {
         $rawList = [];
         if (isset($doc['metadata']['component']) && is_array($doc['metadata']['component'])) {
-            $rawList[] = $doc['metadata']['component'];
+            $mc = $doc['metadata']['component'];
+            $mcType = strtolower(trim((string) ($mc['type'] ?? '')));
+            $hasIdent = trim((string) ($mc['purl'] ?? '')) !== '' || trim((string) ($mc['cpe'] ?? '')) !== '';
+            // Root-Host-Deskriptor (`operating-system` / `device` ohne PURL/CPE) nicht als falsche Software-Bibliothek aufnehmen
+            if ($hasIdent || !in_array($mcType, ['operating-system', 'device'], true)) {
+                $rawList[] = $mc;
+            }
         }
         if (isset($doc['components']) && is_array($doc['components'])) {
             foreach ($doc['components'] as $c) {
@@ -182,14 +504,17 @@ final readonly class SbomImportService
             $cpe = trim((string) ($comp['cpe'] ?? ''));
             $purl = trim((string) ($comp['purl'] ?? ''));
             $eco = self::extractEcosystemFromPurl($purl);
+            if ($eco === null && strtolower(trim((string) ($comp['type'] ?? ''))) === 'operating-system') {
+                $eco = 'os';
+            }
 
             $result[] = new CiSoftwareComponentDto(
                 ciId:             $ciId,
-                product:          (function_exists('mb_substr') ? mb_substr($name, 0, 191) : substr($name, 0, 191)),
-                vendor:           $vendor !== '' ? (function_exists('mb_substr') ? mb_substr($vendor, 0, 191) : substr($vendor, 0, 191)) : null,
-                version:          $version !== '' ? (function_exists('mb_substr') ? mb_substr($version, 0, 120) : substr($version, 0, 120)) : null,
-                cpe23:            $cpe !== '' ? (function_exists('mb_substr') ? mb_substr($cpe, 0, 255) : substr($cpe, 0, 255)) : null,
-                purl:             $purl !== '' ? (function_exists('mb_substr') ? mb_substr($purl, 0, 255) : substr($purl, 0, 255)) : null,
+                product:          self::truncateStr($name, 191),
+                vendor:           $vendor !== '' ? self::truncateStr($vendor, 191) : null,
+                version:          $version !== '' ? self::truncateStr($version, 120) : null,
+                cpe23:            $cpe !== '' ? self::truncateStr($cpe, 255) : null,
+                purl:             $purl !== '' ? self::truncateStr($purl, 255) : null,
                 ecosystem:        $eco,
                 sourceType:       SoftwareComponentSource::SBOM_CYCLONEDX,
                 sbomDocumentName: $docName,
@@ -248,11 +573,11 @@ final readonly class SbomImportService
 
             $result[] = new CiSoftwareComponentDto(
                 ciId:             $ciId,
-                product:          (function_exists('mb_substr') ? mb_substr($name, 0, 191) : substr($name, 0, 191)),
-                vendor:           $supplier !== '' ? (function_exists('mb_substr') ? mb_substr($supplier, 0, 191) : substr($supplier, 0, 191)) : null,
-                version:          $version !== '' ? (function_exists('mb_substr') ? mb_substr($version, 0, 120) : substr($version, 0, 120)) : null,
-                cpe23:            $cpe !== '' ? (function_exists('mb_substr') ? mb_substr($cpe, 0, 255) : substr($cpe, 0, 255)) : null,
-                purl:             $purl !== '' ? (function_exists('mb_substr') ? mb_substr($purl, 0, 255) : substr($purl, 0, 255)) : null,
+                product:          self::truncateStr($name, 191),
+                vendor:           $supplier !== '' ? self::truncateStr($supplier, 191) : null,
+                version:          $version !== '' ? self::truncateStr($version, 120) : null,
+                cpe23:            $cpe !== '' ? self::truncateStr($cpe, 255) : null,
+                purl:             $purl !== '' ? self::truncateStr($purl, 255) : null,
                 ecosystem:        self::extractEcosystemFromPurl($purl),
                 sourceType:       SoftwareComponentSource::SBOM_SPDX,
                 sbomDocumentName: $docName,
@@ -433,6 +758,35 @@ final readonly class SbomImportService
             }
             throw $e;
         }
+    }
+
+    /** @return array<string, mixed> */
+    private static function decodeSbomJson(string $rawJson): array
+    {
+        try {
+            $decoded = json_decode($rawJson, true, 64, JSON_THROW_ON_ERROR);
+        } catch (Throwable) {
+            throw new ValidationException('Ungültiges JSON-Format in der SBOM-Datei.');
+        }
+        if (!is_array($decoded)) {
+            throw new ValidationException('SBOM-Inhalt muss ein JSON-Objekt sein.');
+        }
+        return $decoded;
+    }
+
+    private function firstNonEmpty(?string ...$candidates): ?string
+    {
+        foreach ($candidates as $c) {
+            if ($c !== null && trim($c) !== '') {
+                return trim($c);
+            }
+        }
+        return null;
+    }
+
+    private static function truncateStr(string $value, int $maxLen): string
+    {
+        return function_exists('mb_substr') ? mb_substr($value, 0, $maxLen) : substr($value, 0, $maxLen);
     }
 
     private function triggerCiRecorrelation(int $ciId, string $triggerMode, int $actorUserId): ?RecorrelationResultDto

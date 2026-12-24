@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Database;
+use App\Core\Env;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -18,6 +20,7 @@ use App\DTOs\UpdateCiAccessControlDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
+use App\DTOs\Vulnerability\CiSoftwareComponentFilterDto;
 use App\DTOs\Vulnerability\VulnerabilityFindingFilterDto;
 use App\Enums\CiAccessControlStatus;
 use App\Enums\CiNetworkExposure;
@@ -29,6 +32,7 @@ use App\Enums\IrmCampaignType;
 use App\Enums\IrmCertificationInterval;
 use App\Enums\SoftwareComponentSource;
 use App\Enums\SystemModule;
+use App\Enums\VulnerabilityFeedProvider;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\AuditLogRepository;
@@ -43,6 +47,8 @@ use App\Repositories\SoftwareLicenseRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\VulnerabilityAdvisoryRepository;
 use App\Repositories\VulnerabilityCampaignRepository;
+use App\Repositories\VulnerabilityExclusionRuleRepository;
+use App\Repositories\VulnerabilityFeedRepository;
 use App\Repositories\VulnerabilityFindingRepository;
 use App\Repositories\VulnerabilitySlaPolicyRepository;
 use App\Services\AssetDisposalService;
@@ -53,7 +59,10 @@ use App\Services\ContractService;
 use App\Services\IrmCertificationScheduleService;
 use App\Services\ModuleManagementService;
 use App\Services\SbomImportService;
+use App\Services\Vulnerability\VulnerabilityFeedAdapterFactory;
 use App\Services\VulnerabilityAccessService;
+use App\Services\VulnerabilityExclusionService;
+use App\Services\VulnerabilityFeedSyncService;
 use App\Services\VulnerabilityRiskScoringService;
 use App\Services\VulnerabilityService;
 use DateTimeImmutable;
@@ -211,10 +220,72 @@ final readonly class CmdbController
             || Session::hasPermission('vulnerability.view_all')
         );
         $softwareComponents = [];
+        $sbomDocuments = [];
+        $sbomEcosystems = [];
+        $sbomTotalCount = 0;
+        $sbomPagination = null;
+        $sbomSearch = trim((string) $request->input('sbom_q', ''));
+        $sbomEco = trim((string) $request->input('sbom_eco', ''));
+        $sbomDoc = trim((string) $request->input('sbom_doc', ''));
+        $hasEnabledOsvFeed = false;
         $openVulnerabilities = [];
         try {
             $pdo = Database::getConnection();
-            $softwareComponents = (new CiSoftwareComponentRepository($pdo))->findByCiId($id);
+            $compRepo = new CiSoftwareComponentRepository($pdo);
+            $sbomTotalCount = $compRepo->countByCiId($id);
+            $sbomDocuments = $compRepo->findDocumentSummariesByCiId($id);
+            $sbomEcosystems = $compRepo->findDistinctEcosystemsByCiId($id);
+
+            $sbomPerPage = PaginationDto::resolvePerPage($request, 25, [25, 50, 100], 'sbom_per_page');
+            $sbomPage = PaginationDto::resolvePage($request, 'sbom_page');
+            $sbomSearchRes = $compRepo->searchByCiId(new CiSoftwareComponentFilterDto(
+                ciId:         $id,
+                search:       $sbomSearch !== '' ? $sbomSearch : null,
+                ecosystem:    $sbomEco !== '' ? $sbomEco : null,
+                documentName: $sbomDoc !== '' ? $sbomDoc : null,
+                page:         $sbomPage,
+                perPage:      $sbomPerPage,
+            ));
+            $sbomFilteredTotal = $sbomSearchRes['total'];
+            $sbomPagination = PaginationDto::fromRequest(
+                request:         $request,
+                totalItems:      $sbomFilteredTotal,
+                basePath:        '/cmdb/' . $id,
+                queryParams:     [
+                    'sbom_q'   => $sbomSearch,
+                    'sbom_eco' => $sbomEco,
+                    'sbom_doc' => $sbomDoc,
+                ],
+                defaultPerPage:  25,
+                allowedPerPages: [25, 50, 100],
+                pageParam:       'sbom_page',
+                perPageParam:    'sbom_per_page',
+                fragment:        'ci-security-sbom',
+            );
+            if ($sbomPagination->page !== $sbomPage && $sbomFilteredTotal > 0) {
+                $sbomSearchRes = $compRepo->searchByCiId(new CiSoftwareComponentFilterDto(
+                    ciId:         $id,
+                    search:       $sbomSearch !== '' ? $sbomSearch : null,
+                    ecosystem:    $sbomEco !== '' ? $sbomEco : null,
+                    documentName: $sbomDoc !== '' ? $sbomDoc : null,
+                    page:         $sbomPagination->page,
+                    perPage:      $sbomPagination->perPage,
+                ));
+            }
+            $softwareComponents = $sbomSearchRes['items'];
+
+            if ($isVulnModuleActive) {
+                try {
+                    foreach ((new VulnerabilityFeedRepository($pdo))->findEnabledSources() as $feedSrc) {
+                        if ($feedSrc->providerType === VulnerabilityFeedProvider::OSV_API) {
+                            $hasEnabledOsvFeed = true;
+                            break;
+                        }
+                    }
+                } catch (Throwable) {
+                }
+            }
+
             if ($canViewVulnerabilities) {
                 $userId = (int) Session::get('user_id', 0);
                 $rawPerms = Session::get('permissions', []);
@@ -230,7 +301,27 @@ final readonly class CmdbController
             }
         } catch (Throwable) {
             $softwareComponents = [];
+            $sbomDocuments = [];
+            $sbomEcosystems = [];
+            $sbomTotalCount = 0;
+            $sbomPagination = null;
             $openVulnerabilities = [];
+        }
+
+        $canSyncCiOsv = $isVulnModuleActive
+            && $hasEnabledOsvFeed
+            && $sbomTotalCount > 0
+            && !Session::isReadOnlyRevisor()
+            && (
+                $roleSlug === 'admin'
+                || Session::hasPermission('cmdb.sbom.manage')
+                || Session::hasPermission('cmdb.manage')
+                || Session::hasPermission('vulnerability.triage')
+                || Session::hasPermission('vulnerability.settings.manage')
+            );
+        $sbomBaseUrl = rtrim(trim((string) Env::get('APP_URL', '')), '/');
+        if ($sbomBaseUrl === '') {
+            $sbomBaseUrl = 'https://serviceanker.example.local';
         }
 
         $isIrmModuleActive = $modService->isEnabled(SystemModule::IRM);
@@ -323,7 +414,17 @@ final readonly class CmdbController
             'isVulnModuleActive'       => $isVulnModuleActive,
             'canManageSbom'            => $canManageSbom,
             'canViewVulnerabilities'   => $canViewVulnerabilities,
+            'canSyncCiOsv'             => $canSyncCiOsv,
+            'hasEnabledOsvFeed'        => $hasEnabledOsvFeed,
+            'sbomBaseUrl'              => $sbomBaseUrl,
             'softwareComponents'       => $softwareComponents,
+            'sbomDocuments'            => $sbomDocuments,
+            'sbomEcosystems'           => $sbomEcosystems,
+            'sbomTotalCount'           => $sbomTotalCount,
+            'sbomPagination'           => $sbomPagination,
+            'sbomSearch'               => $sbomSearch,
+            'sbomEco'                  => $sbomEco,
+            'sbomDoc'                  => $sbomDoc,
             'openVulnerabilities'      => $openVulnerabilities,
             'isIrmModuleActive'        => $isIrmModuleActive,
             'canViewIrmConnectors'     => $canViewIrmConnectors,
@@ -421,12 +522,16 @@ final readonly class CmdbController
                 throw new ValidationException(Translator::trans('cmdb.messages.sbom_json_only'));
             }
             $raw = (string) file_get_contents($file->tmpPath);
-            $res = $this->createSbomService()->importSbomJson($ciId, $raw, $filename, $actorId, true);
+            $syncOs = $request->input('sync_os_metadata', '0') === '1';
+            $res = $this->createSbomService()->importSbomJson($ciId, $raw, $filename, $actorId, true, $syncOs);
             $msg = Translator::trans('cmdb.messages.sbom_imported', [
                 'parsed'   => $res->componentsParsed,
                 'inserted' => $res->componentsInserted,
                 'updated'  => $res->componentsUpdated,
             ]);
+            if ($res->osMetadataUpdated) {
+                $msg .= ' ' . Translator::trans('cmdb.messages.sbom_os_synced');
+            }
             if ($res->recorrelation !== null && ($res->recorrelation->matchesCreated > 0 || $res->recorrelation->advisoriesReopened > 0)) {
                 $msg .= ' ' . Translator::trans('vulnerabilities.messages.recorrelate_completed', [
                     'scanned'   => $res->recorrelation->advisoriesScanned,
@@ -441,7 +546,98 @@ final readonly class CmdbController
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
-        Response::redirect('/cmdb/' . $ciId);
+        Response::redirect('/cmdb/' . $ciId . '#ci-security-sbom');
+    }
+
+    /**
+     * Liefert das statische, abhängigkeitsfreie Linux-SBOM-Generator-Skript mit striktem Pfad-Containment & Sandbox-CSP aus (F-108).
+     */
+    public function downloadLinuxSbomScript(Request $request): void
+    {
+        $binDir = realpath(dirname(__DIR__, 2) . '/bin');
+        $scriptPath = $binDir !== false ? realpath($binDir . '/serviceanker-linux-sbom.sh') : false;
+
+        if ($binDir === false || $scriptPath === false || !str_starts_with($scriptPath, $binDir . DIRECTORY_SEPARATOR) || !is_file($scriptPath) || !is_readable($scriptPath)) {
+            Response::abort($request, 404, Translator::trans('cmdb.messages.linux_sbom_script_missing'));
+            return;
+        }
+
+        $size = (int) filesize($scriptPath);
+        header('Content-Type: text/x-shellscript; charset=utf-8');
+        header('Content-Disposition: attachment; filename="serviceanker-linux-sbom.sh"');
+        header('Content-Length: ' . $size);
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Security-Policy: sandbox');
+        header('Cache-Control: private, no-store');
+        readfile($scriptPath);
+    }
+
+    /**
+     * Entfernt sämtliche Komponenten eines einzelnen importierten SBOM-Dokuments an einem CI (F-108).
+     */
+    public function deleteSbomDocument(Request $request, string $id): void
+    {
+        $ciId = (int) $id;
+        $actorId = (int) Session::get('user_id', 0);
+        try {
+            $sourceType = SoftwareComponentSource::tryFrom((string) $request->input('source_type', ''));
+            $documentName = trim((string) $request->input('document_name', ''));
+            if ($sourceType === null || $documentName === '') {
+                throw new ValidationException(Translator::trans('cmdb.messages.sbom_document_invalid'));
+            }
+            $res = $this->createSbomService()->deleteSbomDocument($ciId, $sourceType, $documentName, $actorId);
+            $msg = Translator::trans('cmdb.messages.sbom_document_deleted', [
+                'name'  => $documentName,
+                'count' => $res['removed'],
+            ]);
+            $rec = $res['recorrelation'];
+            if ($rec !== null && $rec->staleMatchesRemoved > 0) {
+                $msg .= ' ' . Translator::trans('vulnerabilities.messages.recorrelate_completed', [
+                    'scanned'   => $rec->advisoriesScanned,
+                    'matches'   => $rec->matchesCreated,
+                    'stale'     => $rec->staleMatchesRemoved,
+                    'reopened'  => $rec->advisoriesReopened,
+                    'affected'  => $rec->affectedNewMatches,
+                    'conflicts' => $rec->exclusionConflictsFlagged,
+                ]);
+            }
+            Session::flash('success', $msg);
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+        Response::redirect('/cmdb/' . $ciId . '#ci-security-sbom');
+    }
+
+    /**
+     * Stößt einen gezielten OSV.dev-Abgleich ausschließlich für die PURLs dieses CIs an (F-108).
+     */
+    public function syncCiOsv(Request $request, string $id): void
+    {
+        $ciId = (int) $id;
+        $actorId = (int) Session::get('user_id', 0);
+        if ($actorId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_access_denied'));
+            return;
+        }
+
+        $rl = RateLimiter::attempt('cmdb_ci_osv_sync', (string) $actorId, 10, 300);
+        if (!$rl['allowed']) {
+            Session::flash('error', Translator::trans('cmdb.messages.sbom_osv_rate_limited'));
+            Response::redirect('/cmdb/' . $ciId . '#ci-security-sbom');
+            return;
+        }
+
+        try {
+            $res = $this->createFeedSyncService()->syncOsvForCi($ciId, $actorId);
+            Session::flash('success', Translator::trans('cmdb.messages.sbom_osv_synced', [
+                'fetched' => $res->advisoriesFetched,
+                'created' => $res->advisoriesCreated,
+                'matches' => $res->matchesDetected,
+            ]));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+        Response::redirect('/cmdb/' . $ciId . '#ci-security-sbom');
     }
 
     public function addSoftwareComponent(Request $request, string $id): void
@@ -570,6 +766,14 @@ final readonly class CmdbController
             notificationService: $vulnNotifSvc,
         );
 
+        $driftSvc = new \App\Services\CiDriftDetectionService(
+            new \App\Repositories\CiDriftRepository($pdo),
+            new \App\Repositories\CiBaselineRepository($pdo),
+            $cmdbRepo,
+            $auditRepo,
+            $pdo
+        );
+
         return new SbomImportService(
             $pdo,
             $cmdbRepo,
@@ -579,6 +783,90 @@ final readonly class CmdbController
             $corrSvc,
             $vulnSvc,
             $modService,
+            $driftSvc,
+        );
+    }
+
+    private function createFeedSyncService(): VulnerabilityFeedSyncService
+    {
+        $pdo = Database::getConnection();
+        $clock = new SystemClock();
+        $auditRepo = new AuditLogRepository($pdo);
+        $auditLogger = new AuditLoggerService($auditRepo, $clock);
+        $cmdbRepo = new CmdbRepository($pdo);
+        $compRepo = new CiSoftwareComponentRepository($pdo);
+        $advRepo = new VulnerabilityAdvisoryRepository($pdo);
+        $feedRepo = new VulnerabilityFeedRepository($pdo);
+        $scRepo = new ServiceCenterRepository($pdo);
+        $exclRuleRepo = new VulnerabilityExclusionRuleRepository($pdo);
+
+        $notifSvc = new \App\Services\NotificationPreferenceService(
+            new \App\Repositories\NotificationPreferenceRepository($pdo),
+            new UserRepository($pdo),
+            $auditRepo,
+            $pdo
+        );
+        $emailTplSvc = new \App\Services\EmailTemplateService(
+            new \App\Repositories\EmailTemplateRepository($pdo),
+            $auditLogger,
+            $clock
+        );
+        $vulnNotifSvc = new \App\Services\VulnerabilityNotificationService(
+            $pdo,
+            $clock,
+            $emailTplSvc,
+            $notifSvc,
+            $scRepo
+        );
+
+        $vulnSvc = new VulnerabilityService(
+            pdo:                 $pdo,
+            advisoryRepository:  $advRepo,
+            findingRepository:   new VulnerabilityFindingRepository($pdo),
+            slaPolicyRepository: new VulnerabilitySlaPolicyRepository($pdo),
+            cmdbRepository:      $cmdbRepo,
+            riskScoringService:  new VulnerabilityRiskScoringService(),
+            auditLogger:         $auditLogger,
+            clock:               $clock,
+            accessService:       new VulnerabilityAccessService($scRepo, $cmdbRepo),
+            campaignRepository:  new VulnerabilityCampaignRepository($pdo),
+            notificationService: $vulnNotifSvc,
+        );
+
+        $corrSvc = new \App\Services\VulnerabilityCorrelationService(
+            pdo:                           $pdo,
+            advisoryRepository:            $advRepo,
+            feedRepository:                $feedRepo,
+            componentRepository:           $compRepo,
+            cmdbRepository:                $cmdbRepo,
+            clock:                         $clock,
+            runRepository:                 new \App\Repositories\VulnerabilityCorrelationRunRepository($pdo),
+            exclusionRuleRepository:       $exclRuleRepo,
+            auditLogger:                   $auditLogger,
+            notificationPreferenceService: $notifSvc,
+            notificationService:           $vulnNotifSvc,
+        );
+
+        $exclSvc = new VulnerabilityExclusionService(
+            pdo:                $pdo,
+            ruleRepository:     $exclRuleRepo,
+            advisoryRepository: $advRepo,
+            feedRepository:     $feedRepo,
+            auditLogger:        $auditLogger,
+            clock:              $clock,
+        );
+
+        return new VulnerabilityFeedSyncService(
+            pdo:                 $pdo,
+            feedRepository:      $feedRepo,
+            advisoryRepository:  $advRepo,
+            componentRepository: $compRepo,
+            vulnerabilityService:$vulnSvc,
+            correlationService:  $corrSvc,
+            adapterFactory:      new VulnerabilityFeedAdapterFactory(),
+            auditLogger:         $auditLogger,
+            clock:               $clock,
+            exclusionService:    $exclSvc,
         );
     }
 

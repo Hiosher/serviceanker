@@ -525,10 +525,17 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <h3><?= svg_icon('shield-check') ?> <?= _e('cmdb.show.security_sbom_title') ?></h3>
         <div class="action-group">
             <?php if ($canViewVulnerabilities): ?>
-                <a href="/vulnerabilities?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_open_vuln_cockpit') ?></a>
+                <a href="<?= safe_href('/vulnerabilities?ci_id=' . (int) $ci->id) ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_open_vuln_cockpit') ?></a>
+            <?php endif; ?>
+            <?php if (!empty($canSyncCiOsv)): ?>
+                <form method="post" action="<?= safe_href('/cmdb/' . (int) $ci->id . '/sbom/osv-sync') ?>" class="inline-form">
+                    <?= \App\Core\Csrf::tokenField() ?>
+                    <button type="submit" class="btn btn-outline btn-xs"><?= svg_icon('refresh') ?> <?= _e('cmdb.show.btn_sync_ci_osv') ?></button>
+                </form>
             <?php endif; ?>
             <?php if ($canManageSbom): ?>
-                <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-upload-sbom"><?= svg_icon('upload') ?> <?= _e('cmdb.show.btn_upload_sbom') ?></button>
+                <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-upload-sbom" data-sbom-open-tab="linux"><?= svg_icon('terminal') ?> <?= _e('cmdb.show.btn_generate_linux_sbom') ?></button>
+                <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-upload-sbom" data-sbom-open-tab="upload"><?= svg_icon('upload') ?> <?= _e('cmdb.show.btn_upload_sbom') ?></button>
                 <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-add-component"><?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_component') ?></button>
             <?php endif; ?>
         </div>
@@ -596,7 +603,106 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
         <?php endif; ?>
 
-        <h4><?= _e('cmdb.show.sbom_components_heading', ['count' => count($softwareComponents)]) ?></h4>
+        <?php
+            $sbomDocuments = $sbomDocuments ?? [];
+            $sbomEcosystems = $sbomEcosystems ?? [];
+            $sbomTotalCount = isset($sbomTotalCount) ? (int) $sbomTotalCount : count($softwareComponents);
+            $sbomSearch = (string) ($sbomSearch ?? '');
+            $sbomEco = (string) ($sbomEco ?? '');
+            $sbomDoc = (string) ($sbomDoc ?? '');
+            $hasSbomFilter = ($sbomSearch !== '' || $sbomEco !== '' || $sbomDoc !== '');
+        ?>
+
+        <?php if (!empty($sbomDocuments)): ?>
+            <h4><?= svg_icon('file-text') ?> <?= _e('cmdb.show.sbom_documents_heading', ['count' => count($sbomDocuments)]) ?></h4>
+            <div class="table-responsive mb-lg">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th><?= _e('cmdb.show.sbom_doc_col_name') ?></th>
+                            <th><?= _e('cmdb.show.sbom_doc_col_format') ?></th>
+                            <th><?= _e('cmdb.show.sbom_doc_col_count') ?></th>
+                            <th><?= _e('cmdb.show.sbom_doc_col_updated') ?></th>
+                            <th><?= _e('cmdb.show.sbom_doc_col_hash') ?></th>
+                            <th class="text-right"><?= _e('cmdb.common.label_action') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($sbomDocuments as $sDoc): ?>
+                            <tr>
+                                <td class="fw-bold text-mono"><?= e($sDoc->documentName) ?></td>
+                                <td><span class="badge badge-neutral"><?= e($sDoc->sourceType->label()) ?></span></td>
+                                <td><span class="badge badge-info"><?= e(format_number($sDoc->componentCount, 0)) ?></span></td>
+                                <td><?= e(format_datetime($sDoc->lastSeenAt)) ?></td>
+                                <td class="text-mono small sbom-doc-hash" title="<?= e($sDoc->documentHash ?? '') ?>">
+                                    <?= $sDoc->documentHash !== null ? e(substr($sDoc->documentHash, 0, 12)) . '...' : '–' ?>
+                                </td>
+                                <td class="text-right">
+                                    <div class="action-group action-group-end">
+                                        <a href="<?= safe_href('/cmdb/' . (int) $ci->id . '?sbom_doc=' . rawurlencode($sDoc->documentName) . '#ci-security-sbom') ?>" class="btn btn-outline btn-xs"><?= svg_icon('search') ?> <?= _e('cmdb.show.sbom_doc_btn_filter') ?></a>
+                                        <?php if ($canManageSbom): ?>
+                                            <form method="post" action="<?= safe_href('/cmdb/' . (int) $ci->id . '/sbom/documents/delete') ?>" class="inline-form">
+                                                <?= \App\Core\Csrf::tokenField() ?>
+                                                <input type="hidden" name="source_type" value="<?= e($sDoc->sourceType->value) ?>">
+                                                <input type="hidden" name="document_name" value="<?= e($sDoc->documentName) ?>">
+                                                <button type="submit"
+                                                        class="btn btn-outline btn-xs"
+                                                        data-confirm="<?= _e('cmdb.show.sbom_doc_delete_confirm', ['name' => $sDoc->documentName, 'count' => $sDoc->componentCount]) ?>">
+                                                    <?= svg_icon('trash') ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <h4><?= _e('cmdb.show.sbom_components_heading', ['count' => format_number($sbomTotalCount, 0)]) ?></h4>
+
+        <?php if ($sbomTotalCount > 0 || $hasSbomFilter): ?>
+            <form method="get" action="<?= safe_href('/cmdb/' . (int) $ci->id) ?>#ci-security-sbom" class="filter-bar mb-md">
+                <div class="form-group filter-field mb-0">
+                    <label for="sbom_filter_q"><?= _e('cmdb.show.sbom_filter_search') ?></label>
+                    <input type="search" id="sbom_filter_q" name="sbom_q" class="form-control form-control-sm"
+                           value="<?= e($sbomSearch) ?>"
+                           placeholder="<?= _e('cmdb.show.sbom_filter_search_ph') ?>">
+                </div>
+                <?php if (!empty($sbomEcosystems)): ?>
+                    <div class="form-group filter-field mb-0">
+                        <label for="sbom_filter_eco"><?= _e('cmdb.show.sbom_ecosystem_label') ?></label>
+                        <select id="sbom_filter_eco" name="sbom_eco" class="form-control form-control-sm">
+                            <option value=""><?= _e('cmdb.show.sbom_filter_all_ecosystems') ?></option>
+                            <?php foreach ($sbomEcosystems as $ecoOpt): ?>
+                                <option value="<?= e($ecoOpt) ?>" <?= strtolower($sbomEco) === strtolower($ecoOpt) ? 'selected' : '' ?>><?= e($ecoOpt) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
+                <?php if (!empty($sbomDocuments)): ?>
+                    <div class="form-group filter-field mb-0">
+                        <label for="sbom_filter_doc"><?= _e('cmdb.show.sbom_filter_document') ?></label>
+                        <select id="sbom_filter_doc" name="sbom_doc" class="form-control form-control-sm">
+                            <option value=""><?= _e('cmdb.show.sbom_filter_all_documents') ?></option>
+                            <option value="__manual__" <?= $sbomDoc === '__manual__' ? 'selected' : '' ?>><?= _e('cmdb.show.sbom_filter_manual_only') ?></option>
+                            <?php foreach ($sbomDocuments as $sDoc): ?>
+                                <option value="<?= e($sDoc->documentName) ?>" <?= $sbomDoc === $sDoc->documentName ? 'selected' : '' ?>><?= e($sDoc->documentName) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
+                <div class="filter-actions action-group">
+                    <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.show.sbom_filter_apply') ?></button>
+                    <?php if ($hasSbomFilter): ?>
+                        <a href="<?= safe_href('/cmdb/' . (int) $ci->id) ?>#ci-security-sbom" class="btn btn-outline btn-sm"><?= _e('cmdb.show.sbom_filter_reset') ?></a>
+                    <?php endif; ?>
+                </div>
+            </form>
+        <?php endif; ?>
+
         <div class="table-responsive">
             <table class="table table-hover mb-0">
                 <thead>
@@ -613,18 +719,32 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </thead>
                 <tbody>
                     <?php if (empty($softwareComponents)): ?>
-                        <tr><td colspan="<?= $canManageSbom ? '6' : '5' ?>" class="empty-cell"><?= _e('cmdb.show.sbom_empty') ?></td></tr>
+                        <tr>
+                            <td colspan="<?= $canManageSbom ? '6' : '5' ?>" class="empty-cell">
+                                <?= $hasSbomFilter ? _e('cmdb.show.sbom_empty_filtered') : _e('cmdb.show.sbom_empty') ?>
+                            </td>
+                        </tr>
                     <?php else: ?>
                         <?php foreach ($softwareComponents as $comp): ?>
                             <tr>
-                                <td class="fw-bold"><?= e($comp->product) ?></td>
+                                <td class="fw-bold">
+                                    <?= e($comp->product) ?>
+                                    <?php if ($comp->ecosystem !== null && $comp->ecosystem !== ''): ?>
+                                        <span class="badge badge-neutral"><?= e($comp->ecosystem) ?></span>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?= e($comp->vendor ?? '–') ?></td>
                                 <td class="text-mono"><?= e($comp->version ?? '–') ?></td>
                                 <td class="text-mono small"><?= e($comp->purl ?? $comp->cpe23 ?? '–') ?></td>
-                                <td><span class="badge badge-neutral"><?= e($comp->sourceType->label()) ?></span></td>
+                                <td>
+                                    <span class="badge badge-neutral"><?= e($comp->sourceType->label()) ?></span>
+                                    <?php if ($comp->sbomDocumentName !== null && $comp->sbomDocumentName !== ''): ?>
+                                        <div class="text-muted small text-mono"><?= e($comp->sbomDocumentName) ?></div>
+                                    <?php endif; ?>
+                                </td>
                                 <?php if ($canManageSbom): ?>
                                     <td class="text-right">
-                                        <form method="post" action="/cmdb/<?= (int) $ci->id ?>/components/<?= (int) $comp->id ?>/delete" class="inline-form">
+                                        <form method="post" action="<?= safe_href('/cmdb/' . (int) $ci->id . '/components/' . (int) $comp->id . '/delete') ?>" class="inline-form">
                                             <?= \App\Core\Csrf::tokenField() ?>
                                             <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('cmdb.show.sbom_delete_confirm') ?>"><?= svg_icon('trash') ?></button>
                                         </form>
@@ -636,6 +756,13 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </tbody>
             </table>
         </div>
+        <?php
+            if (isset($sbomPagination) && $sbomPagination instanceof \App\DTOs\PaginationDto) {
+                $pagination = $sbomPagination;
+                $paginationItemCount = count($softwareComponents);
+                include dirname(__DIR__) . '/partials/pagination.php';
+            }
+        ?>
     </div>
 </div>
 
@@ -936,23 +1063,127 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <?php endif; ?>
 
 <?php if ($canManageSbom): ?>
+<?php $sbomBaseUrlVal = (string) ($sbomBaseUrl ?? 'https://serviceanker.example.local'); ?>
 <div id="modal-upload-sbom" class="app-modal-overlay" data-modal-overlay="true">
-    <div class="app-modal-dialog">
+    <div class="app-modal-dialog app-modal-dialog-lg"
+         data-sbom-assistant="true"
+         data-ci-id="<?= (int) $ci->id ?>"
+         data-ci-number="<?= e($ci->ciNumber) ?>"
+         data-ci-name="<?= e($ci->name) ?>"
+         data-base-url="<?= e($sbomBaseUrlVal) ?>">
         <div class="flex-between mb-lg">
             <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_sbom_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-upload-sbom" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
-        <form method="post" action="/cmdb/<?= (int) $ci->id ?>/sbom/upload" enctype="multipart/form-data" class="form-stack">
-            <?= \App\Core\Csrf::tokenField() ?>
+
+        <div class="action-group mb-lg" role="tablist">
+            <button type="button" class="btn btn-secondary btn-sm" role="tab" aria-selected="true" data-sbom-tab-btn="upload">
+                <?= svg_icon('upload') ?> <?= _e('cmdb.show.sbom_tab_upload') ?>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" role="tab" aria-selected="false" data-sbom-tab-btn="linux">
+                <?= svg_icon('terminal') ?> <?= _e('cmdb.show.sbom_tab_linux_generator') ?>
+            </button>
+        </div>
+
+        <div data-sbom-tab-panel="upload">
+            <form method="post" action="<?= safe_href('/cmdb/' . (int) $ci->id . '/sbom/upload') ?>" enctype="multipart/form-data" class="form-stack">
+                <?= \App\Core\Csrf::tokenField() ?>
+                <div class="form-group mb-0">
+                    <label for="sbom_file"><?= _e('cmdb.show.sbom_file_label') ?></label>
+                    <input type="file" id="sbom_file" name="sbom_file" class="form-control" accept=".json,application/json" required>
+                </div>
+                <div class="form-group mb-0">
+                    <input type="hidden" name="sync_os_metadata" value="0">
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="sync_os_metadata" value="1" checked>
+                        <span><?= _e('cmdb.show.sbom_sync_os_label') ?></span>
+                    </label>
+                </div>
+                <div class="form-actions-end">
+                    <button type="button" class="btn btn-outline" data-modal-close="modal-upload-sbom"><?= _e('cmdb.common.btn_cancel') ?></button>
+                    <button type="submit" class="btn btn-primary"><?= _e('cmdb.show.btn_upload_sbom') ?></button>
+                </div>
+            </form>
+        </div>
+
+        <div data-sbom-tab-panel="linux" class="form-stack is-hidden">
+            <div class="flex-between">
+                <a href="<?= safe_href('/cmdb/sbom/linux-script') ?>" class="btn btn-secondary btn-sm">
+                    <?= svg_icon('download') ?> <?= _e('cmdb.show.sbom_linux_download_btn') ?>
+                </a>
+                <a href="<?= safe_href('/admin/cmdb/api-keys') ?>" class="btn btn-outline btn-xs">
+                    <?= _e('cmdb.show.sbom_linux_api_keys_link') ?>
+                </a>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="sbom_linux_mode"><?= _e('cmdb.show.sbom_linux_mode_label') ?></label>
+                    <select id="sbom_linux_mode" class="form-control form-control-sm" data-sbom-mode="true">
+                        <option value="local"><?= _e('cmdb.show.sbom_linux_mode_local') ?></option>
+                        <option value="push_ci"><?= _e('cmdb.show.sbom_linux_mode_push_ci') ?></option>
+                        <option value="push_fleet"><?= _e('cmdb.show.sbom_linux_mode_push_fleet') ?></option>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="sbom_linux_doc"><?= _e('cmdb.show.sbom_linux_doc_label') ?></label>
+                    <input type="text" id="sbom_linux_doc" class="form-control form-control-sm text-mono"
+                           value="linux-os-sbom.cdx.json" data-sbom-doc-input="true">
+                </div>
+            </div>
+
             <div class="form-group mb-0">
-                <label for="sbom_file"><?= _e('cmdb.show.sbom_file_label') ?></label>
-                <input type="file" id="sbom_file" name="sbom_file" class="form-control" accept=".json,application/json" required>
+                <label for="sbom_linux_scan_path"><?= _e('cmdb.show.sbom_linux_scan_path_label') ?></label>
+                <input type="text" id="sbom_linux_scan_path" class="form-control form-control-sm text-mono"
+                       placeholder="/var/www,/opt/app" data-sbom-scan-path="true">
             </div>
+
+            <div class="action-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" value="1" data-sbom-flag="pip">
+                    <span><?= _e('cmdb.show.sbom_linux_flag_pip') ?></span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" value="1" data-sbom-flag="containers">
+                    <span><?= _e('cmdb.show.sbom_linux_flag_containers') ?></span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" value="1" checked data-sbom-flag="sync_os">
+                    <span><?= _e('cmdb.show.sbom_linux_flag_sync_os') ?></span>
+                </label>
+                <label class="checkbox-label is-hidden" data-sbom-push-only="true">
+                    <input type="checkbox" value="1" checked data-sbom-flag="gzip">
+                    <span><?= _e('cmdb.show.sbom_linux_flag_gzip') ?></span>
+                </label>
+            </div>
+
+            <div class="form-group mb-0">
+                <div class="flex-between mb-sm">
+                    <label class="mb-0"><?= _e('cmdb.show.sbom_linux_cmd_label') ?></label>
+                    <button type="button" class="btn btn-outline btn-xs" data-sbom-copy="script">
+                        <?= svg_icon('copy') ?> <?= _e('cmdb.show.sbom_linux_copy_btn') ?>
+                    </button>
+                </div>
+                <pre class="sbom-command-pre" data-sbom-cmd-output="true"></pre>
+            </div>
+
+            <details class="cmdb-extra-details">
+                <summary><?= _e('cmdb.show.sbom_linux_alt_summary') ?></summary>
+                <div class="form-group mt-sm mb-0">
+                    <div class="flex-between mb-sm">
+                        <span class="text-muted small"><?= _e('cmdb.show.sbom_linux_alt_hint') ?></span>
+                        <button type="button" class="btn btn-outline btn-xs" data-sbom-copy="alt">
+                            <?= svg_icon('copy') ?> <?= _e('cmdb.show.sbom_linux_copy_btn') ?>
+                        </button>
+                    </div>
+                    <pre class="sbom-command-pre" data-sbom-alt-output="true"></pre>
+                </div>
+            </details>
+
             <div class="form-actions-end">
-                <button type="button" class="btn btn-outline" data-modal-close="modal-upload-sbom"><?= _e('cmdb.common.btn_cancel') ?></button>
-                <button type="submit" class="btn btn-primary"><?= _e('cmdb.show.btn_upload_sbom') ?></button>
+                <button type="button" class="btn btn-outline" data-modal-close="modal-upload-sbom"><?= _e('cmdb.common.btn_close') ?></button>
             </div>
-        </form>
+        </div>
     </div>
 </div>
 

@@ -210,6 +210,9 @@ return [
         'numbering_ci_label_optional'=> 'CI Number (automatic)',
         'numbering_ci_label_required'=> 'CI Number *',
         'numbering_edit_gen_label'   => 'Assign asset tag automatically on save (preview: {preview})',
+        'sbom_cmd_copied'            => 'Command copied to clipboard.',
+        'sbom_cmd_copy_failed'       => 'Could not copy command to clipboard.',
+        'sbom_api_key_comment'       => '# Store API key once with restricted permissions (chmod 0600 /etc/serviceanker/sbom.key)',
     ],
 
     'irm' => [

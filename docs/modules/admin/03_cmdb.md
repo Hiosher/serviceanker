@@ -32,8 +32,8 @@ Unter `/admin/cmdb/templates` definierst du für jeden CI-Typ (*Server*, *Workst
 ### 2.2 Automatisierte Discovery-Scanner anbinden (`/admin/cmdb-api-keys`)
 1. Erstelle unter `/admin/cmdb-api-keys` einen dedizierten API-Schlüssel für deinen Netzwerk- oder Endpoint-Scanner (z. B. *Microsoft Intune*, *Lansweeper*, *OCS Inventory*).
 2. Das Klartext-Token wird nur einmalig bei der Erstellung angezeigt und in der Datenbank ausschließlich als **SHA-256-Hash** gespeichert.
-3. Der Scanner sendet Inventardaten per `POST /api/cmdb/discovery` mit `Authorization: Bearer <TOKEN>`.
-4. **SACM-Drift-Prüfung beim Ingest:** Besitzt ein aktualisiertes CI eine aktive SACM-Baseline und weichen gemeldete Attribute außerhalb eines genehmigten Change-Wartungsfensters vom Soll-Zustand ab, protokolliert der `SacmService` automatisch einen Configuration Drift (`/cmdb/drifts`).
+3. Der Scanner sendet Inventardaten per `POST /api/v1/cmdb/ingest` mit `Authorization: Bearer <TOKEN>` bzw. `X-API-Key: <TOKEN>`. Dieselben API-Schlüssel (inkl. `allowed_ci_types`-Beschränkung) werden auch für die automatisierte Linux-SBOM-Anbindung genutzt (`POST /api/v1/cmdb/cis/{id}/sbom` für feste CI-IDs sowie `POST /api/v1/cmdb/sbom/ingest` als flottenfähiger Endpunkt für Cron/Ansible mit deterministischer Host-Auflösung und optionaler `gzip`-Komprimierung).
+4. **SACM-Drift-Prüfung beim Ingest:** Besitzt ein aktualisiertes CI eine aktive SACM-Baseline und weichen gemeldete Attribute (inkl. optional aus einer Linux-SBOM synchronisierter OS-/Kernel-Daten) außerhalb eines genehmigten Change-Wartungsfensters vom Soll-Zustand ab, protokolliert der `SacmService` automatisch einen Configuration Drift (`/cmdb/drifts`).
 
 ### 2.3 Bidirektionaler externer CMDB-Connector – i-doit (`/admin/external-cmdb`)
 1. **Connector einrichten:** Hinterlege die JSON-RPC-API-URL deiner i-doit-Instanz, den API-Key (AES-256-GCM verschlüsselt), optionale Mandanten-Zugangsdaten sowie das Objekt-Typ-Mapping.
