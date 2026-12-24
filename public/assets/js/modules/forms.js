@@ -308,18 +308,36 @@ export function initDeclarativeUiActions() {
             return;
         }
         const commentFieldId = submitter.getAttribute('data-require-comment');
-        if (!commentFieldId) {
-            return;
-        }
-        const field = document.getElementById(commentFieldId);
-        if (field && 'value' in field && String(field.value || '').trim() === '') {
-            event.preventDefault();
-            field.focus();
-            const msg = submitter.getAttribute('data-require-comment-msg')
-                || t('common.comment_required', {}, 'Bitte gib eine Begründung ein.');
-            if (window.ServiceAnker && window.ServiceAnker.toast) {
-                window.ServiceAnker.toast.warning(msg);
+        if (commentFieldId) {
+            const field = document.getElementById(commentFieldId);
+            if (field && 'value' in field && String(field.value || '').trim() === '') {
+                event.preventDefault();
+                field.focus();
+                const msg = submitter.getAttribute('data-require-comment-msg')
+                    || t('common.comment_required', {}, 'Bitte gib eine Begründung ein.');
+                if (window.ServiceAnker && window.ServiceAnker.toast) {
+                    window.ServiceAnker.toast.warning(msg);
+                }
+                return;
             }
+        }
+
+        if (!event.defaultPrevented && submitter.getAttribute('data-submit-loading') === 'true') {
+            if (submitter.getAttribute('data-submitting') === 'true') {
+                event.preventDefault();
+                return;
+            }
+            submitter.setAttribute('data-submitting', 'true');
+            const loadingLabel = submitter.getAttribute('data-loading-label');
+            window.setTimeout(() => {
+                if (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) {
+                    submitter.disabled = true;
+                }
+                submitter.setAttribute('aria-busy', 'true');
+                if (loadingLabel) {
+                    submitter.textContent = loadingLabel;
+                }
+            }, 0);
         }
     });
 

@@ -8,11 +8,13 @@ use App\Core\Autoloader;
 use App\Core\ClockInterface;
 use App\Core\Container;
 use App\Core\EventDispatcher;
+use App\Core\Session;
 use App\Core\SystemClock;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentFilterDto;
 use App\DTOs\Vulnerability\CreateVulnerabilityAdvisoryDto;
 use App\DTOs\Vulnerability\NormalizedAdvisoryProductDto;
+use App\DTOs\Vulnerability\RecorrelationRequestDto;
 use App\DTOs\Vulnerability\SbomHostMetadataDto;
 use App\Enums\CiNetworkExposure;
 use App\Enums\CiSecurityCriticality;
@@ -20,6 +22,7 @@ use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Enums\MatchConfidence;
 use App\Enums\SoftwareComponentSource;
+use App\Enums\VulnerabilityCorrelationScope;
 use App\Enums\VulnerabilityFeedProvider;
 use App\Enums\VulnerabilitySeverity;
 use App\Exceptions\NotFoundException;
@@ -38,8 +41,11 @@ use App\Services\SbomImportService;
 use App\Services\Vulnerability\OsvFeedAdapter;
 use App\Services\Vulnerability\PackageVersionComparator;
 use App\Services\Vulnerability\PurlHelper;
+use App\Services\Vulnerability\VulnerabilityFeedAdapterFactory;
+use App\Services\Vulnerability\VulnerabilityHttpClient;
 use App\Services\VulnerabilityCorrelationService;
 use App\Services\VulnerabilityFeedSyncService;
+use App\Services\VulnerabilityService;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -69,6 +75,8 @@ final class LinuxSbomAndDistroCorrelationTest
         $this->testBoundedGzipPayloadDecoding();
         $this->testLinuxSbomShellScriptSyntaxAndEndToEndImport();
         $this->testCmdbControllerSbomAndFeedSyncServiceWiring();
+        $this->testLargeSbom4218OsvChunkingBudgetAndBatchCorrelation();
+        $this->testHttpClientBatchSsrfProtectionSessionUnlockAndSingleFlightLock();
 
         echo "[OK] LinuxSbomAndDistroCorrelationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -614,5 +622,306 @@ final class LinuxSbomAndDistroCorrelationTest
         ]);
         $importRes = $fallbackSbomSvc->importSbomJson(701, $sampleSbom, 'ci-upload.cdx.json', 1, true, false);
         $this->assert($importRes->componentsInserted === 1, 'SBOM-Import ueber CmdbController::createSbomService() importiert Komponenten fehlerfrei');
+    }
+
+    private function testLargeSbom4218OsvChunkingBudgetAndBatchCorrelation(): void
+    {
+        $source = new VulnerabilityFeedSource(
+            id:                  1,
+            name:                'OSV.dev Large SBOM Test',
+            providerType:        VulnerabilityFeedProvider::OSV_API,
+            feedUrl:             'https://api.osv.dev/v1/querybatch',
+            authConfigEncrypted: null,
+            syncIntervalMinutes: 360,
+            useCorporateProxy:   false,
+            verifyTls:           true,
+            caCertPath:          null,
+            isEnabled:           true,
+            lastSyncAt:          null,
+            lastSyncStatus:      null,
+            lastCursor:          null,
+            lastError:           null,
+        );
+
+        // 1. 4.218 realistische PURLs (Linux-Distro + App-Pakete) an OsvFeedAdapter
+        $purls = [];
+        for ($i = 1; $i <= 4218; $i++) {
+            if ($i <= 3000) {
+                $srcIdx = intdiv($i + 1, 2);
+                $srcPkg = 'debsrc-' . $srcIdx; // 1.500 eindeutige Source-Pakete (je 2 Binärpakete mit gleicher Quellversion)
+                $purls[] = sprintf(
+                    'pkg:deb/debian/binpkg-%d@1.2.%d-1~deb12u1?arch=amd64&distro=debian-12&upstream=%s',
+                    $i,
+                    $srcIdx % 10,
+                    $srcPkg
+                );
+            } else {
+                $purls[] = sprintf('pkg:pypi/pylib-%d@2.%d.0', $i, $i % 20);
+            }
+        }
+        $this->assert(count($purls) === 4218, 'Exakt 4.218 PURLs fuer OSV-Skalierungstest erzeugt');
+
+        // 2. 500er querybatch-Chunking + max_detail_fetches + remaining_unhydrated + Delta-Skip im 2. Durchlauf
+        $batchChunkSizes = [];
+        $detailFetchCount = 0;
+        $fakeHttp = static function (string $method, string $url, array $headers, ?string $body) use (&$batchChunkSizes, &$detailFetchCount): array {
+            if ($method === 'POST' && str_contains($url, '/querybatch')) {
+                $decoded = json_decode((string) $body, true);
+                $queries = $decoded['queries'] ?? [];
+                $batchChunkSizes[] = count($queries);
+                $results = [];
+                foreach ($queries as $idx => $q) {
+                    $pkgName = (string) ($q['package']['name'] ?? $q['package']['purl'] ?? '');
+                    if (str_contains($pkgName, 'debsrc-') && $idx < 5) {
+                        $results[] = [
+                            'vulns' => [
+                                ['id' => 'DSA-9000-' . $pkgName, 'modified' => '2026-12-01T00:00:00Z'],
+                            ],
+                        ];
+                    } else {
+                        $results[] = ['vulns' => []];
+                    }
+                }
+                return ['http_code' => 200, 'body' => (string) json_encode(['results' => $results])];
+            }
+
+            if ($method === 'GET' && str_contains($url, '/vulns/')) {
+                $detailFetchCount++;
+                $id = rawurldecode(basename((string) parse_url($url, PHP_URL_PATH)));
+                return [
+                    'http_code' => 200,
+                    'body'      => (string) json_encode([
+                        'id'       => $id,
+                        'aliases'  => ['CVE-2026-' . (10000 + $detailFetchCount)],
+                        'summary'  => "Debian update {$id}",
+                        'modified' => '2026-12-01T00:00:00Z',
+                        'severity' => [['type' => 'CVSS_V3', 'score' => '7.5']],
+                        'affected' => [[
+                            'package' => ['ecosystem' => 'Debian:12', 'name' => 'debsrc-1'],
+                            'ranges'  => [['type' => 'ECOSYSTEM', 'events' => [['introduced' => '0'], ['fixed' => '2.0.0-1']]]],
+                        ]],
+                    ]),
+                ];
+            }
+
+            return ['http_code' => 404, 'body' => '{}'];
+        };
+
+        $adapter = new OsvFeedAdapter();
+        $run1 = $adapter->fetchOnline($source, [], [
+            'purls'               => $purls,
+            'max_detail_fetches'  => 10,
+            'time_budget_seconds' => 15.0,
+            'http_requester'      => $fakeHttp,
+        ]);
+
+        // 1.500 eindeutige Debian-Source-Pakete + 1.218 PyPI = 2.718 Queries -> 6 Chunks à max. 500 statt 28 Chunks à 100!
+        $this->assert(count($batchChunkSizes) === 6, '4.218 PURLs (2.718 dedupliziert) in genau 6 500er querybatch-Chunks abgefragt (statt 28)');
+        $this->assert(max($batchChunkSizes) === 500, 'Maximale Chunk-Groesse entspricht OsvFeedAdapter::QUERYBATCH_CHUNK_SIZE (500)');
+        $this->assert($detailFetchCount === 10 && count($run1['advisories']) === 10, 'Detail-Hydration respektiert max_detail_fetches=10');
+        $this->assert(($run1['remaining_unhydrated'] ?? 0) === 5, 'remaining_unhydrated meldet exakt die 5 noch offenen OSV-IDs (15 gesamt - 10 hydriert)');
+        $this->assert(!empty($run1['budget_exhausted']), 'budget_exhausted=true bei verbleibenden OSV-IDs');
+
+        // 2. Lauf mit Delta-Skip fuer die bereits geholten 10 IDs -> holt nahtlos die restlichen 5 ohne Doppelabruf
+        $alreadyKnown = [];
+        foreach ($run1['advisories'] as $advDto) {
+            $alreadyKnown[$advDto->advisoryKey] = '2026-12-01 00:00:00';
+        }
+        $detailFetchCount = 0;
+        $run2 = $adapter->fetchOnline($source, [], [
+            'purls'                    => $purls,
+            'max_detail_fetches'       => 10,
+            'existing_modified_lookup' => static fn(array $ids): array => $alreadyKnown,
+            'http_requester'           => $fakeHttp,
+        ]);
+        $this->assert($detailFetchCount === 5 && ($run2['remaining_unhydrated'] ?? -1) === 0 && empty($run2['budget_exhausted']), 'Zweiter Lauf ueberspringt bereits gespeicherte IDs per Delta-Skip und schliesst die restlichen 5 nahtlos ab');
+
+        // 3. Performance- & Korrektheitstest: 4.218 SBOM-Komponenten + 60 OSV-Advisories + 50 produktlose RSS-Advisories
+        $pdo = new VulnerabilityInMemoryPdo();
+        $clock = new MutableTestClock(new DateTimeImmutable('2026-12-24 14:00:00', new DateTimeZone('UTC')));
+        $now = $clock->now()->format('Y-m-d H:i:s');
+
+        $pdo->seedRow('configuration_items', [
+            'id' => 801, 'ci_number' => 'CI-SRV-801', 'name' => 'big-sbom-linux.corp.local',
+            'type' => CiType::SERVER->value, 'status' => CiStatus::OPERATIONAL->value,
+            'security_criticality' => CiSecurityCriticality::HIGH->value,
+            'network_exposure' => CiNetworkExposure::INTERNAL->value,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        for ($i = 1; $i <= 4218; $i++) {
+            $isTarget = ($i === 1);
+            $prod = $isTarget ? 'libssl3' : ('pkg-' . $i);
+            $up = $isTarget ? 'openssl' : ('src-' . intdiv($i + 1, 2));
+            $ver = $isTarget ? '3.0.11-1~deb12u1' : '1.0.0-1';
+            $pdo->seedRow('ci_software_components', [
+                'id'                 => $i,
+                'ci_id'              => 801,
+                'vendor'             => 'debian',
+                'product'            => $prod,
+                'version'            => $ver,
+                'cpe23'              => null,
+                'purl'               => sprintf('pkg:deb/debian/%s@%s?arch=amd64&distro=debian-12&upstream=%s', $prod, rawurlencode($ver), $up),
+                'ecosystem'          => 'deb',
+                'source_type'        => SoftwareComponentSource::SBOM_CYCLONEDX->value,
+                'sbom_document_name' => 'large-4218.cdx.json',
+                'sbom_document_hash' => 'hash4218',
+                'first_seen_at'      => $now,
+                'last_seen_at'       => $now,
+                'created_at'         => $now,
+                'updated_at'         => $now,
+            ]);
+        }
+
+        $advRepo = new VulnerabilityAdvisoryRepository($pdo);
+        $feedRepo = new VulnerabilityFeedRepository($pdo);
+        $compRepo = new CiSoftwareComponentRepository($pdo);
+        $cmdbRepo = new CmdbRepository($pdo);
+        $corrSvc = new VulnerabilityCorrelationService($pdo, $advRepo, $feedRepo, $compRepo, $cmdbRepo, $clock);
+
+        $advisoryIds = [];
+        for ($a = 1; $a <= 60; $a++) {
+            $targetPkg = ($a === 1) ? 'openssl' : ('src-' . ($a * 10));
+            $u = $advRepo->upsert(new CreateVulnerabilityAdvisoryDto(
+                advisoryKey:  'DSA-PERF-' . $a,
+                title:        "Security update for {$targetPkg}",
+                sourceType:   'osv',
+                cveId:        'CVE-2026-' . (20000 + $a),
+                baseSeverity: VulnerabilitySeverity::HIGH,
+                products:     [
+                    new NormalizedAdvisoryProductDto(
+                        product:      $targetPkg,
+                        vendor:       'debian',
+                        purl:         'pkg:deb/debian/' . $targetPkg . '?distro=debian-12',
+                        ecosystem:    'debian:12',
+                        versionFixed: '9.9.9-1',
+                    ),
+                ],
+            ), $clock->now());
+            $advisoryIds[] = $u['id'];
+        }
+
+        // 50 produktlose RSS-Advisories (prueft invertierten Wort-Index comp_by_title_word bei 4.218 Komponenten)
+        for ($r = 1; $r <= 50; $r++) {
+            $title = $r === 1
+                ? 'BSI Warnung: Kritische Luecke in openssl entdeckt'
+                : "BSI Hinweis #{$r}: UnrelatedVendor Produkt {$r} Sicherheitsupdate";
+            $advRepo->upsert(new CreateVulnerabilityAdvisoryDto(
+                advisoryKey:  'WID-RSS-' . $r,
+                title:        $title,
+                sourceType:   'cert_bund_rss',
+                baseSeverity: VulnerabilitySeverity::MEDIUM,
+                products:     [],
+            ), $clock->now());
+        }
+
+        $t0 = hrtime(true);
+        $batchMatches = $corrSvc->correlateAdvisories($advisoryIds, VulnerabilityCorrelationScope::CI, 801);
+        $recorr = $corrSvc->recorrelate(new RecorrelationRequestDto(
+            scope:                      VulnerabilityCorrelationScope::CI,
+            scopeEntityId:              801,
+            triggerMode:                'ci_osv_sync',
+            windowDays:                 null,
+            cleanupStalePendingMatches: true,
+            actorUserId:                1,
+        ));
+        $elapsedSeconds = (hrtime(true) - $t0) / 1e9;
+
+        $this->assert($batchMatches === 60, "Batch-Korrelation erkennt alle 60 verwundbaren OSV-Advisories bei 4.218 Komponenten (erkannt: {$batchMatches})");
+        $this->assert($recorr->advisoriesScanned === 110, '1-CI-Rekorrelation scannt alle 110 Advisories (60 OSV + 50 produktlose RSS)');
+        $this->assert($recorr->matchesCreated === 1, 'Invertierter Wort-Index erkennt genau den 1 produktlosen RSS-Titel-Match auf openssl ohne Fehlmatches');
+        $this->assert($elapsedSeconds < 5.0, sprintf('4.218-SBOM Batch-Korrelation + 1-CI-Rekorrelation abgeschlossen in %.3fs (< 5.0s)', $elapsedSeconds));
+    }
+
+    private function testHttpClientBatchSsrfProtectionSessionUnlockAndSingleFlightLock(): void
+    {
+        // 1. SSRF-Schutz in VulnerabilityHttpClient::requestBatch() blockiert Cloud-Metadaten & Loopback fail-closed
+        $blockedMeta = false;
+        try {
+            VulnerabilityHttpClient::requestBatch([
+                ['key' => 'meta', 'method' => 'GET', 'url' => 'http://169.254.169.254/latest/meta-data/'],
+            ]);
+        } catch (ValidationException) {
+            $blockedMeta = true;
+        }
+        $this->assert($blockedMeta, 'VulnerabilityHttpClient::requestBatch() blockiert Cloud-Metadaten-URL fail-closed');
+
+        $blockedLoopback = false;
+        try {
+            VulnerabilityHttpClient::requestBatch([
+                ['key' => 'local', 'method' => 'GET', 'url' => 'http://127.0.0.1:8080/internal'],
+            ]);
+        } catch (ValidationException) {
+            $blockedLoopback = true;
+        }
+        $this->assert($blockedLoopback, 'VulnerabilityHttpClient::requestBatch() blockiert Loopback-URL fail-closed');
+
+        // 2. Session::withUnlockedSession() fuehrt Callback sauber aus und propagiert Rueckgabewert & Exceptions
+        $resVal = Session::withUnlockedSession(static fn(): string => 'unlocked-ok');
+        $this->assert($resVal === 'unlocked-ok', 'Session::withUnlockedSession() gibt Callback-Ergebnis zurueck');
+
+        // 3. Single-Flight-Lock verhindert parallelen 1-CI-OSV-Sync auf demselben CI (HTTP 409)
+        $pdo = new VulnerabilityInMemoryPdo();
+        $clock = new MutableTestClock(new DateTimeImmutable('2026-12-24 15:00:00', new DateTimeZone('UTC')));
+        $now = $clock->now()->format('Y-m-d H:i:s');
+        $pdo->seedRow('configuration_items', [
+            'id' => 91234, 'ci_number' => 'CI-SRV-91234', 'name' => 'lock-test.local',
+            'type' => CiType::SERVER->value, 'status' => CiStatus::OPERATIONAL->value,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $pdo->seedRow('vulnerability_feed_sources', [
+            'id' => 1, 'name' => 'OSV', 'provider_type' => VulnerabilityFeedProvider::OSV_API->value,
+            'feed_url' => 'https://api.osv.dev/v1/querybatch', 'sync_interval_minutes' => 360,
+            'use_corporate_proxy' => 0, 'verify_tls' => 1, 'is_enabled' => 1,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $pdo->seedRow('ci_software_components', [
+            'id' => 1, 'ci_id' => 91234, 'vendor' => 'debian', 'product' => 'openssl', 'version' => '3.0.11-1~deb12u1',
+            'purl' => 'pkg:deb/debian/openssl@3.0.11-1%7Edeb12u1?arch=amd64&distro=debian-12&upstream=openssl',
+            'ecosystem' => 'deb', 'source_type' => SoftwareComponentSource::SBOM_CYCLONEDX->value,
+            'first_seen_at' => $now, 'last_seen_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $feedRepo = new VulnerabilityFeedRepository($pdo);
+        $advRepo = new VulnerabilityAdvisoryRepository($pdo);
+        $compRepo = new CiSoftwareComponentRepository($pdo);
+        $cmdbRepo = new CmdbRepository($pdo);
+        $auditLogger = new AuditLoggerService(new AuditLogRepository($pdo), $clock);
+        $corrSvc = new VulnerabilityCorrelationService($pdo, $advRepo, $feedRepo, $compRepo, $cmdbRepo, $clock);
+        $vulnSvc = (new ReflectionClass(VulnerabilityService::class))->newInstanceWithoutConstructor();
+        $syncSvc = new VulnerabilityFeedSyncService(
+            $pdo,
+            $feedRepo,
+            $advRepo,
+            $compRepo,
+            $vulnSvc,
+            $corrSvc,
+            new VulnerabilityFeedAdapterFactory(),
+            $auditLogger,
+            $clock
+        );
+
+        $lockDir = dirname(__DIR__, 2) . '/storage/locks';
+        if (!is_dir($lockDir)) {
+            @mkdir($lockDir, 0750, true);
+        }
+        $lockPath = $lockDir . '/osv_ci_sync_91234.lock';
+        $heldLock = fopen($lockPath, 'c');
+        $this->assert($heldLock !== false && flock($heldLock, LOCK_EX | LOCK_NB), 'Test-Lock fuer CI 91234 erworben');
+        try {
+            $conflictThrown = false;
+            try {
+                $syncSvc->syncOsvForCi(91234, 1);
+            } catch (ValidationException $e) {
+                $conflictThrown = ($e->getCode() === 409);
+            }
+            $this->assert($conflictThrown, 'Paralleler syncOsvForCi()-Aufruf wird bei aktivem Single-Flight-Lock mit HTTP 409 abgewiesen');
+        } finally {
+            if (is_resource($heldLock)) {
+                flock($heldLock, LOCK_UN);
+                fclose($heldLock);
+            }
+            @unlink($lockPath);
+        }
     }
 }

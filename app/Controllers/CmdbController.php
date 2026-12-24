@@ -536,7 +536,9 @@ final readonly class CmdbController
             }
             $raw = (string) file_get_contents($file->tmpPath);
             $syncOs = $request->input('sync_os_metadata', '0') === '1';
-            $res = $this->createSbomService()->importSbomJson($ciId, $raw, $filename, $actorId, true, $syncOs);
+            $res = Session::withUnlockedSession(
+                fn() => $this->createSbomService()->importSbomJson($ciId, $raw, $filename, $actorId, true, $syncOs)
+            );
             $msg = Translator::trans('cmdb.messages.sbom_imported', [
                 'parsed'   => $res->componentsParsed,
                 'inserted' => $res->componentsInserted,
@@ -598,7 +600,9 @@ final readonly class CmdbController
             if ($sourceType === null || $documentName === '') {
                 throw new ValidationException(Translator::trans('cmdb.messages.sbom_document_invalid'));
             }
-            $res = $this->createSbomService()->deleteSbomDocument($ciId, $sourceType, $documentName, $actorId);
+            $res = Session::withUnlockedSession(
+                fn() => $this->createSbomService()->deleteSbomDocument($ciId, $sourceType, $documentName, $actorId)
+            );
             $msg = Translator::trans('cmdb.messages.sbom_document_deleted', [
                 'name'  => $documentName,
                 'count' => $res['removed'],
@@ -641,12 +645,29 @@ final readonly class CmdbController
         }
 
         try {
-            $res = $this->createFeedSyncService()->syncOsvForCi($ciId, $actorId);
-            Session::flash('success', Translator::trans('cmdb.messages.sbom_osv_synced', [
-                'fetched' => $res->advisoriesFetched,
-                'created' => $res->advisoriesCreated,
-                'matches' => $res->matchesDetected,
-            ]));
+            $res = Session::withUnlockedSession(
+                fn() => $this->createFeedSyncService()->syncOsvForCi($ciId, $actorId)
+            );
+            if ($res->remainingUnhydrated > 0) {
+                Session::flash('success', Translator::trans('cmdb.messages.sbom_osv_synced_partial', [
+                    'fetched'   => $res->advisoriesFetched,
+                    'created'   => $res->advisoriesCreated,
+                    'matches'   => $res->matchesDetected,
+                    'remaining' => $res->remainingUnhydrated,
+                ]));
+            } elseif ($res->partialBudgetReached) {
+                Session::flash('success', Translator::trans('cmdb.messages.sbom_osv_synced_budget', [
+                    'fetched' => $res->advisoriesFetched,
+                    'created' => $res->advisoriesCreated,
+                    'matches' => $res->matchesDetected,
+                ]));
+            } else {
+                Session::flash('success', Translator::trans('cmdb.messages.sbom_osv_synced', [
+                    'fetched' => $res->advisoriesFetched,
+                    'created' => $res->advisoriesCreated,
+                    'matches' => $res->matchesDetected,
+                ]));
+            }
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

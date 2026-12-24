@@ -530,7 +530,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <?php if (!empty($canSyncCiOsv)): ?>
                 <form method="post" action="<?= safe_href('/cmdb/' . (int) $ci->id . '/sbom/osv-sync') ?>" class="inline-form">
                     <?= \App\Core\Csrf::tokenField() ?>
-                    <button type="submit" class="btn btn-outline btn-xs"><?= svg_icon('refresh') ?> <?= _e('cmdb.show.btn_sync_ci_osv') ?></button>
+                    <button type="submit" class="btn btn-outline btn-xs" data-submit-loading="true" data-loading-label="<?= _e('cmdb.show.btn_sync_ci_osv_loading') ?>"><?= svg_icon('refresh') ?> <?= _e('cmdb.show.btn_sync_ci_osv') ?></button>
                 </form>
             <?php endif; ?>
             <?php if ($canManageSbom): ?>

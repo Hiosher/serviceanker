@@ -137,7 +137,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                             <a href="/admin/vulnerabilities?tab=feeds&amp;edit_id=<?= (int) $src->id ?>#admin-feed-form" class="btn btn-outline btn-xs"><?= svg_icon('edit') ?> <?= _e('vulnerabilities.common.edit') ?></a>
                             <form method="post" action="/admin/vulnerabilities/feeds/<?= (int) $src->id ?>/sync" class="inline-form">
                                 <?= \App\Core\Csrf::tokenField() ?>
-                                <button type="submit" class="btn btn-secondary btn-xs"><?= svg_icon('refresh') ?> <?= _e('vulnerabilities.admin.btn_sync_now') ?></button>
+                                <button type="submit" class="btn btn-secondary btn-xs" data-submit-loading="true" data-loading-label="<?= _e('vulnerabilities.admin.btn_sync_now_loading') ?>"><?= svg_icon('refresh') ?> <?= _e('vulnerabilities.admin.btn_sync_now') ?></button>
                             </form>
                             <form method="post" action="/admin/vulnerabilities/feeds/<?= (int) $src->id ?>/delete" class="inline-form">
                                 <?= \App\Core\Csrf::tokenField() ?>

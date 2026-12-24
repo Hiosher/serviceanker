@@ -54,6 +54,53 @@ final class Session
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
 
+    /**
+     * Gibt das exklusive PHP-Session-Dateilock vor langlaufenden Netzwerk- oder Batch-Operationen frei,
+     * sodass parallele Browser-Tabs und weitere Requests desselben Benutzers nicht blockiert werden.
+     *
+     * @return bool true wenn eine aktive Session geschlossen wurde und anschließend wieder geöffnet werden sollte
+     */
+    public static function releaseLock(): bool
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Öffnet eine zuvor per `releaseLock()` freigegebene Session wieder (z. B. zum Schreiben von Flash-Meldungen).
+     */
+    public static function reopen(): void
+    {
+        if (PHP_SAPI === 'cli' || session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
+            return;
+        }
+        session_name('SERVICEANKER_SID');
+        @session_start();
+    }
+
+    /**
+     * Führt einen langlaufenden Callback ohne gehaltenes Session-Dateilock aus und stellt die Session
+     * im `finally`-Block zuverlässig wieder her.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public static function withUnlockedSession(callable $callback): mixed
+    {
+        $wasActive = self::releaseLock();
+        try {
+            return $callback();
+        } finally {
+            if ($wasActive) {
+                self::reopen();
+            }
+        }
+    }
+
     public static function idleTimeoutSeconds(): int
     {
         $raw = trim((string) Env::get('SESSION_IDLE_TIMEOUT', '3600'));
