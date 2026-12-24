@@ -193,6 +193,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── ChangePasswordDto.php
 │   │   ├── ChangeTicketStatusDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
+│   │   ├── CmdbNumberingRuleDto.php
+│   │   ├── CmdbNumberPreviewDto.php
 │   │   ├── CmdbWriteBackPayloadDto.php
 │   │   ├── CompleteTicketCollaborationDto.php
 │   │   ├── ConnectionTestResultDto.php
@@ -369,6 +371,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveCategoryDto.php
 │   │   ├── SaveCertificationScheduleDto.php
 │   │   ├── SaveChangeTemplateDto.php
+│   │   ├── SaveCmdbTypeTemplateDto.php
 │   │   ├── SaveCustomGroupDto.php
 │   │   ├── SaveDeploymentTypeDto.php
 │   │   ├── SaveEmailNotificationTemplateDto.php
@@ -502,6 +505,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiStatus.php
 │   │   ├── CiType.php
 │   │   ├── CmdbConflictStatus.php
+│   │   ├── CmdbNumberCounterScope.php
+│   │   ├── CmdbNumberField.php
+│   │   ├── CmdbNumberResetPeriod.php
 │   │   ├── CmdbProviderType.php
 │   │   ├── CmdbQueueStatus.php
 │   │   ├── CmdbSyncMode.php
@@ -815,6 +821,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiTopologyRepository.php
 │   │   ├── CmdbApiKeyRepository.php
 │   │   ├── CmdbExternalConnectorRepository.php
+│   │   ├── CmdbNumberSequenceRepository.php
 │   │   ├── CmdbRepository.php
 │   │   ├── CmdbSyncConflictRepository.php
 │   │   ├── CmdbSyncQueueRepository.php
@@ -914,6 +921,7 @@ serviceanker/                       # Repository-Root
 │       │   ├── ExternalCmdbAdapterInterface.php
 │       │   └── IdoitJsonRpcAdapter.php
 │       ├── CmdbDiscoveryService.php
+│       ├── CmdbNumberingService.php
 │       ├── CmdbService.php
 │       ├── ColorSchemeService.php
 │       ├── Contracts/                      # Service-Interfaces & Verträge
@@ -1179,6 +1187,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   ├── 089_create_irm_certification_schedules.sql
 │   │   ├── 090_add_combined_certification_and_access_control.sql
+│   │   ├── 091_add_cmdb_numbering_templates.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1268,7 +1277,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 087_add_service_center_teamlead_scope.sql
 │   │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   │   ├── 089_create_irm_certification_schedules.sql
-│   │   │   └── 090_add_combined_certification_and_access_control.sql
+│   │   │   ├── 090_add_combined_certification_and_access_control.sql
+│   │   │   └── 091_add_cmdb_numbering_templates.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1358,7 +1368,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 087_add_service_center_teamlead_scope.sql
 │   │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   │   ├── 089_create_irm_certification_schedules.sql
-│   │   │   └── 090_add_combined_certification_and_access_control.sql
+│   │   │   ├── 090_add_combined_certification_and_access_control.sql
+│   │   │   └── 091_add_cmdb_numbering_templates.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1448,7 +1459,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 087_add_service_center_teamlead_scope.sql
 │   │       ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │       ├── 089_create_irm_certification_schedules.sql
-│   │       └── 090_add_combined_certification_and_access_control.sql
+│   │       ├── 090_add_combined_certification_and_access_control.sql
+│   │       └── 091_add_cmdb_numbering_templates.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1623,6 +1635,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 104-irm-request-recipient-first-filtering.md
 │   │   ├── 105-irm-certification-schedules-and-automation.md
 │   │   ├── 106-irm-combined-certification-access-control-and-soll-capture.md
+│   │   ├── 107-cmdb-numbering-templates.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1831,6 +1844,7 @@ serviceanker/                       # Repository-Root
 │       ├── CannedResponsesAndMacrosTest.php
 │       ├── CategoryManagementTest.php
 │       ├── CmdbAssetTrackingAndDiscoveryTest.php
+│       ├── CmdbNumberingTemplatesTest.php
 │       ├── CmdbPositionResponsibilitiesAndEditTest.php
 │       ├── CmdbTypeTemplatesTest.php
 │       ├── CollapsibleTicketHistoryTest.php

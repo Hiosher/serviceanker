@@ -153,10 +153,169 @@ export function initCmdbAttributeForms() {
             }
         };
 
+        const numberPreviews = parseJsonAttr(form, 'data-number-previews', null);
+        const numberPreviewUrl = form.getAttribute('data-number-preview-url') || '';
+        const ciNumberInput = form.querySelector('[data-cmdb-ci-number-input]');
+        const ciNumberHint = form.querySelector('[data-cmdb-ci-number-hint]');
+        const ciNumberLabel = form.querySelector('[data-cmdb-ci-number-label]');
+        const assetTagInput = form.querySelector('[data-cmdb-asset-tag-input]');
+        const assetTagHint = form.querySelector('[data-cmdb-asset-tag-hint]');
+        const editAssetInput = form.querySelector('[data-cmdb-edit-asset-input]');
+        const editAssetGenWrap = form.querySelector('[data-cmdb-edit-asset-gen-wrap]');
+        const editAssetGenToggle = form.querySelector('[data-cmdb-edit-asset-gen-toggle]');
+        const editAssetGenLabel = form.querySelector('[data-cmdb-edit-asset-gen-label]');
+
+        const applyCreateFieldPreview = (inputEl, hintEl, labelEl, hasPattern, nextVal, allowManual, isCiNumber) => {
+            if (!inputEl) {
+                return;
+            }
+            const defaultPh = inputEl.getAttribute('data-default-placeholder') || '';
+
+            if (hasPattern && nextVal) {
+                inputEl.required = false;
+                if (!allowManual) {
+                    inputEl.value = '';
+                    inputEl.readOnly = true;
+                    inputEl.classList.add('cmdb-input-locked');
+                    inputEl.placeholder = t('cmdb.numbering_auto_locked_ph', { preview: nextVal });
+                    if (hintEl) {
+                        hintEl.textContent = t('cmdb.numbering_auto_locked_hint', { preview: nextVal });
+                        hintEl.classList.remove('d-none');
+                    }
+                } else {
+                    inputEl.readOnly = false;
+                    inputEl.classList.remove('cmdb-input-locked');
+                    inputEl.placeholder = t('cmdb.numbering_auto_ph', { preview: nextVal });
+                    if (hintEl) {
+                        hintEl.textContent = t('cmdb.numbering_auto_hint', { preview: nextVal });
+                        hintEl.classList.remove('d-none');
+                    }
+                }
+                if (labelEl && isCiNumber) {
+                    labelEl.textContent = t('cmdb.numbering_ci_label_optional');
+                }
+            } else {
+                inputEl.readOnly = false;
+                inputEl.classList.remove('cmdb-input-locked');
+                inputEl.required = Boolean(isCiNumber);
+                inputEl.placeholder = defaultPh;
+                if (hintEl) {
+                    hintEl.textContent = '';
+                    hintEl.classList.add('d-none');
+                }
+                if (labelEl && isCiNumber) {
+                    labelEl.textContent = t('cmdb.numbering_ci_label_required');
+                }
+            }
+        };
+
+        const applyEditAssetPreview = (previewObj) => {
+            if (!editAssetGenWrap || !editAssetGenToggle) {
+                return;
+            }
+            const available = Boolean(previewObj && previewObj.asset_tag_has_pattern && previewObj.asset_tag_next);
+            editAssetGenWrap.classList.toggle('d-none', !available);
+            if (!available) {
+                editAssetGenToggle.checked = false;
+                if (editAssetInput) {
+                    editAssetInput.readOnly = false;
+                    editAssetInput.classList.remove('cmdb-input-locked');
+                    editAssetInput.placeholder = editAssetInput.getAttribute('data-default-placeholder') || '';
+                }
+                return;
+            }
+            if (editAssetGenLabel) {
+                editAssetGenLabel.textContent = t('cmdb.numbering_edit_gen_label', { preview: previewObj.asset_tag_next });
+            }
+            if (editAssetInput) {
+                if (editAssetGenToggle.checked) {
+                    editAssetInput.value = '';
+                    editAssetInput.readOnly = true;
+                    editAssetInput.classList.add('cmdb-input-locked');
+                    editAssetInput.placeholder = t('cmdb.numbering_auto_ph', { preview: previewObj.asset_tag_next });
+                } else {
+                    editAssetInput.readOnly = false;
+                    editAssetInput.classList.remove('cmdb-input-locked');
+                    editAssetInput.placeholder = editAssetInput.getAttribute('data-default-placeholder') || '';
+                }
+            }
+        };
+
+        const applyPreviewForType = (selectedType) => {
+            if (!numberPreviews || typeof numberPreviews !== 'object') {
+                return;
+            }
+            const p = numberPreviews[selectedType] || null;
+            if (ciNumberInput || assetTagInput) {
+                applyCreateFieldPreview(
+                    ciNumberInput,
+                    ciNumberHint,
+                    ciNumberLabel,
+                    Boolean(p && p.ci_number_has_pattern),
+                    p ? p.ci_number_next : null,
+                    p ? Boolean(p.ci_number_allow_manual) : true,
+                    true,
+                );
+                applyCreateFieldPreview(
+                    assetTagInput,
+                    assetTagHint,
+                    null,
+                    Boolean(p && p.asset_tag_has_pattern),
+                    p ? p.asset_tag_next : null,
+                    p ? Boolean(p.asset_tag_allow_manual) : true,
+                    false,
+                );
+            }
+            if (editAssetGenWrap) {
+                applyEditAssetPreview(p);
+            }
+        };
+
+        const refreshLivePreview = (selectedType) => {
+            if (!numberPreviewUrl || !selectedType || !numberPreviews) {
+                return;
+            }
+            const url = buildSafeInternalUrl(`${numberPreviewUrl}?type=${encodeURIComponent(selectedType)}`);
+            if (!url) {
+                return;
+            }
+            fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+                .then((res) => (res.ok ? res.json() : null))
+                .then((payload) => {
+                    if (payload && payload.success && payload.data && payload.data.ci_type === selectedType) {
+                        numberPreviews[selectedType] = payload.data;
+                        if (typeSelect.value === selectedType) {
+                            applyPreviewForType(selectedType);
+                        }
+                    }
+                })
+                .catch(() => {
+                    // Fallback auf initial gerenderte Vorschau bleibt aktiv
+                });
+        };
+
+        if (editAssetGenToggle) {
+            editAssetGenToggle.addEventListener('change', () => {
+                applyPreviewForType(typeSelect.value);
+            });
+        }
+
+        if (ciNumberInput) {
+            document.querySelectorAll('[data-modal-open="modal-create-ci"]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    applyPreviewForType(typeSelect.value);
+                    refreshLivePreview(typeSelect.value);
+                });
+            });
+        }
+
         typeSelect.addEventListener('change', () => {
             renderAttributes(typeSelect.value, initialAttributes);
+            applyPreviewForType(typeSelect.value);
+            refreshLivePreview(typeSelect.value);
         });
         renderAttributes(typeSelect.value, initialAttributes);
+        applyPreviewForType(typeSelect.value);
     });
 }
 

@@ -195,6 +195,25 @@ return [
             'ignored' => 'Ignoriert',
         ],
     ],
+    'cmdb_number_counter_scope' => [
+        'label' => [
+            'per_type' => 'Typ-eigener Zähler',
+            'shared'   => 'Gemeinsamer Inventar-Zählerkreis',
+        ],
+    ],
+    'cmdb_number_field' => [
+        'label' => [
+            'ci_number' => 'CI-Nummer',
+            'asset_tag' => 'Inventarnummer',
+        ],
+    ],
+    'cmdb_number_reset_period' => [
+        'label' => [
+            'never'   => 'Nie (fortlaufend)',
+            'yearly'  => 'Jährlich',
+            'monthly' => 'Monatlich',
+        ],
+    ],
     'cmdb_provider_type' => [
         'label' => [
             'idoit' => 'i-doit (JSON-RPC 2.0)',

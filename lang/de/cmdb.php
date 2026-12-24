@@ -116,6 +116,24 @@ return [
         'sbom_imported'                   => 'SBOM importiert: {parsed} Komponenten gelesen ({inserted} neu, {updated} aktualisiert).',
         'component_saved'                 => 'Software-Komponente erfolgreich gespeichert.',
         'component_deleted'               => 'Software-Komponente entfernt.',
+        'invalid_ci_type'                 => 'Ungültiger CI-Typ angegeben.',
+    ],
+
+    'numbering_errors' => [
+        'pattern_too_long'                       => '{field}: Das Nummernschema darf maximal {max} Zeichen lang sein.',
+        'unknown_placeholder'                    => '{field}: Unbekannter Platzhalter „{token}“. Zulässig sind {JJ}, {YY}, {JJJJ}, {YYYY}, {MM}, {TT}, {DD}.',
+        'malformed_braces'                       => '{field}: Ungültige oder unvollständige geschweifte Klammern im Nummernschema.',
+        'invalid_characters'                     => '{field}: Unzulässige Zeichen im Nummernschema (erlaubt sind A–Z, a–z, 0–9, ., _, :, /, - sowie #).',
+        'missing_sequence_hashes'                => '{field}: Das Nummernschema muss eine zusammenhängende #-Folge für die laufende Nummer enthalten (z. B. ####).',
+        'multiple_sequence_hashes'               => '{field}: Das Nummernschema darf genau eine zusammenhängende #-Folge enthalten.',
+        'too_many_sequence_hashes'               => '{field}: Die laufende Nummer darf maximal {max} #-Stellen umfassen.',
+        'yearly_requires_year_token'             => '{field}: Jährlicher Reset erfordert einen Jahres-Platzhalter ({JJ}, {YY}, {JJJJ} oder {YYYY}) im Muster.',
+        'monthly_requires_year_and_month_tokens' => '{field}: Monatlicher Reset erfordert sowohl einen Jahres-Platzhalter ({JJ}/{JJJJ}) als auch {MM} im Muster.',
+        'rendered_too_long'                      => '{field}: Die erzeugte Nummer überschreitet das Datenbank-Limit von {max} Zeichen.',
+        'invalid_next_counter'                   => '{field}: Der nächste Zählerwert muss mindestens 1 sein.',
+        'manual_override_locked'                 => '{field}: Für den Gerätetyp „{type}“ ist die manuelle Überschreibung gesperrt. Lass das Feld leer, damit die Nummer automatisch vergeben wird.',
+        'sequence_exhausted'                     => '{field}: Für den Gerätetyp „{type}“ konnte keine freie Nummer ermittelt werden.',
+        'asset_tag_pattern_missing'              => 'Für den Gerätetyp „{type}“ ist kein Inventarnummer-Schema hinterlegt.',
     ],
 
     'common' => [
@@ -364,7 +382,9 @@ return [
     ],
 
     'edit' => [
-        'btn_back_ci' => 'Zurück zum Inventarobjekt (CI)',
+        'btn_back_ci'                      => 'Zurück zum Inventarobjekt (CI)',
+        'generate_asset_tag_on_save'       => 'Inventarnummer beim Speichern automatisch vergeben (Vorschau: {preview})',
+        'generate_asset_tag_on_save_plain' => 'Inventarnummer beim Speichern automatisch vergeben',
     ],
 
     'label' => [

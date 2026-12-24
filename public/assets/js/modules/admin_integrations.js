@@ -270,6 +270,230 @@ function initCmdbTypeTemplateBuilder() {
 
         schemaInput.value = JSON.stringify(fields);
     });
+
+    initCmdbNumberingEditor(form);
+}
+
+/**
+ * Live-Vorschau, Plausibilitätsprüfung und Shared-Zählerkreis-Synchronisation im CMDB-Vorlagen-Formular (F-107).
+ */
+function initCmdbNumberingEditor(form) {
+    if (!form || form.getAttribute('data-cmdb-numbering-editor') !== 'true') {
+        return;
+    }
+
+    let meta = {};
+    try {
+        meta = JSON.parse(form.getAttribute('data-numbering-meta') || '{}') || {};
+    } catch {
+        meta = {};
+    }
+
+    const ALLOWED_TOKENS = ['{JJ}', '{YY}', '{JJJJ}', '{YYYY}', '{MM}', '{TT}', '{DD}'];
+
+    const ciPatternEl = document.getElementById('ci_number_pattern');
+    const ciResetEl = document.getElementById('ci_number_reset_period');
+    const ciNextEl = document.getElementById('ci_number_next_counter');
+    const ciPreviewEl = form.querySelector('[data-preview-output="ci_number"]');
+    const ciErrorEl = form.querySelector('[data-preview-error="ci_number"]');
+
+    const assetPatternEl = document.getElementById('asset_tag_pattern');
+    const assetScopeEl = document.getElementById('asset_tag_counter_scope');
+    const assetResetEl = document.getElementById('asset_tag_reset_period');
+    const assetNextEl = document.getElementById('asset_tag_next_counter');
+    const assetPreviewEl = form.querySelector('[data-preview-output="asset_tag"]');
+    const assetErrorEl = form.querySelector('[data-preview-error="asset_tag"]');
+    const assetCounterStatusEl = form.querySelector('[data-counter-status="asset_tag"]');
+    const sharedNoticeEl = form.querySelector('[data-shared-scope-notice="true"]');
+
+    let savedPerTypeReset = meta.asset_reset_period || (assetResetEl ? assetResetEl.value : 'never');
+    let savedPerTypeNext = String(meta.asset_next_number || 1);
+
+    function evaluatePattern(rawPattern, resetPeriod, nextCounter, maxLen) {
+        const pattern = String(rawPattern || '').trim();
+        if (pattern === '') {
+            return { empty: true, preview: '–', error: '' };
+        }
+
+        const braces = pattern.match(/\{[^}]*\}/g) || [];
+        for (let i = 0; i < braces.length; i += 1) {
+            if (!ALLOWED_TOKENS.includes(braces[i])) {
+                return {
+                    empty: false,
+                    preview: '–',
+                    error: t('admin_integrations.cmdb_num_err_unknown_token', { token: braces[i] }),
+                };
+            }
+        }
+
+        let stripped = pattern;
+        ALLOWED_TOKENS.forEach((tok) => {
+            stripped = stripped.split(tok).join('');
+        });
+
+        if (stripped.includes('{') || stripped.includes('}')) {
+            return {
+                empty: false,
+                preview: '–',
+                error: t('admin_integrations.cmdb_num_err_braces'),
+            };
+        }
+
+        if (!/^[A-Za-z0-9._:/#-]+$/.test(stripped)) {
+            return {
+                empty: false,
+                preview: '–',
+                error: t('admin_integrations.cmdb_num_err_chars'),
+            };
+        }
+
+        const hashRuns = stripped.match(/#+/g) || [];
+        if (hashRuns.length === 0) {
+            return {
+                empty: false,
+                preview: '–',
+                error: t('admin_integrations.cmdb_num_err_missing_hash'),
+            };
+        }
+        if (hashRuns.length > 1) {
+            return {
+                empty: false,
+                preview: '–',
+                error: t('admin_integrations.cmdb_num_err_multiple_hash'),
+            };
+        }
+        if (hashRuns[0].length > 10) {
+            return {
+                empty: false,
+                preview: '–',
+                error: t('admin_integrations.cmdb_num_err_hash_limit', { max: 10 }),
+            };
+        }
+
+        const hasYear = pattern.includes('{JJ}') || pattern.includes('{YY}') || pattern.includes('{JJJJ}') || pattern.includes('{YYYY}');
+        const hasMonth = pattern.includes('{MM}');
+
+        if (resetPeriod === 'yearly' && !hasYear) {
+            return {
+                empty: false,
+                preview: '–',
+                error: t('admin_integrations.cmdb_num_err_yearly_token'),
+            };
+        }
+        if (resetPeriod === 'monthly' && (!hasYear || !hasMonth)) {
+            return {
+                empty: false,
+                preview: '–',
+                error: t('admin_integrations.cmdb_num_err_monthly_token'),
+            };
+        }
+
+        const now = new Date();
+        const yyyy = String(now.getUTCFullYear());
+        const yy = yyyy.slice(-2);
+        const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(now.getUTCDate()).padStart(2, '0');
+        const seqVal = Math.max(1, Number.parseInt(String(nextCounter || '1'), 10) || 1);
+
+        let rendered = pattern
+            .split('{JJJJ}').join(yyyy)
+            .split('{YYYY}').join(yyyy)
+            .split('{JJ}').join(yy)
+            .split('{YY}').join(yy)
+            .split('{MM}').join(mm)
+            .split('{TT}').join(dd)
+            .split('{DD}').join(dd);
+
+        rendered = rendered.replace(/#+/, (m) => String(seqVal).padStart(m.length, '0'));
+
+        if (rendered.length > maxLen) {
+            return {
+                empty: false,
+                preview: rendered,
+                error: t('admin_integrations.cmdb_num_err_max_len', { max: maxLen }),
+            };
+        }
+
+        return { empty: false, preview: rendered, error: '' };
+    }
+
+    function refreshField(patternEl, resetEl, nextEl, previewEl, errorEl, maxLen) {
+        if (!patternEl || !previewEl) {
+            return;
+        }
+        const res = evaluatePattern(
+            patternEl.value,
+            resetEl ? resetEl.value : 'never',
+            nextEl ? nextEl.value : '1',
+            maxLen
+        );
+        previewEl.textContent = res.preview;
+        if (errorEl) {
+            if (res.error) {
+                errorEl.textContent = res.error;
+                errorEl.classList.remove('d-none');
+            } else {
+                errorEl.textContent = '';
+                errorEl.classList.add('d-none');
+            }
+        }
+    }
+
+    function updateCiPreview() {
+        refreshField(ciPatternEl, ciResetEl, ciNextEl, ciPreviewEl, ciErrorEl, 32);
+    }
+
+    function updateAssetPreview() {
+        refreshField(assetPatternEl, assetResetEl, assetNextEl, assetPreviewEl, assetErrorEl, 60);
+    }
+
+    if (ciPatternEl) ciPatternEl.addEventListener('input', updateCiPreview);
+    if (ciResetEl) ciResetEl.addEventListener('change', updateCiPreview);
+    if (ciNextEl) ciNextEl.addEventListener('input', updateCiPreview);
+
+    if (assetPatternEl) assetPatternEl.addEventListener('input', updateAssetPreview);
+    if (assetResetEl) assetResetEl.addEventListener('change', updateAssetPreview);
+    if (assetNextEl) assetNextEl.addEventListener('input', updateAssetPreview);
+
+    if (assetScopeEl) {
+        assetScopeEl.addEventListener('change', () => {
+            const isShared = assetScopeEl.value === 'shared';
+            if (sharedNoticeEl) {
+                sharedNoticeEl.classList.toggle('d-none', !isShared);
+            }
+            if (isShared) {
+                if (assetResetEl) {
+                    savedPerTypeReset = assetResetEl.value;
+                    assetResetEl.value = meta.shared_reset_period || 'never';
+                }
+                if (assetNextEl) {
+                    savedPerTypeNext = assetNextEl.value;
+                    assetNextEl.value = String(meta.shared_next_number || 1);
+                }
+                if (assetCounterStatusEl) {
+                    assetCounterStatusEl.textContent = t('admin_integrations.cmdb_num_current_counter', {
+                        last: Number(meta.shared_last_number || 0),
+                    });
+                }
+            } else {
+                if (assetResetEl) {
+                    assetResetEl.value = savedPerTypeReset;
+                }
+                if (assetNextEl) {
+                    assetNextEl.value = savedPerTypeNext;
+                }
+                if (assetCounterStatusEl) {
+                    assetCounterStatusEl.textContent = t('admin_integrations.cmdb_num_current_counter', {
+                        last: Number(meta.asset_last_number || 0),
+                    });
+                }
+            }
+            updateAssetPreview();
+        });
+    }
+
+    updateCiPreview();
+    updateAssetPreview();
 }
 
 /**

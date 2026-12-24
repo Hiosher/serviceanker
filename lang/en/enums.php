@@ -195,6 +195,25 @@ return [
             'ignored'         => 'Ignored',
         ],
     ],
+    'cmdb_number_counter_scope' => [
+        'label' => [
+            'per_type' => 'Per-Type Counter',
+            'shared'   => 'Shared Inventory Counter Circle',
+        ],
+    ],
+    'cmdb_number_field' => [
+        'label' => [
+            'ci_number' => 'CI Number',
+            'asset_tag' => 'Asset Tag',
+        ],
+    ],
+    'cmdb_number_reset_period' => [
+        'label' => [
+            'never'   => 'Never (Continuous)',
+            'yearly'  => 'Yearly',
+            'monthly' => 'Monthly',
+        ],
+    ],
     'cmdb_provider_type' => [
         'label' => [
             'idoit'        => 'i-doit (JSON-RPC 2.0)',

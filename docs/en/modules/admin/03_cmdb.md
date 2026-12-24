@@ -13,7 +13,7 @@ The **CMDB, Asset Inventory & SACM (`cmdb`)** module forms the technical Configu
 
 | Administration Area | URL Path | Responsible Admin / Domain Controller | Core Services & Tables |
 | :--- | :--- | :--- | :--- |
-| **CMDB Type Templates & Attribute Schemas** | `/admin/cmdb-templates` | `CmdbTemplateController` | `CmdbService` (`cmdb_type_templates`) |
+| **CMDB Type Templates, Numbering Schemes & Attribute Schemas** | `/admin/cmdb/templates` | `CmdbTemplateController` | `CmdbService`, `CmdbNumberingService` (`cmdb_type_templates`, `cmdb_number_sequences`) |
 | **Discovery API Keys (Scanner Ingest)** | `/admin/cmdb-api-keys` | `CmdbApiKeyController`, `CmdbDiscoveryApiController` | `CmdbDiscoveryService` (`cmdb_api_keys`) |
 | **External CMDB Connectors (i-doit Sync)** | `/admin/external-cmdb` | `ExternalCmdbController`, `ExternalCmdbApiController` | `ExternalCmdbSyncService`, `IdoitConnectorService` (`external_cmdb_connectors`, `cmdb_sync_queue`) |
 | **SACM: Baselines, Drifts & Health Policies** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health` | `SacmController`, `CiTopologyApiController` | `SacmService` (`cmdb_baselines`, `cmdb_drifts`, `sacm_policies`) |
@@ -22,11 +22,12 @@ The **CMDB, Asset Inventory & SACM (`cmdb`)** module forms the technical Configu
 
 ## 2. Admin GUI & Module Configuration
 
-### 2.1 Configuring Dynamic CI Type Templates (`/admin/cmdb-templates`)
-Under `/admin/cmdb-templates`, you define which specific technical attributes are captured for each Configuration Item (CI) type (e.g., *Server*, *Laptop*, *Business Application*, *Database*, *Firewall*):
-1. Select an existing CI type or create a new type schema.
-2. Define the JSON-backed attribute fields (e.g., `cpu_cores`, `ram_gb`, `os_version`, `ip_address`, `hosting_tier`, `rpo_hours`, `rto_hours`) including data type, required status, and selectable options.
-3. These fields become immediately available in CMDB forms, SACM baseline snapshots, and CSV/JSON imports.
+### 2.1 Configuring Dynamic CI Type Templates & Numbering Schemes (`/admin/cmdb/templates`)
+Under `/admin/cmdb/templates`, you define both **automatic numbering schemes** and type-specific custom attributes for every CI type (*Server*, *Workstation*, *Network*, *Software*, *Cloud Service*, *Database*):
+1. **CI Number & Asset Tag Schemes:** Configure patterns using date placeholders (`{JJ}`/`{YY}`, `{JJJJ}`/`{YYYY}`, `{MM}`, `{TT}`/`{DD}`) and a single contiguous `#` sequence (e.g., `CI-SRV-{JJ}####`, max. 32 chars for CI number, 60 chars for asset tag). Live preview validates syntax, length, and reset compatibility (*Never*, *Yearly*, *Monthly*).
+2. **Persistent Counters, Start Value & Shared Inventory Circle:** Counters are maintained atomically in `cmdb_number_sequences` (automatic collision skipping for manually assigned numbers, audited start-value adjustments). For asset tags, choose between a *Per-Type Counter* and a *Shared Inventory Counter Circle* sharing reset mode and sequence across participating CI types.
+3. **Override Lock & Automated Channels:** Control per field whether manual overrides are allowed on creation, and optionally enable automatic asset tag assignment for non-UI channels (Discovery API, CSV Import, Application Procurement, Vulnerability Scanner).
+4. **Custom Attributes:** Define JSON-backed attribute fields (e.g., `cpu_cores`, `ram_gb`, `os`, `firmware_version`) including data type, required status, and selectable options. These fields are immediately available in CMDB forms, SACM baseline snapshots, and CSV/JSON imports.
 
 ### 2.2 Connecting Automated Discovery Scanners (`/admin/cmdb-api-keys`)
 1. Under `/admin/cmdb-api-keys`, create a dedicated API key for your network or endpoint scanner (e.g., *Microsoft Intune*, *Lansweeper*, *OCS Inventory*).

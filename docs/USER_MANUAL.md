@@ -783,9 +783,11 @@ Ist das Modul **Textbausteine & Aktions-Makros** aktiviert, stehen Service-Desk-
 
 ## 8. CMDB & Asset-Verwaltung im Alltag
 
-### 8.1 Assets suchen & Detailansicht verstehen
+### 8.1 Assets suchen, anlegen & Detailansicht verstehen
 Unter **CMDB** (`/cmdb`):
-* Durchsuche die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
+* Durchsuche die gesamte IT-Infrastruktur nach Name, Seriennummer, IP, CI-Nummer oder Inventarnummer.
+* **Neues Gerät anlegen mit automatischer Nummerierung:** Wähle im Erstellen-Dialog zuerst den **Gerätetyp** – ServiceAnker zeigt sofort eine Live-Vorschau der nächsten automatischen CI-Nummer (und optional der Inventarnummer) laut Typ-Vorlage an. Lässt du das Feld leer, wird die nächste freie Nummer beim Speichern automatisch vergeben; sofern die Vorlage es zulässt, kannst du sie auch manuell überschreiben.
+* **Fehlende Inventarnummer beim Bearbeiten nachgenerieren:** Bestehende Nummern bleiben beim Bearbeiten oder Typwechsel unverändert. Ist bei einem bestehenden CI noch keine Inventarnummer hinterlegt und die Typ-Vorlage enthält ein Schema, kannst du über die Option *„Inventarnummer beim Speichern automatisch vergeben“* gezielt eine neue Nummer erzeugen (erst beim Speichern, ohne bei Abbruch Nummern zu verbrauchen).
 * Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
 
 ### 8.2 Assets mit Tickets verknüpfen

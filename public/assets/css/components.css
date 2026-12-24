@@ -11331,6 +11331,94 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     margin: 0 0 0.75rem 0;
 }
 
+.adm-cmdb-numbering-section {
+    padding: 1.15rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.adm-cmdb-numbering-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.adm-cmdb-numbering-head h4 {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.adm-cmdb-placeholder-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+}
+
+.adm-cmdb-numbering-panel {
+    padding: 1rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.adm-cmdb-preview-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+}
+
+.adm-cmdb-shared-notice {
+    padding: 0.55rem 0.75rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+}
+
+.adm-cmdb-numbering-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.adm-cmdb-numbering-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.adm-cmdb-numbering-summary-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.cmdb-input-locked {
+    background: var(--bg-input);
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.cmdb-edit-gen-toggle {
+    margin-top: 0.4rem;
+}
+
 /* --- KI / LLM-Konfiguration (.adm-llm-*) --- */
 .adm-llm-module-alert {
     display: flex;

@@ -27,8 +27,8 @@ The **CMDB, Inventory Management & Service Configuration Management (`cmdb`)** m
 
 ## 2. Concepts, Data Model & Status Lifecycle
 
-### 2.1 Configuration Items (CIs) & Type Templates
-* **Classification:** Every CI has a unique `asset_tag` (e.g., `SRV-2026-0042`), a CI type (*Server*, *Client*, *Network*, *Database*, *Application*, *Service*), criticality (*Low* to *Business Critical*), and accountable roles (technical owner, business owner / organizational position from IRM).
+### 2.1 Configuration Items (CIs), Numbering Schemes & Type Templates
+* **Classification & Automatic Numbering:** Every CI has a unique **CI Number** (e.g., `CI-SRV-260001`), an optional **Asset Tag** (`asset_tag`), a CI type (*Server*, *Workstation*, *Network*, *Software*, *Cloud Service*, *Database*), and accountable roles (technical owner, business owner / organizational position from IRM). When a numbering scheme is configured on the CI type template, ServiceAnker automatically increments and assigns collision-free numbers on creation.
 * **Dynamic Type Attributes:** Depending on the selected CI type, the form dynamically displays tailored technical fields (e.g., CPU/RAM/OS version for servers, license model/hosting type for applications).
 * **CI Lifecycle Status (`CiStatus`):**
   * `planned` (Planned / Onboarding)
@@ -56,8 +56,9 @@ Using this graph, `SacmController` immediately calculates the **Upstream and Dow
 1. **Search CIs & Review Asset Dossier (`/cmdb`):**
    * Filter by CI type, status, location, or criticality, or press `Ctrl + K` to search directly by hostname, serial number, or IP address.
    * In the detail view (`/cmdb/{id}`), you can view master data, dynamic type attributes, all linked open and historical tickets, Changes, contracts, licenses, and the full change history.
-2. **Create a New CI & Define Relationships (`/cmdb/create`):**
-   * Choose the **CI Type**, assign a name and asset tag, link the accountable owner and organizational position, and save the CI.
+2. **Create a New CI with Live Number Preview & Define Relationships (`/cmdb`):**
+   * Click **New CI** and select the **CI Type** first — the live preview immediately displays the next automatic CI number (and optional asset tag). Leave the field empty for automatic assignment on save, or enter a manual value if allowed by the template.
+   * Existing CIs keep their numbers when edited (`/cmdb/{id}/edit`); if an asset tag is still empty and the type template defines a scheme, enable *"Assign asset tag automatically on save"* to generate one cleanly on save.
    * Under the **Relationships** tab, connect parent or dependent CIs (`depends_on`, `runs_on`).
 3. **Print QR Code Labels & Perform Mobile Inventory Scans (`/cmdb/{id}/qr`, `/cmdb/scan`):**
    * Click **Print QR Label** in the CI detail view to generate a print-ready label for the physical hardware chassis.

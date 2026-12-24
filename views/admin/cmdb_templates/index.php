@@ -4,8 +4,10 @@ declare(strict_types=1);
 /**
  * @var string|null $pageTitle
  * @var array<string, \App\Models\CmdbTypeTemplate> $templates
+ * @var array<string, \App\DTOs\CmdbNumberPreviewDto>|null $numberPreviews
  * @var list<\App\Enums\CiType> $ciTypes
  */
+$numberPreviews = $numberPreviews ?? [];
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -27,6 +29,7 @@ declare(strict_types=1);
                 <tr>
                     <th><?= _e('admin_templates.cmdb_templates.index.th_ci_type') ?></th>
                     <th><?= _e('admin_templates.cmdb_templates.index.th_technical_key') ?></th>
+                    <th><?= _e('admin_templates.cmdb_templates.index.th_numbering') ?></th>
                     <th><?= _e('admin_templates.cmdb_templates.index.th_defined_fields') ?></th>
                     <th><?= _e('admin_templates.cmdb_templates.index.th_field_preview') ?></th>
                     <th><?= _e('admin_templates.cmdb_templates.index.th_last_modified') ?></th>
@@ -38,6 +41,8 @@ declare(strict_types=1);
                     <?php
                     $template = $templates[$type->value] ?? null;
                     $fields = $template?->fields ?? [];
+                    $preview = $numberPreviews[$type->value] ?? null;
+                    $hasConfig = count($fields) > 0 || ($template !== null && $template->hasAnyNumberingPattern());
                     ?>
                     <tr>
                         <td>
@@ -48,6 +53,38 @@ declare(strict_types=1);
                         </td>
                         <td>
                             <code class="adm-int-code-chip text-mono"><?= e($type->value) ?></code>
+                        </td>
+                        <td>
+                            <?php if ($template !== null && $template->hasAnyNumberingPattern()): ?>
+                                <div class="adm-cmdb-numbering-summary">
+                                    <?php if ($template->ciNumberPattern !== null): ?>
+                                        <div class="adm-cmdb-numbering-summary-row">
+                                            <span class="badge badge-info"><?= _e('admin_templates.cmdb_templates.index.badge_ci_short') ?></span>
+                                            <code class="adm-int-code-chip text-mono"><?= e($template->ciNumberPattern) ?></code>
+                                            <?php if (!$template->ciNumberAllowManual): ?>
+                                                <span class="badge badge-warning" title="<?= _e('admin_templates.cmdb_templates.index.locked_manual_title') ?>"><?= svg_icon('lock') ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if ($template->assetTagPattern !== null): ?>
+                                        <div class="adm-cmdb-numbering-summary-row">
+                                            <span class="badge badge-neutral"><?= _e('admin_templates.cmdb_templates.index.badge_asset_short') ?></span>
+                                            <code class="adm-int-code-chip text-mono"><?= e($template->assetTagPattern) ?></code>
+                                            <?php if ($template->assetTagCounterScope === \App\Enums\CmdbNumberCounterScope::SHARED): ?>
+                                                <span class="badge badge-info"><?= _e('admin_templates.cmdb_templates.index.badge_shared') ?></span>
+                                            <?php endif; ?>
+                                            <?php if (!$template->assetTagAllowManual): ?>
+                                                <span class="badge badge-warning" title="<?= _e('admin_templates.cmdb_templates.index.locked_manual_title') ?>"><?= svg_icon('lock') ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if ($preview !== null && $preview->ciNumberNext !== null): ?>
+                                        <small class="text-muted text-mono"><?= _e('admin_templates.cmdb_templates.index.next_preview', ['value' => $preview->ciNumberNext]) ?></small>
+                                    <?php endif; ?>
+                                </div>
+                            <?php else: ?>
+                                <span class="text-muted"><?= _e('admin_templates.cmdb_templates.index.no_numbering') ?></span>
+                            <?php endif; ?>
                         </td>
                         <td>
                             <?php if (count($fields) > 0): ?>
@@ -76,7 +113,7 @@ declare(strict_types=1);
                             <?= $template?->updatedAt ? e(format_datetime($template->updatedAt)) : '–' ?>
                         </td>
                         <td class="text-right">
-                            <?php if (count($fields) > 0): ?>
+                            <?php if ($hasConfig): ?>
                                 <a href="/admin/cmdb/templates/<?= e($type->value) ?>" class="btn btn-outline btn-sm">
                                     <?= svg_icon('edit') ?> <?= _e('admin_templates.cmdb_templates.index.btn_edit_template') ?>
                                 </a>

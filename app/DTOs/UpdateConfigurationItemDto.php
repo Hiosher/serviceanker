@@ -31,5 +31,6 @@ final readonly class UpdateConfigurationItemDto
         public ?int $accessManagerId = null,
         public ?CiAccessControlStatus $accessControlStatus = null,
         public ?string $accessControlChangeReason = null,
+        public bool $generateAssetTag = false,
     ) {}
 }

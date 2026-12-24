@@ -5,11 +5,13 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Translator;
+use App\DTOs\CmdbNumberPreviewDto;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\CreateKnownErrorDto;
 use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveCmdbTypeTemplateDto;
 use App\DTOs\UpdateCiAccessControlDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
@@ -18,6 +20,8 @@ use App\DTOs\Vulnerability\RecorrelationResultDto;
 use App\Enums\CiAccessControlStatus;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
+use App\Enums\CmdbNumberCounterScope;
+use App\Enums\CmdbNumberField;
 use App\Enums\KedbStatus;
 use App\Enums\SystemModule;
 use App\Enums\VulnerabilityCorrelationScope;
@@ -35,19 +39,20 @@ use PDO;
 use Throwable;
 
 /**
- * Kern-Domänen-Service für die Configuration Management Database (CMDB, F-004, F-041, F-044).
+ * Kern-Domänen-Service für die Configuration Management Database (CMDB, F-004, F-041, F-044, F-107).
  *
  * Verantwortlichkeiten & Invarianten:
  * - Verwaltet den Lebenszyklus von Configuration Items (`ConfigurationItem`), deren gerichtete
  *   Beziehungen (`CiRelationship`) sowie Verknüpfungen zu Tickets (`TicketAssetLink`).
  * - Löst bei zugewiesenen organisatorischen Stellen (`businessOwnerPositionId`, `technicalOwnerPositionId`,
  *   `accessManagerPositionId`, `F-041`) automatisch den primären Stelleninhaber als konkreten Benutzer auf.
- * - Verwaltet Einträge der Known Error Database (`KnownError`, KEDB) und typgebundene
- *   Zusatzfeld-Schemata (`CmdbTypeTemplate`).
+ * - Verwaltet Einträge der Known Error Database (`KnownError`, KEDB) sowie typgebundene
+ *   Zusatzfeld-Schemata und automatische Nummernkreise (`CmdbTypeTemplate`, `CmdbNumberingService`, `F-107`).
  */
 final readonly class CmdbService
 {
     private CmdbTypeTemplateRepository $templateRepository;
+    private CmdbNumberingService $numberingService;
 
     public function __construct(
         private PDO $pdo,
@@ -57,8 +62,10 @@ final readonly class CmdbService
         ?CmdbTypeTemplateRepository $templateRepository = null,
         private ?VulnerabilityCorrelationService $correlationService = null,
         private ?ModuleManagementService $moduleService = null,
+        ?CmdbNumberingService $numberingService = null,
     ) {
         $this->templateRepository = $templateRepository ?? new CmdbTypeTemplateRepository($this->pdo);
+        $this->numberingService = $numberingService ?? new CmdbNumberingService($this->pdo, $this->clock, $this->templateRepository);
     }
 
     // =========================================================================
@@ -82,58 +89,122 @@ final readonly class CmdbService
             throw new ValidationException('Der Name des Configuration Items darf nicht leer sein.');
         }
 
-        if (trim($dto->ciNumber) === '') {
+        $providedCiNumber = trim($dto->ciNumber);
+        $providedAssetTag = $dto->assetTag !== null ? trim($dto->assetTag) : '';
+
+        // Vorab-Prüfung ohne Transaktion für manuelle Eingaben und fehlende CI-Nummer ohne Vorlagen-Schema
+        $preview = $this->numberingService->previewForType($dto->type);
+        if ($providedCiNumber === '' && !$preview->ciNumberHasPattern) {
             throw new ValidationException('Die CI-Nummer darf nicht leer sein.');
         }
-
-        $existing = $this->cmdbRepository->findByCiNumber($dto->ciNumber);
-        if ($existing !== null) {
-            throw new ValidationException("Ein Configuration Item mit der Nummer '{$dto->ciNumber}' existiert bereits.");
+        if ($providedCiNumber !== '' && $preview->ciNumberHasPattern && !$preview->ciNumberAllowManual) {
+            throw new ValidationException(Translator::trans('cmdb.numbering_errors.manual_override_locked', [
+                'field' => CmdbNumberField::CI_NUMBER->label(),
+                'type'  => $dto->type->label(),
+            ]));
         }
-
-        if ($dto->assetTag !== null && trim($dto->assetTag) !== '') {
-            $existingTag = $this->cmdbRepository->findByAssetTag(trim($dto->assetTag));
+        if ($providedAssetTag !== '' && $preview->assetTagHasPattern && !$preview->assetTagAllowManual) {
+            throw new ValidationException(Translator::trans('cmdb.numbering_errors.manual_override_locked', [
+                'field' => CmdbNumberField::ASSET_TAG->label(),
+                'type'  => $dto->type->label(),
+            ]));
+        }
+        if ($providedCiNumber !== '') {
+            if (strlen($providedCiNumber) > CmdbNumberField::CI_NUMBER->maxLength()) {
+                throw new ValidationException(Translator::trans('cmdb.numbering_errors.rendered_too_long', [
+                    'field' => CmdbNumberField::CI_NUMBER->label(),
+                    'max'   => CmdbNumberField::CI_NUMBER->maxLength(),
+                ]));
+            }
+            $existing = $this->cmdbRepository->findByCiNumber($providedCiNumber);
+            if ($existing !== null) {
+                throw new ValidationException("Ein Configuration Item mit der Nummer '{$providedCiNumber}' existiert bereits.");
+            }
+        }
+        if ($providedAssetTag !== '') {
+            if (strlen($providedAssetTag) > CmdbNumberField::ASSET_TAG->maxLength()) {
+                throw new ValidationException(Translator::trans('cmdb.numbering_errors.rendered_too_long', [
+                    'field' => CmdbNumberField::ASSET_TAG->label(),
+                    'max'   => CmdbNumberField::ASSET_TAG->maxLength(),
+                ]));
+            }
+            $existingTag = $this->cmdbRepository->findByAssetTag($providedAssetTag);
             if ($existingTag !== null) {
-                throw new ValidationException("Ein Configuration Item mit dem Asset-Tag '{$dto->assetTag}' existiert bereits.");
+                throw new ValidationException("Ein Configuration Item mit dem Asset-Tag '{$providedAssetTag}' existiert bereits.");
             }
         }
 
         $this->pdo->beginTransaction();
         try {
-            $techUserId = $dto->ownerId;
-            if ($dto->technicalOwnerPositionId !== null) {
-                $techUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->technicalOwnerPositionId) ?? $techUserId;
+            // Atomare Nummernvergabe innerhalb derselben Transaktion (Rollback erhält Sequenzstand bei Fehlern, F-107)
+            $resolvedNumbers = $this->numberingService->resolveForCreate(
+                ciType:             $dto->type,
+                providedCiNumber:   $providedCiNumber,
+                providedAssetTag:   $providedAssetTag !== '' ? $providedAssetTag : null,
+                isAutomatedChannel: false,
+            );
+
+            $effectiveCiNumber = trim((string) ($resolvedNumbers['ci_number'] ?? ''));
+            if ($effectiveCiNumber === '') {
+                throw new ValidationException('Die CI-Nummer darf nicht leer sein.');
+            }
+            $effectiveAssetTag = $resolvedNumbers['asset_tag'] !== null && trim($resolvedNumbers['asset_tag']) !== ''
+                ? trim($resolvedNumbers['asset_tag'])
+                : null;
+
+            $effectiveDto = new CreateConfigurationItemDto(
+                ciNumber:                 $effectiveCiNumber,
+                name:                     $dto->name,
+                type:                     $dto->type,
+                status:                   $dto->status,
+                ownerId:                  $dto->ownerId,
+                location:                 $dto->location,
+                ipAddress:                $dto->ipAddress,
+                attributes:               $dto->attributes,
+                assetTag:                 $effectiveAssetTag,
+                barcodeData:              $dto->barcodeData,
+                businessOwnerPositionId:  $dto->businessOwnerPositionId,
+                technicalOwnerPositionId: $dto->technicalOwnerPositionId,
+                accessManagerPositionId:  $dto->accessManagerPositionId,
+                businessOwnerId:          $dto->businessOwnerId,
+                accessManagerId:          $dto->accessManagerId,
+                accessControlStatus:      $dto->accessControlStatus,
+            );
+
+            $techUserId = $effectiveDto->ownerId;
+            if ($effectiveDto->technicalOwnerPositionId !== null) {
+                $techUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($effectiveDto->technicalOwnerPositionId) ?? $techUserId;
             }
 
-            $boUserId = $dto->businessOwnerId;
-            if ($dto->businessOwnerPositionId !== null) {
-                $boUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->businessOwnerPositionId) ?? $boUserId;
+            $boUserId = $effectiveDto->businessOwnerId;
+            if ($effectiveDto->businessOwnerPositionId !== null) {
+                $boUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($effectiveDto->businessOwnerPositionId) ?? $boUserId;
             }
 
-            $amUserId = $dto->accessManagerId;
-            if ($dto->accessManagerPositionId !== null) {
-                $amUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($dto->accessManagerPositionId) ?? $amUserId;
+            $amUserId = $effectiveDto->accessManagerId;
+            if ($effectiveDto->accessManagerPositionId !== null) {
+                $amUserId = $this->cmdbRepository->findPrimaryUserIdForPosition($effectiveDto->accessManagerPositionId) ?? $amUserId;
             }
 
-            if (($dto->businessOwnerPositionId !== null || $dto->technicalOwnerPositionId !== null || $dto->accessManagerPositionId !== null) && method_exists($this->cmdbRepository, 'insertCiWithPositions')) {
+            if (($effectiveDto->businessOwnerPositionId !== null || $effectiveDto->technicalOwnerPositionId !== null || $effectiveDto->accessManagerPositionId !== null) && method_exists($this->cmdbRepository, 'insertCiWithPositions')) {
                 $ciId = $this->cmdbRepository->insertCiWithPositions(
-                    dto: $dto,
+                    dto: $effectiveDto,
                     resolvedOwnerId: $techUserId,
                     resolvedBusinessOwnerId: $boUserId,
                     resolvedAccessManagerId: $amUserId
                 );
             } else {
                 $ciId = $this->cmdbRepository->insertCi(
-                    ciNumber:    $dto->ciNumber,
-                    name:        $dto->name,
-                    type:        $dto->type,
-                    status:      $dto->status,
+                    ciNumber:    $effectiveDto->ciNumber,
+                    name:        $effectiveDto->name,
+                    type:        $effectiveDto->type,
+                    status:      $effectiveDto->status,
                     ownerId:     $techUserId,
-                    location:    $dto->location,
-                    ipAddress:   $dto->ipAddress,
-                    attributes:  $dto->attributes,
-                    assetTag:    $dto->assetTag !== null && trim($dto->assetTag) !== '' ? trim($dto->assetTag) : null,
-                    barcodeData: $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null,
+                    location:    $effectiveDto->location,
+                    ipAddress:   $effectiveDto->ipAddress,
+                    attributes:  $effectiveDto->attributes,
+                    assetTag:    $effectiveAssetTag,
+                    barcodeData: $effectiveDto->barcodeData !== null && trim($effectiveDto->barcodeData) !== '' ? trim($effectiveDto->barcodeData) : null,
                 );
             }
 
@@ -144,15 +215,15 @@ final readonly class CmdbService
                 action:      'ci_created',
                 oldValues:   null,
                 newValues:   [
-                    'ci_number'                   => $dto->ciNumber,
-                    'name'                        => $dto->name,
-                    'type'                        => $dto->type->value,
-                    'status'                      => $dto->status->value,
-                    'asset_tag'                   => $dto->assetTag,
-                    'business_owner_position_id'  => $dto->businessOwnerPositionId,
-                    'technical_owner_position_id' => $dto->technicalOwnerPositionId,
-                    'access_manager_position_id'  => $dto->accessManagerPositionId,
-                    'access_control_status'       => $dto->accessControlStatus->value,
+                    'ci_number'                   => $effectiveDto->ciNumber,
+                    'name'                        => $effectiveDto->name,
+                    'type'                        => $effectiveDto->type->value,
+                    'status'                      => $effectiveDto->status->value,
+                    'asset_tag'                   => $effectiveAssetTag,
+                    'business_owner_position_id'  => $effectiveDto->businessOwnerPositionId,
+                    'technical_owner_position_id' => $effectiveDto->technicalOwnerPositionId,
+                    'access_manager_position_id'  => $effectiveDto->accessManagerPositionId,
+                    'access_control_status'       => $effectiveDto->accessControlStatus->value,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
@@ -254,6 +325,17 @@ final readonly class CmdbService
 
         $this->pdo->beginTransaction();
         try {
+            // Optionale Nachgenerierung einer bislang leeren Inventarnummer erst beim Speichern (F-107)
+            if ($dto->generateAssetTag && ($existing->assetTag === null || trim($existing->assetTag) === '') && $assetTag === null) {
+                $generatedTag = $this->numberingService->generateNextNumber($dto->type, CmdbNumberField::ASSET_TAG);
+                if ($generatedTag === null) {
+                    throw new ValidationException(Translator::trans('cmdb.numbering_errors.asset_tag_pattern_missing', [
+                        'type' => $dto->type->label(),
+                    ]));
+                }
+                $assetTag = $generatedTag;
+            }
+
             $cleanDto = new UpdateConfigurationItemDto(
                 id:                        $dto->id,
                 ciNumber:                  $ciNumber,
@@ -273,6 +355,7 @@ final readonly class CmdbService
                 accessManagerId:           $amUserId,
                 accessControlStatus:       $targetAccessControl,
                 accessControlChangeReason: $dto->accessControlChangeReason,
+                generateAssetTag:          false,
             );
 
             $this->cmdbRepository->updateCi($cleanDto);
@@ -283,6 +366,7 @@ final readonly class CmdbService
 
             $oldAudit = [
                 'ci_number'                   => $existing->ciNumber,
+                'asset_tag'                   => $existing->assetTag,
                 'name'                        => $existing->name,
                 'type'                        => $existing->type->value,
                 'status'                      => $existing->status->value,
@@ -292,6 +376,7 @@ final readonly class CmdbService
             ];
             $newAudit = [
                 'ci_number'                   => $ciNumber,
+                'asset_tag'                   => $assetTag,
                 'name'                        => $name,
                 'type'                        => $dto->type->value,
                 'status'                      => $dto->status->value,
@@ -837,6 +922,171 @@ final readonly class CmdbService
         ));
 
         return $template;
+    }
+
+    /**
+     * Speichert Zusatzfelder, Nummernkreise und optionale Zählerstand-Anpassungen einer CMDB-Typ-Vorlage
+     * atomar inkl. Synchronisation des gemeinsamen Inventar-Zählerkreises und Audit-Logging (F-107).
+     */
+    public function saveTypeTemplateWithNumbering(SaveCmdbTypeTemplateDto $dto, int $userId): CmdbTypeTemplate
+    {
+        $validatedFields = [];
+        foreach ($dto->fields as $field) {
+            if ($field instanceof CustomFieldDefinitionDto) {
+                $field = $field->toArray();
+            }
+            $key = trim((string) ($field['key'] ?? $field['name'] ?? ''));
+            if ($key === '') {
+                continue;
+            }
+            $key = preg_replace('/[^a-zA-Z0-9_-]/', '_', $key);
+            $field['key'] = $key;
+            $field['name'] = $key;
+            $validatedFields[] = CustomFieldDefinitionDto::fromArray($field);
+        }
+
+        $validatedPatterns = $this->numberingService->validateTemplateRules(
+            $dto->ciType,
+            $dto->ciNumberRule,
+            $dto->assetTagRule,
+        );
+
+        $existing = $this->templateRepository->findByType($dto->ciType);
+        $oldMeta = $this->numberingService->getAdminCounterMetadata($dto->ciType, $existing);
+
+        $startedTx = false;
+        $supportsTx = true;
+        try {
+            if (!$this->pdo->inTransaction()) {
+                $this->pdo->beginTransaction();
+                $startedTx = true;
+            }
+        } catch (Throwable) {
+            $supportsTx = false;
+        }
+
+        try {
+            $template = $this->templateRepository->upsertWithNumbering(
+                $dto->ciType,
+                $validatedFields,
+                $dto->ciNumberRule,
+                $dto->assetTagRule,
+            );
+
+            $ciPattern = $validatedPatterns['ci_pattern'];
+            $assetPattern = $validatedPatterns['asset_pattern'];
+
+            // Gemeinsamer Inventar-Zählerkreis: Reset-Modus über alle teilnehmenden Typen synchronisieren
+            if ($assetPattern !== null && $dto->assetTagRule->counterScope === CmdbNumberCounterScope::SHARED) {
+                $this->templateRepository->syncSharedAssetTagResetPeriod($dto->assetTagRule->resetPeriod);
+            }
+
+            // Zählerstand-Anpassungen nur anwenden, wenn ein aktives Muster vorhanden ist und der Wert geändert wurde
+            $ciNewLast = null;
+            if ($ciPattern !== null && $dto->ciNumberRule->nextCounter !== null) {
+                $desiredLast = $dto->ciNumberRule->nextCounter - 1;
+                if ($desiredLast !== $oldMeta['ci_last_number'] || $dto->ciNumberRule->resetPeriod !== $existing?->ciNumberResetPeriod) {
+                    $ciNewLast = $this->numberingService->setNextCounter(
+                        field:       CmdbNumberField::CI_NUMBER,
+                        scopeKey:    $dto->ciType->value,
+                        resetPeriod: $dto->ciNumberRule->resetPeriod,
+                        nextNumber:  $dto->ciNumberRule->nextCounter,
+                    );
+                }
+            }
+
+            $assetNewLast = null;
+            if ($assetPattern !== null && $dto->assetTagRule->nextCounter !== null) {
+                $scopeKey = $dto->assetTagRule->counterScope->scopeKey($dto->ciType);
+                $compareLast = $dto->assetTagRule->counterScope === CmdbNumberCounterScope::SHARED
+                    ? $oldMeta['shared_last_number']
+                    : $oldMeta['asset_last_number'];
+                $desiredLast = $dto->assetTagRule->nextCounter - 1;
+                if (
+                    $desiredLast !== $compareLast
+                    || $dto->assetTagRule->resetPeriod !== $existing?->assetTagResetPeriod
+                    || $dto->assetTagRule->counterScope !== $existing?->assetTagCounterScope
+                ) {
+                    $assetNewLast = $this->numberingService->setNextCounter(
+                        field:       CmdbNumberField::ASSET_TAG,
+                        scopeKey:    $scopeKey,
+                        resetPeriod: $dto->assetTagRule->resetPeriod,
+                        nextNumber:  $dto->assetTagRule->nextCounter,
+                    );
+                }
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId > 0 ? $userId : null,
+                entityType:  'cmdb_type_template',
+                entityId:    $template->id,
+                action:      'cmdb_template_updated',
+                oldValues:   $existing !== null ? [
+                    'ci_type'                 => $existing->ciType->value,
+                    'fields_count'            => count($existing->fields),
+                    'ci_number_pattern'       => $existing->ciNumberPattern,
+                    'ci_number_reset_period'  => $existing->ciNumberResetPeriod->value,
+                    'ci_number_allow_manual'  => $existing->ciNumberAllowManual,
+                    'asset_tag_pattern'       => $existing->assetTagPattern,
+                    'asset_tag_reset_period'  => $existing->assetTagResetPeriod->value,
+                    'asset_tag_counter_scope' => $existing->assetTagCounterScope->value,
+                    'asset_tag_allow_manual'  => $existing->assetTagAllowManual,
+                    'asset_tag_auto_channels' => $existing->assetTagAutoChannels,
+                    'ci_last_number'          => $oldMeta['ci_last_number'],
+                    'asset_last_number'       => $existing->assetTagCounterScope === CmdbNumberCounterScope::SHARED
+                        ? $oldMeta['shared_last_number']
+                        : $oldMeta['asset_last_number'],
+                ] : null,
+                newValues:   [
+                    'ci_type'                 => $dto->ciType->value,
+                    'fields_count'            => count($template->fields),
+                    'ci_number_pattern'       => $ciPattern,
+                    'ci_number_reset_period'  => $dto->ciNumberRule->resetPeriod->value,
+                    'ci_number_allow_manual'  => $dto->ciNumberRule->allowManual,
+                    'asset_tag_pattern'       => $assetPattern,
+                    'asset_tag_reset_period'  => $dto->assetTagRule->resetPeriod->value,
+                    'asset_tag_counter_scope' => $dto->assetTagRule->counterScope->value,
+                    'asset_tag_allow_manual'  => $dto->assetTagRule->allowManual,
+                    'asset_tag_auto_channels' => $dto->assetTagRule->autoOnAutomatedChannels,
+                    'ci_last_number'          => $ciNewLast ?? $oldMeta['ci_last_number'],
+                    'asset_last_number'       => $assetNewLast ?? ($dto->assetTagRule->counterScope === CmdbNumberCounterScope::SHARED
+                        ? $oldMeta['shared_last_number']
+                        : $oldMeta['asset_last_number']),
+                ],
+            ));
+
+            if ($startedTx && $supportsTx) {
+                $this->pdo->commit();
+            }
+
+            return $template;
+        } catch (Throwable $e) {
+            if ($startedTx && $supportsTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function getNumberPreviewForType(CiType $type): CmdbNumberPreviewDto
+    {
+        return $this->numberingService->previewForType($type);
+    }
+
+    /**
+     * @return array<string, CmdbNumberPreviewDto>
+     */
+    public function getAllNumberPreviews(): array
+    {
+        return $this->numberingService->previewAllTypes();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getNumberingAdminMetadata(CiType $type, ?CmdbTypeTemplate $template = null): array
+    {
+        return $this->numberingService->getAdminCounterMetadata($type, $template);
     }
 
     /**

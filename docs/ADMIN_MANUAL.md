@@ -588,12 +588,16 @@ Unter **Administration → Kategorien** (`/admin/categories`, verwaltet über `C
 * **Gültigkeitsbereiche (Scopes):** Kategorien können granular für Tickets (Incidents & Service Requests), für die Wissensdatenbank (KB) oder für beide Bereiche freigegeben werden.
 * **Revisionssicherheit & Status-Steuerung:** Jede Erstellung, Bearbeitung, Deaktivierung und Löschung wird atomar im Audit-Log (`entity_type = 'category'`) historisiert. Veraltete Kategorien können deaktiviert werden, wodurch historische Tickets unverändert bleiben, neue Vorgänge die Kategorie jedoch nicht mehr auswählen können.
 
-### 5.4 CMDB CI-Typ-Vorlagen & Attributdefinitionen
-Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) definierst du benutzerdefinierte Attribute je Asset-Klasse:
-* **Übersicht aller CI-Typen:** Anzeige der definierten Zusatzfelder pro Gerätetyp (`server`, `workstation`, `network`, `software`, `cloud_service`, `database`) mit Feld-Vorschau und Änderungszeitstempel.
-* **Neue Vorlage erstellen:** Über den Button *„+ Neue Vorlage erstellen“* (`/admin/cmdb/templates/create`) bzw. *„+ Vorlage erstellen“* bei noch unkonfigurierten CI-Typen können neue strukturierte Feld-Schemata angelegt und gespeichert werden. Ein praktisches Dropdown erlaubt den direkten Gerätetyp-Wechsel.
-* **Vorlage bearbeiten:** Über *„Vorlage bearbeiten“* (`/admin/cmdb/templates/{type}`) werden bestehende Felddefinitionen geladen und angepasst.
-* **Typ-Beispiele:**
+### 5.4 CMDB CI-Typ-Vorlagen, Nummernkreise & Attributdefinitionen
+Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) definierst du für jede Asset-Klasse sowohl **automatische Nummernkreise** als auch benutzerdefinierte Zusatzattribute:
+* **Übersicht aller CI-Typen:** Anzeige der hinterlegten CI- und Inventarnummern-Schemata (inkl. Vorschau der nächsten Nummer, Sperr-Symbol und Zählerkreis-Kennzeichnung) sowie der definierten Zusatzfelder pro Gerätetyp (`server`, `workstation`, `network`, `software`, `cloud_service`, `database`).
+* **Automatische Nummernkreise (CI-Nummer & Inventarnummer):**
+  * **Platzhalter & Syntax:** Unterstützt `{JJ}`/`{YY}` (2-stelliges Jahr), `{JJJJ}`/`{YYYY}` (4-stelliges Jahr), `{MM}` (Monat), `{TT}`/`{DD}` (Tag) sowie genau eine zusammenhängende `#`-Folge (`1–10` Stellen, z. B. `CI-SRV-{JJ}####` → `CI-SRV-260001`). Überläufe wachsen sauber mit (z. B. `9999` → `10000`), begrenzt durch das Feldlimit (CI-Nummer max. 32, Inventarnummer max. 60 Zeichen). Standardmäßig sind für alle 6 CI-Typen jährliche CI-Nummer-Schemata vorbelegt; die Inventarnummer ist optional (Opt-in).
+  * **Persistente Zähler, Reset & Startwert:** Jedes Schema nutzt einen persistenten Zähler (gelöschte Nummern werden nicht wiederverwendet; Kollisionen mit bereits manuell vergebenen Nummern werden automatisch übersprungen). Der Zähler-Reset ist pro Schema wählbar (*Nie*, *Jährlich* mit Jahres-Platzhalter, *Monatlich* mit Jahres- und Monats-Platzhalter); der nächste Zählerwert lässt sich direkt im Vorlagen-Formular setzen (revisionssicher auditiert).
+  * **Gemeinsamer Inventar-Zählerkreis:** Bei der Inventarnummer kannst du pro Typ zwischen *Typ-eigenem Zähler* und einem *Gemeinsamen Inventar-Zählerkreis* wählen. Beteiligte Typen teilen sich zentral Reset-Modus und Zählerstand und werden im Formular transparent ausgewiesen.
+  * **Überschreibungs-Sperre & automatische Anlagewege:** Pro Feld lässt sich festlegen, ob manuelle Eingaben bei Neuanlage erlaubt oder gesperrt sind. Alle 5 internen Anlagewege (Web-UI, CSV-Import, Discovery-API, Anwendungsbeschaffung, Schwachstellen-Scanner) nutzen die hinterlegten CI-Nummer-Schemata automatisch, sofern keine Nummer übergeben wird (externe CMDB-Syncs behalten ihre Fremd-IDs); für die Inventarnummer ist die automatische Vergabe auf automatischen Anlagewegen pro Vorlage über einen eigenen Schalter aktivierbar.
+* **Neue Vorlage erstellen & bearbeiten:** Über *„+ Neue Vorlage erstellen“* (`/admin/cmdb/templates/create`) bzw. *„Vorlage bearbeiten“* (`/admin/cmdb/templates/{type}`) pflegst du Nummernkreise und strukturierte Zusatzfelder zentral an einer Stelle.
+* **Typ-Beispiele für Zusatzfelder:**
   * Server: CPU-Kerne, RAM (GB), IP-Adresse, Betriebssystem, Virtuelle Maschine.
   * Arbeitsplatzrechner: Modell, Monitoranzahl, Dockingstation, Tastatur-Layout.
   * Software: Versionsstand, Lizenzmodell, Gültigkeitsdauer.

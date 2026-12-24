@@ -8,15 +8,59 @@ declare(strict_types=1);
  * @var list<\App\Enums\CustomFieldType> $customFieldTypes
  * @var list<\App\Enums\CiType>|null $availableTypes
  * @var array<string, \App\Models\CmdbTypeTemplate>|null $existingTemplates
+ * @var list<\App\Enums\CmdbNumberResetPeriod>|null $numberResetPeriods
+ * @var list<\App\Enums\CmdbNumberCounterScope>|null $numberCounterScopes
+ * @var array<string, mixed>|null $numberingMeta
  * @var bool|null $isCreate
  */
 use App\Core\Session;
+use App\Enums\CmdbNumberCounterScope;
+use App\Enums\CmdbNumberResetPeriod;
 
 $isCreate = (bool) ($isCreate ?? false);
 $availableTypes = $availableTypes ?? \App\Enums\CiType::cases();
 $existingTemplates = $existingTemplates ?? [];
+$numberResetPeriods = $numberResetPeriods ?? CmdbNumberResetPeriod::cases();
+$numberCounterScopes = $numberCounterScopes ?? CmdbNumberCounterScope::cases();
+$numberingMeta = $numberingMeta ?? [
+    'ci_last_number'      => 0,
+    'ci_next_number'      => 1,
+    'ci_period_key'       => 'all',
+    'asset_last_number'   => 0,
+    'asset_next_number'   => 1,
+    'asset_period_key'    => 'all',
+    'shared_reset_period' => 'never',
+    'shared_last_number'  => 0,
+    'shared_next_number'  => 1,
+    'shared_period_key'   => 'all',
+    'shared_types'        => [],
+];
 $initialFields = $template->fields;
 $initialSchemaJson = (string) json_encode($template->toSchemaArray(), JSON_UNESCAPED_UNICODE);
+$numberingMetaJson = (string) json_encode([
+    'ci_type'             => $ciType->value,
+    'ci_last_number'      => (int) ($numberingMeta['ci_last_number'] ?? 0),
+    'ci_next_number'      => (int) ($numberingMeta['ci_next_number'] ?? 1),
+    'asset_reset_period'  => $template->assetTagResetPeriod->value,
+    'asset_last_number'   => (int) ($numberingMeta['asset_last_number'] ?? 0),
+    'asset_next_number'   => (int) ($numberingMeta['asset_next_number'] ?? 1),
+    'shared_reset_period' => (string) ($numberingMeta['shared_reset_period'] ?? 'never'),
+    'shared_last_number'  => (int) ($numberingMeta['shared_last_number'] ?? 0),
+    'shared_next_number'  => (int) ($numberingMeta['shared_next_number'] ?? 1),
+    'shared_types'        => $numberingMeta['shared_types'] ?? [],
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+
+$isSharedAssetScope = $template->assetTagCounterScope === CmdbNumberCounterScope::SHARED;
+$assetDisplayedLast = $isSharedAssetScope
+    ? (int) ($numberingMeta['shared_last_number'] ?? 0)
+    : (int) ($numberingMeta['asset_last_number'] ?? 0);
+$assetDisplayedNext = $isSharedAssetScope
+    ? (int) ($numberingMeta['shared_next_number'] ?? 1)
+    : (int) ($numberingMeta['asset_next_number'] ?? 1);
+$sharedTypeLabels = array_map(
+    static fn(array $item): string => (string) ($item['label'] ?? ''),
+    is_array($numberingMeta['shared_types'] ?? null) ? $numberingMeta['shared_types'] : [],
+);
 ?>
 <div id="cmdb-type-template-root" data-admin-integrations="true">
     <div class="page-toolbar">
@@ -45,9 +89,12 @@ $initialSchemaJson = (string) json_encode($template->toSchemaArray(), JSON_UNESC
                   action="<?= $isCreate ? '/admin/cmdb/templates' : '/admin/cmdb/templates/' . e($ciType->value) ?>"
                   id="cmdb-type-template-form"
                   data-cmdb-type-template-form="true"
+                  data-cmdb-numbering-editor="true"
+                  data-numbering-meta="<?= e($numberingMetaJson) ?>"
                   class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(Session::getCsrfToken()) ?>">
                 <input type="hidden" name="form_schema_json" id="form_schema_json" value="<?= e($initialSchemaJson) ?>">
+                <input type="hidden" name="numbering_section_present" value="1">
 
                 <?php if ($isCreate): ?>
                     <div class="form-group mb-0 adm-cmdb-type-picker">
@@ -71,6 +118,173 @@ $initialSchemaJson = (string) json_encode($template->toSchemaArray(), JSON_UNESC
                 <?php else: ?>
                     <input type="hidden" name="ci_type" value="<?= e($ciType->value) ?>">
                 <?php endif; ?>
+
+                <div class="adm-cmdb-numbering-section">
+                    <div class="adm-cmdb-numbering-head">
+                        <h4><?= svg_icon('tag') ?> <?= _e('admin_templates.cmdb_templates.numbering.heading') ?></h4>
+                        <div class="adm-cmdb-placeholder-legend">
+                            <span class="text-muted"><?= _e('admin_templates.cmdb_templates.numbering.placeholders_label') ?></span>
+                            <code class="adm-int-code-chip text-mono">{JJ}</code>
+                            <code class="adm-int-code-chip text-mono">{JJJJ}</code>
+                            <code class="adm-int-code-chip text-mono">{MM}</code>
+                            <code class="adm-int-code-chip text-mono">{TT}</code>
+                            <code class="adm-int-code-chip text-mono">####</code>
+                        </div>
+                    </div>
+
+                    <div class="grid-two-col">
+                        <div class="adm-cmdb-numbering-panel">
+                            <div class="adm-cmdb-field-head">
+                                <strong><?= _e('admin_templates.cmdb_templates.numbering.ci_panel_title') ?></strong>
+                                <span class="badge badge-info text-mono"><?= _e('admin_templates.cmdb_templates.numbering.max_chars_badge', ['max' => 32]) ?></span>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <label for="ci_number_pattern"><?= _e('admin_templates.cmdb_templates.numbering.pattern_label') ?></label>
+                                <input type="text"
+                                       id="ci_number_pattern"
+                                       name="ci_number_pattern"
+                                       class="form-control form-control-sm text-mono"
+                                       maxlength="80"
+                                       placeholder="<?= _e('admin_templates.cmdb_templates.numbering.ci_pattern_ph') ?>"
+                                       value="<?= e($template->ciNumberPattern ?? '') ?>">
+                                <div class="adm-cmdb-preview-row">
+                                    <span class="text-muted"><?= _e('admin_templates.cmdb_templates.numbering.preview_label') ?></span>
+                                    <code class="adm-int-code-chip text-mono" data-preview-output="ci_number">–</code>
+                                    <small class="text-danger d-none" data-preview-error="ci_number"></small>
+                                </div>
+                            </div>
+
+                            <div class="grid-two-col">
+                                <div class="form-group mb-0">
+                                    <label for="ci_number_reset_period"><?= _e('admin_templates.cmdb_templates.numbering.reset_period_label') ?></label>
+                                    <select id="ci_number_reset_period" name="ci_number_reset_period" class="form-control form-control-sm" data-no-search="true">
+                                        <?php foreach ($numberResetPeriods as $rp): ?>
+                                            <option value="<?= e($rp->value) ?>" <?= $template->ciNumberResetPeriod === $rp ? 'selected' : '' ?>>
+                                                <?= e($rp->label()) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group mb-0">
+                                    <label for="ci_number_next_counter"><?= _e('admin_templates.cmdb_templates.numbering.next_counter_label') ?></label>
+                                    <input type="number"
+                                           id="ci_number_next_counter"
+                                           name="ci_number_next_counter"
+                                           class="form-control form-control-sm text-mono"
+                                           min="1"
+                                           step="1"
+                                           value="<?= (int) ($numberingMeta['ci_next_number'] ?? 1) ?>">
+                                    <small class="form-hint text-muted" data-counter-status="ci_number">
+                                        <?= _e('admin_templates.cmdb_templates.numbering.current_counter_hint', [
+                                            'last' => (int) ($numberingMeta['ci_last_number'] ?? 0),
+                                        ]) ?>
+                                    </small>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="radio-inline-label">
+                                    <input type="checkbox"
+                                           id="ci_number_allow_manual"
+                                           name="ci_number_allow_manual"
+                                           value="1"
+                                           <?= $template->ciNumberAllowManual ? 'checked' : '' ?>>
+                                    <span><?= _e('admin_templates.cmdb_templates.numbering.allow_manual_label') ?></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="adm-cmdb-numbering-panel">
+                            <div class="adm-cmdb-field-head">
+                                <strong><?= _e('admin_templates.cmdb_templates.numbering.asset_panel_title') ?></strong>
+                                <span class="badge badge-neutral text-mono"><?= _e('admin_templates.cmdb_templates.numbering.max_chars_badge', ['max' => 60]) ?></span>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <label for="asset_tag_pattern"><?= _e('admin_templates.cmdb_templates.numbering.pattern_label') ?></label>
+                                <input type="text"
+                                       id="asset_tag_pattern"
+                                       name="asset_tag_pattern"
+                                       class="form-control form-control-sm text-mono"
+                                       maxlength="80"
+                                       placeholder="<?= _e('admin_templates.cmdb_templates.numbering.asset_pattern_ph') ?>"
+                                       value="<?= e($template->assetTagPattern ?? '') ?>">
+                                <div class="adm-cmdb-preview-row">
+                                    <span class="text-muted"><?= _e('admin_templates.cmdb_templates.numbering.preview_label') ?></span>
+                                    <code class="adm-int-code-chip text-mono" data-preview-output="asset_tag">–</code>
+                                    <small class="text-danger d-none" data-preview-error="asset_tag"></small>
+                                </div>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <label for="asset_tag_counter_scope"><?= _e('admin_templates.cmdb_templates.numbering.counter_scope_label') ?></label>
+                                <select id="asset_tag_counter_scope" name="asset_tag_counter_scope" class="form-control form-control-sm" data-no-search="true">
+                                    <?php foreach ($numberCounterScopes as $scope): ?>
+                                        <option value="<?= e($scope->value) ?>" <?= $template->assetTagCounterScope === $scope ? 'selected' : '' ?>>
+                                            <?= e($scope->label()) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="adm-cmdb-shared-notice<?= $isSharedAssetScope ? '' : ' d-none' ?>" data-shared-scope-notice="true">
+                                <small class="text-muted">
+                                    <?= !empty($sharedTypeLabels)
+                                        ? _e('admin_templates.cmdb_templates.numbering.shared_scope_hint_types', ['types' => implode(', ', $sharedTypeLabels)])
+                                        : _e('admin_templates.cmdb_templates.numbering.shared_scope_hint_first') ?>
+                                </small>
+                            </div>
+
+                            <div class="grid-two-col">
+                                <div class="form-group mb-0">
+                                    <label for="asset_tag_reset_period"><?= _e('admin_templates.cmdb_templates.numbering.reset_period_label') ?></label>
+                                    <select id="asset_tag_reset_period" name="asset_tag_reset_period" class="form-control form-control-sm" data-no-search="true">
+                                        <?php foreach ($numberResetPeriods as $rp): ?>
+                                            <option value="<?= e($rp->value) ?>" <?= $template->assetTagResetPeriod === $rp ? 'selected' : '' ?>>
+                                                <?= e($rp->label()) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group mb-0">
+                                    <label for="asset_tag_next_counter"><?= _e('admin_templates.cmdb_templates.numbering.next_counter_label') ?></label>
+                                    <input type="number"
+                                           id="asset_tag_next_counter"
+                                           name="asset_tag_next_counter"
+                                           class="form-control form-control-sm text-mono"
+                                           min="1"
+                                           step="1"
+                                           value="<?= $assetDisplayedNext ?>">
+                                    <small class="form-hint text-muted" data-counter-status="asset_tag">
+                                        <?= _e('admin_templates.cmdb_templates.numbering.current_counter_hint', [
+                                            'last' => $assetDisplayedLast,
+                                        ]) ?>
+                                    </small>
+                                </div>
+                            </div>
+
+                            <div class="adm-cmdb-numbering-checks">
+                                <label class="radio-inline-label">
+                                    <input type="checkbox"
+                                           id="asset_tag_allow_manual"
+                                           name="asset_tag_allow_manual"
+                                           value="1"
+                                           <?= $template->assetTagAllowManual ? 'checked' : '' ?>>
+                                    <span><?= _e('admin_templates.cmdb_templates.numbering.allow_manual_label') ?></span>
+                                </label>
+                                <label class="radio-inline-label">
+                                    <input type="checkbox"
+                                           id="asset_tag_auto_channels"
+                                           name="asset_tag_auto_channels"
+                                           value="1"
+                                           <?= $template->assetTagAutoChannels ? 'checked' : '' ?>>
+                                    <span><?= _e('admin_templates.cmdb_templates.numbering.auto_channels_label') ?></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
                 <div id="fields-container" class="adm-cmdb-fields-stack">
                     <?php foreach ($initialFields as $idx => $field): ?>

@@ -594,12 +594,16 @@ Under **Service Configuration → Categories** (`/admin/categories`, managed via
 * **Scopes:** Categories can be enabled granularly for Tickets (Incidents & Service Requests), the Knowledge Base (KB), or both.
 * **Auditability & Lifecycle:** Every creation, edit, deactivation, and deletion is atomically logged in the Audit Log (`entity_type = 'category'`). Obsolete categories can be deactivated so historical tickets stay intact while new tickets can no longer select them.
 
-### 5.4 CMDB CI Type Templates & Attribute Definitions
-Under **CMDB → CMDB Templates** (`/admin/cmdb/templates`), you define custom attributes per asset class:
-* **Overview of All CI Types:** Displays defined custom fields for each device type (`server`, `workstation`, `network`, `software`, `cloud_service`, `database`) with field previews and last-modified timestamps.
-* **Create New Template:** Use *"+ Create New Template"* (`/admin/cmdb/templates/create`) or *"+ Create Template"* for unconfigured CI types to define and save structured field schemas. A dropdown allows quick switching between CI types.
-* **Edit Template:** Click *"Edit Template"* (`/admin/cmdb/templates/{type}`) to load and modify existing field definitions.
-* **Type Examples:**
+### 5.4 CMDB CI Type Templates, Numbering Schemes & Attribute Definitions
+Under **CMDB → CMDB Templates** (`/admin/cmdb/templates`), you define both **automatic numbering schemes** and custom attributes per asset class:
+* **Overview of All CI Types:** Displays configured CI number and asset tag schemes (including next-number preview, lock indicator, and shared-counter badge) alongside defined custom fields for each device type (`server`, `workstation`, `network`, `software`, `cloud_service`, `database`).
+* **Automatic Numbering Schemes (CI Number & Asset Tag):**
+  * **Placeholders & Syntax:** Supports `{JJ}`/`{YY}` (2-digit year), `{JJJJ}`/`{YYYY}` (4-digit year), `{MM}` (month), `{TT}`/`{DD}` (day), and exactly one contiguous `#` sequence (`1–10` digits, e.g., `CI-SRV-{JJ}####` → `CI-SRV-260001`). Overflows expand cleanly (e.g., `9999` → `10000`), bounded by the column limit (CI number max. 32 chars, asset tag max. 60 chars). All 6 CI types ship with yearly default CI number patterns; asset tag patterns are optional (opt-in).
+  * **Persistent Counters, Reset & Start Value:** Each scheme uses a persistent sequence counter (deleted numbers are never reused; collisions with existing manual numbers are automatically skipped). Counter resets are configurable per scheme (*Never*, *Yearly* with year placeholder, *Monthly* with year and month placeholders); the next counter value can be adjusted directly in the template form (fully audited).
+  * **Shared Inventory Counter Circle:** For asset tags, you can choose between a *Per-Type Counter* and a *Shared Inventory Counter Circle*. Participating CI types share their reset mode and sequence counter centrally and are listed transparently in the template form.
+  * **Override Lock & Automated Channels:** Each field can allow or lock manual overrides on creation. All 5 internal creation channels (Web UI, CSV Import, Discovery API, Application Procurement, Vulnerability Scanner) automatically apply the configured CI number schemes whenever no number is supplied (external CMDB sync connectors retain their external IDs); automated asset tag assignment on non-UI channels is controlled per template via a dedicated toggle.
+* **Create & Edit Templates:** Use *"+ Create New Template"* (`/admin/cmdb/templates/create`) or *"Edit Template"* (`/admin/cmdb/templates/{type}`) to maintain numbering schemes and structured custom fields in one place.
+* **Custom Field Examples:**
   * Server: CPU cores, RAM (GB), IP address, Operating System, Virtual Machine.
   * Workstation: Model, Monitor count, Docking station, Keyboard layout.
   * Software: Version, License model, Validity period.

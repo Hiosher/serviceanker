@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\DTOs\CmdbNumberingRuleDto;
 use App\DTOs\CustomFieldDefinitionDto;
 use App\Enums\CiType;
+use App\Enums\CmdbNumberCounterScope;
+use App\Enums\CmdbNumberResetPeriod;
 use DateTimeImmutable;
 
 final readonly class CmdbTypeTemplate
@@ -18,6 +21,14 @@ final readonly class CmdbTypeTemplate
         public array $fields,
         public ?DateTimeImmutable $createdAt = null,
         public ?DateTimeImmutable $updatedAt = null,
+        public ?string $ciNumberPattern = null,
+        public CmdbNumberResetPeriod $ciNumberResetPeriod = CmdbNumberResetPeriod::YEARLY,
+        public bool $ciNumberAllowManual = true,
+        public ?string $assetTagPattern = null,
+        public CmdbNumberResetPeriod $assetTagResetPeriod = CmdbNumberResetPeriod::NEVER,
+        public CmdbNumberCounterScope $assetTagCounterScope = CmdbNumberCounterScope::PER_TYPE,
+        public bool $assetTagAllowManual = true,
+        public bool $assetTagAutoChannels = false,
     ) {}
 
     /**
@@ -42,12 +53,42 @@ final readonly class CmdbTypeTemplate
         $ciTypeStr = (string) ($data['ci_type'] ?? '');
         $ciType = CiType::tryFrom($ciTypeStr) ?? CiType::SERVER;
 
+        $ciPatternRaw = isset($data['ci_number_pattern']) ? trim((string) $data['ci_number_pattern']) : '';
+        $ciReset = isset($data['ci_number_reset_period'])
+            ? (CmdbNumberResetPeriod::tryFrom((string) $data['ci_number_reset_period']) ?? CmdbNumberResetPeriod::YEARLY)
+            : CmdbNumberResetPeriod::YEARLY;
+        $ciAllowManual = array_key_exists('ci_number_allow_manual', $data)
+            ? (bool) ((int) $data['ci_number_allow_manual'])
+            : true;
+
+        $assetPatternRaw = isset($data['asset_tag_pattern']) ? trim((string) $data['asset_tag_pattern']) : '';
+        $assetReset = isset($data['asset_tag_reset_period'])
+            ? (CmdbNumberResetPeriod::tryFrom((string) $data['asset_tag_reset_period']) ?? CmdbNumberResetPeriod::NEVER)
+            : CmdbNumberResetPeriod::NEVER;
+        $assetScope = isset($data['asset_tag_counter_scope'])
+            ? (CmdbNumberCounterScope::tryFrom((string) $data['asset_tag_counter_scope']) ?? CmdbNumberCounterScope::PER_TYPE)
+            : CmdbNumberCounterScope::PER_TYPE;
+        $assetAllowManual = array_key_exists('asset_tag_allow_manual', $data)
+            ? (bool) ((int) $data['asset_tag_allow_manual'])
+            : true;
+        $assetAutoChannels = array_key_exists('asset_tag_auto_channels', $data)
+            ? (bool) ((int) $data['asset_tag_auto_channels'])
+            : false;
+
         return new self(
-            id:        (int) ($data['id'] ?? 0),
-            ciType:    $ciType,
-            fields:    $fields,
-            createdAt: !empty($data['created_at']) ? new DateTimeImmutable((string) $data['created_at']) : null,
-            updatedAt: !empty($data['updated_at']) ? new DateTimeImmutable((string) $data['updated_at']) : null,
+            id:                   (int) ($data['id'] ?? 0),
+            ciType:               $ciType,
+            fields:               $fields,
+            createdAt:            !empty($data['created_at']) ? new DateTimeImmutable((string) $data['created_at']) : null,
+            updatedAt:            !empty($data['updated_at']) ? new DateTimeImmutable((string) $data['updated_at']) : null,
+            ciNumberPattern:      $ciPatternRaw !== '' ? $ciPatternRaw : null,
+            ciNumberResetPeriod:  $ciReset,
+            ciNumberAllowManual:  $ciAllowManual,
+            assetTagPattern:      $assetPatternRaw !== '' ? $assetPatternRaw : null,
+            assetTagResetPeriod:  $assetReset,
+            assetTagCounterScope: $assetScope,
+            assetTagAllowManual:  $assetAllowManual,
+            assetTagAutoChannels: $assetAutoChannels,
         );
     }
 
@@ -69,5 +110,32 @@ final readonly class CmdbTypeTemplate
             $map[$field->key] = $field;
         }
         return $map;
+    }
+
+    public function ciNumberRule(): CmdbNumberingRuleDto
+    {
+        return new CmdbNumberingRuleDto(
+            pattern:                 $this->ciNumberPattern,
+            resetPeriod:             $this->ciNumberResetPeriod,
+            allowManual:             $this->ciNumberAllowManual,
+            counterScope:            CmdbNumberCounterScope::PER_TYPE,
+            autoOnAutomatedChannels: true,
+        );
+    }
+
+    public function assetTagRule(): CmdbNumberingRuleDto
+    {
+        return new CmdbNumberingRuleDto(
+            pattern:                 $this->assetTagPattern,
+            resetPeriod:             $this->assetTagResetPeriod,
+            allowManual:             $this->assetTagAllowManual,
+            counterScope:            $this->assetTagCounterScope,
+            autoOnAutomatedChannels: $this->assetTagAutoChannels,
+        );
+    }
+
+    public function hasAnyNumberingPattern(): bool
+    {
+        return $this->ciNumberPattern !== null || $this->assetTagPattern !== null;
     }
 }

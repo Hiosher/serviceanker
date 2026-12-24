@@ -7,6 +7,7 @@ declare(strict_types=1);
  * @var list<\App\Enums\CiStatus> $ciStatuses
  * @var list<\App\Models\OrgPosition> $positions
  * @var array<string, \App\Models\CmdbTypeTemplate> $typeTemplates
+ * @var array<string, \App\DTOs\CmdbNumberPreviewDto>|null $numberPreviews
  */
 $typeTemplatesData = [];
 if (!empty($typeTemplates)) {
@@ -14,9 +15,18 @@ if (!empty($typeTemplates)) {
         $typeTemplatesData[$k] = $tpl->toSchemaArray();
     }
 }
+$numberPreviewsData = [];
+if (!empty($numberPreviews)) {
+    foreach ($numberPreviews as $k => $preview) {
+        $numberPreviewsData[$k] = $preview->toArray();
+    }
+}
 $ciAttributes = $ci->attributes ?? [];
 $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+$numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+$isAssetTagEmpty = $ci->assetTag === null || trim($ci->assetTag) === '';
+$currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
 ?>
 <div class="mb-lg flex-between">
     <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('cmdb.edit.btn_back_ci') ?></a>
@@ -35,6 +45,8 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
               data-original-ac-status="<?= e($ci->accessControlStatus->value) ?>"
               data-id-prefix="attr_"
               data-type-templates="<?= e((string) $templatesJson) ?>"
+              data-number-previews="<?= e((string) $numberPreviewsJson) ?>"
+              data-number-preview-url="/cmdb/number-preview"
               data-initial-attributes="<?= e((string) $attributesJson) ?>">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
@@ -52,7 +64,32 @@ $attributesJson = json_encode($ciAttributes, JSON_UNESCAPED_UNICODE | JSON_HEX_T
             <div class="grid-two-col">
                 <div class="form-group mb-0">
                     <label for="asset_tag"><?= _e('cmdb.form.asset_tag_full') ?></label>
-                    <input type="text" id="asset_tag" name="asset_tag" class="form-control" value="<?= e($ci->assetTag ?? '') ?>" placeholder="<?= _e('cmdb.form.asset_tag_ph') ?>">
+                    <input type="text"
+                           id="asset_tag"
+                           name="asset_tag"
+                           class="form-control text-mono"
+                           maxlength="60"
+                           data-cmdb-edit-asset-input="true"
+                           data-default-placeholder="<?= e(__('cmdb.form.asset_tag_ph')) ?>"
+                           value="<?= e($ci->assetTag ?? '') ?>"
+                           placeholder="<?= _e('cmdb.form.asset_tag_ph') ?>">
+                    <?php if ($isAssetTagEmpty): ?>
+                        <?php $showAssetGen = $currentTypePreview !== null && $currentTypePreview->assetTagHasPattern && $currentTypePreview->assetTagNext !== null; ?>
+                        <div class="cmdb-edit-gen-toggle<?= $showAssetGen ? '' : ' d-none' ?>" data-cmdb-edit-asset-gen-wrap="true">
+                            <label class="radio-inline-label">
+                                <input type="checkbox"
+                                       id="generate_asset_tag"
+                                       name="generate_asset_tag"
+                                       value="1"
+                                       data-cmdb-edit-asset-gen-toggle="true">
+                                <span data-cmdb-edit-asset-gen-label="true">
+                                    <?= $showAssetGen
+                                        ? _e('cmdb.edit.generate_asset_tag_on_save', ['preview' => (string) $currentTypePreview->assetTagNext])
+                                        : _e('cmdb.edit.generate_asset_tag_on_save_plain') ?>
+                                </span>
+                            </label>
+                        </div>
+                    <?php endif; ?>
                 </div>
                 <div class="form-group mb-0">
                     <label for="barcode_data"><?= _e('cmdb.form.barcode') ?></label>

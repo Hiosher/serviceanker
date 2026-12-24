@@ -13,7 +13,7 @@ Das Modul **CMDB, Inventarverwaltung & SACM (`cmdb`)** bildet die technische Kon
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
-| **CMDB-Typ-Vorlagen & Attribut-Schemata** | `/admin/cmdb-templates` | `CmdbTemplateController` | `CmdbService` (`cmdb_type_templates`) |
+| **CMDB-Typ-Vorlagen, Nummernkreise & Attribut-Schemata** | `/admin/cmdb/templates` | `CmdbTemplateController` | `CmdbService`, `CmdbNumberingService` (`cmdb_type_templates`, `cmdb_number_sequences`) |
 | **Discovery-API-Keys (Scanner-Ingest)** | `/admin/cmdb-api-keys` | `CmdbApiKeyController`, `CmdbDiscoveryApiController` | `CmdbDiscoveryService` (`cmdb_api_keys`) |
 | **Externe CMDB-Connectoren (i-doit Sync)** | `/admin/external-cmdb` | `ExternalCmdbController`, `ExternalCmdbApiController` | `ExternalCmdbSyncService`, `IdoitConnectorService` (`external_cmdb_connectors`, `cmdb_sync_queue`) |
 | **SACM: Baselines, Drifts & Health-Regeln** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health` | `SacmController`, `CiTopologyApiController` | `SacmService` (`cmdb_baselines`, `cmdb_drifts`, `sacm_policies`) |
@@ -22,11 +22,12 @@ Das Modul **CMDB, Inventarverwaltung & SACM (`cmdb`)** bildet die technische Kon
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Dynamische CI-Typ-Vorlagen konfigurieren (`/admin/cmdb-templates`)
-Unter `/admin/cmdb-templates` definierst du für jeden CI-Typ (z. B. *Server*, *Notebook*, *Fachanwendung*, *Datenbank*, *Firewall*), welche spezifischen technischen Attribute erfasst werden:
-1. Wähle einen CI-Typ oder lege ein neues Typ-Schema an.
-2. Definiere die JSON-gestützten Attributfelder (z. B. `cpu_cores`, `ram_gb`, `os_version`, `ip_address`, `hosting_tier`, `rpo_hours`, `rto_hours`) inklusive Datentyp, Pflichtfeld-Status und Auswahloptionen.
-3. Diese Felder stehen sofort in den CMDB-Formularen, im SACM-Baseline-Snapshot und beim CSV/JSON-Import zur Verfügung.
+### 2.1 Dynamische CI-Typ-Vorlagen & Nummernkreise konfigurieren (`/admin/cmdb/templates`)
+Unter `/admin/cmdb/templates` definierst du für jeden CI-Typ (*Server*, *Workstation*, *Netzwerk*, *Software*, *Cloud-Service*, *Datenbank*) sowohl **automatische Nummernkreise** als auch typ-spezifische Zusatzattribute:
+1. **Nummernkreise für CI-Nummer & Inventarnummer:** Hinterlege Muster mit Datums-Platzhaltern (`{JJ}`/`{YY}`, `{JJJJ}`/`{YYYY}`, `{MM}`, `{TT}`/`{DD}`) und einer `#`-Laufnummer (z. B. `CI-SRV-{JJ}####`, max. 32 Zeichen für CI-Nummer bzw. 60 für Inventarnummer). Eine Live-Vorschau prüft Syntax, Feldlänge und Reset-Kompatibilität (*Nie*, *Jährlich*, *Monatlich*).
+2. **Persistente Zähler, Startwert & gemeinsamer Inventar-Zählerkreis:** Der Zählerstand wird atomar in `cmdb_number_sequences` geführt (automatischer Kollisions-Skip bei manuell vorbelegten Nummern, Startwert jederzeit revisionssicher anpassbar). Für die Inventarnummer kannst du pro Typ zwischen *Typ-eigenem Zähler* und einem *Gemeinsamen Inventar-Zählerkreis* wählen, bei dem Reset-Modus und Zählerstand zentral geteilt werden.
+3. **Sperre & Anlagewege:** Bestimme pro Feld, ob manuelle Überschreibungen bei Neuanlage zulässig sind, und steuere optional, ob Inventarnummern auch auf automatischen Anlagewegen (Discovery-API, CSV-Import, Anwendungsbeschaffung, Schwachstellen-Scanner) vergeben werden.
+4. **Zusatzattribute:** Definiere die JSON-gestützten Attributfelder (z. B. `cpu_cores`, `ram_gb`, `os`, `firmware_version`) inklusive Datentyp, Pflichtfeld-Status und Auswahloptionen. Diese Felder stehen sofort in den CMDB-Formularen, im SACM-Baseline-Snapshot und beim CSV/JSON-Import zur Verfügung.
 
 ### 2.2 Automatisierte Discovery-Scanner anbinden (`/admin/cmdb-api-keys`)
 1. Erstelle unter `/admin/cmdb-api-keys` einen dedizierten API-Schlüssel für deinen Netzwerk- oder Endpoint-Scanner (z. B. *Microsoft Intune*, *Lansweeper*, *OCS Inventory*).

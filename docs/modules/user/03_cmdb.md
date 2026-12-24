@@ -27,8 +27,8 @@ Das Modul **CMDB, Inventarverwaltung & Service Configuration Management (`cmdb`)
 
 ## 2. Konzepte, Datenmodell & Status-Lebenszyklus
 
-### 2.1 Configuration Items (CIs) & Typ-Vorlagen
-* **Klassifizierung:** Jedes CI besitzt einen eindeutigen `asset_tag` (z. B. `SRV-2026-0042`), einen CI-Typ (*Server*, *Client*, *Network*, *Database*, *Application*, *Service*), Kritikalität (*Niedrig* bis *Geschäftskritisch*) sowie verantwortliche Rollen (technischer Verantwortlicher, Fachverantwortlicher / organisatorische Stelle aus dem IRM).
+### 2.1 Configuration Items (CIs), Nummernkreise & Typ-Vorlagen
+* **Klassifizierung & automatische Nummerierung:** Jedes CI besitzt eine eindeutige **CI-Nummer** (z. B. `CI-SRV-260001`), eine optionale **Inventarnummer** (`asset_tag`), einen CI-Typ (*Server*, *Workstation*, *Netzwerk*, *Software*, *Cloud-Service*, *Datenbank*) sowie verantwortliche Rollen (technischer Verantwortlicher, Fachverantwortlicher / organisatorische Stelle aus dem IRM). Sofern in der CMDB-Typ-Vorlage ein Nummernschema hinterlegt ist, zählt ServiceAnker die Nummern bei Neuanlagen automatisch und kollisionsfrei hoch.
 * **Dynamische Typ-Attribute:** Je nach gewähltem CI-Typ blendet das Formular spezifische technische Zusatzfelder ein (z. B. CPU/RAM/OS-Version bei Servern, Lizenzmodell/Hosting-Art bei Applikationen).
 * **CI-Lebenszyklusstatus (`CiStatus`):**
   * `planned` (Geplant / Im Onboarding)
@@ -56,8 +56,9 @@ Anhand dieses Graphen berechnet der `SacmController` bei Störungen oder geplant
 1. **CI suchen & Detailakte prüfen (`/cmdb`):**
    * Filtere nach CI-Typ, Status, Standort oder Kritikalität oder nutze `Strg + K` für die Direktsuche nach Hostname, Seriennummer oder IP-Adresse.
    * In der Detailansicht (`/cmdb/{id}`) siehst du Stammdaten, dynamische Typ-Attribute, alle verknüpften offenen/historischen Tickets, Changes, Verträge, Lizenzen sowie die Änderungs-Chronologie.
-2. **Neues CI erfassen & Beziehungen anlegen (`/cmdb/create`):**
-   * Wähle den **CI-Typ**, vergib Name und Asset-Tag, ordne den Verantwortlichen sowie die organisatorische Stelle zu und speichere das CI.
+2. **Neues CI erfassen, Nummern-Vorschau nutzen & Beziehungen anlegen (`/cmdb`):**
+   * Klicke auf **Neues Gerät anlegen** und wähle zuerst den **Gerätetyp** – die Live-Vorschau zeigt dir sofort die nächste automatische CI-Nummer (und ggf. Inventarnummer) an. Lass das Feld für die automatische Vergabe leer oder überschreibe es manuell, sofern die Vorlage dies erlaubt.
+   * Bestehende CIs behalten beim Bearbeiten (`/cmdb/{id}/edit`) ihre Nummern; fehlt noch eine Inventarnummer und die Vorlage definiert ein Schema, kannst du sie per Option *„Inventarnummer beim Speichern automatisch vergeben“* sauber nachgenerieren.
    * Füge im Reiter **Beziehungen** übergeordnete oder abhängige CIs hinzu (`depends_on`, `runs_on`).
 3. **QR-Code-Etiketten drucken & Mobile Inventur durchführen (`/cmdb/{id}/qr`, `/cmdb/scan`):**
    * Klicke in der CI-Detailansicht auf **QR-Label drucken**, um ein druckfertiges Etikett für das Gehäuse zu erzeugen.

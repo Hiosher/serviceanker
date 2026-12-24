@@ -790,9 +790,11 @@ When the **Canned Responses & Action Macros** module is enabled, service desk ag
 
 ## 8. CMDB & Asset Management in Daily Operations
 
-### 8.1 Searching Assets & Understanding the Detail View
+### 8.1 Searching, Creating Assets & Understanding the Detail View
 Under **CMDB** (`/cmdb`):
-* Search the entire IT infrastructure by name, serial number, IP address, or asset tag.
+* Search the entire IT infrastructure by name, serial number, IP address, CI number, or asset tag.
+* **Creating a New CI with Automatic Numbering:** Choose the **CI Type** first in the creation modal — ServiceAnker immediately shows a live preview of the next automatic CI number (and optional asset tag) defined by the type template. Leave the field empty for automatic assignment on save, or enter a custom number if manual override is permitted by the template.
+* **Generating a Missing Asset Tag on Edit:** Existing numbers remain unchanged when editing a CI or changing its type. If an existing CI does not yet have an asset tag and its type template defines a scheme, you can enable *"Assign asset tag automatically on save"* to generate one without consuming a sequence number if you cancel.
 * The detail view displays hardware specifications, status, location, assigned users, and maintenance contracts.
 
 ### 8.2 Linking Assets to Tickets

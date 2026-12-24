@@ -9,6 +9,7 @@ declare(strict_types=1);
  * @var list<\App\Enums\CiType> $ciTypes
  * @var list<\App\Enums\CiStatus> $ciStatuses
  * @var array<string, \App\Models\CmdbTypeTemplate> $typeTemplates
+ * @var array<string, \App\DTOs\CmdbNumberPreviewDto>|null $numberPreviews
  */
 $typeTemplatesData = [];
 if (!empty($typeTemplates)) {
@@ -16,7 +17,14 @@ if (!empty($typeTemplates)) {
         $typeTemplatesData[$k] = $tpl->toSchemaArray();
     }
 }
+$numberPreviewsData = [];
+if (!empty($numberPreviews)) {
+    foreach ($numberPreviews as $k => $preview) {
+        $numberPreviewsData[$k] = $preview->toArray();
+    }
+}
 $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+$numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -172,30 +180,10 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
               data-cmdb-attr-form="true"
               data-id-prefix="create_attr_"
               data-compact="true"
-              data-type-templates="<?= e((string) $templatesJson) ?>">
+              data-type-templates="<?= e((string) $templatesJson) ?>"
+              data-number-previews="<?= e((string) $numberPreviewsJson) ?>"
+              data-number-preview-url="/cmdb/number-preview">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-
-            <div class="grid-two-col">
-                <div class="form-group mb-0">
-                    <label for="ci_number"><?= _e('cmdb.form.ci_number') ?></label>
-                    <input type="text" id="ci_number" name="ci_number" class="form-control" required placeholder="<?= _e('cmdb.form.ci_number_ph') ?>">
-                </div>
-                <div class="form-group mb-0">
-                    <label for="name"><?= _e('cmdb.form.name') ?></label>
-                    <input type="text" id="name" name="name" class="form-control" required placeholder="<?= _e('cmdb.form.name_ph') ?>">
-                </div>
-            </div>
-
-            <div class="grid-two-col">
-                <div class="form-group mb-0">
-                    <label for="asset_tag"><?= _e('cmdb.form.asset_tag') ?></label>
-                    <input type="text" id="asset_tag" name="asset_tag" class="form-control" placeholder="<?= _e('cmdb.form.asset_tag_ph') ?>">
-                </div>
-                <div class="form-group mb-0">
-                    <label for="barcode_data"><?= _e('cmdb.form.barcode') ?></label>
-                    <input type="text" id="barcode_data" name="barcode_data" class="form-control" placeholder="<?= _e('cmdb.form.barcode_ph') ?>">
-                </div>
-            </div>
 
             <div class="grid-two-col">
                 <div class="form-group mb-0">
@@ -213,6 +201,44 @@ $templatesJson = json_encode($typeTemplatesData, JSON_UNESCAPED_UNICODE | JSON_H
                             <option value="<?= e($s->value) ?>"><?= e($s->label()) ?></option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="ci_number" data-cmdb-ci-number-label="true"><?= _e('cmdb.form.ci_number') ?></label>
+                    <input type="text"
+                           id="ci_number"
+                           name="ci_number"
+                           class="form-control text-mono"
+                           maxlength="32"
+                           data-cmdb-ci-number-input="true"
+                           data-default-placeholder="<?= e(__('cmdb.form.ci_number_ph')) ?>"
+                           placeholder="<?= _e('cmdb.form.ci_number_ph') ?>">
+                    <small class="form-hint text-muted d-none" data-cmdb-ci-number-hint="true"></small>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="name"><?= _e('cmdb.form.name') ?></label>
+                    <input type="text" id="name" name="name" class="form-control" required placeholder="<?= _e('cmdb.form.name_ph') ?>">
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-0">
+                    <label for="asset_tag" data-cmdb-asset-tag-label="true"><?= _e('cmdb.form.asset_tag') ?></label>
+                    <input type="text"
+                           id="asset_tag"
+                           name="asset_tag"
+                           class="form-control text-mono"
+                           maxlength="60"
+                           data-cmdb-asset-tag-input="true"
+                           data-default-placeholder="<?= e(__('cmdb.form.asset_tag_ph')) ?>"
+                           placeholder="<?= _e('cmdb.form.asset_tag_ph') ?>">
+                    <small class="form-hint text-muted d-none" data-cmdb-asset-tag-hint="true"></small>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="barcode_data"><?= _e('cmdb.form.barcode') ?></label>
+                    <input type="text" id="barcode_data" name="barcode_data" class="form-control" placeholder="<?= _e('cmdb.form.barcode_ph') ?>">
                 </div>
             </div>
 

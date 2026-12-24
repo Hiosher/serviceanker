@@ -8,8 +8,11 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
-use App\DTOs\CustomFieldDefinitionDto;
+use App\DTOs\CmdbNumberingRuleDto;
+use App\DTOs\SaveCmdbTypeTemplateDto;
 use App\Enums\CiType;
+use App\Enums\CmdbNumberCounterScope;
+use App\Enums\CmdbNumberResetPeriod;
 use App\Enums\CustomFieldType;
 use App\Exceptions\ValidationException;
 use App\Models\CmdbTypeTemplate;
@@ -24,11 +27,13 @@ final readonly class CmdbTemplateController
     public function index(Request $request): void
     {
         $templates = $this->cmdbService->getAllTypeTemplates();
+        $numberPreviews = $this->cmdbService->getAllNumberPreviews();
 
         View::render('admin/cmdb_templates/index', [
-            'pageTitle' => Translator::trans('admin_templates.page_titles.cmdb_templates_index'),
-            'templates' => $templates,
-            'ciTypes'   => CiType::cases(),
+            'pageTitle'      => Translator::trans('admin_templates.page_titles.cmdb_templates_index'),
+            'templates'      => $templates,
+            'numberPreviews' => $numberPreviews,
+            'ciTypes'        => CiType::cases(),
         ]);
     }
 
@@ -55,13 +60,16 @@ final readonly class CmdbTemplateController
         );
 
         View::render('admin/cmdb_templates/form', [
-            'pageTitle'        => Translator::trans('admin_templates.page_titles.cmdb_templates_create'),
-            'isCreate'         => true,
-            'ciType'           => $ciType,
-            'availableTypes'   => CiType::cases(),
-            'existingTemplates'=> $allTemplates,
-            'template'         => $template,
-            'customFieldTypes' => [
+            'pageTitle'           => Translator::trans('admin_templates.page_titles.cmdb_templates_create'),
+            'isCreate'            => true,
+            'ciType'              => $ciType,
+            'availableTypes'      => CiType::cases(),
+            'existingTemplates'   => $allTemplates,
+            'template'            => $template,
+            'numberResetPeriods'  => CmdbNumberResetPeriod::cases(),
+            'numberCounterScopes' => CmdbNumberCounterScope::cases(),
+            'numberingMeta'       => $this->cmdbService->getNumberingAdminMetadata($ciType, $template),
+            'customFieldTypes'    => [
                 CustomFieldType::TEXT,
                 CustomFieldType::TEXTAREA,
                 CustomFieldType::NUMBER,
@@ -91,14 +99,23 @@ final readonly class CmdbTemplateController
                 $fieldsArray = [];
             }
 
-            $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
+            if ((string) $request->input('numbering_section_present', '') === '1') {
+                $this->cmdbService->saveTypeTemplateWithNumbering(
+                    $this->buildSaveDto($request, $ciType, $fieldsArray),
+                    $userId,
+                );
+            } else {
+                $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
+            }
             Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.created', ['type' => $ciType->label()]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/admin/cmdb/templates/create?type=' . $ciType->value);
+            return;
         } catch (\Throwable $e) {
             Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.create_error', ['message' => $e->getMessage()]));
             Response::redirect('/admin/cmdb/templates/create?type=' . $ciType->value);
+            return;
         }
 
         Response::redirect('/admin/cmdb/templates');
@@ -120,13 +137,16 @@ final readonly class CmdbTemplateController
         );
 
         View::render('admin/cmdb_templates/form', [
-            'pageTitle'        => Translator::trans('admin_templates.page_titles.cmdb_templates_edit', ['type' => $ciType->label()]),
-            'isCreate'         => false,
-            'ciType'           => $ciType,
-            'availableTypes'   => CiType::cases(),
-            'existingTemplates'=> $this->cmdbService->getAllTypeTemplates(),
-            'template'         => $template,
-            'customFieldTypes' => [
+            'pageTitle'           => Translator::trans('admin_templates.page_titles.cmdb_templates_edit', ['type' => $ciType->label()]),
+            'isCreate'            => false,
+            'ciType'              => $ciType,
+            'availableTypes'      => CiType::cases(),
+            'existingTemplates'   => $this->cmdbService->getAllTypeTemplates(),
+            'template'            => $template,
+            'numberResetPeriods'  => CmdbNumberResetPeriod::cases(),
+            'numberCounterScopes' => CmdbNumberCounterScope::cases(),
+            'numberingMeta'       => $this->cmdbService->getNumberingAdminMetadata($ciType, $template),
+            'customFieldTypes'    => [
                 CustomFieldType::TEXT,
                 CustomFieldType::TEXTAREA,
                 CustomFieldType::NUMBER,
@@ -155,16 +175,69 @@ final readonly class CmdbTemplateController
                 $fieldsArray = [];
             }
 
-            $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
+            if ((string) $request->input('numbering_section_present', '') === '1') {
+                $this->cmdbService->saveTypeTemplateWithNumbering(
+                    $this->buildSaveDto($request, $ciType, $fieldsArray),
+                    $userId,
+                );
+            } else {
+                $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
+            }
             Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.saved', ['type' => $ciType->label()]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/cmdb/templates/{$ciType->value}");
+            return;
         } catch (\Throwable $e) {
             Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.save_error', ['message' => $e->getMessage()]));
             Response::redirect("/admin/cmdb/templates/{$ciType->value}");
+            return;
         }
 
         Response::redirect('/admin/cmdb/templates');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $fieldsArray
+     */
+    private function buildSaveDto(Request $request, CiType $ciType, array $fieldsArray): SaveCmdbTypeTemplateDto
+    {
+        $ciPattern = trim((string) $request->input('ci_number_pattern', ''));
+        $ciReset = CmdbNumberResetPeriod::tryFrom(trim((string) $request->input('ci_number_reset_period', 'yearly')))
+            ?? CmdbNumberResetPeriod::YEARLY;
+        $ciAllowManual = (string) $request->input('ci_number_allow_manual', '0') === '1';
+        $ciNextRaw = trim((string) $request->input('ci_number_next_counter', ''));
+        $ciNextCounter = $ciNextRaw !== '' && is_numeric($ciNextRaw) ? (int) $ciNextRaw : null;
+
+        $assetPattern = trim((string) $request->input('asset_tag_pattern', ''));
+        $assetReset = CmdbNumberResetPeriod::tryFrom(trim((string) $request->input('asset_tag_reset_period', 'never')))
+            ?? CmdbNumberResetPeriod::NEVER;
+        $assetScope = CmdbNumberCounterScope::tryFrom(trim((string) $request->input('asset_tag_counter_scope', 'per_type')))
+            ?? CmdbNumberCounterScope::PER_TYPE;
+        $assetAllowManual = (string) $request->input('asset_tag_allow_manual', '0') === '1';
+        $assetAutoChannels = (string) $request->input('asset_tag_auto_channels', '0') === '1';
+        $assetNextRaw = trim((string) $request->input('asset_tag_next_counter', ''));
+        $assetNextCounter = $assetNextRaw !== '' && is_numeric($assetNextRaw) ? (int) $assetNextRaw : null;
+
+        return new SaveCmdbTypeTemplateDto(
+            ciType:       $ciType,
+            fields:       $fieldsArray,
+            ciNumberRule: new CmdbNumberingRuleDto(
+                pattern:                 $ciPattern !== '' ? $ciPattern : null,
+                resetPeriod:             $ciReset,
+                allowManual:             $ciAllowManual,
+                counterScope:            CmdbNumberCounterScope::PER_TYPE,
+                autoOnAutomatedChannels: true,
+                nextCounter:             $ciNextCounter,
+            ),
+            assetTagRule: new CmdbNumberingRuleDto(
+                pattern:                 $assetPattern !== '' ? $assetPattern : null,
+                resetPeriod:             $assetReset,
+                allowManual:             $assetAllowManual,
+                counterScope:            $assetScope,
+                autoOnAutomatedChannels: $assetAutoChannels,
+                nextCounter:             $assetNextCounter,
+            ),
+        );
     }
 }

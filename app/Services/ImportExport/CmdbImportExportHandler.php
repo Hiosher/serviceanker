@@ -10,6 +10,7 @@ use App\Enums\CiType;
 use App\Enums\ImportExportDomain;
 use App\Enums\ImportMode;
 use App\Repositories\AuditLogRepository;
+use App\Services\CmdbNumberingService;
 use PDO;
 
 /**
@@ -21,11 +22,16 @@ use PDO;
  */
 final class CmdbImportExportHandler implements DomainImportExportHandlerInterface
 {
+    private CmdbNumberingService $numberingService;
+
     public function __construct(
         private PDO $pdo,
         private AuditLogRepository $auditLogRepository,
-        private ClockInterface $clock
-    ) {}
+        private ClockInterface $clock,
+        ?CmdbNumberingService $numberingService = null,
+    ) {
+        $this->numberingService = $numberingService ?? new CmdbNumberingService($this->pdo, $this->clock);
+    }
 
     public function getDomain(): ImportExportDomain
     {
@@ -254,10 +260,25 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
 
     public function executeInsert(string $entityType, array $data, int $userId): int
     {
-        $ciNumber = $data['ci_number'] ?? null;
+        $ciTypeEnum = CiType::tryFrom((string) ($data['type'] ?? '')) ?? CiType::SERVER;
+        $now = $this->clock->now();
+
+        $providedCi = !empty($data['ci_number']) ? trim((string) $data['ci_number']) : null;
+        $providedAssetTag = !empty($data['asset_tag']) ? trim((string) $data['asset_tag']) : null;
+
+        $resolved = $this->numberingService->resolveForCreate(
+            ciType:             $ciTypeEnum,
+            providedCiNumber:   $providedCi,
+            providedAssetTag:   $providedAssetTag,
+            isAutomatedChannel: true,
+            now:                $now,
+        );
+
+        $ciNumber = $resolved['ci_number'];
         if (empty($ciNumber)) {
-            $ciNumber = 'CI-' . $this->clock->now()->format('Y') . '-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT);
+            $ciNumber = 'CI-' . $now->format('Y') . '-' . str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT);
         }
+        $assetTag = $resolved['asset_tag'];
 
         $attributes = [];
         if (!empty($data['serial_number'])) {
@@ -276,10 +297,10 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
             )
         ");
 
-        $nowStr = $this->clock->now()->format('Y-m-d H:i:s');
+        $nowStr = $now->format('Y-m-d H:i:s');
         $stmt->execute([
             ':ci_number'        => $ciNumber,
-            ':asset_tag'        => $data['asset_tag'] ?? null,
+            ':asset_tag'        => $assetTag,
             ':name'             => $data['name'],
             ':type'             => $data['type'],
             ':status'           => $data['status'] ?? CiStatus::OPERATIONAL->value,
@@ -307,10 +328,10 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
                     'ci_number' => $ciNumber,
                     'name'      => $data['name'],
                     'type'      => $data['type'],
-                    'asset_tag' => $data['asset_tag'] ?? null,
+                    'asset_tag' => $assetTag,
                 ]
             ),
-            $this->clock->now()
+            $now
         );
 
         return $newId;

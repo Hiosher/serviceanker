@@ -116,6 +116,24 @@ return [
         'sbom_imported'                   => 'SBOM imported: {parsed} components parsed ({inserted} inserted, {updated} updated).',
         'component_saved'                 => 'Software component saved successfully.',
         'component_deleted'               => 'Software component removed.',
+        'invalid_ci_type'                 => 'Invalid CI type specified.',
+    ],
+
+    'numbering_errors' => [
+        'pattern_too_long'                       => '{field}: The numbering pattern must not exceed {max} characters.',
+        'unknown_placeholder'                    => '{field}: Unknown placeholder "{token}". Allowed placeholders are {JJ}, {YY}, {JJJJ}, {YYYY}, {MM}, {TT}, {DD}.',
+        'malformed_braces'                       => '{field}: Invalid or unclosed curly braces in the numbering pattern.',
+        'invalid_characters'                     => '{field}: Invalid characters in the numbering pattern (allowed: A–Z, a–z, 0–9, ., _, :, /, - and #).',
+        'missing_sequence_hashes'                => '{field}: The numbering pattern must contain a contiguous # sequence for the running number (e.g. ####).',
+        'multiple_sequence_hashes'               => '{field}: The numbering pattern must contain exactly one contiguous # sequence.',
+        'too_many_sequence_hashes'               => '{field}: The running number sequence may contain at most {max} # characters.',
+        'yearly_requires_year_token'             => '{field}: Yearly reset requires a year placeholder ({JJ}, {YY}, {JJJJ}, or {YYYY}) in the pattern.',
+        'monthly_requires_year_and_month_tokens' => '{field}: Monthly reset requires both a year placeholder ({JJ}/{JJJJ}) and {MM} in the pattern.',
+        'rendered_too_long'                      => '{field}: The generated number exceeds the database limit of {max} characters.',
+        'invalid_next_counter'                   => '{field}: The next counter value must be at least 1.',
+        'manual_override_locked'                 => '{field}: Manual override is locked for asset type "{type}". Leave the field empty for automatic numbering.',
+        'sequence_exhausted'                     => '{field}: Could not find a free number for asset type "{type}".',
+        'asset_tag_pattern_missing'              => 'No asset tag numbering pattern is configured for asset type "{type}".',
     ],
 
     'common' => [
@@ -364,7 +382,9 @@ return [
     ],
 
     'edit' => [
-        'btn_back_ci' => 'Back to Configuration Item (CI)',
+        'btn_back_ci'                      => 'Back to Configuration Item (CI)',
+        'generate_asset_tag_on_save'       => 'Assign asset tag automatically on save (preview: {preview})',
+        'generate_asset_tag_on_save_plain' => 'Assign asset tag automatically on save',
     ],
 
     'label' => [

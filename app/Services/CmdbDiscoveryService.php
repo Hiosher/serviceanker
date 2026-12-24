@@ -33,6 +33,8 @@ use Throwable;
  */
 final readonly class CmdbDiscoveryService
 {
+    private CmdbNumberingService $numberingService;
+
     public function __construct(
         private PDO $pdo,
         private CmdbRepository $cmdbRepository,
@@ -40,7 +42,10 @@ final readonly class CmdbDiscoveryService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         private ?CiDriftDetectionService $driftDetectionService = null,
-    ) {}
+        ?CmdbNumberingService $numberingService = null,
+    ) {
+        $this->numberingService = $numberingService ?? new CmdbNumberingService($this->pdo, $this->clock);
+    }
 
     // =========================================================================
     // 1. API-SCHLÜSSEL-AUTHENTIFIZIERUNG & VERWALTUNG
@@ -502,8 +507,16 @@ final readonly class CmdbDiscoveryService
     ): ConfigurationItem {
         $ciType = $dto->type ?? CiType::WORKSTATION;
 
-        // CI-Nummer generieren falls nicht mitgeliefert
-        $ciNumber = $dto->ciNumber;
+        // Nummernkreis der CMDB-Typ-Vorlage nutzen (F-107), Fallback auf Discovery-Schema falls kein Muster hinterlegt ist
+        $resolvedNumbers = $this->numberingService->resolveForCreate(
+            ciType:             $ciType,
+            providedCiNumber:   $dto->ciNumber,
+            providedAssetTag:   $dto->assetTag,
+            isAutomatedChannel: true,
+            now:                $now,
+        );
+
+        $ciNumber = $resolvedNumbers['ci_number'];
         if ($ciNumber === null || trim($ciNumber) === '') {
             $prefix = match ($ciType) {
                 CiType::SERVER        => 'CI-SRV',
@@ -515,6 +528,7 @@ final readonly class CmdbDiscoveryService
             };
             $ciNumber = $prefix . '-' . $now->format('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
         }
+        $assetTag = $resolvedNumbers['asset_tag'];
 
         $attrs = [];
         if ($dto->serialNumber !== null) {
@@ -554,8 +568,8 @@ final readonly class CmdbDiscoveryService
             location:             $dto->location,
             ipAddress:            $dto->ipAddress,
             attributes:           !empty($attrs) ? $attrs : null,
-            assetTag:             $dto->assetTag,
-            barcodeData:          $dto->assetTag ?: $ciNumber,
+            assetTag:             $assetTag,
+            barcodeData:          $assetTag ?: $ciNumber,
             discoverySource:      $dto->discoverySource ?? 'discovery_api',
             lastDiscoverySyncAt:  $now,
         );
@@ -571,7 +585,7 @@ final readonly class CmdbDiscoveryService
                 'name'             => $dto->name,
                 'type'             => $ciType->value,
                 'status'           => CiStatus::OPERATIONAL->value,
-                'asset_tag'        => $dto->assetTag,
+                'asset_tag'        => $assetTag,
                 'discovery_source' => $dto->discoverySource ?? 'discovery_api',
             ],
             ipAddress:   $dto->ipAddress ?? '127.0.0.1',

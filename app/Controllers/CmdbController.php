@@ -107,6 +107,7 @@ final readonly class CmdbController
         );
         $positions = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
+        $numberPreviews = $this->cmdbService->getAllNumberPreviews();
 
         View::render('cmdb/index', [
             'pageTitle'             => Translator::trans('cmdb.page_titles.index'),
@@ -121,6 +122,7 @@ final readonly class CmdbController
             'accessControlStatuses' => CiAccessControlStatus::cases(),
             'positions'             => $positions,
             'typeTemplates'         => $typeTemplates,
+            'numberPreviews'        => $numberPreviews,
         ]);
     }
 
@@ -593,6 +595,7 @@ final readonly class CmdbController
 
         $positions = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
+        $numberPreviews = $this->cmdbService->getAllNumberPreviews();
 
         View::render('cmdb/edit', [
             'pageTitle'             => Translator::trans('cmdb.page_titles.edit', ['name' => $ci->name]),
@@ -602,6 +605,7 @@ final readonly class CmdbController
             'accessControlStatuses' => CiAccessControlStatus::cases(),
             'positions'             => $positions,
             'typeTemplates'         => $typeTemplates,
+            'numberPreviews'        => $numberPreviews,
         ]);
     }
 
@@ -709,6 +713,7 @@ final readonly class CmdbController
                 ? CiAccessControlStatus::tryFrom(trim((string) $acRaw))
                 : null;
             $acReasonRaw = trim((string) $request->input('access_control_change_reason', ''));
+            $generateAssetTag = (string) $request->input('generate_asset_tag', '') === '1';
 
             $dto = new UpdateConfigurationItemDto(
                 id:                        $ciId,
@@ -726,6 +731,7 @@ final readonly class CmdbController
                 accessManagerPositionId:   $amPosId,
                 accessControlStatus:       $acStatus,
                 accessControlChangeReason: $acReasonRaw !== '' ? $acReasonRaw : null,
+                generateAssetTag:          $generateAssetTag,
             );
 
             $updatedRes = $this->cmdbService->updateCiWithRecorrelation($dto, $userId);
@@ -974,6 +980,31 @@ final readonly class CmdbController
             'recentTickets' => $recentTickets,
             'ciStatuses'    => CiStatus::cases(),
         ]);
+    }
+
+    /**
+     * Liefert seiteneffektfrei die Vorschau der nächsten CI- und Inventarnummer je CI-Typ (F-107).
+     * GET /cmdb/number-preview?type={server|workstation|...}
+     */
+    public function numberPreview(Request $request): void
+    {
+        $typeRaw = trim((string) $request->input('type', ''));
+        if ($typeRaw !== '') {
+            $type = CiType::tryFrom($typeRaw);
+            if ($type === null) {
+                Response::jsonError(Translator::trans('cmdb.messages.invalid_ci_type'), 400);
+                return;
+            }
+            Response::jsonSuccess($this->cmdbService->getNumberPreviewForType($type)->toArray());
+            return;
+        }
+
+        $all = $this->cmdbService->getAllNumberPreviews();
+        $data = [];
+        foreach ($all as $key => $preview) {
+            $data[$key] = $preview->toArray();
+        }
+        Response::jsonSuccess($data);
     }
 
     /**

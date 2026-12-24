@@ -97,6 +97,7 @@ final class DatabaseMigrationService
         'data_transfer_profiles',
         'data_transfer_logs',
         'cmdb_type_templates',
+        'cmdb_number_sequences',
         'system_modules',
         'ticket_user_reads',
         'ai_task_configurations',

@@ -228,6 +228,7 @@ $router->post('/tickets/{id}/apply-macro', [\App\Controllers\Api\MacroApiControl
 // Meilenstein 4: CMDB & Configuration Items
 $router->get('/cmdb', [CmdbController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb', [CmdbController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
+$router->get('/cmdb/number-preview', [CmdbController::class, 'numberPreview'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.manage,ticket.work', 'module:cmdb']);
 
 // F-043: Service Configuration Management (SACM) – Spezifische Routen vor Wildcard /cmdb/{id}
 $router->get('/cmdb/baselines', [SacmController::class, 'baselines'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.baseline_manage', 'module:cmdb']);

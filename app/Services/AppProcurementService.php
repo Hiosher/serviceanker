@@ -2378,9 +2378,8 @@ class AppProcurementService
             $licenseId      = $req->linkedLicenseId;
             $changeTicketId = $req->linkedChangeTicketId;
 
-            // 1. CMDB Configuration Item (Typ: software / cloud_service) anlegen
+            // 1. CMDB Configuration Item (Typ: software / cloud_service / target_ci_type) anlegen
             if ($dto->createCmdbCi && $cmdbCiId === null) {
-                $ciNumber = 'CI-APP-' . $now->format('Ymd') . '-' . str_pad((string) $req->id, 4, '0', STR_PAD_LEFT);
                 $criticality = in_array($dto->cmdbCriticality, ['low', 'medium', 'high', 'critical'], true) ? $dto->cmdbCriticality : 'medium';
                 $attributes = json_encode([
                     'vendor'                => $req->vendorName,
@@ -2392,24 +2391,58 @@ class AppProcurementService
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
                 $rawCiType = $dto->cmdbCiType ?? $req->targetCiType ?? ($req->deploymentModel->value === 'saas' ? 'cloud_service' : 'software');
-                $ciType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? 'software';
+                $ciTypeEnum = \App\Enums\CiType::tryFrom($rawCiType) ?? \App\Enums\CiType::SOFTWARE;
+                $ciType = $ciTypeEnum->value;
 
-                $stmtCi = $this->pdo->prepare(
-                    'INSERT INTO configuration_items
-                        (ci_number, name, type, status, owner_id, attributes, created_at, updated_at)
-                     VALUES
-                        (:ci_num, :name, :type, :status, :owner, :attrs, :created, :updated)'
+                // Nummernkreis der CMDB-Typ-Vorlage nutzen (F-107), Fallback auf CI-APP-... falls kein Muster hinterlegt ist
+                $numberingService = new CmdbNumberingService($this->pdo, $this->clock);
+                $resolvedNumbers = $numberingService->resolveForCreate(
+                    ciType:             $ciTypeEnum,
+                    providedCiNumber:   null,
+                    providedAssetTag:   null,
+                    isAutomatedChannel: true,
+                    now:                $now,
                 );
-                $stmtCi->execute([
-                    ':ci_num'  => $ciNumber,
-                    ':name'    => $req->applicationName . ($req->targetVersion ? ' ' . $req->targetVersion : ''),
-                    ':type'    => $ciType,
-                    ':status'  => 'operational',
-                    ':owner'   => $req->businessOwnerUserId ?? $req->requesterUserId,
-                    ':attrs'   => $attributes,
-                    ':created' => $nowStr,
-                    ':updated' => $nowStr,
-                ]);
+                $ciNumber = $resolvedNumbers['ci_number']
+                    ?? ('CI-APP-' . $now->format('Ymd') . '-' . str_pad((string) $req->id, 4, '0', STR_PAD_LEFT));
+                $assetTag = $resolvedNumbers['asset_tag'];
+
+                if ($assetTag !== null) {
+                    $stmtCi = $this->pdo->prepare(
+                        'INSERT INTO configuration_items
+                            (ci_number, asset_tag, name, type, status, owner_id, attributes, created_at, updated_at)
+                         VALUES
+                            (:ci_num, :asset_tag, :name, :type, :status, :owner, :attrs, :created, :updated)'
+                    );
+                    $stmtCi->execute([
+                        ':ci_num'    => $ciNumber,
+                        ':asset_tag' => $assetTag,
+                        ':name'      => $req->applicationName . ($req->targetVersion ? ' ' . $req->targetVersion : ''),
+                        ':type'      => $ciType,
+                        ':status'    => 'operational',
+                        ':owner'     => $req->businessOwnerUserId ?? $req->requesterUserId,
+                        ':attrs'     => $attributes,
+                        ':created'   => $nowStr,
+                        ':updated'   => $nowStr,
+                    ]);
+                } else {
+                    $stmtCi = $this->pdo->prepare(
+                        'INSERT INTO configuration_items
+                            (ci_number, name, type, status, owner_id, attributes, created_at, updated_at)
+                         VALUES
+                            (:ci_num, :name, :type, :status, :owner, :attrs, :created, :updated)'
+                    );
+                    $stmtCi->execute([
+                        ':ci_num'  => $ciNumber,
+                        ':name'    => $req->applicationName . ($req->targetVersion ? ' ' . $req->targetVersion : ''),
+                        ':type'    => $ciType,
+                        ':status'  => 'operational',
+                        ':owner'   => $req->businessOwnerUserId ?? $req->requesterUserId,
+                        ':attrs'   => $attributes,
+                        ':created' => $nowStr,
+                        ':updated' => $nowStr,
+                    ]);
+                }
                 $cmdbCiId = (int) $this->pdo->lastInsertId();
             }
 
