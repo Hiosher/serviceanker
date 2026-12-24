@@ -112,7 +112,7 @@ Ergänzend zu den vier Rollen-Leitfäden stehen für die **Anwendungs-Basis** so
    - 7.4 [Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)](#74-post-incident-review-pir--lessons-learned-major-incidentsidpir)
    - 7.5 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros in der Ticketbearbeitung](#75-textbausteine-canned-responses--1-klick-aktions-makros-in-der-ticketbearbeitung)
 8. [CMDB & Asset-Verwaltung im Alltag](#8-cmdb--asset-verwaltung-im-alltag)
-   - 8.1 [Assets suchen & Detailansicht verstehen](#81-assets-suchen--detailansicht-verstehen)
+   - 8.1 [Assets suchen, anlegen & Detailansicht verstehen](#81-assets-suchen-anlegen--detailansicht-verstehen)
    - 8.2 [Assets mit Tickets verknüpfen](#82-assets-mit-tickets-verknüpfen)
    - 8.3 [Beziehungen & Auswirkungsanalyse visualisieren](#83-beziehungen--auswirkungsanalyse-visualisieren)
    - 8.4 [Mobiler Inventur-Scan via QR-Code](#84-mobiler-inventur-scan-via-qr-code)

@@ -175,14 +175,14 @@ final readonly class SbomImportService
                 $this->pdo->commit();
             }
 
-            // Optionaler SACM-Drift-Check bei geänderten OS-/Kernel-Attributen
+            // Optionaler SACM-Drift-Check bei geänderten OS-/Kernel-Attributen (flache Attribut-Schlüssel für CiDriftDetectionService)
             if ($osMetadataUpdated && $this->driftDetectionService !== null) {
                 try {
                     $driftPayload = [];
                     foreach ($osMetadataChanges as $k => $diff) {
                         $driftPayload[$k] = $diff['new'];
                     }
-                    $this->driftDetectionService->checkDiscoveryDrift($ciId, ['attributes' => $driftPayload]);
+                    $this->driftDetectionService->checkDiscoveryDrift($ciId, $driftPayload);
                 } catch (Throwable) {
                 }
             }

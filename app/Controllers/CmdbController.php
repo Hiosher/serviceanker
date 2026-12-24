@@ -37,16 +37,21 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ChangeManagementRepository;
+use App\Repositories\CiBaselineRepository;
+use App\Repositories\CiDriftRepository;
 use App\Repositories\CiSoftwareComponentRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\EmailNotificationTemplateRepository;
 use App\Repositories\IrmCertificationScheduleRepository;
 use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\IrmRepository;
+use App\Repositories\NotificationPreferenceRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SoftwareLicenseRepository;
 use App\Repositories\UserRepository;
 use App\Repositories\VulnerabilityAdvisoryRepository;
 use App\Repositories\VulnerabilityCampaignRepository;
+use App\Repositories\VulnerabilityCorrelationRunRepository;
 use App\Repositories\VulnerabilityExclusionRuleRepository;
 use App\Repositories\VulnerabilityFeedRepository;
 use App\Repositories\VulnerabilityFindingRepository;
@@ -54,18 +59,24 @@ use App\Repositories\VulnerabilitySlaPolicyRepository;
 use App\Services\AssetDisposalService;
 use App\Services\AssetLabelService;
 use App\Services\AuditLoggerService;
+use App\Services\CiDriftDetectionService;
 use App\Services\CmdbService;
 use App\Services\ContractService;
+use App\Services\EmailTemplateService;
 use App\Services\IrmCertificationScheduleService;
 use App\Services\ModuleManagementService;
+use App\Services\NotificationPreferenceService;
 use App\Services\SbomImportService;
 use App\Services\Vulnerability\VulnerabilityFeedAdapterFactory;
 use App\Services\VulnerabilityAccessService;
+use App\Services\VulnerabilityCorrelationService;
 use App\Services\VulnerabilityExclusionService;
 use App\Services\VulnerabilityFeedSyncService;
+use App\Services\VulnerabilityNotificationService;
 use App\Services\VulnerabilityRiskScoringService;
 use App\Services\VulnerabilityService;
 use DateTimeImmutable;
+use PDO;
 use Throwable;
 
 final readonly class CmdbController
@@ -77,6 +88,8 @@ final readonly class CmdbController
         private ?ContractService $contractService = null,
         private ?SoftwareLicenseRepository $licenseRepository = null,
         private ?ModuleManagementService $moduleService = null,
+        private ?SbomImportService $sbomImportService = null,
+        private ?VulnerabilityFeedSyncService $feedSyncService = null,
     ) {}
 
     public function index(Request $request): void
@@ -705,70 +718,54 @@ final readonly class CmdbController
         Response::redirect('/cmdb/' . $ciId);
     }
 
-    private function createSbomService(): SbomImportService
+    private function createSbomService(?PDO $pdo = null): SbomImportService
     {
-        $pdo = Database::getConnection();
-        $clock = new \App\Core\SystemClock();
-        $auditRepo = new \App\Repositories\AuditLogRepository($pdo);
+        if ($pdo === null && $this->sbomImportService !== null) {
+            return $this->sbomImportService;
+        }
+
+        $pdo ??= Database::getConnection();
+        $clock = new SystemClock();
+        $auditRepo = new AuditLogRepository($pdo);
         $auditLogger = new AuditLoggerService($auditRepo, $clock);
         $cmdbRepo = new CmdbRepository($pdo);
         $compRepo = new CiSoftwareComponentRepository($pdo);
-        $notifSvc = new \App\Services\NotificationPreferenceService(
-            new \App\Repositories\NotificationPreferenceRepository($pdo),
-            new \App\Repositories\UserRepository($pdo),
-            $auditRepo,
-            $pdo
-        );
-        $scRepo = new \App\Repositories\ServiceCenterRepository($pdo);
-        $emailTplSvc = new \App\Services\EmailTemplateService(
-            new \App\Repositories\EmailTemplateRepository($pdo),
-            $auditLogger,
-            $clock
-        );
-        $vulnNotifSvc = new \App\Services\VulnerabilityNotificationService(
-            $pdo,
-            $clock,
-            $emailTplSvc,
-            $notifSvc,
-            $scRepo
-        );
-        $corrSvc = new \App\Services\VulnerabilityCorrelationService(
+        $scRepo = new ServiceCenterRepository($pdo);
+        [$notifSvc, $vulnNotifSvc] = $this->createVulnerabilityNotificationServices($pdo, $clock, $auditRepo, $auditLogger, $scRepo);
+
+        $advRepo = new VulnerabilityAdvisoryRepository($pdo);
+        $corrSvc = new VulnerabilityCorrelationService(
             pdo:                           $pdo,
-            advisoryRepository:            new \App\Repositories\VulnerabilityAdvisoryRepository($pdo),
-            feedRepository:                new \App\Repositories\VulnerabilityFeedRepository($pdo),
+            advisoryRepository:            $advRepo,
+            feedRepository:                new VulnerabilityFeedRepository($pdo),
             componentRepository:           $compRepo,
             cmdbRepository:                $cmdbRepo,
             clock:                         $clock,
-            runRepository:                 new \App\Repositories\VulnerabilityCorrelationRunRepository($pdo),
-            exclusionRuleRepository:       new \App\Repositories\VulnerabilityExclusionRuleRepository($pdo),
+            runRepository:                 new VulnerabilityCorrelationRunRepository($pdo),
+            exclusionRuleRepository:       new VulnerabilityExclusionRuleRepository($pdo),
             auditLogger:                   $auditLogger,
             notificationPreferenceService: $notifSvc,
             notificationService:           $vulnNotifSvc,
         );
 
-        $modService = $this->moduleService ?? new ModuleManagementService();
-        $advRepo = new VulnerabilityAdvisoryRepository($pdo);
-        $findingRepo = new VulnerabilityFindingRepository($pdo);
-        $slaRepo = new VulnerabilitySlaPolicyRepository($pdo);
-        $campRepo = new VulnerabilityCampaignRepository($pdo);
-        $accessSvc = new VulnerabilityAccessService($scRepo, $cmdbRepo);
+        $modService = $this->moduleService ?? new ModuleManagementService($pdo);
         $vulnSvc = new VulnerabilityService(
             pdo:                 $pdo,
             advisoryRepository:  $advRepo,
-            findingRepository:   $findingRepo,
-            slaPolicyRepository: $slaRepo,
+            findingRepository:   new VulnerabilityFindingRepository($pdo),
+            slaPolicyRepository: new VulnerabilitySlaPolicyRepository($pdo),
             cmdbRepository:      $cmdbRepo,
             riskScoringService:  new VulnerabilityRiskScoringService(),
             auditLogger:         $auditLogger,
             clock:               $clock,
-            accessService:       $accessSvc,
-            campaignRepository:  $campRepo,
+            accessService:       new VulnerabilityAccessService($scRepo, $cmdbRepo),
+            campaignRepository:  new VulnerabilityCampaignRepository($pdo),
             notificationService: $vulnNotifSvc,
         );
 
-        $driftSvc = new \App\Services\CiDriftDetectionService(
-            new \App\Repositories\CiDriftRepository($pdo),
-            new \App\Repositories\CiBaselineRepository($pdo),
+        $driftSvc = new CiDriftDetectionService(
+            new CiDriftRepository($pdo),
+            new CiBaselineRepository($pdo),
             $cmdbRepo,
             $auditRepo,
             $pdo
@@ -787,9 +784,13 @@ final readonly class CmdbController
         );
     }
 
-    private function createFeedSyncService(): VulnerabilityFeedSyncService
+    private function createFeedSyncService(?PDO $pdo = null): VulnerabilityFeedSyncService
     {
-        $pdo = Database::getConnection();
+        if ($pdo === null && $this->feedSyncService !== null) {
+            return $this->feedSyncService;
+        }
+
+        $pdo ??= Database::getConnection();
         $clock = new SystemClock();
         $auditRepo = new AuditLogRepository($pdo);
         $auditLogger = new AuditLoggerService($auditRepo, $clock);
@@ -800,24 +801,7 @@ final readonly class CmdbController
         $scRepo = new ServiceCenterRepository($pdo);
         $exclRuleRepo = new VulnerabilityExclusionRuleRepository($pdo);
 
-        $notifSvc = new \App\Services\NotificationPreferenceService(
-            new \App\Repositories\NotificationPreferenceRepository($pdo),
-            new UserRepository($pdo),
-            $auditRepo,
-            $pdo
-        );
-        $emailTplSvc = new \App\Services\EmailTemplateService(
-            new \App\Repositories\EmailTemplateRepository($pdo),
-            $auditLogger,
-            $clock
-        );
-        $vulnNotifSvc = new \App\Services\VulnerabilityNotificationService(
-            $pdo,
-            $clock,
-            $emailTplSvc,
-            $notifSvc,
-            $scRepo
-        );
+        [$notifSvc, $vulnNotifSvc] = $this->createVulnerabilityNotificationServices($pdo, $clock, $auditRepo, $auditLogger, $scRepo);
 
         $vulnSvc = new VulnerabilityService(
             pdo:                 $pdo,
@@ -833,14 +817,14 @@ final readonly class CmdbController
             notificationService: $vulnNotifSvc,
         );
 
-        $corrSvc = new \App\Services\VulnerabilityCorrelationService(
+        $corrSvc = new VulnerabilityCorrelationService(
             pdo:                           $pdo,
             advisoryRepository:            $advRepo,
             feedRepository:                $feedRepo,
             componentRepository:           $compRepo,
             cmdbRepository:                $cmdbRepo,
             clock:                         $clock,
-            runRepository:                 new \App\Repositories\VulnerabilityCorrelationRunRepository($pdo),
+            runRepository:                 new VulnerabilityCorrelationRunRepository($pdo),
             exclusionRuleRepository:       $exclRuleRepo,
             auditLogger:                   $auditLogger,
             notificationPreferenceService: $notifSvc,
@@ -868,6 +852,40 @@ final readonly class CmdbController
             clock:               $clock,
             exclusionService:    $exclSvc,
         );
+    }
+
+    /**
+     * @return array{0: NotificationPreferenceService, 1: VulnerabilityNotificationService}
+     */
+    private function createVulnerabilityNotificationServices(
+        PDO $pdo,
+        SystemClock $clock,
+        AuditLogRepository $auditRepo,
+        AuditLoggerService $auditLogger,
+        ServiceCenterRepository $scRepo,
+    ): array {
+        $notifSvc = new NotificationPreferenceService(
+            new NotificationPreferenceRepository($pdo),
+            new UserRepository($pdo),
+            $auditRepo,
+            $pdo
+        );
+        $emailTplSvc = new EmailTemplateService(
+            repository:              new EmailNotificationTemplateRepository($pdo),
+            auditLogger:             $auditLogger,
+            clock:                   $clock,
+            pdo:                     $pdo,
+            serviceCenterRepository: $scRepo,
+        );
+        $vulnNotifSvc = new VulnerabilityNotificationService(
+            $pdo,
+            $clock,
+            $emailTplSvc,
+            $notifSvc,
+            $scRepo
+        );
+
+        return [$notifSvc, $vulnNotifSvc];
     }
 
     public function edit(Request $request, string $id): void

@@ -112,7 +112,7 @@ In addition to the four role-based guides, standalone, in-depth user manuals fol
    - 7.4 [Post-Incident Review (PIR) & Lessons Learned (`/major-incidents/{id}/pir`)](#74-post-incident-review-pir--lessons-learned-major-incidentsidpir)
    - 7.5 [Canned Responses & 1-Click Action Macros in Ticket Processing](#75-canned-responses--1-click-action-macros-in-ticket-processing)
 8. [CMDB & Asset Management in Daily Operations](#8-cmdb--asset-management-in-daily-operations)
-   - 8.1 [Searching Assets & Understanding the Detail View](#81-searching-assets--understanding-the-detail-view)
+   - 8.1 [Searching, Creating Assets & Understanding the Detail View](#81-searching-creating-assets--understanding-the-detail-view)
    - 8.2 [Linking Assets to Tickets](#82-linking-assets-to-tickets)
    - 8.3 [Visualizing Relationships & Impact Analysis](#83-visualizing-relationships--impact-analysis)
    - 8.4 [Mobile Inventory Scan via QR Code](#84-mobile-inventory-scan-via-qr-code)

@@ -3,7 +3,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Controllers\CmdbController;
 use App\Core\Autoloader;
+use App\Core\ClockInterface;
+use App\Core\Container;
+use App\Core\EventDispatcher;
+use App\Core\SystemClock;
 use App\DTOs\Vulnerability\CiSoftwareComponentDto;
 use App\DTOs\Vulnerability\CiSoftwareComponentFilterDto;
 use App\DTOs\Vulnerability\CreateVulnerabilityAdvisoryDto;
@@ -28,13 +33,18 @@ use App\Repositories\VulnerabilityCorrelationRunRepository;
 use App\Repositories\VulnerabilityExclusionRuleRepository;
 use App\Repositories\VulnerabilityFeedRepository;
 use App\Services\AuditLoggerService;
+use App\Services\CmdbService;
 use App\Services\SbomImportService;
 use App\Services\Vulnerability\OsvFeedAdapter;
 use App\Services\Vulnerability\PackageVersionComparator;
 use App\Services\Vulnerability\PurlHelper;
 use App\Services\VulnerabilityCorrelationService;
+use App\Services\VulnerabilityFeedSyncService;
 use DateTimeImmutable;
 use DateTimeZone;
+use PDO;
+use ReflectionClass;
+use ReflectionMethod;
 use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
@@ -58,6 +68,7 @@ final class LinuxSbomAndDistroCorrelationTest
         $this->testSbomOsMetadataSyncFleetIngestPaginationAndDocumentDelete();
         $this->testBoundedGzipPayloadDecoding();
         $this->testLinuxSbomShellScriptSyntaxAndEndToEndImport();
+        $this->testCmdbControllerSbomAndFeedSyncServiceWiring();
 
         echo "[OK] LinuxSbomAndDistroCorrelationTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -530,5 +541,78 @@ final class LinuxSbomAndDistroCorrelationTest
             @unlink($tmpDir . '/out.cdx.json');
             @rmdir($tmpDir);
         }
+    }
+
+    private function testCmdbControllerSbomAndFeedSyncServiceWiring(): void
+    {
+        $pdo = new VulnerabilityInMemoryPdo();
+        $now = '2026-12-24 12:00:00';
+        $pdo->seedRow('configuration_items', [
+            'id'         => 701,
+            'ci_number'  => 'CI-SRV-701',
+            'name'       => 'web-wiring-01.local',
+            'type'       => CiType::SERVER->value,
+            'status'     => CiStatus::OPERATIONAL->value,
+            'attributes' => json_encode(['rack' => 'R-01']),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        // 1. DI-Container loest CmdbController inkl. SbomImportService & VulnerabilityFeedSyncService zyklusfrei auf
+        $container = new Container();
+        $container->singleton(PDO::class, static fn(): PDO => $pdo);
+        $container->singleton(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
+        $container->singleton(
+            EventDispatcher::class,
+            static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
+        );
+        $container->singleton(
+            \App\Services\Contracts\LdapClientInterface::class,
+            static fn(Container $c): \App\Services\Contracts\LdapClientInterface => $c->get(\App\Services\LdapClientService::class)
+        );
+        $container->singleton(
+            \App\Services\MsGraphClientService::class,
+            static fn(Container $c): \App\Services\MsGraphClientService => new \App\Services\MsGraphClientService($c->get(ClockInterface::class))
+        );
+        $container->singleton(
+            \App\Services\Contracts\MsGraphClientInterface::class,
+            static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
+        );
+
+        $diController = $container->get(CmdbController::class);
+        $this->assert($diController instanceof CmdbController, 'Container loest CmdbController inkl. SBOM-/OSV-Services auf');
+
+        $createSbom = new ReflectionMethod(CmdbController::class, 'createSbomService');
+        $createFeed = new ReflectionMethod(CmdbController::class, 'createFeedSyncService');
+
+        $diSbomSvc = $createSbom->invoke($diController);
+        $diFeedSvc = $createFeed->invoke($diController);
+        $this->assert($diSbomSvc instanceof SbomImportService, 'DI-CmdbController liefert injizierten SbomImportService');
+        $this->assert($diFeedSvc instanceof VulnerabilityFeedSyncService, 'DI-CmdbController liefert injizierten VulnerabilityFeedSyncService');
+
+        // 2. Fallback-Factory ohne DI (z. B. direkter Konstruktoraufruf) nutzt EmailNotificationTemplateRepository + PDO fehlerfrei
+        $dummyCmdbService = (new ReflectionClass(CmdbService::class))->newInstanceWithoutConstructor();
+        $manualController = new CmdbController($dummyCmdbService);
+
+        $fallbackSbomSvc = $createSbom->invoke($manualController, $pdo);
+        $fallbackFeedSvc = $createFeed->invoke($manualController, $pdo);
+        $this->assert($fallbackSbomSvc instanceof SbomImportService, 'CmdbController::createSbomService() Fallback instanziiert fehlerfrei');
+        $this->assert($fallbackFeedSvc instanceof VulnerabilityFeedSyncService, 'CmdbController::createFeedSyncService() Fallback instanziiert fehlerfrei');
+
+        // 3. Echter CycloneDX-SBOM-Import ueber den von CmdbController erzeugten Service funktioniert End-to-End
+        $sampleSbom = (string) json_encode([
+            'bomFormat'   => 'CycloneDX',
+            'specVersion' => '1.5',
+            'components'  => [
+                [
+                    'type'    => 'library',
+                    'name'    => 'openssl',
+                    'version' => '3.0.11-1~deb12u2',
+                    'purl'    => 'pkg:deb/debian/openssl@3.0.11-1%7Edeb12u2?arch=amd64&distro=debian-12&upstream=openssl',
+                ],
+            ],
+        ]);
+        $importRes = $fallbackSbomSvc->importSbomJson(701, $sampleSbom, 'ci-upload.cdx.json', 1, true, false);
+        $this->assert($importRes->componentsInserted === 1, 'SBOM-Import ueber CmdbController::createSbomService() importiert Komponenten fehlerfrei');
     }
 }
