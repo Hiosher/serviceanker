@@ -1954,6 +1954,7 @@ serviceanker/                       # Repository-Root
 │       ├── VulnerabilityBulkTriageAndExclusionsTest.php
 │       ├── VulnerabilityCmdbChangeIntegrationTest.php
 │       ├── VulnerabilityCoreAndGovernanceTest.php
+│       ├── VulnerabilityCorrelationPrecisionTest.php
 │       ├── VulnerabilityInventoryRecorrelationTest.php
 │       ├── VulnerabilityItsmReportingAndAiTest.php
 │       ├── VulnerabilityNotificationsAndBulkFindingsTest.php
