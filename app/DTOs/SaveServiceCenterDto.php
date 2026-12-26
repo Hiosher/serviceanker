@@ -35,5 +35,6 @@ final readonly class SaveServiceCenterDto
         public array $leadUserIds = [],
         public array $leadCustomGroupIds = [],
         public array $leadLdapGroupNames = [],
+        public bool $allowRequesterCoRequesters = true,
     ) {}
 }

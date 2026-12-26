@@ -55,6 +55,7 @@ return [
         'involvement_title'                => 'Offene Zuarbeiten & Genehmigungen',
         'involvement_approvals_label'      => 'Offene Genehmigungen',
         'involvement_collaborations_label' => 'Offene Zuarbeiten',
+        'involvement_co_requested_label'   => 'Mitgemeldete Tickets',
         'stat_vuln_open'                   => 'Offene Schwachstellen',
         'stat_vuln_meta'                   => '{critical} kritisch · {kev} KEV · {breached} SLA-Bruch',
         'stat_vuln_cockpit'                => 'Cockpit öffnen',

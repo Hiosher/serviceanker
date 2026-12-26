@@ -18,6 +18,7 @@ $serviceCenters = $serviceCenters ?? [];
 $selectedCi = $selectedCi ?? null;
 $activeUsers = $activeUsers ?? [];
 $availableCis = $availableCis ?? [];
+$isStaff = !empty($isStaff);
 $currentUserId = $currentUserId ?? (int) \App\Core\Session::get('user_id', 0);
 $incidentTemplatesJson = json_encode(array_map(fn($t) => [
     'id'                           => $t->id,
@@ -58,18 +59,49 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
         <?php endif; ?>
 
         <?php if (!empty($activeUsers) || ($selectedCi === null && !empty($availableCis))): ?>
-            <div class="grid-two-col">
-                <?php if (!empty($activeUsers)): ?>
-                    <div class="form-group">
-                        <label for="on_behalf_of_user_id"><?= _e('tickets.common.on_behalf_of_label') ?></label>
-                        <select id="on_behalf_of_user_id" name="on_behalf_of_user_id" class="form-control" data-searchable="true">
-                            <option value=""><?= _e('tickets.common.on_behalf_of_self') ?></option>
-                            <?php foreach ($activeUsers as $uOpt): ?>
-                                <?php if ($uOpt->id === $currentUserId) continue; ?>
-                                <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?> (<?= e($uOpt->email) ?>)</option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+            <div class="co-requester-section" data-co-requester-section="true">
+                <div class="grid-two-col">
+                    <?php if (!empty($activeUsers)): ?>
+                        <div class="form-group">
+                            <label for="on_behalf_of_user_id"><?= _e('tickets.common.on_behalf_of_label') ?></label>
+                            <select id="on_behalf_of_user_id" name="on_behalf_of_user_id" class="form-control" data-searchable="true">
+                                <option value=""><?= _e('tickets.common.on_behalf_of_self') ?></option>
+                                <?php foreach ($activeUsers as $uOpt): ?>
+                                    <?php if ($uOpt->id === $currentUserId) continue; ?>
+                                    <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <?php if (!$isStaff): ?>
+                                <small class="text-muted"><?= _e('tickets.co_requesters.on_behalf_end_user_hint') ?></small>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                    <?php if (!empty($activeUsers)): ?>
+                        <div class="form-group"
+                             data-co-requester-picker="true"
+                             data-max-co-requesters="20"
+                             data-current-user-id="<?= (int) $currentUserId ?>"
+                             data-is-staff="<?= $isStaff ? '1' : '0' ?>">
+                            <label for="incident_co_requester_select"><?= _e('tickets.co_requesters.form_create_label') ?></label>
+                            <div class="co-requester-picker-row">
+                                <select id="incident_co_requester_select" class="form-control" data-searchable="true" data-co-requester-select="true">
+                                    <option value=""><?= _e('tickets.co_requesters.form_create_placeholder') ?></option>
+                                    <?php foreach ($activeUsers as $uOpt): ?>
+                                        <?php if ($uOpt->id === $currentUserId) continue; ?>
+                                        <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" data-co-requester-add="true">
+                                    <?= svg_icon('plus') ?> <?= _e('tickets.co_requesters.form_create_btn_add') ?>
+                                </button>
+                            </div>
+                            <div class="co-requester-chips d-none" data-co-requester-chips="true"></div>
+                            <small class="text-muted"><?= _e('tickets.co_requesters.form_create_hint') ?></small>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <?php if (!$isStaff): ?>
+                    <p class="text-muted d-none" data-co-requester-restricted-hint="true"><?= _e('js.co_requesters.center_restricted_hint') ?></p>
                 <?php endif; ?>
                 <?php if ($selectedCi === null && !empty($availableCis)): ?>
                     <div class="form-group">
@@ -110,7 +142,9 @@ $incidentTemplatesJson = json_encode(array_map(fn($t) => [
                 <label for="service_center_id"><?= _e('tickets.common.service_center') ?></label>
                 <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
                     <?php foreach ($serviceCenters as $sc): ?>
-                        <option value="<?= e($sc->id) ?>" <?= $sc->slug === 'it' ? 'selected' : '' ?>>
+                        <option value="<?= e($sc->id) ?>"
+                                data-allow-co-requesters="<?= $sc->allowRequesterCoRequesters ? '1' : '0' ?>"
+                                <?= $sc->slug === 'it' ? 'selected' : '' ?>>
                             <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
                         </option>
                     <?php endforeach; ?>

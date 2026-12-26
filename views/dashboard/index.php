@@ -336,7 +336,7 @@ $isRequesterView = $profile === 'requester';
     <?php endif; ?>
 <?php endif; ?>
 
-<?php if (is_module_enabled('ticketing') && (($involvementCounts['open_collaborations'] ?? 0) > 0 || ($involvementCounts['pending_approvals'] ?? 0) > 0)): ?>
+<?php if (is_module_enabled('ticketing') && (($involvementCounts['open_collaborations'] ?? 0) > 0 || ($involvementCounts['pending_approvals'] ?? 0) > 0 || ($involvementCounts['co_requested'] ?? 0) > 0)): ?>
 <section class="card dashboard-involvement-card mb-lg" id="dashboard-involvement-widget">
     <div class="dashboard-involvement-head">
         <div class="dashboard-involvement-title-wrap">
@@ -356,6 +356,13 @@ $isRequesterView = $profile === 'requester';
                     <?= svg_icon('users', ['class' => 'icon']) ?>
                     <span><?= _e('portal.dashboard.involvement_collaborations_label') ?></span>
                     <span class="badge badge-info"><?= (int) $involvementCounts['open_collaborations'] ?></span>
+                </a>
+            <?php endif; ?>
+            <?php if (($involvementCounts['co_requested'] ?? 0) > 0): ?>
+                <a href="/tickets?involvement=co_requested" class="dashboard-involvement-pill is-collab">
+                    <?= svg_icon('user', ['class' => 'icon']) ?>
+                    <span><?= _e('portal.dashboard.involvement_co_requested_label') ?></span>
+                    <span class="badge badge-info"><?= (int) $involvementCounts['co_requested'] ?></span>
                 </a>
             <?php endif; ?>
         </div>

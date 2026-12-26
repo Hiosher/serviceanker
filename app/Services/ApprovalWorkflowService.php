@@ -37,6 +37,7 @@ use App\Repositories\IrmRepository;
 use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SlaRepository;
+use App\Repositories\TicketCoRequesterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserDeputyRepository;
 use App\Repositories\UserRepository;
@@ -67,6 +68,7 @@ final class ApprovalWorkflowService
     private UserRepository $userRepo;
     private ServiceCenterRepository $serviceCenterRepo;
     private ServiceCenterScopeService $scopeService;
+    private TicketCoRequesterRepository $coRequesterRepo;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -85,6 +87,7 @@ final class ApprovalWorkflowService
         ?UserRepository $userRepository = null,
         ?ServiceCenterRepository $serviceCenterRepository = null,
         ?ServiceCenterScopeService $scopeService = null,
+        ?TicketCoRequesterRepository $coRequesterRepository = null,
     ) {
         $this->workflowRepo = $workflowRepository ?? new WorkflowRepository($this->pdo);
         $this->slaRepo = $slaRepository ?? new SlaRepository($this->pdo);
@@ -93,6 +96,7 @@ final class ApprovalWorkflowService
         $this->customGroupRepo = $customGroupRepository ?? new CustomGroupRepository($this->pdo);
         $this->ldapGroupMappingRepo = $ldapGroupMappingRepository ?? new LdapGroupMappingRepository($this->pdo);
         $this->userRepo = $userRepository ?? new UserRepository($this->pdo);
+        $this->coRequesterRepo = $coRequesterRepository ?? new TicketCoRequesterRepository($this->pdo);
         $this->serviceCenterRepo = $serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
         $this->scopeService = $scopeService ?? new ServiceCenterScopeService($this->serviceCenterRepo, $this->userRepo);
     }
@@ -330,10 +334,11 @@ final class ApprovalWorkflowService
                     $roleSlug = 'teamlead';
                 }
 
-                // Auto-Approval-Prüfung
+                // Auto-Approval-Prüfung: Bei Im-Auftrag-Meldungen (`createdByUserId !== requesterId`) niemals
+                // automatisch genehmigen, da sonst Dritte im Namen eines Dataowners Freigaben umgehen könnten (F-114).
                 $isAutoApproved = false;
                 $autoApproveReason = 'Automatisch genehmigt: Ticketersteller ist verantwortlicher Genehmiger/Dataowner.';
-                $autoApproveSetting = !empty($config['auto_approve_if_requester']);
+                $autoApproveSetting = !empty($config['auto_approve_if_requester']) && !$ticket->isCreatedOnBehalf();
                 if ($autoApproveSetting) {
                     if ($approverId !== null && $ticket->requesterId === $approverId) {
                         $isAutoApproved = true;
@@ -836,13 +841,15 @@ final class ApprovalWorkflowService
         $requiredCount = max(1, min(10, $dto->requiredApprovalsCount));
         $targetDisplayLabel = '';
 
+        $blockedRequesterIds = $this->getBlockedRequesterUserIds($ticket);
+
         switch ($dto->approverSource) {
             case WorkflowApproverSource::USER:
                 $uid = (int) ($dto->approverUserId ?? 0);
                 if ($uid <= 0) {
                     throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.approver_required'));
                 }
-                if ($uid === $ticket->requesterId) {
+                if (in_array($uid, $blockedRequesterIds, true)) {
                     throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.cannot_approve_own_ticket'));
                 }
                 if ($uid === $actor->id) {
@@ -860,7 +867,7 @@ final class ApprovalWorkflowService
                     if ($dto->deputyUserId === $approverId) {
                         throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.deputy_same_as_approver'));
                     }
-                    if ($dto->deputyUserId === $ticket->requesterId || $dto->deputyUserId === $actor->id) {
+                    if (in_array($dto->deputyUserId, $blockedRequesterIds, true) || $dto->deputyUserId === $actor->id) {
                         throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.deputy_self_conflict'));
                     }
                     $depUser = $this->userRepo->findById($dto->deputyUserId);
@@ -878,7 +885,7 @@ final class ApprovalWorkflowService
                 }
                 $positionId = $preview['position_id'];
                 $approverId = $preview['user_id'];
-                if ($approverId !== null && ($approverId === $ticket->requesterId || $approverId === $actor->id)) {
+                if ($approverId !== null && (in_array($approverId, $blockedRequesterIds, true) || $approverId === $actor->id)) {
                     throw new ValidationException(Translator::trans('tickets.adhoc_approval.errors.supervisor_self_conflict'));
                 }
                 $roleSlug = 'irm_supervisor';
@@ -905,7 +912,7 @@ final class ApprovalWorkflowService
                     $holders = $this->irmRepo->findUsersByPosition($positionId, onlyActive: true);
                     $eligibleCount = 0;
                     foreach ($holders as $h) {
-                        if ($h->userId !== $ticket->requesterId && $h->userId !== $actor->id) {
+                        if (!in_array($h->userId, $blockedRequesterIds, true) && $h->userId !== $actor->id) {
                             $eligibleCount++;
                         }
                     }
@@ -935,7 +942,7 @@ final class ApprovalWorkflowService
                     $members = $this->customGroupRepo->findMemberUserIds($customGroupId);
                     $eligibleCount = 0;
                     foreach ($members as $mid) {
-                        if ($mid !== $ticket->requesterId && $mid !== $actor->id) {
+                        if (!in_array($mid, $blockedRequesterIds, true) && $mid !== $actor->id) {
                             $eligibleCount++;
                         }
                     }
@@ -965,7 +972,7 @@ final class ApprovalWorkflowService
                 }
                 $eligibleLeadCount = 0;
                 foreach ($leadUsers as $lu) {
-                    if ($lu->id !== $ticket->requesterId && $lu->id !== $actor->id) {
+                    if (!in_array($lu->id, $blockedRequesterIds, true) && $lu->id !== $actor->id) {
                         $eligibleLeadCount++;
                     }
                 }
@@ -1288,7 +1295,7 @@ final class ApprovalWorkflowService
 
         try {
             $ticket = $this->ticketRepository->findById($approval->ticketId);
-            if ($ticket !== null && $ticket->requesterId === $userId) {
+            if ($ticket !== null && in_array($userId, $this->getBlockedRequesterUserIds($ticket), true)) {
                 return false;
             }
         } catch (Throwable) {
@@ -1636,7 +1643,7 @@ final class ApprovalWorkflowService
 
         try {
             $ticket = $this->ticketRepository->findById($ticketId);
-            if ($ticket !== null && $ticket->requesterId === $userId) {
+            if ($ticket !== null && in_array($userId, $this->getBlockedRequesterUserIds($ticket), true)) {
                 return false;
             }
         } catch (Throwable) {
@@ -1787,12 +1794,12 @@ final class ApprovalWorkflowService
             }
         }
 
-        $requesterId = $ticket?->requesterId;
+        $blockedRequesterIds = $ticket !== null ? $this->getBlockedRequesterUserIds($ticket) : [];
         $requestedBy = $approval->requestedByUserId;
 
         $users = [];
         foreach (array_values(array_unique(array_map('intval', $userIds))) as $uid) {
-            if ($uid <= 0 || ($requesterId !== null && $uid === $requesterId) || ($requestedBy !== null && $uid === $requestedBy)) {
+            if ($uid <= 0 || in_array($uid, $blockedRequesterIds, true) || ($requestedBy !== null && $uid === $requestedBy)) {
                 continue;
             }
             $u = $this->userRepo->findById($uid);
@@ -1802,6 +1809,28 @@ final class ApprovalWorkflowService
         }
 
         return $users;
+    }
+
+    /**
+     * Liefert alle per 4-Augen-Prinzip von Genehmigungen ausgeschlossenen Melder-IDs
+     * (Hauptmelder, Ersteller bei Im-Auftrag, aktive Mitmelder, F-114).
+     *
+     * @return list<int>
+     */
+    private function getBlockedRequesterUserIds(Ticket $ticket): array
+    {
+        $blocked = [$ticket->requesterId];
+        if ($ticket->createdByUserId !== null && $ticket->createdByUserId > 0) {
+            $blocked[] = $ticket->createdByUserId;
+        }
+        try {
+            foreach ($this->coRequesterRepo->findUserIdsByTicketId($ticket->id) as $coUid) {
+                $blocked[] = $coUid;
+            }
+        } catch (Throwable) {
+        }
+
+        return array_values(array_unique($blocked));
     }
 
     private function assertCanRequestAdhocApproval(Ticket $ticket, int $actorUserId): User

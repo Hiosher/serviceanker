@@ -26,6 +26,8 @@ use App\Events\TicketApprovalRejectedEvent;
 use App\Events\TicketAssignedEvent;
 use App\Events\TicketCollaborationAddedEvent;
 use App\Events\TicketCollaborationCompletedEvent;
+use App\Events\TicketCommentedEvent;
+use App\Events\TicketCoRequesterAddedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketFullyApprovedEvent;
 use App\Events\TicketStatusChangedEvent;
@@ -70,6 +72,10 @@ final class EventDispatcher
         // Ticket-Kollaboration & Ad-hoc-Genehmigungen (F-077)
         $dispatcher->listen(TicketCollaborationAddedEvent::class, QueueNotificationMailListener::class);
         $dispatcher->listen(TicketCollaborationCompletedEvent::class, QueueNotificationMailListener::class);
+
+        // Mehrere Melder (Mitmelder) & öffentliche Kommentare (F-114)
+        $dispatcher->listen(TicketCoRequesterAddedEvent::class, QueueNotificationMailListener::class);
+        $dispatcher->listen(TicketCommentedEvent::class, QueueNotificationMailListener::class);
 
         $dispatcher->listen(SlaBreachedEvent::class, QueueWebhookEventListener::class);
         $dispatcher->listen(ApprovalRequestedEvent::class, QueueWebhookEventListener::class);

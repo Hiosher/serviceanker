@@ -177,8 +177,9 @@ final readonly class ServiceCenterController
                 'slug'               => $center->slug,
                 'codePrefix'         => $center->codePrefix,
                 'description'        => $center->description ?? '',
-                'isConfidential'     => $center->isConfidential,
-                'isActive'           => $center->isActive,
+                'isConfidential'             => $center->isConfidential,
+                'allowRequesterCoRequesters' => $center->allowRequesterCoRequesters,
+                'isActive'                   => $center->isActive,
                 'isCsatEnabled'      => $center->isCsatEnabled,
                 'aiEnabled'          => $center->aiEnabled,
                 'openTicketCount'    => $center->openTicketCount,
@@ -264,22 +265,30 @@ final readonly class ServiceCenterController
             ? (int) $request->input('primary_user_id')
             : null;
 
+        $isConfidential = (bool) $request->input('is_confidential', false);
+        $allowRequesterCoRequesters = $request->input('allow_requester_co_requesters_present') !== null
+            ? (bool) $request->input('allow_requester_co_requesters', false)
+            : ($request->input('allow_requester_co_requesters') !== null
+                ? (bool) $request->input('allow_requester_co_requesters')
+                : !$isConfidential);
+
         $dto = new SaveServiceCenterDto(
-            id:                  null,
-            slug:                trim((string) $request->input('slug', '')),
-            codePrefix:          trim((string) $request->input('code_prefix', 'IT')),
-            name:                trim((string) $request->input('name', '')),
-            description:         trim((string) $request->input('description', '')) ?: null,
-            contactEmail:        trim((string) $request->input('contact_email', '')) ?: null,
-            defaultSlaProfileId: null,
-            isConfidential:      (bool) $request->input('is_confidential', false),
-            isActive:            (bool) $request->input('is_active', false),
-            isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
-            aiEnabled:           (bool) $request->input('ai_enabled', false),
-            agentUserIds:        $agentUserIds,
-            primaryUserId:       $primaryUserId,
-            customGroupIds:      $customGroupIds,
-            ldapGroupNames:      $ldapGroupNames,
+            id:                         null,
+            slug:                       trim((string) $request->input('slug', '')),
+            codePrefix:                 trim((string) $request->input('code_prefix', 'IT')),
+            name:                       trim((string) $request->input('name', '')),
+            description:                trim((string) $request->input('description', '')) ?: null,
+            contactEmail:               trim((string) $request->input('contact_email', '')) ?: null,
+            defaultSlaProfileId:        null,
+            isConfidential:             $isConfidential,
+            isActive:                   (bool) $request->input('is_active', false),
+            isCsatEnabled:              (bool) $request->input('is_csat_enabled', false),
+            aiEnabled:                  (bool) $request->input('ai_enabled', false),
+            agentUserIds:               $agentUserIds,
+            primaryUserId:              $primaryUserId,
+            customGroupIds:             $customGroupIds,
+            ldapGroupNames:             $ldapGroupNames,
+            allowRequesterCoRequesters: $allowRequesterCoRequesters,
         );
 
         try {
@@ -316,18 +325,26 @@ final readonly class ServiceCenterController
                 ? (trim((string) $contactEmailInput) ?: null)
                 : $existing->contactEmail;
 
+            $isConfidentialUpdate = (bool) $request->input('is_confidential', false);
+            $allowCoReqUpdate = $request->input('allow_requester_co_requesters_present') !== null
+                ? (bool) $request->input('allow_requester_co_requesters', false)
+                : ($request->input('allow_requester_co_requesters') !== null
+                    ? (bool) $request->input('allow_requester_co_requesters')
+                    : $existing->allowRequesterCoRequesters);
+
             $dto = new SaveServiceCenterDto(
-                id:                  $centerId,
-                slug:                trim((string) $request->input('slug', '')),
-                codePrefix:          trim((string) $request->input('code_prefix', 'IT')),
-                name:                trim((string) $request->input('name', '')),
-                description:         trim((string) $request->input('description', '')) ?: null,
-                contactEmail:        $resolvedContactEmail,
-                defaultSlaProfileId: $existing->defaultSlaProfileId,
-                isConfidential:      (bool) $request->input('is_confidential', false),
-                isActive:            $existing->isActive,
-                isCsatEnabled:       (bool) $request->input('is_csat_enabled', false),
-                aiEnabled:           (bool) $request->input('ai_enabled', false),
+                id:                         $centerId,
+                slug:                       trim((string) $request->input('slug', '')),
+                codePrefix:                 trim((string) $request->input('code_prefix', 'IT')),
+                name:                       trim((string) $request->input('name', '')),
+                description:                trim((string) $request->input('description', '')) ?: null,
+                contactEmail:               $resolvedContactEmail,
+                defaultSlaProfileId:        $existing->defaultSlaProfileId,
+                isConfidential:             $isConfidentialUpdate,
+                isActive:                   $existing->isActive,
+                isCsatEnabled:              (bool) $request->input('is_csat_enabled', false),
+                aiEnabled:                  (bool) $request->input('ai_enabled', false),
+                allowRequesterCoRequesters: $allowCoReqUpdate,
             );
 
             $center = $this->serviceCenterService->updateCenter(

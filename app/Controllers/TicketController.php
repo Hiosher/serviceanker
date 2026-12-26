@@ -8,11 +8,13 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AddTicketCoRequesterDto;
 use App\DTOs\AddTicketCollaborationDto;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\ApplyWorkaroundDto;
 use App\DTOs\AssignTicketDto;
 use App\DTOs\CancelAdhocApprovalDto;
+use App\DTOs\ChangePrimaryRequesterDto;
 use App\DTOs\ChangeTicketStatusDto;
 use App\DTOs\CompleteTicketCollaborationDto;
 use App\DTOs\CreateIncidentDto;
@@ -22,6 +24,7 @@ use App\DTOs\DecideApprovalDto;
 use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\PaginationDto;
+use App\DTOs\RemoveTicketCoRequesterDto;
 use App\DTOs\RemoveTicketCollaborationDto;
 use App\DTOs\RequestAdhocApprovalDto;
 use App\DTOs\SendTicketEmailDto;
@@ -50,6 +53,7 @@ use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
 use App\Services\TicketAutoCloseService;
 use App\Services\TicketCollaborationService;
+use App\Services\TicketCoRequesterService;
 use App\Services\TicketCustomFieldFormatterService;
 use App\Services\TicketEmailService;
 use App\Services\TicketService;
@@ -90,6 +94,7 @@ final readonly class TicketController
         private ?\App\Services\ServiceCenterScopeService $scopeService = null,
         private ?TicketCustomFieldFormatterService $customFieldFormatter = null,
         private ?TicketAutoCloseService $ticketAutoCloseService = null,
+        private ?TicketCoRequesterService $coRequesterService = null,
     ) {}
 
     public function index(Request $request): void
@@ -184,7 +189,7 @@ final readonly class TicketController
         }
 
         $involvementRaw = trim((string) $request->input('involvement', ''));
-        $involvementFilter = in_array($involvementRaw, ['collaborations', 'pending_approvals'], true)
+        $involvementFilter = in_array($involvementRaw, ['collaborations', 'pending_approvals', 'co_requested'], true)
             ? $involvementRaw
             : null;
         if ($involvementFilter !== null) {
@@ -530,7 +535,7 @@ final readonly class TicketController
         }
 
         $activeUsers = [];
-        if ($isStaff && $this->userRepository !== null) {
+        if (!Session::isReadOnlyRevisor() && $this->userRepository !== null) {
             try {
                 $activeUsers = $this->userRepository->findAllActive();
             } catch (Throwable) {}
@@ -552,20 +557,25 @@ final readonly class TicketController
             'categories'           => $allCategories,
             'structuredCategories' => $structuredCategories,
             'serviceCenters'       => $activeServiceCenters,
-            'activeBanners'      => $activeBanners,
-            'selectedCi'         => $selectedCi,
-            'activeUsers'        => $activeUsers,
-            'availableCis'       => $availableCis,
-            'currentUserId'      => (int) Session::get('user_id', 0),
-            'initialTitle'       => (string) ($request->query('title') ?? $request->input('title', '')),
-            'initialDescription' => (string) ($request->query('description') ?? $request->input('description', '')),
+            'activeBanners'        => $activeBanners,
+            'selectedCi'           => $selectedCi,
+            'activeUsers'          => $activeUsers,
+            'availableCis'         => $availableCis,
+            'isStaff'              => $isStaff,
+            'currentUserId'        => (int) Session::get('user_id', 0),
+            'initialTitle'         => (string) ($request->query('title') ?? $request->input('title', '')),
+            'initialDescription'   => (string) ($request->query('description') ?? $request->input('description', '')),
         ]);
     }
 
     public function storeIncident(Request $request): void
     {
         $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
         $effectiveRequesterId = $this->resolveOnBehalfOfRequesterId($request, $userId);
+        $coRequesterUserIds   = $this->parseCoRequesterUserIds($request);
 
         $userPriority = (string) $request->input('user_priority', '');
         if ($userPriority !== '' && (!$request->has('impact') || $request->input('impact') === '')) {
@@ -594,16 +604,18 @@ final readonly class TicketController
             : null;
 
         $dto = new CreateIncidentDto(
-            title:           (string) $request->input('title', ''),
-            description:     (string) $request->input('description', ''),
-            category:        (string) $request->input('category', ''),
-            impact:          $impact,
-            urgency:         $urgency,
-            requesterId:     $effectiveRequesterId,
-            attachment:      $request->file('attachment'),
-            ipAddress:       $request->ip(),
-            userAgent:       $request->userAgent(),
-            serviceCenterId: $serviceCenterId,
+            title:              (string) $request->input('title', ''),
+            description:        (string) $request->input('description', ''),
+            category:           (string) $request->input('category', ''),
+            impact:             $impact,
+            urgency:            $urgency,
+            requesterId:        $effectiveRequesterId,
+            attachment:         $request->file('attachment'),
+            ipAddress:          $request->ip(),
+            userAgent:          $request->userAgent(),
+            serviceCenterId:    $serviceCenterId,
+            createdByUserId:    $userId,
+            coRequesterUserIds: $coRequesterUserIds,
         );
 
         try {
@@ -681,33 +693,55 @@ final readonly class TicketController
         $selectedCategory = trim((string) $request->input('category', ''));
 
         $activeUsers = [];
-        if ($isStaff && $this->userRepository !== null) {
+        if (!Session::isReadOnlyRevisor() && $this->userRepository !== null) {
             try {
                 $activeUsers = $this->userRepository->findAllActive();
             } catch (Throwable) {}
         }
 
+        $allowOnBehalfForEndUser = $isStaff;
+        $allowCoRequestersForEndUser = $isStaff;
+        if (!$isStaff && $activeItem !== null) {
+            $targetCenterId = $activeItem->defaultServiceCenterId;
+            $centerAllows = true;
+            foreach ($activeServiceCenters as $sc) {
+                if ($targetCenterId !== null && $sc->id === $targetCenterId) {
+                    $centerAllows = $sc->allowRequesterCoRequesters;
+                    break;
+                }
+            }
+            $allowOnBehalfForEndUser = $centerAllows && $activeItem->allowOnBehalfOf;
+            $allowCoRequestersForEndUser = $centerAllows && $activeItem->allowCoRequesters;
+        }
+
         View::render('tickets/create_request', [
-            'pageTitle'            => $activeItem !== null
+            'pageTitle'                   => $activeItem !== null
                 ? Translator::trans('tickets.page_titles.create_request_item', ['name' => $activeItem->name])
                 : Translator::trans('tickets.page_titles.create_request_catalog'),
-            'catalogItems'         => $catalogItems,
-            'selectedCatalogId'    => $selectedCatalogId,
-            'activeItem'           => $activeItem,
-            'urgencies'            => Urgency::cases(),
-            'serviceCenters'       => $activeServiceCenters,
-            'categories'           => $categories,
-            'searchQuery'          => $searchQuery,
-            'selectedCategory'     => $selectedCategory,
-            'activeUsers'          => $activeUsers,
-            'currentUserId'        => (int) Session::get('user_id', 0),
+            'catalogItems'                => $catalogItems,
+            'selectedCatalogId'           => $selectedCatalogId,
+            'activeItem'                  => $activeItem,
+            'urgencies'                   => Urgency::cases(),
+            'serviceCenters'              => $activeServiceCenters,
+            'categories'                  => $categories,
+            'searchQuery'                 => $searchQuery,
+            'selectedCategory'            => $selectedCategory,
+            'activeUsers'                 => $activeUsers,
+            'isStaff'                     => $isStaff,
+            'allowOnBehalfForEndUser'     => $allowOnBehalfForEndUser,
+            'allowCoRequestersForEndUser' => $allowCoRequestersForEndUser,
+            'currentUserId'               => (int) Session::get('user_id', 0),
         ]);
     }
 
     public function storeRequest(Request $request): void
     {
-        $userId               = (int) Session::get('user_id', 0);
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
         $effectiveRequesterId = $this->resolveOnBehalfOfRequesterId($request, $userId);
+        $coRequesterUserIds   = $this->parseCoRequesterUserIds($request);
         $catalogItemId        = (int) $request->input('catalog_item_id', 0);
 
         try {
@@ -725,16 +759,18 @@ final readonly class TicketController
             : null;
 
         $dto = new CreateServiceRequestDto(
-            catalogItemId:   $catalogItemId,
-            title:           (string) $request->input('title', ''),
-            description:     (string) $request->input('description', ''),
-            urgency:         $urgency,
-            customFields:    $customFields,
-            requesterId:     $effectiveRequesterId,
-            attachment:      $request->file('attachment'),
-            ipAddress:       $request->ip(),
-            userAgent:       $request->userAgent(),
-            serviceCenterId: $serviceCenterId,
+            catalogItemId:      $catalogItemId,
+            title:              (string) $request->input('title', ''),
+            description:        (string) $request->input('description', ''),
+            urgency:            $urgency,
+            customFields:       $customFields,
+            requesterId:        $effectiveRequesterId,
+            attachment:         $request->file('attachment'),
+            ipAddress:          $request->ip(),
+            userAgent:          $request->userAgent(),
+            serviceCenterId:    $serviceCenterId,
+            createdByUserId:    $userId,
+            coRequesterUserIds: $coRequesterUserIds,
         );
 
         try {
@@ -951,13 +987,20 @@ final readonly class TicketController
         $ldapGroupNames = [];
         $requesterSupervisorPreview = null;
 
-        if ($canCollaborate || $canRequestApproval) {
+        $coRequesters = $details['coRequesters'] ?? [];
+        $canManageCoRequesters = !empty($details['canManageCoRequesters']);
+        $canChangePrimaryRequester = !empty($details['canChangePrimaryRequester']);
+
+        if ($canCollaborate || $canRequestApproval || $canManageCoRequesters || $canChangePrimaryRequester) {
             if ($this->userRepository !== null) {
                 try {
                     $allActiveUsers = $this->userRepository->findAllActive();
                 } catch (Throwable) {
                 }
             }
+        }
+
+        if ($canCollaborate || $canRequestApproval) {
             if ($this->customGroupRepository !== null) {
                 try {
                     $activeCustomGroups = $this->customGroupRepository->findAll(onlyActive: true);
@@ -1068,14 +1111,32 @@ final readonly class TicketController
             && $role->isStaff()
             && $ticket->status !== TicketStatus::CLOSED;
 
+        $coRequesterCcList = [];
+        $primaryEmailLower = strtolower(trim((string) ($details['ticket']->requesterEmail ?? '')));
+        foreach ($coRequesters as $coReq) {
+            $coEmail = trim($coReq->userEmail);
+            if ($coEmail !== '' && strtolower($coEmail) !== $primaryEmailLower) {
+                $coRequesterCcList[] = $coEmail;
+            }
+        }
+        $coRequesterCcEmails = implode(', ', array_values(array_unique($coRequesterCcList)));
+
         View::render('tickets/show', [
-            'pageTitle'                  => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
-            'ticket'                     => $details['ticket'],
-            'catalogItem'                => $details['catalogItem'],
-            'formattedCustomFields'      => $formattedCustomFields,
-            'changeDetail'               => $changeDetail,
-            'autoCloseStatus'            => $autoCloseStatus,
-            'canToggleAutoCloseExempt'   => $canToggleAutoCloseExempt,
+            'pageTitle'                          => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
+            'ticket'                             => $details['ticket'],
+            'catalogItem'                        => $details['catalogItem'],
+            'formattedCustomFields'              => $formattedCustomFields,
+            'changeDetail'                       => $changeDetail,
+            'autoCloseStatus'                    => $autoCloseStatus,
+            'canToggleAutoCloseExempt'           => $canToggleAutoCloseExempt,
+            'coRequesters'                       => $coRequesters,
+            'isPrimaryRequester'                 => !empty($details['isPrimaryRequester']),
+            'isCoRequester'                      => !empty($details['isCoRequester']),
+            'canManageCoRequesters'              => $canManageCoRequesters,
+            'canChangePrimaryRequester'          => $canChangePrimaryRequester,
+            'requiresCoRequesterConfidentialAck' => !empty($details['requiresCoRequesterConfidentialAck']),
+            'coRequesterCcEmails'                => $coRequesterCcEmails,
+            'currentUserId'                      => $userId,
             'linkedProblem'              => $linkedProblem,
             'majorIncident'              => $majorIncident,
             'cannedResponses'            => $cannedResponsesPayload,
@@ -1211,15 +1272,21 @@ final readonly class TicketController
         $reason         = (string) $request->input('transfer_reason', '');
         $version        = (int) $request->input('version', 1);
 
+        $coReqTransferAction = trim((string) $request->input('co_requester_transfer_action', ''));
+        $removeCoRequesters = ($coReqTransferAction === 'remove');
+        $keepCoRequestersAck = ($coReqTransferAction === 'keep');
+
         $dto = new TransferTicketServiceCenterDto(
-            ticketId:              $ticketId,
-            targetServiceCenterId: $targetCenterId,
-            targetAgentId:         $targetAgentId,
-            transferReason:        $reason,
-            actorUserId:           $actorUserId,
-            expectedVersion:       $version,
-            ipAddress:             $request->ip(),
-            userAgent:             $request->userAgent(),
+            ticketId:                      $ticketId,
+            targetServiceCenterId:         $targetCenterId,
+            targetAgentId:                 $targetAgentId,
+            transferReason:                $reason,
+            actorUserId:                   $actorUserId,
+            expectedVersion:               $version,
+            ipAddress:                     $request->ip(),
+            userAgent:                     $request->userAgent(),
+            removeCoRequesters:            $removeCoRequesters,
+            keepCoRequestersAcknowledged:  $keepCoRequestersAck,
         );
 
         try {
@@ -1985,11 +2052,120 @@ final readonly class TicketController
     /**
      * Löst bei Staff-Benutzern (ticket.work) eine optionale „Im Namen von“-Melder-ID fail-safe auf (F-093).
      */
+    public function addCoRequester(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+        if ($this->coRequesterService === null) {
+            Response::abort($request, 500, 'TicketCoRequesterService ist nicht verfügbar.');
+        }
+
+        $targetUserId = (int) $request->input('target_user_id', 0);
+        $confidentialAck = (string) $request->input('confidential_acknowledged', '') === '1';
+
+        try {
+            $added = $this->coRequesterService->addCoRequester(new AddTicketCoRequesterDto(
+                ticketId:                 $ticketId,
+                targetUserId:             $targetUserId,
+                actorUserId:              $actorUserId,
+                actorRole:                $this->currentUserRole(),
+                confidentialAcknowledged: $confidentialAck,
+                ipAddress:                $request->ip(),
+                userAgent:                $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('tickets.co_requesters.flash.added', [
+                'name' => $added->userName,
+            ]));
+        } catch (ValidationException|AuthorizationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId . '#ticket-co-requesters-card');
+    }
+
+    public function removeCoRequester(Request $request, string $id, string $targetUserId): void
+    {
+        $ticketId = (int) $id;
+        $targetUid = (int) $targetUserId;
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+        if ($this->coRequesterService === null) {
+            Response::abort($request, 500, 'TicketCoRequesterService ist nicht verfügbar.');
+        }
+
+        $isSelfLeave = ($actorUserId === $targetUid);
+        $canViewAll = Session::hasPermission('ticket.view.all');
+
+        try {
+            $this->coRequesterService->removeCoRequester(new RemoveTicketCoRequesterDto(
+                ticketId:     $ticketId,
+                targetUserId: $targetUid,
+                actorUserId:  $actorUserId,
+                actorRole:    $this->currentUserRole(),
+                ipAddress:    $request->ip(),
+                userAgent:    $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans(
+                $isSelfLeave ? 'tickets.co_requesters.flash.self_left' : 'tickets.co_requesters.flash.removed'
+            ));
+            if ($isSelfLeave && !$canViewAll) {
+                Response::redirect('/tickets');
+                return;
+            }
+        } catch (ValidationException|AuthorizationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId . '#ticket-co-requesters-card');
+    }
+
+    public function changePrimaryRequester(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+        if ($this->coRequesterService === null) {
+            Response::abort($request, 500, 'TicketCoRequesterService ist nicht verfügbar.');
+        }
+
+        $newRequesterId = (int) $request->input('new_requester_user_id', 0);
+        $keepPreviousPresent = $request->input('keep_previous_present') !== null;
+        $keepPrevious = $keepPreviousPresent
+            ? (string) $request->input('keep_previous_as_co_requester', '') === '1'
+            : ((string) $request->input('keep_previous_as_co_requester', '1') === '1');
+        $confidentialAck = (string) $request->input('confidential_acknowledged', '') === '1';
+
+        try {
+            $updated = $this->coRequesterService->changePrimaryRequester(new ChangePrimaryRequesterDto(
+                ticketId:                  $ticketId,
+                newRequesterUserId:        $newRequesterId,
+                actorUserId:               $actorUserId,
+                actorRole:                 $this->currentUserRole(),
+                keepPreviousAsCoRequester: $keepPrevious,
+                confidentialAcknowledged:  $confidentialAck,
+                ipAddress:                 $request->ip(),
+                userAgent:                 $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('tickets.co_requesters.flash.primary_changed', [
+                'name' => $updated->requesterName,
+            ]));
+        } catch (ValidationException|AuthorizationException|NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId . '#ticket-co-requesters-card');
+    }
+
     private function resolveOnBehalfOfRequesterId(Request $request, int $actorUserId): int
     {
-        $roleSlug = (string) Session::get('role_slug', 'requester');
-        $isStaff  = !Session::isReadOnlyRevisor() && (Session::hasPermission('ticket.work') || in_array($roleSlug, ['agent', 'teamlead', 'admin'], true));
-        if (!$isStaff || $this->userRepository === null) {
+        if (Session::isReadOnlyRevisor() || $this->userRepository === null) {
             return $actorUserId;
         }
 
@@ -2000,13 +2176,37 @@ final readonly class TicketController
 
         try {
             $targetUser = $this->userRepository->findById($requestedId);
-            if ($targetUser !== null && $targetUser->isActive) {
+            if ($targetUser !== null && $targetUser->isActive && !$targetUser->isAnonymized) {
                 return $targetUser->id;
             }
         } catch (Throwable) {
         }
 
         return $actorUserId;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function parseCoRequesterUserIds(Request $request): array
+    {
+        $raw = $request->input('co_requester_user_ids', []);
+        if (is_string($raw) && trim($raw) !== '') {
+            $raw = explode(',', $raw);
+        }
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($raw as $val) {
+            $uid = (int) $val;
+            if ($uid > 0 && !in_array($uid, $ids, true)) {
+                $ids[] = $uid;
+            }
+        }
+
+        return $ids;
     }
 
     private function canAccessConfidentialServiceCenter(?int $serviceCenterId, int $userId): bool

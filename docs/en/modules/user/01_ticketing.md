@@ -62,13 +62,14 @@ stateDiagram-v2
 1. **Report an Incident (`/tickets/create-incident`):**
    * Select the responsible **Service Center** and **Category**.
    * Enter a **Title**. Review the automatically displayed Knowledge Base suggestions (*Smart-Search Ticket Deflection*). If an article solves your issue, click **"Problem solved (no ticket needed)"**.
-   * Otherwise, add a description, choose *Impact* and *Urgency*, optionally attach files, and click **Submit Incident**.
+   * Otherwise, add a description, choose *Impact* and *Urgency*, optionally specify another user under **On Behalf Of** or up to 20 active **Additional Requesters (Co-Requesters)** (when permitted by the Service Center), optionally attach files, and click **Submit Incident**.
 2. **Submit a Service Request (`/tickets/create-request`):**
    * Choose the desired offering from the Service Catalog.
-   * Complete the dynamic custom fields (including any CMDB asset selection or conditionally required fields) and submit the request.
-3. **Answer Follow-Up Questions & Confirm Resolution (`/tickets/{id}`):**
-   * If your ticket is in *Waiting for Reply* status, post a comment or reply directly via email — this automatically transitions the ticket back to *In Progress*.
-   * Once the ticket is *Resolved*, click **"Confirm Solution & Close"** or post a public portal/email reply to automatically reopen it (whenever permitted by the requester transition matrix). If no reply is received by the displayed scheduled auto-close date, the ticket is closed automatically (optionally preceded by a reminder email); agents can permanently pause automatic closure on individual tickets when required.
+   * Complete the dynamic custom fields (including any CMDB asset selection, conditionally required fields, and optional **On Behalf Of** / **Co-Requesters** when permitted by the Service Center and template) and submit the request.
+3. **Answer Follow-Up Questions, Manage Co-Requesters & Confirm Resolution (`/tickets/{id}`):**
+   * If your ticket is in *Waiting for Reply* status, both primary requesters and active co-requesters can post a comment or reply directly via email — automatically transitioning the ticket back to *In Progress*.
+   * In the ticket list, co-requested tickets appear in **"My Tickets"** (with *Co-Requester* / *On Behalf Of* badges) and under the **"Co-Requested"** quick filter. Primary requesters manage co-requesters on open tickets in the **"Requesters & Co-Requesters"** sidebar card; co-requesters can remove themselves anytime via **"Leave Ticket"**.
+   * Once the ticket is *Resolved*, click **"Confirm Solution & Close"** or post a public portal/email reply to automatically reopen it (whenever permitted by the requester transition matrix). If no reply is received by the displayed scheduled auto-close date, the ticket is closed automatically (optionally preceded by a reminder email to all active requesters); agents can permanently pause automatic closure on individual tickets when required.
 
 ### 3.2 For Agents & Teamleads: Efficient Ticket Handling
 1. **Use Queues, Column-Header Filters & Custom Columns (`/tickets`):**
@@ -81,11 +82,12 @@ stateDiagram-v2
 3. **Communication: Public, Internal & Email Threading:**
    * **Public Comment:** Visible to the requester in the portal and sent via notification.
    * **Internal Note:** Visible only to support staff (ideal for technical handoffs).
-   * **Send / Reply / Forward Email:** Use the **Reply** (`Re:`) or **Forward** (`Fwd:`) buttons directly on an inbound email in the ticket history to correspond with the requester or external third parties (e.g., vendor support) using the official Service Center email address.
-4. **Collaborations, Ad-hoc Approvals, Subtasks & Service Center Transfer:**
+   * **Send / Reply / Forward Email:** Use the **Reply** (`Re:`) or **Forward** (`Fwd:`) buttons directly on an inbound email in the ticket history to correspond with the requester or external third parties (e.g., vendor support) using the official Service Center email address. When emailing the *Requester*, active co-requesters are automatically prefilled into `CC` (and automatically cleared when switching to *External Third Party* to prevent accidental leaks).
+4. **Co-Requesters & Primary Requester, Collaborations, Ad-hoc Approvals, Subtasks & Service Center Transfer:**
+   * **Requesters & Co-Requesters:** Inside the **"Requesters & Co-Requesters"** sidebar card, manage up to 20 active co-requesters (requiring explicit confirmation in confidential Service Centers) and **change the primary requester** on open tickets (optionally keeping the previous primary requester as a co-requester). Primary requester, creator, and co-requesters remain strictly barred from approvals and internal collaborations on the same ticket (four-eyes & anti-leak).
    * **Collaborators & Input:** Click **"Collaborate"** to invite people (including domain experts), groups, organizational positions, or another Service Center for internal input without giving up ownership. Collaborators can post internal notes and mark their input completed; open collaborations do not block ticket closure.
    * **Ad-hoc Approvals:** Click **"Approval"** to request runtime approvals from individuals (including deputies), the requester's supervisor, organizational positions, or groups (with optional multi-eye quorum). While an approval is pending, resolving or closing the ticket is blocked; open requests can be cancelled with a mandatory reason.
-   * **Subtasks & Transfer:** Create **Subtasks** in the right-hand sidebar and check them off step by step. If an item permanently belongs in a different domain (e.g., from *IT* to *HR*), click **"Switch Center"** in the footer bar, choose the target Service Center, and provide a handoff note.
+   * **Subtasks & Transfer:** Create **Subtasks** in the right-hand sidebar and check them off step by step. If an item permanently belongs in a different domain (e.g., from *IT* to *HR*), click **"Switch Center"** in the footer bar, choose the target Service Center, and provide a handoff note. If the ticket has active co-requesters and the target center is confidential or restricted, explicitly choose whether to remove them (default) or keep them.
 
 ### 3.3 For Approvers: Deciding on Approval Steps
 1. Open the ticket via the email deep link, the *Open Collaborations & Approvals* dashboard card, or the **"Pending Approvals"** ticket filter.

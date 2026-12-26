@@ -17,6 +17,7 @@ use App\Exceptions\ValidationException;
 use App\Models\ServiceCenter;
 use App\Models\Ticket;
 use App\Repositories\ServiceCenterRepository;
+use App\Repositories\TicketCoRequesterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use PDO;
@@ -36,6 +37,7 @@ final readonly class TicketTransferService
         private AuditLoggerService $auditLogger,
         private EventDispatcher $eventDispatcher,
         private ClockInterface $clock,
+        private ?TicketCoRequesterRepository $coRequesterRepository = null,
     ) {}
 
     public function transferToServiceCenter(TransferTicketServiceCenterDto $dto): Ticket
@@ -141,7 +143,29 @@ final readonly class TicketTransferService
             }
         }
 
+        // 5b. Vertrauliches / restriktives Ziel-Center bei bestehenden Mitmeldern (F-114)
+        $coReqRepo = $this->coRequesterRepository ?? new TicketCoRequesterRepository($this->pdo);
+        $existingCoRequesterIds = [];
+        try {
+            $existingCoRequesterIds = $coReqRepo->findUserIdsByTicketId($ticket->id);
+        } catch (Throwable) {
+        }
+
+        $targetRestrictsCoRequesters = $targetCenter->isConfidential || !$targetCenter->allowRequesterCoRequesters;
+        if ($existingCoRequesterIds !== [] && $targetRestrictsCoRequesters) {
+            if (!$dto->removeCoRequesters && !$dto->keepCoRequestersAcknowledged) {
+                throw new ValidationException(
+                    \App\Core\Translator::trans('tickets.co_requesters.errors.transfer_confidential_decision_required', [
+                        'count'  => count($existingCoRequesterIds),
+                        'center' => $targetCenter->name,
+                    ]),
+                    ['co_requester_transfer_action' => 'required']
+                );
+            }
+        }
+
         $now = $this->clock->now();
+        $removedCoRequesterCount = 0;
 
         // 6. Atomare Datenbank-Transaktion mit Audit-Trail
         $this->pdo->beginTransaction();
@@ -159,6 +183,10 @@ final readonly class TicketTransferService
                 throw new ConflictException('Das Ticket wurde zwischenzeitlich durch einen anderen Benutzer geändert (Versionskonflikt). Bitte lade die Seite neu.');
             }
 
+            if ($existingCoRequesterIds !== [] && $dto->removeCoRequesters) {
+                $removedCoRequesterCount = $coReqRepo->deleteAllByTicketId($ticket->id);
+            }
+
             // Internen Übergabe-Kommentar hinterlegen
             $commentBody = sprintf(
                 'Ticket verschoben von %s nach %s: %s',
@@ -166,6 +194,15 @@ final readonly class TicketTransferService
                 $targetCenter->name,
                 $reason
             );
+            if ($removedCoRequesterCount > 0) {
+                $commentBody .= "\n" . \App\Core\Translator::trans('tickets.co_requesters.transfer_note_removed', [
+                    'count' => $removedCoRequesterCount,
+                ]);
+            } elseif ($existingCoRequesterIds !== [] && $targetRestrictsCoRequesters && $dto->keepCoRequestersAcknowledged) {
+                $commentBody .= "\n" . \App\Core\Translator::trans('tickets.co_requesters.transfer_note_kept', [
+                    'count' => count($existingCoRequesterIds),
+                ]);
+            }
 
             $this->ticketRepository->insertComment(
                 ticketId:   $ticket->id,
@@ -187,10 +224,12 @@ final readonly class TicketTransferService
                     'assigned_agent_id'   => $ticket->assignedAgentId,
                 ],
                 newValues:   [
-                    'service_center_id'   => $targetCenter->id,
-                    'service_center_name' => $targetCenter->name,
-                    'assigned_agent_id'   => $newAgentId,
-                    'reason'              => $reason,
+                    'service_center_id'               => $targetCenter->id,
+                    'service_center_name'             => $targetCenter->name,
+                    'assigned_agent_id'               => $newAgentId,
+                    'reason'                          => $reason,
+                    'co_requesters_removed'           => $removedCoRequesterCount,
+                    'co_requesters_kept_acknowledged' => $existingCoRequesterIds !== [] && $targetRestrictsCoRequesters && !$dto->removeCoRequesters && $dto->keepCoRequestersAcknowledged,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,

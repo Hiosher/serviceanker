@@ -442,6 +442,15 @@ $stateJson = (string) json_encode(
                                 </label>
 
                                 <label class="adm-sc-check-item">
+                                    <input type="hidden" name="allow_requester_co_requesters_present" value="1">
+                                    <input type="checkbox" id="sc_center_allow_co_requesters" name="allow_requester_co_requesters" value="1" checked>
+                                    <span>
+                                        <strong><?= svg_icon('users') ?> <?= _e('admin.service_centers.opt_allow_co_requesters_title') ?></strong>
+                                        <span class="adm-sc-check-hint"><?= _e('admin.service_centers.opt_allow_co_requesters_hint') ?></span>
+                                    </span>
+                                </label>
+
+                                <label class="adm-sc-check-item">
                                     <input type="checkbox" id="sc_center_csat" name="is_csat_enabled" value="1">
                                     <span>
                                         <strong><?= svg_icon('star') ?> <?= _e('admin.service_centers.opt_csat_title') ?></strong>

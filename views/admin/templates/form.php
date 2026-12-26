@@ -226,6 +226,24 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                             <span class="adm-tpl-check-hint"><?= _e('admin_templates.templates.form.opt_sla_hint') ?></span>
                         </span>
                     </label>
+
+                    <label class="adm-tpl-check-card">
+                        <input type="hidden" name="allow_co_requesters_present" value="1">
+                        <input type="checkbox" name="allow_co_requesters" value="1" <?= ($item?->allowCoRequesters ?? true) ? 'checked' : '' ?>>
+                        <span class="adm-tpl-check-body">
+                            <strong><?= _e('admin_templates.templates.form.opt_allow_co_requesters_title') ?></strong>
+                            <span class="adm-tpl-check-hint"><?= _e('admin_templates.templates.form.opt_allow_co_requesters_hint') ?></span>
+                        </span>
+                    </label>
+
+                    <label class="adm-tpl-check-card">
+                        <input type="hidden" name="allow_on_behalf_of_present" value="1">
+                        <input type="checkbox" name="allow_on_behalf_of" value="1" <?= ($item?->allowOnBehalfOf ?? true) ? 'checked' : '' ?>>
+                        <span class="adm-tpl-check-body">
+                            <strong><?= _e('admin_templates.templates.form.opt_allow_on_behalf_title') ?></strong>
+                            <span class="adm-tpl-check-hint"><?= _e('admin_templates.templates.form.opt_allow_on_behalf_hint') ?></span>
+                        </span>
+                    </label>
                 </div>
             </fieldset>
 

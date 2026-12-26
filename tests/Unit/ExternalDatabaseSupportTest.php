@@ -199,7 +199,7 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(154, count($order), 'Genau 154 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(155, count($order), 'Genau 155 Tabellen im geordneten ETL-Transfer');
 
         // Abhängigkeitsprüfungen (Foreign Key Reihenfolge)
         $idxRoles = array_search('roles', $order, true);

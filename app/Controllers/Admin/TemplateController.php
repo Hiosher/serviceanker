@@ -409,6 +409,14 @@ final readonly class TemplateController
             ? !empty($request->input('is_sla_enabled'))
             : ($request->input('is_sla_enabled') !== null ? !empty($request->input('is_sla_enabled')) : true);
 
+        $allowCoRequesters = $request->input('allow_co_requesters_present') !== null
+            ? !empty($request->input('allow_co_requesters'))
+            : ($request->input('allow_co_requesters') !== null ? !empty($request->input('allow_co_requesters')) : true);
+
+        $allowOnBehalfOf = $request->input('allow_on_behalf_of_present') !== null
+            ? !empty($request->input('allow_on_behalf_of'))
+            : ($request->input('allow_on_behalf_of') !== null ? !empty($request->input('allow_on_behalf_of')) : true);
+
         return new SaveTicketTemplateDto(
             name:                       (string) $request->input('name', ''),
             slug:                       (string) $request->input('slug', ''),
@@ -435,6 +443,8 @@ final readonly class TemplateController
             defaultTestPlanTemplate:    null,
             subtaskTemplates:           $subtaskTemplates,
             isSlaEnabled:               $isSlaEnabled,
+            allowCoRequesters:          $allowCoRequesters,
+            allowOnBehalfOf:            $allowOnBehalfOf,
         );
     }
 }

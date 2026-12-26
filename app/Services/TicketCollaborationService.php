@@ -27,6 +27,7 @@ use App\Repositories\IrmRepository;
 use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketCollaborationRepository;
+use App\Repositories\TicketCoRequesterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use PDO;
@@ -60,6 +61,7 @@ final readonly class TicketCollaborationService
         private ?CustomGroupRepository $customGroupRepository = null,
         private ?IrmRepository $irmRepository = null,
         private ?LdapGroupMappingRepository $ldapGroupMappingRepository = null,
+        private ?TicketCoRequesterRepository $coRequesterRepository = null,
     ) {}
 
     // =========================================================================
@@ -95,7 +97,7 @@ final readonly class TicketCollaborationService
                 if ($uid <= 0) {
                     throw new ValidationException(Translator::trans('tickets.collaboration.errors.target_required'));
                 }
-                if ($uid === $ticket->requesterId) {
+                if ($uid === $ticket->requesterId || $this->isTicketRequesterOrCoRequester($ticket, $uid)) {
                     throw new ValidationException(Translator::trans('tickets.collaboration.errors.cannot_add_requester'));
                 }
                 $targetUser = $this->userRepository->findById($uid);
@@ -460,10 +462,10 @@ final readonly class TicketCollaborationService
      */
     public function isUserActiveCollaboratorOnTicket(int $ticketId, int $userId, ?int $ticketRequesterId = null): bool
     {
-        if ($userId <= 0) {
+        if ($userId <= 0 || ($ticketRequesterId !== null && $ticketRequesterId === $userId)) {
             return false;
         }
-        if ($ticketRequesterId !== null && $ticketRequesterId === $userId) {
+        if ($this->isBlockedRequesterForTicketId($ticketId, $userId)) {
             return false;
         }
 
@@ -485,7 +487,7 @@ final readonly class TicketCollaborationService
      */
     public function findOpenCollaborationsForUserOnTicket(int $ticketId, int $userId, ?int $ticketRequesterId = null): array
     {
-        if ($userId <= 0 || ($ticketRequesterId !== null && $ticketRequesterId === $userId)) {
+        if ($userId <= 0 || ($ticketRequesterId !== null && $ticketRequesterId === $userId) || $this->isBlockedRequesterForTicketId($ticketId, $userId)) {
             return [];
         }
 
@@ -565,11 +567,11 @@ final readonly class TicketCollaborationService
         }
 
         $ticket = $this->ticketRepository->findById($collab->ticketId);
-        $requesterId = $ticket?->requesterId;
+        $blockedRequesterIds = $ticket !== null ? $this->getBlockedRequesterIds($ticket) : [];
 
         $users = [];
         foreach (array_values(array_unique(array_map('intval', $userIds))) as $uid) {
-            if ($uid <= 0 || $uid === $excludeUserId || ($requesterId !== null && $uid === $requesterId)) {
+            if ($uid <= 0 || $uid === $excludeUserId || in_array($uid, $blockedRequesterIds, true)) {
                 continue;
             }
             $u = $this->userRepository->findById($uid);
@@ -584,6 +586,51 @@ final readonly class TicketCollaborationService
     // =========================================================================
     // 3. INTERNE HELFER (RBAC & VERTRAULICHKEIT)
     // =========================================================================
+
+    private function isTicketRequesterOrCoRequester(Ticket $ticket, int $userId): bool
+    {
+        return in_array($userId, $this->getBlockedRequesterIds($ticket), true);
+    }
+
+    /**
+     * Liefert alle Melder-IDs eines Tickets (Hauptmelder, Ersteller bei Im-Auftrag, aktive Mitmelder)
+     * für den durchgängigen Anti-Leak-Schutz gegen interne Zuarbeiten (F-077 / F-114).
+     *
+     * @return list<int>
+     */
+    private function getBlockedRequesterIds(Ticket $ticket): array
+    {
+        $blocked = [$ticket->requesterId];
+        if ($ticket->createdByUserId !== null && $ticket->createdByUserId > 0) {
+            $blocked[] = $ticket->createdByUserId;
+        }
+        try {
+            $coReqRepo = $this->coRequesterRepository ?? new TicketCoRequesterRepository($this->pdo);
+            foreach ($coReqRepo->findUserIdsByTicketId($ticket->id) as $coUid) {
+                $blocked[] = $coUid;
+            }
+        } catch (Throwable) {
+        }
+
+        return array_values(array_unique($blocked));
+    }
+
+    private function isBlockedRequesterForTicketId(int $ticketId, int $userId): bool
+    {
+        try {
+            $coReqRepo = $this->coRequesterRepository ?? new TicketCoRequesterRepository($this->pdo);
+            if ($coReqRepo->isCoRequester($ticketId, $userId)) {
+                return true;
+            }
+            $ticket = $this->ticketRepository->findById($ticketId);
+            if ($ticket !== null && ($ticket->requesterId === $userId || ($ticket->createdByUserId !== null && $ticket->createdByUserId === $userId))) {
+                return true;
+            }
+        } catch (Throwable) {
+        }
+
+        return false;
+    }
 
     private function requireTicket(int $ticketId): Ticket
     {

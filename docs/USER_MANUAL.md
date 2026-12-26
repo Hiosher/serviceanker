@@ -298,6 +298,7 @@ Eine Störung liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fe
 5. Falls keine Sofortlösung vorliegt:
    * Beschreibe das Problem im Feld **Beschreibung**.
    * Wähle **Auswirkung** (*Betrifft nur mich* bis *Ganze Abteilung*) und **Dringlichkeit**.
+   * **Optional – Im Auftrag melden & weitere Melder (Mitmelder):** Sofern im gewählten Service-Center freigegeben, kannst du die Störung im Feld **Im Auftrag von** direkt für eine Kollegin oder einen Kollegen erfassen (du bleibst dabei automatisch als **Mitmelder** am Ticket, und der Vorgang weist transparent *„Erstellt von … im Auftrag von …“* aus). Über **Weitere Melder (Mitmelder)** kannst du bis zu 20 aktive Benutzer hinzufügen, damit Vertreter oder weitere Betroffene im Loop bleiben.
    * Hänge Screenshots oder Fehlermeldungen an.
 6. Klicke auf **„Störung absenden“**. Du erhältst umgehend eine standardisierte Ticketnummer (z. B. `INC#2026-10-27-0001`).
 
@@ -313,11 +314,13 @@ Eine Serviceanfrage liegt vor, wenn du etwas Neues bestellen oder anfordern möc
 
 1. Klicke auf **Tickets → Serviceanfrage stellen** (`/tickets/create-request`).
 2. Wähle die gewünschte Leistung aus dem **Servicekatalog**.
-3. Fülle die spezifischen Formularfelder aus (z. B. Lieferort, Kostenstelle, Begründung).
-4. Klicke auf **„Anfrage einreichen“**. Falls für die Leistung eine Freigabe erforderlich ist, wird das Ticket automatisch deinem Vorgesetzten zur Genehmigung vorgelegt.
+3. Fülle die spezifischen Formularfelder aus (z. B. Lieferort, Kostenstelle, Begründung). Sofern das Service-Center und die gewählte Vorlage es zulassen, kannst du die Anfrage optional **im Auftrag** einer anderen Person stellen und weitere **Mitmelder** hinzufügen.
+4. Klicke auf **„Anfrage einreichen“**. Falls für die Leistung eine Freigabe erforderlich ist, wird das Ticket automatisch dem Vorgesetzten des Hauptmelders zur Genehmigung vorgelegt.
 
 ### 2.3 Eigene Tickets einsehen & verfolgen
-Unter **Tickets** (`/tickets`) siehst du alle deine Vorgänge:
+Unter **Tickets** (`/tickets`) siehst du alle deine eigenen sowie alle **mitgemeldeten** Vorgänge:
+* **Mitmelder- & „Im Auftrag“-Kennzeichnung:** Tickets, bei denen du als Mitmelder eingetragen bist oder die im Auftrag erstellt wurden, tragen entsprechende Badges (*Mitmelder* / *Im Auftrag*) und lassen sich über den Schnellfilter **„Mitgemeldet“** gezielt filtern.
+* **Volle öffentliche Melder-Rechte für Mitmelder:** Als Mitmelder kannst du den gesamten öffentlichen Verlauf und öffentliche Anhänge einsehen, öffentlich kommentieren, Dateien hochladen, bei *Warten auf Rückmeldung* antworten (weckt das Ticket wieder auf), die Lösung bestätigen oder das Ticket wiedereröffnen sowie per E-Mail direkt antworten. Interne Bearbeiter-Notizen bleiben stets verborgen. Über **„Ticket verlassen“** in der Seitenleiste kannst du dich bei offenen Tickets jederzeit selbst aus der Mitmelder-Liste austragen. Als Hauptmelder verwaltest du Mitmelder offener Tickets direkt in der Karte **„Melder & Mitmelder“** (sofern im Service-Center und in der Vorlage erlaubt); die Zufriedenheitsbewertung (CSAT) erhält weiterhin ausschließlich der Hauptmelder.
 * **Farbige Status-Badges:**
   * <span style="color:blue">Neu (New):</span> Ticket ist eingegangen und wartet auf Erstzuweisung.
   * <span style="color:orange">In Bearbeitung (In Progress):</span> Ein Support-Mitarbeiter arbeitet an deinem Ticket.
@@ -506,6 +509,7 @@ Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
 * **Mitlaufende, einklappbare Seitenleiste (Sticky Collapsible Sidebar):** Die rechte Seitenleiste läuft beim Herunterscrollen auf Desktop-Bildschirmen immer mit und scrollt bei mehreren geöffneten Karten dezent in sich selbst, ohne die Fußzeile zu überdecken. Die Karten (*Fristen*, *Teilaufgaben*, *Beteiligte & Zuarbeiten*, *Klassifizierung*, *Eskalation & Verknüpfungen*, *Dateianhänge*) starten kompakt eingeklappt:
   * **Fristen:** Zeigt im Kopf direkt das Ticket-Status-Badge (inkl. *Warten auf Kunde / Hersteller*) sowie ein kompaktes SLA-Badge (z. B. verbrauchte Zeit in `%`, *Pausiert*, *Überschritten* oder *Fristfrei*); das SLA-Profil und alle Zeitdetails erscheinen beim Aufklappen.
   * **Beteiligte & Zuarbeiten:** Zeigt alle aktiv hinzugezogenen Personen, Gruppen, organisatorischen Stellen und Service-Center samt Zuarbeits-Status (*Offen*, *Erledigt*, *Entfernt*) und direkter Erledigt-/Entfernen-Funktion. Melder sehen statt interner Details lediglich einen neutralen Statushinweis.
+  * **Melder & Mitmelder:** Zeigt den Hauptmelder, den optionalen Hinweis *„Erstellt von … im Auftrag von …“* sowie alle aktiven Mitmelder (bis zu 20 aktive Konten). Berechtigte Bearbeiter (`ticket.work`) können Mitmelder hinzufügen oder entfernen (in vertraulichen Service-Centern nach ausdrücklicher Bestätigung) sowie den **Hauptmelder wechseln** – wahlweise unter automatischer Beibehaltung des bisherigen Hauptmelders als Mitmelder. Im E-Mail-Composer werden aktive Mitmelder bei Auswahl von *Melder* automatisch ins `CC`-Feld übernommen und beim Wechsel auf *Externer Dritter* zum Schutz vor Datenlecks wieder geleert. Beim Service-Center-Transfer in ein vertrauliches oder restriktives Center entscheidest du explizit, ob bestehende Mitmelder entfernt (Standard) oder bewusst beibehalten werden. Aus Gründen des Vier-Augen-Prinzips und der Trennung zwischen Melderseite und interner Bearbeitung können weder Hauptmelder noch Ersteller noch Mitmelder dasselbe Ticket genehmigen oder als interne Zuarbeiter hinzugezogen werden (und umgekehrt).
   * **Eskalation & Verknüpfungen:** Bündelt *Großstörungen & Wartung*, *Problem Management (RCA)* und *Großstörung (Major Incident)* übersichtlich in einer einzigen Karte (Problem- und Major-Incident-Bereiche erscheinen bei Störungen und klappen bei aktiver Verknüpfung automatisch auf).
 
 ### 3.4.1 Beteiligte zur Zuarbeit hinzuziehen & Ad-hoc-Genehmigungen einholen

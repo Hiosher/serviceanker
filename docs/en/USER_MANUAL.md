@@ -302,6 +302,7 @@ An incident occurs when an existing IT service is interrupted or not working pro
 5. If no immediate solution is available:
    * Describe the issue in the **Description** field.
    * Select **Impact** (*Affects only me* up to *Entire department*) and **Urgency**.
+   * **Optional — Report on Behalf Of & Co-Requesters:** When permitted by the selected Service Center, you can select another user under **On Behalf Of** (you are automatically added as a **co-requester**, and the ticket transparently displays *"Created by … on behalf of …"*). Under **Additional Requesters (Co-Requesters)**, you can add up to 20 active user accounts so deputies or affected colleagues stay in the loop.
    * Attach screenshots or error messages.
 6. Click **"Submit Incident"**. You immediately receive a standardized ticket number (e.g., `INC#2026-10-27-0001`).
 
@@ -317,11 +318,13 @@ A Service Request applies when you want to order or request something new (e.g.,
 
 1. Click **Tickets → Service Catalog** (`/tickets/create-request`).
 2. Choose the desired offering from the **Service Catalog**.
-3. Fill out the service-specific form fields (e.g., delivery location, cost center, business justification).
-4. Click **"Submit Request"**. If the service requires approval, the ticket is automatically routed to your supervisor for authorization.
+3. Fill out the service-specific form fields (e.g., delivery location, cost center, business justification). When permitted by the Service Center and template, you may optionally submit the request **on behalf of** another user and attach additional **co-requesters**.
+4. Click **"Submit Request"**. If the service requires approval, the ticket is automatically routed to the primary requester's supervisor for authorization.
 
 ### 2.3 Viewing & Tracking Your Own Tickets
-Under **Tickets** (`/tickets`), you see all of your records:
+Under **Tickets** (`/tickets`), you see all of your own as well as your **co-requested** tickets:
+* **Co-Requester & "On Behalf Of" Badges:** Tickets where you are listed as a co-requester or that were submitted on someone's behalf display corresponding badges (*Co-Requester* / *On Behalf Of*) and can be isolated with the **"Co-Requested"** quick filter.
+* **Full Public Requester Rights for Co-Requesters:** As a co-requester, you can view the public timeline and public attachments, post public comments, upload files, respond to *Pending Customer* follow-ups (automatically resuming the ticket), confirm resolutions or reopen resolved tickets, and reply directly by email. Internal staff notes remain strictly hidden. Using **"Leave Ticket"** in the sidebar, you can remove yourself from open tickets at any time. Primary requesters manage co-requesters on open tickets inside the **"Requesters & Co-Requesters"** card (when permitted by the Service Center and template); satisfaction surveys (CSAT) continue to be sent exclusively to the primary requester.
 * **Color-Coded Status Badges:**
   * <span style="color:blue">New:</span> Ticket has been received and is awaiting initial assignment.
   * <span style="color:orange">In Progress:</span> A support agent is actively working on your ticket.
@@ -511,6 +514,7 @@ To avoid excessive scrolling on long ticket histories:
 * **Sticky Collapsible Sidebar:** On desktop screens, the right sidebar follows along as you scroll and scrolls independently when several cards are expanded so it never overlaps the footer. Cards (*SLA Deadlines*, *Subtasks*, *Collaborators & Input*, *Classification*, *Escalation & Links*, *Attachments*) start collapsed by default:
   * **SLA Deadlines:** Displays the current ticket status badge (including *Pending Customer / Vendor*) plus a compact SLA badge (such as consumed %, *Paused*, *Breached*, or *SLA-Exempt*) right in the header; the SLA profile and full timing breakdown appear when expanded.
   * **Collaborators & Input:** Lists all invited people, groups, organizational positions, and Service Centers with their collaboration status (*Open*, *Completed*, *Removed*) and inline complete/remove actions. Requesters only see a neutral status indicator without internal instructions.
+  * **Requesters & Co-Requesters:** Displays the primary requester, the optional *"Created by … on behalf of …"* reference, and all active co-requesters (up to 20 active accounts). Authorized staff (`ticket.work`) can add or remove co-requesters (requiring explicit confirmation in confidential Service Centers) and **change the primary requester**, optionally keeping the previous primary requester as a co-requester. In the ticket email composer, active co-requesters are automatically prefilled into `CC` when addressing the *Requester* and automatically cleared when switching to *External Third Party* to prevent accidental data leaks. When transferring a ticket with co-requesters to a confidential or restricted Service Center, you explicitly choose whether to remove them (default) or keep them. To enforce the four-eyes principle and prevent internal data leakage, neither the primary requester, the original creator, nor any active co-requester can approve the same ticket or be added as an internal collaborator (and vice versa).
   * **Escalation & Links:** Consolidates *Major Outages & Maintenance*, *Problem Management (RCA)*, and *Major Incident* into a single collapsible card (Problem and Major Incident sections appear for incidents and expand automatically when actively linked).
 
 ### 3.4.1 Inviting Collaborators & Requesting Ad-hoc Approvals

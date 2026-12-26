@@ -1038,4 +1038,11 @@ return [
         'watchlist_preview_error'         => 'Dry-run could not be executed.',
         'exception_renewal_banner'        => 'Renewal request for existing exception #{id}: The current exception remains active until dual-control approval.',
     ],
+    'co_requesters' => [
+        'remove_chip_aria'       => 'Remove {name}',
+        'already_selected'       => 'This user is already selected as a co-requester.',
+        'is_primary_selected'    => 'This user is already selected as the primary requester.',
+        'max_limit_reached'      => 'You can add at most {max} co-requesters.',
+        'center_restricted_hint' => 'For the selected Service Center, "On behalf of" and co-requesters are disabled for end users.',
+    ],
 ];

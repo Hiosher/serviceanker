@@ -94,6 +94,17 @@ $requesterSupervisorPreview = $requesterSupervisorPreview ?? null;
 $hasPendingApprovals        = $hasPendingApprovals ?? false;
 
 $currentUserId         = (int) (\App\Core\Session::get('user_id') ?? (\App\Core\Session::get('user')['id'] ?? 0));
+$coRequesters          = $coRequesters ?? [];
+$isPrimaryRequester    = !empty($isPrimaryRequester) || ($currentUserId > 0 && $ticket->requesterId === $currentUserId);
+$isCoRequester         = !empty($isCoRequester);
+$isAnyRequester        = $isPrimaryRequester || $isCoRequester;
+$blockedRequesterIds   = [$ticket->requesterId => true];
+if ($ticket->createdByUserId !== null) {
+    $blockedRequesterIds[$ticket->createdByUserId] = true;
+}
+foreach ($coRequesters as $crBlocked) {
+    $blockedRequesterIds[$crBlocked->userId] = true;
+}
 $canSeeInternalContext = $hasStaffCenterAccess || $isActiveCollaborator || $isActiveApprover;
 
 $myOpenCollabIds = [];
@@ -270,6 +281,15 @@ if ($catalogItem !== null) {
                             (<?= e($ticket->requesterDepartment) ?>)
                         <?php endif; ?>
                         <?= _e('tickets.show.reported_on', ['datetime' => format_datetime($ticket->createdAt, true)]) ?>
+                        <?php if ($ticket->isCreatedOnBehalf() && $ticket->createdByName !== null): ?>
+                            <span class="badge badge-neutral" style="margin-left:0.35rem;">
+                                <?= svg_icon('users') ?>
+                                <?= _e('tickets.co_requesters.created_on_behalf_badge', [
+                                    'creator'   => $ticket->createdByName,
+                                    'requester' => $ticket->requesterName,
+                                ]) ?>
+                            </span>
+                        <?php endif; ?>
                     </div>
                     <div class="ticket-body-text"><?= nl2br(e($ticket->description)) ?></div>
 
@@ -1028,10 +1048,12 @@ if ($catalogItem !== null) {
                 </div>
 
                 <?php
-                $canPostComment = (!$isReadOnly && $hasStaffCenterAccess)
+                $canPostComment = !$isReadOnly && (
+                    $hasStaffCenterAccess
                     || $isActiveCollaborator
                     || $isActiveApprover
-                    || $ticket->requesterId === $currentUserId;
+                    || $isAnyRequester
+                );
                 ?>
                 <?php if ($canPostComment): ?>
                     <hr style="border:0;border-top:1px solid var(--border-color);margin:1.5rem 0;">
@@ -1081,7 +1103,7 @@ if ($catalogItem !== null) {
                                         <option value="internal"><?= _e('tickets.show.visibility_internal') ?></option>
                                     </select>
                                 </div>
-                            <?php elseif (($isActiveCollaborator || $isActiveApprover) && $ticket->requesterId !== $currentUserId): ?>
+                            <?php elseif (($isActiveCollaborator || $isActiveApprover) && !$isAnyRequester): ?>
                                 <div class="form-group">
                                     <label><?= _e('tickets.show.visibility_label') ?></label>
                                     <input type="hidden" name="visibility" value="internal">
@@ -1107,7 +1129,7 @@ if ($catalogItem !== null) {
                                     class="btn btn-primary"
                                     data-label-public="<?= _e('tickets.show.btn_send_comment_public') ?>"
                                     data-label-internal="<?= _e('tickets.show.btn_send_comment_internal') ?>">
-                                <?= ($hasStaffCenterAccess || $ticket->requesterId === $currentUserId) ? _e('tickets.show.btn_send_comment_public') : _e('tickets.show.btn_send_comment_internal') ?>
+                                <?= ($hasStaffCenterAccess || $isAnyRequester) ? _e('tickets.show.btn_send_comment_public') : _e('tickets.show.btn_send_comment_internal') ?>
                             </button>
                         </div>
                     </form>
@@ -1169,7 +1191,14 @@ if ($catalogItem !== null) {
 
                                 <div class="form-group mt-sm">
                                     <label for="email-cc"><?= _e('tickets.show.email_cc_label') ?></label>
-                                    <input type="text" id="email-cc" name="cc_emails" class="form-control" placeholder="<?= _e('tickets.show.email_cc_placeholder') ?>">
+                                    <?php $coReqDefaultCc = (string) ($coRequesterCcEmails ?? ''); ?>
+                                    <input type="text" id="email-cc" name="cc_emails" class="form-control"
+                                           value="<?= e($coReqDefaultCc) ?>"
+                                           data-default-co-requester-cc="<?= e($coReqDefaultCc) ?>"
+                                           placeholder="<?= _e('tickets.show.email_cc_placeholder') ?>">
+                                    <?php if ($coReqDefaultCc !== ''): ?>
+                                        <small class="text-muted"><?= _e('tickets.co_requesters.email_cc_prefill_hint') ?></small>
+                                    <?php endif; ?>
                                 </div>
                             </div>
 
@@ -1525,6 +1554,187 @@ if ($catalogItem !== null) {
                     </div>
                 </details>
             <?php endif; ?>
+
+            <!-- Melder & Mitmelder (F-114) -->
+            <?php
+            $coRequesters = $coRequesters ?? [];
+            $coReqCount = count($coRequesters);
+            $isPrimaryRequesterView = !empty($isPrimaryRequester);
+            $isCoRequesterView = !empty($isCoRequester);
+            $canManageCoReqView = !empty($canManageCoRequesters) && !is_revisor();
+            $canChangePrimaryView = !empty($canChangePrimaryRequester) && !is_revisor();
+            $requiresCoReqConfAck = !empty($requiresCoRequesterConfidentialAck);
+            $currentUserIdView = (int) ($currentUserId ?? \App\Core\Session::get('user_id', 0));
+            $existingCoReqIdSet = [$ticket->requesterId => true];
+            foreach ($coRequesters as $crTmp) {
+                $existingCoReqIdSet[$crTmp->userId] = true;
+            }
+            $coReqCardOpen = $coReqCount > 0 || $isCoRequesterView;
+            ?>
+            <details class="card card-collapsible" id="ticket-co-requesters-card" <?= $coReqCardOpen ? 'open' : '' ?>>
+                <summary class="card-header cursor-pointer flex-between">
+                    <div class="card-summary-left">
+                        <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                        <strong><?= _e('tickets.co_requesters.card_heading') ?></strong>
+                    </div>
+                    <div class="card-summary-right">
+                        <span class="badge <?= $coReqCount > 0 ? 'badge-info' : 'badge-neutral' ?>"><?= e(1 + $coReqCount) ?></span>
+                    </div>
+                </summary>
+                <div class="card-collapsible-content">
+                    <div class="co-requester-list">
+                        <div class="co-requester-item co-requester-item-primary">
+                            <div class="co-requester-item-info">
+                                <div class="co-requester-item-name">
+                                    <span><?= e($ticket->requesterName) ?></span>
+                                    <span class="badge badge-info"><?= _e('tickets.co_requesters.primary_label') ?></span>
+                                </div>
+                                <div class="co-requester-item-meta">
+                                    <?php if ($ticket->requesterDepartment !== null && $ticket->requesterDepartment !== ''): ?>
+                                        <?= e($ticket->requesterDepartment) ?>
+                                        <?php if ($ticket->requesterEmail !== null && $ticket->requesterEmail !== ''): ?>&middot; <?php endif; ?>
+                                    <?php endif; ?>
+                                    <?php if ($ticket->requesterEmail !== null && $ticket->requesterEmail !== ''): ?>
+                                        <?= e($ticket->requesterEmail) ?>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+
+                        <?php if ($coRequesters === []): ?>
+                            <div class="text-muted" style="font-size:0.82rem;"><?= _e('tickets.co_requesters.empty_list') ?></div>
+                        <?php else: ?>
+                            <?php foreach ($coRequesters as $coReq): ?>
+                                <?php
+                                $isSelfCoReq = ($coReq->userId === $currentUserIdView);
+                                $canRemoveThisCoReq = $ticket->status !== \App\Enums\TicketStatus::CLOSED
+                                    && !is_revisor()
+                                    && ($canChangePrimaryView || $isPrimaryRequesterView || $isSelfCoReq);
+                                ?>
+                                <div class="co-requester-item">
+                                    <div class="co-requester-item-info">
+                                        <div class="co-requester-item-name">
+                                            <span><?= e($coReq->userName) ?></span>
+                                            <span class="badge badge-neutral"><?= _e('tickets.index.badge_co_requester') ?></span>
+                                        </div>
+                                        <div class="co-requester-item-meta">
+                                            <?php if ($coReq->userDepartment !== null && $coReq->userDepartment !== ''): ?>
+                                                <?= e($coReq->userDepartment) ?> &middot;
+                                            <?php endif; ?>
+                                            <?= e($coReq->userEmail) ?>
+                                            <?php if ($coReq->addedByName !== null): ?>
+                                                <br><?= _e('tickets.co_requesters.added_by_meta', ['name' => $coReq->addedByName]) ?>
+                                            <?php endif; ?>
+                                        </div>
+                                    </div>
+                                    <?php if ($canChangePrimaryView || $canRemoveThisCoReq): ?>
+                                        <div class="co-requester-item-actions">
+                                            <?php if ($canChangePrimaryView): ?>
+                                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/primary-requester">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="new_requester_user_id" value="<?= (int) $coReq->userId ?>">
+                                                    <input type="hidden" name="keep_previous_present" value="1">
+                                                    <input type="hidden" name="keep_previous_as_co_requester" value="1">
+                                                    <button type="submit" class="btn btn-outline btn-sm"
+                                                            title="<?= _e('tickets.co_requesters.btn_promote_primary_title', ['name' => $coReq->userName]) ?>"
+                                                            data-confirm="<?= _e('tickets.co_requesters.btn_promote_confirm', ['name' => $coReq->userName]) ?>"
+                                                            data-confirm-title="<?= _e('tickets.co_requesters.btn_promote_confirm_title') ?>"
+                                                            data-confirm-type="info"
+                                                            data-confirm-btn="<?= _e('tickets.co_requesters.btn_promote_primary') ?>">
+                                                        <?= svg_icon('refresh-cw') ?>
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                            <?php if ($canRemoveThisCoReq): ?>
+                                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/co-requesters/<?= (int) $coReq->userId ?>/remove">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <button type="submit" class="btn btn-outline btn-sm"
+                                                            title="<?= $isSelfCoReq ? _e('tickets.co_requesters.btn_leave') : _e('tickets.co_requesters.btn_remove') ?>"
+                                                            data-confirm="<?= $isSelfCoReq ? _e('tickets.co_requesters.btn_leave_confirm') : _e('tickets.co_requesters.btn_remove_confirm', ['name' => $coReq->userName]) ?>"
+                                                            data-confirm-title="<?= $isSelfCoReq ? _e('tickets.co_requesters.btn_leave_confirm_title') : _e('tickets.co_requesters.btn_remove_confirm_title') ?>"
+                                                            data-confirm-type="warning"
+                                                            data-confirm-btn="<?= $isSelfCoReq ? _e('tickets.co_requesters.btn_leave') : _e('tickets.co_requesters.btn_remove') ?>">
+                                                        <?php if ($isSelfCoReq): ?>
+                                                            <?= svg_icon('user-x') ?> <?= _e('tickets.co_requesters.btn_leave') ?>
+                                                        <?php else: ?>
+                                                            <?= svg_icon('x') ?>
+                                                        <?php endif; ?>
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ($canManageCoReqView && !empty($allActiveUsers)): ?>
+                        <hr class="co-requester-divider">
+                        <form method="post" action="/tickets/<?= e($ticket->id) ?>/co-requesters" class="form-stack">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <div class="form-group" style="margin:0;">
+                                <label for="add_co_requester_user_id"><?= _e('tickets.co_requesters.add_label') ?></label>
+                                <select id="add_co_requester_user_id" name="target_user_id" class="form-control" data-searchable="true" required>
+                                    <option value=""><?= _e('tickets.co_requesters.add_select_placeholder') ?></option>
+                                    <?php foreach ($allActiveUsers as $uOpt): ?>
+                                        <?php if (isset($existingCoReqIdSet[$uOpt->id])) continue; ?>
+                                        <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <?php if ($requiresCoReqConfAck): ?>
+                                <label class="co-requester-conf-box co-requester-transfer-option">
+                                    <input type="checkbox" name="confidential_acknowledged" value="1" required>
+                                    <span><?= svg_icon('lock') ?> <?= _e('tickets.co_requesters.confidential_ack_label') ?></span>
+                                </label>
+                            <?php endif; ?>
+                            <div>
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    <?= svg_icon('plus') ?> <?= _e('tickets.co_requesters.btn_add') ?>
+                                </button>
+                            </div>
+                        </form>
+                    <?php endif; ?>
+
+                    <?php if ($canChangePrimaryView && !empty($allActiveUsers)): ?>
+                        <details class="co-requester-primary-swap">
+                            <summary><?= svg_icon('refresh-cw') ?> <?= _e('tickets.co_requesters.primary_change_heading') ?></summary>
+                            <div class="co-requester-primary-swap-body">
+                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/primary-requester" class="form-stack">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="keep_previous_present" value="1">
+                                    <div class="form-group" style="margin:0;">
+                                        <label for="change_primary_requester_user_id"><?= _e('tickets.co_requesters.primary_change_select_label') ?></label>
+                                        <select id="change_primary_requester_user_id" name="new_requester_user_id" class="form-control" data-searchable="true" required>
+                                            <option value=""><?= _e('tickets.co_requesters.add_select_placeholder') ?></option>
+                                            <?php foreach ($allActiveUsers as $uOpt): ?>
+                                                <?php if ($uOpt->id === $ticket->requesterId) continue; ?>
+                                                <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <label class="co-requester-transfer-option">
+                                        <input type="checkbox" name="keep_previous_as_co_requester" value="1" checked>
+                                        <span><?= _e('tickets.co_requesters.primary_change_keep_previous') ?></span>
+                                    </label>
+                                    <?php if ($requiresCoReqConfAck): ?>
+                                        <label class="co-requester-conf-box co-requester-transfer-option">
+                                            <input type="checkbox" name="confidential_acknowledged" value="1" required>
+                                            <span><?= svg_icon('lock') ?> <?= _e('tickets.co_requesters.confidential_ack_label') ?></span>
+                                        </label>
+                                    <?php endif; ?>
+                                    <div>
+                                        <button type="submit" class="btn btn-outline btn-sm">
+                                            <?= _e('tickets.co_requesters.primary_change_btn') ?>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </details>
+                    <?php endif; ?>
+                </div>
+            </details>
 
             <!-- Beteiligte & Zuarbeiten (F-077) -->
             <?php if ($canSeeInternalContext && ($collaborations !== [] || $canCollaborate)): ?>
@@ -2270,7 +2480,8 @@ if ($catalogItem !== null) {
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
                                         <?php foreach ($serviceCenters as $sc): ?>
                                             <?php if ($sc->id !== $ticket->serviceCenterId): ?>
-                                                <option value="<?= e($sc->id) ?>">
+                                                <option value="<?= e($sc->id) ?>"
+                                                        data-restricts-co-requesters="<?= ($sc->isConfidential || !$sc->allowRequesterCoRequesters) ? '1' : '0' ?>">
                                                     <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
                                                 </option>
                                             <?php endif; ?>
@@ -2284,6 +2495,25 @@ if ($catalogItem !== null) {
                                               placeholder="<?= _e('tickets.show.drawer_transfer_reason_ph') ?>"></textarea>
                                 </div>
                             </div>
+
+                            <?php if (!empty($coRequesters)): ?>
+                                <div id="transfer-co-requester-warning"
+                                     class="co-requester-transfer-warning d-none"
+                                     data-co-requester-count="<?= e(count($coRequesters)) ?>">
+                                    <strong><?= svg_icon('alert-triangle') ?> <?= _e('tickets.co_requesters.transfer_warning_heading', ['count' => count($coRequesters)]) ?></strong>
+                                    <p class="text-muted" style="margin:0.3rem 0 0;"><?= _e('tickets.co_requesters.transfer_warning_desc') ?></p>
+                                    <div class="co-requester-transfer-options">
+                                        <label class="co-requester-transfer-option">
+                                            <input type="radio" name="co_requester_transfer_action" value="remove" checked disabled>
+                                            <span><?= _e('tickets.co_requesters.transfer_action_remove') ?></span>
+                                        </label>
+                                        <label class="co-requester-transfer-option">
+                                            <input type="radio" name="co_requester_transfer_action" value="keep" disabled>
+                                            <span><?= _e('tickets.co_requesters.transfer_action_keep') ?></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
 
                             <div class="ticket-drawer-actions" style="margin-top:0.75rem;">
                                 <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-transfer-drawer" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
@@ -2322,7 +2552,7 @@ if ($catalogItem !== null) {
                                     <select id="collab-target-user" name="target_user_id" class="form-control" data-searchable="true">
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
                                         <?php foreach ($allActiveUsers as $uItem): ?>
-                                            <?php if ($uItem->id !== $ticket->requesterId): ?>
+                                            <?php if (!isset($blockedRequesterIds[$uItem->id])): ?>
                                                 <option value="<?= e($uItem->id) ?>">
                                                     <?= e($uItem->fullName()) ?><?= $uItem->department ? ' (' . e($uItem->department) . ')' : '' ?>
                                                 </option>
@@ -2440,7 +2670,7 @@ if ($catalogItem !== null) {
                                     <select id="adhoc-approver-user" name="approver_user_id" class="form-control" data-searchable="true">
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
                                         <?php foreach ($allActiveUsers as $uItem): ?>
-                                            <?php if ($uItem->id !== $ticket->requesterId && $uItem->id !== $currentUserId): ?>
+                                            <?php if (!isset($blockedRequesterIds[$uItem->id]) && $uItem->id !== $currentUserId): ?>
                                                 <option value="<?= e($uItem->id) ?>">
                                                     <?= e($uItem->fullName()) ?><?= $uItem->department ? ' (' . e($uItem->department) . ')' : '' ?>
                                                 </option>
@@ -2453,7 +2683,7 @@ if ($catalogItem !== null) {
                                     <select id="adhoc-deputy-user" name="deputy_user_id" class="form-control" data-searchable="true">
                                         <option value=""><?= _e('tickets.show.drawer_approval_deputy_none') ?></option>
                                         <?php foreach ($allActiveUsers as $uItem): ?>
-                                            <?php if ($uItem->id !== $ticket->requesterId && $uItem->id !== $currentUserId): ?>
+                                            <?php if (!isset($blockedRequesterIds[$uItem->id]) && $uItem->id !== $currentUserId): ?>
                                                 <option value="<?= e($uItem->id) ?>"><?= e($uItem->fullName()) ?></option>
                                             <?php endif; ?>
                                         <?php endforeach; ?>
@@ -2592,7 +2822,7 @@ if ($catalogItem !== null) {
                     <?php if ($canChangeStatus): ?>
                         <?php
                         $isRequesterResolvedView = !$hasStaffCenterAccess
-                            && $ticket->requesterId === $currentUserId
+                            && $isAnyRequester
                             && $ticket->status === TicketStatus::RESOLVED;
                         ?>
                         <?php if ($isRequesterResolvedView): ?>

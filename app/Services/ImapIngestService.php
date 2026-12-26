@@ -29,6 +29,7 @@ use App\Models\User;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\MailAccountRepository;
 use App\Repositories\SlaRepository;
+use App\Repositories\TicketCoRequesterRepository;
 use App\Repositories\TicketEmailRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
@@ -72,6 +73,7 @@ final readonly class ImapIngestService
         private ?ChangeEmailService $changeEmailService = null,
         private ?\App\Repositories\ServiceCenterRepository $serviceCenterRepository = null,
         private ?ProcurementEmailService $procurementEmailService = null,
+        private ?TicketCoRequesterRepository $coRequesterRepository = null,
     ) {}
 
     // =========================================================================
@@ -390,10 +392,14 @@ final readonly class ImapIngestService
         // 6a. Wenn ein offenes Ticket gefunden wurde -> Öffentlichen Kommentar anhängen (inkl. Auto-Resume aus Pending)
         if ($matchedTicket !== null && $matchedTicket->status !== TicketStatus::CLOSED) {
             $reqUser = $this->userRepository->findById($matchedTicket->requesterId);
-            $isRequester = ($reqUser !== null && strtolower(trim($email->fromEmail)) === strtolower(trim($reqUser->email)));
+            $isPrimaryRequester = ($reqUser !== null && strtolower(trim($email->fromEmail)) === strtolower(trim($reqUser->email)));
+            $isCoRequester = !$isPrimaryRequester
+                && $this->coRequesterRepository !== null
+                && $this->coRequesterRepository->isEmailCoRequesterOnTicket($matchedTicket->id, $email->fromEmail);
+            $isRequester = $isPrimaryRequester || $isCoRequester;
 
             $recipientType = $isRequester ? EmailRecipientType::REQUESTER : EmailRecipientType::THIRD_PARTY;
-            $senderLabel   = $isRequester ? 'Melder' : 'externem Dritten';
+            $senderLabel   = $isPrimaryRequester ? 'Melder' : ($isCoRequester ? 'Mitmelder' : 'externem Dritten');
             $commentBody   = sprintf("[E-Mail-Antwort von %s: %s]\n\n%s", $senderLabel, $email->fromEmail, $cleanBody);
 
             $cleanFromName = $email->fromName !== null && trim($email->fromName) !== ''
@@ -1069,7 +1075,11 @@ final readonly class ImapIngestService
                         $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
                         if ($sc !== null && $sc->isConfidential) {
                             $reqUser = $this->userRepository->findById($ticket->requesterId);
-                            if ($reqUser === null || strtolower(trim($email->fromEmail)) !== strtolower(trim($reqUser->email))) {
+                            $isPrimaryEmail = ($reqUser !== null && strtolower(trim($email->fromEmail)) === strtolower(trim($reqUser->email)));
+                            $isCoReqEmail = !$isPrimaryEmail
+                                && $this->coRequesterRepository !== null
+                                && $this->coRequesterRepository->isEmailCoRequesterOnTicket($ticket->id, $email->fromEmail);
+                            if (!$isPrimaryEmail && !$isCoReqEmail) {
                                 return null;
                             }
                         }

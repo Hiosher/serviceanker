@@ -17,5 +17,7 @@ final readonly class TransferTicketServiceCenterDto
         public int $expectedVersion,
         public ?string $ipAddress = null,
         public ?string $userAgent = null,
+        public bool $removeCoRequesters = false,
+        public bool $keepCoRequestersAcknowledged = false,
     ) {}
 }

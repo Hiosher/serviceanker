@@ -29,6 +29,7 @@ use App\Models\Ticket;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\SlaRepository;
+use App\Repositories\TicketCoRequesterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use DateInterval;
@@ -83,6 +84,7 @@ final readonly class TicketAutoCloseService
         private ?EmailTemplateService $emailTemplateService = null,
         private ?NotificationPreferenceService $notificationPreferenceService = null,
         private ?LocaleService $localeService = null,
+        private ?TicketCoRequesterRepository $coRequesterRepository = null,
     ) {}
 
     // =========================================================================
@@ -765,56 +767,63 @@ final readonly class TicketAutoCloseService
             return false;
         }
 
-        $requester = $this->userRepository->findById($ticket->requesterId);
-        if ($requester === null || !$requester->isActive || trim($requester->email) === '') {
+        $recipients = $this->resolveActiveRequesterUsers($ticket);
+        if ($recipients === []) {
             return false;
         }
 
-        if (
-            $this->notificationPreferenceService !== null
-            && !$this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::TICKET_AUTO_CLOSE_WARNING)
-        ) {
-            return false;
-        }
-
-        $targetLocale  = $this->resolveRecipientLocale($requester->locale);
         $ticketUrl     = $this->buildTicketDeepLink($ticket->id);
         $remainingDays = max(1, (int) ceil(max(1, $scheduledCloseAt->getTimestamp() - $now->getTimestamp()) / 86400));
+        $inReplyTo     = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $enqueuedAny   = false;
 
-        $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $requester, $config, $scheduledCloseAt, $remainingDays, $ticketUrl, $targetLocale): array {
-            $vars = [
-                'recipient_name'   => $requester->fullName(),
-                'ticket_number'    => $ticket->ticketNumber,
-                'ticket_title'     => $ticket->title,
-                'auto_close_date'  => \App\Core\LocaleFormatter::formatDate($scheduledCloseAt, '', $targetLocale),
-                'remaining_days'   => $remainingDays,
-                'close_after_days' => $config->closeAfterDays,
-                'ticket_url'       => $ticketUrl,
-            ];
+        foreach ($recipients as $requester) {
+            if (
+                $this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::TICKET_AUTO_CLOSE_WARNING)
+            ) {
+                continue;
+            }
 
-            return $this->renderTemplate(SystemEmailTemplate::TICKET_AUTO_CLOSE_WARNING, $vars, $ticket->serviceCenterId, $targetLocale);
-        });
+            $targetLocale = $this->resolveRecipientLocale($requester->locale);
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $requester, $config, $scheduledCloseAt, $remainingDays, $ticketUrl, $targetLocale): array {
+                $vars = [
+                    'recipient_name'   => $requester->fullName(),
+                    'ticket_number'    => $ticket->ticketNumber,
+                    'ticket_title'     => $ticket->title,
+                    'auto_close_date'  => \App\Core\LocaleFormatter::formatDate($scheduledCloseAt, '', $targetLocale),
+                    'remaining_days'   => $remainingDays,
+                    'close_after_days' => $config->closeAfterDays,
+                    'ticket_url'       => $ticketUrl,
+                ];
 
-        if (!$rendered['shouldSend']) {
-            return false;
+                return $this->renderTemplate(SystemEmailTemplate::TICKET_AUTO_CLOSE_WARNING, $vars, $ticket->serviceCenterId, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = $requester->id === $ticket->requesterId
+                ? sprintf('<ticket-%d-auto-close-warning-%s@serviceanker.local>', $ticket->id, $now->format('U'))
+                : sprintf('<ticket-%d-auto-close-warning-u%d-%s@serviceanker.local>', $ticket->id, $requester->id, $now->format('U'));
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $requester->email,
+                recipientName:   $requester->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       NotificationEvent::TICKET_AUTO_CLOSE_WARNING->value,
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $now);
+
+            $enqueuedAny = true;
         }
 
-        $messageId = sprintf('<ticket-%d-auto-close-warning-%s@serviceanker.local>', $ticket->id, $now->format('U'));
-        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
-
-        $this->slaRepository->enqueueMail(new EnqueueMailDto(
-            ticketId:        $ticket->id,
-            recipientEmail:  $requester->email,
-            recipientName:   $requester->fullName(),
-            subject:         $rendered['subject'],
-            bodyText:        $rendered['body'],
-            eventName:       NotificationEvent::TICKET_AUTO_CLOSE_WARNING->value,
-            messageIdHeader: $messageId,
-            inReplyToHeader: $inReplyTo,
-            serviceCenterId: $ticket->serviceCenterId,
-        ), $now);
-
-        return true;
+        return $enqueuedAny;
     }
 
     private function enqueueClosureMail(
@@ -826,57 +835,104 @@ final readonly class TicketAutoCloseService
             return false;
         }
 
-        $requester = $this->userRepository->findById($ticket->requesterId);
-        if ($requester === null || !$requester->isActive || trim($requester->email) === '') {
+        $recipients = $this->resolveActiveRequesterUsers($ticket);
+        if ($recipients === []) {
             return false;
         }
 
-        if (
-            $this->notificationPreferenceService !== null
-            && !$this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::TICKET_AUTO_CLOSED)
-        ) {
-            return false;
-        }
-
-        $targetLocale   = $this->resolveRecipientLocale($requester->locale);
         $ticketUrl      = $this->buildTicketDeepLink($ticket->id);
         $resolutionText = ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '')
             ? trim($ticket->resolutionSummary)
             : '';
+        $inReplyTo      = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $enqueuedAny    = false;
 
-        $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $requester, $config, $resolutionText, $ticketUrl, $targetLocale): array {
-            $vars = [
-                'recipient_name'     => $requester->fullName(),
-                'ticket_number'      => $ticket->ticketNumber,
-                'ticket_title'       => $ticket->title,
-                'close_after_days'   => $config->closeAfterDays,
-                'resolution_summary' => $resolutionText,
-                'ticket_url'         => $ticketUrl,
-            ];
+        foreach ($recipients as $requester) {
+            if (
+                $this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($requester->id, NotificationEvent::TICKET_AUTO_CLOSED)
+            ) {
+                continue;
+            }
 
-            return $this->renderTemplate(SystemEmailTemplate::TICKET_AUTO_CLOSED, $vars, $ticket->serviceCenterId, $targetLocale);
-        });
+            $targetLocale = $this->resolveRecipientLocale($requester->locale);
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $requester, $config, $resolutionText, $ticketUrl, $targetLocale): array {
+                $vars = [
+                    'recipient_name'     => $requester->fullName(),
+                    'ticket_number'      => $ticket->ticketNumber,
+                    'ticket_title'       => $ticket->title,
+                    'close_after_days'   => $config->closeAfterDays,
+                    'resolution_summary' => $resolutionText,
+                    'ticket_url'         => $ticketUrl,
+                ];
 
-        if (!$rendered['shouldSend']) {
-            return false;
+                return $this->renderTemplate(SystemEmailTemplate::TICKET_AUTO_CLOSED, $vars, $ticket->serviceCenterId, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = $requester->id === $ticket->requesterId
+                ? sprintf('<ticket-%d-auto-closed-%d@serviceanker.local>', $ticket->id, $ticket->version)
+                : sprintf('<ticket-%d-auto-closed-%d-u%d@serviceanker.local>', $ticket->id, $ticket->version, $requester->id);
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $requester->email,
+                recipientName:   $requester->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       NotificationEvent::TICKET_AUTO_CLOSED->value,
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $now);
+
+            $enqueuedAny = true;
         }
 
-        $messageId = sprintf('<ticket-%d-auto-closed-%d@serviceanker.local>', $ticket->id, $ticket->version);
-        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        return $enqueuedAny;
+    }
 
-        $this->slaRepository->enqueueMail(new EnqueueMailDto(
-            ticketId:        $ticket->id,
-            recipientEmail:  $requester->email,
-            recipientName:   $requester->fullName(),
-            subject:         $rendered['subject'],
-            bodyText:        $rendered['body'],
-            eventName:       NotificationEvent::TICKET_AUTO_CLOSED->value,
-            messageIdHeader: $messageId,
-            inReplyToHeader: $inReplyTo,
-            serviceCenterId: $ticket->serviceCenterId,
-        ), $now);
+    /**
+     * Liefert Hauptmelder und alle aktiven Mitmelder dedupliziert für Auto-Close-Mails (F-112 / F-114).
+     *
+     * @return list<\App\Models\User>
+     */
+    private function resolveActiveRequesterUsers(Ticket $ticket): array
+    {
+        if ($this->userRepository === null) {
+            return [];
+        }
 
-        return true;
+        $users = [];
+        $seen = [];
+
+        $primary = $this->userRepository->findById($ticket->requesterId);
+        if ($primary !== null && $primary->isActive && !$primary->isAnonymized && trim($primary->email) !== '') {
+            $users[] = $primary;
+            $seen[$primary->id] = true;
+        }
+
+        $coReqRepo = $this->coRequesterRepository ?? ($this->pdo !== null ? new TicketCoRequesterRepository($this->pdo) : null);
+        if ($coReqRepo !== null) {
+            try {
+                foreach ($coReqRepo->findUserIdsByTicketId($ticket->id) as $uid) {
+                    if ($uid <= 0 || isset($seen[$uid])) {
+                        continue;
+                    }
+                    $u = $this->userRepository->findById($uid);
+                    if ($u !== null && $u->isActive && !$u->isAnonymized && trim($u->email) !== '') {
+                        $users[] = $u;
+                        $seen[$u->id] = true;
+                    }
+                }
+            } catch (Throwable) {
+            }
+        }
+
+        return $users;
     }
 
     private function buildClosureComment(TicketAutoCloseConfigDto $config, string $locale): string

@@ -122,6 +122,7 @@ Eine Störung (Incident) liegt vor, wenn ein bestehender IT-Dienst unterbrochen 
 5. Falls keine Sofortlösung gefunden wurde:
    * Beschreibe das Fehlerbild im Textfeld **Beschreibung** so präzise wie möglich.
    * Wähle **Auswirkung** (*Betrifft nur mich* bis *Ganze Abteilung*) und **Dringlichkeit**.
+   * **Optional – Im Auftrag melden & weitere Melder (Mitmelder):** Sofern im gewählten Service-Center freigegeben, kannst du die Störung über **Im Auftrag von** für eine andere Person melden (du bleibst dabei automatisch als Mitmelder beteiligt) sowie bis zu 20 aktive Benutzer als **Weitere Melder (Mitmelder)** hinzufügen. Mitmelder erhalten alle öffentlichen Updates und können auf Rückfragen antworten oder sich später über **„Ticket verlassen“** selbst austragen; interne Bearbeiter-Notizen bleiben stets verborgen.
    * Hänge Screenshots oder Fehlermeldungen an (siehe [Kapitel 7](#7-dateianhänge-hochladen--herunterladen)).
 6. Klicke auf **„Störung absenden“**. Du erhältst umgehend eine Bestätigung mit deiner Ticketnummer.
 
@@ -140,7 +141,7 @@ Eine Serviceanfrage liegt vor, wenn du etwas Neues bestellen, erweitern oder anf
 
 1. Klicke auf **Tickets → Serviceanfrage stellen** (`/tickets/create-request`).
 2. Wähle die gewünschte Leistung aus den Kategorien des **Servicekatalogs**.
-3. Fülle die formularspezifischen Pflichtfelder aus (z. B. Begründung, Kostenstelle, Lieferort).
+3. Fülle die formularspezifischen Pflichtfelder aus (z. B. Begründung, Kostenstelle, Lieferort). Sofern Service-Center und Vorlage es erlauben, kannst du die Anfrage optional **im Auftrag** einer anderen Person stellen und zusätzliche **Mitmelder** eintragen (diese erscheinen ebenso wie eigene Tickets unter **Tickets** bzw. im Schnellfilter **„Mitgemeldet“**).
 4. Klicke auf **„Anfrage einreichen“**.
 5. *Automatischer Genehmigungsprozess:* Ist für die Leistung eine Freigabe erforderlich (z. B. Budget über 50 €), wird der Antrag automatisch deinem disziplinarischen Vorgesetzten bzw. dem Kostenstellenleiter zur Genehmigung vorgelegt. Du wirst per E-Mail informiert, sobald die Freigabe erfolgt ist.
 

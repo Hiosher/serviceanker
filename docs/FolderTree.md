@@ -169,6 +169,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AddChangeCommentDto.php
 │   │   ├── AddTicketCollaborationDto.php
 │   │   ├── AddTicketCommentDto.php
+│   │   ├── AddTicketCoRequesterDto.php
 │   │   ├── AdvanceChangePhaseDto.php
 │   │   ├── AiKbDraftResponseDto.php
 │   │   ├── AiModelDto.php
@@ -191,6 +192,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CertificationScheduleOverviewRowDto.php
 │   │   ├── CertificationScheduleSettingsDto.php
 │   │   ├── ChangePasswordDto.php
+│   │   ├── ChangePrimaryRequesterDto.php
 │   │   ├── ChangeTicketStatusDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
 │   │   ├── CmdbNumberingRuleDto.php
@@ -359,6 +361,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── RecordAuditLogDto.php
 │   │   ├── RegularizeCertificationItemDto.php
 │   │   ├── RemoveTicketCollaborationDto.php
+│   │   ├── RemoveTicketCoRequesterDto.php
 │   │   ├── RenderedEmailTemplateDto.php
 │   │   ├── ReportExportRequestDto.php
 │   │   ├── RequestAdhocApprovalDto.php
@@ -651,6 +654,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketAssignedEvent.php
 │   │   ├── TicketCollaborationAddedEvent.php
 │   │   ├── TicketCollaborationCompletedEvent.php
+│   │   ├── TicketCommentedEvent.php
+│   │   ├── TicketCoRequesterAddedEvent.php
 │   │   ├── TicketCreatedEvent.php
 │   │   ├── TicketEmailReceivedEvent.php
 │   │   ├── TicketEmailSentEvent.php
@@ -782,6 +787,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketCategory.php
 │   │   ├── TicketCollaboration.php
 │   │   ├── TicketComment.php
+│   │   ├── TicketCoRequester.php
 │   │   ├── TicketDeflectionLog.php
 │   │   ├── TicketEmail.php
 │   │   ├── TicketFeedback.php
@@ -888,6 +894,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── StatusPageRepository.php
 │   │   ├── TicketCategoryRepository.php
 │   │   ├── TicketCollaborationRepository.php
+│   │   ├── TicketCoRequesterRepository.php
 │   │   ├── TicketDeflectionLogRepository.php
 │   │   ├── TicketEmailRepository.php
 │   │   ├── TicketMacroRepository.php
@@ -1028,6 +1035,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketAiAssistantService.php
 │       ├── TicketAutoCloseService.php
 │       ├── TicketCollaborationService.php
+│       ├── TicketCoRequesterService.php
 │       ├── TicketCustomFieldFormatterService.php
 │       ├── TicketDeflectionService.php
 │       ├── TicketEmailService.php
@@ -1220,6 +1228,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 093_extend_contracts_documents_and_policies.sql
 │   │   ├── 094_add_ticket_auto_close.sql
 │   │   ├── 095_extend_cmdb_health_policies.sql
+│   │   ├── 096_add_ticket_co_requesters.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1314,7 +1323,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 092_add_custom_cmdb_device_types.sql
 │   │   │   ├── 093_extend_contracts_documents_and_policies.sql
 │   │   │   ├── 094_add_ticket_auto_close.sql
-│   │   │   └── 095_extend_cmdb_health_policies.sql
+│   │   │   ├── 095_extend_cmdb_health_policies.sql
+│   │   │   └── 096_add_ticket_co_requesters.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1409,7 +1419,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 092_add_custom_cmdb_device_types.sql
 │   │   │   ├── 093_extend_contracts_documents_and_policies.sql
 │   │   │   ├── 094_add_ticket_auto_close.sql
-│   │   │   └── 095_extend_cmdb_health_policies.sql
+│   │   │   ├── 095_extend_cmdb_health_policies.sql
+│   │   │   └── 096_add_ticket_co_requesters.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1504,7 +1515,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 092_add_custom_cmdb_device_types.sql
 │   │       ├── 093_extend_contracts_documents_and_policies.sql
 │   │       ├── 094_add_ticket_auto_close.sql
-│   │       └── 095_extend_cmdb_health_policies.sql
+│   │       ├── 095_extend_cmdb_health_policies.sql
+│   │       └── 096_add_ticket_co_requesters.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1686,6 +1698,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 111-unified-toast-notifications-and-scroll-preservation.md
 │   │   ├── 112-automatic-ticket-closure-from-resolved.md
 │   │   ├── 113-configurable-cmdb-health-policies.md
+│   │   ├── 114-ticket-co-requesters-and-on-behalf-of.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1838,6 +1851,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── tickets.js
 │   │       │   ├── ticket_actions.js
 │   │       │   ├── ticket_collaboration.js
+│   │       │   ├── ticket_co_requesters.js
 │   │       │   ├── topbar.js
 │   │       │   ├── user_menu.js
 │   │       │   └── vulnerability.js
@@ -1993,6 +2007,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketActivityTrackingTest.php
 │       ├── TicketAutoCloseTest.php
 │       ├── TicketCollaborationAndAdhocApprovalsTest.php
+│       ├── TicketCoRequestersTest.php
 │       ├── TicketCustomFieldFormatterTest.php
 │       ├── TicketDetailErgonomicsTest.php
 │       ├── TicketEmailCommunicationTest.php

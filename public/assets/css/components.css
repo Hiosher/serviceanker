@@ -16162,3 +16162,192 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 .action-group-end {
     justify-content: flex-end;
 }
+
+/* =========================================================================
+   Ticket Co-Requesters (F-114)
+   ========================================================================= */
+.co-requester-section .grid-two-col > * {
+    min-width: 0;
+}
+
+.co-requester-picker-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-width: 0;
+}
+
+.co-requester-picker-row > select,
+.co-requester-picker-row > .searchable-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.co-requester-picker-row > button {
+    flex-shrink: 0;
+}
+
+/* Verhindert horizontalen Bildlauf beim Ausklappen von Dropdowns in schmalen Karten / Seitenleisten */
+.ticket-detail-sidebar .searchable-select-dropdown,
+.co-requester-section .searchable-select-dropdown {
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.ticket-detail-sidebar .searchable-select-item,
+.co-requester-section .searchable-select-item {
+    overflow-wrap: anywhere;
+}
+
+.co-requester-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.co-requester-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    font-size: 0.82rem;
+    line-height: 1.3;
+}
+
+.co-requester-chip-remove {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 0.95rem;
+    line-height: 1;
+    padding: 0 0.1rem;
+}
+
+.co-requester-chip-remove:hover {
+    color: var(--danger);
+}
+
+.co-requester-section.is-disabled {
+    opacity: 0.65;
+}
+
+.co-requester-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.co-requester-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: var(--radius);
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+}
+
+.co-requester-item-primary {
+    border-left: 3px solid var(--primary);
+}
+
+.co-requester-item-info {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.co-requester-item-name {
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.co-requester-item-meta {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    margin-top: 0.15rem;
+    word-break: break-word;
+}
+
+.co-requester-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+.co-requester-divider {
+    border: 0;
+    border-top: 1px solid var(--border-color);
+    margin: 0.75rem 0;
+}
+
+.co-requester-conf-box {
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--warning);
+    background: var(--bg-input);
+    font-size: 0.8rem;
+}
+
+.co-requester-transfer-warning {
+    padding: 0.75rem 0.85rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--warning);
+    background: var(--bg-input);
+    margin-top: 0.6rem;
+    font-size: 0.84rem;
+}
+
+.co-requester-transfer-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.co-requester-transfer-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    cursor: pointer;
+    font-size: 0.82rem;
+}
+
+.co-requester-primary-swap {
+    margin-top: 0.65rem;
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--border-color);
+}
+
+.co-requester-primary-swap > summary {
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.co-requester-primary-swap-body {
+    margin-top: 0.6rem;
+}
+

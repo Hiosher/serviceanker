@@ -650,9 +650,9 @@ final class LocaleAndTranslatorTest
             $this->assertTrue($enCatalog !== [], "EN Domain '{$domain}' ist nicht leer");
         }
 
-        // 2. Alle 30 System-E-Mail-Vorlagen lösen in DE & EN mit identischen Platzhaltern auf
+        // 2. Alle 32 System-E-Mail-Vorlagen lösen in DE & EN mit identischen Platzhaltern auf
         $templates = SystemEmailTemplate::cases();
-        $this->assertSame(30, count($templates), '30 SystemEmailTemplate-Fälle vorhanden');
+        $this->assertSame(32, count($templates), '32 SystemEmailTemplate-Fälle vorhanden');
         foreach ($templates as $tpl) {
             $deSub = $tpl->defaultSubject('de');
             $enSub = $tpl->defaultSubject('en');

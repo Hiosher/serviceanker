@@ -18,6 +18,8 @@ enum SystemEmailTemplate: string
     case TICKET_TRANSFERRED            = 'ticket.transferred';
     case TICKET_COLLABORATOR_ADDED     = 'ticket.collaborator_added';
     case TICKET_COLLABORATOR_COMPLETED = 'ticket.collaborator_completed';
+    case TICKET_CO_REQUESTER_ADDED     = 'ticket.co_requester_added';
+    case TICKET_COMMENTED              = 'ticket.commented';
     case TICKET_CSAT_SURVEY            = 'ticket.csat_survey';
     case APPROVAL_REQUESTED            = 'approval.requested';
     case APPROVAL_DECIDED              = 'approval.decided';
@@ -70,6 +72,8 @@ enum SystemEmailTemplate: string
             self::TICKET_TRANSFERRED,
             self::TICKET_COLLABORATOR_ADDED,
             self::TICKET_COLLABORATOR_COMPLETED,
+            self::TICKET_CO_REQUESTER_ADDED,
+            self::TICKET_COMMENTED,
             self::TICKET_CSAT_SURVEY,
             self::APPROVAL_REQUESTED,
             self::APPROVAL_DECIDED => 'ticketing',
@@ -120,6 +124,8 @@ enum SystemEmailTemplate: string
             self::TICKET_TRANSFERRED,
             self::TICKET_COLLABORATOR_ADDED,
             self::TICKET_COLLABORATOR_COMPLETED,
+            self::TICKET_CO_REQUESTER_ADDED,
+            self::TICKET_COMMENTED,
             self::TICKET_CSAT_SURVEY,
             self::APPROVAL_REQUESTED,
             self::APPROVAL_DECIDED,
@@ -191,6 +197,8 @@ enum SystemEmailTemplate: string
                 ['key' => 'ticket_category', 'token' => '{ticket_category}', 'label' => $tr('ticket_category'), 'isBlock' => false],
                 ['key' => 'ticket_priority', 'token' => '{ticket_priority}', 'label' => $tr('ticket_priority'), 'isBlock' => false],
                 ['key' => 'ticket_status', 'token' => '{ticket_status}', 'label' => $tr('ticket_status_current'), 'isBlock' => false],
+                ['key' => 'created_by_name', 'token' => '{created_by_name}', 'label' => $tr('created_by_name'), 'isBlock' => false],
+                ['key' => 'on_behalf_block', 'token' => $tr('block_token_on_behalf'), 'label' => $tr('block_on_behalf'), 'isBlock' => true],
             ],
             self::TICKET_ASSIGNED => [
                 ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_agent'), 'isBlock' => false],
@@ -256,6 +264,24 @@ enum SystemEmailTemplate: string
                 ['key' => 'completed_by_name', 'token' => '{completed_by_name}', 'label' => $tr('collaboration_completed_by'), 'isBlock' => false],
                 ['key' => 'target_label', 'token' => '{target_label}', 'label' => $tr('collaboration_target_label'), 'isBlock' => false],
                 ['key' => 'completion_note', 'token' => '{completion_note}', 'label' => $tr('collaboration_completion_note'), 'isBlock' => false],
+                ['key' => 'ticket_url', 'token' => '{ticket_url}', 'label' => $tr('ticket_url'), 'isBlock' => false],
+            ],
+            self::TICKET_CO_REQUESTER_ADDED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_requester'), 'isBlock' => false],
+                ['key' => 'ticket_number', 'token' => '{ticket_number}', 'label' => $tr('ticket_number'), 'isBlock' => false],
+                ['key' => 'ticket_title', 'token' => '{ticket_title}', 'label' => $tr('ticket_title'), 'isBlock' => false],
+                ['key' => 'primary_requester_name', 'token' => '{primary_requester_name}', 'label' => $tr('primary_requester_name'), 'isBlock' => false],
+                ['key' => 'added_by_name', 'token' => '{added_by_name}', 'label' => $tr('added_by_name'), 'isBlock' => false],
+                ['key' => 'ticket_status', 'token' => '{ticket_status}', 'label' => $tr('ticket_status_current'), 'isBlock' => false],
+                ['key' => 'ticket_url', 'token' => '{ticket_url}', 'label' => $tr('ticket_url'), 'isBlock' => false],
+            ],
+            self::TICKET_COMMENTED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_requester'), 'isBlock' => false],
+                ['key' => 'ticket_number', 'token' => '{ticket_number}', 'label' => $tr('ticket_number'), 'isBlock' => false],
+                ['key' => 'ticket_title', 'token' => '{ticket_title}', 'label' => $tr('ticket_title'), 'isBlock' => false],
+                ['key' => 'author_name', 'token' => '{author_name}', 'label' => $tr('comment_author_name'), 'isBlock' => false],
+                ['key' => 'comment', 'token' => '{comment}', 'label' => $tr('comment'), 'isBlock' => false],
+                ['key' => 'ticket_status', 'token' => '{ticket_status}', 'label' => $tr('ticket_status_current'), 'isBlock' => false],
                 ['key' => 'ticket_url', 'token' => '{ticket_url}', 'label' => $tr('ticket_url'), 'isBlock' => false],
             ],
             self::APPROVAL_REQUESTED => [

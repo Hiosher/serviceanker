@@ -55,6 +55,7 @@ return [
         'involvement_title'                => 'Open Collaborations & Approvals',
         'involvement_approvals_label'      => 'Pending Approvals',
         'involvement_collaborations_label' => 'Open Collaborations',
+        'involvement_co_requested_label'   => 'Co-Requested Tickets',
         'stat_vuln_open'                   => 'Open Vulnerabilities',
         'stat_vuln_meta'                   => '{critical} critical · {kev} KEV · {breached} SLA breached',
         'stat_vuln_cockpit'                => 'Open cockpit',

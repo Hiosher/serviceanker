@@ -9,6 +9,7 @@ final readonly class CreateServiceRequestDto
 {
     /**
      * @param array<string, mixed> $customFields
+     * @param list<int> $coRequesterUserIds
      */
     public function __construct(
         public int $catalogItemId,
@@ -21,5 +22,7 @@ final readonly class CreateServiceRequestDto
         public string $ipAddress,
         public string $userAgent,
         public ?int $serviceCenterId = null,
+        public ?int $createdByUserId = null,
+        public array $coRequesterUserIds = [],
     ) {}
 }

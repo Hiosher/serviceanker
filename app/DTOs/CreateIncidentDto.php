@@ -8,6 +8,9 @@ use App\Enums\Urgency;
 
 final readonly class CreateIncidentDto
 {
+    /**
+     * @param list<int> $coRequesterUserIds
+     */
     public function __construct(
         public string $title,
         public string $description,
@@ -19,5 +22,7 @@ final readonly class CreateIncidentDto
         public string $ipAddress,
         public string $userAgent,
         public ?int $serviceCenterId = null,
+        public ?int $createdByUserId = null,
+        public array $coRequesterUserIds = [],
     ) {}
 }

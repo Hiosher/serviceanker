@@ -187,6 +187,8 @@ class ServiceCatalogRepository
                 `default_test_plan_template`,
                 `subtask_templates`,
                 `is_sla_enabled`,
+                `allow_co_requesters`,
+                `allow_on_behalf_of`,
                 `created_at`,
                 `updated_at`
             ) VALUES (
@@ -217,6 +219,8 @@ class ServiceCatalogRepository
                 :default_test_plan_template,
                 :subtask_templates,
                 :is_sla_enabled,
+                :allow_co_requesters,
+                :allow_on_behalf_of,
                 :created_at,
                 :updated_at
             )
@@ -250,6 +254,8 @@ class ServiceCatalogRepository
             ':default_test_plan_template'   => $item->defaultTestPlanTemplate,
             ':subtask_templates'            => $item->subtaskTemplates !== [] ? json_encode($item->subtaskTemplates, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
             ':is_sla_enabled'               => $item->isSlaEnabled ? 1 : 0,
+            ':allow_co_requesters'          => $item->allowCoRequesters ? 1 : 0,
+            ':allow_on_behalf_of'           => $item->allowOnBehalfOf ? 1 : 0,
             ':created_at'                   => $item->createdAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
@@ -289,6 +295,8 @@ class ServiceCatalogRepository
                 `default_test_plan_template`   = :default_test_plan_template,
                 `subtask_templates`            = :subtask_templates,
                 `is_sla_enabled`               = :is_sla_enabled,
+                `allow_co_requesters`          = :allow_co_requesters,
+                `allow_on_behalf_of`           = :allow_on_behalf_of,
                 `updated_at`                   = :updated_at
             WHERE `id` = :id
         ");
@@ -322,6 +330,8 @@ class ServiceCatalogRepository
             ':default_test_plan_template'   => $item->defaultTestPlanTemplate,
             ':subtask_templates'            => $item->subtaskTemplates !== [] ? json_encode($item->subtaskTemplates, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
             ':is_sla_enabled'               => $item->isSlaEnabled ? 1 : 0,
+            ':allow_co_requesters'          => $item->allowCoRequesters ? 1 : 0,
+            ':allow_on_behalf_of'           => $item->allowOnBehalfOf ? 1 : 0,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
     }
@@ -546,6 +556,8 @@ class ServiceCatalogRepository
                 : null,
             subtaskTemplates:           is_array($subtaskTemplates) ? $subtaskTemplates : [],
             isSlaEnabled:               isset($row['is_sla_enabled']) ? (bool) $row['is_sla_enabled'] : true,
+            allowCoRequesters:          isset($row['allow_co_requesters']) ? (bool) $row['allow_co_requesters'] : true,
+            allowOnBehalfOf:            isset($row['allow_on_behalf_of']) ? (bool) $row['allow_on_behalf_of'] : true,
         );
     }
 

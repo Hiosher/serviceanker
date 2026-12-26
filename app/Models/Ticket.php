@@ -63,7 +63,17 @@ final readonly class Ticket
         public ?DateTimeImmutable $aiSummaryGeneratedAt = null,
         public ?DateTimeImmutable $autoCloseWarningSentAt = null,
         public bool $autoCloseExempt = false,
+        public ?int $createdByUserId = null,
+        public ?string $createdByName = null,
+        public int $coRequesterCount = 0,
     ) {}
+
+    public function isCreatedOnBehalf(): bool
+    {
+        return $this->createdByUserId !== null
+            && $this->createdByUserId > 0
+            && $this->createdByUserId !== $this->requesterId;
+    }
 
     public function effectiveLastActivityAt(): DateTimeImmutable
     {

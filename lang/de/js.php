@@ -1038,4 +1038,11 @@ return [
         'watchlist_preview_error'         => 'Trockenlauf konnte nicht ausgeführt werden.',
         'exception_renewal_banner'        => 'Verlängerungsantrag für bestehende Ausnahme #{id}: Die bisherige Ausnahme bleibt bis zur 4-Augen-Freigabe aktiv.',
     ],
+    'co_requesters' => [
+        'remove_chip_aria'       => '{name} entfernen',
+        'already_selected'       => 'Diese Person ist bereits als Mitmelder ausgewählt.',
+        'is_primary_selected'    => 'Diese Person ist bereits als Hauptmelder ausgewählt.',
+        'max_limit_reached'      => 'Es können maximal {max} Mitmelder hinzugefügt werden.',
+        'center_restricted_hint' => 'Für das gewählte Service-Center sind „Im Auftrag melden“ und Mitmelder für Endanwender deaktiviert.',
+    ],
 ];

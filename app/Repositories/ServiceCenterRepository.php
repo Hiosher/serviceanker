@@ -730,34 +730,88 @@ class ServiceCenterRepository
         }
     }
 
+    private ?bool $hasAllowCoReqColCache = null;
+
+    private function hasAllowRequesterCoRequestersColumn(): bool
+    {
+        if ($this->hasAllowCoReqColCache !== null) {
+            return $this->hasAllowCoReqColCache;
+        }
+        try {
+            if (strtolower((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) !== 'sqlite') {
+                return $this->hasAllowCoReqColCache = true;
+            }
+            $stmt = $this->pdo->query("PRAGMA table_info(`service_centers`)");
+            if ($stmt === false) {
+                return $this->hasAllowCoReqColCache = false;
+            }
+            while ($col = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                if (($col['name'] ?? '') === 'allow_requester_co_requesters') {
+                    return $this->hasAllowCoReqColCache = true;
+                }
+            }
+            return $this->hasAllowCoReqColCache = false;
+        } catch (\Throwable) {
+            return $this->hasAllowCoReqColCache = true;
+        }
+    }
+
     public function insert(SaveServiceCenterDto $dto, DateTimeImmutable $nowUtc): int
     {
         $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `service_centers` (
-                `slug`, `code_prefix`, `name`, `description`, `contact_email`,
-                `default_sla_profile_id`, `is_confidential`, `is_active`, `is_csat_enabled`, `ai_enabled`, `created_at`, `updated_at`
-            ) VALUES (
-                :slug, :code_prefix, :name, :description, :contact_email,
-                :default_sla_profile_id, :is_confidential, :is_active, :is_csat_enabled, :ai_enabled, :created_at, :updated_at
-            )
-        ");
+        if ($this->hasAllowRequesterCoRequestersColumn()) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `service_centers` (
+                    `slug`, `code_prefix`, `name`, `description`, `contact_email`,
+                    `default_sla_profile_id`, `is_confidential`, `allow_requester_co_requesters`, `is_active`, `is_csat_enabled`, `ai_enabled`, `created_at`, `updated_at`
+                ) VALUES (
+                    :slug, :code_prefix, :name, :description, :contact_email,
+                    :default_sla_profile_id, :is_confidential, :allow_requester_co_requesters, :is_active, :is_csat_enabled, :ai_enabled, :created_at, :updated_at
+                )
+            ");
 
-        $stmt->execute([
-            ':slug'                   => $dto->slug,
-            ':code_prefix'            => $dto->codePrefix,
-            ':name'                   => $dto->name,
-            ':description'            => $dto->description,
-            ':contact_email'          => $dto->contactEmail,
-            ':default_sla_profile_id' => $dto->defaultSlaProfileId,
-            ':is_confidential'        => $dto->isConfidential ? 1 : 0,
-            ':is_active'              => $dto->isActive ? 1 : 0,
-            ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
-            ':ai_enabled'              => $dto->aiEnabled ? 1 : 0,
-            ':created_at'             => $nowStr,
-            ':updated_at'             => $nowStr,
-        ]);
+            $stmt->execute([
+                ':slug'                          => $dto->slug,
+                ':code_prefix'                   => $dto->codePrefix,
+                ':name'                          => $dto->name,
+                ':description'                   => $dto->description,
+                ':contact_email'                 => $dto->contactEmail,
+                ':default_sla_profile_id'        => $dto->defaultSlaProfileId,
+                ':is_confidential'               => $dto->isConfidential ? 1 : 0,
+                ':allow_requester_co_requesters' => $dto->allowRequesterCoRequesters ? 1 : 0,
+                ':is_active'                     => $dto->isActive ? 1 : 0,
+                ':is_csat_enabled'               => $dto->isCsatEnabled ? 1 : 0,
+                ':ai_enabled'                    => $dto->aiEnabled ? 1 : 0,
+                ':created_at'                    => $nowStr,
+                ':updated_at'                    => $nowStr,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `service_centers` (
+                    `slug`, `code_prefix`, `name`, `description`, `contact_email`,
+                    `default_sla_profile_id`, `is_confidential`, `is_active`, `is_csat_enabled`, `ai_enabled`, `created_at`, `updated_at`
+                ) VALUES (
+                    :slug, :code_prefix, :name, :description, :contact_email,
+                    :default_sla_profile_id, :is_confidential, :is_active, :is_csat_enabled, :ai_enabled, :created_at, :updated_at
+                )
+            ");
+
+            $stmt->execute([
+                ':slug'                   => $dto->slug,
+                ':code_prefix'            => $dto->codePrefix,
+                ':name'                   => $dto->name,
+                ':description'            => $dto->description,
+                ':contact_email'          => $dto->contactEmail,
+                ':default_sla_profile_id' => $dto->defaultSlaProfileId,
+                ':is_confidential'        => $dto->isConfidential ? 1 : 0,
+                ':is_active'              => $dto->isActive ? 1 : 0,
+                ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
+                ':ai_enabled'             => $dto->aiEnabled ? 1 : 0,
+                ':created_at'             => $nowStr,
+                ':updated_at'             => $nowStr,
+            ]);
+        }
 
         return (int) $this->pdo->lastInsertId();
     }
@@ -770,36 +824,71 @@ class ServiceCenterRepository
 
         $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
-        $stmt = $this->pdo->prepare("
-            UPDATE `service_centers`
-            SET `slug`                   = :slug,
-                `code_prefix`            = :code_prefix,
-                `name`                   = :name,
-                `description`            = :description,
-                `contact_email`          = :contact_email,
-                `default_sla_profile_id` = :default_sla_profile_id,
-                `is_confidential`        = :is_confidential,
-                `is_active`              = :is_active,
-                `is_csat_enabled`        = :is_csat_enabled,
-                `ai_enabled`             = :ai_enabled,
-                `updated_at`             = :updated_at
-            WHERE `id` = :id
-        ");
+        if ($this->hasAllowRequesterCoRequestersColumn()) {
+            $stmt = $this->pdo->prepare("
+                UPDATE `service_centers`
+                SET `slug`                          = :slug,
+                    `code_prefix`                   = :code_prefix,
+                    `name`                          = :name,
+                    `description`                   = :description,
+                    `contact_email`                 = :contact_email,
+                    `default_sla_profile_id`        = :default_sla_profile_id,
+                    `is_confidential`               = :is_confidential,
+                    `allow_requester_co_requesters` = :allow_requester_co_requesters,
+                    `is_active`                     = :is_active,
+                    `is_csat_enabled`               = :is_csat_enabled,
+                    `ai_enabled`                    = :ai_enabled,
+                    `updated_at`                    = :updated_at
+                WHERE `id` = :id
+            ");
 
-        $stmt->execute([
-            ':id'                     => $dto->id,
-            ':slug'                   => $dto->slug,
-            ':code_prefix'            => $dto->codePrefix,
-            ':name'                   => $dto->name,
-            ':description'            => $dto->description,
-            ':contact_email'          => $dto->contactEmail,
-            ':default_sla_profile_id' => $dto->defaultSlaProfileId,
-            ':is_confidential'        => $dto->isConfidential ? 1 : 0,
-            ':is_active'              => $dto->isActive ? 1 : 0,
-            ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
-            ':ai_enabled'             => $dto->aiEnabled ? 1 : 0,
-            ':updated_at'             => $nowStr,
-        ]);
+            $stmt->execute([
+                ':id'                            => $dto->id,
+                ':slug'                          => $dto->slug,
+                ':code_prefix'                   => $dto->codePrefix,
+                ':name'                          => $dto->name,
+                ':description'                   => $dto->description,
+                ':contact_email'                 => $dto->contactEmail,
+                ':default_sla_profile_id'        => $dto->defaultSlaProfileId,
+                ':is_confidential'               => $dto->isConfidential ? 1 : 0,
+                ':allow_requester_co_requesters' => $dto->allowRequesterCoRequesters ? 1 : 0,
+                ':is_active'                     => $dto->isActive ? 1 : 0,
+                ':is_csat_enabled'               => $dto->isCsatEnabled ? 1 : 0,
+                ':ai_enabled'                    => $dto->aiEnabled ? 1 : 0,
+                ':updated_at'                    => $nowStr,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                UPDATE `service_centers`
+                SET `slug`                   = :slug,
+                    `code_prefix`            = :code_prefix,
+                    `name`                   = :name,
+                    `description`            = :description,
+                    `contact_email`          = :contact_email,
+                    `default_sla_profile_id` = :default_sla_profile_id,
+                    `is_confidential`        = :is_confidential,
+                    `is_active`              = :is_active,
+                    `is_csat_enabled`        = :is_csat_enabled,
+                    `ai_enabled`             = :ai_enabled,
+                    `updated_at`             = :updated_at
+                WHERE `id` = :id
+            ");
+
+            $stmt->execute([
+                ':id'                     => $dto->id,
+                ':slug'                   => $dto->slug,
+                ':code_prefix'            => $dto->codePrefix,
+                ':name'                   => $dto->name,
+                ':description'            => $dto->description,
+                ':contact_email'          => $dto->contactEmail,
+                ':default_sla_profile_id' => $dto->defaultSlaProfileId,
+                ':is_confidential'        => $dto->isConfidential ? 1 : 0,
+                ':is_active'              => $dto->isActive ? 1 : 0,
+                ':is_csat_enabled'        => $dto->isCsatEnabled ? 1 : 0,
+                ':ai_enabled'             => $dto->aiEnabled ? 1 : 0,
+                ':updated_at'             => $nowStr,
+            ]);
+        }
     }
 
     /**
@@ -938,8 +1027,11 @@ class ServiceCenterRepository
             decommissionedAt:       !empty($row['decommissioned_at']) ? new DateTimeImmutable((string) $row['decommissioned_at'], $this->utc) : null,
             decommissionedByUserId: !empty($row['decommissioned_by_user_id']) ? (int) $row['decommissioned_by_user_id'] : null,
             decommissionReason:     isset($row['decommission_reason']) && is_string($row['decommission_reason']) ? $row['decommission_reason'] : null,
-            aiEnabled:              isset($row['ai_enabled']) ? (bool) $row['ai_enabled'] : true,
-            leadCount:              isset($row['lead_count']) ? (int) $row['lead_count'] : 0,
+            aiEnabled:                   isset($row['ai_enabled']) ? (bool) $row['ai_enabled'] : true,
+            leadCount:                   isset($row['lead_count']) ? (int) $row['lead_count'] : 0,
+            allowRequesterCoRequesters:  isset($row['allow_requester_co_requesters'])
+                ? (bool) $row['allow_requester_co_requesters']
+                : !(bool) ($row['is_confidential'] ?? false),
         );
     }
 }

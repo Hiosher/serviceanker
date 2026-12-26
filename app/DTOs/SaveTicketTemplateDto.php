@@ -43,5 +43,7 @@ final readonly class SaveTicketTemplateDto
         /** @var list<array{title: string, assigned_group: string}> */
         public array $subtaskTemplates = [],
         public bool $isSlaEnabled = true,
+        public bool $allowCoRequesters = true,
+        public bool $allowOnBehalfOf = true,
     ) {}
 }

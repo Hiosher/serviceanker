@@ -33,6 +33,7 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 1. **Define Template Type & Service Center:**
    * Create templates for **Incidents** or **Service Requests** and assign them to a Service Center and a category.
    * **SLA-Exempt Templates (`is_sla_exempt`):** Disable the *“SLA & Deadline Calculation Active”* toggle when needed for templates without fixed turnaround times (e.g., long-term procurements).
+   * **Co-Requesters & "On Behalf Of" (`allow_co_requesters`, `allow_on_behalf_of`):** Control per template whether end users may attach co-requesters or submit the offering on behalf of another person (working alongside the Service Center switch `allow_requester_co_requesters`, which defaults to disabled on confidential centers).
 2. **Dynamic Form Designer (`form_schema`):**
    * Define input fields (`text`, `textarea`, `select`, `checkbox`, `date`, `number`, `cmdb_ci`).
    * **Conditional Fields (`depends_on`):** Display follow-up fields only when a parent field matches a specific value.
@@ -55,7 +56,7 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 
 ### 2.4 Email Integration & Mail Monitor (`/admin/mail*`)
 * **Mailboxes (`/admin/mail-accounts`):** Integration via **Microsoft Graph API** (Tenant ID, Client ID, Client Secret) or **IMAP/SMTP**.
-* **Email Administration (`/admin/mail`):** Assignment of sender addresses, HTML/plain-text signatures, and auto-reply templates per Service Center.
+* **Email Administration (`/admin/mail`):** Assignment of sender addresses, HTML/plain-text signatures, auto-reply templates, and all editable system email templates per Service Center (including *Added as Co-Requester* `ticket.co_requester_added` and *New Public Comment* `ticket.commented`).
 * **Mail Monitor (`/admin/mail-monitor`):** Real-time monitoring of `mail_queue` (outbound) and `mail_ingest_logs` (inbound including loop detection) with 1-click actions for **Retry**, **Cancel**, and **Reprocess**.
 
 ---

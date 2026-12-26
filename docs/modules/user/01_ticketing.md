@@ -62,13 +62,14 @@ stateDiagram-v2
 1. **Störung melden (`/tickets/create-incident`):**
    * Wähle das zuständige **Service-Center** und die **Kategorie**.
    * Trage den **Titel** ein. Prüfe die automatisch eingeblendeten Lösungsvorschläge der Wissensdatenbank (*Smart-Search Ticket Deflection*). Hilft ein Artikel, klicke auf **„Problem gelöst (kein Ticket nötig)“**.
-   * Andernfalls ergänze die Beschreibung, wähle *Auswirkung* sowie *Dringlichkeit*, füge optional Dateien hinzu und klicke auf **Störung absenden**.
+   * Andernfalls ergänze die Beschreibung, wähle *Auswirkung* sowie *Dringlichkeit*, gib bei Bedarf unter **Im Auftrag von** eine andere Person bzw. unter **Weitere Melder (Mitmelder)** bis zu 20 aktive Benutzer an (sofern im Service-Center freigegeben), füge optional Dateien hinzu und klicke auf **Störung absenden**.
 2. **Serviceanfrage stellen (`/tickets/create-request`):**
    * Wähle im Katalog die gewünschte Leistung aus.
-   * Fülle die dynamischen Zusatzfelder aus (inkl. eventueller CMDB-Asset-Auswahl oder abhängiger Pflichtfelder) und reiche die Anfrage ein.
-3. **Rückfragen beantworten & Lösung bestätigen (`/tickets/{id}`):**
-   * Steht dein Ticket auf *Warten auf Rückmeldung*, schreibe einen Kommentar oder antworte direkt per E-Mail – das Ticket wechselt dadurch automatisch zurück auf *In Bearbeitung*.
-   * Ist das Ticket *Gelöst*, klicke auf **„Lösung bestätigen & Schließen“** oder antworte öffentlich im Portal bzw. per E-Mail, um das Ticket automatisch wiederzueröffnen (sofern die Melder-Matrix dies zulässt). Erfolgt bis zum angezeigten automatischen Schließdatum keine Rückmeldung, wird das Ticket (ggf. nach vorheriger Erinnerungs-E-Mail) automatisch geschlossen; Bearbeiter können das automatische Schließen am Ticket bei Bedarf dauerhaft aussetzen.
+   * Fülle die dynamischen Zusatzfelder aus (inkl. eventueller CMDB-Asset-Auswahl, abhängiger Pflichtfelder sowie optional **Im Auftrag von** und **Mitmeldern**, sofern Center und Vorlage dies erlauben) und reiche die Anfrage ein.
+3. **Rückfragen beantworten, Mitmelder verwalten & Lösung bestätigen (`/tickets/{id}`):**
+   * Steht dein Ticket auf *Warten auf Rückmeldung*, können sowohl Hauptmelder als auch aktive Mitmelder einen Kommentar schreiben oder direkt per E-Mail antworten – das Ticket wechselt dadurch automatisch zurück auf *In Bearbeitung*.
+   * In der Ticket-Übersicht findest du mitgemeldete Vorgänge in **„Meine Tickets“** (Badge *Mitmelder* / *Im Auftrag*) sowie über den Schnellfilter **„Mitgemeldet“**. Hauptmelder verwalten Mitmelder offener Tickets in der Seitenleisten-Karte **„Melder & Mitmelder“**; Mitmelder können sich jederzeit selbst über **„Ticket verlassen“** austragen.
+   * Ist das Ticket *Gelöst*, klicke auf **„Lösung bestätigen & Schließen“** oder antworte öffentlich im Portal bzw. per E-Mail, um das Ticket automatisch wiederzueröffnen (sofern die Melder-Matrix dies zulässt). Erfolgt bis zum angezeigten automatischen Schließdatum keine Rückmeldung, wird das Ticket (ggf. nach vorheriger Erinnerungs-E-Mail an alle aktiven Melder) automatisch geschlossen; Bearbeiter können das automatische Schließen am Ticket bei Bedarf dauerhaft aussetzen.
 
 ### 3.2 Für Bearbeiter & Teamleads (Agents & Teamleads): Effiziente Ticketbearbeitung
 1. **Warteschlange, Spaltenkopf-Filter & individuelle Spalten nutzen (`/tickets`):**
@@ -81,11 +82,12 @@ stateDiagram-v2
 3. **Kommunikation: Öffentlich, Intern & E-Mail-Threading:**
    * **Öffentlicher Kommentar:** Sichtbar für den Melder im Portal und per Benachrichtigung.
    * **Interne Notiz:** Nur für Support-Mitarbeiter sichtbar (ideal für technische Übergaben).
-   * **E-Mail senden / Antworten / Weiterleiten:** Nutze im Ticketverlauf direkt an einer eingegangenen E-Mail die Buttons **Antworten** (`Re:`) oder **Weiterleiten** (`WG:`), um mit dem Melder oder externen Dritten (z. B. Herstellersupport) über die offizielle Service-Center-Adresse zu korrespondieren.
-4. **Beteiligte hinzuziehen, Ad-hoc-Genehmigungen, Teilaufgaben & Service-Center-Transfer:**
+   * **E-Mail senden / Antworten / Weiterleiten:** Nutze im Ticketverlauf direkt an einer eingegangenen E-Mail die Buttons **Antworten** (`Re:`) oder **Weiterleiten** (`WG:`), um mit dem Melder oder externen Dritten (z. B. Herstellersupport) über die offizielle Service-Center-Adresse zu korrespondieren. Bei E-Mails an den *Melder* werden aktive Mitmelder automatisch im `CC`-Feld vorbelegt (und beim Wechsel auf *Externer Dritter* zum Datenschutz automatisch geleert).
+4. **Mitmelder & Hauptmelder, Beteiligte hinzuziehen, Ad-hoc-Genehmigungen, Teilaufgaben & Service-Center-Transfer:**
+   * **Melder & Mitmelder:** In der Seitenleisten-Karte **„Melder & Mitmelder“** verwaltest du bis zu 20 aktive Mitmelder (in vertraulichen Centern nach ausdrücklicher Bestätigung) und kannst bei offenen Tickets den **Hauptmelder wechseln** (optional unter Beibehaltung des bisherigen Hauptmelders als Mitmelder). Hauptmelder, Ersteller und Mitmelder bleiben per Vier-Augen-Prinzip und Anti-Leak-Sperre von Genehmigungen und internen Zuarbeiten am selben Ticket ausgeschlossen.
    * **Beteiligte & Zuarbeiten:** Über **„Hinzuziehen“** bindest du Personen (auch aus dem Fachbereich), Gruppen, organisatorische Stellen oder ein weiteres Service-Center direkt für interne Zuarbeiten ein, ohne das Ticket abzugeben. Hinzugezogene können intern kommentieren und ihre Zuarbeit als erledigt markieren; offene Zuarbeiten sperren den Ticket-Abschluss nicht.
    * **Ad-hoc-Genehmigungen:** Über **„Genehmigung“** forderst du während der Bearbeitung Freigaben bei Personen (inkl. Stellvertreter), dem Vorgesetzten des Melders, Stellen oder Gruppen (inkl. Mehr-Augen-Quorum) an. Solange eine Genehmigung offen ist, ist der Übergang auf *Gelöst* oder *Geschlossen* gesperrt; offene Anfragen können begründet storniert werden.
-   * **Teilaufgaben & Transfer:** Lege in der rechten Seitenleiste **Teilaufgaben** an und hake diese schrittweise ab. Gehört ein Vorgang dauerhaft in einen anderen Bereich (z. B. von *IT* zu *HR*), nutze in der Fußzeile **„Center wechseln“**, wähle das Ziel-Service-Center und gib eine Übergabenotiz ein.
+   * **Teilaufgaben & Transfer:** Lege in der rechten Seitenleiste **Teilaufgaben** an und hake diese schrittweise ab. Gehört ein Vorgang dauerhaft in einen anderen Bereich (z. B. von *IT* zu *HR*), nutze in der Fußzeile **„Center wechseln“**, wähle das Ziel-Service-Center und gib eine Übergabenotiz ein. Enthält das Ticket aktive Mitmelder und das Ziel-Center ist vertraulich oder restriktiv, entscheidest du explizit, ob die Mitmelder entfernt (Standard) oder bewusst beibehalten werden.
 
 ### 3.3 Für Freigabeberechtigte (Approver): Genehmigungsschritte entscheiden
 1. Öffne das Ticket über den E-Mail-Deeplink, die Startseiten-Kachel *Offene Zuarbeiten & Genehmigungen* oder den Ticket-Filter **„Offene Genehmigungen“**.

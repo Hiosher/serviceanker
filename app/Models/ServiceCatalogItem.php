@@ -59,6 +59,8 @@ final readonly class ServiceCatalogItem
         public ?string $defaultTestPlanTemplate = null,
         public array $subtaskTemplates = [],
         public bool $isSlaEnabled = true,
+        public bool $allowCoRequesters = true,
+        public bool $allowOnBehalfOf = true,
     ) {}
 
     /**

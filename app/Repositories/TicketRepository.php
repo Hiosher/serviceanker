@@ -237,10 +237,23 @@ class TicketRepository
         if ($filter->searchQuery !== null && trim($filter->searchQuery) !== '') {
             $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($filter->searchQuery));
             $q = '%' . $escaped . '%';
-            $where .= " AND (t.`ticket_number` LIKE :q1 ESCAPE '!' OR t.`title` LIKE :q2 ESCAPE '!' OR t.`description` LIKE :q3 ESCAPE '!')";
+            $searchClauses = [
+                "t.`ticket_number` LIKE :q1 ESCAPE '!'",
+                "t.`title` LIKE :q2 ESCAPE '!'",
+                "t.`description` LIKE :q3 ESCAPE '!'",
+            ];
             $params[':q1'] = $q;
             $params[':q2'] = $q;
             $params[':q3'] = $q;
+
+            if ($this->hasCoRequestersTable()) {
+                $searchClauses[] = "EXISTS (SELECT 1 FROM `ticket_co_requesters` tcr_s INNER JOIN `users` u_crs ON u_crs.`id` = tcr_s.`user_id` WHERE tcr_s.`ticket_id` = t.`id` AND (u_crs.`first_name` LIKE :q4 ESCAPE '!' OR u_crs.`last_name` LIKE :q5 ESCAPE '!' OR u_crs.`email` LIKE :q6 ESCAPE '!'))";
+                $params[':q4'] = $q;
+                $params[':q5'] = $q;
+                $params[':q6'] = $q;
+            }
+
+            $where .= " AND (" . implode(' OR ', $searchClauses) . ")";
         }
 
         if ($filter->activityFilter === 'needs_attention') {
@@ -436,6 +449,47 @@ class TicketRepository
         ]);
 
         return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * Speichert den tatsächlichen Ersteller bei Im-Auftrag-Meldungen (F-114).
+     */
+    public function setCreatedByUserId(int $ticketId, int $createdByUserId): void
+    {
+        if ($ticketId <= 0 || $createdByUserId <= 0 || !$this->hasCreatedByColumn()) {
+            return;
+        }
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `created_by_user_id` = :created_by_user_id
+            WHERE `id` = :ticket_id
+        ");
+        $stmt->execute([
+            ':created_by_user_id' => $createdByUserId,
+            ':ticket_id'          => $ticketId,
+        ]);
+    }
+
+    /**
+     * Wechselt den Hauptmelder eines Tickets atomar mit Versions-Inkrement (F-114).
+     */
+    public function updatePrimaryRequester(int $ticketId, int $newRequesterId, DateTimeImmutable $nowUtc): bool
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `requester_id` = :new_requester_id,
+                `version`      = `version` + 1,
+                `updated_at`   = :updated_at
+            WHERE `id` = :ticket_id
+        ");
+        $stmt->execute([
+            ':new_requester_id' => $newRequesterId,
+            ':updated_at'       => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':ticket_id'        => $ticketId,
+        ]);
+
+        return $stmt->rowCount() > 0;
     }
 
     /**
@@ -1578,6 +1632,49 @@ class TicketRepository
         return is_array($row) ? $this->tryHydrateTicket($row) : null;
     }
 
+    private ?bool $hasCreatedByColCache = null;
+    private ?bool $hasCoReqTableCache = null;
+
+    private function hasCreatedByColumn(): bool
+    {
+        if ($this->hasCreatedByColCache !== null) {
+            return $this->hasCreatedByColCache;
+        }
+        try {
+            if (strtolower((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) !== 'sqlite') {
+                return $this->hasCreatedByColCache = true;
+            }
+            $stmt = $this->pdo->query("PRAGMA table_info(`tickets`)");
+            if ($stmt === false) {
+                return $this->hasCreatedByColCache = false;
+            }
+            while ($col = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                if (($col['name'] ?? '') === 'created_by_user_id') {
+                    return $this->hasCreatedByColCache = true;
+                }
+            }
+            return $this->hasCreatedByColCache = false;
+        } catch (\Throwable) {
+            return $this->hasCreatedByColCache = true;
+        }
+    }
+
+    private function hasCoRequestersTable(): bool
+    {
+        if ($this->hasCoReqTableCache !== null) {
+            return $this->hasCoReqTableCache;
+        }
+        try {
+            if (strtolower((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) !== 'sqlite') {
+                return $this->hasCoReqTableCache = true;
+            }
+            $stmt = $this->pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'ticket_co_requesters' LIMIT 1");
+            return $this->hasCoReqTableCache = ($stmt !== false && $stmt->fetchColumn() !== false);
+        } catch (\Throwable) {
+            return $this->hasCoReqTableCache = true;
+        }
+    }
+
     private function baseTicketSelectSql(?int $viewerUserId = null): string
     {
         $turSelect = $viewerUserId !== null
@@ -1586,6 +1683,17 @@ class TicketRepository
         $turJoin = $viewerUserId !== null
             ? "LEFT JOIN `ticket_user_reads` tur ON tur.`ticket_id` = t.`id` AND tur.`user_id` = :viewer_user_id"
             : "";
+
+        $createdBySelect = $this->hasCreatedByColumn()
+            ? "CASE WHEN cr.`id` IS NOT NULL THEN TRIM(CONCAT(COALESCE(cr.`first_name`, ''), ' ', COALESCE(cr.`last_name`, ''))) ELSE NULL END AS `created_by_name`,"
+            : "NULL AS `created_by_name`,";
+        $createdByJoin = $this->hasCreatedByColumn()
+            ? "LEFT JOIN `users` cr ON cr.`id` = t.`created_by_user_id`"
+            : "";
+
+        $coReqCountSelect = $this->hasCoRequestersTable()
+            ? "(SELECT COUNT(*) FROM `ticket_co_requesters` tcr_c WHERE tcr_c.`ticket_id` = t.`id`) AS `co_requester_count`,"
+            : "0 AS `co_requester_count`,";
 
         return "
             SELECT
@@ -1600,11 +1708,14 @@ class TicketRepository
                     WHEN ag.`id` IS NOT NULL THEN TRIM(CONCAT(COALESCE(ag.`first_name`, ''), ' ', COALESCE(ag.`last_name`, '')))
                     ELSE NULL
                 END AS `assigned_agent_name`,
+                {$createdBySelect}
+                {$coReqCountSelect}
                 {$turSelect}
                 COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`) AS `effective_last_activity_at`
             FROM `tickets` t
             INNER JOIN `users` req ON req.`id` = t.`requester_id`
             LEFT JOIN `users` ag ON ag.`id` = t.`assigned_agent_id`
+            {$createdByJoin}
             LEFT JOIN `service_catalog_items` sci ON sci.`id` = t.`catalog_item_id`
             LEFT JOIN `sla_profiles` sp ON sp.`id` = t.`sla_profile_id`
             LEFT JOIN `service_centers` sc ON sc.`id` = t.`service_center_id`
@@ -1676,6 +1787,8 @@ class TicketRepository
                 : null,
             subtaskTemplates:           is_array($subtaskTemplates) ? $subtaskTemplates : [],
             isSlaEnabled:               isset($row['is_sla_enabled']) ? (bool) $row['is_sla_enabled'] : true,
+            allowCoRequesters:          isset($row['allow_co_requesters']) ? (bool) $row['allow_co_requesters'] : true,
+            allowOnBehalfOf:            isset($row['allow_on_behalf_of']) ? (bool) $row['allow_on_behalf_of'] : true,
         );
     }
 
@@ -1788,6 +1901,13 @@ class TicketRepository
                 ? new DateTimeImmutable((string) $row['auto_close_warning_sent_at'], $this->utc)
                 : null,
             autoCloseExempt:     !empty($row['auto_close_exempt']),
+            createdByUserId:     isset($row['created_by_user_id']) && $row['created_by_user_id'] !== null && (int) $row['created_by_user_id'] > 0
+                ? (int) $row['created_by_user_id']
+                : null,
+            createdByName:       isset($row['created_by_name']) && is_string($row['created_by_name']) && trim($row['created_by_name']) !== ''
+                ? trim($row['created_by_name'])
+                : null,
+            coRequesterCount:    isset($row['co_requester_count']) ? (int) $row['co_requester_count'] : 0,
         );
     }
 

@@ -149,6 +149,8 @@ final readonly class TemplateManagementService
             defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
             subtaskTemplates:           $dto->subtaskTemplates,
             isSlaEnabled:               $dto->isSlaEnabled,
+            allowCoRequesters:          $dto->allowCoRequesters,
+            allowOnBehalfOf:            $dto->allowOnBehalfOf,
         );
 
         $this->pdo->beginTransaction();
@@ -186,6 +188,8 @@ final readonly class TemplateManagementService
                 defaultTestPlanTemplate:    $itemToInsert->defaultTestPlanTemplate,
                 subtaskTemplates:           $itemToInsert->subtaskTemplates,
                 isSlaEnabled:               $itemToInsert->isSlaEnabled,
+                allowCoRequesters:          $itemToInsert->allowCoRequesters,
+                allowOnBehalfOf:            $itemToInsert->allowOnBehalfOf,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -274,6 +278,8 @@ final readonly class TemplateManagementService
             defaultTestPlanTemplate:    $dto->defaultTestPlanTemplate !== null && trim($dto->defaultTestPlanTemplate) !== '' ? trim($dto->defaultTestPlanTemplate) : null,
             subtaskTemplates:           $dto->subtaskTemplates,
             isSlaEnabled:               $dto->isSlaEnabled,
+            allowCoRequesters:          $dto->allowCoRequesters,
+            allowOnBehalfOf:            $dto->allowOnBehalfOf,
         );
 
         $this->pdo->beginTransaction();
@@ -367,6 +373,10 @@ final readonly class TemplateManagementService
                 defaultRiskLevel:           $existing->defaultRiskLevel,
                 defaultRollbackTemplate:    $existing->defaultRollbackTemplate,
                 defaultTestPlanTemplate:    $existing->defaultTestPlanTemplate,
+                subtaskTemplates:           $existing->subtaskTemplates,
+                isSlaEnabled:               $existing->isSlaEnabled,
+                allowCoRequesters:          $existing->allowCoRequesters,
+                allowOnBehalfOf:            $existing->allowOnBehalfOf,
             );
         } catch (Throwable $e) {
             $this->pdo->rollBack();
@@ -537,6 +547,8 @@ final readonly class TemplateManagementService
             'default_test_plan_template'   => $item->defaultTestPlanTemplate,
             'subtask_templates'            => $item->subtaskTemplates,
             'is_sla_enabled'               => $item->isSlaEnabled,
+            'allow_co_requesters'          => $item->allowCoRequesters,
+            'allow_on_behalf_of'           => $item->allowOnBehalfOf,
         ];
     }
 

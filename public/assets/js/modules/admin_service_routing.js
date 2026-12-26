@@ -174,6 +174,7 @@ function initServiceCentersAdmin() {
     const centerActiveWrap = document.getElementById('sc-center-active-wrap');
     const centerActiveInput = document.getElementById('sc_center_active');
     const centerConfInput = document.getElementById('sc_center_confidential');
+    const centerAllowCoReqInput = document.getElementById('sc_center_allow_co_requesters');
     const centerCsatInput = document.getElementById('sc_center_csat');
     const centerAiInput = document.getElementById('sc_center_ai');
     const centerMailBox = document.getElementById('sc-center-mail-link-box');
@@ -189,6 +190,7 @@ function initServiceCentersAdmin() {
         if (centerActiveWrap) centerActiveWrap.classList.remove('d-none');
         if (centerActiveInput instanceof HTMLInputElement) centerActiveInput.checked = true;
         if (centerConfInput instanceof HTMLInputElement) centerConfInput.checked = false;
+        if (centerAllowCoReqInput instanceof HTMLInputElement) centerAllowCoReqInput.checked = true;
         if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = false;
         if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = true;
         if (centerMailBox) centerMailBox.classList.add('d-none');
@@ -210,6 +212,11 @@ function initServiceCentersAdmin() {
         if (centerActiveWrap) centerActiveWrap.classList.add('d-none');
         if (centerActiveInput instanceof HTMLInputElement) centerActiveInput.checked = Boolean(center.isActive);
         if (centerConfInput instanceof HTMLInputElement) centerConfInput.checked = Boolean(center.isConfidential);
+        if (centerAllowCoReqInput instanceof HTMLInputElement) {
+            centerAllowCoReqInput.checked = center.allowRequesterCoRequesters !== undefined
+                ? Boolean(center.allowRequesterCoRequesters)
+                : !Boolean(center.isConfidential);
+        }
         if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = Boolean(center.isCsatEnabled);
         if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = Boolean(center.aiEnabled);
         if (centerMailBox) centerMailBox.classList.remove('d-none');

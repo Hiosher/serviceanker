@@ -122,6 +122,7 @@ An **Incident** occurs when an existing IT service is interrupted or not working
 5. If no immediate solution was found:
    * Describe the symptoms in the **Description** text box as precisely as possible.
    * Select **Impact** (*Affects only me* up to *Entire department*) and **Urgency**.
+   * **Optional — Report on Behalf Of & Co-Requesters:** When permitted by the selected Service Center, you can submit the incident under **On Behalf Of** for another person (automatically staying attached as a co-requester) and add up to 20 active users as **Additional Requesters (Co-Requesters)**. Co-requesters receive all public updates and can reply to follow-ups or leave anytime via **"Leave Ticket"**; internal staff notes remain strictly hidden.
    * Attach screenshots or error messages (see [Chapter 7](#7-uploading--downloading-file-attachments)).
 6. Click **"Submit Incident"**. You will immediately receive a confirmation with your ticket number.
 
@@ -140,7 +141,7 @@ A **Service Request** is used when you want to order, expand, or request somethi
 
 1. Click **Tickets → Service Catalog** (`/tickets/create-request`).
 2. Select the desired service from the **Service Catalog** categories.
-3. Fill out the form-specific required fields (e.g., business justification, cost center, delivery location).
+3. Fill out the form-specific required fields (e.g., business justification, cost center, delivery location). When permitted by the Service Center and template, you may optionally submit the request **on behalf of** another user and add **co-requesters** (co-requested tickets also appear under **Tickets** and via the **"Co-Requested"** quick filter).
 4. Click **"Submit Request"**.
 5. *Automated approval workflow:* If the service requires approval (e.g., budget exceeding €50), the request is automatically routed to your line manager or cost center owner for approval. You will be notified by email as soon as approval is granted.
 

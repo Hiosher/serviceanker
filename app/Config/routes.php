@@ -156,6 +156,9 @@ $router->post('/tickets/{id}/priority', [TicketController::class, 'overridePrior
 $router->post('/tickets/{id}/transfer-center', [TicketController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center', 'module:ticketing']);
 $router->post('/tickets/{id}/subtasks/{subtaskId}/toggle', [TicketController::class, 'toggleSubtask'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/co-requesters', [TicketController::class, 'addCoRequester'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/co-requesters/{targetUserId}/remove', [TicketController::class, 'removeCoRequester'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/primary-requester', [TicketController::class, 'changePrimaryRequester'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/email', [TicketController::class, 'sendEmail'], [AuthMiddleware::class, 'can:ticket.email.send', 'module:ticketing']);
 $router->get('/tickets/{id}/attachments/{attachmentId}', [TicketController::class, 'downloadAttachment'], [AuthMiddleware::class, 'module:ticketing']);
 

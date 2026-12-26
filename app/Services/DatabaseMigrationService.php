@@ -41,6 +41,7 @@ final class DatabaseMigrationService
         'sla_profiles',
         'holidays',
         'tickets',
+        'ticket_co_requesters',
         'ticket_comments',
         'ticket_attachments',
         'ticket_locks',

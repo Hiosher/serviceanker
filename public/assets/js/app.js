@@ -85,6 +85,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     ) {
         importModule('./modules/tickets.js').then((m) => m.initTickets());
     }
+    if (
+        document.querySelector(
+            '[data-co-requester-picker="true"], #ticket-co-requesters-card, #email-cc[data-default-co-requester-cc], #transfer-co-requester-warning'
+        )
+    ) {
+        importModule('./modules/ticket_co_requesters.js').then((m) => m.initTicketCoRequesters());
+    }
     if (document.getElementById('war-room-root')) {
         importModule('./modules/major_incidents.js').then((m) => m.initMajorIncidents());
     }

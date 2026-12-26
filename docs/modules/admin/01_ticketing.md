@@ -33,6 +33,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 1. **Vorlagentyp & Service-Center festlegen:**
    * Erstelle Vorlagen für **Incidents** oder **Service Requests** und ordne sie einem Service-Center sowie einer Kategorie zu.
    * **Fristfreie Vorlagen (`is_sla_exempt`):** Deaktiviere bei Bedarf den Schalter *„SLA- & Fristenberechnung aktiv“* für Vorlagen ohne feste Durchlaufzeit (z. B. Langzeit-Beschaffungen).
+   * **Mitmelder & „Im Auftrag melden“ (`allow_co_requesters`, `allow_on_behalf_of`):** Lege je Vorlage fest, ob Endanwender zusätzliche Mitmelder beteiligen oder die Leistung im Auftrag einer anderen Person anfordern dürfen (ergänzend zur Service-Center-Einstellung `allow_requester_co_requesters`, die bei vertraulichen Centern standardmäßig deaktiviert ist).
 2. **Dynamischer Formular-Designer (`form_schema`):**
    * Definiere Eingabefelder (`text`, `textarea`, `select`, `checkbox`, `date`, `number`, `cmdb_ci`).
    * **Bedingte Felder (`depends_on`):** Blende Folgefelder nur ein, wenn ein übergeordnetes Feld einen bestimmten Wert hat.
@@ -55,7 +56,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 
 ### 2.4 E-Mail-Integration & Mail-Monitor (`/admin/mail*`)
 * **Postfächer (`/admin/mail-accounts`):** Anbindung via **Microsoft Graph API** (Tenant-ID, Client-ID, Client-Secret) oder **IMAP/SMTP**.
-* **Mail-Administration (`/admin/mail`):** Zuordnung von Absenderadressen, HTML-/Text-Signaturen und Auto-Reply-Vorlagen je Service-Center.
+* **Mail-Administration (`/admin/mail`):** Zuordnung von Absenderadressen, HTML-/Text-Signaturen, Auto-Reply-Vorlagen sowie allen bearbeitbaren System-E-Mail-Vorlagen je Service-Center (inkl. *Als Mitmelder hinzugefügt* `ticket.co_requester_added` und *Neuer öffentlicher Kommentar* `ticket.commented`).
 * **Mail-Monitor (`/admin/mail-monitor`):** Echtzeit-Überwachung von `mail_queue` (Ausgang) und `mail_ingest_logs` (Eingang inkl. Loop-Detection) mit 1-Klick-Aktionen für **Retry**, **Cancel** und **Reprocess**.
 
 ---

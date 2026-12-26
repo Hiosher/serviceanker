@@ -24,6 +24,7 @@ use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\UserRole;
 use App\Events\TicketAssignedEvent;
+use App\Events\TicketCommentedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Exceptions\AuthorizationException;
@@ -36,6 +37,7 @@ use App\Models\SlaPause;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
+use App\Models\TicketCoRequester;
 use App\Models\TicketLock;
 use App\Models\TicketSubtask;
 use App\Models\User;
@@ -79,6 +81,7 @@ final readonly class TicketService
         private ?ApprovalWorkflowService $approvalWorkflowService = null,
         private ?TicketCollaborationService $collaborationService = null,
         private ?ServiceCenterScopeService $scopeService = null,
+        private ?TicketCoRequesterService $coRequesterService = null,
     ) {}
 
     // =========================================================================
@@ -138,9 +141,9 @@ final readonly class TicketService
     }
 
     /**
-     * Ermittelt die aktiven Zuarbeits- und offenen Genehmigungs-Ticket-IDs für einen Benutzer (F-077).
+     * Ermittelt die aktiven Zuarbeits-, offenen Genehmigungs- und Mitmelder-Ticket-IDs für einen Benutzer (F-077 / F-114).
      *
-     * @return array{collaborations: list<int>, open_collaborations: list<int>, pending_approvals: list<int>}
+     * @return array{collaborations: list<int>, open_collaborations: list<int>, pending_approvals: list<int>, co_requested: list<int>}
      */
     public function getUserInvolvementTicketIds(int $userId, string $roleSlug = ''): array
     {
@@ -149,6 +152,7 @@ final readonly class TicketService
                 'collaborations'      => [],
                 'open_collaborations' => [],
                 'pending_approvals'   => [],
+                'co_requested'        => [],
             ];
         }
 
@@ -180,15 +184,24 @@ final readonly class TicketService
             }
         }
 
+        $coRequestedIds = [];
+        if ($this->coRequesterService !== null) {
+            try {
+                $coRequestedIds = $this->coRequesterService->findTicketIdsForCoRequesterUser($userId);
+            } catch (Throwable) {
+            }
+        }
+
         return [
             'collaborations'      => $allCollabIds,
             'open_collaborations' => $openCollabIds,
             'pending_approvals'   => $pendingApprovalIds,
+            'co_requested'        => $coRequestedIds,
         ];
     }
 
     /**
-     * @return array{collaborations: int, open_collaborations: int, pending_approvals: int}
+     * @return array{collaborations: int, open_collaborations: int, pending_approvals: int, co_requested: int}
      */
     public function getInvolvementCountsForUser(int $userId, string $roleSlug = ''): array
     {
@@ -197,6 +210,7 @@ final readonly class TicketService
             'collaborations'      => count($ids['collaborations']),
             'open_collaborations' => count($ids['open_collaborations']),
             'pending_approvals'   => count($ids['pending_approvals']),
+            'co_requested'        => count($ids['co_requested']),
         ];
     }
 
@@ -210,6 +224,7 @@ final readonly class TicketService
         $extraVisibleIds = array_values(array_unique(array_merge(
             $involvement['collaborations'],
             $involvement['pending_approvals'],
+            $involvement['co_requested'],
         )));
 
         if ($extraVisibleIds === []) {
@@ -242,6 +257,7 @@ final readonly class TicketService
         $extraVisibleIds = array_values(array_unique(array_merge(
             $involvement['collaborations'],
             $involvement['pending_approvals'],
+            $involvement['co_requested'],
         )));
 
         $onlyTicketIds = null;
@@ -249,6 +265,8 @@ final readonly class TicketService
             $onlyTicketIds = $involvement['collaborations'];
         } elseif ($filter->involvementFilter === 'pending_approvals') {
             $onlyTicketIds = $involvement['pending_approvals'];
+        } elseif ($filter->involvementFilter === 'co_requested') {
+            $onlyTicketIds = $involvement['co_requested'];
         }
 
         return $canViewAll
@@ -342,7 +360,13 @@ final readonly class TicketService
      *     subtasks: list<TicketSubtask>,
      *     isActiveCollaborator: bool,
      *     isActiveApprover: bool,
-     *     hasStaffCenterAccess: bool
+     *     hasStaffCenterAccess: bool,
+     *     coRequesters: list<TicketCoRequester>,
+     *     isPrimaryRequester: bool,
+     *     isCoRequester: bool,
+     *     canManageCoRequesters: bool,
+     *     canChangePrimaryRequester: bool,
+     *     requiresCoRequesterConfidentialAck: bool
      * }
      */
     public function getTicketDetailsForUser(
@@ -358,16 +382,24 @@ final readonly class TicketService
         }
 
         $roleSlug = $viewerRoleSlug ?? $viewerRole->value;
+        $isPrimaryRequester = ($ticket->requesterId === $viewerUserId);
+        $isCoRequester = !$isPrimaryRequester
+            && $this->coRequesterService !== null
+            && $this->coRequesterService->isCoRequester($ticket->id, $viewerUserId);
+        $isAnyRequester = $isPrimaryRequester || $isCoRequester;
+
         $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $viewerUserId)
             && $this->hasRegularStaffCenterMembership($ticket, $viewerUserId, $viewerRole);
-        $isActiveCollaborator = $this->collaborationService !== null
+        $isActiveCollaborator = !$isAnyRequester
+            && $this->collaborationService !== null
             && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $viewerUserId, $ticket->requesterId);
-        $isActiveApprover = $this->approvalWorkflowService !== null
+        $isActiveApprover = !$isAnyRequester
+            && $this->approvalWorkflowService !== null
             && $this->approvalWorkflowService->isUserAuthorizedApproverForTicket($ticket->id, $viewerUserId, $roleSlug);
         $hasInvolvementAccess = $isActiveCollaborator || $isActiveApprover;
 
         if (!$hasInvolvementAccess) {
-            if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
+            if (!$canViewAll && !$isAnyRequester) {
                 throw new AuthorizationException('Du bist nur berechtigt, deine eigenen gemeldeten Tickets einzusehen.');
             }
             $this->assertConfidentialAccess($ticket, $viewerUserId);
@@ -379,7 +411,7 @@ final readonly class TicketService
         if ($hasStaffCenterAccess) {
             $effectiveRole = $viewerRole;
             $allowedNextStatuses = $this->stateMachine->allowedNextStatuses($ticket->status, $effectiveRole);
-        } elseif ($ticket->requesterId === $viewerUserId) {
+        } elseif ($isAnyRequester) {
             $effectiveRole = UserRole::REQUESTER;
             $allowedNextStatuses = $this->stateMachine->allowedNextStatuses($ticket->status, $effectiveRole);
         } else {
@@ -395,18 +427,38 @@ final readonly class TicketService
         $slaMetrics = $this->slaCalculator->evaluateTicketSla($ticket, null, $slaPauses);
         $subtasks   = $this->slaRepository->findSubtasksByTicketId($ticket->id);
 
+        $coRequesters = $this->coRequesterService !== null
+            ? $this->coRequesterService->listCoRequesters($ticket->id)
+            : [];
+        $canManageCoRequesters = $this->coRequesterService !== null
+            && $this->coRequesterService->canUserAddCoRequester($ticket, $viewerUserId);
+        $viewerUserObj = $viewerUserId > 0 ? $this->userRepository->findById($viewerUserId) : null;
+        $canChangePrimaryRequester = $this->coRequesterService !== null
+            && $ticket->status !== TicketStatus::CLOSED
+            && $viewerUserObj !== null
+            && $this->coRequesterService->hasStaffManagePermission($ticket, $viewerUserObj);
+        $requiresCoRequesterConfidentialAck = $canChangePrimaryRequester
+            && $this->coRequesterService !== null
+            && $this->coRequesterService->requiresConfidentialAcknowledgement($ticket, null);
+
         return [
-            'ticket'               => $ticket,
-            'catalogItem'          => $catalogItem,
-            'comments'             => $this->ticketRepository->findCommentsByTicketId($ticket->id, $canSeeInternal),
-            'attachments'          => $this->ticketRepository->findAttachmentsByTicketId($ticket->id, $canSeeInternal),
-            'allowedNextStatuses'  => $allowedNextStatuses,
-            'slaMetrics'           => $slaMetrics,
-            'slaPauses'            => $slaPauses,
-            'subtasks'             => $subtasks,
-            'isActiveCollaborator' => $isActiveCollaborator,
-            'isActiveApprover'     => $isActiveApprover,
-            'hasStaffCenterAccess' => $hasStaffCenterAccess,
+            'ticket'                             => $ticket,
+            'catalogItem'                        => $catalogItem,
+            'comments'                           => $this->ticketRepository->findCommentsByTicketId($ticket->id, $canSeeInternal),
+            'attachments'                        => $this->ticketRepository->findAttachmentsByTicketId($ticket->id, $canSeeInternal),
+            'allowedNextStatuses'                => $allowedNextStatuses,
+            'slaMetrics'                         => $slaMetrics,
+            'slaPauses'                          => $slaPauses,
+            'subtasks'                           => $subtasks,
+            'isActiveCollaborator'               => $isActiveCollaborator,
+            'isActiveApprover'                   => $isActiveApprover,
+            'hasStaffCenterAccess'               => $hasStaffCenterAccess,
+            'coRequesters'                       => $coRequesters,
+            'isPrimaryRequester'                 => $isPrimaryRequester,
+            'isCoRequester'                      => $isCoRequester,
+            'canManageCoRequesters'              => $canManageCoRequesters,
+            'canChangePrimaryRequester'          => $canChangePrimaryRequester,
+            'requiresCoRequesterConfidentialAck' => $requiresCoRequesterConfidentialAck,
         ];
     }
 
@@ -444,6 +496,29 @@ final readonly class TicketService
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
 
         $serviceCenterId = $this->resolveServiceCenterId(null, $category, $dto->serviceCenterId);
+        $effectiveCreatorId = ($dto->createdByUserId !== null && $dto->createdByUserId > 0)
+            ? $dto->createdByUserId
+            : $dto->requesterId;
+        $isOnBehalf = ($effectiveCreatorId !== $dto->requesterId);
+        $isStaffCreator = $this->isStaffCreatorUser($effectiveCreatorId);
+
+        if ($isOnBehalf) {
+            $targetPrimary = $this->userRepository->findById($dto->requesterId);
+            if ($targetPrimary === null || !$targetPrimary->isActive || $targetPrimary->isAnonymized) {
+                throw new ValidationException(\App\Core\Translator::trans('tickets.co_requesters.errors.invalid_user'));
+            }
+        }
+
+        $initialCoRequesterIds = $this->coRequesterService !== null
+            ? $this->coRequesterService->validateInitialCoRequestersForCreation(
+                primaryRequesterId:      $dto->requesterId,
+                creatorUserId:           $effectiveCreatorId,
+                isStaffCreator:          $isStaffCreator,
+                serviceCenterId:         $serviceCenterId,
+                catalogItemId:           null,
+                requestedCoRequesterIds: $dto->coRequesterUserIds,
+            )
+            : [];
 
         $storedAttachment = null;
         $this->pdo->beginTransaction();
@@ -466,52 +541,70 @@ final readonly class TicketService
                 serviceCenterId: $serviceCenterId,
             );
 
+            try {
+                $this->ticketRepository->setCreatedByUserId($ticketId, $effectiveCreatorId);
+            } catch (Throwable) {}
+
+            if ($initialCoRequesterIds !== [] && $this->coRequesterService !== null) {
+                $this->coRequesterService->persistInitialCoRequestersInTransaction(
+                    ticketId:                 $ticketId,
+                    coRequesterUserIds:       $initialCoRequesterIds,
+                    addedByUserId:            $effectiveCreatorId,
+                    confidentialAcknowledged: false,
+                    nowUtc:                   $now,
+                );
+            }
+
             $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::INCIDENT->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
-            $requesterName = null;
+            $actorName = null;
             try {
-                $requester = $this->userRepository->findById($dto->requesterId);
-                $requesterName = $requester?->fullName();
+                $actorUser = $this->userRepository->findById($effectiveCreatorId);
+                $actorName = $actorUser?->fullName();
             } catch (Throwable) {}
 
             try {
                 $this->ticketRepository->recordTicketActivity(
                     ticketId:    $ticketId,
                     nowUtc:      $now,
-                    authorName:  $requesterName,
+                    authorName:  $actorName,
                     isRequester: true,
                 );
-                $this->ticketRepository->markTicketReadByUser($ticketId, $dto->requesterId, $now);
+                $this->ticketRepository->markTicketReadByUser($ticketId, $effectiveCreatorId, $now);
             } catch (Throwable) {}
 
             if ($dto->attachment !== null && !$dto->attachment->isEmptyUpload()) {
                 $storedAttachment = $this->attachmentService->storeUploadedAttachment(
                     ticketId:         $ticketId,
                     commentId:        null,
-                    uploadedByUserId: $dto->requesterId,
+                    uploadedByUserId: $effectiveCreatorId,
                     file:             $dto->attachment,
                     isInternal:       false,
                 );
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $dto->requesterId,
+                actorUserId: $effectiveCreatorId,
                 entityType:  'ticket',
                 entityId:    $ticketId,
                 action:      'incident_created',
                 oldValues:   null,
                 newValues:   [
-                    'ticket_number'     => $ticketNumber,
-                    'type'              => TicketType::INCIDENT->value,
-                    'service_center_id' => $serviceCenterId,
-                    'title'             => $title,
-                    'category'          => $category,
-                    'impact'            => $dto->impact->value,
-                    'urgency'           => $dto->urgency->value,
-                    'priority'          => $priority->value,
-                    'status'            => TicketStatus::NEW->value,
-                    'attachment'        => $storedAttachment?->originalFilename,
+                    'ticket_number'         => $ticketNumber,
+                    'type'                  => TicketType::INCIDENT->value,
+                    'service_center_id'     => $serviceCenterId,
+                    'requester_id'          => $dto->requesterId,
+                    'created_by_user_id'    => $effectiveCreatorId,
+                    'on_behalf'             => $isOnBehalf,
+                    'co_requester_user_ids' => $initialCoRequesterIds,
+                    'title'                 => $title,
+                    'category'              => $category,
+                    'impact'                => $dto->impact->value,
+                    'urgency'               => $dto->urgency->value,
+                    'priority'              => $priority->value,
+                    'status'                => TicketStatus::NEW->value,
+                    'attachment'            => $storedAttachment?->originalFilename,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -520,7 +613,7 @@ final readonly class TicketService
             $createdTicket = $this->requireTicketById($ticketId);
             $this->eventDispatcher->dispatch(new TicketCreatedEvent(
                 ticket:      $createdTicket,
-                actorUserId: $dto->requesterId,
+                actorUserId: $effectiveCreatorId,
                 occurredAt:  $now,
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -577,6 +670,29 @@ final readonly class TicketService
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
 
         $serviceCenterId = $this->resolveServiceCenterId($catalogItem->id, $catalogItem->category, $dto->serviceCenterId);
+        $effectiveCreatorId = ($dto->createdByUserId !== null && $dto->createdByUserId > 0)
+            ? $dto->createdByUserId
+            : $dto->requesterId;
+        $isOnBehalf = ($effectiveCreatorId !== $dto->requesterId);
+        $isStaffCreator = $this->isStaffCreatorUser($effectiveCreatorId);
+
+        if ($isOnBehalf) {
+            $targetPrimary = $this->userRepository->findById($dto->requesterId);
+            if ($targetPrimary === null || !$targetPrimary->isActive || $targetPrimary->isAnonymized) {
+                throw new ValidationException(\App\Core\Translator::trans('tickets.co_requesters.errors.invalid_user'));
+            }
+        }
+
+        $initialCoRequesterIds = $this->coRequesterService !== null
+            ? $this->coRequesterService->validateInitialCoRequestersForCreation(
+                primaryRequesterId:      $dto->requesterId,
+                creatorUserId:           $effectiveCreatorId,
+                isStaffCreator:          $isStaffCreator,
+                serviceCenterId:         $serviceCenterId,
+                catalogItemId:           $catalogItem->id,
+                requestedCoRequesterIds: $dto->coRequesterUserIds,
+            )
+            : [];
 
         $storedAttachment = null;
         $this->pdo->beginTransaction();
@@ -599,30 +715,44 @@ final readonly class TicketService
                 serviceCenterId: $serviceCenterId,
             );
 
+            try {
+                $this->ticketRepository->setCreatedByUserId($ticketId, $effectiveCreatorId);
+            } catch (Throwable) {}
+
+            if ($initialCoRequesterIds !== [] && $this->coRequesterService !== null) {
+                $this->coRequesterService->persistInitialCoRequestersInTransaction(
+                    ticketId:                 $ticketId,
+                    coRequesterUserIds:       $initialCoRequesterIds,
+                    addedByUserId:            $effectiveCreatorId,
+                    confidentialAcknowledged: false,
+                    nowUtc:                   $now,
+                );
+            }
+
             $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::SERVICE_REQUEST->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
-            $requesterName = null;
+            $actorName = null;
             try {
-                $requester = $this->userRepository->findById($dto->requesterId);
-                $requesterName = $requester?->fullName();
+                $actorUser = $this->userRepository->findById($effectiveCreatorId);
+                $actorName = $actorUser?->fullName();
             } catch (Throwable) {}
 
             try {
                 $this->ticketRepository->recordTicketActivity(
                     ticketId:    $ticketId,
                     nowUtc:      $now,
-                    authorName:  $requesterName,
+                    authorName:  $actorName,
                     isRequester: true,
                 );
-                $this->ticketRepository->markTicketReadByUser($ticketId, $dto->requesterId, $now);
+                $this->ticketRepository->markTicketReadByUser($ticketId, $effectiveCreatorId, $now);
             } catch (Throwable) {}
 
             if ($dto->attachment !== null && !$dto->attachment->isEmptyUpload()) {
                 $storedAttachment = $this->attachmentService->storeUploadedAttachment(
                     ticketId:         $ticketId,
                     commentId:        null,
-                    uploadedByUserId: $dto->requesterId,
+                    uploadedByUserId: $effectiveCreatorId,
                     file:             $dto->attachment,
                     isInternal:       false,
                 );
@@ -654,21 +784,25 @@ final readonly class TicketService
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $dto->requesterId,
+                actorUserId: $effectiveCreatorId,
                 entityType:  'ticket',
                 entityId:    $ticketId,
                 action:      'service_request_created',
                 oldValues:   null,
                 newValues:   [
-                    'ticket_number'     => $ticketNumber,
-                    'type'              => TicketType::SERVICE_REQUEST->value,
-                    'service_center_id' => $serviceCenterId,
-                    'catalog_item_id'   => $catalogItem->id,
-                    'catalog_name'      => $catalogItem->name,
-                    'title'             => $title,
-                    'priority'          => $priority->value,
-                    'custom_fields'     => $validatedCustomFields,
-                    'attachment'        => $storedAttachment?->originalFilename,
+                    'ticket_number'         => $ticketNumber,
+                    'type'                  => TicketType::SERVICE_REQUEST->value,
+                    'service_center_id'     => $serviceCenterId,
+                    'requester_id'          => $dto->requesterId,
+                    'created_by_user_id'    => $effectiveCreatorId,
+                    'on_behalf'             => $isOnBehalf,
+                    'co_requester_user_ids' => $initialCoRequesterIds,
+                    'catalog_item_id'       => $catalogItem->id,
+                    'catalog_name'          => $catalogItem->name,
+                    'title'                 => $title,
+                    'priority'              => $priority->value,
+                    'custom_fields'         => $validatedCustomFields,
+                    'attachment'            => $storedAttachment?->originalFilename,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -677,7 +811,7 @@ final readonly class TicketService
             $createdTicket = $this->requireTicketById($ticketId);
             $this->eventDispatcher->dispatch(new TicketCreatedEvent(
                 ticket:      $createdTicket,
-                actorUserId: $dto->requesterId,
+                actorUserId: $effectiveCreatorId,
                 occurredAt:  $now,
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -711,14 +845,17 @@ final readonly class TicketService
         $ticket = $this->requireTicketById($dto->ticketId);
         $this->assertConfidentialAccess($ticket, $dto->actorUserId);
 
+        $isAnyRequester = $this->isUserRequesterOrCoRequester($ticket, $dto->actorUserId);
         $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $dto->actorUserId)
             && $this->hasRegularStaffCenterMembership($ticket, $dto->actorUserId, $dto->actorRole);
-        if ((!$dto->actorRole->isStaff() || !$hasStaffCenterAccess) && $ticket->requesterId !== $dto->actorUserId) {
+        if ((!$dto->actorRole->isStaff() || !$hasStaffCenterAccess) && !$isAnyRequester) {
             throw new AuthorizationException('Du bist nicht berechtigt, den Status dieses Tickets zu ändern.');
         }
 
-        // Staff-Benutzer ohne Mitgliedschaft im vertraulichen Center dürfen ihr eigenes Ticket nur mit Requester-Rechten bedienen
-        $effectiveRole = (!$hasStaffCenterAccess && $dto->actorRole->isStaff()) ? UserRole::REQUESTER : $dto->actorRole;
+        // Ohne Staff-Center-Zugriff handeln Haupt- & Mitmelder (unabhängig von ihrer Basisrolle, z. B. Approver oder Staff eines fremden Centers) mit Requester-Rechten; Revisor bleibt stets Read-Only
+        $effectiveRole = $dto->actorRole === UserRole::REVISOR
+            ? UserRole::REVISOR
+            : ((!$hasStaffCenterAccess && $isAnyRequester) ? UserRole::REQUESTER : $dto->actorRole);
 
         // Harte Abschlusssperre (F-077): Tickets mit offenen Genehmigungen dürfen nicht gelöst/geschlossen werden
         if (
@@ -805,7 +942,7 @@ final readonly class TicketService
                 $actorName = $actorUser?->fullName();
             } catch (Throwable) {}
 
-            $isRequesterAction = ($dto->actorUserId === $ticket->requesterId);
+            $isRequesterAction = $isAnyRequester;
             try {
                 $this->ticketRepository->recordTicketActivity(
                     ticketId:    $ticket->id,
@@ -1193,14 +1330,15 @@ final readonly class TicketService
     {
         $ticket = $this->requireTicketById($dto->ticketId);
 
+        $isAnyRequester = !$dto->isEmail && $this->isUserRequesterOrCoRequester($ticket, $dto->authorId);
         $hasRegularStaffAccess = $dto->isEmail
             ? true
             : ($this->hasConfidentialStaffAccess($ticket, $dto->authorId) && $this->hasRegularStaffCenterMembership($ticket, $dto->authorId, $dto->authorRole));
-        $isActiveCollaborator = !$dto->isEmail
+        $isActiveCollaborator = !$dto->isEmail && !$isAnyRequester
             && $this->collaborationService !== null
             && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $dto->authorId, $ticket->requesterId);
         $effectiveRoleSlug = $dto->authorRoleSlug ?? $dto->authorRole->value;
-        $isActiveApprover = !$dto->isEmail
+        $isActiveApprover = !$dto->isEmail && !$isAnyRequester
             && $this->approvalWorkflowService !== null
             && $this->approvalWorkflowService->isUserAuthorizedApproverForTicket($ticket->id, $dto->authorId, $effectiveRoleSlug);
         $hasInvolvementAccess = $isActiveCollaborator || $isActiveApprover;
@@ -1209,11 +1347,11 @@ final readonly class TicketService
             $this->assertConfidentialAccess($ticket, $dto->authorId);
         }
 
-        if (!$dto->isEmail && !$hasRegularStaffAccess && !$hasInvolvementAccess && $ticket->requesterId !== $dto->authorId) {
+        if (!$dto->isEmail && !$hasRegularStaffAccess && !$hasInvolvementAccess && !$isAnyRequester) {
             throw new AuthorizationException('Du bist nicht berechtigt, dieses Ticket zu kommentieren.');
         }
 
-        if (!$dto->isEmail && $hasInvolvementAccess && !$hasRegularStaffAccess && $ticket->requesterId !== $dto->authorId && !$dto->isInternal) {
+        if (!$dto->isEmail && $hasInvolvementAccess && !$hasRegularStaffAccess && !$isAnyRequester && !$dto->isInternal) {
             throw new AuthorizationException(\App\Core\Translator::trans('tickets.collaboration.errors.internal_only_for_collaborator'));
         }
 
@@ -1269,13 +1407,13 @@ final readonly class TicketService
             $previousPendingStatus = null;
             $resetResolutionTimestamps = false;
             if (!$dto->isInternal) {
-                if ($ticket->status === TicketStatus::PENDING_CUSTOMER && ($dto->authorId === $ticket->requesterId || $dto->isEmail)) {
+                if ($ticket->status === TicketStatus::PENDING_CUSTOMER && ($isAnyRequester || $dto->isEmail)) {
                     $previousPendingStatus = TicketStatus::PENDING_CUSTOMER;
                 } elseif ($ticket->status === TicketStatus::PENDING_VENDOR && $dto->isEmail) {
                     $previousPendingStatus = TicketStatus::PENDING_VENDOR;
                 } elseif (
                     $ticket->status === TicketStatus::RESOLVED
-                    && ($dto->authorId === $ticket->requesterId || $dto->isEmail)
+                    && ($isAnyRequester || $dto->isEmail)
                     && $this->stateMachine->canTransition(TicketStatus::RESOLVED, TicketStatus::IN_PROGRESS, UserRole::REQUESTER)
                 ) {
                     $previousPendingStatus = TicketStatus::RESOLVED;
@@ -1300,7 +1438,7 @@ final readonly class TicketService
             }
 
             $isStaffAuthor = $dto->authorRole->isStaff();
-            $isRequesterAction = !$isStaffAuthor || $dto->isEmail || ($dto->authorId === $ticket->requesterId);
+            $isRequesterAction = !$isStaffAuthor || $dto->isEmail || $isAnyRequester;
             $authorName = null;
             if ($dto->authorId > 0) {
                 try {
@@ -1371,6 +1509,23 @@ final readonly class TicketService
         $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
         foreach ($comments as $comment) {
             if ($comment->id === $commentId) {
+                // Öffentliche Portal-Kommentare benachrichtigen die jeweils übrigen Melder (F-114);
+                // bei automatischer Wiedereröffnung/Resume informiert bereits TicketStatusChangedEvent.
+                if (!$dto->isInternal && !$dto->isEmail && !$autoResumed) {
+                    try {
+                        $freshTicket = $this->ticketRepository->findById($ticket->id) ?? $ticket;
+                        $this->eventDispatcher->dispatch(new TicketCommentedEvent(
+                            ticket:        $freshTicket,
+                            comment:       $comment,
+                            authorUserId:  $dto->authorId > 0 ? $dto->authorId : null,
+                            authorName:    $authorName ?? $comment->authorName,
+                            isStaffAuthor: $isStaffAuthor && !$isAnyRequester,
+                            isEmail:       false,
+                            occurredAt:    $now,
+                        ));
+                    } catch (Throwable) {
+                    }
+                }
                 return $comment;
             }
         }
@@ -1395,14 +1550,17 @@ final readonly class TicketService
         $ticket = $this->requireTicketById($ticketId);
         $roleSlug = $viewerRoleSlug ?? $viewerRole->value;
 
-        $isActiveCollaborator = $this->collaborationService !== null
+        $isAnyRequester = $this->isUserRequesterOrCoRequester($ticket, $viewerUserId);
+        $isActiveCollaborator = !$isAnyRequester
+            && $this->collaborationService !== null
             && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $viewerUserId, $ticket->requesterId);
-        $isActiveApprover = $this->approvalWorkflowService !== null
+        $isActiveApprover = !$isAnyRequester
+            && $this->approvalWorkflowService !== null
             && $this->approvalWorkflowService->isUserAuthorizedApproverForTicket($ticket->id, $viewerUserId, $roleSlug);
         $hasInvolvementAccess = $isActiveCollaborator || $isActiveApprover;
 
         if (!$hasInvolvementAccess) {
-            if (!$canViewAll && $ticket->requesterId !== $viewerUserId) {
+            if (!$canViewAll && !$isAnyRequester) {
                 throw new AuthorizationException('Zugriff auf diesen Dateianhang verweigert.');
             }
             $this->assertConfidentialAccess($ticket, $viewerUserId);
@@ -1443,7 +1601,7 @@ final readonly class TicketService
     ): array {
         $ticket = $this->requireTicketById($dto->ticketId);
 
-        if (!$canViewAll && $ticket->requesterId !== $dto->userId) {
+        if (!$canViewAll && !$this->isUserRequesterOrCoRequester($ticket, $dto->userId)) {
             throw new AuthorizationException('Keine Berechtigung für dieses Ticket.');
         }
         $this->assertConfidentialAccess($ticket, $dto->userId);
@@ -1702,9 +1860,42 @@ final readonly class TicketService
         return $this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId);
     }
 
+    private function isUserRequesterOrCoRequester(Ticket $ticket, int $userId): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+        if ($ticket->requesterId === $userId) {
+            return true;
+        }
+
+        return $this->coRequesterService !== null
+            && $this->coRequesterService->isCoRequester($ticket->id, $userId);
+    }
+
+    private function isStaffCreatorUser(int $userId): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+        try {
+            $u = $this->userRepository->findById($userId);
+            if ($u === null || !$u->isActive || $u->role === UserRole::REVISOR) {
+                return false;
+            }
+            if ($u->isSystemAdmin() || $u->role->isStaff()) {
+                return true;
+            }
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($u->roleId);
+            return in_array('ticket.work', $perms, true);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     private function assertConfidentialAccess(Ticket $ticket, int $actorUserId, bool $requireStaffCenterMembership = false): void
     {
-        if (!$requireStaffCenterMembership && $ticket->requesterId === $actorUserId) {
+        if (!$requireStaffCenterMembership && $this->isUserRequesterOrCoRequester($ticket, $actorUserId)) {
             return;
         }
         if (!$this->hasConfidentialStaffAccess($ticket, $actorUserId)) {

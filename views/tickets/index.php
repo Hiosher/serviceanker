@@ -31,15 +31,18 @@ $involvementCounts      = $involvementCounts ?? [
     'collaborations'      => 0,
     'open_collaborations' => 0,
     'pending_approvals'   => 0,
+    'co_requested'        => 0,
 ];
 $involvementTicketIds   = $involvementTicketIds ?? [
     'collaborations'      => [],
     'open_collaborations' => [],
     'pending_approvals'   => [],
+    'co_requested'        => [],
 ];
 $collabTicketSet          = array_flip($involvementTicketIds['collaborations'] ?? []);
 $openCollabTicketSet      = array_flip($involvementTicketIds['open_collaborations'] ?? []);
 $pendingApprovalTicketSet = array_flip($involvementTicketIds['pending_approvals'] ?? []);
+$coRequestedTicketSet     = array_flip($involvementTicketIds['co_requested'] ?? []);
 
 $selectedCenterObj = null;
 foreach ($userCenters as $uc) {
@@ -246,9 +249,11 @@ if ($filter->status !== null) {
     ];
 }
 if (!empty($filter->involvementFilter)) {
-    $invLabel = $filter->involvementFilter === 'pending_approvals'
-        ? __('tickets.index.view_pending_approvals')
-        : __('tickets.index.view_collaborations');
+    $invLabel = match ($filter->involvementFilter) {
+        'pending_approvals' => __('tickets.index.view_pending_approvals'),
+        'co_requested'      => __('tickets.index.view_co_requested'),
+        default             => __('tickets.index.view_collaborations'),
+    };
     $activeFilterChips[] = [
         'label'     => __('tickets.index.chip_involvement'),
         'value'     => $invLabel,
@@ -420,6 +425,15 @@ $totalMetaLabel    = $selectedCenterObj !== null
                title="<?= _e('tickets.index.view_unread_title') ?>">
                 <?= svg_icon('inbox') ?>
                 <span><?= _e('tickets.index.view_unread') ?></span>
+            </a>
+            <a href="<?= e($buildFilterUrl(['involvement' => 'co_requested', 'activity' => ''])) ?>"
+               class="ticket-view-tab<?= $filter->involvementFilter === 'co_requested' ? ' is-active' : '' ?>"
+               title="<?= _e('tickets.index.view_co_requested_title') ?>">
+                <?= svg_icon('user') ?>
+                <span><?= _e('tickets.index.view_co_requested') ?></span>
+                <?php if (($involvementCounts['co_requested'] ?? 0) > 0): ?>
+                    <span class="badge badge-info ticket-tab-count"><?= e((int) $involvementCounts['co_requested']) ?></span>
+                <?php endif; ?>
             </a>
             <a href="<?= e($buildFilterUrl(['involvement' => 'collaborations', 'activity' => ''])) ?>"
                class="ticket-view-tab<?= $filter->involvementFilter === 'collaborations' ? ' is-active' : '' ?>"
@@ -936,8 +950,24 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                             <span><?= _e('tickets.index.catalog_prefix') ?> <strong><?= e($ticket->catalogItemName) ?></strong></span>
                                         <?php endif; ?>
                                     </span>
-                                    <?php if (isset($pendingApprovalTicketSet[$ticket->id]) || isset($openCollabTicketSet[$ticket->id]) || isset($collabTicketSet[$ticket->id])): ?>
+                                    <?php
+                                    $isTicketCoRequested = isset($coRequestedTicketSet[$ticket->id]);
+                                    $isTicketOnBehalfForViewer = $ticket->isCreatedOnBehalf() && ($ticket->createdByUserId === ($currentUserId ?? 0) || $ticket->requesterId === ($currentUserId ?? 0));
+                                    ?>
+                                    <?php if (isset($pendingApprovalTicketSet[$ticket->id]) || isset($openCollabTicketSet[$ticket->id]) || isset($collabTicketSet[$ticket->id]) || $isTicketCoRequested || $isTicketOnBehalfForViewer): ?>
                                         <span class="ticket-involvement-badges ticket-involvement-badges-inline">
+                                            <?php if ($isTicketCoRequested): ?>
+                                                <span class="badge badge-info ticket-activity-badge">
+                                                    <?= svg_icon('user') ?>
+                                                    <span><?= _e('tickets.index.badge_co_requester') ?></span>
+                                                </span>
+                                            <?php endif; ?>
+                                            <?php if ($isTicketOnBehalfForViewer): ?>
+                                                <span class="badge badge-neutral ticket-activity-badge">
+                                                    <?= svg_icon('users') ?>
+                                                    <span><?= _e('tickets.index.badge_on_behalf') ?></span>
+                                                </span>
+                                            <?php endif; ?>
                                             <?php if (isset($pendingApprovalTicketSet[$ticket->id])): ?>
                                                 <span class="badge badge-warning ticket-activity-badge">
                                                     <?= svg_icon('shield') ?>
@@ -1049,7 +1079,12 @@ $totalMetaLabel    = $selectedCenterObj !== null
 
                                 <?php elseif ($colKey === 'requester'): ?>
                                     <td class="<?= trim($hiddenClass) ?>" data-col="requester">
-                                        <div><?= e($ticket->requesterName) ?></div>
+                                        <div>
+                                            <?= e($ticket->requesterName) ?>
+                                            <?php if ($ticket->coRequesterCount > 0): ?>
+                                                <span class="badge badge-neutral" title="<?= _e('tickets.index.co_requester_more_label', ['count' => $ticket->coRequesterCount]) ?>">+<?= e($ticket->coRequesterCount) ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                         <?php if ($ticket->requesterDepartment !== null): ?>
                                             <div class="text-muted ticket-cell-meta-xs"><?= e($ticket->requesterDepartment) ?></div>
                                         <?php endif; ?>
