@@ -15,7 +15,7 @@ Verknüpftes Issue (falls vorhanden): Closes #
 ## Pflicht-Checkliste vor dem Review
 
 - [ ] **DCO-Sign-off:** Alle Commits in diesem PR tragen eine gültige `Signed-off-by:`-Zeile (`git commit -s`) und werden unter `AGPL-3.0-or-later` beigesteuert.
-- [ ] **Dokumentation & GUI/Security-Check:** `php bin/verify_docs.php` läuft lokal fehlerfrei durch (`Alle 14 Prüfungen bestanden!`).
+- [ ] **Dokumentation & GUI/Security-Check:** `php bin/verify_docs.php` läuft lokal fehlerfrei durch (`Alle 15 Prüfungen bestanden!`).
 - [ ] **Unit- & Security-Tests:** `php bin/test.php` läuft lokal mit `Fehlgeschlagen: 0` durch.
 - [ ] **Changelog (`CHANGELOG.md`):** Die Änderung wurde im selben PR unter `## [Unreleased]` in `CHANGELOG.md` dokumentiert (Keep a Changelog).
 - [ ] **Synchronisation:** Betroffene Dokumente (`docs/TECHNICAL_DOCUMENTATION.md`, Handbücher, `docs/PERMISSIONS.md`, `docs/roadmap.md`, `docs/FolderTree.md`) wurden im selben PR aktualisiert.

@@ -26,7 +26,7 @@ Bei jeder Änderung an Code- oder Konfigurationsdateien in ServiceAnker gilt:
    ```bash
    php bin/verify_docs.php
    ```
-   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen, die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)**, zentrale **Security- & Hardening-Invarianten (`.agents/rules/security_guidelines.md`)**, die **i18n-Sprachpakete (`lang/{locale}/`)** sowie die **zentrale Projektversion (`VERSION` ↔ `CHANGELOG.md` inkl. `## [Unreleased]`) und einheitlichen 4-Zeilen-Kopfbereiche inkl. Querverweisen** synchronisiert und eingehalten sind.
+   Dieser Befehl prüft, ob alle Migrationen, CLI-Skripte, Services, Umgebungsvariablen, Admin-Controller, Fach-Controller, Feature-Dokumente, die Verzeichnisstruktur, alle RBAC-Berechtigungen, die **GUI- und View-Richtlinien (`docs/gui_guidelines.md`)**, zentrale **Security- & Hardening-Invarianten (`.agents/rules/security_guidelines.md`)**, die **i18n-Sprachpakete (`lang/{locale}/`)**, die **zentrale Projektversion (`VERSION` ↔ `CHANGELOG.md` inkl. `## [Unreleased]`) und einheitlichen 4-Zeilen-Kopfbereiche inkl. Querverweisen** sowie sämtliche **DE-/EN-MkDocs-Links, TOC-Anker und `mkdocs*.yml`-Navigationsziele (`website/prepare_docs.py --check`)** synchronisiert und eingehalten sind.
 
 6. **Akzeptanzkriterium:**
-   Der Task ist erst abgeschlossen, wenn `CHANGELOG.md` aktualisiert ist und `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 14 Prüfungen bestanden!` sowie `php bin/test.php` mit `Fehlgeschlagen: 0` terminiert.
+   Der Task ist erst abgeschlossen, wenn `CHANGELOG.md` aktualisiert ist und `php bin/verify_docs.php` mit Exit-Code 0 und `[ERFOLG] Alle 15 Prüfungen bestanden!` sowie `php bin/test.php` mit `Fehlgeschlagen: 0` terminiert.

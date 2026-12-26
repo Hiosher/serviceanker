@@ -28,7 +28,7 @@
    - 6.11 [Problem Management & Ursachenanalyse (RCA)](#611-problem-management--ursachenanalyse-rca-f-031)
    - 6.12 [Major Incident Management (MIM) & Live-War-Room](#612-major-incident-management-mim--live-war-room-f-033)
    - 6.13 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#613-textbausteine-canned-responses--1-klick-aktions-makros-f-032)
-   - 6.14 [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)](#614-it-vertragsmanagement--software-lizenz-compliance-sam-f-035)
+   - 6.14 [IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)](#614-it-vertragsmanagement--software-lizenz-compliance-sam-f-035-f-110)
    - 6.15 [Anwendungsbeschaffung & Software-Onboarding](#615-anwendungsbeschaffung--software-onboarding-f-046-f-047-f-048-f-049-f-050-f-052-f-053-f-055-f-063)
 7. [Schnittstellen & Externe Integrationen](#7-schnittstellen--externe-integrationen)
    - 7.1 [E-Mail-Integration (IMAP, SMTP-Queue, MS Graph API)](#71-e-mail-integration-imap-smtp-queue-ms-graph-api)
@@ -977,19 +977,20 @@ Die technische Dokumentation ist integraler Bestandteil des Quellcodes (**Docume
 > Bei jeder Code-Änderung an Controllern, Services, Repositories, Modellen, Migrationen, Seedern, CLI-Skripten oder Umgebungsvariablen **müssen** die vorliegende Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`) sowie der Änderungsverlauf in `CHANGELOG.md` (unter `## [Unreleased]`) im selben Commit bzw. Turn aktualisiert werden!
 
 #### Automatisierte Verifikation der Dokumentations-, GUI- & Security-Integrität
-Das Skript `bin/verify_docs.php` prüft automatisiert über **14 Kriterien**, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`), die GUI- & View-Richtlinien (`docs/gui_guidelines.md`), die zentralen Security- & Hardening-Invarianten (CLI-SAPI-Guards, Fail-Closed-Session, TLS-Prüfung, strikte CSP), die i18n-Sprachpakete (`lang/{locale}/`) sowie die **zentrale SemVer-Projektversion (`VERSION` ↔ `CHANGELOG.md`) und der einheitliche 4-Zeilen-Kopfbereich aller 86 verwalteten DE-/EN-Dokumente (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)** synchron und regelkonform gehalten sind:
+Das Skript `bin/verify_docs.php` prüft automatisiert über **15 Kriterien**, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`), die GUI- & View-Richtlinien (`docs/gui_guidelines.md`), die zentralen Security- & Hardening-Invarianten (CLI-SAPI-Guards, Fail-Closed-Session, TLS-Prüfung, strikte CSP), die i18n-Sprachpakete (`lang/{locale}/`), die **zentrale SemVer-Projektversion (`VERSION` ↔ `CHANGELOG.md`) und der einheitliche 4-Zeilen-Kopfbereich aller verwalteten DE-/EN-Dokumente (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)** sowie **sämtliche DE-/EN-MkDocs-Links, TOC-Anker und `mkdocs*.yml`-Navigationsziele (`website/prepare_docs.py --check`, seiteneffektfrei im temporären Verzeichnis)** synchron und regelkonform gehalten sind:
 ```bash
 php bin/verify_docs.php
 ```
-Die zentrale Projektversion (`VERSION`) wird sowohl von der Anwendung (`App\Core\AppVersion`, Anzeige im angemeldeten App-Footer und in `/admin/settings` über `SystemHealthService`, während der unauthentifizierte Login-Footer aus Härtungsgründen bewusst keine Versionsnummer offenlegt) als auch für alle verwalteten Dokumente genutzt. Bei einem Release lassen sich die Kopfbereiche aller 86 DE-/EN-Dokumente sowie `docs/FolderTree.md` atomar synchronisieren:
+Die zentrale Projektversion (`VERSION`) wird sowohl von der Anwendung (`App\Core\AppVersion`, Anzeige im angemeldeten App-Footer und in `/admin/settings` über `SystemHealthService`, während der unauthentifizierte Login-Footer aus Härtungsgründen bewusst keine Versionsnummer offenlegt) als auch für alle verwalteten Dokumente genutzt. Bei einem Release lassen sich die Kopfbereiche aller verwalteten DE-/EN-Dokumente sowie `docs/FolderTree.md` atomar synchronisieren:
 ```bash
-php bin/sync_doc_version.php              # Synchronisiert alle 86 verwalteten Dokumente mit VERSION
+php bin/sync_doc_version.php              # Synchronisiert alle verwalteten Dokumente mit VERSION
 php bin/sync_doc_version.php --check      # Verifiziert Versions-Synchronität ohne Schreibzugriff
-php bin/sync_doc_version.php --set=X.Y.Z  # Setzt VERSION und synchronisiert alle 86 Dokumente
+php bin/sync_doc_version.php --set=X.Y.Z  # Setzt VERSION und synchronisiert alle Dokumente
 php bin/generate_folder_tree.php          # Regeneriert docs/FolderTree.md (.gitignore-bewusst via git ls-files + Fallback)
 php bin/generate_folder_tree.php --check  # Verifiziert Aktualität inkl. Zeilen-Diff (Exit 0 oder 1)
+python3 website/prepare_docs.py --check   # Prüft alle DE-/EN-MkDocs-Links, TOC-Anker & nav-Einträge seiteneffektfrei
 ```
-Dieser Check ist im Git Pre-Commit Hook (Installation via `bash bin/install-hooks.sh`) und in der CI/CD Pipeline (`.github/workflows/documentation-check.yml`) verankert. `FolderTreeGenerator` nutzt im Git-Repository `git ls-files --cached --others --exclude-standard` (mit abgesichertem Filesystem-Fallback außerhalb von Git), damit lokal vorhandene `.gitignore`-Dateien (z. B. `.help_local`, `.env.*`, `site/`, Laufzeitdaten unter `storage/`) niemals vom CI-Checkout abweichen; bei Abweichungen geben `--check` und `bin/verify_docs.php` die konkreten Differenzzeilen aus. Commits oder Pull Requests mit undokumentierten Komponenten oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
+Dieser Check ist im Git Pre-Commit Hook (`.githooks/pre-commit`, Installation via `bash bin/install-hooks.sh` – inklusive direkter Abdeckung aller `pages.yml`-Pfade wie `website/`, `mkdocs*.yml`, `README*.md`, `CHANGELOG.md` und `LICENSE`) sowie in der CI/CD-Pipeline (`.github/workflows/documentation-check.yml`, inklusive eigenem parallelem Job `verify-mkdocs-site` mit `mkdocs build --strict` für DE und EN) verankert. `FolderTreeGenerator` nutzt im Git-Repository `git ls-files --cached --others --exclude-standard` (mit abgesichertem Filesystem-Fallback außerhalb von Git), damit lokal vorhandene `.gitignore`-Dateien (z. B. `.help_local`, `.env.*`, `site/`, Laufzeitdaten unter `storage/`) niemals vom CI-Checkout abweichen; bei Abweichungen geben `--check` und `bin/verify_docs.php` die konkreten Differenzzeilen aus. Commits oder Pull Requests mit undokumentierten Komponenten, defekten MkDocs-Ankern oder veraltetem `FolderTree.md` werden automatisch abgewiesen bzw. im Hook automatisch aktualisiert.
 
 #### Verfügbarkeit in der Benutzeroberfläche & Modul-Handbücher (F-037, F-060)
 Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen, Rollen-Leitfäden und die **32 detaillierten Modul-Handbücher** aus `/docs` stehen im zentralen Dokumentations-Center (`DocumentationController`) bereit:

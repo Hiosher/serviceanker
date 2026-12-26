@@ -56,9 +56,11 @@ maintenance.flag
 .phpunit.cache/
 /vendor/
 
-# MkDocs Projektportal-Build (GitHub Pages)
+# MkDocs Projektportal-Build (GitHub Pages) & Python-Bytecode
 /site/
 /site_src/
+__pycache__/
+*.py[cod]
 
 # IDE & Betriebssystem-Dateien
 .idea/

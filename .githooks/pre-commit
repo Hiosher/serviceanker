@@ -8,6 +8,7 @@ echo "==> [Pre-Commit] Überprüfe Dokumentations-Integrität..."
 
 # Prüfe, ob relevante Dateien verändert wurden
 CHANGED_FILES=$(git diff --cached --name-only)
+MKDOCS_LINKS_CHECKED=0
 
 # Wenn relevante Code-Bereiche geändert wurden, führe die vollständige Integritätsprüfung aus
 if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|bin/|\.env\.example)'; then
@@ -39,6 +40,7 @@ if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|
         echo "=========================================================================="
         exit 1
     fi
+    MKDOCS_LINKS_CHECKED=1
 
     # Syntax-Check für alle gestagten PHP-Dateien
     while IFS= read -r phpFile; do
@@ -67,6 +69,40 @@ if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|
         APP_ENV=testing php tests/Unit/SecurityHardeningTest.php
         APP_ENV=testing php tests/Unit/SecurityAuditRemediationTest.php
         APP_ENV=testing php tests/Unit/SecurityAndPortabilityRegressionTest.php
+    fi
+fi
+
+# MkDocs-Portal- & Anker-Prüfung (DE & EN) für alle in .github/workflows/pages.yml relevanten Pfade
+# (falls nicht bereits oben im Zuge von php bin/verify_docs.php mitgeprüft)
+MKDOCS_PATH_REGEX='^(mkdocs(\.en)?\.yml|website/|docs/|README(\.en)?\.md|CHANGELOG\.md|CONTRIBUTING\.md|CODE_OF_CONDUCT\.md|SECURITY\.md|THIRD_PARTY_NOTICES\.md|LICENSE)$'
+if [ "$MKDOCS_LINKS_CHECKED" -eq 0 ] && echo "$CHANGED_FILES" | grep -qE "$MKDOCS_PATH_REGEX"; then
+    echo "==> Website-/Dokumentations-Änderungen erkannt. Prüfe MkDocs-Links & -Anker (DE & EN)..."
+    PYTHON_CMD=()
+    if command -v python3 >/dev/null 2>&1 && python3 --version 2>&1 | grep -q '^Python 3\.'; then
+        PYTHON_CMD=(python3)
+    elif command -v python >/dev/null 2>&1 && python --version 2>&1 | grep -q '^Python 3\.'; then
+        PYTHON_CMD=(python)
+    elif command -v py >/dev/null 2>&1 && py -3 --version 2>&1 | grep -q '^Python 3\.'; then
+        PYTHON_CMD=(py -3)
+    fi
+
+    if [ "${#PYTHON_CMD[@]}" -eq 0 ]; then
+        echo ""
+        echo "=========================================================================="
+        echo " [ABBRUCH] Commit verweigert: Python 3 wurde nicht gefunden!"
+        echo " Für die MkDocs-Link- und Anker-Prüfung (website/prepare_docs.py --check)"
+        echo " wird Python 3 benötigt."
+        echo "=========================================================================="
+        exit 1
+    fi
+
+    if ! "${PYTHON_CMD[@]}" website/prepare_docs.py --check; then
+        echo ""
+        echo "=========================================================================="
+        echo " [ABBRUCH] Commit verweigert: MkDocs-Link- oder Anker-Prüfung fehlgeschlagen!"
+        echo " Bitte behebe die gemeldeten toten Links, Anker oder mkdocs*.yml-Nav-Fehler."
+        echo "=========================================================================="
+        exit 1
     fi
 fi
 

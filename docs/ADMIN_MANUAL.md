@@ -66,7 +66,7 @@ Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis**
    - 5.1 [Ticket-Vorlagen für Incidents, Service Requests & Changes](#51-ticket-vorlagen-für-incidents-service-requests--changes)
    - 5.2 [Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung](#52-dynamische-servicekatalog-formulare--json-schema-validierung)
    - 5.3 [Zentrales Kategorien-Management & n:m Service-Center-Zuordnung](#53-zentrales-kategorien-management--nm-service-center-zuordnung)
-   - 5.4 [CMDB CI-Typ-Vorlagen, Nummernkreise & Attributdefinitionen](#54-cmdb-ci-typ-vorlagen-nummernkreise--attributdefinitionen)
+   - 5.4 [CMDB CI-Typ-Vorlagen, eigene Gerätetypen, Nummernkreise & Attributdefinitionen](#54-cmdb-ci-typ-vorlagen-eigene-gerätetypen-nummernkreise--attributdefinitionen)
    - 5.4 [Deployment-Typen für Change Management](#54-deployment-typen-für-change-management)
    - 5.5 [Standardisiertes ITIL-Ticketnummern-Schema](#55-standardisiertes-itil-ticketnummern-schema)
    - 5.6 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#56-textbausteine-canned-responses--1-klick-aktions-makros)

@@ -24,8 +24,40 @@ jobs:
           php-version: '8.4'
           extensions: mbstring, json, pdo, pdo_sqlite, sqlite3, openssl, curl, fileinfo
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Run Documentation & Security Verification
         run: php bin/verify_docs.php
 
       - name: Run Full Unit & Security Test Suite
         run: php bin/test.php
+
+  verify-mkdocs-site:
+    name: Verify MkDocs Material Strict Build (DE & EN)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install MkDocs Material
+        run: |
+          python -m pip install --upgrade pip
+          pip install "mkdocs-material>=9.5,<10"
+
+      - name: Stage & Verify Links/Anchors (DE & EN)
+        run: python website/prepare_docs.py
+
+      - name: Strict Build Check (German - /)
+        run: mkdocs build --config-file mkdocs.yml --clean --strict
+
+      - name: Strict Build Check (English - /en/)
+        run: mkdocs build --config-file mkdocs.en.yml --clean --strict

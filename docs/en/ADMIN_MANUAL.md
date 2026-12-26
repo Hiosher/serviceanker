@@ -67,7 +67,7 @@ In addition to this comprehensive administrative reference, standalone, in-depth
    - 5.1 [Ticket Templates for Incidents, Service Requests & Changes](#51-ticket-templates-for-incidents-service-requests--changes)
    - 5.2 [Dynamic Service Catalog Forms & JSON Schema Validation](#52-dynamic-service-catalog-forms--json-schema-validation)
    - 5.3 [Central Category Management & Many-to-Many Service Center Assignment](#53-central-category-management--many-to-many-service-center-assignment)
-   - 5.4 [CMDB CI Type Templates, Numbering Schemes & Attribute Definitions](#54-cmdb-ci-type-templates-numbering-schemes--attribute-definitions)
+   - 5.4 [CMDB CI Type Templates, Custom Asset Types, Numbering Schemes & Attribute Definitions](#54-cmdb-ci-type-templates-custom-asset-types-numbering-schemes--attribute-definitions)
    - 5.5 [Deployment Types for Change Management](#55-deployment-types-for-change-management)
    - 5.6 [Standardized ITIL Ticket Numbering Schema](#56-standardized-itil-ticket-numbering-schema)
    - 5.7 [Canned Responses & 1-Click Action Macros](#57-canned-responses--1-click-action-macros)

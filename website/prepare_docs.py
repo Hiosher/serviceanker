@@ -17,10 +17,12 @@ für den dualen MkDocs-Material-Build von serviceanker.org (`mkdocs.yml` & `mkdo
 
 from __future__ import annotations
 
+import argparse
 import posixpath
 import re
 import shutil
 import sys
+import tempfile
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -586,6 +588,7 @@ def build_en_entries() -> tuple[list[tuple[Path, str, str | None]], dict[str, st
 
 
 def stage_tree(
+    staging_dir: Path,
     locale: str,
     url_prefix: str,
     mkdocs_config: Path,
@@ -595,7 +598,7 @@ def stage_tree(
     license_rel_site: str,
     license_intro: str,
 ) -> SiteTreePlan:
-    tree_dir = STAGING_DIR / locale
+    tree_dir = staging_dir / locale
     tree_dir.mkdir(parents=True, exist_ok=True)
     copy_static_assets(tree_dir)
 
@@ -648,16 +651,13 @@ def stage_tree(
     )
 
 
-def main() -> None:
-    if STAGING_DIR.exists():
-        shutil.rmtree(STAGING_DIR)
-    STAGING_DIR.mkdir(parents=True, exist_ok=True)
-
+def run_staging(staging_dir: Path, check_only: bool) -> None:
     de_entries, de_repo_to_site, de_website_pages = build_de_entries()
     en_entries, en_repo_to_site, en_website_pages = build_en_entries()
 
     try:
         de_plan = stage_tree(
+            staging_dir=staging_dir,
             locale="de",
             url_prefix="/",
             mkdocs_config=ROOT / "mkdocs.yml",
@@ -668,6 +668,7 @@ def main() -> None:
             license_intro="ServiceAnker ist Freie Software unter der **GNU AGPL-3.0-or-later**.",
         )
         en_plan = stage_tree(
+            staging_dir=staging_dir,
             locale="en",
             url_prefix="/en/",
             mkdocs_config=ROOT / "mkdocs.en.yml",
@@ -689,12 +690,43 @@ def main() -> None:
     # Pass 3: Strenge Link- & Anker-Verifikation für DE und EN (Fail-Closed)
     errors = validate_staged_site(de_plan, site_roots) + validate_staged_site(en_plan, site_roots)
     if errors:
-        print(f"[FEHLER] {len(errors)} fehlerhafte Verlinkungen in '{STAGING_DIR}' gefunden:", file=sys.stderr)
+        label = "(--check)" if check_only else f"in '{staging_dir}'"
+        print(f"[FEHLER] {len(errors)} fehlerhafte Verlinkungen {label} gefunden:", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"[OK] Zweisprachiges Staging-Verzeichnis '{STAGING_DIR}' (de & en) erfolgreich aufgebaut.")
+    if check_only:
+        print("[OK] Zweisprachige MkDocs-Staging- & Link-Prüfung (de & en) erfolgreich bestanden (--check, keine Dateien geschrieben).")
+    else:
+        print(f"[OK] Zweisprachiges Staging-Verzeichnis '{staging_dir}' (de & en) erfolgreich aufgebaut.")
+
+
+def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+    parser = argparse.ArgumentParser(
+        description="Bereitet site_src/ (de & en) für MkDocs Material vor und verifiziert alle Links & Anker (Fail-Closed)."
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Führt Staging und Link-/Anker-Verifikation seiteneffektfrei in einem temporären Verzeichnis aus (ohne site_src/ zu verändern).",
+    )
+    args = parser.parse_args()
+
+    if args.check:
+        with tempfile.TemporaryDirectory(prefix="serviceanker_docs_check_") as tmp_dir:
+            run_staging(Path(tmp_dir), check_only=True)
+        return
+
+    if STAGING_DIR.exists():
+        shutil.rmtree(STAGING_DIR)
+    STAGING_DIR.mkdir(parents=True, exist_ok=True)
+    run_staging(STAGING_DIR, check_only=False)
 
 
 if __name__ == "__main__":

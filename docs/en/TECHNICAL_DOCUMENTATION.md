@@ -28,7 +28,7 @@
    - 6.11 [Problem Management & Root Cause Analysis (RCA)](#611-problem-management--root-cause-analysis-rca-f-031)
    - 6.12 [Major Incident Management (MIM) & Live War Room](#612-major-incident-management-mim--live-war-room-f-033)
    - 6.13 [Canned Responses & 1-Click Action Macros](#613-canned-responses--1-click-action-macros-f-032)
-   - 6.14 [IT Contract Management & Software License Compliance (SAM)](#614-it-contract-management--software-license-compliance-sam-f-035)
+   - 6.14 [IT Contract Management & Software License Compliance (SAM)](#614-it-contract-management--software-license-compliance-sam-f-035-f-110)
    - 6.15 [Application Procurement & Software Onboarding](#615-application-procurement--software-onboarding-f-046-f-047-f-048-f-049-f-050-f-052-f-053-f-055-f-063)
    - 6.16 [Global Corporate Design, Color Schemes & Display Modes](#616-global-corporate-design-color-schemes--display-modes-f-061-f-062)
    - 6.17 [Internationalization (i18n) & Multilingual Support](#617-internationalization-i18n--multilingual-support-f-074)
@@ -972,19 +972,20 @@ Technical documentation is an integral part of the source code (**Documentation-
 > On every code change affecting controllers, services, repositories, models, migrations, seeders, CLI scripts, or environment variables, this documentation (`docs/TECHNICAL_DOCUMENTATION.md` and `docs/en/TECHNICAL_DOCUMENTATION.md`) as well as `CHANGELOG.md` (under `## [Unreleased]`) **must** be updated in the same commit or turn!
 
 #### Automated Verification of Documentation, GUI & Security Integrity
-The script `bin/verify_docs.php` automatically validates across **14 criteria** that all classes, CLI workers, migrations, configuration parameters, manuals, features, RBAC permissions, project structure (`docs/FolderTree.md`), GUI & view guidelines (`docs/gui_guidelines.md`), core security & hardening invariants (CLI SAPI guards, Fail-Closed session, TLS verification, strict CSP), i18n language packs (`lang/{locale}/`), and the **central SemVer project version (`VERSION` ↔ `CHANGELOG.md`) together with the unified 4-line header schema across all 86 managed DE/EN documents (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)** remain synchronized and compliant:
+The script `bin/verify_docs.php` automatically validates across **15 criteria** that all classes, CLI workers, migrations, configuration parameters, manuals, features, RBAC permissions, project structure (`docs/FolderTree.md`), GUI & view guidelines (`docs/gui_guidelines.md`), core security & hardening invariants (CLI SAPI guards, Fail-Closed session, TLS verification, strict CSP), i18n language packs (`lang/{locale}/`), the **central SemVer project version (`VERSION` ↔ `CHANGELOG.md`) together with the unified 4-line header schema across all managed DE/EN documents (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)**, and **all DE/EN MkDocs links, TOC anchors, and `mkdocs*.yml` navigation targets (`website/prepare_docs.py --check`, side-effect-free in a temporary directory)** remain synchronized and compliant:
 ```bash
 php bin/verify_docs.php
 ```
-The central project version (`VERSION`) serves as the single source of truth for both the running application (`App\Core\AppVersion`, surfaced in the authenticated app footer and in `/admin/settings` via `SystemHealthService`, while the unauthenticated login/guest footer intentionally omits version banners for hardening) and all managed documentation files. On releases, all 86 DE/EN document headers and `docs/FolderTree.md` can be synchronized atomically:
+The central project version (`VERSION`) serves as the single source of truth for both the running application (`App\Core\AppVersion`, surfaced in the authenticated app footer and in `/admin/settings` via `SystemHealthService`, while the unauthenticated login/guest footer intentionally omits version banners for hardening) and all managed documentation files. On releases, all managed DE/EN document headers and `docs/FolderTree.md` can be synchronized atomically:
 ```bash
-php bin/sync_doc_version.php              # Synchronizes all 86 managed documents with VERSION
+php bin/sync_doc_version.php              # Synchronizes all managed documents with VERSION
 php bin/sync_doc_version.php --check      # Verifies version alignment without modifying files
-php bin/sync_doc_version.php --set=X.Y.Z  # Updates VERSION and synchronizes all 86 documents
+php bin/sync_doc_version.php --set=X.Y.Z  # Updates VERSION and synchronizes all documents
 php bin/generate_folder_tree.php          # Regenerates docs/FolderTree.md (.gitignore-aware via git ls-files + fallback)
 php bin/generate_folder_tree.php --check  # Verifies up-to-date status with line diff (exit 0 or 1)
+python3 website/prepare_docs.py --check   # Verifies all DE/EN MkDocs links, TOC anchors & nav targets side-effect-free
 ```
-This check is anchored in the Git pre-commit hook (installed via `bash bin/install-hooks.sh`) and in the CI/CD pipeline (`.github/workflows/documentation-check.yml`). Inside a Git repository, `FolderTreeGenerator` uses `git ls-files --cached --others --exclude-standard` (with a hardened filesystem fallback when Git is unavailable) so locally present `.gitignore` artifacts (such as `.help_local`, `.env.*`, `site/`, or runtime files under `storage/`) never drift from the CI checkout; on mismatches, `--check` and `bin/verify_docs.php` print the exact differing lines. Commits or pull requests containing undocumented components or an outdated `FolderTree.md` are automatically rejected or refreshed by the hook.
+This check is anchored in the Git pre-commit hook (`.githooks/pre-commit`, installed via `bash bin/install-hooks.sh` — also directly covering all `pages.yml` paths such as `website/`, `mkdocs*.yml`, `README*.md`, `CHANGELOG.md`, and `LICENSE`) and in the CI/CD pipeline (`.github/workflows/documentation-check.yml`, including a dedicated parallel `verify-mkdocs-site` job executing `mkdocs build --strict` for DE and EN). Inside a Git repository, `FolderTreeGenerator` uses `git ls-files --cached --others --exclude-standard` (with a hardened filesystem fallback when Git is unavailable) so locally present `.gitignore` artifacts (such as `.help_local`, `.env.*`, `site/`, or runtime files under `storage/`) never drift from the CI checkout; on mismatches, `--check` and `bin/verify_docs.php` print the exact differing lines. Commits or pull requests containing undocumented components, broken MkDocs anchors, or an outdated `FolderTree.md` are automatically rejected or refreshed by the hook.
 
 #### Availability in the UI & Module Manuals (F-037, F-060)
 This complete technical documentation along with all specifications, role guides, and the **32 detailed module manuals** from `/docs` are available inside the central Documentation Center (`DocumentationController`):

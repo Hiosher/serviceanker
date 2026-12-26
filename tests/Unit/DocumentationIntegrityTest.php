@@ -43,6 +43,7 @@ final class DocumentationIntegrityTest
         $this->testCoreSecurityInvariants();
         $this->testI18nLanguagePacksIntegrity();
         $this->testProjectVersionAndUnifiedDocumentationHeaders();
+        $this->testMkdocsPortalLinksAndAnchorsIntegrity();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -1002,6 +1003,106 @@ final class DocumentationIntegrityTest
             );
             if ($violations !== []) {
                 throw new RuntimeException("Dokumentations-Kopfbereich-Verstoß: " . implode(' | ', $violations));
+            }
+            $this->assertions++;
+        }
+    }
+
+    private function testMkdocsPortalLinksAndAnchorsIntegrity(): void
+    {
+        $prepareDocsScript = $this->rootDir . '/website/prepare_docs.py';
+        if (!is_file($prepareDocsScript)) {
+            throw new RuntimeException('website/prepare_docs.py existiert nicht.');
+        }
+        $this->assertions++;
+
+        if (!function_exists('proc_open')) {
+            throw new RuntimeException('proc_open() ist erforderlich, um website/prepare_docs.py --check zu testen.');
+        }
+
+        $runProcess = static function (array $cmd, string $cwd): array {
+            $stdoutTmp = tmpfile();
+            $stderrTmp = tmpfile();
+            if ($stdoutTmp === false || $stderrTmp === false) {
+                return [-1, '', 'tmpfile() fehlgeschlagen.'];
+            }
+            $proc = @proc_open($cmd, [0 => ['pipe', 'r'], 1 => $stdoutTmp, 2 => $stderrTmp], $pipes, $cwd);
+            if (!is_resource($proc)) {
+                fclose($stdoutTmp);
+                fclose($stderrTmp);
+                return [-1, '', 'proc_open() fehlgeschlagen.'];
+            }
+            if (isset($pipes[0]) && is_resource($pipes[0])) {
+                fclose($pipes[0]);
+            }
+            $exitCode = proc_close($proc);
+            rewind($stdoutTmp);
+            rewind($stderrTmp);
+            $stdout = (string) stream_get_contents($stdoutTmp);
+            $stderr = (string) stream_get_contents($stderrTmp);
+            fclose($stdoutTmp);
+            fclose($stderrTmp);
+            return [$exitCode, $stdout, $stderr];
+        };
+
+        $pythonCandidates = PHP_OS_FAMILY === 'Windows'
+            ? [['py', '-3'], ['python'], ['python3']]
+            : [['python3'], ['python']];
+
+        $pythonCmd = null;
+        foreach ($pythonCandidates as $candidate) {
+            [$verExit, $verOut, $verErr] = $runProcess(array_merge($candidate, ['--version']), $this->rootDir);
+            if ($verExit === 0 && str_starts_with(trim($verOut !== '' ? $verOut : $verErr), 'Python 3.')) {
+                $pythonCmd = $candidate;
+                break;
+            }
+        }
+        if ($pythonCmd === null) {
+            throw new RuntimeException('Python 3 wurde nicht gefunden (erforderlich für website/prepare_docs.py --check).');
+        }
+        $this->assertions++;
+
+        $siteSrcDir = $this->rootDir . '/site_src';
+        $existedBefore = is_dir($siteSrcDir);
+        $markerFile = $siteSrcDir . '/de/index.md';
+        $markerMtimeBefore = is_file($markerFile) ? filemtime($markerFile) : null;
+
+        [$prepExit, $prepOut, $prepErr] = $runProcess(
+            array_merge($pythonCmd, [$prepareDocsScript, '--check']),
+            $this->rootDir
+        );
+        if ($prepExit !== 0) {
+            throw new RuntimeException("website/prepare_docs.py --check fehlgeschlagen: " . trim($prepErr !== '' ? $prepErr : $prepOut));
+        }
+        $this->assertions++;
+
+        if (!str_contains($prepOut, '[DE]') || !str_contains($prepOut, '[EN]') || !str_contains($prepOut, '--check')) {
+            throw new RuntimeException('website/prepare_docs.py --check lieferte nicht die erwartete DE/EN-Prüfausgabe.');
+        }
+        $this->assertions++;
+
+        // --check darf site_src/ im Arbeitsverzeichnis weder neu anlegen noch überschreiben
+        if (!$existedBefore && is_dir($siteSrcDir)) {
+            throw new RuntimeException('website/prepare_docs.py --check hat unerwartet site_src/ im Repository angelegt.');
+        }
+        if ($markerMtimeBefore !== null && is_file($markerFile) && filemtime($markerFile) !== $markerMtimeBefore) {
+            throw new RuntimeException('website/prepare_docs.py --check hat bestehende Dateien in site_src/ modifiziert.');
+        }
+        $this->assertions++;
+
+        // Pre-Commit-Hook und CI-Workflow müssen die MkDocs-Prüfung verankern
+        $preCommit = (string) file_get_contents($this->rootDir . '/.githooks/pre-commit');
+        foreach (['website/prepare_docs.py --check', 'mkdocs', 'website/', 'CHANGELOG\.md'] as $needle) {
+            if (!str_contains($preCommit, $needle)) {
+                throw new RuntimeException(".githooks/pre-commit vermisst MkDocs-Prüfungsbestandteil '{$needle}'.");
+            }
+            $this->assertions++;
+        }
+
+        $docCheckWf = (string) file_get_contents($this->rootDir . '/.github/workflows/documentation-check.yml');
+        foreach (['verify-mkdocs-site:', 'website/prepare_docs.py', 'mkdocs build --config-file mkdocs.yml --clean --strict', 'mkdocs build --config-file mkdocs.en.yml --clean --strict'] as $needle) {
+            if (!str_contains($docCheckWf, $needle)) {
+                throw new RuntimeException(".github/workflows/documentation-check.yml vermisst MkDocs-Prüfungsbestandteil '{$needle}'.");
             }
             $this->assertions++;
         }

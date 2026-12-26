@@ -24,6 +24,7 @@ declare(strict_types=1);
  * 12. Einhaltung zentraler Security- & Code-Hardening-Invarianten (CLI-Guards, Fail-Closed-Session, TLS-Verifikation, Strikte CSP)
  * 13. Integrität der i18n-Sprachpakete (lang/{locale}/) sowie der lokalisierten Kerndokumentation (docs/en/)
  * 14. Einheitlicher Dokumentations-Kopfbereich (4-Zeilen-Schema DE & EN), zentrale Projektversion (VERSION <-> CHANGELOG.md) & Querverweis-Integrität
+ * 15. Vollständige Link-, Anker- & Navigations-Integrität des zweisprachigen MkDocs-Portals (DE & EN, website/prepare_docs.py --check)
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -961,6 +962,92 @@ if (!isset($installedLocales['de'])) {
         $managedCount = count(\App\Core\DocumentationHeaderValidator::managedDocuments());
         echo "[OK] Projektversion ({$projectVersion}, synchron zu CHANGELOG.md) & einheitlicher 4-Zeilen-Kopfbereich inkl. Querverweisen für alle {$managedCount} verwalteten DE/EN-Dokumente verifiziert." . PHP_EOL;
         $checksPassed++;
+    }
+}
+
+// 15. Prüfe vollständige Link-, Anker- & Navigations-Integrität des zweisprachigen MkDocs-Portals (DE & EN)
+{
+    $prepareDocsScript = $rootDir . '/website/prepare_docs.py';
+    if (!is_file($prepareDocsScript)) {
+        $errors[] = "website/prepare_docs.py wurde nicht gefunden – MkDocs-Link- & Anker-Prüfung nicht möglich.";
+    } elseif (!function_exists('proc_open')) {
+        $errors[] = "PHP-Funktion proc_open() ist deaktiviert – MkDocs-Link- & Anker-Prüfung (website/prepare_docs.py --check) konnte nicht ausgeführt werden.";
+    } else {
+        $runProcess = static function (array $cmd, string $cwd): array {
+            $stdoutTmp = tmpfile();
+            $stderrTmp = tmpfile();
+            if ($stdoutTmp === false || $stderrTmp === false) {
+                return [-1, '', 'Temporäre Ausgabe-Streams für Subprozess konnten nicht erstellt werden.'];
+            }
+            $descriptors = [
+                0 => ['pipe', 'r'],
+                1 => $stdoutTmp,
+                2 => $stderrTmp,
+            ];
+            $proc = @proc_open($cmd, $descriptors, $pipes, $cwd);
+            if (!is_resource($proc)) {
+                fclose($stdoutTmp);
+                fclose($stderrTmp);
+                return [-1, '', 'Subprozess konnte nicht gestartet werden.'];
+            }
+            if (isset($pipes[0]) && is_resource($pipes[0])) {
+                fclose($pipes[0]);
+            }
+            $exitCode = proc_close($proc);
+            rewind($stdoutTmp);
+            rewind($stderrTmp);
+            $stdout = (string) stream_get_contents($stdoutTmp);
+            $stderr = (string) stream_get_contents($stderrTmp);
+            fclose($stdoutTmp);
+            fclose($stderrTmp);
+            return [$exitCode, $stdout, $stderr];
+        };
+
+        $pythonCandidates = PHP_OS_FAMILY === 'Windows'
+            ? [['py', '-3'], ['python'], ['python3']]
+            : [['python3'], ['python']];
+
+        $pythonCmd = null;
+        foreach ($pythonCandidates as $candidate) {
+            [$verExit, $verOut, $verErr] = $runProcess(array_merge($candidate, ['--version']), $rootDir);
+            if ($verExit === 0 && str_starts_with(trim($verOut !== '' ? $verOut : $verErr), 'Python 3.')) {
+                $pythonCmd = $candidate;
+                break;
+            }
+        }
+
+        if ($pythonCmd === null) {
+            $errors[] = "Python 3 wurde nicht gefunden – für die MkDocs-Link- & Anker-Prüfung (website/prepare_docs.py --check) ist Python 3 erforderlich.";
+        } else {
+            [$prepExit, $prepOut, $prepErr] = $runProcess(
+                array_merge($pythonCmd, [$prepareDocsScript, '--check']),
+                $rootDir
+            );
+            if ($prepExit !== 0) {
+                $rawDetail = trim($prepErr !== '' ? $prepErr : $prepOut);
+                $detailLines = array_values(array_filter(
+                    array_map('trim', preg_split('/\r?\n/', $rawDetail) ?: []),
+                    static fn (string $l): bool => $l !== ''
+                ));
+                $errors[] = "MkDocs-Portal-Link- & Anker-Verifikation (website/prepare_docs.py --check) fehlgeschlagen:\n  "
+                    . implode("\n  ", array_slice($detailLines, 0, 30))
+                    . (count($detailLines) > 30 ? "\n  ... (+" . (count($detailLines) - 30) . " weitere)" : '');
+            } else {
+                $totalPages = 0;
+                $totalLinks = 0;
+                if (preg_match_all('/\((\d+)\s+Seiten,\s+(\d+)\s+geprüfte Links,\s+0 Fehler\)/u', $prepOut, $stats, PREG_SET_ORDER)) {
+                    foreach ($stats as $row) {
+                        $totalPages += (int) $row[1];
+                        $totalLinks += (int) $row[2];
+                    }
+                }
+                $statsText = $totalPages > 0
+                    ? " ({$totalPages} Seiten, {$totalLinks} Links & Anker, 0 Fehler)"
+                    : " (0 Fehler)";
+                echo "[OK] Zweisprachiges MkDocs-Portal (DE & EN, website/prepare_docs.py --check){$statsText} verifiziert." . PHP_EOL;
+                $checksPassed++;
+            }
+        }
     }
 }
 
