@@ -29,6 +29,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ConfigurationItem;
 use App\Models\CmdbTypeTemplate;
+use App\Models\CustomCiType;
 use App\Models\KnownError;
 use App\Models\OrgPosition;
 use App\Repositories\CmdbRepository;
@@ -39,7 +40,7 @@ use PDO;
 use Throwable;
 
 /**
- * Kern-Domänen-Service für die Configuration Management Database (CMDB, F-004, F-041, F-044, F-107).
+ * Kern-Domänen-Service für die Configuration Management Database (CMDB, F-004, F-041, F-044, F-107, F-109).
  *
  * Verantwortlichkeiten & Invarianten:
  * - Verwaltet den Lebenszyklus von Configuration Items (`ConfigurationItem`), deren gerichtete
@@ -721,7 +722,7 @@ final readonly class CmdbService
      * @return list<ConfigurationItem>
      */
     public function getAllCis(
-        ?CiType $type = null,
+        CiType|CustomCiType|null $type = null,
         ?CiStatus $status = null,
         ?string $search = null,
         ?int $limit = null,
@@ -734,7 +735,7 @@ final readonly class CmdbService
         return $this->cmdbRepository->findAll($type, $status, $search);
     }
 
-    public function countCis(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): int
+    public function countCis(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): int
     {
         return $this->cmdbRepository->countAll($type, $status, $search);
     }
@@ -885,7 +886,84 @@ final readonly class CmdbService
         return $this->templateRepository->findAll();
     }
 
-    public function getTypeTemplate(CiType $type): ?CmdbTypeTemplate
+    /**
+     * Liefert alle verfügbaren Gerätetypen: zuerst die 6 eingebauten Standard-Typen,
+     * gefolgt von allen benutzerdefinierten Gerätetypen (alphabetisch nach Anzeigename, F-109).
+     *
+     * @return list<CiType|CustomCiType>
+     */
+    public function getAvailableCiTypes(): array
+    {
+        $types = CiType::cases();
+        $customTypes = [];
+
+        try {
+            foreach ($this->templateRepository->findAll() as $tpl) {
+                if (!$tpl->isSystemType() && $tpl->ciType instanceof CustomCiType) {
+                    $customTypes[$tpl->ciType->value] = $tpl->ciType;
+                }
+            }
+        } catch (Throwable) {
+            // Fehlertolerant für isolierte Test-Kontexte ohne cmdb_type_templates
+        }
+
+        usort(
+            $customTypes,
+            static fn(CustomCiType $a, CustomCiType $b): int => strcasecmp($a->label(), $b->label()),
+        );
+
+        return array_merge($types, array_values($customTypes));
+    }
+
+    /**
+     * Löst einen technischen Gerätetyp-Schlüssel gegen Standard-Typen und gespeicherte
+     * benutzerdefinierte Gerätetypen fail-closed auf (`null` bei unbekanntem Typ, F-109).
+     */
+    public function resolveCiType(string $rawType): CiType|CustomCiType|null
+    {
+        $key = strtolower(trim($rawType));
+        if ($key === '') {
+            return null;
+        }
+
+        $builtIn = CiType::tryFrom($key);
+        if ($builtIn !== null) {
+            return $builtIn;
+        }
+
+        try {
+            $tpl = $this->templateRepository->findByType($key);
+            if ($tpl !== null) {
+                return $tpl->ciType;
+            }
+        } catch (Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function getCiTypeLabelsMap(): array
+    {
+        $map = [];
+        foreach ($this->getAvailableCiTypes() as $type) {
+            $map[$type->value] = $type->label();
+        }
+        return $map;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function getCiCountsByType(): array
+    {
+        return $this->cmdbRepository->countAllGroupedByType();
+    }
+
+    public function getTypeTemplate(CiType|CustomCiType|string $type): ?CmdbTypeTemplate
     {
         return $this->templateRepository->findByType($type);
     }
@@ -893,7 +971,7 @@ final readonly class CmdbService
     /**
      * @param list<array<string, mixed>> $fields
      */
-    public function saveTypeTemplate(CiType $type, array $fields, int $userId): CmdbTypeTemplate
+    public function saveTypeTemplate(CiType|CustomCiType $type, array $fields, int $userId): CmdbTypeTemplate
     {
         $validatedFields = [];
         foreach ($fields as $field) {
@@ -925,11 +1003,62 @@ final readonly class CmdbService
     }
 
     /**
-     * Speichert Zusatzfelder, Nummernkreise und optionale Zählerstand-Anpassungen einer CMDB-Typ-Vorlage
-     * atomar inkl. Synchronisation des gemeinsamen Inventar-Zählerkreises und Audit-Logging (F-107).
+     * Speichert Zusatzfelder, Nummernkreise (F-107) und Metadaten benutzerdefinierter Gerätetypen (F-109)
+     * atomar inkl. Duplikat-Schutz bei Neuanlage, Synchronisation des gemeinsamen Inventar-Zählerkreises und Audit-Logging.
      */
     public function saveTypeTemplateWithNumbering(SaveCmdbTypeTemplateDto $dto, int $userId): CmdbTypeTemplate
     {
+        $typeKey = strtolower(trim($dto->ciType->value));
+        $isBuiltIn = CiType::tryFrom($typeKey) !== null;
+        $existing = $typeKey !== '' ? $this->templateRepository->findByType($typeKey) : null;
+
+        if ($dto->isNewType) {
+            if ($typeKey === '' || !CustomCiType::isValidSlug($typeKey)) {
+                throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.invalid_type_key'));
+            }
+            if ($isBuiltIn || $existing !== null) {
+                throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.type_key_already_exists', [
+                    'key' => $typeKey,
+                ]));
+            }
+            $isSystem = false;
+        } else {
+            if ($typeKey === '' || (!$isBuiltIn && $existing === null)) {
+                throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type', [
+                    'type' => $typeKey,
+                ]));
+            }
+            $isSystem = $isBuiltIn || ($existing !== null && $existing->isSystemType());
+        }
+
+        $effectiveLabel = null;
+        $effectiveIcon = null;
+        if (!$isSystem) {
+            $rawLabel = trim((string) ($dto->label ?? ($dto->ciType instanceof CustomCiType ? $dto->ciType->displayName : '') ?? ''));
+            if ($rawLabel === '') {
+                throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.label_required'));
+            }
+            $labelLen = function_exists('mb_strlen') ? mb_strlen($rawLabel, 'UTF-8') : strlen($rawLabel);
+            if ($labelLen > 100) {
+                throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.label_too_long', [
+                    'max' => 100,
+                ]));
+            }
+            $effectiveLabel = $rawLabel;
+
+            $rawIcon = trim((string) ($dto->icon ?? ($dto->ciType instanceof CustomCiType ? $dto->ciType->iconName : '') ?? ''));
+            if ($rawIcon === '') {
+                $rawIcon = CustomCiType::DEFAULT_ICON;
+            }
+            if (!CustomCiType::isAllowedIcon($rawIcon)) {
+                throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.invalid_icon'));
+            }
+            $effectiveIcon = $rawIcon;
+            $effectiveCiType = new CustomCiType($typeKey, $effectiveLabel, $effectiveIcon);
+        } else {
+            $effectiveCiType = CiType::from($typeKey);
+        }
+
         $validatedFields = [];
         foreach ($dto->fields as $field) {
             if ($field instanceof CustomFieldDefinitionDto) {
@@ -946,13 +1075,12 @@ final readonly class CmdbService
         }
 
         $validatedPatterns = $this->numberingService->validateTemplateRules(
-            $dto->ciType,
+            $effectiveCiType,
             $dto->ciNumberRule,
             $dto->assetTagRule,
         );
 
-        $existing = $this->templateRepository->findByType($dto->ciType);
-        $oldMeta = $this->numberingService->getAdminCounterMetadata($dto->ciType, $existing);
+        $oldMeta = $this->numberingService->getAdminCounterMetadata($effectiveCiType, $existing);
 
         $startedTx = false;
         $supportsTx = true;
@@ -967,10 +1095,13 @@ final readonly class CmdbService
 
         try {
             $template = $this->templateRepository->upsertWithNumbering(
-                $dto->ciType,
+                $effectiveCiType,
                 $validatedFields,
                 $dto->ciNumberRule,
                 $dto->assetTagRule,
+                $effectiveLabel,
+                $effectiveIcon,
+                $isSystem,
             );
 
             $ciPattern = $validatedPatterns['ci_pattern'];
@@ -988,7 +1119,7 @@ final readonly class CmdbService
                 if ($desiredLast !== $oldMeta['ci_last_number'] || $dto->ciNumberRule->resetPeriod !== $existing?->ciNumberResetPeriod) {
                     $ciNewLast = $this->numberingService->setNextCounter(
                         field:       CmdbNumberField::CI_NUMBER,
-                        scopeKey:    $dto->ciType->value,
+                        scopeKey:    $effectiveCiType->value,
                         resetPeriod: $dto->ciNumberRule->resetPeriod,
                         nextNumber:  $dto->ciNumberRule->nextCounter,
                     );
@@ -997,7 +1128,7 @@ final readonly class CmdbService
 
             $assetNewLast = null;
             if ($assetPattern !== null && $dto->assetTagRule->nextCounter !== null) {
-                $scopeKey = $dto->assetTagRule->counterScope->scopeKey($dto->ciType);
+                $scopeKey = $dto->assetTagRule->counterScope->scopeKey($effectiveCiType);
                 $compareLast = $dto->assetTagRule->counterScope === CmdbNumberCounterScope::SHARED
                     ? $oldMeta['shared_last_number']
                     : $oldMeta['asset_last_number'];
@@ -1020,9 +1151,12 @@ final readonly class CmdbService
                 actorUserId: $userId > 0 ? $userId : null,
                 entityType:  'cmdb_type_template',
                 entityId:    $template->id,
-                action:      'cmdb_template_updated',
+                action:      $dto->isNewType ? 'cmdb_template_created' : 'cmdb_template_updated',
                 oldValues:   $existing !== null ? [
                     'ci_type'                 => $existing->ciType->value,
+                    'label'                   => $existing->label,
+                    'icon'                    => $existing->icon,
+                    'is_system'               => $existing->isSystemType(),
                     'fields_count'            => count($existing->fields),
                     'ci_number_pattern'       => $existing->ciNumberPattern,
                     'ci_number_reset_period'  => $existing->ciNumberResetPeriod->value,
@@ -1038,7 +1172,10 @@ final readonly class CmdbService
                         : $oldMeta['asset_last_number'],
                 ] : null,
                 newValues:   [
-                    'ci_type'                 => $dto->ciType->value,
+                    'ci_type'                 => $effectiveCiType->value,
+                    'label'                   => $effectiveLabel,
+                    'icon'                    => $effectiveIcon,
+                    'is_system'               => $isSystem,
                     'fields_count'            => count($template->fields),
                     'ci_number_pattern'       => $ciPattern,
                     'ci_number_reset_period'  => $dto->ciNumberRule->resetPeriod->value,
@@ -1068,7 +1205,79 @@ final readonly class CmdbService
         }
     }
 
-    public function getNumberPreviewForType(CiType $type): CmdbNumberPreviewDto
+    /**
+     * Löscht einen unbenutzten benutzerdefinierten Gerätetyp revisionssicher inkl. Bereinigung
+     * seiner typ-eigenen Nummernsequenzen (F-109).
+     * Eingebaute Standard-Typen und Typen mit zugeordneten CIs werden strikt geschützt.
+     */
+    public function deleteCustomTypeTemplate(string $typeKey, int $userId): void
+    {
+        $key = strtolower(trim($typeKey));
+        if ($key === '' || CiType::tryFrom($key) !== null) {
+            throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.cannot_delete_system_type'));
+        }
+
+        $existing = $this->templateRepository->findByType($key);
+        if ($existing === null) {
+            throw new NotFoundException(Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type', [
+                'type' => $key,
+            ]));
+        }
+
+        if ($existing->isSystemType()) {
+            throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.cannot_delete_system_type'));
+        }
+
+        $usageCount = $this->cmdbRepository->countByTypeKey($key);
+        if ($usageCount > 0) {
+            throw new ValidationException(Translator::trans('admin_templates.cmdb_templates.messages.cannot_delete_type_in_use', [
+                'count' => $usageCount,
+            ]));
+        }
+
+        $startedTx = false;
+        $supportsTx = true;
+        try {
+            if (!$this->pdo->inTransaction()) {
+                $this->pdo->beginTransaction();
+                $startedTx = true;
+            }
+        } catch (Throwable) {
+            $supportsTx = false;
+        }
+
+        try {
+            $this->templateRepository->deleteByTypeKey($key);
+            $this->numberingService->deleteSequencesForType($key);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId > 0 ? $userId : null,
+                entityType:  'cmdb_type_template',
+                entityId:    $existing->id,
+                action:      'cmdb_template_deleted',
+                oldValues:   [
+                    'ci_type'           => $existing->ciType->value,
+                    'label'             => $existing->label,
+                    'icon'              => $existing->icon,
+                    'fields_count'      => count($existing->fields),
+                    'ci_number_pattern' => $existing->ciNumberPattern,
+                    'asset_tag_pattern' => $existing->assetTagPattern,
+                ],
+                newValues:   null,
+            ));
+
+            if ($startedTx && $supportsTx) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && $supportsTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function getNumberPreviewForType(CiType|CustomCiType $type): CmdbNumberPreviewDto
     {
         return $this->numberingService->previewForType($type);
     }
@@ -1084,7 +1293,7 @@ final readonly class CmdbService
     /**
      * @return array<string, mixed>
      */
-    public function getNumberingAdminMetadata(CiType $type, ?CmdbTypeTemplate $template = null): array
+    public function getNumberingAdminMetadata(CiType|CustomCiType|null $type = null, ?CmdbTypeTemplate $template = null): array
     {
         return $this->numberingService->getAdminCounterMetadata($type, $template);
     }
@@ -1094,7 +1303,7 @@ final readonly class CmdbService
      * @return array<string, mixed>|null
      * @throws ValidationException
      */
-    public function prepareAttributesForCi(CiType $type, array $structuredFields, ?string $rawExtraJson): ?array
+    public function prepareAttributesForCi(CiType|CustomCiType $type, array $structuredFields, ?string $rawExtraJson): ?array
     {
         $result = [];
 

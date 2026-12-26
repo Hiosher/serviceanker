@@ -5,9 +5,16 @@ declare(strict_types=1);
  * @var string|null $pageTitle
  * @var array<string, \App\Models\CmdbTypeTemplate> $templates
  * @var array<string, \App\DTOs\CmdbNumberPreviewDto>|null $numberPreviews
- * @var list<\App\Enums\CiType> $ciTypes
+ * @var list<\App\Enums\CiType|\App\Models\CustomCiType> $ciTypes
+ * @var array<string, int>|null $ciCountsByType
  */
+use App\Core\Session;
+use App\Enums\CiType;
+
 $numberPreviews = $numberPreviews ?? [];
+$ciCountsByType = $ciCountsByType ?? [];
+$csrfToken = Session::getCsrfToken();
+$canManage = !is_revisor() && Session::hasPermission('cmdb.manage');
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -16,9 +23,11 @@ $numberPreviews = $numberPreviews ?? [];
         </a>
     </div>
     <div class="page-toolbar-right action-group">
-        <a href="/admin/cmdb/templates/create" class="btn btn-primary btn-sm">
-            <?= svg_icon('plus') ?> <?= _e('admin_templates.cmdb_templates.index.btn_new') ?>
-        </a>
+        <?php if ($canManage): ?>
+            <a href="/admin/cmdb/templates/create" class="btn btn-primary btn-sm">
+                <?= svg_icon('plus') ?> <?= _e('admin_templates.cmdb_templates.index.btn_new') ?>
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -42,13 +51,20 @@ $numberPreviews = $numberPreviews ?? [];
                     $template = $templates[$type->value] ?? null;
                     $fields = $template?->fields ?? [];
                     $preview = $numberPreviews[$type->value] ?? null;
-                    $hasConfig = count($fields) > 0 || ($template !== null && $template->hasAnyNumberingPattern());
+                    $isSystem = $type instanceof CiType || ($template !== null && $template->isSystemType());
+                    $ciCount = (int) ($ciCountsByType[$type->value] ?? 0);
+                    $displayName = $template !== null ? $template->displayLabel() : $type->label();
                     ?>
                     <tr>
                         <td>
                             <div class="adm-cmdb-type-cell">
-                                <?= $type->icon() ?>
-                                <strong><?= e($type->label()) ?></strong>
+                                <?= $template !== null ? $template->renderIcon() : $type->icon() ?>
+                                <strong><?= e($displayName) ?></strong>
+                                <?php if ($isSystem): ?>
+                                    <span class="badge badge-neutral"><?= _e('admin_templates.cmdb_templates.index.badge_system_type') ?></span>
+                                <?php else: ?>
+                                    <span class="badge badge-info"><?= _e('admin_templates.cmdb_templates.index.badge_custom_type') ?></span>
+                                <?php endif; ?>
                             </div>
                         </td>
                         <td>
@@ -112,16 +128,35 @@ $numberPreviews = $numberPreviews ?? [];
                         <td class="text-mono">
                             <?= $template?->updatedAt ? e(format_datetime($template->updatedAt)) : '–' ?>
                         </td>
-                        <td class="text-right">
-                            <?php if ($hasConfig): ?>
+                        <td class="text-right cell-nowrap">
+                            <div class="action-group">
                                 <a href="/admin/cmdb/templates/<?= e($type->value) ?>" class="btn btn-outline btn-sm">
                                     <?= svg_icon('edit') ?> <?= _e('admin_templates.cmdb_templates.index.btn_edit_template') ?>
                                 </a>
-                            <?php else: ?>
-                                <a href="/admin/cmdb/templates/create?type=<?= e($type->value) ?>" class="btn btn-secondary btn-sm">
-                                    <?= svg_icon('plus') ?> <?= _e('admin_templates.cmdb_templates.index.btn_create_template') ?>
-                                </a>
-                            <?php endif; ?>
+                                <?php if ($canManage && !$isSystem): ?>
+                                    <?php if ($ciCount > 0): ?>
+                                        <button type="button"
+                                                class="btn btn-outline btn-sm text-muted"
+                                                disabled
+                                                title="<?= _e('admin_templates.cmdb_templates.index.delete_disabled_in_use', ['count' => $ciCount]) ?>">
+                                            <?= svg_icon('trash') ?>
+                                        </button>
+                                    <?php else: ?>
+                                        <form method="post"
+                                              action="/admin/cmdb/templates/<?= e($type->value) ?>/delete"
+                                              class="inline-form"
+                                              data-confirm="<?= _e('admin_templates.cmdb_templates.index.delete_confirm', ['name' => $displayName]) ?>"
+                                              data-confirm-title="<?= _e('admin_templates.cmdb_templates.index.delete_confirm_title') ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                            <button type="submit"
+                                                    class="btn btn-outline btn-sm text-danger"
+                                                    title="<?= _e('admin_templates.common.delete') ?>">
+                                                <?= svg_icon('trash') ?>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; ?>

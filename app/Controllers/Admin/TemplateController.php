@@ -47,6 +47,7 @@ final readonly class TemplateController
         private ?LdapGroupMappingRepository $ldapGroupMappingRepository = null,
         private ?CategoryService $categoryService = null,
         private ?ServiceCenterScopeService $scopeService = null,
+        private ?\App\Repositories\CmdbTypeTemplateRepository $cmdbTypeTemplateRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -125,6 +126,7 @@ final readonly class TemplateController
             'allCustomGroups'  => $allCustomGroups,
             'allLdapGroups'    => $allLdapGroups,
             'allUsers'         => $allUsers,
+            'ciTypes'          => $this->cmdbTypeTemplateRepository?->getAvailableTypes() ?? \App\Enums\CiType::cases(),
         ]);
     }
 

@@ -707,6 +707,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CmdbTypeTemplate.php
 │   │   ├── ConfigurationItem.php
 │   │   ├── Contract.php
+│   │   ├── CustomCiType.php
 │   │   ├── CustomGroup.php
 │   │   ├── EmailNotificationTemplate.php
 │   │   ├── GdprCleanupLog.php
@@ -1195,6 +1196,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 089_create_irm_certification_schedules.sql
 │   │   ├── 090_add_combined_certification_and_access_control.sql
 │   │   ├── 091_add_cmdb_numbering_templates.sql
+│   │   ├── 092_add_custom_cmdb_device_types.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1285,7 +1287,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   │   ├── 089_create_irm_certification_schedules.sql
 │   │   │   ├── 090_add_combined_certification_and_access_control.sql
-│   │   │   └── 091_add_cmdb_numbering_templates.sql
+│   │   │   ├── 091_add_cmdb_numbering_templates.sql
+│   │   │   └── 092_add_custom_cmdb_device_types.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1376,7 +1379,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │   │   ├── 089_create_irm_certification_schedules.sql
 │   │   │   ├── 090_add_combined_certification_and_access_control.sql
-│   │   │   └── 091_add_cmdb_numbering_templates.sql
+│   │   │   ├── 091_add_cmdb_numbering_templates.sql
+│   │   │   └── 092_add_custom_cmdb_device_types.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1467,7 +1471,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 088_irm_provisioning_connectors_and_queue_tickets.sql
 │   │       ├── 089_create_irm_certification_schedules.sql
 │   │       ├── 090_add_combined_certification_and_access_control.sql
-│   │       └── 091_add_cmdb_numbering_templates.sql
+│   │       ├── 091_add_cmdb_numbering_templates.sql
+│   │       └── 092_add_custom_cmdb_device_types.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1644,6 +1649,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 106-irm-combined-certification-access-control-and-soll-capture.md
 │   │   ├── 107-cmdb-numbering-templates.md
 │   │   ├── 108-linux-sbom-inventory-and-distro-correlation.md
+│   │   ├── 109-custom-cmdb-device-types.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1861,6 +1867,7 @@ serviceanker/                       # Repository-Root
 │       ├── ConfigurableImportExportModuleTest.php
 │       ├── ContractAndLicenseManagementTest.php
 │       ├── CsatFeedbackLoopTest.php
+│       ├── CustomCmdbDeviceTypesTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
 │       ├── DeepLinkPostLoginRedirectTest.php
 │       ├── DemoModeTest.php

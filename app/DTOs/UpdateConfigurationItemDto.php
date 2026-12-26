@@ -6,6 +6,7 @@ namespace App\DTOs;
 use App\Enums\CiAccessControlStatus;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
+use App\Models\CustomCiType;
 
 final readonly class UpdateConfigurationItemDto
 {
@@ -16,7 +17,7 @@ final readonly class UpdateConfigurationItemDto
         public int $id,
         public string $ciNumber,
         public string $name,
-        public CiType $type,
+        public CiType|CustomCiType $type,
         public CiStatus $status,
         public ?string $location = null,
         public ?string $ipAddress = null,

@@ -19,6 +19,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\CmdbApiKey;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CmdbApiKeyRepository;
 use App\Repositories\CmdbRepository;
@@ -431,7 +432,7 @@ final class CmdbAssetTrackingAndDiscoveryTest
             public function findBySerialNumber(string $sn): ?ConfigurationItem { return null; }
             public function findByMacAddress(string $mac): ?ConfigurationItem { return null; }
             public function insertCi(
-                string $ciNumber, string $name, CiType $type, CiStatus $status, ?int $ownerId,
+                string $ciNumber, string $name, CiType|CustomCiType $type, CiStatus $status, ?int $ownerId,
                 ?string $location, ?string $ipAddress, ?array $attributes,
                 ?string $assetTag = null, ?string $barcodeData = null,
                 ?string $discoverySource = null, ?DateTimeImmutable $lastDiscoverySyncAt = null
@@ -601,7 +602,7 @@ final class CmdbAssetTrackingAndDiscoveryTest
             public function findBySerialNumber(string $sn): ?ConfigurationItem { return null; }
             public function findByMacAddress(string $mac): ?ConfigurationItem { return null; }
             public function insertCi(
-                string $ciNumber, string $name, CiType $type, CiStatus $status, ?int $ownerId,
+                string $ciNumber, string $name, CiType|CustomCiType $type, CiStatus $status, ?int $ownerId,
                 ?string $location, ?string $ipAddress, ?array $attributes,
                 ?string $assetTag = null, ?string $barcodeData = null,
                 ?string $discoverySource = null, ?DateTimeImmutable $lastDiscoverySyncAt = null
@@ -647,7 +648,7 @@ final class CmdbAssetTrackingAndDiscoveryTest
             public function findBySerialNumber(string $sn): ?ConfigurationItem { return null; }
             public function findByMacAddress(string $mac): ?ConfigurationItem { return null; }
             public function insertCi(
-                string $ciNumber, string $name, CiType $type, CiStatus $status, ?int $ownerId,
+                string $ciNumber, string $name, CiType|CustomCiType $type, CiStatus $status, ?int $ownerId,
                 ?string $location, ?string $ipAddress, ?array $attributes,
                 ?string $assetTag = null, ?string $barcodeData = null,
                 ?string $discoverySource = null, ?DateTimeImmutable $lastDiscoverySyncAt = null
@@ -678,7 +679,7 @@ final class CmdbAssetTrackingAndDiscoveryTest
             public function findByCiNumber(string $num): ?ConfigurationItem { return null; }
             public function findByAssetTag(string $tag): ?ConfigurationItem { return $this->cisByTag[$tag] ?? null; }
             public function insertCi(
-                string $ciNumber, string $name, CiType $type, CiStatus $status, ?int $ownerId,
+                string $ciNumber, string $name, CiType|CustomCiType $type, CiStatus $status, ?int $ownerId,
                 ?string $location, ?string $ipAddress, ?array $attributes,
                 ?string $assetTag = null, ?string $barcodeData = null,
                 ?string $discoverySource = null, ?DateTimeImmutable $lastDiscoverySyncAt = null

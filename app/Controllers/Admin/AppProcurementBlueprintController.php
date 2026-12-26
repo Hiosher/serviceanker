@@ -31,6 +31,7 @@ final readonly class AppProcurementBlueprintController
     private UserRepository $userRepository;
     private IrmRepository $irmRepository;
     private \App\Repositories\SlaRepository $slaRepository;
+    private \App\Repositories\CmdbTypeTemplateRepository $cmdbTypeTemplateRepository;
 
     public function __construct(
         ?AppProcurementBlueprintService $blueprintService = null,
@@ -40,6 +41,7 @@ final readonly class AppProcurementBlueprintController
         ?IrmRepository $irmRepository = null,
         ?\App\Repositories\SlaRepository $slaRepository = null,
         ?AppProcurementPdfService $procurementPdfService = null,
+        ?\App\Repositories\CmdbTypeTemplateRepository $cmdbTypeTemplateRepository = null,
     ) {
         $pdo = null;
         try {
@@ -53,6 +55,7 @@ final readonly class AppProcurementBlueprintController
         $this->serviceCenterRepository = $serviceCenterRepository ?? new ServiceCenterRepository($pdo);
         $this->roleRepository          = $roleRepository ?? new RoleRepository($pdo);
         $this->userRepository          = $userRepository ?? new UserRepository($pdo);
+        $this->cmdbTypeTemplateRepository = $cmdbTypeTemplateRepository ?? new \App\Repositories\CmdbTypeTemplateRepository($pdo);
         $this->irmRepository           = $irmRepository ?? new IrmRepository($pdo);
         $this->slaRepository           = $slaRepository ?? new \App\Repositories\SlaRepository($pdo);
     }
@@ -128,7 +131,7 @@ final readonly class AppProcurementBlueprintController
             'users'                   => $users,
             'positions'               => $positions,
             'documentCategories'      => ProcurementDocumentCategory::cases(),
-            'ciTypes'                 => \App\Enums\CiType::cases(),
+            'ciTypes'                 => $this->cmdbTypeTemplateRepository->getAvailableTypes(),
             'slaProfiles'             => $this->slaRepository->findAllProfiles(),
         ]);
     }
@@ -181,7 +184,7 @@ final readonly class AppProcurementBlueprintController
                 'users'                   => $users,
                 'positions'               => $positions,
                 'documentCategories'      => ProcurementDocumentCategory::cases(),
-                'ciTypes'                 => \App\Enums\CiType::cases(),
+                'ciTypes'                 => $this->cmdbTypeTemplateRepository->getAvailableTypes(),
                 'slaProfiles'             => $this->slaRepository->findAllProfiles(),
             ]);
         } catch (NotFoundException $e) {
@@ -217,7 +220,7 @@ final readonly class AppProcurementBlueprintController
             }
             $isActive    = ((string) $request->input('is_active', '1')) === '1';
             $rawCiType   = trim((string) $request->input('default_ci_type', 'software'));
-            $defaultCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? 'software';
+            $defaultCiType = $this->cmdbTypeTemplateRepository->resolveType($rawCiType)?->value ?? 'software';
 
             $intakeJson = (string) $request->input('intake_form_schema_json', '[]');
             $govJson    = (string) $request->input('governance_form_schema_json', '[]');

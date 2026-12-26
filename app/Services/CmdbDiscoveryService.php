@@ -15,8 +15,10 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\CmdbApiKey;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Repositories\CmdbApiKeyRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\CmdbTypeTemplateRepository;
 use PDO;
 use Throwable;
 
@@ -506,6 +508,10 @@ final readonly class CmdbDiscoveryService
         ?int $actorUserId
     ): ConfigurationItem {
         $ciType = $dto->type ?? CiType::WORKSTATION;
+        if ($ciType instanceof CustomCiType) {
+            $tplRepo = new CmdbTypeTemplateRepository($this->pdo);
+            $ciType = $tplRepo->resolveType($ciType->value) ?? CiType::WORKSTATION;
+        }
 
         // Nummernkreis der CMDB-Typ-Vorlage nutzen (F-107), Fallback auf Discovery-Schema falls kein Muster hinterlegt ist
         $resolvedNumbers = $this->numberingService->resolveForCreate(

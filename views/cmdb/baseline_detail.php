@@ -96,7 +96,9 @@ declare(strict_types=1);
                 <?php foreach ($items as $item): ?>
                     <?php
                     $snap = $item->snapshotData;
-                    $typeLabel = \App\Enums\CiType::tryFrom($item->ciType)?->label() ?? $item->ciType;
+                    $typeLabel = ($ciTypeLabels[$item->ciType] ?? null)
+                        ?? \App\Models\CustomCiType::resolveOptional($item->ciType)?->label()
+                        ?? $item->ciType;
                     $snapStatusRaw = isset($snap['status']) ? (string) $snap['status'] : '';
                     $snapStatusLabel = $snapStatusRaw !== ''
                         ? (\App\Enums\CiStatus::tryFrom($snapStatusRaw)?->label() ?? $snapStatusRaw)

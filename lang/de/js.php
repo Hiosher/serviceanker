@@ -788,6 +788,8 @@ return [
         'cmdb_field_badge'                => 'Feld #{num}',
         'cmdb_default_field_key'          => 'feld_{num}',
         'cmdb_default_field_label'        => 'Neues Feld {num}',
+        'cmdb_err_type_label_required'    => 'Bitte gib eine Bezeichnung für den Gerätetyp an.',
+        'cmdb_err_type_key_invalid'       => 'Bitte gib einen gültigen technischen Schlüssel an (Kleinbuchstaben, Zahlen, _ oder -, 2–40 Zeichen).',
         'cmdb_err_key_required'           => 'Feld #{num}: Bitte gib einen technischen Schlüssel (Key) an.',
         'cmdb_err_label_required'         => 'Feld #{num}: Bitte gib einen Anzeigenamen (Label) an.',
         'cmdb_err_options_required'       => 'Feld #{num} ({label}): Bitte gib mindestens eine Auswahloption an.',

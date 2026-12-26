@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\DTOs;
 
 use App\Enums\CiType;
+use App\Models\CustomCiType;
 
 final readonly class CmdbDiscoveryPayloadDto
 {
@@ -14,7 +15,7 @@ final readonly class CmdbDiscoveryPayloadDto
         public string $name,
         public ?string $assetTag = null,
         public ?string $ciNumber = null,
-        public ?CiType $type = null,
+        public CiType|CustomCiType|null $type = null,
         public ?string $ipAddress = null,
         public ?string $macAddress = null,
         public ?string $serialNumber = null,
@@ -40,8 +41,12 @@ final readonly class CmdbDiscoveryPayloadDto
             $name = trim((string) ($data['asset_tag'] ?? $data['serial_number'] ?? 'Discovered Asset'));
         }
 
-        $typeRaw = (string) ($data['type'] ?? $data['ci_type'] ?? '');
-        $type = $typeRaw !== '' ? CiType::tryFrom(strtolower($typeRaw)) : null;
+        $typeRaw = strtolower(trim((string) ($data['type'] ?? $data['ci_type'] ?? '')));
+        $type = null;
+        if ($typeRaw !== '') {
+            $type = CiType::tryFrom($typeRaw)
+                ?? (CustomCiType::isValidSlug($typeRaw) ? new CustomCiType($typeRaw) : null);
+        }
 
         $source = (string) ($data['discovery_source'] ?? $data['source'] ?? $defaultSource ?? 'discovery_api');
 

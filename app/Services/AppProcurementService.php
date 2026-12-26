@@ -2391,13 +2391,13 @@ class AppProcurementService
                 ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
                 $rawCiType = $dto->cmdbCiType ?? $req->targetCiType ?? ($req->deploymentModel->value === 'saas' ? 'cloud_service' : 'software');
-                $ciTypeEnum = \App\Enums\CiType::tryFrom($rawCiType) ?? \App\Enums\CiType::SOFTWARE;
-                $ciType = $ciTypeEnum->value;
+                $ciTypeObj = (new \App\Repositories\CmdbTypeTemplateRepository($this->pdo))->resolveType($rawCiType) ?? \App\Enums\CiType::SOFTWARE;
+                $ciType = $ciTypeObj->value;
 
                 // Nummernkreis der CMDB-Typ-Vorlage nutzen (F-107), Fallback auf CI-APP-... falls kein Muster hinterlegt ist
                 $numberingService = new CmdbNumberingService($this->pdo, $this->clock);
                 $resolvedNumbers = $numberingService->resolveForCreate(
-                    ciType:             $ciTypeEnum,
+                    ciType:             $ciTypeObj,
                     providedCiNumber:   null,
                     providedAssetTag:   null,
                     isAutomatedChannel: true,

@@ -13,6 +13,7 @@ use App\Enums\CmdbNumberField;
 use App\Enums\CmdbNumberResetPeriod;
 use App\Exceptions\ValidationException;
 use App\Models\CmdbTypeTemplate;
+use App\Models\CustomCiType;
 use App\Repositories\CmdbNumberSequenceRepository;
 use App\Repositories\CmdbTypeTemplateRepository;
 use DateTimeImmutable;
@@ -171,7 +172,7 @@ final readonly class CmdbNumberingService
      * @return array{ci_pattern: ?string, asset_pattern: ?string}
      */
     public function validateTemplateRules(
-        CiType $ciType,
+        CiType|CustomCiType $ciType,
         CmdbNumberingRuleDto $ciRule,
         CmdbNumberingRuleDto $assetRule,
     ): array {
@@ -209,7 +210,7 @@ final readonly class CmdbNumberingService
                     $otherTpl->assetTagPattern,
                     CmdbNumberField::ASSET_TAG,
                     $assetRule->resetPeriod,
-                    CmdbNumberField::ASSET_TAG->label() . ' (' . $otherTpl->ciType->label() . ')',
+                    CmdbNumberField::ASSET_TAG->label() . ' (' . $otherTpl->displayLabel() . ')',
                 );
             }
         }
@@ -264,7 +265,7 @@ final readonly class CmdbNumberingService
     // 2. SEITENEFFEKTFREIE VORSCHAU & ADMIN-ZÄHLERINFORMATIONEN
     // =========================================================================
 
-    public function previewForType(CiType $ciType, ?DateTimeImmutable $now = null): CmdbNumberPreviewDto
+    public function previewForType(CiType|CustomCiType $ciType, ?DateTimeImmutable $now = null): CmdbNumberPreviewDto
     {
         $refDate = $now ?? $this->clock->now();
         $template = $this->findTemplateSafely($ciType);
@@ -327,6 +328,17 @@ final readonly class CmdbNumberingService
         foreach (CiType::cases() as $ciType) {
             $result[$ciType->value] = $this->previewForType($ciType, $refDate);
         }
+
+        try {
+            foreach ($this->templateRepository->findAll() as $tpl) {
+                if (!isset($result[$tpl->ciType->value])) {
+                    $result[$tpl->ciType->value] = $this->previewForType($tpl->ciType, $refDate);
+                }
+            }
+        } catch (Throwable) {
+            // Altdatenbanken ohne cmdb_type_templates tolerieren
+        }
+
         return $result;
     }
 
@@ -347,23 +359,27 @@ final readonly class CmdbNumberingService
      *     shared_types: list<array{value: string, label: string}>
      * }
      */
-    public function getAdminCounterMetadata(CiType $ciType, ?CmdbTypeTemplate $template = null, ?DateTimeImmutable $now = null): array
+    public function getAdminCounterMetadata(CiType|CustomCiType|null $ciType = null, ?CmdbTypeTemplate $template = null, ?DateTimeImmutable $now = null): array
     {
         $refDate = $now ?? $this->clock->now();
-        $tpl = $template ?? $this->templateRepository->findByType($ciType);
+        $tpl = $template ?? ($ciType !== null ? $this->templateRepository->findByType($ciType) : null);
 
         $ciReset = $tpl?->ciNumberResetPeriod ?? CmdbNumberResetPeriod::YEARLY;
         $ciPeriodKey = $ciReset->periodKey($refDate);
-        $ciLast = $this->sequenceRepository->findLastNumber(CmdbNumberField::CI_NUMBER, $ciType->value, $ciPeriodKey);
+        $ciLast = $ciType !== null
+            ? $this->sequenceRepository->findLastNumber(CmdbNumberField::CI_NUMBER, $ciType->value, $ciPeriodKey)
+            : 0;
 
         $assetReset = $tpl?->assetTagResetPeriod ?? CmdbNumberResetPeriod::NEVER;
         $assetScope = $tpl?->assetTagCounterScope ?? CmdbNumberCounterScope::PER_TYPE;
         $assetPeriodKey = $assetReset->periodKey($refDate);
-        $assetLast = $this->sequenceRepository->findLastNumber(
-            CmdbNumberField::ASSET_TAG,
-            $assetScope->scopeKey($ciType),
-            $assetPeriodKey,
-        );
+        $assetLast = $ciType !== null
+            ? $this->sequenceRepository->findLastNumber(
+                CmdbNumberField::ASSET_TAG,
+                $assetScope->scopeKey($ciType),
+                $assetPeriodKey,
+            )
+            : 0;
 
         // Gemeinsamer Inventar-Zählerkreis (auch als Referenz beim Umschalten im Formular)
         $sharedTemplates = $this->templateRepository->findWithSharedAssetTagScope();
@@ -381,7 +397,7 @@ final readonly class CmdbNumberingService
         foreach ($sharedTemplates as $st) {
             $sharedTypes[] = [
                 'value' => $st->ciType->value,
-                'label' => $st->ciType->label(),
+                'label' => $st->displayLabel(),
             ];
         }
 
@@ -424,6 +440,14 @@ final readonly class CmdbNumberingService
         return $newLastNumber;
     }
 
+    /**
+     * Bereinigt typ-eigene Nummernsequenzen nach dem Löschen eines benutzerdefinierten Gerätetyps (F-109).
+     */
+    public function deleteSequencesForType(string $typeKey): void
+    {
+        $this->sequenceRepository->deleteByScopeKey($typeKey);
+    }
+
     // =========================================================================
     // 3. ATOMARE NUMMERNVERGABE & KOLLISIONS-SKIP
     // =========================================================================
@@ -441,7 +465,7 @@ final readonly class CmdbNumberingService
      * @return array{ci_number: ?string, asset_tag: ?string}
      */
     public function resolveForCreate(
-        CiType $ciType,
+        CiType|CustomCiType $ciType,
         ?string $providedCiNumber,
         ?string $providedAssetTag,
         bool $isAutomatedChannel = false,
@@ -498,7 +522,7 @@ final readonly class CmdbNumberingService
      * Gibt `null` zurück, wenn für das Feld kein Muster hinterlegt ist.
      */
     public function generateNextNumber(
-        CiType $ciType,
+        CiType|CustomCiType $ciType,
         CmdbNumberField $field,
         ?DateTimeImmutable $now = null,
         ?CmdbTypeTemplate $preloadedTemplate = null,
@@ -590,7 +614,7 @@ final readonly class CmdbNumberingService
     /**
      * Lädt eine Typ-Vorlage fehlertolerant für isolierte Mock-/Altdatenbanken ohne `cmdb_type_templates`-Tabelle.
      */
-    private function findTemplateSafely(CiType $ciType): ?CmdbTypeTemplate
+    private function findTemplateSafely(CiType|CustomCiType $ciType): ?CmdbTypeTemplate
     {
         try {
             return $this->templateRepository->findByType($ciType);

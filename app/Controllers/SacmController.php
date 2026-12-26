@@ -15,7 +15,9 @@ use App\DTOs\PaginationDto;
 use App\DTOs\ResolveCiDriftDto;
 use App\Enums\CiBaselineStatus;
 use App\Enums\CiDriftStatus;
+use App\Enums\CiType;
 use App\Exceptions\ValidationException;
+use App\Models\CustomCiType;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CiBaselineRepository;
 use App\Repositories\CiChangeAttributeRepository;
@@ -23,6 +25,7 @@ use App\Repositories\CiDriftRepository;
 use App\Repositories\CiPolicyRepository;
 use App\Repositories\CiTopologyRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\CmdbTypeTemplateRepository;
 use App\Services\CiBaselineService;
 use App\Services\CiChangeExecutionService;
 use App\Services\CiDriftDetectionService;
@@ -146,12 +149,17 @@ final readonly class SacmController
 
         $items = $this->baselineService->getBaselineItems($id);
         $allBaselines = $this->baselineService->getAllBaselines();
+        $ciTypeLabels = [];
+        foreach ($this->loadAvailableCiTypes() as $t) {
+            $ciTypeLabels[$t->value] = $t->label();
+        }
 
         View::render('cmdb/baseline_detail', [
             'pageTitle'    => Translator::trans('cmdb.page_titles.baseline_detail', ['number' => $baseline->baselineNumber]),
             'baseline'     => $baseline,
             'items'        => $items,
             'allBaselines' => $allBaselines,
+            'ciTypeLabels' => $ciTypeLabels,
         ]);
     }
 
@@ -322,7 +330,29 @@ final readonly class SacmController
             'ci'          => $ci,
             'graph'       => $graph,
             'blastRadius' => $blastRadius,
+            'ciTypes'     => $this->loadAvailableCiTypes(),
         ]);
+    }
+
+    /**
+     * @return list<CiType|CustomCiType>
+     */
+    private function loadAvailableCiTypes(): array
+    {
+        $types = CiType::cases();
+        $custom = [];
+        try {
+            $repo = new CmdbTypeTemplateRepository(Database::getConnection());
+            foreach ($repo->findAll() as $tpl) {
+                if (!$tpl->isSystemType() && $tpl->ciType instanceof CustomCiType) {
+                    $custom[$tpl->ciType->value] = $tpl->ciType;
+                }
+            }
+        } catch (Throwable) {
+            return $types;
+        }
+        usort($custom, static fn(CustomCiType $a, CustomCiType $b): int => strcasecmp($a->label(), $b->label()));
+        return array_merge($types, array_values($custom));
     }
 
     // =========================================================================

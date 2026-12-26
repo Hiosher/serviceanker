@@ -26,6 +26,7 @@ use App\Models\CiRelationship;
 use App\Models\CiTopologyEdge;
 use App\Models\CiTopologyNode;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CiBaselineRepository;
 use App\Repositories\CiChangeAttributeRepository;
@@ -346,8 +347,8 @@ final class SacmServiceTest
 
         $cmdbRepo = new class($this->pdo, $cis) extends CmdbRepository {
             public function __construct(PDO $pdo, public array $all) { parent::__construct($pdo); }
-            public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array { return $this->all; }
-            public function findAllCis(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array { return $this->findAll($type, $status, $search); }
+            public function findAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array { return $this->all; }
+            public function findAllCis(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array { return $this->findAll($type, $status, $search); }
             public function findRelationshipsForCi(int $ciId): array { return []; }
         };
 

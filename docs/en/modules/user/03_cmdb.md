@@ -28,7 +28,7 @@ The **CMDB, Inventory Management & Service Configuration Management (`cmdb`)** m
 ## 2. Concepts, Data Model & Status Lifecycle
 
 ### 2.1 Configuration Items (CIs), Numbering Schemes & Type Templates
-* **Classification & Automatic Numbering:** Every CI has a unique **CI Number** (e.g., `CI-SRV-260001`), an optional **Asset Tag** (`asset_tag`), a CI type (*Server*, *Workstation*, *Network*, *Software*, *Cloud Service*, *Database*), and accountable roles (technical owner, business owner / organizational position from IRM). When a numbering scheme is configured on the CI type template, ServiceAnker automatically increments and assigns collision-free numbers on creation.
+* **Classification & Automatic Numbering:** Every CI has a unique **CI Number** (e.g., `CI-SRV-260001`), an optional **Asset Tag** (`asset_tag`), an asset type (one of the 6 standard types *Server*, *Workstation*, *Network*, *Software*, *Cloud Service*, *Database* or a custom asset type defined by administrators such as *Printer*, *Smartphone*, or *Monitor*), and accountable roles (technical owner, business owner / organizational position from IRM). When a numbering scheme is configured on the CI type template, ServiceAnker automatically increments and assigns collision-free numbers on creation.
 * **Dynamic Type Attributes:** Depending on the selected CI type, the form dynamically displays tailored technical fields (e.g., CPU/RAM/OS version for servers, license model/hosting type for applications).
 * **CI Lifecycle Status (`CiStatus`):**
   * `planned` (Planned / Onboarding)

@@ -20,6 +20,7 @@ use App\Exceptions\ValidationException;
 use App\Models\AuditLog;
 use App\Models\CmdbTypeTemplate;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CmdbRepository;
 use App\Repositories\CmdbTypeTemplateRepository;
@@ -209,10 +210,11 @@ final class CmdbTypeTemplatesTest
             public array $templates = [];
             public function __construct() {}
             public function findAll(): array { return $this->templates; }
-            public function findByType(CiType $type): ?CmdbTypeTemplate {
-                return $this->templates[$type->value] ?? null;
+            public function findByType(CiType|CustomCiType|string $type): ?CmdbTypeTemplate {
+                $key = is_string($type) ? strtolower(trim($type)) : $type->value;
+                return $this->templates[$key] ?? null;
             }
-            public function upsert(CiType $type, array $fields): CmdbTypeTemplate {
+            public function upsert(CiType|CustomCiType $type, array $fields): CmdbTypeTemplate {
                 $normalizedFields = [];
                 foreach ($fields as $f) {
                     $normalizedFields[] = $f instanceof CustomFieldDefinitionDto ? $f : CustomFieldDefinitionDto::fromArray((array)$f);
@@ -259,8 +261,9 @@ final class CmdbTypeTemplatesTest
     {
         $inMemoryTplRepo = new class extends CmdbTypeTemplateRepository {
             public function __construct() {}
-            public function findByType(CiType $type): ?CmdbTypeTemplate {
-                if ($type === CiType::SERVER) {
+            public function findByType(CiType|CustomCiType|string $type): ?CmdbTypeTemplate {
+                $key = is_string($type) ? strtolower(trim($type)) : $type->value;
+                if ($key === CiType::SERVER->value) {
                     return new CmdbTypeTemplate(
                         id: 1,
                         ciType: CiType::SERVER,
@@ -308,8 +311,9 @@ final class CmdbTypeTemplatesTest
     {
         $inMemoryTplRepo = new class extends CmdbTypeTemplateRepository {
             public function __construct() {}
-            public function findByType(CiType $type): ?CmdbTypeTemplate {
-                if ($type === CiType::SERVER) {
+            public function findByType(CiType|CustomCiType|string $type): ?CmdbTypeTemplate {
+                $key = is_string($type) ? strtolower(trim($type)) : $type->value;
+                if ($key === CiType::SERVER->value) {
                     return new CmdbTypeTemplate(
                         id: 1,
                         ciType: CiType::SERVER,
@@ -349,8 +353,9 @@ final class CmdbTypeTemplatesTest
     {
         $inMemoryTplRepo = new class extends CmdbTypeTemplateRepository {
             public function __construct() {}
-            public function findByType(CiType $type): ?CmdbTypeTemplate {
-                if ($type === CiType::WORKSTATION) {
+            public function findByType(CiType|CustomCiType|string $type): ?CmdbTypeTemplate {
+                $key = is_string($type) ? strtolower(trim($type)) : $type->value;
+                if ($key === CiType::WORKSTATION->value) {
                     return new CmdbTypeTemplate(
                         id: 1,
                         ciType: CiType::WORKSTATION,
@@ -444,13 +449,43 @@ final class CmdbTypeTemplatesTest
             public array $templates = [];
             public function __construct() {}
             public function findAll(): array { return $this->templates; }
-            public function findByType(CiType $type): ?CmdbTypeTemplate { return $this->templates[$type->value] ?? null; }
-            public function upsert(CiType $type, array $fields): CmdbTypeTemplate {
+            public function findByType(CiType|CustomCiType|string $type): ?CmdbTypeTemplate {
+                $key = is_string($type) ? strtolower(trim($type)) : $type->value;
+                return $this->templates[$key] ?? null;
+            }
+            public function upsert(CiType|CustomCiType $type, array $fields): CmdbTypeTemplate {
                 $normalizedFields = [];
                 foreach ($fields as $f) {
                     $normalizedFields[] = $f instanceof CustomFieldDefinitionDto ? $f : CustomFieldDefinitionDto::fromArray((array)$f);
                 }
                 $tpl = new CmdbTypeTemplate(id: 10, ciType: $type, fields: $normalizedFields);
+                $this->templates[$type->value] = $tpl;
+                return $tpl;
+            }
+            public function upsertWithNumbering(
+                CiType|CustomCiType $type,
+                array $fields,
+                ?\App\DTOs\CmdbNumberingRuleDto $ciNumberRule = null,
+                ?\App\DTOs\CmdbNumberingRuleDto $assetTagRule = null,
+                ?string $label = null,
+                ?string $icon = null,
+                ?bool $isSystem = null,
+            ): CmdbTypeTemplate {
+                $normalizedFields = [];
+                foreach ($fields as $f) {
+                    $normalizedFields[] = $f instanceof CustomFieldDefinitionDto ? $f : CustomFieldDefinitionDto::fromArray((array)$f);
+                }
+                $resolvedType = CustomCiType::resolve($type->value, $label, $icon);
+                $tpl = new CmdbTypeTemplate(
+                    id:                   10,
+                    ciType:               $resolvedType,
+                    fields:               $normalizedFields,
+                    ciNumberPattern:      $ciNumberRule?->pattern,
+                    assetTagPattern:      $assetTagRule?->pattern,
+                    label:                $label,
+                    icon:                 $icon,
+                    isSystem:             $isSystem ?? ($resolvedType instanceof CiType),
+                );
                 $this->templates[$type->value] = $tpl;
                 return $tpl;
             }
@@ -463,7 +498,7 @@ final class CmdbTypeTemplatesTest
 
         $controller = new CmdbTemplateController($service);
 
-        // 1. Create action
+        // 1. Create action (ohne ?type -> echtes Erstellungsformular für neuen Gerätetyp, F-109)
         $renderedHtml = null;
         \App\Core\Response::$htmlHandler = function (string $content, int $status) use (&$renderedHtml): never {
             $renderedHtml = $content;
@@ -471,7 +506,6 @@ final class CmdbTypeTemplatesTest
         };
 
         try {
-            $_GET['type'] = 'network';
             $req = new Request();
             $controller->create($req);
         } catch (\RuntimeException $e) {
@@ -480,14 +514,14 @@ final class CmdbTypeTemplatesTest
             }
         } finally {
             \App\Core\Response::$htmlHandler = null;
-            unset($_GET['type']);
         }
 
         $this->assertNotNull($renderedHtml, 'Create-Formular gerendert');
-        $this->assertStringContains('Neue CMDB-Vorlage erstellen', $renderedHtml, 'Titel Create-Modus');
-        $this->assertStringContains('Netzwerkkomponente', $renderedHtml, 'CI-Typ Netzwerk vorhanden');
+        $this->assertStringContains('Neuen Gerätetyp &amp; Vorlage erstellen', $renderedHtml, 'Titel Create-Modus');
+        $this->assertStringContains('id="ci_type_label"', $renderedHtml, 'Eingabefeld für neuen Gerätetyp-Namen vorhanden');
+        $this->assertStringContains('id="ci_type_key"', $renderedHtml, 'Eingabefeld für neuen technischen Schlüssel vorhanden');
 
-        // 2. Store action
+        // 2. Store action: neuen benutzerdefinierten Gerätetyp „Drucker“ (printer) anlegen
         $redirectUrl = null;
         \App\Core\Response::$redirectHandler = function (string $url, int $statusCode = 302) use (&$redirectUrl): never {
             $redirectUrl = $url;
@@ -496,10 +530,12 @@ final class CmdbTypeTemplatesTest
 
         try {
             $_POST = [
-                'ci_type' => 'network',
+                'label'            => 'Drucker',
+                'ci_type'          => 'printer',
+                'icon'             => 'printer',
                 'form_schema_json' => json_encode([
-                    ['key' => 'vlan_id', 'label' => 'VLAN ID', 'type' => 'number', 'required' => true]
-                ])
+                    ['key' => 'toner_model', 'label' => 'Toner-Modell', 'type' => 'text', 'required' => true],
+                ]),
             ];
             $storeReq = new Request();
             $controller->store($storeReq);
@@ -513,10 +549,12 @@ final class CmdbTypeTemplatesTest
         }
 
         $this->assertSame('/admin/cmdb/templates', $redirectUrl, 'Redirect nach erfolgreichem Anlegen');
-        $saved = $service->getTypeTemplate(CiType::NETWORK);
-        $this->assertNotNull($saved, 'Netzwerk-Vorlage wurde gespeichert');
+        $saved = $service->getTypeTemplate('printer');
+        $this->assertNotNull($saved, 'Benutzerdefinierter Gerätetyp Drucker wurde gespeichert');
+        $this->assertSame('Drucker', $saved->displayLabel(), 'Anzeigename Drucker gespeichert');
+        $this->assertSame('printer', $saved->iconKey(), 'Symbol printer gespeichert');
         $this->assertSame(1, count($saved->fields), '1 Feld gespeichert');
-        $this->assertSame('vlan_id', $saved->fields[0]->key, 'Feld Key vlan_id');
+        $this->assertSame('toner_model', $saved->fields[0]->key, 'Feld Key toner_model');
     }
 
     private function assertSame(mixed $expected, mixed $actual, string $message): void

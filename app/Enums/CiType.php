@@ -17,16 +17,21 @@ enum CiType: string
         return \App\Core\Translator::trans('enums.ci_type.label.' . $this->value, [], $locale);
     }
 
-    public function icon(): string
+    public function iconKey(): string
     {
         return match ($this) {
-            self::SERVER        => \App\Core\View::svgIcon('server'),
-            self::WORKSTATION   => \App\Core\View::svgIcon('workstation'),
-            self::NETWORK       => \App\Core\View::svgIcon('network'),
-            self::SOFTWARE      => \App\Core\View::svgIcon('package'),
-            self::CLOUD_SERVICE => \App\Core\View::svgIcon('cloud'),
-            self::DATABASE      => \App\Core\View::svgIcon('database'),
+            self::SERVER        => 'server',
+            self::WORKSTATION   => 'workstation',
+            self::NETWORK       => 'network',
+            self::SOFTWARE      => 'package',
+            self::CLOUD_SERVICE => 'cloud',
+            self::DATABASE      => 'database',
         };
+    }
+
+    public function icon(): string
+    {
+        return \App\Core\View::svgIcon($this->iconKey());
     }
 
     public function svg(): string

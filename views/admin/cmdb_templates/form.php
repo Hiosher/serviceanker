@@ -3,23 +3,25 @@ declare(strict_types=1);
 
 /**
  * @var string|null $pageTitle
- * @var \App\Enums\CiType $ciType
+ * @var \App\Enums\CiType|\App\Models\CustomCiType $ciType
  * @var \App\Models\CmdbTypeTemplate $template
  * @var list<\App\Enums\CustomFieldType> $customFieldTypes
- * @var list<\App\Enums\CiType>|null $availableTypes
- * @var array<string, \App\Models\CmdbTypeTemplate>|null $existingTemplates
+ * @var list<array{key: string, label: string}>|null $iconChoices
  * @var list<\App\Enums\CmdbNumberResetPeriod>|null $numberResetPeriods
  * @var list<\App\Enums\CmdbNumberCounterScope>|null $numberCounterScopes
  * @var array<string, mixed>|null $numberingMeta
  * @var bool|null $isCreate
+ * @var bool|null $isSystemType
  */
 use App\Core\Session;
+use App\Enums\CiType;
 use App\Enums\CmdbNumberCounterScope;
 use App\Enums\CmdbNumberResetPeriod;
+use App\Models\CustomCiType;
 
 $isCreate = (bool) ($isCreate ?? false);
-$availableTypes = $availableTypes ?? \App\Enums\CiType::cases();
-$existingTemplates = $existingTemplates ?? [];
+$isSystemType = (bool) ($isSystemType ?? ($ciType instanceof CiType));
+$iconChoices = $iconChoices ?? CustomCiType::iconChoices();
 $numberResetPeriods = $numberResetPeriods ?? CmdbNumberResetPeriod::cases();
 $numberCounterScopes = $numberCounterScopes ?? CmdbNumberCounterScope::cases();
 $numberingMeta = $numberingMeta ?? [
@@ -61,6 +63,8 @@ $sharedTypeLabels = array_map(
     static fn(array $item): string => (string) ($item['label'] ?? ''),
     is_array($numberingMeta['shared_types'] ?? null) ? $numberingMeta['shared_types'] : [],
 );
+$currentLabelValue = $isCreate ? '' : $template->displayLabel();
+$currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
 ?>
 <div id="cmdb-type-template-root" data-admin-integrations="true">
     <div class="page-toolbar">
@@ -74,9 +78,14 @@ $sharedTypeLabels = array_map(
     <div class="card">
         <div class="card-header flex-between">
             <div class="adm-int-heading-icon">
-                <h3><?= _e('admin_templates.cmdb_templates.form.heading_configure') ?></h3>
+                <h3><?= $isCreate ? _e('admin_templates.cmdb_templates.form.heading_create') : _e('admin_templates.cmdb_templates.form.heading_configure') ?></h3>
                 <?php if (!$isCreate): ?>
                     <code class="adm-int-code-chip text-mono"><?= e($ciType->value) ?></code>
+                    <?php if ($isSystemType): ?>
+                        <span class="badge badge-neutral"><?= _e('admin_templates.cmdb_templates.index.badge_system_type') ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-info"><?= _e('admin_templates.cmdb_templates.index.badge_custom_type') ?></span>
+                    <?php endif; ?>
                 <?php endif; ?>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" data-add-field-item="true">
@@ -89,6 +98,8 @@ $sharedTypeLabels = array_map(
                   action="<?= $isCreate ? '/admin/cmdb/templates' : '/admin/cmdb/templates/' . e($ciType->value) ?>"
                   id="cmdb-type-template-form"
                   data-cmdb-type-template-form="true"
+                  data-cmdb-is-create="<?= $isCreate ? '1' : '0' ?>"
+                  data-cmdb-is-system="<?= $isSystemType ? '1' : '0' ?>"
                   data-cmdb-numbering-editor="true"
                   data-numbering-meta="<?= e($numberingMetaJson) ?>"
                   class="form-stack">
@@ -96,24 +107,67 @@ $sharedTypeLabels = array_map(
                 <input type="hidden" name="form_schema_json" id="form_schema_json" value="<?= e($initialSchemaJson) ?>">
                 <input type="hidden" name="numbering_section_present" value="1">
 
-                <?php if ($isCreate): ?>
-                    <div class="form-group mb-0 adm-cmdb-type-picker">
-                        <label for="ci_type_select"><?= _e('admin_templates.cmdb_templates.form.field_ci_type') ?></label>
-                        <select name="ci_type"
-                                id="ci_type_select"
-                                class="form-control adm-cmdb-type-select"
-                                data-template-type-redirect="/admin/cmdb/templates/create?type=">
-                            <?php foreach ($availableTypes as $t): ?>
-                                <?php
-                                $hasFields = isset($existingTemplates[$t->value]) && count($existingTemplates[$t->value]->fields) > 0;
-                                ?>
-                                <option value="<?= e($t->value) ?>" <?= $t === $ciType ? 'selected' : '' ?>>
-                                    <?= $hasFields
-                                        ? _e('admin_templates.cmdb_templates.form.ci_type_option_existing', ['label' => $t->label(), 'value' => $t->value])
-                                        : _e('admin_templates.cmdb_templates.form.ci_type_option', ['label' => $t->label(), 'value' => $t->value]) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                <?php if ($isCreate || !$isSystemType): ?>
+                    <div class="adm-cmdb-type-picker">
+                        <div class="grid-two-col">
+                            <div class="form-group mb-0">
+                                <label for="ci_type_label"><?= _e('admin_templates.cmdb_templates.form.field_device_type_label') ?></label>
+                                <input type="text"
+                                       id="ci_type_label"
+                                       name="label"
+                                       class="form-control"
+                                       required
+                                       maxlength="100"
+                                       placeholder="<?= _e('admin_templates.cmdb_templates.form.field_device_type_label_ph') ?>"
+                                       value="<?= e($currentLabelValue) ?>">
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <label for="ci_type_key"><?= _e('admin_templates.cmdb_templates.form.field_device_type_key') ?></label>
+                                <?php if ($isCreate): ?>
+                                    <input type="text"
+                                           id="ci_type_key"
+                                           name="ci_type"
+                                           class="form-control text-mono"
+                                           required
+                                           maxlength="40"
+                                           pattern="^[a-z][a-z0-9_-]{1,39}$"
+                                           title="<?= _e('admin_templates.cmdb_templates.form.field_device_type_key_title') ?>"
+                                           placeholder="<?= _e('admin_templates.cmdb_templates.form.field_device_type_key_ph') ?>"
+                                           value="">
+                                    <small class="form-hint text-muted"><?= _e('admin_templates.cmdb_templates.form.field_device_type_key_hint') ?></small>
+                                <?php else: ?>
+                                    <input type="hidden" name="ci_type" value="<?= e($ciType->value) ?>">
+                                    <input type="text"
+                                           id="ci_type_key"
+                                           class="form-control text-mono cmdb-input-locked"
+                                           value="<?= e($ciType->value) ?>"
+                                           readonly>
+                                    <small class="form-hint text-muted"><?= _e('admin_templates.cmdb_templates.form.field_device_type_key_immutable') ?></small>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <div class="form-group mb-0 adm-cmdb-icon-field">
+                            <label for="ci_type_icon"><?= _e('admin_templates.cmdb_templates.form.field_device_type_icon') ?></label>
+                            <div class="adm-cmdb-icon-row">
+                                <span class="adm-cmdb-icon-preview" data-cmdb-icon-preview="true">
+                                    <?= svg_icon($currentIconKey) ?>
+                                </span>
+                                <select id="ci_type_icon" name="icon" class="form-control adm-cmdb-type-select" data-no-search="true">
+                                    <?php foreach ($iconChoices as $choice): ?>
+                                        <option value="<?= e($choice['key']) ?>" <?= $currentIconKey === $choice['key'] ? 'selected' : '' ?>>
+                                            <?= e($choice['label']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="d-none" data-cmdb-icon-bank="true" aria-hidden="true">
+                                <?php foreach ($iconChoices as $choice): ?>
+                                    <span data-icon-key="<?= e($choice['key']) ?>"><?= svg_icon($choice['key']) ?></span>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
                     </div>
                 <?php else: ?>
                     <input type="hidden" name="ci_type" value="<?= e($ciType->value) ?>">

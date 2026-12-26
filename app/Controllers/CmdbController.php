@@ -103,7 +103,7 @@ final readonly class CmdbController
         $statusRaw = trim((string) $request->input('status', ''));
         $search    = trim((string) $request->input('q', ''));
 
-        $type   = $typeRaw !== '' ? CiType::tryFrom($typeRaw) : null;
+        $type   = $typeRaw !== '' ? $this->cmdbService->resolveCiType($typeRaw) : null;
         $status = $statusRaw !== '' ? CiStatus::tryFrom($statusRaw) : null;
 
         $totalCis = $this->cmdbService->countCis($type, $status, $search !== '' ? $search : null);
@@ -139,7 +139,7 @@ final readonly class CmdbController
             'selectedType'          => $typeRaw,
             'selectedStatus'        => $statusRaw,
             'search'                => $search,
-            'ciTypes'               => CiType::cases(),
+            'ciTypes'               => $this->cmdbService->getAvailableCiTypes(),
             'ciStatuses'            => CiStatus::cases(),
             'accessControlStatuses' => CiAccessControlStatus::cases(),
             'positions'             => $positions,
@@ -412,6 +412,7 @@ final readonly class CmdbController
             'allCis'                   => $allCis,
             'recentTickets'            => $recentTickets,
             'relationTypes'            => CiRelationType::cases(),
+            'ciTypes'                  => $this->cmdbService->getAvailableCiTypes(),
             'ciStatuses'               => CiStatus::cases(),
             'positions'                => $positions,
             'typeTemplates'            => $typeTemplates,
@@ -927,7 +928,7 @@ final readonly class CmdbController
         View::render('cmdb/edit', [
             'pageTitle'             => Translator::trans('cmdb.page_titles.edit', ['name' => $ci->name]),
             'ci'                    => $ci,
-            'ciTypes'               => CiType::cases(),
+            'ciTypes'               => $this->cmdbService->getAvailableCiTypes(),
             'ciStatuses'            => CiStatus::cases(),
             'accessControlStatuses' => CiAccessControlStatus::cases(),
             'positions'             => $positions,
@@ -941,8 +942,10 @@ final readonly class CmdbController
         $userId = (int) Session::get('user_id', 0);
 
         try {
-            $typeStr = (string) $request->input('type', '');
-            $type = CiType::tryFrom($typeStr) ?? CiType::SERVER;
+            $typeStr = trim((string) $request->input('type', ''));
+            $type = $typeStr === ''
+                ? CiType::SERVER
+                : ($this->cmdbService->resolveCiType($typeStr) ?? throw new ValidationException(Translator::trans('cmdb.messages.invalid_ci_type')));
 
             $statusStr = (string) $request->input('status', 'operational');
             $status = CiStatus::tryFrom($statusStr) ?? CiStatus::OPERATIONAL;
@@ -1007,8 +1010,10 @@ final readonly class CmdbController
         $userId = (int) Session::get('user_id', 0);
 
         try {
-            $typeStr = (string) $request->input('type', '');
-            $type = CiType::tryFrom($typeStr) ?? CiType::SERVER;
+            $typeStr = trim((string) $request->input('type', ''));
+            $type = $typeStr === ''
+                ? CiType::SERVER
+                : ($this->cmdbService->resolveCiType($typeStr) ?? throw new ValidationException(Translator::trans('cmdb.messages.invalid_ci_type')));
 
             $statusStr = (string) $request->input('status', 'operational');
             $status = CiStatus::tryFrom($statusStr) ?? CiStatus::OPERATIONAL;
@@ -1317,7 +1322,7 @@ final readonly class CmdbController
     {
         $typeRaw = trim((string) $request->input('type', ''));
         if ($typeRaw !== '') {
-            $type = CiType::tryFrom($typeRaw);
+            $type = $this->cmdbService->resolveCiType($typeRaw);
             if ($type === null) {
                 Response::jsonError(Translator::trans('cmdb.messages.invalid_ci_type'), 400);
                 return;
@@ -1341,7 +1346,7 @@ final readonly class CmdbController
     public function options(Request $request): void
     {
         $typeRaw = trim((string) $request->input('type', ''));
-        $type = $typeRaw !== '' ? CiType::tryFrom($typeRaw) : null;
+        $type = $typeRaw !== '' ? $this->cmdbService->resolveCiType($typeRaw) : null;
 
         $cis = $this->cmdbService->getAllCis($type, CiStatus::OPERATIONAL);
 

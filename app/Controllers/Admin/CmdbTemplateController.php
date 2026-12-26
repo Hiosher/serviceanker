@@ -14,8 +14,10 @@ use App\Enums\CiType;
 use App\Enums\CmdbNumberCounterScope;
 use App\Enums\CmdbNumberResetPeriod;
 use App\Enums\CustomFieldType;
+use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\CmdbTypeTemplate;
+use App\Models\CustomCiType;
 use App\Services\CmdbService;
 
 final readonly class CmdbTemplateController
@@ -28,66 +30,66 @@ final readonly class CmdbTemplateController
     {
         $templates = $this->cmdbService->getAllTypeTemplates();
         $numberPreviews = $this->cmdbService->getAllNumberPreviews();
+        $ciTypes = $this->cmdbService->getAvailableCiTypes();
+        $ciCountsByType = $this->cmdbService->getCiCountsByType();
 
         View::render('admin/cmdb_templates/index', [
             'pageTitle'      => Translator::trans('admin_templates.page_titles.cmdb_templates_index'),
             'templates'      => $templates,
             'numberPreviews' => $numberPreviews,
-            'ciTypes'        => CiType::cases(),
+            'ciTypes'        => $ciTypes,
+            'ciCountsByType' => $ciCountsByType,
         ]);
     }
 
     public function create(Request $request): void
     {
-        $typeParam = (string) $request->input('type', '');
-        $ciType = $typeParam !== '' ? CiType::tryFrom($typeParam) : null;
-        $allTemplates = $this->cmdbService->getAllTypeTemplates();
-
-        if ($ciType === null) {
-            foreach (CiType::cases() as $case) {
-                if (!isset($allTemplates[$case->value])) {
-                    $ciType = $case;
-                    break;
-                }
+        // Rückwärtskompatible Weiterleitung, falls ein bestehender Typ über ?type= angefragt wird
+        $typeParam = trim((string) $request->input('type', ''));
+        if ($typeParam !== '') {
+            $existingType = $this->cmdbService->resolveCiType($typeParam);
+            if ($existingType !== null) {
+                Response::redirect('/admin/cmdb/templates/' . $existingType->value);
+                return;
             }
-            $ciType = $ciType ?? CiType::SERVER;
         }
 
-        $template = $this->cmdbService->getTypeTemplate($ciType) ?? new CmdbTypeTemplate(
-            id: 0,
-            ciType: $ciType,
-            fields: [],
+        $draftType = new CustomCiType(
+            value:       '',
+            displayName: '',
+            iconName:    CustomCiType::DEFAULT_ICON,
+        );
+        $template = new CmdbTypeTemplate(
+            id:       0,
+            ciType:   $draftType,
+            fields:   [],
+            label:    '',
+            icon:     CustomCiType::DEFAULT_ICON,
+            isSystem: false,
         );
 
         View::render('admin/cmdb_templates/form', [
             'pageTitle'           => Translator::trans('admin_templates.page_titles.cmdb_templates_create'),
             'isCreate'            => true,
-            'ciType'              => $ciType,
-            'availableTypes'      => CiType::cases(),
-            'existingTemplates'   => $allTemplates,
+            'isSystemType'        => false,
+            'ciType'              => $draftType,
             'template'            => $template,
+            'iconChoices'         => CustomCiType::iconChoices(),
             'numberResetPeriods'  => CmdbNumberResetPeriod::cases(),
             'numberCounterScopes' => CmdbNumberCounterScope::cases(),
-            'numberingMeta'       => $this->cmdbService->getNumberingAdminMetadata($ciType, $template),
-            'customFieldTypes'    => [
-                CustomFieldType::TEXT,
-                CustomFieldType::TEXTAREA,
-                CustomFieldType::NUMBER,
-                CustomFieldType::SELECT,
-                CustomFieldType::DATE,
-                CustomFieldType::CHECKBOX,
-            ],
+            'numberingMeta'       => $this->cmdbService->getNumberingAdminMetadata(null, $template),
+            'customFieldTypes'    => $this->customFieldTypes(),
         ]);
     }
 
     public function store(Request $request): void
     {
-        $typeStr = (string) $request->input('ci_type', '');
-        $ciType = CiType::tryFrom($typeStr);
-        if ($ciType === null) {
-            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type_select'));
-            Response::redirect('/admin/cmdb/templates/create');
-            return;
+        $label = trim((string) $request->input('label', ''));
+        $rawKey = trim((string) $request->input('ci_type', ''));
+        $typeKey = $rawKey !== '' ? strtolower($rawKey) : CustomCiType::normalizeSlug($label);
+        $icon = trim((string) $request->input('icon', CustomCiType::DEFAULT_ICON));
+        if ($icon === '') {
+            $icon = CustomCiType::DEFAULT_ICON;
         }
 
         $userId = (int) Session::get('user_id', 0);
@@ -99,22 +101,30 @@ final readonly class CmdbTemplateController
                 $fieldsArray = [];
             }
 
-            if ((string) $request->input('numbering_section_present', '') === '1') {
-                $this->cmdbService->saveTypeTemplateWithNumbering(
-                    $this->buildSaveDto($request, $ciType, $fieldsArray),
-                    $userId,
-                );
-            } else {
-                $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
-            }
-            Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.created', ['type' => $ciType->label()]));
+            $customType = new CustomCiType($typeKey, $label, $icon);
+            $saved = $this->cmdbService->saveTypeTemplateWithNumbering(
+                $this->buildSaveDto(
+                    request:     $request,
+                    ciType:      $customType,
+                    fieldsArray: $fieldsArray,
+                    label:       $label,
+                    icon:        $icon,
+                    isNewType:   true,
+                ),
+                $userId,
+            );
+            Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.created', [
+                'type' => $saved->displayLabel(),
+            ]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
-            Response::redirect('/admin/cmdb/templates/create?type=' . $ciType->value);
+            Response::redirect('/admin/cmdb/templates/create');
             return;
         } catch (\Throwable $e) {
-            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.create_error', ['message' => $e->getMessage()]));
-            Response::redirect('/admin/cmdb/templates/create?type=' . $ciType->value);
+            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.create_error', [
+                'message' => $e->getMessage(),
+            ]));
+            Response::redirect('/admin/cmdb/templates/create');
             return;
         }
 
@@ -123,43 +133,40 @@ final readonly class CmdbTemplateController
 
     public function edit(Request $request, string $type): void
     {
-        $ciType = CiType::tryFrom($type);
+        $ciType = $this->cmdbService->resolveCiType($type);
         if ($ciType === null) {
             Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type', ['type' => $type]));
             Response::redirect('/admin/cmdb/templates');
             return;
         }
 
+        $isSystemType = $ciType instanceof CiType;
         $template = $this->cmdbService->getTypeTemplate($ciType) ?? new CmdbTypeTemplate(
-            id: 0,
-            ciType: $ciType,
-            fields: [],
+            id:       0,
+            ciType:   $ciType,
+            fields:   [],
+            label:    $isSystemType ? null : $ciType->label(),
+            icon:     $isSystemType ? null : $ciType->iconKey(),
+            isSystem: $isSystemType,
         );
 
         View::render('admin/cmdb_templates/form', [
-            'pageTitle'           => Translator::trans('admin_templates.page_titles.cmdb_templates_edit', ['type' => $ciType->label()]),
+            'pageTitle'           => Translator::trans('admin_templates.page_titles.cmdb_templates_edit', ['type' => $template->displayLabel()]),
             'isCreate'            => false,
+            'isSystemType'        => $template->isSystemType(),
             'ciType'              => $ciType,
-            'availableTypes'      => CiType::cases(),
-            'existingTemplates'   => $this->cmdbService->getAllTypeTemplates(),
             'template'            => $template,
+            'iconChoices'         => CustomCiType::iconChoices(),
             'numberResetPeriods'  => CmdbNumberResetPeriod::cases(),
             'numberCounterScopes' => CmdbNumberCounterScope::cases(),
             'numberingMeta'       => $this->cmdbService->getNumberingAdminMetadata($ciType, $template),
-            'customFieldTypes'    => [
-                CustomFieldType::TEXT,
-                CustomFieldType::TEXTAREA,
-                CustomFieldType::NUMBER,
-                CustomFieldType::SELECT,
-                CustomFieldType::DATE,
-                CustomFieldType::CHECKBOX,
-            ],
+            'customFieldTypes'    => $this->customFieldTypes(),
         ]);
     }
 
     public function update(Request $request, string $type): void
     {
-        $ciType = CiType::tryFrom($type);
+        $ciType = $this->cmdbService->resolveCiType($type);
         if ($ciType === null) {
             Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.invalid_ci_type', ['type' => $type]));
             Response::redirect('/admin/cmdb/templates');
@@ -168,6 +175,9 @@ final readonly class CmdbTemplateController
 
         $userId = (int) Session::get('user_id', 0);
         $rawFieldsJson = (string) $request->input('form_schema_json', '[]');
+        $isSystemType = $ciType instanceof CiType;
+        $label = $isSystemType ? null : trim((string) $request->input('label', $ciType->label()));
+        $icon = $isSystemType ? null : trim((string) $request->input('icon', $ciType->iconKey()));
 
         try {
             $fieldsArray = json_decode($rawFieldsJson, true);
@@ -175,15 +185,24 @@ final readonly class CmdbTemplateController
                 $fieldsArray = [];
             }
 
-            if ((string) $request->input('numbering_section_present', '') === '1') {
-                $this->cmdbService->saveTypeTemplateWithNumbering(
-                    $this->buildSaveDto($request, $ciType, $fieldsArray),
+            if ((string) $request->input('numbering_section_present', '') === '1' || !$isSystemType) {
+                $saved = $this->cmdbService->saveTypeTemplateWithNumbering(
+                    $this->buildSaveDto(
+                        request:     $request,
+                        ciType:      $ciType,
+                        fieldsArray: $fieldsArray,
+                        label:       $label,
+                        icon:        $icon,
+                        isNewType:   false,
+                    ),
                     $userId,
                 );
+                $savedLabel = $saved->displayLabel();
             } else {
-                $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
+                $saved = $this->cmdbService->saveTypeTemplate($ciType, $fieldsArray, $userId);
+                $savedLabel = $saved->displayLabel();
             }
-            Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.saved', ['type' => $ciType->label()]));
+            Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.saved', ['type' => $savedLabel]));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect("/admin/cmdb/templates/{$ciType->value}");
@@ -197,11 +216,54 @@ final readonly class CmdbTemplateController
         Response::redirect('/admin/cmdb/templates');
     }
 
+    public function delete(Request $request, string $type): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        $existing = $this->cmdbService->getTypeTemplate($type);
+        $displayName = $existing !== null ? $existing->displayLabel() : $type;
+
+        try {
+            $this->cmdbService->deleteCustomTypeTemplate($type, $userId);
+            Session::flash('success', Translator::trans('admin_templates.cmdb_templates.messages.deleted', [
+                'type' => $displayName,
+            ]));
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.cmdb_templates.messages.delete_error', [
+                'message' => $e->getMessage(),
+            ]));
+        }
+
+        Response::redirect('/admin/cmdb/templates');
+    }
+
+    /**
+     * @return list<CustomFieldType>
+     */
+    private function customFieldTypes(): array
+    {
+        return [
+            CustomFieldType::TEXT,
+            CustomFieldType::TEXTAREA,
+            CustomFieldType::NUMBER,
+            CustomFieldType::SELECT,
+            CustomFieldType::DATE,
+            CustomFieldType::CHECKBOX,
+        ];
+    }
+
     /**
      * @param list<array<string, mixed>> $fieldsArray
      */
-    private function buildSaveDto(Request $request, CiType $ciType, array $fieldsArray): SaveCmdbTypeTemplateDto
-    {
+    private function buildSaveDto(
+        Request $request,
+        CiType|CustomCiType $ciType,
+        array $fieldsArray,
+        ?string $label = null,
+        ?string $icon = null,
+        bool $isNewType = false,
+    ): SaveCmdbTypeTemplateDto {
         $ciPattern = trim((string) $request->input('ci_number_pattern', ''));
         $ciReset = CmdbNumberResetPeriod::tryFrom(trim((string) $request->input('ci_number_reset_period', 'yearly')))
             ?? CmdbNumberResetPeriod::YEARLY;
@@ -238,6 +300,9 @@ final readonly class CmdbTemplateController
                 autoOnAutomatedChannels: $assetAutoChannels,
                 nextCounter:             $assetNextCounter,
             ),
+            label:        $label,
+            icon:         $icon,
+            isNewType:    $isNewType,
         );
     }
 }

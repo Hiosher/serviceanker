@@ -30,6 +30,7 @@ use App\Enums\ScannerProviderType;
 use App\Exceptions\ValidationException;
 use App\Models\CmdbTypeTemplate;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Models\VulnerabilityScannerConnector;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CmdbApiKeyRepository;
@@ -837,7 +838,7 @@ final class CmdbNumberingTemplatesTest
 
             public function findBySerialNumber(string $serialNumber): ?ConfigurationItem { return null; }
             public function findByMacAddress(string $macAddress): ?ConfigurationItem { return null; }
-            public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array
+            public function findAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array
             {
                 return array_values($this->store->cis);
             }
@@ -845,7 +846,7 @@ final class CmdbNumberingTemplatesTest
             public function insertCi(
                 string $ciNumber,
                 string $name,
-                CiType $type,
+                CiType|CustomCiType $type,
                 CiStatus $status,
                 ?int $ownerId,
                 ?string $location,
@@ -938,7 +939,10 @@ final class CmdbNumberingTemplatesTest
             }
 
             public function findAll(): array { return $this->templates; }
-            public function findByType(CiType $type): ?CmdbTypeTemplate { return $this->templates[$type->value] ?? null; }
+            public function findByType(CiType|CustomCiType|string $type): ?CmdbTypeTemplate {
+                $key = is_string($type) ? strtolower(trim($type)) : $type->value;
+                return $this->templates[$key] ?? null;
+            }
 
             public function syncSharedAssetTagResetPeriod(CmdbNumberResetPeriod $resetPeriod): void
             {
@@ -964,10 +968,13 @@ final class CmdbNumberingTemplatesTest
             }
 
             public function upsertWithNumbering(
-                CiType $type,
+                CiType|CustomCiType $type,
                 array $fields,
                 ?CmdbNumberingRuleDto $ciNumberRule = null,
                 ?CmdbNumberingRuleDto $assetTagRule = null,
+                ?string $label = null,
+                ?string $icon = null,
+                ?bool $isSystem = null,
             ): CmdbTypeTemplate {
                 $existing = $this->templates[$type->value] ?? null;
                 $normalized = [];

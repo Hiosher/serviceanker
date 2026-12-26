@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\CmdbNumberCounterScope;
 use App\Enums\CmdbNumberField;
 use PDO;
 use PDOException;
@@ -164,6 +165,30 @@ class CmdbNumberSequenceRepository
             return $stmt->fetchColumn() !== false;
         } catch (Throwable) {
             return false;
+        }
+    }
+
+    /**
+     * Entfernt typ-eigene Nummernsequenzen nach Löschung eines unbenutzten Custom-Gerätetyps (F-109).
+     * Der gemeinsame Inventar-Zählerkreis (`_shared`) bleibt ausdrücklich geschützt.
+     */
+    public function deleteByScopeKey(string $scopeKey): void
+    {
+        $key = strtolower(trim($scopeKey));
+        if ($key === '' || $key === CmdbNumberCounterScope::SHARED_SCOPE_KEY) {
+            return;
+        }
+
+        try {
+            $stmt = $this->pdo->prepare("
+                DELETE FROM `cmdb_number_sequences`
+                WHERE `scope_key` = :scope_key
+            ");
+            if ($stmt !== false) {
+                $stmt->execute([':scope_key' => $key]);
+            }
+        } catch (Throwable) {
+            // Altdatenbanken ohne cmdb_number_sequences stillschweigend ignorieren
         }
     }
 

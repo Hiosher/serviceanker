@@ -444,7 +444,7 @@ $cmdbRepo = new class($pdo, [$ciSoftware, $ciServer]) extends App\Repositories\C
     public function __construct(PDO $pdo, array $items) {
         $this->items = $items;
     }
-    public function findAll(?App\Enums\CiType $type = null, ?App\Enums\CiStatus $status = null, ?string $search = null): array {
+    public function findAll(App\Enums\CiType|App\Models\CustomCiType|null $type = null, ?App\Enums\CiStatus $status = null, ?string $search = null): array {
         $res = [];
         foreach ($this->items as $item) {
             if ($type !== null && $item->type !== $type) continue;

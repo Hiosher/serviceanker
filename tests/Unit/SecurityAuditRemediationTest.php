@@ -338,8 +338,8 @@ final class SecurityAuditRemediationTest
             'forms.js weist data-modal-close-url nicht ungeprüft an window.location.href zu'
         );
         $this->assertTrue(
-            str_contains($adminIntJs, 'buildSafeInternalUrl(') && !str_contains($adminIntJs, 'window.location.href = baseUrl'),
-            'admin_integrations.js validiert Weiterleitungs-URLs über buildSafeInternalUrl()'
+            !str_contains($adminIntJs, 'window.location.href =') && !str_contains($adminIntJs, 'window.location.assign('),
+            'admin_integrations.js enthält keine ungeprüften Client-Weiterleitungen'
         );
         $this->assertTrue(
             str_contains($cmdbAssetsJs, 'buildSafeInternalUrl(') && !str_contains($cmdbAssetsJs, 'window.location.href = baseUrl'),

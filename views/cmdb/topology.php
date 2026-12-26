@@ -9,7 +9,7 @@ declare(strict_types=1);
 $nodesJson = json_encode($graph['nodes'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 $edgesJson = json_encode($graph['edges'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 $typeLabelsMap = [];
-foreach (\App\Enums\CiType::cases() as $ciTypeCase) {
+foreach (($ciTypes ?? \App\Enums\CiType::cases()) as $ciTypeCase) {
     $typeLabelsMap[$ciTypeCase->value] = $ciTypeCase->label();
 }
 $statusLabelsMap = [];

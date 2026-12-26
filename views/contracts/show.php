@@ -222,7 +222,7 @@ $intervalKey = match ($contract->costInterval) {
                     <?php foreach ($linkedAssets as $asset): ?>
                         <?php
                         $assetTypeRaw = (string) ($asset['type'] ?? '');
-                        $assetTypeLabel = \App\Enums\CiType::tryFrom($assetTypeRaw)?->label() ?? $assetTypeRaw;
+                        $assetTypeLabel = \App\Models\CustomCiType::resolveOptional($assetTypeRaw)?->label() ?? $assetTypeRaw;
                         $assetStatusRaw = (string) ($asset['status'] ?? '');
                         $assetStatusLabel = \App\Enums\CiStatus::tryFrom($assetStatusRaw)?->label() ?? $assetStatusRaw;
                         ?>

@@ -6,11 +6,12 @@ namespace App\DTOs;
 use App\Enums\CiType;
 use App\Enums\CmdbNumberCounterScope;
 use App\Enums\CmdbNumberResetPeriod;
+use App\Models\CustomCiType;
 
 final readonly class CmdbNumberPreviewDto
 {
     public function __construct(
-        public CiType $ciType,
+        public CiType|CustomCiType $ciType,
         public bool $ciNumberHasPattern,
         public ?string $ciNumberPattern,
         public ?string $ciNumberNext,

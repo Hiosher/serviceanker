@@ -4,10 +4,13 @@ declare(strict_types=1);
 /**
  * @var string|null $pageTitle
  * @var list<\App\Models\CmdbApiKey> $keys
- * @var list<\App\Enums\CiType> $ciTypes
+ * @var list<\App\Enums\CiType|\App\Models\CustomCiType> $ciTypes
+ * @var array<string, string>|null $ciTypeLabels
  */
 use App\Core\Session;
-use App\Enums\CiType;
+use App\Models\CustomCiType;
+
+$ciTypeLabels = $ciTypeLabels ?? [];
 
 $newApiKey = Session::getFlash('new_api_key');
 $csrfToken = Session::getCsrfToken();
@@ -86,7 +89,7 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
                                         <?php else: ?>
                                             <div class="adm-int-badge-wrap">
                                                 <?php foreach ($k->allowedCiTypes as $t): ?>
-                                                    <?php $ciTypeLabel = CiType::tryFrom((string) $t)?->label() ?? (string) $t; ?>
+                                                    <?php $ciTypeLabel = $ciTypeLabels[(string) $t] ?? CustomCiType::resolveOptional((string) $t)?->label() ?? (string) $t; ?>
                                                     <span class="badge badge-info"><?= e($ciTypeLabel) ?></span>
                                                 <?php endforeach; ?>
                                             </div>

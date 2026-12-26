@@ -15,6 +15,7 @@ use App\Repositories\AuditLogRepository;
 use App\Repositories\CiBaselineRepository;
 use App\Repositories\CiDriftRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\CmdbTypeTemplateRepository;
 use PDO;
 
 /**
@@ -212,9 +213,9 @@ class CiDriftDetectionService
             $stmt->execute(['val' => $expectedValue, 'id' => $ciId]);
             return;
         }
-        if ($fieldName === 'type' && CiType::tryFrom($expectedValue) !== null) {
+        if ($fieldName === 'type' && (new CmdbTypeTemplateRepository($this->pdo))->resolveType($expectedValue) !== null) {
             $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `type` = :val, updated_at = NOW() WHERE id = :id");
-            $stmt->execute(['val' => $expectedValue, 'id' => $ciId]);
+            $stmt->execute(['val' => strtolower(trim($expectedValue)), 'id' => $ciId]);
             return;
         }
         if (in_array($fieldName, $allowedColumns, true)) {

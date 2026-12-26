@@ -75,6 +75,7 @@ final readonly class AppProcurementController
     private ModuleManagementService $moduleManagementService;
     private AppProcurementAccessService $accessService;
     private ProcurementEmailService $emailService;
+    private \App\Repositories\CmdbTypeTemplateRepository $cmdbTypeTemplateRepository;
 
     public function __construct(
         ?AppProcurementService $procurementService = null,
@@ -90,6 +91,7 @@ final readonly class AppProcurementController
         ?ModuleManagementService $moduleManagementService = null,
         ?AppProcurementAccessService $accessService = null,
         ?ProcurementEmailService $emailService = null,
+        ?\App\Repositories\CmdbTypeTemplateRepository $cmdbTypeTemplateRepository = null,
     ) {
         $pdo = null;
         try {
@@ -130,6 +132,7 @@ final readonly class AppProcurementController
             userRepository:              $this->userRepository,
             slaService:                  $this->procurementService->getSlaService(),
         );
+        $this->cmdbTypeTemplateRepository = $cmdbTypeTemplateRepository ?? new \App\Repositories\CmdbTypeTemplateRepository($pdo);
     }
 
     public function index(Request $request): void
@@ -260,7 +263,7 @@ final readonly class AppProcurementController
             'activeBlueprint'       => $activeBlueprint,
             'governanceSchema'      => $governanceSchema,
             'deploymentModels'      => ApplicationDeploymentModel::cases(),
-            'ciTypes'               => \App\Enums\CiType::cases(),
+            'ciTypes'               => $this->cmdbTypeTemplateRepository->getAvailableTypes(),
             'documentCategories'    => ProcurementDocumentCategory::cases(),
             'users'                 => $users,
             'serviceCenters'        => $serviceCenters,
@@ -290,7 +293,7 @@ final readonly class AppProcurementController
             $annualStr    = trim((string) $request->input('estimated_annual_cost', ''));
 
             $blueprint = $this->blueprintService->getBlueprintById($blueprintId);
-            $targetCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? ($blueprint->defaultCiType ?? ($deployStr === 'saas' ? 'cloud_service' : 'software'));
+            $targetCiType = $this->cmdbTypeTemplateRepository->resolveType($rawCiType)?->value ?? ($blueprint->defaultCiType ?? ($deployStr === 'saas' ? 'cloud_service' : 'software'));
 
             // Verantwortliche (IRM-Stelle oder System-Rolle) verarbeiten & validieren
             $rawBo = trim((string) $request->input('business_owner', ''));
@@ -536,7 +539,7 @@ final readonly class AppProcurementController
                 'governanceSchema'   => $governanceSchema,
                 'blueprints'         => $blueprints,
                 'deploymentModels'   => ApplicationDeploymentModel::cases(),
-                'ciTypes'            => \App\Enums\CiType::cases(),
+                'ciTypes'            => $this->cmdbTypeTemplateRepository->getAvailableTypes(),
                 'documentCategories' => ProcurementDocumentCategory::cases(),
                 'users'              => $users,
                 'serviceCenters'     => $serviceCenters,
@@ -575,7 +578,7 @@ final readonly class AppProcurementController
                 Response::abort($request, 403, Translator::trans('procurement.messages.update_draft_forbidden'));
             }
             $blueprint = $this->blueprintService->getBlueprintById($proc->blueprintId);
-            $targetCiType = \App\Enums\CiType::tryFrom($rawCiType)?->value ?? ($proc->targetCiType ?? $blueprint->defaultCiType ?? 'software');
+            $targetCiType = $this->cmdbTypeTemplateRepository->resolveType($rawCiType)?->value ?? ($proc->targetCiType ?? $blueprint->defaultCiType ?? 'software');
 
             $rawBo = trim((string) $request->input('business_owner', ''));
             $rawFa = trim((string) $request->input('functional_admin', ''));
@@ -904,7 +907,7 @@ final readonly class AppProcurementController
                 'testSummariesByGate'=> $testSummariesByGate,
                 'testService'        => $this->testService,
                 'documentCategories' => ProcurementDocumentCategory::cases(),
-                'ciTypes'            => \App\Enums\CiType::cases(),
+                'ciTypes'            => $this->cmdbTypeTemplateRepository->getAvailableTypes(),
                 'serviceCenters'     => $serviceCenters,
                 'positions'          => $positions,
                 'roles'              => $roles,

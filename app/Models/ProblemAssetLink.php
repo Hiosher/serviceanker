@@ -15,7 +15,7 @@ final readonly class ProblemAssetLink
         public int $ciItemId,
         public DateTimeImmutable $createdAt,
         public ?string $ciName = null,
-        public ?CiType $ciType = null,
+        public CiType|CustomCiType|null $ciType = null,
         public ?CiStatus $ciStatus = null,
         public ?string $assetTag = null,
     ) {}
@@ -26,7 +26,11 @@ final readonly class ProblemAssetLink
     public static function fromDatabaseRow(array $data): self
     {
         $type = isset($data['ci_type']) && is_string($data['ci_type'])
-            ? CiType::tryFrom($data['ci_type'])
+            ? CustomCiType::resolveOptional(
+                $data['ci_type'],
+                isset($data['ci_type_label']) ? (string) $data['ci_type_label'] : null,
+                isset($data['ci_type_icon']) ? (string) $data['ci_type_icon'] : null,
+            )
             : null;
 
         $status = isset($data['ci_status']) && is_string($data['ci_status'])

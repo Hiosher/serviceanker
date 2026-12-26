@@ -14,6 +14,7 @@ use App\Enums\CiType;
 use App\Enums\KedbStatus;
 use App\Models\CiRelationship;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Models\KnownError;
 use App\Models\OrgPosition;
 use App\Models\TicketApproval;
@@ -73,7 +74,7 @@ class CmdbRepository
         $stmt->execute([':id' => $id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+        return is_array($row) ? $this->hydrateCiRow($row) : null;
     }
 
     public function updateSecurityClassification(
@@ -153,7 +154,7 @@ class CmdbRepository
         $stmt->execute([':ci_number' => $ciNumber]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+        return is_array($row) ? $this->hydrateCiRow($row) : null;
     }
 
     public function findByAssetTag(string $assetTag): ?ConfigurationItem
@@ -168,7 +169,7 @@ class CmdbRepository
         $stmt->execute([':asset_tag' => $assetTag]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+        return is_array($row) ? $this->hydrateCiRow($row) : null;
     }
 
     public function findBySerialNumber(string $serialNumber): ?ConfigurationItem
@@ -185,7 +186,7 @@ class CmdbRepository
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $attrs = is_string($row['attributes'] ?? null) ? json_decode($row['attributes'], true) : null;
             if (is_array($attrs) && (($attrs['serial_number'] ?? null) === $serialNumber || ($attrs['serial'] ?? null) === $serialNumber)) {
-                return ConfigurationItem::fromDatabaseRow($row);
+                return $this->hydrateCiRow($row);
             }
         }
 
@@ -206,7 +207,7 @@ class CmdbRepository
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $attrs = is_string($row['attributes'] ?? null) ? json_decode($row['attributes'], true) : null;
             if (is_array($attrs) && (($attrs['mac_address'] ?? null) === $macAddress || ($attrs['mac'] ?? null) === $macAddress)) {
-                return ConfigurationItem::fromDatabaseRow($row);
+                return $this->hydrateCiRow($row);
             }
         }
 
@@ -238,7 +239,7 @@ class CmdbRepository
                 LIMIT 5
             ");
             $stmt->execute([':val' => $val]);
-            return array_map(static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r), $stmt->fetchAll(PDO::FETCH_ASSOC));
+            return $this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC));
         }
 
         if ($kind === 'asset_tag') {
@@ -250,7 +251,7 @@ class CmdbRepository
                 LIMIT 5
             ");
             $stmt->execute([':val' => $val]);
-            return array_map(static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r), $stmt->fetchAll(PDO::FETCH_ASSOC));
+            return $this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC));
         }
 
         if ($kind === 'ip_address') {
@@ -262,7 +263,7 @@ class CmdbRepository
                 LIMIT 5
             ");
             $stmt->execute([':val' => $val]);
-            return array_map(static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r), $stmt->fetchAll(PDO::FETCH_ASSOC));
+            return $this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC));
         }
 
         if ($kind === 'hostname') {
@@ -291,8 +292,7 @@ class CmdbRepository
 
             $exact = [];
             $shortMatches = [];
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $ci = ConfigurationItem::fromDatabaseRow($row);
+            foreach ($this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC)) as $ci) {
                 $ciNameLower = strtolower(trim($ci->name));
                 $attrs = $ci->attributes ?? [];
                 $attrFqdn = strtolower(trim((string) ($attrs['fqdn'] ?? '')));
@@ -322,8 +322,7 @@ class CmdbRepository
             ");
             $stmt->execute([':needle' => $needle]);
             $matches = [];
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $ci = ConfigurationItem::fromDatabaseRow($row);
+            foreach ($this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC)) as $ci) {
                 $attrs = $ci->attributes ?? [];
                 $sn = trim((string) ($attrs['serial_number'] ?? $attrs['serial'] ?? ''));
                 if ($sn !== '' && strcasecmp($sn, $val) === 0) {
@@ -356,8 +355,7 @@ class CmdbRepository
                 ':m3' => '%' . $normTarget . '%',
             ]);
             $matches = [];
-            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $ci = ConfigurationItem::fromDatabaseRow($row);
+            foreach ($this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC)) as $ci) {
                 $attrs = $ci->attributes ?? [];
                 $rawMac = (string) ($attrs['mac_address'] ?? $attrs['mac'] ?? '');
                 $normMac = strtolower(preg_replace('/[^0-9a-f]/i', '', $rawMac) ?? '');
@@ -410,13 +408,13 @@ class CmdbRepository
         ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return $row ? ConfigurationItem::fromDatabaseRow($row) : null;
+        return is_array($row) ? $this->hydrateCiRow($row) : null;
     }
 
     /**
      * @return list<ConfigurationItem>
      */
-    public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array
+    public function findAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array
     {
         return $this->findPaged($type, $status, $search, 500, 0);
     }
@@ -424,7 +422,7 @@ class CmdbRepository
     /**
      * @return list<ConfigurationItem>
      */
-    public function findAllCis(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array
+    public function findAllCis(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array
     {
         return $this->findAll($type, $status, $search);
     }
@@ -432,7 +430,7 @@ class CmdbRepository
     /**
      * @return list<ConfigurationItem>
      */
-    public function findPaged(?CiType $type = null, ?CiStatus $status = null, ?string $search = null, int $limit = 500, int $offset = 0): array
+    public function findPaged(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null, int $limit = 500, int $offset = 0): array
     {
         $sql = "
             SELECT " . self::CI_SELECT_FIELDS . "
@@ -450,18 +448,17 @@ class CmdbRepository
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
 
-        $items = [];
+        $rows = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $items[] = ConfigurationItem::fromDatabaseRow($row);
+            $rows[] = $row;
         }
-
-        return $items;
+        return $this->hydrateCiRows($rows);
     }
 
     /**
      * Zählt Configuration Items mit identischen Filterbedingungen für serverseitige Paginierung (F-101).
      */
-    public function countAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): int
+    public function countAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): int
     {
         $sql = "SELECT COUNT(*) FROM `configuration_items` ci WHERE 1=1";
         $params = [];
@@ -473,13 +470,43 @@ class CmdbRepository
         return (int) $stmt->fetchColumn();
     }
 
+    public function countByTypeKey(string $typeKey): int
+    {
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM `configuration_items` WHERE `type` = :type");
+        $stmt->execute([':type' => strtolower(trim($typeKey))]);
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    public function countAllGroupedByType(): array
+    {
+        try {
+            $stmt = $this->pdo->query("SELECT `type`, COUNT(*) AS `cnt` FROM `configuration_items` GROUP BY `type`");
+            if ($stmt === false) {
+                return [];
+            }
+            $counts = [];
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $key = strtolower(trim((string) ($row['type'] ?? '')));
+                if ($key !== '') {
+                    $counts[$key] = (int) ($row['cnt'] ?? 0);
+                }
+            }
+            return $counts;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     /**
      * @param array<string, mixed> $params
      */
     private function appendCiListFilters(
         string &$sql,
         array &$params,
-        ?CiType $type,
+        CiType|CustomCiType|null $type,
         ?CiStatus $status,
         ?string $search,
     ): void {
@@ -511,7 +538,7 @@ class CmdbRepository
     public function insertCi(
         string $ciNumber,
         string $name,
-        CiType $type,
+        CiType|CustomCiType $type,
         CiStatus $status,
         ?int $ownerId,
         ?string $location,
@@ -813,8 +840,7 @@ class CmdbRepository
         $accessManagerList = [];
         $uniqueCiIds = [];
 
-        foreach ($rows as $row) {
-            $ci = ConfigurationItem::fromDatabaseRow($row);
+        foreach ($this->hydrateCiRows($rows) as $ci) {
 
             $isBoDirect = ($ci->businessOwnerId !== null && (int) $ci->businessOwnerId === (int) $userId);
             $isBoPos = ($ci->businessOwnerPositionId !== null && in_array((int) $ci->businessOwnerPositionId, $intPositionIds, true));
@@ -896,7 +922,7 @@ class CmdbRepository
             $fields[] = "`name` = :name";
             $params[':name'] = (string) $data['name'];
         }
-        if (array_key_exists('type', $data) && $data['type'] instanceof CiType) {
+        if (array_key_exists('type', $data) && ($data['type'] instanceof CiType || $data['type'] instanceof CustomCiType)) {
             $fields[] = "`type` = :type";
             $params[':type'] = $data['type']->value;
         }
@@ -1825,5 +1851,100 @@ class CmdbRepository
         }
 
         return $list;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function hydrateCiRow(array $row): ConfigurationItem
+    {
+        $rows = [$row];
+        $this->enrichCustomTypeMetadata($rows);
+        return ConfigurationItem::fromDatabaseRow($rows[0]);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<ConfigurationItem>
+     */
+    private function hydrateCiRows(array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $this->enrichCustomTypeMetadata($rows);
+        return array_map(
+            static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r),
+            $rows,
+        );
+    }
+
+    /**
+     * Lädt Anzeigenamen und Symbole für benutzerdefinierte Gerätetypen gebündelt in einem Query
+     * (vermeidet N+1-Queries und bleibt fehlertolerant für Minimal-Test-Schemata ohne `cmdb_type_templates`).
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    private function enrichCustomTypeMetadata(array &$rows): void
+    {
+        $missingKeys = [];
+        foreach ($rows as $row) {
+            $rawType = strtolower(trim((string) ($row['type'] ?? '')));
+            if ($rawType === '' || CiType::tryFrom($rawType) !== null) {
+                continue;
+            }
+            if (CustomCiType::lookupMetadata($rawType) === null) {
+                $missingKeys[$rawType] = true;
+            }
+        }
+
+        if ($missingKeys !== []) {
+            $keys = array_keys($missingKeys);
+            $placeholders = [];
+            $params = [];
+            foreach ($keys as $idx => $key) {
+                $ph = ':ctype_' . $idx;
+                $placeholders[] = $ph;
+                $params[$ph] = $key;
+            }
+
+            try {
+                $stmt = $this->pdo->prepare(
+                    "SELECT `ci_type`, `label`, `icon` FROM `cmdb_type_templates` WHERE `ci_type` IN (" . implode(', ', $placeholders) . ")"
+                );
+                if ($stmt !== false) {
+                    $stmt->execute($params);
+                    while ($meta = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                        $typeKey = strtolower(trim((string) ($meta['ci_type'] ?? '')));
+                        if ($typeKey !== '') {
+                            CustomCiType::registerMetadata(
+                                $typeKey,
+                                isset($meta['label']) ? (string) $meta['label'] : null,
+                                isset($meta['icon']) ? (string) $meta['icon'] : null,
+                            );
+                        }
+                    }
+                }
+            } catch (\Throwable) {
+                // Altdatenbanken / isolierte Test-Schemata ohne label/icon-Spalten tolerieren
+            }
+        }
+
+        foreach ($rows as &$row) {
+            $rawType = strtolower(trim((string) ($row['type'] ?? '')));
+            if ($rawType === '' || CiType::tryFrom($rawType) !== null) {
+                continue;
+            }
+            $meta = CustomCiType::lookupMetadata($rawType);
+            if ($meta !== null) {
+                if (!isset($row['type_label']) && $meta['label'] !== null) {
+                    $row['type_label'] = $meta['label'];
+                }
+                if (!isset($row['type_icon']) && $meta['icon'] !== null) {
+                    $row['type_icon'] = $meta['icon'];
+                }
+            }
+        }
+        unset($row);
     }
 }

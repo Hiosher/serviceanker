@@ -14,21 +14,29 @@ use App\Enums\CiType;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Services\CmdbDiscoveryService;
+use App\Services\CmdbService;
 
 final readonly class CmdbApiKeyController
 {
     public function __construct(
         private CmdbDiscoveryService $discoveryService,
+        private ?CmdbService $cmdbService = null,
     ) {}
 
     public function index(Request $request): void
     {
         $keys = $this->discoveryService->getAllApiKeys();
+        $ciTypes = $this->cmdbService !== null ? $this->cmdbService->getAvailableCiTypes() : CiType::cases();
+        $ciTypeLabels = [];
+        foreach ($ciTypes as $ct) {
+            $ciTypeLabels[$ct->value] = $ct->label();
+        }
 
         View::render('admin/cmdb_api_keys', [
-            'pageTitle' => Translator::trans('admin.cmdb_api_keys.page_title'),
-            'keys'      => $keys,
-            'ciTypes'   => CiType::cases(),
+            'pageTitle'    => Translator::trans('admin.cmdb_api_keys.page_title'),
+            'keys'         => $keys,
+            'ciTypes'      => $ciTypes,
+            'ciTypeLabels' => $ciTypeLabels,
         ]);
     }
 
@@ -38,11 +46,17 @@ final readonly class CmdbApiKeyController
         $name = trim((string) $request->input('name', ''));
         $allowedTypesRaw = $request->input('allowed_ci_types', []);
 
+        $validTypeKeys = [];
+        $available = $this->cmdbService !== null ? $this->cmdbService->getAvailableCiTypes() : CiType::cases();
+        foreach ($available as $ct) {
+            $validTypeKeys[$ct->value] = true;
+        }
+
         $allowedTypes = null;
         if (is_array($allowedTypesRaw) && !empty($allowedTypesRaw)) {
             $allowedTypes = array_values(array_filter(
-                array_map('strval', $allowedTypesRaw),
-                static fn(string $t) => CiType::tryFrom($t) !== null
+                array_map(static fn(mixed $t): string => strtolower(trim((string) $t)), $allowedTypesRaw),
+                static fn(string $t): bool => isset($validTypeKeys[$t])
             ));
         }
 

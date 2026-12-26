@@ -788,6 +788,8 @@ return [
         'cmdb_field_badge'                => 'Field #{num}',
         'cmdb_default_field_key'          => 'field_{num}',
         'cmdb_default_field_label'        => 'New Field {num}',
+        'cmdb_err_type_label_required'    => 'Please provide a display name for the asset type.',
+        'cmdb_err_type_key_invalid'       => 'Please provide a valid technical key (lowercase letters, numbers, _ or -, 2–40 characters).',
         'cmdb_err_key_required'           => 'Field #{num}: Please provide a technical key.',
         'cmdb_err_label_required'         => 'Field #{num}: Please provide a display label.',
         'cmdb_err_options_required'       => 'Field #{num} ({label}): Please provide at least one select option.',

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Core\View;
 use App\DTOs\CmdbNumberingRuleDto;
 use App\DTOs\CustomFieldDefinitionDto;
 use App\Enums\CiType;
@@ -17,7 +18,7 @@ final readonly class CmdbTypeTemplate
      */
     public function __construct(
         public int $id,
-        public CiType $ciType,
+        public CiType|CustomCiType $ciType,
         public array $fields,
         public ?DateTimeImmutable $createdAt = null,
         public ?DateTimeImmutable $updatedAt = null,
@@ -29,6 +30,9 @@ final readonly class CmdbTypeTemplate
         public CmdbNumberCounterScope $assetTagCounterScope = CmdbNumberCounterScope::PER_TYPE,
         public bool $assetTagAllowManual = true,
         public bool $assetTagAutoChannels = false,
+        public ?string $label = null,
+        public ?string $icon = null,
+        public bool $isSystem = false,
     ) {}
 
     /**
@@ -51,7 +55,13 @@ final readonly class CmdbTypeTemplate
         }
 
         $ciTypeStr = (string) ($data['ci_type'] ?? '');
-        $ciType = CiType::tryFrom($ciTypeStr) ?? CiType::SERVER;
+        $labelRaw = isset($data['label']) ? trim((string) $data['label']) : '';
+        $label = $labelRaw !== '' ? $labelRaw : null;
+        $iconRaw = isset($data['icon']) ? trim((string) $data['icon']) : '';
+        $icon = $iconRaw !== '' && CustomCiType::isAllowedIcon($iconRaw) ? $iconRaw : null;
+
+        $ciType = CustomCiType::resolve($ciTypeStr, $label, $icon);
+        $isSystem = $ciType instanceof CiType || (array_key_exists('is_system', $data) && (bool) ((int) $data['is_system']));
 
         $ciPatternRaw = isset($data['ci_number_pattern']) ? trim((string) $data['ci_number_pattern']) : '';
         $ciReset = isset($data['ci_number_reset_period'])
@@ -89,6 +99,9 @@ final readonly class CmdbTypeTemplate
             assetTagCounterScope: $assetScope,
             assetTagAllowManual:  $assetAllowManual,
             assetTagAutoChannels: $assetAutoChannels,
+            label:                $label,
+            icon:                 $icon,
+            isSystem:             $isSystem,
         );
     }
 
@@ -137,5 +150,31 @@ final readonly class CmdbTypeTemplate
     public function hasAnyNumberingPattern(): bool
     {
         return $this->ciNumberPattern !== null || $this->assetTagPattern !== null;
+    }
+
+    public function isSystemType(): bool
+    {
+        return $this->isSystem || $this->ciType instanceof CiType;
+    }
+
+    public function displayLabel(?string $locale = null): string
+    {
+        if (!$this->isSystemType() && $this->label !== null && trim($this->label) !== '') {
+            return trim($this->label);
+        }
+        return $this->ciType->label($locale);
+    }
+
+    public function iconKey(): string
+    {
+        if (!$this->isSystemType() && $this->icon !== null && CustomCiType::isAllowedIcon($this->icon)) {
+            return $this->icon;
+        }
+        return $this->ciType->iconKey();
+    }
+
+    public function renderIcon(): string
+    {
+        return View::svgIcon($this->iconKey());
     }
 }

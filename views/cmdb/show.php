@@ -1368,8 +1368,8 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <div class="form-group mb-0">
                     <label for="edit_type"><?= _e('cmdb.form.type') ?></label>
                     <select id="edit_type" name="type" class="form-control" data-cmdb-type-select="true" required>
-                        <?php foreach (\App\Enums\CiType::cases() as $t): ?>
-                            <option value="<?= e($t->value) ?>" <?= $ci->type === $t ? 'selected' : '' ?>><?= e($t->label()) ?></option>
+                        <?php foreach (($ciTypes ?? \App\Enums\CiType::cases()) as $t): ?>
+                            <option value="<?= e($t->value) ?>" <?= $ci->type->value === $t->value ? 'selected' : '' ?>><?= e($t->label()) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

@@ -76,6 +76,7 @@ use App\Models\AuditLog;
 use App\Models\CannedResponse;
 use App\Models\ChangeApproval;
 use App\Models\ChangeRequest;
+use App\Models\CustomCiType;
 use App\Models\CustomGroup;
 use App\Models\LdapConfig;
 use App\Models\LdapGroupMapping;
@@ -2261,7 +2262,7 @@ class ServiceCenterScopedTeamleadGovernanceTest
                 return array_values(array_filter($this->s->approvals, static fn(TicketApproval $a): bool => $a->ticketId === $ticketId));
             }
             public function findAssetsByTicketId(int $ticketId): array { return []; }
-            public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array { return []; }
+            public function findAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array { return []; }
             public function insertAdhocApproval(int $ticketId, int $stepNumber, ?int $approverId, string $roleSlug, ApprovalStatus $status, string $approverSource, ?int $deputyUserId, ?int $positionId, ?int $customGroupId, ?string $ldapGroupName, string $title, string $requestReason, int $requestedByUserId, int $requiredApprovalsCount = 1, bool $confidentialAcknowledged = false, ?DateTimeImmutable $createdAtUtc = null): int {
                 $id = ++$this->s->seq;
                 $this->s->approvals[$id] = new TicketApproval(

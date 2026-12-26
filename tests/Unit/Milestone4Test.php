@@ -27,6 +27,7 @@ use App\Enums\Urgency;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Models\KnownError;
 use App\Models\Ticket;
 use App\Models\TicketApproval;
@@ -129,7 +130,7 @@ final class Milestone4Test
             public function insertCi(
                 string $ciNumber,
                 string $name,
-                CiType $type,
+                CiType|CustomCiType $type,
                 CiStatus $status,
                 ?int $ownerId,
                 ?string $location,

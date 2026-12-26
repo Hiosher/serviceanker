@@ -9,7 +9,9 @@ use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Enums\ImportExportDomain;
 use App\Enums\ImportMode;
+use App\Models\CustomCiType;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\CmdbTypeTemplateRepository;
 use App\Services\CmdbNumberingService;
 use PDO;
 
@@ -67,11 +69,11 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
                 'is_identifier' => true,
             ],
             'type' => [
-                'label'         => 'CI-Typ (hardware, software, server, workstation, network, cloud_service)',
+                'label'         => 'CI-Typ (Standard- und benutzerdefinierte Gerätetypen)',
                 'type'          => 'enum',
                 'required'      => true,
                 'is_identifier' => false,
-                'options'       => array_map(static fn(CiType $t) => $t->value, CiType::cases()),
+                'options'       => array_map(static fn(CiType|CustomCiType $t): string => $t->value, $this->getAvailableCiTypes()),
             ],
             'status' => [
                 'label'         => 'Status (operational, degraded, maintenance, decommissioned)',
@@ -187,14 +189,19 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
         }
         $normalized['name'] = $name;
 
-        // 3. Typ-Validierung (CiType)
+        // 3. Typ-Validierung (Standard- und benutzerdefinierte Gerätetypen, F-109)
         $rawType = trim((string) ($data['type'] ?? ''));
         if ($rawType !== '') {
-            $ciType = CiType::tryFrom(strtolower($rawType));
-            if ($ciType === null) {
-                $errors[] = "Ungültiger CI-Typ '{$rawType}'. Erlaubt: " . implode(', ', array_map(static fn(CiType $t) => $t->value, CiType::cases()));
+            $availableTypes = $this->getAvailableCiTypes();
+            $allowedMap = [];
+            foreach ($availableTypes as $t) {
+                $allowedMap[$t->value] = $t;
+            }
+            $normalizedType = strtolower($rawType);
+            if (!isset($allowedMap[$normalizedType])) {
+                $errors[] = "Ungültiger CI-Typ '{$rawType}'. Erlaubt: " . implode(', ', array_keys($allowedMap));
             } else {
-                $normalized['type'] = $ciType->value;
+                $normalized['type'] = $allowedMap[$normalizedType]->value;
             }
         } elseif ($existingId === null) {
             $errors[] = "Das Pflichtfeld 'type' (CI-Typ) fehlt.";
@@ -260,14 +267,15 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
 
     public function executeInsert(string $entityType, array $data, int $userId): int
     {
-        $ciTypeEnum = CiType::tryFrom((string) ($data['type'] ?? '')) ?? CiType::SERVER;
+        $rawType = strtolower(trim((string) ($data['type'] ?? '')));
+        $ciTypeObj = (new CmdbTypeTemplateRepository($this->pdo))->resolveType($rawType) ?? CiType::SERVER;
         $now = $this->clock->now();
 
         $providedCi = !empty($data['ci_number']) ? trim((string) $data['ci_number']) : null;
         $providedAssetTag = !empty($data['asset_tag']) ? trim((string) $data['asset_tag']) : null;
 
         $resolved = $this->numberingService->resolveForCreate(
-            ciType:             $ciTypeEnum,
+            ciType:             $ciTypeObj,
             providedCiNumber:   $providedCi,
             providedAssetTag:   $providedAssetTag,
             isAutomatedChannel: true,
@@ -442,5 +450,13 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
             $rows[] = $row;
         }
         return $rows;
+    }
+
+    /**
+     * @return list<CiType|CustomCiType>
+     */
+    private function getAvailableCiTypes(): array
+    {
+        return (new CmdbTypeTemplateRepository($this->pdo))->getAvailableTypes();
     }
 }

@@ -19,7 +19,7 @@ final readonly class ConfigurationItem
         public int $id,
         public string $ciNumber,
         public string $name,
-        public CiType $type,
+        public CiType|CustomCiType $type,
         public CiStatus $status,
         public ?int $ownerId,
         public ?string $ownerName,
@@ -99,11 +99,18 @@ final readonly class ConfigurationItem
             $lastExternalSync = new DateTimeImmutable((string) $data['last_synced_at']);
         }
 
+        $typeLabel = isset($data['type_label']) && trim((string) $data['type_label']) !== ''
+            ? trim((string) $data['type_label'])
+            : null;
+        $typeIcon = isset($data['type_icon']) && trim((string) $data['type_icon']) !== ''
+            ? trim((string) $data['type_icon'])
+            : null;
+
         return new self(
             id: (int) $data['id'],
             ciNumber: (string) $data['ci_number'],
             name: (string) $data['name'],
-            type: CiType::from((string) $data['type']),
+            type: CustomCiType::resolve((string) $data['type'], $typeLabel, $typeIcon),
             status: CiStatus::from((string) $data['status']),
             ownerId: isset($data['owner_id']) && $data['owner_id'] !== null ? (int) $data['owner_id'] : null,
             ownerName: $ownerName,

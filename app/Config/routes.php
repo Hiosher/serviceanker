@@ -258,10 +258,11 @@ $router->post('/admin/cmdb/api-keys', [CmdbApiKeyController::class, 'store'], [A
 $router->post('/admin/cmdb/api-keys/{id}/toggle', [CmdbApiKeyController::class, 'toggle'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->post('/admin/cmdb/api-keys/{id}/delete', [CmdbApiKeyController::class, 'delete'], [AuthMiddleware::class, 'can:cmdb.manage']);
 
-// CMDB Attribut-Vorlagen je CI-Typ
+// CMDB Attribut-Vorlagen & Gerätetypen (Standard + benutzerdefiniert, F-107, F-109)
 $router->get('/admin/cmdb/templates', [CmdbTemplateController::class, 'index'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->get('/admin/cmdb/templates/create', [CmdbTemplateController::class, 'create'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->post('/admin/cmdb/templates', [CmdbTemplateController::class, 'store'], [AuthMiddleware::class, 'can:cmdb.manage']);
+$router->post('/admin/cmdb/templates/{type}/delete', [CmdbTemplateController::class, 'delete'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->get('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.manage']);
 $router->post('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.manage']);
 

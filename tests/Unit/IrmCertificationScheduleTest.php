@@ -25,6 +25,7 @@ use App\Enums\UserRole;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\ConfigurationItem;
+use App\Models\CustomCiType;
 use App\Models\IrmCertificationCampaign;
 use App\Models\IrmCertificationItem;
 use App\Models\IrmCertificationSchedule;
@@ -391,7 +392,7 @@ final class IrmCertificationScheduleTest
             /** @param array<int, ConfigurationItem> $cis */
             public function __construct(PDO $pdo, private array $cis) { parent::__construct($pdo); }
             public function findById(int $id): ?ConfigurationItem { return $this->cis[$id] ?? null; }
-            public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array { return array_values($this->cis); }
+            public function findAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array { return array_values($this->cis); }
         };
 
         $irmRepo = new class($pdo, $cis, $users, $now) extends IrmRepository {
@@ -1222,7 +1223,7 @@ final class IrmCertificationScheduleTest
                 /** @param array<int, ConfigurationItem> $cis */
                 public function __construct(PDO $pdo, private array $cis) { parent::__construct($pdo); }
                 public function findById(int $id): ?ConfigurationItem { return $this->cis[$id] ?? null; }
-                public function findAll(?CiType $type = null, ?CiStatus $status = null, ?string $search = null): array { return array_values($this->cis); }
+                public function findAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array { return array_values($this->cis); }
             },
             userRepository:     new class($pdo) extends UserRepository {
                 public function findById(int $id): ?User

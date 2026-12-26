@@ -28,7 +28,7 @@ Das Modul **CMDB, Inventarverwaltung & Service Configuration Management (`cmdb`)
 ## 2. Konzepte, Datenmodell & Status-Lebenszyklus
 
 ### 2.1 Configuration Items (CIs), Nummernkreise & Typ-Vorlagen
-* **Klassifizierung & automatische Nummerierung:** Jedes CI besitzt eine eindeutige **CI-Nummer** (z. B. `CI-SRV-260001`), eine optionale **Inventarnummer** (`asset_tag`), einen CI-Typ (*Server*, *Workstation*, *Netzwerk*, *Software*, *Cloud-Service*, *Datenbank*) sowie verantwortliche Rollen (technischer Verantwortlicher, Fachverantwortlicher / organisatorische Stelle aus dem IRM). Sofern in der CMDB-Typ-Vorlage ein Nummernschema hinterlegt ist, zählt ServiceAnker die Nummern bei Neuanlagen automatisch und kollisionsfrei hoch.
+* **Klassifizierung & automatische Nummerierung:** Jedes CI besitzt eine eindeutige **CI-Nummer** (z. B. `CI-SRV-260001`), eine optionale **Inventarnummer** (`asset_tag`), einen Gerätetyp (einen der 6 Standard-Typen *Server*, *Workstation*, *Netzwerk*, *Software*, *Cloud-Service*, *Datenbank* oder einen administrativ angelegten eigenen Gerätetyp wie *Drucker*, *Smartphone* oder *Monitor*) sowie verantwortliche Rollen (technischer Verantwortlicher, Fachverantwortlicher / organisatorische Stelle aus dem IRM). Sofern in der CMDB-Typ-Vorlage ein Nummernschema hinterlegt ist, zählt ServiceAnker die Nummern bei Neuanlagen automatisch und kollisionsfrei hoch.
 * **Dynamische Typ-Attribute:** Je nach gewähltem CI-Typ blendet das Formular spezifische technische Zusatzfelder ein (z. B. CPU/RAM/OS-Version bei Servern, Lizenzmodell/Hosting-Art bei Applikationen).
 * **CI-Lebenszyklusstatus (`CiStatus`):**
   * `planned` (Geplant / Im Onboarding)

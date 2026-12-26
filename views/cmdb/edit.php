@@ -102,7 +102,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                     <label for="type"><?= _e('cmdb.form.type') ?></label>
                     <select id="type" name="type" class="form-control" data-cmdb-type-select="true" required>
                         <?php foreach ($ciTypes as $t): ?>
-                            <option value="<?= e($t->value) ?>" <?= $ci->type === $t ? 'selected' : '' ?>>
+                            <option value="<?= e($t->value) ?>" <?= $ci->type->value === $t->value ? 'selected' : '' ?>>
                                 <?= e($t->label()) ?>
                             </option>
                         <?php endforeach; ?>

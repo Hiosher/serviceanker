@@ -2,7 +2,7 @@
  * ServiceAnker – Admin-Integrationen (Teilpaket 6D)
  * Steuert Interaktionen für CMDB-Typ-Vorlagen, KI/LLM-Konfiguration & Diagnose sowie Webhooks.
  */
-import { buildSafeInternalUrl, initRequiredLabels } from './forms.js';
+import { initRequiredLabels } from './forms.js';
 import { confirm, toast } from './modal.js';
 import { getLocale, t } from './i18n.js';
 
@@ -44,18 +44,54 @@ function initCmdbTypeTemplateBuilder() {
     const container = document.getElementById('fields-container');
     const itemTemplate = document.getElementById('field-item-template');
     const emptyNotice = document.getElementById('no-fields-notice');
-    const typeSelect = document.getElementById('ci_type_select');
+    const isCreateMode = form.getAttribute('data-cmdb-is-create') === '1';
+    const isSystemType = form.getAttribute('data-cmdb-is-system') === '1';
+    const typeLabelInput = document.getElementById('ci_type_label');
+    const typeKeyInput = document.getElementById('ci_type_key');
+    const typeIconSelect = document.getElementById('ci_type_icon');
+    const iconPreviewEl = form.querySelector('[data-cmdb-icon-preview="true"]');
+    const iconBankEl = form.querySelector('[data-cmdb-icon-bank="true"]');
 
-    if (typeSelect) {
-        typeSelect.addEventListener('change', () => {
-            const baseUrl = typeSelect.getAttribute('data-template-type-redirect');
-            if (baseUrl) {
-                const safeUrl = buildSafeInternalUrl(baseUrl + encodeURIComponent(typeSelect.value));
-                if (safeUrl) {
-                    window.location.assign(safeUrl);
-                }
+    function slugifyCiTypeKey(raw) {
+        return String(raw || '')
+            .replace(/Ä/g, 'ae')
+            .replace(/Ö/g, 'oe')
+            .replace(/Ü/g, 'ue')
+            .replace(/ä/g, 'ae')
+            .replace(/ö/g, 'oe')
+            .replace(/ü/g, 'ue')
+            .replace(/ß/g, 'ss')
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, '_')
+            .replace(/_+/g, '_')
+            .replace(/^[_-]+|[_-]+$/g, '')
+            .slice(0, 40)
+            .replace(/[_-]+$/g, '');
+    }
+
+    if (isCreateMode && typeLabelInput && typeKeyInput) {
+        let keyManuallyEdited = typeKeyInput.value.trim() !== '';
+        typeLabelInput.addEventListener('input', () => {
+            if (!keyManuallyEdited) {
+                typeKeyInput.value = slugifyCiTypeKey(typeLabelInput.value);
             }
         });
+        typeKeyInput.addEventListener('input', () => {
+            keyManuallyEdited = typeKeyInput.value.trim() !== '';
+        });
+    }
+
+    if (typeIconSelect && iconPreviewEl && iconBankEl) {
+        const updateIconPreview = () => {
+            const selectedKey = typeIconSelect.value;
+            const bankItem = iconBankEl.querySelector(`[data-icon-key="${CSS.escape(selectedKey)}"] svg`);
+            if (bankItem) {
+                iconPreviewEl.textContent = '';
+                iconPreviewEl.appendChild(bankItem.cloneNode(true));
+            }
+        };
+        typeIconSelect.addEventListener('change', updateIconPreview);
+        updateIconPreview();
     }
 
     if (!schemaInput || !container || !itemTemplate) {
@@ -248,6 +284,23 @@ function initCmdbTypeTemplateBuilder() {
     });
 
     form.addEventListener('submit', (event) => {
+        if ((isCreateMode || !isSystemType) && typeLabelInput && typeLabelInput.value.trim() === '') {
+            toast.error(t('admin_integrations.cmdb_err_type_label_required'));
+            typeLabelInput.focus();
+            event.preventDefault();
+            return;
+        }
+        if (isCreateMode && typeKeyInput) {
+            const normalizedKey = typeKeyInput.value.trim().toLowerCase();
+            typeKeyInput.value = normalizedKey;
+            if (!/^[a-z][a-z0-9_-]{1,39}$/.test(normalizedKey)) {
+                toast.error(t('admin_integrations.cmdb_err_type_key_invalid'));
+                typeKeyInput.focus();
+                event.preventDefault();
+                return;
+            }
+        }
+
         saveCurrentDomToFields();
 
         for (let i = 0; i < fields.length; i += 1) {

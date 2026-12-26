@@ -478,15 +478,9 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 <label><?= _e('admin_templates.templates.form.field_ci_type_label') ?></label>
                 <select class="form-control form-control-sm field-ci-type">
                     <option value=""><?= _e('admin_templates.templates.form.ci_type_all') ?></option>
-                    <option value="software"><?= _e('admin_templates.templates.form.ci_type_software') ?></option>
-                    <option value="server"><?= _e('admin_templates.templates.form.ci_type_server') ?></option>
-                    <option value="hardware"><?= _e('admin_templates.templates.form.ci_type_hardware') ?></option>
-                    <option value="network"><?= _e('admin_templates.templates.form.ci_type_network') ?></option>
-                    <option value="database"><?= _e('admin_templates.templates.form.ci_type_database') ?></option>
-                    <option value="cloud_service"><?= _e('admin_templates.templates.form.ci_type_cloud_service') ?></option>
-                    <option value="service"><?= _e('admin_templates.templates.form.ci_type_service') ?></option>
-                    <option value="storage"><?= _e('admin_templates.templates.form.ci_type_storage') ?></option>
-                    <option value="other"><?= _e('admin_templates.templates.form.ci_type_other') ?></option>
+                    <?php foreach (($ciTypes ?? \App\Enums\CiType::cases()) as $ct): ?>
+                        <option value="<?= e($ct->value) ?>"><?= e($ct->label()) ?></option>
+                    <?php endforeach; ?>
                 </select>
             </div>
         </div>
