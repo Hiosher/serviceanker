@@ -337,10 +337,18 @@ final class SacmServiceTest
         $policyRepo = new class($this->pdo, $rules, $recordedViolations) extends CiPolicyRepository {
             public function __construct(PDO $pdo, public array $r, public array &$v) { parent::__construct($pdo); }
             public function getActiveRules(): array { return $this->r; }
-            public function recordViolation(int $ruleId, int $ciId, string $message): void {
-                $this->v["{$ruleId}:{$ciId}"] = new CiPolicyViolation(count($this->v)+1, $ruleId, 'RULE_OWNER', 'Owner Check', CiPolicySeverity::WARNING, $ciId, 'CI-010', 'Verwaistes Asset', 'hardware', $message, new DateTimeImmutable(), null);
+            public function resolveViolationsForInactiveRules(?\DateTimeImmutable $now = null): int { return 0; }
+            public function resolveAllForCi(int $ciId, ?\DateTimeImmutable $now = null): int { return 0; }
+            public function recordViolation(int $ruleId, int $ciId, string $message, ?\DateTimeImmutable $now = null): bool {
+                $isNew = !isset($this->v["{$ruleId}:{$ciId}"]);
+                $this->v["{$ruleId}:{$ciId}"] = new CiPolicyViolation(count($this->v)+1, $ruleId, 'RULE_OWNER', 'Owner Check', CiPolicySeverity::WARNING, $ciId, 'CI-010', 'Verwaistes Asset', 'server', $message, new DateTimeImmutable(), null);
+                return $isNew;
             }
-            public function resolveViolation(int $ruleId, int $ciId): void { unset($this->v["{$ruleId}:{$ciId}"]); }
+            public function resolveViolation(int $ruleId, int $ciId, ?\DateTimeImmutable $now = null): bool {
+                $had = isset($this->v["{$ruleId}:{$ciId}"]);
+                unset($this->v["{$ruleId}:{$ciId}"]);
+                return $had;
+            }
             public function countOpenViolations(): int { return count($this->v); }
             public function getViolationsGroupedBySeverity(): array { return ['warning' => count($this->v)]; }
         };

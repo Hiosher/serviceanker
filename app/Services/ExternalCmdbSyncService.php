@@ -67,6 +67,7 @@ class ExternalCmdbSyncService
         $created = 0;
         $updated = 0;
         $conflicts = 0;
+        $this->syncedCiIdsInRun = [];
 
         foreach ($assets as $asset) {
             $res = $this->syncSingleAsset($connectorId, $connector->provider->value, $asset, $actorUserId);
@@ -80,6 +81,10 @@ class ExternalCmdbSyncService
         }
 
         $this->connectorRepository->updateSyncRun($connectorId, 'success');
+
+        if ($this->syncedCiIdsInRun !== []) {
+            $this->reEvaluateCiPoliciesSafely($this->syncedCiIdsInRun);
+        }
 
         return [
             'created'   => $created,
@@ -198,6 +203,7 @@ class ExternalCmdbSyncService
                 ],
             ));
 
+            $this->syncedCiIdsInRun[] = $ciId;
             return 'updated';
         }
 
@@ -258,7 +264,29 @@ class ExternalCmdbSyncService
             ],
         ));
 
+        $this->syncedCiIdsInRun[] = $newId;
         return 'created';
+    }
+
+    /** @var list<int> */
+    private array $syncedCiIdsInRun = [];
+
+    /**
+     * @param list<int> $ciIds
+     */
+    private function reEvaluateCiPoliciesSafely(array $ciIds): void
+    {
+        try {
+            $policyService = new CiPolicyEvaluationService(
+                policyRepository: new \App\Repositories\CiPolicyRepository($this->pdo),
+                cmdbRepository:   new \App\Repositories\CmdbRepository($this->pdo),
+                auditLogger:      $this->auditLogger,
+                pdo:              $this->pdo,
+            );
+            $policyService->evaluateCisByIds($ciIds);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne CMDB-Policy-Tabellen
+        }
     }
 }
 

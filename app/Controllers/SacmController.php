@@ -13,9 +13,16 @@ use App\DTOs\CreateCiBaselineDto;
 use App\DTOs\CreateCiChangeAttributeDto;
 use App\DTOs\PaginationDto;
 use App\DTOs\ResolveCiDriftDto;
+use App\DTOs\SaveCiPolicyRuleDto;
 use App\Enums\CiBaselineStatus;
 use App\Enums\CiDriftStatus;
+use App\Enums\CiNetworkExposure;
+use App\Enums\CiPolicyRuleType;
+use App\Enums\CiPolicySeverity;
+use App\Enums\CiSecurityCriticality;
+use App\Enums\CiStatus;
 use App\Enums\CiType;
+use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\CustomCiType;
 use App\Repositories\AuditLogRepository;
@@ -70,7 +77,13 @@ final readonly class SacmController
         $this->baselineService = $baselineService ?? new CiBaselineService($baseRepo, $cmdbRepo, $auditRepo, $pdo);
         $this->driftService = $driftService ?? new CiDriftDetectionService($driftRepo, $baseRepo, $cmdbRepo, $auditRepo, $pdo);
         $this->topologyService = $topologyService ?? new CiTopologyService($topologyRepo, $cmdbRepo);
-        $this->policyService = $policyService ?? new CiPolicyEvaluationService($policyRepo, $cmdbRepo, $auditRepo, $pdo);
+        $this->policyService = $policyService ?? new CiPolicyEvaluationService(
+            policyRepository:   $policyRepo,
+            cmdbRepository:     $cmdbRepo,
+            auditLogger:        $auditRepo,
+            pdo:                $pdo,
+            templateRepository: new CmdbTypeTemplateRepository($pdo),
+        );
         $this->changeExecutionService = $changeExecutionService ?? new CiChangeExecutionService($changeAttrRepo, $cmdbRepo, $auditRepo, $pdo);
     }
 
@@ -273,26 +286,59 @@ final readonly class SacmController
     }
 
     // =========================================================================
-    // 3. Configuration Health & Policies
+    // 3. Configuration Health & Policies (F-043 & F-113)
     // =========================================================================
 
     public function health(Request $request): void
     {
-        $data = $this->policyService->getHealthDashboardStats();
+        $severityRaw = trim((string) $request->input('severity', ''));
+        $ruleIdRaw   = (int) $request->input('rule_id', 0);
+        $ciTypeRaw   = strtolower(trim((string) $request->input('ci_type', '')));
+
+        $ciTypes = $this->loadAvailableCiTypes();
+        $ciTypeLabels = [];
+        foreach ($ciTypes as $t) {
+            $ciTypeLabels[$t->value] = $t->label();
+        }
+
+        $severityFilter = CiPolicySeverity::tryFrom($severityRaw)?->value;
+        $ruleIdFilter = $ruleIdRaw > 0 ? $ruleIdRaw : null;
+        $ciTypeFilter = ($ciTypeRaw !== '' && isset($ciTypeLabels[$ciTypeRaw])) ? $ciTypeRaw : null;
+
+        $data = $this->policyService->getHealthDashboardStats($severityFilter, $ruleIdFilter, $ciTypeFilter);
 
         View::render('cmdb/health', [
-            'pageTitle'  => Translator::trans('cmdb.page_titles.health'),
-            'rules'      => $data['rules'],
-            'violations' => $data['violations'],
-            'stats'      => $data['stats'],
-            'totalOpen'  => $data['total_violations'],
+            'pageTitle'        => Translator::trans('cmdb.page_titles.health'),
+            'rules'            => $data['rules'],
+            'violations'       => $data['violations'],
+            'stats'            => $data['stats'],
+            'totalOpen'        => $data['total_violations'],
+            'selectedSeverity' => $severityFilter ?? '',
+            'selectedRuleId'   => $ruleIdFilter ?? 0,
+            'selectedCiType'   => $ciTypeFilter ?? '',
+            'ruleTypes'        => CiPolicyRuleType::cases(),
+            'severities'       => CiPolicySeverity::cases(),
+            'ciTypes'          => $ciTypes,
+            'ciTypeLabels'     => $ciTypeLabels,
+            'activeStatuses'   => [CiStatus::OPERATIONAL, CiStatus::DEGRADED, CiStatus::MAINTENANCE],
+            'coreFields'       => CiPolicyEvaluationService::CORE_FIELDS,
+            'templateFields'   => $this->policyService->getTemplateFieldLabels(),
+            'criticalities'    => CiSecurityCriticality::cases(),
+            'networkExposures' => CiNetworkExposure::cases(),
+            'safeguards'       => CiPolicyEvaluationService::ALLOWED_SAFEGUARDS,
         ]);
     }
 
     public function runHealthAudit(Request $request): void
     {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
+            return;
+        }
+
         try {
-            $result = $this->policyService->evaluateAllRules();
+            $result = $this->policyService->evaluateAllRules($actorUserId, $request->ip(), $request->userAgent());
             Session::flash(
                 'success',
                 Translator::trans('cmdb.messages.health_audit_done', [
@@ -306,6 +352,176 @@ final readonly class SacmController
         }
 
         Response::redirect('/cmdb/health');
+    }
+
+    public function storePolicyRule(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
+            return;
+        }
+
+        try {
+            $dto = $this->buildPolicyRuleDtoFromRequest($request, null);
+            $rule = $this->policyService->createRule($dto, $actorUserId, $request->ip(), $request->userAgent());
+            Session::flash('success', Translator::trans('cmdb.messages.ci_policy_rule_created', ['name' => $rule->name]));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('cmdb.messages.ci_policy_rule_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/cmdb/health');
+    }
+
+    public function updatePolicyRule(Request $request, string|int|array $params): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
+            return;
+        }
+
+        $ruleId = is_array($params) ? (int) ($params['ruleId'] ?? 0) : (int) $params;
+
+        try {
+            $dto = $this->buildPolicyRuleDtoFromRequest($request, $ruleId);
+            $rule = $this->policyService->updateRule($dto, $actorUserId, $request->ip(), $request->userAgent());
+            Session::flash('success', Translator::trans('cmdb.messages.ci_policy_rule_updated', ['name' => $rule->name]));
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('cmdb.messages.ci_policy_rule_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/cmdb/health');
+    }
+
+    public function togglePolicyRule(Request $request, string|int|array $params): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
+            return;
+        }
+
+        $ruleId = is_array($params) ? (int) ($params['ruleId'] ?? 0) : (int) $params;
+        $isActive = $request->input('is_active', '0') === '1';
+
+        try {
+            $rule = $this->policyService->toggleRule($ruleId, $isActive, $actorUserId, $request->ip(), $request->userAgent());
+            Session::flash('success', Translator::trans(
+                $rule->isActive ? 'cmdb.messages.ci_policy_rule_enabled' : 'cmdb.messages.ci_policy_rule_disabled',
+                ['name' => $rule->name]
+            ));
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('cmdb.messages.ci_policy_rule_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/cmdb/health');
+    }
+
+    public function deletePolicyRule(Request $request, string|int|array $params): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.not_authenticated'));
+            return;
+        }
+
+        $ruleId = is_array($params) ? (int) ($params['ruleId'] ?? 0) : (int) $params;
+
+        try {
+            $this->policyService->deleteRule($ruleId, $actorUserId, $request->ip(), $request->userAgent());
+            Session::flash('success', Translator::trans('cmdb.messages.ci_policy_rule_deleted'));
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('cmdb.messages.ci_policy_rule_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/cmdb/health');
+    }
+
+    private function buildPolicyRuleDtoFromRequest(Request $request, ?int $ruleId): SaveCiPolicyRuleDto
+    {
+        $code        = trim((string) $request->input('code', ''));
+        $name        = trim((string) $request->input('name', ''));
+        $description = trim((string) $request->input('description', ''));
+        $severityRaw = trim((string) $request->input('severity', 'warning'));
+        $ruleTypeRaw = trim((string) $request->input('rule_type', ''));
+        $statusRaw   = trim((string) $request->input('filter_ci_status', ''));
+        $typesRaw    = $request->input('filter_ci_types', []);
+        $isActive    = $request->input('is_active', '0') === '1';
+
+        $severity = CiPolicySeverity::tryFrom($severityRaw);
+        if ($severity === null) {
+            throw new ValidationException(Translator::trans('cmdb.health.errors.severity_invalid'));
+        }
+
+        $ruleType = CiPolicyRuleType::tryFrom($ruleTypeRaw);
+        if ($ruleType === null) {
+            throw new ValidationException(Translator::trans('cmdb.health.errors.rule_type_invalid'));
+        }
+
+        $filterStatus = null;
+        if ($statusRaw !== '') {
+            $filterStatus = CiStatus::tryFrom($statusRaw);
+            if ($filterStatus === null || $filterStatus === CiStatus::DECOMMISSIONED) {
+                throw new ValidationException(Translator::trans('cmdb.health.errors.status_invalid'));
+            }
+        }
+
+        $filterTypes = [];
+        if (is_array($typesRaw)) {
+            foreach ($typesRaw as $item) {
+                $slug = strtolower(trim((string) $item));
+                if ($slug !== '' && !in_array($slug, $filterTypes, true)) {
+                    $filterTypes[] = $slug;
+                }
+            }
+        }
+
+        $parameters = null;
+        $mode = $ruleType->parameterMode();
+        if ($mode === 'days') {
+            $defaultDays = $ruleType->defaultDays() ?? 0;
+            $parameters = [
+                'max_days' => (int) $request->input('param_max_days', (string) $defaultDays),
+            ];
+        } elseif ($mode === 'field') {
+            $fieldKeyRaw = trim((string) $request->input('param_field_key', ''));
+            if ($fieldKeyRaw === '__custom__') {
+                $customAttrKey = trim((string) $request->input('param_custom_attr_key', ''));
+                $fieldKeyRaw = $customAttrKey !== '' ? 'attr:' . $customAttrKey : '';
+            }
+            $parameters = ['field_key' => $fieldKeyRaw];
+        } elseif ($mode === 'exposure_safeguards') {
+            $minCrit = trim((string) $request->input('param_min_criticality', CiSecurityCriticality::HIGH->value));
+            $exposuresRaw = $request->input('param_network_exposures', []);
+            $safeguardsRaw = $request->input('param_required_safeguards', []);
+            $parameters = [
+                'min_criticality'     => $minCrit,
+                'network_exposures'   => is_array($exposuresRaw) ? array_values(array_map('strval', $exposuresRaw)) : [],
+                'required_safeguards' => is_array($safeguardsRaw) ? array_values(array_map('strval', $safeguardsRaw)) : [],
+            ];
+        }
+
+        return new SaveCiPolicyRuleDto(
+            id:             $ruleId,
+            code:           $code,
+            name:           $name,
+            description:    $description,
+            severity:       $severity,
+            filterCiTypes:  $filterTypes,
+            filterCiStatus: $filterStatus,
+            ruleType:       $ruleType,
+            parameters:     $parameters,
+            isActive:       $isActive,
+        );
     }
 
     // =========================================================================

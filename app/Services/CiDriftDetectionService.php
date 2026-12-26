@@ -14,9 +14,11 @@ use App\Exceptions\ValidationException;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CiBaselineRepository;
 use App\Repositories\CiDriftRepository;
+use App\Repositories\CiPolicyRepository;
 use App\Repositories\CmdbRepository;
 use App\Repositories\CmdbTypeTemplateRepository;
 use PDO;
+use Throwable;
 
 /**
  * Domänen-Service zur Erkennung und Auflösung von Konfigurations-Drifts (Configuration Drift Detection, F-044).
@@ -110,6 +112,10 @@ class CiDriftDetectionService
             }
         }
 
+        if ($createdDriftIds !== []) {
+            $this->reEvaluateCiPoliciesSafely($ciId);
+        }
+
         return $createdDriftIds;
     }
 
@@ -184,6 +190,7 @@ class CiDriftDetectionService
             ));
 
             $this->pdo->commit();
+            $this->reEvaluateCiPoliciesSafely($drift->ciId);
         } catch (\Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -268,6 +275,24 @@ class CiDriftDetectionService
     public function getOpenDriftCount(): int
     {
         return $this->driftRepository->countOpen();
+    }
+
+    private function reEvaluateCiPoliciesSafely(int $ciId): void
+    {
+        if ($ciId <= 0) {
+            return;
+        }
+        try {
+            $policyService = new CiPolicyEvaluationService(
+                policyRepository: new CiPolicyRepository($this->pdo),
+                cmdbRepository:   $this->cmdbRepository,
+                auditLogger:      $this->auditLogger,
+                pdo:              $this->pdo,
+            );
+            $policyService->evaluateCiById($ciId);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne CMDB-Policy-Tabellen
+        }
     }
 }
 

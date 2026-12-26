@@ -41,17 +41,23 @@ Under `/admin/cmdb/templates`, you manage the 6 standard CI types (*Server*, *Wo
 2. **Inbound Delta Sync:** Synchronizes external objects into a local shadow cache (`external_id`, `external_source = 'idoit'`) so that tickets, Changes, and Application Procurement dossiers can link to them without latency.
 3. **Outbound Write-Back:** When attributes or lifecycle statuses are updated in ServiceAnker via approved Changes or Go-Live transitions, ServiceAnker queues a write-back job in `cmdb_sync_queue` and transfers the update back to i-doit in an audit-compliant manner.
 
+### 2.4 Configurable Configuration Health & Policies (`/cmdb/health`)
+1. **Rule Builder & Default Rules:** The Health Cockpit provides 10 rule types (*Missing Owner*, *Inactive Owner / Vacant Position*, *No CI Relationships*, *Missing Maintenance Contract*, *Stale Lifecycle*, *Missing Required Field / Custom Attribute*, *Missing Approved Baseline*, *Open Configuration Drift*, *Unclassified Access Control Status*, and *Exposed / High-Criticality CI Missing Safeguards*). Pre-installed default rules are protected from deletion but can be edited and enabled/disabled at any time (6 extended default rules start disabled by default).
+2. **Multi-Device-Type & Status Filters:** Each rule supports selecting multiple standard or custom device types plus an optional active CI status (*Operational*, *Degraded*, *Maintenance*); decommissioned CIs are always excluded. Deleting a custom device type automatically cleans up referencing rules (and disables any rule whose sole type filter was removed).
+3. **Immediate Evaluation:** Creating, editing, or toggling rules as well as individual updates to CIs, relationships, contracts, baselines, and drifts trigger immediate re-evaluation; disabling a rule resolves its open violations right away.
+
 ---
 
 ## 3. RBAC Permission Matrix
 
 | Permission Slug | Description | Default Roles |
 | :--- | :--- | :--- |
-| `cmdb.view` | View CMDB inventory, SACM topology, baselines, and Health Dashboard | `agent`, `teamlead`, `approver`, `asset_manager`, `revisor`, `admin` |
-| `cmdb.manage` | Create and edit CIs, maintain relationships, and confirm QR scans | `asset_manager`, `agent`, `teamlead`, `admin` |
-| `sacm.manage` | Freeze SACM baselines, resolve drifts, and maintain compliance policies | `asset_manager`, `teamlead`, `admin` |
-| `cmdb.templates.manage` | Manage dynamic CI type templates under `/admin/cmdb-templates` | `admin`, `asset_manager` |
-| `cmdb.api.manage` | Configure Discovery API keys and external CMDB connectors (i-doit) | `admin` |
+| `cmdb.view` | View CMDB inventory, SACM topology, baselines, and Health Dashboard (read-only) | `agent`, `teamlead`, `approver`, `asset_manager`, `revisor`, `admin` |
+| `cmdb.manage` | Create and edit CIs, maintain relationships, type templates, and discovery API keys | `asset_manager`, `agent`, `teamlead`, `admin` |
+| `cmdb.policy_manage` | Create, edit, enable/disable, and delete custom CMDB policy rules at `/cmdb/health` and run audits | `teamlead`, `asset_manager`, `admin` |
+| `cmdb.baseline_manage` | Freeze, approve, and compare SACM baselines | `teamlead`, `approver`, `asset_manager`, `admin` |
+| `cmdb.drift_manage` | Resolve, accept, or revert detected Configuration Drifts | `asset_manager`, `admin` |
+| `cmdb.external.manage` | Configure external CMDB connectors (i-doit) | `admin` |
 
 ---
 

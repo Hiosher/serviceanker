@@ -20,7 +20,7 @@ $selectedStatus = $selectedStatus ?? 'open';
         <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.baseline_manage')): ?>
             <a href="/cmdb/baselines" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_baselines') ?></a>
         <?php endif; ?>
-        <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
             <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
         <?php endif; ?>
     </div>

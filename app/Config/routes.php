@@ -239,8 +239,12 @@ $router->get('/cmdb/baselines/{id}/diff', [SacmController::class, 'diffBaseline'
 $router->post('/cmdb/baselines/{id}/approve', [SacmController::class, 'approveBaseline'], [AuthMiddleware::class, 'can:cmdb.baseline_manage', 'module:cmdb']);
 $router->get('/cmdb/drifts', [SacmController::class, 'drifts'], [AuthMiddleware::class, 'can:cmdb.drift_view,cmdb.drift_manage', 'module:cmdb']);
 $router->post('/cmdb/drifts/{id}/resolve', [SacmController::class, 'resolveDrift'], [AuthMiddleware::class, 'can:cmdb.drift_manage', 'module:cmdb']);
-$router->get('/cmdb/health', [SacmController::class, 'health'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
+$router->get('/cmdb/health', [SacmController::class, 'health'], [AuthMiddleware::class, 'can:cmdb.view,cmdb.policy_manage', 'module:cmdb']);
 $router->post('/cmdb/health/run', [SacmController::class, 'runHealthAudit'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
+$router->post('/cmdb/health/rules', [SacmController::class, 'storePolicyRule'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
+$router->post('/cmdb/health/rules/{ruleId}', [SacmController::class, 'updatePolicyRule'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
+$router->post('/cmdb/health/rules/{ruleId}/toggle', [SacmController::class, 'togglePolicyRule'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
+$router->post('/cmdb/health/rules/{ruleId}/delete', [SacmController::class, 'deletePolicyRule'], [AuthMiddleware::class, 'can:cmdb.policy_manage', 'module:cmdb']);
 $router->get('/cmdb/{id}/topology', [SacmController::class, 'topology'], [AuthMiddleware::class, 'can:cmdb.topology_view', 'module:cmdb']);
 $router->post('/cmdb/changes/{id}/apply-attributes', [SacmController::class, 'applyChangeAttributes'], [AuthMiddleware::class, 'can:change.edit', 'module:change_management', 'module:cmdb']);
 

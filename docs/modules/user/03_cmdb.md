@@ -20,7 +20,7 @@ Das Modul **CMDB, Inventarverwaltung & Service Configuration Management (`cmdb`)
 | **SACM: Interaktive Topologie & Blast-Radius** | `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Asset Manager, Revisor |
 | **SACM: Configuration Baselines (Snapshots)** | `/cmdb/baselines` | `SacmController` | Asset Manager, Teamlead, Revisor |
 | **SACM: Konfigurations-Drifts prüfen** | `/cmdb/drifts` | `SacmController` | Asset Manager, Teamlead, Revisor |
-| **SACM: Configuration Health & Compliance** | `/cmdb/health` | `SacmController` | Asset Manager, Teamlead, Revisor |
+| **SACM: Configuration Health & Compliance** | `/cmdb/health` | `SacmController` | Agent, Teamlead, Asset Manager, Approver, Revisor, Admin |
 | **Topologie-Graph JSON-Endpunkt** | `/api/cmdb/{id}/topology` | `CiTopologyApiController` | Agent, Teamlead, Asset Manager |
 
 ---
@@ -73,8 +73,9 @@ Anhand dieses Graphen berechnet der `SacmController` bei Störungen oder geplant
 3. **Konfigurations-Drifts auflösen (`/cmdb/drifts`):**
    * Öffne die Drift-Übersicht, um Abweichungen zwischen der aktiven Baseline und dem gemeldeten Ist-Zustand (Soll vs. Ist-Diff) zu prüfen.
    * Entscheide je Drift: **Als neue Baseline akzeptieren** (nachträgliche Autorisierung) oder **Incident / Remediation-Ticket erzeugen**, um die unautorisierte Änderung rückgängig zu machen.
-4. **Configuration Health prüfen (`/cmdb/health`):**
-   * Überwache im Health-Cockpit, ob CIs gegen CMDB-Qualitätsregeln verstoßen (z. B. geschäftskritische Server ohne zugewiesenen Verantwortlichen, verwaiste CIs ohne Service-Zuordnung oder überfällige Inventurdaten).
+4. **Configuration Health prüfen & Regeln steuern (`/cmdb/health`):**
+   * Überwache im Health-Cockpit, ob aktive CIs gegen CMDB-Qualitätsregeln verstoßen (z. B. fehlende oder inaktive Verantwortliche bzw. unbesetzte Stellen, fehlende Stamm- oder Zusatzfelder, verwaiste CIs ohne Beziehungen, fehlende Wartungsverträge, veraltete Datenbestände, fehlende Baselines, offene Drifts, ungeklärter Zugriffskontroll-Status oder exponierte/hochkritische Systeme ohne Mindest-Absicherung) und filtere gezielt nach Schweregrad, Regel oder Gerätetyp. Ausgemusterte CIs erzeugen keine Verstöße.
+   * Mit der Berechtigung zur Policy-Verwaltung (standardmäßig Admin, Teamlead und Asset Manager) kannst du bestehende Standardregeln anpassen oder deaktivieren, über **Neue Prüfregel** eigene Prüfregeln (inkl. Mehrfach-Gerätetyp-Auswahl, Status-Filter und Custom-Attributen) anlegen, eigene Regeln löschen und jederzeit ein vollständiges Audit auslösen.
 
 ---
 

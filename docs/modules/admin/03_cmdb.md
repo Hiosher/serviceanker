@@ -41,17 +41,23 @@ Unter `/admin/cmdb/templates` verwaltest du die 6 Standard-Gerätetypen (*Server
 2. **Inbound-Delta-Sync:** Synchronisiert externe Objekte als lokalen Shadow-Cache (`external_id`, `external_source = 'idoit'`), damit Tickets, Changes und Beschaffungen verzögerungsfrei verknüpft werden können.
 3. **Outbound-Write-Back:** Werden in ServiceAnker durch genehmigte Changes oder Go-Live-Transitionen Attribute oder Lebenszyklus-Status geändert, reiht ServiceAnker einen Write-Back-Job in `cmdb_sync_queue` ein und überträgt die Änderung revisionssicher zurück an i-doit.
 
+### 2.4 Konfigurierbare Configuration Health & Policies (`/cmdb/health`)
+1. **Regel-Baukasten & Standardregeln:** Das Health-Cockpit umfasst 10 Prüfregel-Typen (*Fehlender Verantwortlicher*, *Inaktiver Verantwortlicher / Vakante Stelle*, *Keine CI-Beziehungen*, *Fehlender Wartungsvertrag*, *Veralteter Lebenszyklus*, *Fehlendes Pflichtfeld / Custom-Attribut*, *Fehlende freigegebene Baseline*, *Offener Configuration Drift*, *Ungeklärter Zugriffskontroll-Status* und *Exponiertes / hochkritisches CI ohne Absicherung*). Vorinstallierte Standardregeln sind gegen versehentliches Löschen geschützt, können aber jederzeit bearbeitet und aktiviert/deaktiviert werden (6 erweiterte Standardregeln starten initial deaktiviert).
+2. **Mehrfach-Gerätetyp- & Status-Filter:** Pro Regel lassen sich beliebig viele Standard- und benutzerdefinierte Gerätetypen sowie ein optionaler aktiver CI-Status (*Produktiv*, *Eingeschränkt*, *Wartung*) einschränken; ausgemusterte CIs sind stets ausgeschlossen. Wird ein benutzerdefinierter Gerätetyp gelöscht, werden betroffene Regeln automatisch bereinigt (und deaktiviert, falls es der einzige Filtertyp war).
+3. **Sofortige Auswertung:** Regel-Anlagen, Bearbeitungen, Aktivierungen sowie Einzeländerungen an CIs, Beziehungen, Verträgen, Baselines und Drifts werden unmittelbar ausgewertet; beim Deaktivieren einer Regel schließen sich ihre offenen Verstöße sofort.
+
 ---
 
 ## 3. RBAC-Berechtigungsmatrix
 
 | Permission-Slug | Beschreibung | Standard-Rollen |
 | :--- | :--- | :--- |
-| `cmdb.view` | CMDB-Inventar, SACM-Topologie, Baselines und Health-Dashboard einsehen | `agent`, `teamlead`, `approver`, `asset_manager`, `revisor`, `admin` |
-| `cmdb.manage` | CIs anlegen, bearbeiten, Beziehungen pflegen und QR-Scans bestätigen | `asset_manager`, `agent`, `teamlead`, `admin` |
-| `sacm.manage` | SACM-Baselines einfrieren, Drifts auflösen und Compliance-Policies pflegen | `asset_manager`, `teamlead`, `admin` |
-| `cmdb.templates.manage` | Dynamische CI-Typ-Vorlagen unter `/admin/cmdb-templates` verwalten | `admin`, `asset_manager` |
-| `cmdb.api.manage` | Discovery-API-Keys und externe CMDB-Connectoren (i-doit) konfigurieren | `admin` |
+| `cmdb.view` | CMDB-Inventar, SACM-Topologie, Baselines und Health-Dashboard (lesend) einsehen | `agent`, `teamlead`, `approver`, `asset_manager`, `revisor`, `admin` |
+| `cmdb.manage` | CIs anlegen, bearbeiten, Beziehungen pflegen, Typ-Vorlagen & Discovery-Keys verwalten | `asset_manager`, `agent`, `teamlead`, `admin` |
+| `cmdb.policy_manage` | CMDB-Prüfregeln unter `/cmdb/health` anlegen, bearbeiten, deaktivieren, löschen und Audits ausführen | `teamlead`, `asset_manager`, `admin` |
+| `cmdb.baseline_manage` | SACM-Baselines einfrieren, freigeben und vergleichen | `teamlead`, `approver`, `asset_manager`, `admin` |
+| `cmdb.drift_manage` | Erkannte Configuration Drifts auflösen, übernehmen oder zurücksetzen | `asset_manager`, `admin` |
+| `cmdb.external.manage` | Externe CMDB-Connectoren (i-doit) konfigurieren | `admin` |
 
 ---
 

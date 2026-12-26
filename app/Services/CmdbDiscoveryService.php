@@ -16,6 +16,8 @@ use App\Exceptions\ValidationException;
 use App\Models\CmdbApiKey;
 use App\Models\ConfigurationItem;
 use App\Models\CustomCiType;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CiPolicyRepository;
 use App\Repositories\CmdbApiKeyRepository;
 use App\Repositories\CmdbRepository;
 use App\Repositories\CmdbTypeTemplateRepository;
@@ -351,6 +353,17 @@ final readonly class CmdbDiscoveryService
 
             $this->pdo->commit();
 
+            // Betroffene CIs nach Discovery-Ingest gegen aktive CMDB-Policies neu bewerten (F-113)
+            $touchedCiIds = [];
+            foreach ($results as $item) {
+                if (isset($item['ci_id']) && (int) $item['ci_id'] > 0) {
+                    $touchedCiIds[] = (int) $item['ci_id'];
+                }
+            }
+            if ($touchedCiIds !== []) {
+                $this->reEvaluateCiPoliciesSafely($touchedCiIds);
+            }
+
             return [
                 'processed' => count($results),
                 'created'   => $createdCount,
@@ -604,5 +617,24 @@ final readonly class CmdbDiscoveryService
         }
 
         return $created;
+    }
+
+    /**
+     * @param list<int> $ciIds
+     */
+    private function reEvaluateCiPoliciesSafely(array $ciIds): void
+    {
+        try {
+            $policyService = new CiPolicyEvaluationService(
+                policyRepository: new CiPolicyRepository($this->pdo),
+                cmdbRepository:   $this->cmdbRepository,
+                auditLogger:      new AuditLogRepository($this->pdo),
+                pdo:              $this->pdo,
+                clock:            $this->clock,
+            );
+            $policyService->evaluateCisByIds($ciIds);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne CMDB-Policy-Tabellen
+        }
     }
 }

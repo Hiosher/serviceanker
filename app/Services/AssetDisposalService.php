@@ -15,6 +15,7 @@ use App\Exceptions\ValidationException;
 use App\Models\AssetDisposal;
 use App\Repositories\AssetDisposalRepository;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\CiPolicyRepository;
 use App\Repositories\CmdbRepository;
 use PDO;
 use Throwable;
@@ -113,6 +114,7 @@ class AssetDisposalService
             ));
 
             $this->commit();
+            $this->reEvaluateCiPoliciesSafely($dto->ciItemId);
             return $disposal;
         } catch (Throwable $e) {
             $this->rollBack();
@@ -152,6 +154,22 @@ class AssetDisposalService
         if (!empty($errors)) {
             $first = reset($errors);
             throw new ValidationException((string) $first, $errors);
+        }
+    }
+
+    private function reEvaluateCiPoliciesSafely(int $ciId): void
+    {
+        try {
+            $service = new CiPolicyEvaluationService(
+                policyRepository: new CiPolicyRepository($this->pdo),
+                cmdbRepository:   $this->cmdbRepository,
+                auditLogger:      $this->auditLogRepository,
+                pdo:              $this->pdo,
+                clock:            $this->clock,
+            );
+            $service->evaluateCiById($ciId);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne CMDB-Policy-Tabellen
         }
     }
 

@@ -20,7 +20,7 @@ The **CMDB, Inventory Management & Service Configuration Management (`cmdb`)** m
 | **SACM: Interactive Topology & Blast Radius** | `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Approver, Asset Manager, Auditor (Revisor) |
 | **SACM: Configuration Baselines (Snapshots)** | `/cmdb/baselines` | `SacmController` | Asset Manager, Teamlead, Auditor (Revisor) |
 | **SACM: Review Configuration Drifts** | `/cmdb/drifts` | `SacmController` | Asset Manager, Teamlead, Auditor (Revisor) |
-| **SACM: Configuration Health & Compliance** | `/cmdb/health` | `SacmController` | Asset Manager, Teamlead, Auditor (Revisor) |
+| **SACM: Configuration Health & Compliance** | `/cmdb/health` | `SacmController` | Agent, Teamlead, Asset Manager, Approver, Auditor (Revisor), Admin |
 | **Topology Graph JSON Endpoint** | `/api/cmdb/{id}/topology` | `CiTopologyApiController` | Agent, Teamlead, Asset Manager |
 
 ---
@@ -73,8 +73,9 @@ Using this graph, `SacmController` immediately calculates the **Upstream and Dow
 3. **Resolve Configuration Drifts (`/cmdb/drifts`):**
    * Open the Drift Overview to inspect deviations between the active baseline and the reported actual state (target-vs-actual diff).
    * Decide per drift: **Accept as New Baseline** (retroactive authorization) or **Create Incident / Remediation Ticket** to roll back the unauthorized change.
-4. **Check Configuration Health (`/cmdb/health`):**
-   * Monitor the Health Cockpit to identify CIs violating CMDB quality policies (e.g., business-critical servers without an assigned owner, orphaned CIs without a service mapping, or overdue inventory verification dates).
+4. **Check Configuration Health & Manage Policies (`/cmdb/health`):**
+   * Monitor the Health Cockpit to identify active CIs violating CMDB quality rules (e.g., missing or inactive owners / vacant positions, missing core or custom fields, orphaned CIs without relationships, missing maintenance contracts, stale records, missing baselines, open drifts, unclassified access control status, or exposed/high-criticality systems lacking safeguards) and filter violations by severity, rule, or device type. Decommissioned CIs are automatically excluded.
+   * With policy management permissions (Admin, Teamlead, and Asset Manager by default), you can edit or disable standard rules, create custom rules via **New Policy Rule** (including multi-device-type selection, status filter, and custom attributes), delete custom rules, and trigger full audits on demand.
 
 ---
 

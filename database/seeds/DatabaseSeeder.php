@@ -1858,14 +1858,20 @@ final class DatabaseSeeder
             }
         }
 
-        // 5. SACM Configuration Health Policy-Regeln (Migration 050)
+        // 5. SACM Configuration Health Policy-Regeln (Migration 050 & 095, F-113)
         if (self::tableExists($pdo, 'ci_policy_rules')) {
             try {
                 $enPolicyRules = [
-                    'RULE_OWNER'    => ['Missing Owner', 'Checks whether a business or technical owner is assigned to the CI.'],
-                    'RULE_RELATION' => ['Orphaned CI (No Relationships)', 'Checks whether the CI is linked to upstream services or child components.'],
-                    'RULE_CONTRACT' => ['Missing Maintenance Contract (Hardware)', 'Checks whether production hardware assets are linked to an active maintenance contract.'],
-                    'RULE_STALE'    => ['Stale Inventory Data (> 180 Days)', 'Checks whether the CI has neither been updated nor synchronized via discovery for more than 180 days.'],
+                    'RULE_OWNER'                  => ['Missing Owner', 'Checks whether a business or technical owner is assigned to the CI.'],
+                    'RULE_RELATION'               => ['Orphaned CI (No Relationships)', 'Checks whether the CI is linked to upstream services or child components.'],
+                    'RULE_CONTRACT'               => ['Missing Maintenance Contract (Hardware / Infrastructure)', 'Checks whether production server, workstation, or network assets are linked to an active maintenance or support contract.'],
+                    'RULE_STALE'                  => ['Stale Inventory Data (> 180 Days)', 'Checks whether the CI has neither been updated nor synchronized via discovery or external CMDB for more than 180 days.'],
+                    'RULE_INACTIVE_OWNER'         => ['Inactive Owner or Vacant Position', 'Checks whether assigned owners (technical/business owner, access manager) are still active and whether assigned organizational positions have at least one active holder.'],
+                    'RULE_MISSING_ASSET_TAG'      => ['Missing Asset Tag', 'Checks whether an asset tag is recorded for server, workstation, or network assets.'],
+                    'RULE_MISSING_BASELINE'       => ['Missing Approved Baseline', 'Checks whether a production CI is included in at least one approved or active configuration baseline.'],
+                    'RULE_OPEN_DRIFT'             => ['Open Configuration Drift', 'Checks whether the CI has unresolved configuration drifts.'],
+                    'RULE_UNKNOWN_ACCESS_CONTROL' => ['Unclassified Access Control Status', 'Checks whether it has been classified if the CI is an access-controlled system subject to recertification.'],
+                    'RULE_EXPOSED_CRITICAL'       => ['Exposed / High-Criticality CI Missing Safeguards', 'Checks whether internet-exposed or DMZ CIs with high or very high criticality have an owner, an approved baseline, and a classified access-control status.'],
                 ];
                 $stmtUpdRule = $pdo->prepare(
                     "UPDATE `ci_policy_rules` SET `name` = :name, `description` = :description WHERE `code` = :code"

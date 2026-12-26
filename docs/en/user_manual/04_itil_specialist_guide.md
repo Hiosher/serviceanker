@@ -203,7 +203,7 @@ Under **CMDB** (`/cmdb`):
 * **Side-by-Side Diff (`/cmdb/baselines/{id}/diff`):** Visual comparison between baseline target state and live actual state to quickly spot modified or deleted CIs.
 * **Drift Cockpit (`/cmdb/drifts`):** Monitors unauthorized configuration changes with 1-click remediation (accept into baseline or revert to target value).
 * **Interactive Topology & Blast Radius (`/cmdb/{id}/topology`):** Native SVG cascade analysis for identifying impacted services and SLAs during outages or planned maintenance.
-* **Health & Policies (`/cmdb/health`):** Central dashboard of automated CMDB data quality rules, including manual audit execution.
+* **Health & Policies (`/cmdb/health`):** Central dashboard of configurable CMDB data-quality rules (including filters by severity, rule, and device type, rule management for authorized roles, and manual audit execution).
 
 ---
 

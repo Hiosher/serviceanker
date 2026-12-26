@@ -32,6 +32,8 @@ use App\Models\CmdbTypeTemplate;
 use App\Models\CustomCiType;
 use App\Models\KnownError;
 use App\Models\OrgPosition;
+use App\Repositories\AuditLogRepository;
+use App\Repositories\CiPolicyRepository;
 use App\Repositories\CmdbRepository;
 use App\Repositories\CmdbTypeTemplateRepository;
 use App\Repositories\IrmRepository;
@@ -64,6 +66,7 @@ final readonly class CmdbService
         private ?VulnerabilityCorrelationService $correlationService = null,
         private ?ModuleManagementService $moduleService = null,
         ?CmdbNumberingService $numberingService = null,
+        private ?CiPolicyEvaluationService $ciPolicyService = null,
     ) {
         $this->templateRepository = $templateRepository ?? new CmdbTypeTemplateRepository($this->pdo);
         $this->numberingService = $numberingService ?? new CmdbNumberingService($this->pdo, $this->clock, $this->templateRepository);
@@ -238,6 +241,7 @@ final readonly class CmdbService
             }
 
             $recorrelation = $this->triggerVulnerabilityRecorrelation($ci->id, 'cmdb_ci_created', $userId);
+            $this->reEvaluateCiPoliciesSafely($ci->id);
             return ['ci' => $ci, 'recorrelation' => $recorrelation];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -408,6 +412,7 @@ final readonly class CmdbService
 
             $updatedCi = $this->cmdbRepository->findById($dto->id) ?? throw new NotFoundException("CI #{$dto->id} nach Aktualisierung nicht gefunden.");
             $recorrelation = $this->triggerVulnerabilityRecorrelation($updatedCi->id, 'cmdb_ci_updated', $userId);
+            $this->reEvaluateCiPoliciesSafely($updatedCi->id);
             return ['ci' => $updatedCi, 'recorrelation' => $recorrelation];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -478,6 +483,8 @@ final readonly class CmdbService
             }
             throw $e;
         }
+
+        $this->reEvaluateCiPoliciesSafely($existing->id);
 
         return $this->cmdbRepository->findById($existing->id)
             ?? throw new NotFoundException("CI #{$existing->id} nach Aktualisierung nicht gefunden.");
@@ -569,7 +576,9 @@ final readonly class CmdbService
             throw $e;
         }
 
-        return $this->triggerVulnerabilityRecorrelation($dto->ciId, 'cmdb_ci_status_changed', $dto->userId);
+        $recorrelation = $this->triggerVulnerabilityRecorrelation($dto->ciId, 'cmdb_ci_status_changed', $dto->userId);
+        $this->reEvaluateCiPoliciesSafely($dto->ciId);
+        return $recorrelation;
     }
 
     private function triggerVulnerabilityRecorrelation(int $ciId, string $triggerMode, int $actorUserId): ?RecorrelationResultDto
@@ -637,6 +646,8 @@ final readonly class CmdbService
             ));
 
             $this->pdo->commit();
+            $this->reEvaluateCiPoliciesSafely($dto->parentCiId);
+            $this->reEvaluateCiPoliciesSafely($dto->childCiId);
             return $relId;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -1269,6 +1280,9 @@ final readonly class CmdbService
             if ($startedTx && $supportsTx) {
                 $this->pdo->commit();
             }
+
+            // Policy-Regeln bereinigen, die auf den gelöschten Custom-Typ gefiltert haben (F-113)
+            $this->cleanupPoliciesForDeletedTypeSafely($key, $userId > 0 ? $userId : null);
         } catch (Throwable $e) {
             if ($startedTx && $supportsTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
@@ -1352,6 +1366,43 @@ final readonly class CmdbService
         }
 
         return !empty($result) ? $result : null;
+    }
+
+    private function reEvaluateCiPoliciesSafely(int $ciId): void
+    {
+        if ($ciId <= 0) {
+            return;
+        }
+        try {
+            $service = $this->ciPolicyService ?? new CiPolicyEvaluationService(
+                policyRepository:   new CiPolicyRepository($this->pdo),
+                cmdbRepository:     $this->cmdbRepository,
+                auditLogger:        new AuditLogRepository($this->pdo),
+                pdo:                $this->pdo,
+                clock:              $this->clock,
+                templateRepository: $this->templateRepository,
+            );
+            $service->evaluateCiById($ciId);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne Policy-Tabellen
+        }
+    }
+
+    private function cleanupPoliciesForDeletedTypeSafely(string $typeKey, ?int $actorUserId): void
+    {
+        try {
+            $service = $this->ciPolicyService ?? new CiPolicyEvaluationService(
+                policyRepository:   new CiPolicyRepository($this->pdo),
+                cmdbRepository:     $this->cmdbRepository,
+                auditLogger:        new AuditLogRepository($this->pdo),
+                pdo:                $this->pdo,
+                clock:              $this->clock,
+                templateRepository: $this->templateRepository,
+            );
+            $service->handleDeletedCiType($typeKey, $actorUserId);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne Policy-Tabellen
+        }
     }
 }
 

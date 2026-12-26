@@ -374,6 +374,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveCategoryDto.php
 │   │   ├── SaveCertificationScheduleDto.php
 │   │   ├── SaveChangeTemplateDto.php
+│   │   ├── SaveCiPolicyRuleDto.php
 │   │   ├── SaveCmdbTypeTemplateDto.php
 │   │   ├── SaveCustomGroupDto.php
 │   │   ├── SaveDeploymentTypeDto.php
@@ -1218,6 +1219,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 092_add_custom_cmdb_device_types.sql
 │   │   ├── 093_extend_contracts_documents_and_policies.sql
 │   │   ├── 094_add_ticket_auto_close.sql
+│   │   ├── 095_extend_cmdb_health_policies.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1311,7 +1313,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 091_add_cmdb_numbering_templates.sql
 │   │   │   ├── 092_add_custom_cmdb_device_types.sql
 │   │   │   ├── 093_extend_contracts_documents_and_policies.sql
-│   │   │   └── 094_add_ticket_auto_close.sql
+│   │   │   ├── 094_add_ticket_auto_close.sql
+│   │   │   └── 095_extend_cmdb_health_policies.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1405,7 +1408,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 091_add_cmdb_numbering_templates.sql
 │   │   │   ├── 092_add_custom_cmdb_device_types.sql
 │   │   │   ├── 093_extend_contracts_documents_and_policies.sql
-│   │   │   └── 094_add_ticket_auto_close.sql
+│   │   │   ├── 094_add_ticket_auto_close.sql
+│   │   │   └── 095_extend_cmdb_health_policies.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1499,7 +1503,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 091_add_cmdb_numbering_templates.sql
 │   │       ├── 092_add_custom_cmdb_device_types.sql
 │   │       ├── 093_extend_contracts_documents_and_policies.sql
-│   │       └── 094_add_ticket_auto_close.sql
+│   │       ├── 094_add_ticket_auto_close.sql
+│   │       └── 095_extend_cmdb_health_policies.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1680,6 +1685,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 110-contract-documents-and-health-policies.md
 │   │   ├── 111-unified-toast-notifications-and-scroll-preservation.md
 │   │   ├── 112-automatic-ticket-closure-from-resolved.md
+│   │   ├── 113-configurable-cmdb-health-policies.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1807,6 +1813,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── api.js
 │   │       │   ├── catalog.js
 │   │       │   ├── cmdb_assets.js
+│   │       │   ├── cmdb_health.js
 │   │       │   ├── collision.js
 │   │       │   ├── contracts.js
 │   │       │   ├── deflection.js
@@ -1892,6 +1899,7 @@ serviceanker/                       # Repository-Root
 │       ├── CannedResponsesAndMacrosTest.php
 │       ├── CategoryManagementTest.php
 │       ├── CmdbAssetTrackingAndDiscoveryTest.php
+│       ├── CmdbHealthPoliciesTest.php
 │       ├── CmdbNumberingTemplatesTest.php
 │       ├── CmdbPositionResponsibilitiesAndEditTest.php
 │       ├── CmdbTypeTemplatesTest.php

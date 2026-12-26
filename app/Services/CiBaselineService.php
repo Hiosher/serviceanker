@@ -10,8 +10,10 @@ use App\Exceptions\ValidationException;
 use App\Models\CiBaseline;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\CiBaselineRepository;
+use App\Repositories\CiPolicyRepository;
 use App\Repositories\CmdbRepository;
 use PDO;
+use Throwable;
 
 /**
  * Domänen-Service für ITIL Configuration Baselines und Snapshot-Vergleiche (F-044).
@@ -164,6 +166,9 @@ class CiBaselineService
             ));
 
             $this->pdo->commit();
+
+            // Betroffene CIs unmittelbar gegen aktive CMDB-Policies (z. B. missing_baseline) neu bewerten (F-113)
+            $this->reEvaluateBaselineCisSafely($baselineId);
         } catch (\Throwable $e) {
             $this->pdo->rollBack();
             throw $e;
@@ -391,6 +396,26 @@ class CiBaselineService
     public function getBaselineItems(int $baselineId): array
     {
         return $this->baselineRepository->findItems($baselineId);
+    }
+
+    private function reEvaluateBaselineCisSafely(int $baselineId): void
+    {
+        try {
+            $items = $this->baselineRepository->findItems($baselineId);
+            $ciIds = array_map(static fn($item): int => $item->ciId, $items);
+            if ($ciIds === []) {
+                return;
+            }
+            $policyService = new CiPolicyEvaluationService(
+                policyRepository: new CiPolicyRepository($this->pdo),
+                cmdbRepository:   $this->cmdbRepository,
+                auditLogger:      $this->auditLogger,
+                pdo:              $this->pdo,
+            );
+            $policyService->evaluateCisByIds($ciIds);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne CMDB-Policy-Tabellen
+        }
     }
 }
 

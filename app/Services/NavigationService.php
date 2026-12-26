@@ -277,7 +277,7 @@ final class NavigationService
             if ($isAdmin || $this->can('cmdb.drift_view', 'cmdb.drift_manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.drift_cockpit'), '/cmdb/drifts', str_starts_with($path, '/cmdb/drifts'));
             }
-            if ($isAdmin || $this->can('cmdb.policy_manage')) {
+            if ($isAdmin || $this->can('cmdb.view', 'cmdb.policy_manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.health_policies'), '/cmdb/health', str_starts_with($path, '/cmdb/health'));
             }
             if ($isAdmin || $this->can('cmdb.manage')) {

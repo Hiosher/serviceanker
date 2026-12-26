@@ -263,13 +263,13 @@ Controls management of hardware, software, network, and infrastructure assets (`
 
 | Permission Slug | Official Short Description | Detailed Purpose & Technical Effect | Default Roles |
 | :--- | :--- | :--- | :--- |
-| **`cmdb.view`** | View Configuration Items (assets) and dependencies | Grants read access to the CMDB asset directory (`/cmdb`), asset detail view (`/cmdb/{id}`) including topology/dependency tree (`ci_relationships`), QR/barcode label printing (`/cmdb/{id}/label`), and mobile scan view (`/cmdb/scan/{assetTag}`). | `agent`, `teamlead`, `approver`, `revisor`, `asset_manager`, `admin` |
+| **`cmdb.view`** | View Configuration Items (assets) and dependencies | Grants read access to the CMDB asset directory (`/cmdb`), asset detail view (`/cmdb/{id}`) including topology/dependency tree (`ci_relationships`), the Configuration Health Dashboard (`/cmdb/health`, read-only, F-113), QR/barcode label printing (`/cmdb/{id}/label`), and mobile scan view (`/cmdb/scan/{assetTag}`). | `agent`, `teamlead`, `approver`, `revisor`, `asset_manager`, `admin` |
 | **`cmdb.manage`** | Create and edit Configuration Items | Permits full administration of Configuration Items, maintenance of type-specific JSON attribute templates (`/admin/cmdb/templates`, `/admin/cmdb/templates/{type}`), and management of API keys for external discovery scanners (`/admin/cmdb/api-keys`). | `agent`, `teamlead`, `asset_manager`, `admin` |
 | **`cmdb.api_ingest`** | Use CMDB Ingest API for discovery scanners | Technical permission for automated ingestion of hardware and software inventory data via the REST endpoint `POST /api/v1/cmdb/ingest` (e.g., from Lansweeper, Microsoft Intune, OCS Inventory, or Ansible Facts). | `asset_manager`, `admin` |
 | **`cmdb.baseline_manage`** | Create, freeze, approve, and compare configuration baselines | Allows creating and managing target configuration states (`/cmdb/baselines`), approving baselines (`POST /cmdb/baselines/{id}/approve`), and calculating side-by-side diffs (`/cmdb/baselines/{id}/diff`, F-043). | `teamlead`, `approver`, `admin` |
 | **`cmdb.drift_manage`** | Resolve, accept, or remediate detected Configuration Drifts | Authorizes resolving unauthorized changes in the Drift Cockpit (`/cmdb/drifts`, `POST /cmdb/drifts/{id}/resolve`) by accepting the drift into the baseline or triggering rollback (F-043). | `admin` |
 | **`cmdb.drift_view`** | View detected Configuration Drifts and deviations | Grants visibility into open and historical Configuration Drifts in the cockpit (`/cmdb/drifts`) and drift alerts on individual CIs (F-043). | `agent`, `teamlead`, `revisor`, `admin` |
-| **`cmdb.policy_manage`** | Manage and manually run Configuration Health & Policy rules | Grants access to the CMDB Health Dashboard (`/cmdb/health`) and running manual policy audits (`POST /cmdb/health/run`, F-043). | `admin` |
+| **`cmdb.policy_manage`** | Manage and manually run Configuration Health & Policy rules | Authorizes creating, editing, enabling/disabling, and deleting (custom) CMDB policy rules (`POST /cmdb/health/rules*`) as well as running manual policy audits (`POST /cmdb/health/run`, F-043, F-113). Read-only access to `/cmdb/health` is already covered by `cmdb.view`. | `teamlead`, `asset_manager`, `admin` |
 | **`cmdb.topology_view`** | View interactive topology and blast-radius maps | Grants access to the interactive topology graph (`/cmdb/{id}/topology`, `/api/v1/cmdb/{id}/topology`) and cascade blast-radius analysis (F-043). | `agent`, `teamlead`, `approver`, `revisor`, `admin` |
 | **`cmdb.external.manage`** | Manage external CMDB connectors and credentials | Permits full administration of external CMDB connections (`/admin/cmdb/external`), adding/editing providers (e.g., i-doit), storing encrypted API tokens, and configuring sync intervals (F-045). | `admin` |
 | **`cmdb.external.sync`** | Trigger manual CMDB synchronization and check status | Permits triggering manual inbound synchronizations (`POST /admin/cmdb/external/{id}/sync-now`) and reviewing sync status and connection diagnostics (F-045). | `teamlead`, `admin` |
@@ -533,7 +533,7 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 25 | `cmdb.external.resolve_conflicts` | `cmdb` | – | – | ✅ | – | – | ✅ | ✅ |
 | 26 | `cmdb.external.sync` | `cmdb` | – | – | ✅ | – | – | ✅ | ✅ |
 | 27 | `cmdb.manage` | `cmdb` | – | ✅ | ✅ | – | – | ✅ | ✅ |
-| 28 | `cmdb.policy_manage` | `cmdb` | – | – | – | – | – | – | ✅ |
+| 28 | `cmdb.policy_manage` | `cmdb` | – | – | ✅ | – | – | ✅ | ✅ |
 | 29 | `cmdb.topology_view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 30 | `cmdb.view` | `cmdb` | – | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 31 | `contract.create` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |

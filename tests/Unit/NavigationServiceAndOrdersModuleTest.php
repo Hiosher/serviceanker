@@ -244,7 +244,7 @@ final class NavigationServiceAndOrdersModuleTest
             }
             $this->assert(!isset($reqGroupMap['cmdb']), 'Requester sieht keine CMDB-Gruppe in der Sidebar');
 
-            // 2. Agent mit cmdb.view, cmdb.manage, cmdb.drift_view sieht Inventar, Baselines, Drift-Cockpit & Vorlagen, aber NICHT Health & Policies
+            // 2. Agent mit cmdb.view, cmdb.manage, cmdb.drift_view sieht Inventar, Baselines, Drift-Cockpit, Health & Policies (lesend, F-113) & Vorlagen
             $agentPerms = ['cmdb.view', 'cmdb.manage', 'cmdb.drift_view', 'cmdb.topology_view'];
             $agentNav = new NavigationService(
                 permissionChecker: static fn (string $perm): bool => in_array($perm, $agentPerms, true)
@@ -262,10 +262,10 @@ final class NavigationServiceAndOrdersModuleTest
             $this->assert(in_array('/cmdb', $agentHrefs, true), 'Agent sieht Inventar (/cmdb)');
             $this->assert(in_array('/cmdb/baselines', $agentHrefs, true), 'Agent sieht Baselines (/cmdb/baselines)');
             $this->assert(in_array('/cmdb/drifts', $agentHrefs, true), 'Agent sieht Drift-Cockpit (/cmdb/drifts)');
-            $this->assert(!in_array('/cmdb/health', $agentHrefs, true), 'Agent ohne cmdb.policy_manage sieht Health & Policies NICHT');
+            $this->assert(in_array('/cmdb/health', $agentHrefs, true), 'Agent mit cmdb.view sieht Health & Policies lesend (/cmdb/health, F-113)');
             $this->assert(in_array('/admin/cmdb/templates', $agentHrefs, true), 'Agent mit cmdb.manage sieht CMDB-Vorlagen');
 
-            // 3. Approver mit cmdb.view & cmdb.baseline_manage sieht weder Drift-Cockpit noch Health & Policies
+            // 3. Approver mit cmdb.view & cmdb.baseline_manage sieht kein Drift-Cockpit, aber Health & Policies lesend (F-113)
             $approverNav = new NavigationService(
                 permissionChecker: static fn (string $perm): bool => in_array($perm, ['cmdb.view', 'cmdb.baseline_manage'], true)
             );
@@ -282,7 +282,7 @@ final class NavigationServiceAndOrdersModuleTest
             $this->assert(in_array('/cmdb', $approverHrefs, true), 'Approver sieht Inventar');
             $this->assert(in_array('/cmdb/baselines', $approverHrefs, true), 'Approver sieht Baselines');
             $this->assert(!in_array('/cmdb/drifts', $approverHrefs, true), 'Approver ohne cmdb.drift_view sieht Drift-Cockpit NICHT');
-            $this->assert(!in_array('/cmdb/health', $approverHrefs, true), 'Approver ohne cmdb.policy_manage sieht Health & Policies NICHT');
+            $this->assert(in_array('/cmdb/health', $approverHrefs, true), 'Approver mit cmdb.view sieht Health & Policies lesend (/cmdb/health, F-113)');
 
             // 4. Admin sieht alle CMDB-Einträge inkl. Health & Policies
             $adminNav = new NavigationService(

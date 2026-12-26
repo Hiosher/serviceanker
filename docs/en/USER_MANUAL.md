@@ -887,7 +887,7 @@ The SACM module extends the asset inventory with comprehensive configuration gov
 * **Side-by-Side Diff Engine (`/cmdb/baselines/{id}/diff`):** Direct comparison of a baseline against the current live actual state or earlier baselines with visual highlighting of attribute deviations.
 * **Drift Cockpit (`/cmdb/drifts`):** Automated detection of unauthorized deviations (*Configuration Drift*) between actual state (e.g., from discovery scans) and approved target state. Provides 1-click actions to accept changes into the baseline or revert them on the CI.
 * **Interactive Topology & Blast-Radius Graph (`/cmdb/{id}/topology`):** Native SVG visualization of system and service dependencies with zoom/pan and automated cascade analysis to identify endangered upstream business services and SLAs during outages or maintenance.
-* **Configuration Health & Policies (`/cmdb/health`):** Central overview of automated CMDB data-quality policy checks (missing owners, orphaned CIs, missing maintenance contracts, stale records), including manual audit triggers.
+* **Configuration Health & Policies (`/cmdb/health`):** Central overview of automated CMDB data-quality policy checks (including missing or inactive owners/vacant positions, missing core or custom fields, orphaned CIs, missing maintenance contracts, stale records, missing baselines, open drifts, unclassified access control, and exposed/high-criticality systems) with a filter bar (severity, rule, device type), real-time evaluation on updates, and — with appropriate permissions — direct rule management (create, edit, enable/disable, delete custom rules) plus manual audit triggers. Decommissioned CIs are automatically excluded.
 
 ---
 

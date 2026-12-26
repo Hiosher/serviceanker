@@ -7007,6 +7007,48 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     padding-bottom: 0;
 }
 
+.cmdb-policy-modal-dialog {
+    max-width: 680px;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.form-label-block {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+    color: var(--text-main);
+}
+
+.cmdb-policy-checkbox-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.55rem 0.65rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+}
+
+.cmdb-policy-checkbox-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.55rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    margin: 0;
+}
+
+.cmdb-policy-checkbox-pill input[type="checkbox"] {
+    margin: 0;
+}
+
 .cmdb-disposal-card {
     background: var(--bg-input);
     border-left: 4px solid var(--text-muted);

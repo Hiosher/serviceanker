@@ -37,7 +37,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
         <?php if (\App\Core\Session::hasPermission('cmdb.drift_view') || \App\Core\Session::hasPermission('cmdb.drift_manage')): ?>
             <a href="/cmdb/drifts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_drifts') ?></a>
         <?php endif; ?>
-        <?php if (\App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
+        <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
             <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
         <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('cmdb.manage')): ?>

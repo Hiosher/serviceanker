@@ -332,6 +332,7 @@ final class ImportService
         $updated = 0;
         $skipped = 0;
 
+        $touchedCmdbIds = [];
         try {
             foreach ($rawRows as $index => $row) {
                 $rowNumber = $index + 1;
@@ -351,11 +352,17 @@ final class ImportService
                 if ($val->action === 'update' && $val->existingId !== null) {
                     $handler->executeUpdate($template->entityType, $val->existingId, $val->normalizedData, $dto->userId);
                     $updated++;
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB) {
+                        $touchedCmdbIds[] = $val->existingId;
+                    }
                 } elseif ($val->action === 'skip') {
                     $skipped++;
                 } else {
-                    $handler->executeInsert($template->entityType, $val->normalizedData, $dto->userId);
+                    $newId = $handler->executeInsert($template->entityType, $val->normalizedData, $dto->userId);
                     $inserted++;
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $newId > 0) {
+                        $touchedCmdbIds[] = $newId;
+                    }
                 }
             }
 
@@ -393,6 +400,10 @@ final class ImportService
             );
 
             $this->pdo->commit();
+
+            if ($touchedCmdbIds !== []) {
+                $this->reEvaluateCmdbPoliciesSafely($touchedCmdbIds);
+            }
 
             return new ImportExecutionResultDto(
                 jobId: $jobId,
@@ -446,6 +457,7 @@ final class ImportService
         $skipped = 0;
         $failed = 0;
         $failedRowsData = [];
+        $touchedCmdbIds = [];
 
         foreach ($rawRows as $index => $row) {
             $rowNumber = $index + 1;
@@ -473,11 +485,17 @@ final class ImportService
                 if ($val->action === 'update' && $val->existingId !== null) {
                     $handler->executeUpdate($template->entityType, $val->existingId, $val->normalizedData, $dto->userId);
                     $updated++;
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB) {
+                        $touchedCmdbIds[] = $val->existingId;
+                    }
                 } elseif ($val->action === 'skip') {
                     $skipped++;
                 } else {
-                    $handler->executeInsert($template->entityType, $val->normalizedData, $dto->userId);
+                    $newId = $handler->executeInsert($template->entityType, $val->normalizedData, $dto->userId);
                     $inserted++;
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $newId > 0) {
+                        $touchedCmdbIds[] = $newId;
+                    }
                 }
                 $this->pdo->commit();
             } catch (Throwable $e) {
@@ -553,6 +571,10 @@ final class ImportService
             $this->clock->now()
         );
 
+        if ($touchedCmdbIds !== []) {
+            $this->reEvaluateCmdbPoliciesSafely($touchedCmdbIds);
+        }
+
         $errorUrl = $errorFileRelative !== null ? "/data/history/{$jobId}/errors" : null;
 
         return new ImportExecutionResultDto(
@@ -604,5 +626,24 @@ final class ImportService
         }
 
         return $this->csvParser->parseFile($filePath);
+    }
+
+    /**
+     * @param list<int> $ciIds
+     */
+    private function reEvaluateCmdbPoliciesSafely(array $ciIds): void
+    {
+        try {
+            $policyService = new CiPolicyEvaluationService(
+                policyRepository: new \App\Repositories\CiPolicyRepository($this->pdo),
+                cmdbRepository:   new \App\Repositories\CmdbRepository($this->pdo),
+                auditLogger:      $this->auditLogRepository,
+                pdo:              $this->pdo,
+                clock:            $this->clock,
+            );
+            $policyService->evaluateCisByIds($ciIds);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne CMDB-Policy-Tabellen
+        }
     }
 }

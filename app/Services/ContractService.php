@@ -222,6 +222,9 @@ class ContractService
 
             $this->commit();
             $this->reEvaluatePoliciesSafely($updated->id);
+            if ($existing->status !== $updated->status) {
+                $this->reEvaluateLinkedCisForContractSafely($updated->id);
+            }
             return $updated;
         } catch (Throwable $e) {
             $this->rollBack();
@@ -237,11 +240,21 @@ class ContractService
         }
 
         $storedFilenames = [];
+        $linkedCiIds = [];
         try {
             $attRepo = $this->attachmentRepository ?? new ContractAttachmentRepository($this->pdo);
             $storedFilenames = $attRepo->findStoredFilenamesByContractId($id);
         } catch (Throwable) {
             $storedFilenames = [];
+        }
+        try {
+            foreach ($this->contractRepository->getLinkedAssets($id) as $asset) {
+                if (isset($asset['id'])) {
+                    $linkedCiIds[] = (int) $asset['id'];
+                }
+            }
+        } catch (Throwable) {
+            $linkedCiIds = [];
         }
 
         $this->beginTransaction();
@@ -263,6 +276,9 @@ class ContractService
             ));
 
             $this->commit();
+            if ($linkedCiIds !== []) {
+                $this->reEvaluateCiPoliciesSafely($linkedCiIds);
+            }
         } catch (Throwable $e) {
             $this->rollBack();
             throw $e;
@@ -312,6 +328,7 @@ class ContractService
 
             $this->commit();
             $this->reEvaluatePoliciesSafely($contractId);
+            $this->reEvaluateCiPoliciesSafely([$ciItemId]);
         } catch (Throwable $e) {
             $this->rollBack();
             throw $e;
@@ -342,6 +359,7 @@ class ContractService
 
             $this->commit();
             $this->reEvaluatePoliciesSafely($contractId);
+            $this->reEvaluateCiPoliciesSafely([$ciItemId]);
         } catch (Throwable $e) {
             $this->rollBack();
             throw $e;
@@ -623,6 +641,45 @@ class ContractService
             $service->evaluateContractById($contractId);
         } catch (Throwable) {
             // Best-Effort bei noch nicht migrierten Test-Umgebungen
+        }
+    }
+
+    private function reEvaluateLinkedCisForContractSafely(int $contractId): void
+    {
+        try {
+            $ciIds = [];
+            foreach ($this->contractRepository->getLinkedAssets($contractId) as $asset) {
+                if (isset($asset['id'])) {
+                    $ciIds[] = (int) $asset['id'];
+                }
+            }
+            if ($ciIds !== []) {
+                $this->reEvaluateCiPoliciesSafely($ciIds);
+            }
+        } catch (Throwable) {
+            // Best-Effort
+        }
+    }
+
+    /**
+     * @param list<int> $ciIds
+     */
+    private function reEvaluateCiPoliciesSafely(array $ciIds): void
+    {
+        if ($ciIds === []) {
+            return;
+        }
+        try {
+            $ciPolicyService = new CiPolicyEvaluationService(
+                policyRepository: new \App\Repositories\CiPolicyRepository($this->pdo),
+                cmdbRepository:   new \App\Repositories\CmdbRepository($this->pdo),
+                auditLogger:      $this->auditLogRepository,
+                pdo:              $this->pdo,
+                clock:            $this->clock,
+            );
+            $ciPolicyService->evaluateCisByIds($ciIds);
+        } catch (Throwable) {
+            // Best-Effort bei isolierten Schemas ohne CMDB-Policy-Tabellen
         }
     }
 
