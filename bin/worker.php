@@ -15,6 +15,7 @@ declare(strict_types=1);
  *   php bin/worker.php mail:ingest
  *   php bin/worker.php webhook:queue
  *   php bin/worker.php sla:check
+ *   php bin/worker.php ticket:auto-close
  *   php bin/worker.php procurement:sla
  *   php bin/worker.php contract:monitor
  *   php bin/worker.php cmdb:sync
@@ -91,6 +92,7 @@ $runScripts = static function (array $scripts) use ($basePath, $isMaintenanceAct
 
 $periodicScripts = [
     'cron_sla_check.php',
+    'cron_ticket_auto_close.php',
     'cron_procurement_sla_check.php',
     'cron_mail_ingest.php',
     'cron_mail_queue.php',
@@ -160,6 +162,10 @@ switch ($action) {
         require $basePath . '/cli/cron_sla_check.php';
         break;
 
+    case 'ticket:auto-close':
+        require $basePath . '/cli/cron_ticket_auto_close.php';
+        break;
+
     case 'procurement:sla':
         require $basePath . '/cli/cron_procurement_sla_check.php';
         break;
@@ -217,6 +223,7 @@ switch ($action) {
         echo "  mail:ingest       E-Mail-Postfächer abrufen (IMAP / Graph)" . PHP_EOL;
         echo "  webhook:queue     Ausgehende Webhook-Ereignisse zustellen" . PHP_EOL;
         echo "  sla:check         SLA-Fristen prüfen und eskalieren" . PHP_EOL;
+        echo "  ticket:auto-close Gelöste Tickets nach Ablauf der Frist vorwarnen und automatisch schließen" . PHP_EOL;
         echo "  procurement:sla   Procurement-Gate-SLAs prüfen und eskalieren" . PHP_EOL;
         echo "  contract:monitor  Vertrags- und Lizenzfristen überwachen" . PHP_EOL;
         echo "  cmdb:sync         Externe CMDB-Connectoren synchronisieren" . PHP_EOL;

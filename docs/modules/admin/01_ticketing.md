@@ -16,7 +16,7 @@ Das Modul **Incident- & Request-Management (`ticketing`)** steuert die gesamte V
 | **Incident- & Service-Katalog-Vorlagen (DAG-Workflows)** | `/admin/templates` | `TemplateController`, `TemplateApiController` | `TemplateManagementService`, `ServiceCatalogValidator` (`service_catalog_items`) |
 | **SLA-Profile, Geschäftszeiten & Feiertage** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
 | **Automatische Routing-Regeln** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
-| **Ticket-Statusmaschine (ITIL vs. Individuell)** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine` (`system_settings`) |
+| **Ticket-Statusmaschine & Auto-Close** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine`, `TicketAutoCloseService` (`system_settings`) |
 | **Service-Center & Kategorien-Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
 | **E-Mail-Konten (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
 | **Zentrale Mail-Administration & Signaturen** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
@@ -44,9 +44,10 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
      * `sub_request` (Automatisches Child-Ticket in einem anderen Service-Center),
      * `webhook` (Aufruf eines externen Systems).
 
-### 2.2 Konfigurierbare Ticket-Statusübergänge (`/admin/transitions`)
+### 2.2 Konfigurierbare Ticket-Statusübergänge & Automatisches Schließen (`/admin/transitions`)
 * **ITIL-Standardmodus (`itil`):** Strikte Einhaltung der ITIL-Phasen (z. B. muss ein neues Ticket erst übernommen werden (`in_progress`), bevor eine Rückfrage (`pending_customer`) gestellt oder das Ticket gelöst werden kann).
 * **Individueller Modus (`custom` / KMU-Praxis-Preset):** Erlaubt die freie Konfiguration der Übergangsmatrix per Checkbox-Raster (z. B. direkte Rückfrage oder Sofortlösung aus Status `new`) sowie die Steuerung der Pflichtfeld-Regeln (*Lösungstext bei Gelöst*, *Kommentar bei Rückfrage*, *Begründung bei Wiedereröffnung*).
+* **Automatisches Schließen gelöster Tickets (`Gelöst` → `Geschlossen`):** Unabhängige Konfigurationskarte mit eigenem Speichern-Button (`POST /admin/settings/transitions/auto-close`) und aggregierter Live-Vorschau. Steuert Kalendertage (Standard: 7), einbezogene Ticket-Typen (Standard: Incident & Service Request), optionale Vorwarn-E-Mail (Standard: 2 Tage vorher inkl. Altticket-Schonfrist), Abschluss-E-Mail (zwei eigene System-E-Mail-Vorlagen) sowie optionalen Systemkommentar. Offene Genehmigungen, Kollaborationen, Unteraufgaben, offene Child-Tickets sowie Einzel-Ausnahmen am Ticket überspringen das automatische Schließen zuverlässig.
 
 ### 2.3 SLA-Matrix (`/admin/sla`) & Routing-Regeln (`/admin/routing-rules`)
 * **SLA-Profile:** Definiere Reaktions- und Lösungszeiten für `P1` bis `P4`, Geschäftszeiten pro Wochentag (z. B. Mo–Fr 08:00–17:00 Uhr) und regionale Feiertage.
@@ -80,6 +81,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 | `cli/cron_mail_ingest.php` | Alle 1–2 Minuten | Ruft eingehende E-Mails via MS Graph / IMAP ab, prüft Thread-Header (`In-Reply-To`, Ticketnummer im Betreff) und legt neue Tickets oder Kommentare an. |
 | `cli/cron_mail_queue.php` | Jede Minute | Verarbeitet ausgehende E-Mails aus `mail_queue` über das jeweils dem Service-Center zugeordnete Konto. |
 | `cli/cron_sla_check.php` | Alle 5 Minuten | Berechnet Netto-SLA-Restzeiten unter Berücksichtigung von Geschäftszeiten/Pausen und versendet Vorwarnungen (80 %) sowie SLA-Breach-Eskalationen. |
+| `cli/cron_ticket_auto_close.php` | Zyklisch (`bin/worker.php ticket:auto-close`) | Prüft gelöste Tickets gegen die konfigurierte Auto-Close-Frist, versendet einmalige Vorwarn-E-Mails (inkl. Schonfrist für Alttickets) und schließt fällige Tickets atomar mit Systemkommentar und Audit-Log. |
 
 ---
 

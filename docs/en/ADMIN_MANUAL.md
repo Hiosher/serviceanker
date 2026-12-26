@@ -392,6 +392,11 @@ Under **Service Configuration → Ticket Status Transitions** (`/admin/transitio
    * Regardless of the selected mode, the `revisor` role (`UserRole::REVISOR`) always remains technically and functionally read-only (`allowedNextStatuses()` always returns `[]`).
 4. **Audit Trail & Reset:**
    * Every modification (`POST /admin/settings/transitions`) and reset to the ITIL standard (`POST /admin/settings/transitions/reset`) is saved atomically in `system_settings` and recorded in the Audit Log as `ticket_state_machine_updated` or `ticket_state_machine_reset`.
+5. **Automatic Closure of Resolved Tickets (`Resolved` → `Closed`):**
+   * Directly below the transition matrices on `/admin/transitions`, a **standalone configuration card** with its own Save button (`POST /admin/settings/transitions/auto-close`) operates **independently of the state machine mode** (*ITIL Standard* or *Custom*) and remains untouched when resetting the transition matrices.
+   * **Parameters & Defaults:** Master enable toggle (default: active), shared waiting period in calendar days from the resolution timestamp (`1–365`, default: `7`), checkboxes per ticket type (default: **Incident** & **Service Request** active, **Problem** off), optional one-time **pre-closure warning email** (default: active, `2` days prior; protects already overdue legacy tickets by always sending a warning and waiting out the warning grace period first), toggle for the **closure email** (default: active, uses two dedicated editable system email templates without sending duplicate generic status emails), and an optional customizable public system comment (`{days}` placeholder).
+   * **Live Preview & Closure Guards:** An aggregated preview displays counts of resolved tickets due for warning, due for closure, skipped due to open blockers (pending approvals, open collaborations, open subtasks, or master tickets with open child tickets), or permanently exempted per ticket — without exposing confidential details.
+   * **Background Worker:** Periodic execution runs via `cli/cron_ticket_auto_close.php` (or `php bin/worker.php ticket:auto-close`) with maintenance drain guard and `flock()` overlap protection; all configuration changes, warnings, and closures are recorded immutably in the Audit Log.
 
 #### Comparison of Status Transitions: Strict ITIL Rulebook vs. Practical/SMB Preset
 

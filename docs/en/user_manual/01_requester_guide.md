@@ -208,7 +208,9 @@ As soon as the support team sets your ticket to **Resolved**, you receive a noti
 * **Is everything working as expected?**  
   Click the green **"Confirm Resolution & Close Ticket"** button inside the ticket. The ticket is closed immediately.
 * **Does the problem still persist?**  
-  Click **"Reopen"** and enter a brief reason (e.g., *"After rebooting, the error occurred again"*). The ticket immediately returns to In Progress and notifies the support team.
+  Click **"Reopen"** or simply post a public reply in the portal or reply directly to the email — whenever allowed by the transition rules, the ticket immediately returns to **In Progress** and notifies the support team.
+* **Automatic closure after waiting period:**  
+  Resolved tickets display the scheduled automatic closure date. If no reply is received by that date, the ticket is closed automatically (optionally preceded by a one-time reminder email).
 
 ---
 

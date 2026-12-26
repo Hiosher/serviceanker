@@ -388,11 +388,69 @@ if ($catalogItem !== null) {
                 <?php if ($ticket->resolutionSummary !== null && $ticket->resolutionSummary !== ''): ?>
                     <div class="resolution-box mt-lg">
                         <strong><?= svg_icon('check-circle', ['class' => 'icon text-success']) ?> <?= _e('tickets.show.resolution_heading') ?></strong>
-                        <p style="margin:0.35rem 0 0;"><?= nl2br(e($ticket->resolutionSummary)) ?></p>
+                        <p class="ticket-resolution-text"><?= nl2br(e($ticket->resolutionSummary)) ?></p>
                         <?php if ($ticket->resolvedAt !== null): ?>
                             <small class="text-muted">
                                 <?= _e('tickets.show.resolved_on', ['datetime' => format_datetime($ticket->resolvedAt, true)]) ?>
                             </small>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php
+                $showAutoClosePanel = ($autoCloseStatus instanceof \App\DTOs\TicketAutoCloseStatusDto)
+                    && (
+                        ($ticket->status === \App\Enums\TicketStatus::RESOLVED && ($autoCloseStatus->isApplicable || $autoCloseStatus->isExempt))
+                        || ($ticket->status !== \App\Enums\TicketStatus::CLOSED && $autoCloseStatus->isExempt && !empty($canToggleAutoCloseExempt))
+                    );
+                ?>
+                <?php if ($showAutoClosePanel): ?>
+                    <div class="ticket-auto-close-box mt-md <?= $autoCloseStatus->isExempt ? 'is-exempt' : ($autoCloseStatus->isBlocked() ? 'is-blocked' : '') ?>">
+                        <div class="ticket-auto-close-info">
+                            <div class="ticket-auto-close-headline">
+                                <?= svg_icon('clock', ['class' => 'icon']) ?>
+                                <?php if ($autoCloseStatus->isExempt): ?>
+                                    <strong><?= _e('tickets.auto_close.banner_exempt_title') ?></strong>
+                                    <span class="badge badge-warning"><?= _e('tickets.auto_close.badge_exempt') ?></span>
+                                <?php elseif ($autoCloseStatus->isBlocked()): ?>
+                                    <strong><?= _e('tickets.auto_close.banner_blocked_title') ?></strong>
+                                    <span class="badge badge-warning"><?= _e('tickets.auto_close.badge_blocked') ?></span>
+                                <?php elseif ($autoCloseStatus->scheduledCloseAt !== null): ?>
+                                    <strong><?= _e('tickets.auto_close.banner_scheduled_title', ['date' => format_date($autoCloseStatus->scheduledCloseAt)]) ?></strong>
+                                    <span class="badge badge-info"><?= _e('tickets.auto_close.badge_scheduled') ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <?php if ($autoCloseStatus->isExempt): ?>
+                                <small class="text-muted"><?= _e('tickets.auto_close.banner_exempt_desc') ?></small>
+                            <?php elseif ($autoCloseStatus->isBlocked()): ?>
+                                <?php
+                                $reasonLabels = array_map(
+                                    static fn(string $r): string => __('tickets.auto_close.block_reason.' . $r),
+                                    $autoCloseStatus->blockingReasons
+                                );
+                                ?>
+                                <small class="text-muted"><?= _e('tickets.auto_close.banner_blocked_desc', ['reasons' => implode(', ', $reasonLabels)]) ?></small>
+                            <?php elseif ($autoCloseStatus->scheduledCloseAt !== null): ?>
+                                <small class="text-muted">
+                                    <?= _e('tickets.auto_close.banner_scheduled_desc', ['date' => format_date($autoCloseStatus->scheduledCloseAt)]) ?>
+                                    <?php if ($autoCloseStatus->warningSentAt !== null): ?>
+                                        · <?= _e('tickets.auto_close.warning_sent_on', ['datetime' => format_datetime($autoCloseStatus->warningSentAt)]) ?>
+                                    <?php endif; ?>
+                                </small>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($canToggleAutoCloseExempt)): ?>
+                            <form method="post" action="/tickets/<?= (int) $ticket->id ?>/auto-close-exempt" class="inline-form">
+                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                <input type="hidden" name="exempt" value="<?= $autoCloseStatus->isExempt ? '0' : '1' ?>">
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    <?php if ($autoCloseStatus->isExempt): ?>
+                                        <?= svg_icon('play') ?> <?= _e('tickets.auto_close.btn_resume') ?>
+                                    <?php else: ?>
+                                        <?= svg_icon('pause') ?> <?= _e('tickets.auto_close.btn_exempt') ?>
+                                    <?php endif; ?>
+                                </button>
+                            </form>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
@@ -859,8 +917,13 @@ if ($catalogItem !== null) {
                             }
 
                             $isExternalSender = false;
-                            $authorDisplayName = $comment->authorName;
-                            $authorRoleBadge = $comment->authorRole->label();
+                            if ($comment->isSystem()) {
+                                $authorDisplayName = __('tickets.auto_close.system_author_name');
+                                $authorRoleBadge   = __('tickets.auto_close.system_badge');
+                            } else {
+                                $authorDisplayName = $comment->authorName;
+                                $authorRoleBadge   = $comment->authorRole->label();
+                            }
 
                             if ($comment->isEmail && $commentEmail !== null && $commentEmail->direction->isInbound()) {
                                 $reqEmail = strtolower(trim((string) ($ticket->requesterEmail ?? '')));

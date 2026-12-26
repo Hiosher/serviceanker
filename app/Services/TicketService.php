@@ -781,6 +781,14 @@ final readonly class TicketService
                 );
             }
 
+            // Neue Gelöst-Phase oder Wiedereröffnung startet den Auto-Close-Vorwarnzyklus sauber neu (auto_close_exempt bleibt erhalten, F-112)
+            if (
+                $dto->targetStatus === TicketStatus::RESOLVED
+                || ($dto->targetStatus->isOpen() && in_array($ticket->status, [TicketStatus::RESOLVED, TicketStatus::CLOSED], true))
+            ) {
+                $this->ticketRepository->clearAutoCloseWarningSentAt($ticket->id);
+            }
+
             if ($cleanComment !== '') {
                 $this->ticketRepository->insertComment(
                     ticketId:   $ticket->id,
@@ -1256,13 +1264,22 @@ final readonly class TicketService
             }
 
             // Wenn der Melder oder ein externer Dritter (per E-Mail) antwortet, wechselt das Ticket automatisch zurück in "In Bearbeitung"
+            // (gilt für Pending-Status sowie für RESOLVED sofern die Melder-Matrix Gelöst -> In Bearbeitung zulässt, F-112)
             $autoResumed = false;
             $previousPendingStatus = null;
+            $resetResolutionTimestamps = false;
             if (!$dto->isInternal) {
                 if ($ticket->status === TicketStatus::PENDING_CUSTOMER && ($dto->authorId === $ticket->requesterId || $dto->isEmail)) {
                     $previousPendingStatus = TicketStatus::PENDING_CUSTOMER;
                 } elseif ($ticket->status === TicketStatus::PENDING_VENDOR && $dto->isEmail) {
                     $previousPendingStatus = TicketStatus::PENDING_VENDOR;
+                } elseif (
+                    $ticket->status === TicketStatus::RESOLVED
+                    && ($dto->authorId === $ticket->requesterId || $dto->isEmail)
+                    && $this->stateMachine->canTransition(TicketStatus::RESOLVED, TicketStatus::IN_PROGRESS, UserRole::REQUESTER)
+                ) {
+                    $previousPendingStatus = TicketStatus::RESOLVED;
+                    $resetResolutionTimestamps = true;
                 }
             }
 
@@ -1271,11 +1288,14 @@ final readonly class TicketService
                     ticketId:          $ticket->id,
                     newStatus:         TicketStatus::IN_PROGRESS,
                     resolutionSummary: $ticket->resolutionSummary,
-                    resolvedAtUtc:     $ticket->resolvedAt,
-                    closedAtUtc:       $ticket->closedAt,
+                    resolvedAtUtc:     $resetResolutionTimestamps ? null : $ticket->resolvedAt,
+                    closedAtUtc:       $resetResolutionTimestamps ? null : $ticket->closedAt,
                     expectedVersion:   $ticket->version,
                     nowUtc:            $now,
                 );
+                if ($resetResolutionTimestamps) {
+                    $this->ticketRepository->clearAutoCloseWarningSentAt($ticket->id);
+                }
                 $autoResumed = true;
             }
 

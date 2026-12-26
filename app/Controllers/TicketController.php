@@ -48,6 +48,7 @@ use App\Services\CmdbService;
 use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
+use App\Services\TicketAutoCloseService;
 use App\Services\TicketCollaborationService;
 use App\Services\TicketCustomFieldFormatterService;
 use App\Services\TicketEmailService;
@@ -88,6 +89,7 @@ final readonly class TicketController
         private ?\App\Repositories\AuditLogRepository $auditLogRepository = null,
         private ?\App\Services\ServiceCenterScopeService $scopeService = null,
         private ?TicketCustomFieldFormatterService $customFieldFormatter = null,
+        private ?TicketAutoCloseService $ticketAutoCloseService = null,
     ) {}
 
     public function index(Request $request): void
@@ -1052,12 +1054,28 @@ final readonly class TicketController
             }
         }
 
+        $autoCloseStatus = null;
+        if ($this->ticketAutoCloseService !== null) {
+            try {
+                $autoCloseStatus = $this->ticketAutoCloseService->getTicketStatusSummary($ticket);
+            } catch (Throwable) {
+                $autoCloseStatus = null;
+            }
+        }
+        $canToggleAutoCloseExempt = $hasStaffCenterAccess
+            && !$role->isReadOnly()
+            && $role !== UserRole::APPROVER
+            && $role->isStaff()
+            && $ticket->status !== TicketStatus::CLOSED;
+
         View::render('tickets/show', [
             'pageTitle'                  => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'                     => $details['ticket'],
             'catalogItem'                => $details['catalogItem'],
             'formattedCustomFields'      => $formattedCustomFields,
             'changeDetail'               => $changeDetail,
+            'autoCloseStatus'            => $autoCloseStatus,
+            'canToggleAutoCloseExempt'   => $canToggleAutoCloseExempt,
             'linkedProblem'              => $linkedProblem,
             'majorIncident'              => $majorIncident,
             'cannedResponses'            => $cannedResponsesPayload,
@@ -1347,6 +1365,47 @@ final readonly class TicketController
             Response::abort($request, 403, $e->getMessage());
         } catch (NotFoundException $e) {
             Response::abort($request, 404, $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * Schaltet die dauerhafte Per-Ticket-Ausnahme gegen automatisches Schließen um (F-112).
+     */
+    public function toggleAutoCloseExempt(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        $role     = $this->currentUserRole();
+        $exempt   = in_array(strtolower(trim((string) $request->input('exempt', '0'))), ['1', 'true', 'on', 'yes'], true);
+
+        if ($this->ticketAutoCloseService === null) {
+            Response::abort($request, 503, Translator::trans('tickets.auto_close.errors.service_unavailable'));
+            return;
+        }
+
+        try {
+            $updated = $this->ticketAutoCloseService->setTicketExempt(
+                ticketId:    $ticketId,
+                exempt:      $exempt,
+                actorUserId: $userId,
+                actorRole:   $role,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            $flashKey = $updated->autoCloseExempt
+                ? 'tickets.auto_close.flash_exempt_enabled'
+                : 'tickets.auto_close.flash_exempt_disabled';
+            Session::flash('success', Translator::trans($flashKey));
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('tickets.auto_close.flash_exempt_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/tickets/' . $ticketId);

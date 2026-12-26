@@ -208,7 +208,9 @@ Sobald das Support-Team dein Ticket auf **Gelöst (Resolved)** setzt, erhältst 
 * **Funktioniert alles wie gewünscht?**  
   Klicke im Ticket auf die grüne Schaltfläche **„Lösung bestätigen & Ticket schließen“**. Der Vorgang wird sofort abgeschlossen.
 * **Besteht das Problem weiterhin?**  
-  Klicke auf **„Wiedereröffnen“**, gib eine kurze Begründung ein (z. B. *„Nach dem Neustart trat der Fehler erneut auf“*). Das Ticket springt sofort wieder in den Bearbeitungs-Status zurück und benachrichtigt das Support-Team.
+  Klicke auf **„Wiedereröffnen“** oder schreibe einfach eine öffentliche Antwort im Portal bzw. antworte direkt auf die E-Mail – das Ticket springt (sofern die Übergangsregeln dies zulassen) sofort wieder in den Status **In Bearbeitung** zurück und benachrichtigt das Support-Team.
+* **Automatisches Schließen nach Fristablauf:**  
+  Am gelösten Ticket wird dir das voraussichtliche automatische Schließdatum angezeigt. Erfolgt bis dahin keine Rückmeldung, wird der Vorgang (optional nach einer einmaligen Erinnerungs-E-Mail vorab) automatisch geschlossen.
 
 ---
 

@@ -128,8 +128,9 @@ Je nach Zielstatus prüft die [`TicketStateMachine`](../../app/Services/TicketSt
 
 ### 3.4 Automatische Statusübergänge durch Nebenaktionen
 
-Um Doppelarbeit zu vermeiden, führt ServiceAnker bei bestimmten Benutzerinteraktionen automatische Statusübergänge aus:
-* **Antwort des Melders:** Befindet sich ein Ticket im Status `pending_customer` (Warten auf Rückmeldung) und der Melder sendet einen neuen Kommentar oder antwortet per E-Mail, wechselt das Ticket **vollautomatisch zurück auf `in_progress`** (In Bearbeitung). Die SLA-Pausierung wird beendet und das Support-Team benachrichtigt.
+Um Doppelarbeit zu vermeiden, führt ServiceAnker bei bestimmten Benutzerinteraktionen und Fristen automatische Statusübergänge aus:
+* **Antwort des Melders oder eingehende E-Mail:** Befindet sich ein Ticket im Status `pending_customer` (Warten auf Rückmeldung) oder `resolved` (Gelöst) und der Melder sendet einen öffentlichen Kommentar im Portal oder es geht eine E-Mail-Antwort ein, wechselt das Ticket **vollautomatisch zurück auf `in_progress`** (In Bearbeitung – bei `resolved` gemäß Melder-Übergangsmatrix; öffentliche Bearbeiter-Kommentare im Portal eröffnen ein gelöstes Ticket nicht wieder). Die SLA-Pausierung wird beendet bzw. der Lösungszeitpunkt zurückgesetzt und das Support-Team benachrichtigt.
+* **Automatisches Schließen gelöster Tickets (`resolved` → `closed`):** Gelöste Tickets aktivierter Ticket-Typen werden nach Ablauf der unter `/admin/transitions` konfigurierten Kalendertage (optional nach einer einmaligen Vorwarn-E-Mail) automatisch per Systemkommentar geschlossen, sofern keine Sperre (offene Genehmigungen, Zuarbeiten, Unteraufgaben oder offene Child-Tickets) vorliegt. Über die Schaltfläche **„Automatisches Schließen aussetzen“** am Ticket können berechtigte Bearbeiter einzelne Tickets dauerhaft von der Automatik ausnehmen.
 * **Erstzuweisung eines neuen Tickets:** Wird ein Ticket im Status `new` erstmals einem Bearbeiter zugewiesen (z. B. über den Button *„Mir zuweisen“*), wechselt der Status im strikten ITIL-Modus automatisch auf `assigned` (bzw. im Praxis-Modus direkt auf `in_progress`).
 
 ### 3.5 Vollständige Matrix der Ticket-Berechtigungen nach Rolle (RBAC)

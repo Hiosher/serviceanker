@@ -18,6 +18,8 @@ use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
 use App\DTOs\SaveAppearanceSettingsDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
+use App\DTOs\TicketAutoCloseConfigDto;
+use App\DTOs\TicketAutoClosePreviewDto;
 use App\DTOs\TicketStateMachineConfigDto;
 use App\DTOs\UpdateLocalizationSettingsDto;
 use App\Enums\ColorScheme;
@@ -25,6 +27,7 @@ use App\Enums\DeploymentEnvironment;
 use App\Enums\ModuleRequestStatus;
 use App\Enums\StateMachineMode;
 use App\Enums\SystemModule;
+use App\Enums\TicketType;
 use App\Exceptions\ValidationException;
 use App\Repositories\IrmRepository;
 use App\Services\AppProcurementPdfService;
@@ -39,6 +42,7 @@ use App\Services\MaintenanceModeService;
 use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
 use App\Services\SystemHealthService;
+use App\Services\TicketAutoCloseService;
 use App\Services\TicketStateMachine;
 use DomainException;
 use Throwable;
@@ -48,6 +52,7 @@ final class SystemSettingsController
     private MaintenanceModeService $maintenanceService;
     private ModuleManagementService $moduleService;
     private TicketStateMachine $ticketStateMachine;
+    private TicketAutoCloseService $ticketAutoCloseService;
     private AppProcurementPdfService $procurementPdfService;
     private ColorSchemeService $colorSchemeService;
     private DocumentationVisibilityService $documentationVisibilityService;
@@ -68,6 +73,7 @@ final class SystemSettingsController
         ?ColorSchemeService $colorSchemeService = null,
         ?DocumentationVisibilityService $documentationVisibilityService = null,
         ?LocaleService $localeService = null,
+        ?TicketAutoCloseService $ticketAutoCloseService = null,
     ) {
         $this->systemHealthService            = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService             = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
@@ -85,6 +91,21 @@ final class SystemSettingsController
                 $this->ticketStateMachine = new TicketStateMachine($pdo, $auditLogger);
             } catch (Throwable) {
                 $this->ticketStateMachine = new TicketStateMachine();
+            }
+        }
+
+        if ($ticketAutoCloseService !== null) {
+            $this->ticketAutoCloseService = $ticketAutoCloseService;
+        } else {
+            try {
+                $pdo = Database::getConnection();
+                $this->ticketAutoCloseService = new TicketAutoCloseService(
+                    pdo:              $pdo,
+                    ticketRepository: new \App\Repositories\TicketRepository($pdo),
+                    auditLogger:      $auditLogger,
+                );
+            } catch (Throwable) {
+                $this->ticketAutoCloseService = new TicketAutoCloseService();
             }
         }
 
@@ -252,7 +273,7 @@ final class SystemSettingsController
     }
 
     /**
-     * Eigenständige Service-Konfigurationsansicht für Ticket-Statusübergänge (F-036 / F-099).
+     * Eigenständige Service-Konfigurationsansicht für Ticket-Statusübergänge & Auto-Close (F-036 / F-099 / F-112).
      */
     public function transitions(Request $request): void
     {
@@ -263,6 +284,15 @@ final class SystemSettingsController
             $stateMachineConfig = TicketStateMachine::createItilDefaultConfig();
         }
 
+        try {
+            $autoCloseConfig  = $this->ticketAutoCloseService->getConfiguration();
+            $autoClosePreview = $this->ticketAutoCloseService->getPreviewStats($autoCloseConfig);
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der Auto-Close-Konfiguration: ' . $e->getMessage());
+            $autoCloseConfig  = TicketAutoCloseService::createDefaultConfig();
+            $autoClosePreview = new TicketAutoClosePreviewDto(0, 0, 0, 0, 0);
+        }
+
         View::render('admin/transitions/index', [
             'pageTitle'                    => Translator::trans('admin_settings.transitions.page_title'),
             'stateMachineConfig'           => $stateMachineConfig,
@@ -270,6 +300,9 @@ final class SystemSettingsController
             'itilRequesterTransitions'     => TicketStateMachine::getItilDefaultRequesterTransitions(),
             'flexibleStaffTransitions'     => TicketStateMachine::getFlexibleDefaultStaffTransitions(),
             'flexibleRequesterTransitions' => TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
+            'autoCloseConfig'              => $autoCloseConfig,
+            'autoClosePreview'             => $autoClosePreview,
+            'allTicketTypes'               => TicketType::cases(),
         ]);
     }
 
@@ -809,6 +842,49 @@ final class SystemSettingsController
             Session::flash('success', Translator::trans('admin_settings.transitions.flash_reset'));
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('admin_settings.transitions.flash_reset_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/admin/transitions');
+    }
+
+    /**
+     * Speichert die Auto-Close-Konfiguration für gelöste Tickets unabhängig vom State-Machine-Modus (F-112).
+     */
+    public function saveAutoClose(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        $rawEnabledTypes = $request->post('enabled_types', []);
+        $enabledTypes    = is_array($rawEnabledTypes)
+            ? array_values(array_map(static fn(mixed $v): string => trim((string) $v), $rawEnabledTypes))
+            : [];
+
+        $dto = new TicketAutoCloseConfigDto(
+            enabled:           !empty($request->input('enabled')),
+            closeAfterDays:    (int) $request->input('close_after_days', TicketAutoCloseService::DEFAULT_CLOSE_DAYS),
+            enabledTypes:      $enabledTypes,
+            warningEnabled:    !empty($request->input('warning_enabled')),
+            warningDaysBefore: (int) $request->input('warning_days_before', TicketAutoCloseService::DEFAULT_WARNING_DAYS),
+            sendClosureEmail:  !empty($request->input('send_closure_email')),
+            closureComment:    (string) $request->input('closure_comment', ''),
+        );
+
+        try {
+            $saved = $this->ticketAutoCloseService->saveConfiguration(
+                dto:         $dto,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+
+            $flashKey = $saved->enabled
+                ? 'admin_settings.transitions.auto_close.flash_saved_enabled'
+                : 'admin_settings.transitions.auto_close.flash_saved_disabled';
+            Session::flash('success', Translator::trans($flashKey, ['days' => $saved->closeAfterDays]));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_settings.transitions.auto_close.flash_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/transitions');

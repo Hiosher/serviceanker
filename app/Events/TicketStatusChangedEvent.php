@@ -21,5 +21,6 @@ final readonly class TicketStatusChangedEvent
         public DateTimeImmutable $occurredAt,
         public ?string $ipAddress = null,
         public ?string $userAgent = null,
+        public bool $isAutoClose = false,
     ) {}
 }

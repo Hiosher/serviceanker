@@ -78,6 +78,43 @@ return [
             'signature' => "-- \nServiceAnker IT Service Desk",
         ],
 
+        'ticket_auto_close_warning' => [
+            'subject' => '[{ticket_number}] Reminder: Automatic closure on {auto_close_date} – {ticket_title}',
+            'body' => implode("\n", [
+                'Hello {recipient_name},',
+                '',
+                'Your ticket {ticket_number} ("{ticket_title}") is currently in status "Resolved".',
+                '',
+                'If no further reply is received, this ticket will be closed automatically on {auto_close_date} (in approx. {remaining_days} days, after {close_after_days} calendar days in total).',
+                '',
+                'If the issue is not yet fully resolved, simply reply to this email or post a comment in the portal to automatically reopen the ticket:',
+                '{ticket_url}',
+                '',
+                '{signature}',
+            ]),
+            'signature' => "-- \nServiceAnker IT Service Desk",
+        ],
+
+        'ticket_auto_closed' => [
+            'subject' => '[{ticket_number}] Automatically Closed: {ticket_title}',
+            'body' => implode("\n", [
+                'Hello {recipient_name},',
+                '',
+                'Your resolved ticket {ticket_number} ("{ticket_title}") has been automatically closed after {close_after_days} calendar days without further reply.',
+                '{#resolution_summary}',
+                '',
+                'Documented Resolution:',
+                '{resolution_summary}',
+                '{/resolution_summary}',
+                '',
+                'You can view the closed ticket at any time here:',
+                '{ticket_url}',
+                '',
+                '{signature}',
+            ]),
+            'signature' => "-- \nServiceAnker IT Service Desk",
+        ],
+
         'ticket_transferred' => [
             'subject' => '[{ticket_number}] Ticket Transferred to Service Center {target_center_name}: {ticket_title}',
             'body' => implode("\n", [
@@ -628,6 +665,9 @@ return [
         'approval_decision_label'       => 'Approval outcome (Approved / Rejected / Cancelled)',
         'approval_decided_by'           => 'Deciding user',
         'ticket_url'                    => 'Direct link to ticket',
+        'auto_close_date'               => 'Scheduled automatic closure date',
+        'auto_close_remaining_days'     => 'Remaining days until automatic closure',
+        'auto_close_days'               => 'Configured waiting period in calendar days',
         'feedback_url'                  => 'Personal feedback link',
         'sla_profile_name'              => 'SLA profile name',
         'consumed_percentage'           => 'Consumed SLA time in percent',

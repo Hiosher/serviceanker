@@ -11,7 +11,7 @@ final readonly class TicketComment
     public function __construct(
         public int $id,
         public int $ticketId,
-        public int $authorId,
+        public ?int $authorId,
         public string $authorName,
         public UserRole $authorRole,
         public string $body,
@@ -21,4 +21,9 @@ final readonly class TicketComment
         public ?int $emailId = null,
         public ?TicketEmail $email = null,
     ) {}
+
+    public function isSystem(): bool
+    {
+        return $this->authorId === null;
+    }
 }

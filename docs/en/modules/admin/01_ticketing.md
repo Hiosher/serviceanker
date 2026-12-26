@@ -16,7 +16,7 @@ The **Incident & Request Management (`ticketing`)** module controls the entire t
 | **Incident & Service Catalog Templates (DAG Workflows)** | `/admin/templates` | `TemplateController`, `TemplateApiController` | `TemplateManagementService`, `ServiceCatalogValidator` (`service_catalog_items`) |
 | **SLA Profiles, Business Hours & Holidays** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
 | **Automated Routing Rules** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
-| **Ticket State Machine (ITIL vs. Custom)** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine` (`system_settings`) |
+| **Ticket State Machine & Auto-Close** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine`, `TicketAutoCloseService` (`system_settings`) |
 | **Service Centers & Category Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
 | **Email Accounts (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
 | **Central Email Administration & Signatures** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
@@ -44,9 +44,10 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
      * `sub_request` (automatic child ticket in another Service Center),
      * `webhook` (callout to an external system).
 
-### 2.2 Configurable Ticket Status Transitions (`/admin/transitions`)
+### 2.2 Configurable Ticket Status Transitions & Automatic Closure (`/admin/transitions`)
 * **Strict ITIL Standard Mode (`itil`):** Strictly enforces ITIL lifecycle phases (for example, a new ticket must first be accepted into `in_progress` before requesting clarification via `pending_customer` or resolving the ticket).
 * **Custom Mode (`custom` / Practical SMB Preset):** Allows free configuration of the transition matrix via a checkbox grid (e.g., direct customer inquiry or immediate resolution from status `new`) as well as control over mandatory field rules (*Resolution text on Resolved*, *Comment on Waiting on Customer*, *Justification on Reopen*).
+* **Automatic Closure of Resolved Tickets (`Resolved` → `Closed`):** Independent configuration card with its own Save button (`POST /admin/settings/transitions/auto-close`) and aggregated live preview. Controls calendar days (default: 7), included ticket types (default: Incident & Service Request), optional one-time pre-closure warning email (default: 2 days prior, including legacy grace period), closure email (two dedicated system email templates), and an optional public system comment. Pending approvals, open collaborations, open subtasks, open child tickets, and per-ticket exemptions reliably skip automatic closure.
 
 ### 2.3 SLA Matrix (`/admin/sla`) & Routing Rules (`/admin/routing-rules`)
 * **SLA Profiles:** Define response and resolution targets for `P1` through `P4`, business hours per weekday (e.g., Mon–Fri 08:00–17:00), and regional public holidays.
@@ -80,6 +81,7 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 | `cli/cron_mail_ingest.php` | Every 1–2 minutes | Fetches incoming emails via MS Graph / IMAP, evaluates thread headers (`In-Reply-To`, ticket number in subject), and creates new tickets or comments. |
 | `cli/cron_mail_queue.php` | Every minute | Processes outbound emails from `mail_queue` using the mail account assigned to the respective Service Center. |
 | `cli/cron_sla_check.php` | Every 5 minutes | Calculates remaining net SLA times accounting for business hours/pauses and sends pre-warnings (80%) as well as SLA breach escalations. |
+| `cli/cron_ticket_auto_close.php` | Periodic (`bin/worker.php ticket:auto-close`) | Checks resolved tickets against the configured auto-close period, sends one-time pre-closure warning emails (including a grace period for legacy tickets), and atomically closes due tickets with a public system comment and audit entry. |
 
 ---
 

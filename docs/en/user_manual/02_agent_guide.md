@@ -128,8 +128,9 @@ Depending on the target status, [`TicketStateMachine`](../../../app/Services/Tic
 
 ### 3.4 Automatic Status Transitions Triggered by Side Actions
 
-To eliminate redundant manual work, ServiceAnker performs automatic status transitions during specific user interactions:
-* **Requester reply:** When a ticket is in `pending_customer` (Pending Customer) status and the requester posts a new comment or replies by email, the ticket **automatically transitions back to `in_progress`** (In Progress). The SLA pause ends and the support team is notified.
+To eliminate redundant manual work, ServiceAnker performs automatic status transitions during specific user interactions and waiting periods:
+* **Requester reply or inbound email:** When a ticket is in `pending_customer` (Pending Customer) or `resolved` (Resolved) status and the requester posts a public portal comment or an inbound email reply arrives, the ticket **automatically transitions back to `in_progress`** (for `resolved`, respecting the requester transition matrix; public portal comments by staff do not reopen a resolved ticket). Any SLA pause ends or the resolution timestamp is cleared, and the support team is notified.
+* **Automatic closure of resolved tickets (`resolved` → `closed`):** Resolved tickets of enabled types are automatically closed with a public system comment once the waiting period configured under `/admin/transitions` expires (optionally preceded by a one-time warning email), provided no blocker is open (pending approvals, open collaborations, open subtasks, or open child tickets). Authorized agents can permanently exempt individual tickets directly on the ticket page using **"Pause automatic closure"**.
 * **Initial assignment of a new ticket:** When a ticket in `new` status is assigned to an agent for the first time (e.g., via the *"Assign to Me"* button), its status automatically changes to `assigned` in strict ITIL mode (or directly to `in_progress` in pragmatic mode).
 
 ### 3.5 Complete Ticket Permission Matrix by Role (RBAC)

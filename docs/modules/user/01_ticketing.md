@@ -68,7 +68,7 @@ stateDiagram-v2
    * Fülle die dynamischen Zusatzfelder aus (inkl. eventueller CMDB-Asset-Auswahl oder abhängiger Pflichtfelder) und reiche die Anfrage ein.
 3. **Rückfragen beantworten & Lösung bestätigen (`/tickets/{id}`):**
    * Steht dein Ticket auf *Warten auf Rückmeldung*, schreibe einen Kommentar oder antworte direkt per E-Mail – das Ticket wechselt dadurch automatisch zurück auf *In Bearbeitung*.
-   * Ist das Ticket *Gelöst*, klicke auf **„Lösung bestätigen & Schließen“** oder bei fortbestehendem Problem auf **„Problem besteht weiterhin (Wiedereröffnen)“**.
+   * Ist das Ticket *Gelöst*, klicke auf **„Lösung bestätigen & Schließen“** oder antworte öffentlich im Portal bzw. per E-Mail, um das Ticket automatisch wiederzueröffnen (sofern die Melder-Matrix dies zulässt). Erfolgt bis zum angezeigten automatischen Schließdatum keine Rückmeldung, wird das Ticket (ggf. nach vorheriger Erinnerungs-E-Mail) automatisch geschlossen; Bearbeiter können das automatische Schließen am Ticket bei Bedarf dauerhaft aussetzen.
 
 ### 3.2 Für Bearbeiter & Teamleads (Agents & Teamleads): Effiziente Ticketbearbeitung
 1. **Warteschlange, Spaltenkopf-Filter & individuelle Spalten nutzen (`/tickets`):**

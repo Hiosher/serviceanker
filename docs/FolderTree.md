@@ -411,6 +411,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── TestLdapBindDto.php
 │   │   ├── TestLdapConnectionDto.php
 │   │   ├── TestMsGraphConnectionDto.php
+│   │   ├── TicketAutoCloseConfigDto.php
+│   │   ├── TicketAutoClosePreviewDto.php
+│   │   ├── TicketAutoCloseRunResultDto.php
+│   │   ├── TicketAutoCloseStatusDto.php
 │   │   ├── TicketCustomFieldsViewDto.php
 │   │   ├── TicketFilterDto.php
 │   │   ├── TicketHeartbeatDto.php
@@ -1021,6 +1025,7 @@ serviceanker/                       # Repository-Root
 │       ├── SystemHealthService.php
 │       ├── TemplateManagementService.php
 │       ├── TicketAiAssistantService.php
+│       ├── TicketAutoCloseService.php
 │       ├── TicketCollaborationService.php
 │       ├── TicketCustomFieldFormatterService.php
 │       ├── TicketDeflectionService.php
@@ -1099,6 +1104,7 @@ serviceanker/                       # Repository-Root
 │   ├── cron_procurement_sla_check.php
 │   ├── cron_sacm_policy_audit.php
 │   ├── cron_sla_check.php
+│   ├── cron_ticket_auto_close.php
 │   ├── cron_vulnerability_feed_sync.php
 │   ├── cron_vulnerability_recorrelate.php
 │   ├── cron_vulnerability_scanner_sync.php
@@ -1211,6 +1217,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 091_add_cmdb_numbering_templates.sql
 │   │   ├── 092_add_custom_cmdb_device_types.sql
 │   │   ├── 093_extend_contracts_documents_and_policies.sql
+│   │   ├── 094_add_ticket_auto_close.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1303,7 +1310,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 090_add_combined_certification_and_access_control.sql
 │   │   │   ├── 091_add_cmdb_numbering_templates.sql
 │   │   │   ├── 092_add_custom_cmdb_device_types.sql
-│   │   │   └── 093_extend_contracts_documents_and_policies.sql
+│   │   │   ├── 093_extend_contracts_documents_and_policies.sql
+│   │   │   └── 094_add_ticket_auto_close.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1396,7 +1404,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 090_add_combined_certification_and_access_control.sql
 │   │   │   ├── 091_add_cmdb_numbering_templates.sql
 │   │   │   ├── 092_add_custom_cmdb_device_types.sql
-│   │   │   └── 093_extend_contracts_documents_and_policies.sql
+│   │   │   ├── 093_extend_contracts_documents_and_policies.sql
+│   │   │   └── 094_add_ticket_auto_close.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1489,7 +1498,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 090_add_combined_certification_and_access_control.sql
 │   │       ├── 091_add_cmdb_numbering_templates.sql
 │   │       ├── 092_add_custom_cmdb_device_types.sql
-│   │       └── 093_extend_contracts_documents_and_policies.sql
+│   │       ├── 093_extend_contracts_documents_and_policies.sql
+│   │       └── 094_add_ticket_auto_close.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1669,6 +1679,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 109-custom-cmdb-device-types.md
 │   │   ├── 110-contract-documents-and-health-policies.md
 │   │   ├── 111-unified-toast-notifications-and-scroll-preservation.md
+│   │   ├── 112-automatic-ticket-closure-from-resolved.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1972,6 +1983,7 @@ serviceanker/                       # Repository-Root
 │       ├── SystemSettingsOrgPositionsFallbackTest.php
 │       ├── TemplateManagementTest.php
 │       ├── TicketActivityTrackingTest.php
+│       ├── TicketAutoCloseTest.php
 │       ├── TicketCollaborationAndAdhocApprovalsTest.php
 │       ├── TicketCustomFieldFormatterTest.php
 │       ├── TicketDetailErgonomicsTest.php

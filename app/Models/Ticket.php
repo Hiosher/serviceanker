@@ -61,6 +61,8 @@ final readonly class Ticket
         public bool $hasUnreadUpdate = false,
         public ?string $aiSummary = null,
         public ?DateTimeImmutable $aiSummaryGeneratedAt = null,
+        public ?DateTimeImmutable $autoCloseWarningSentAt = null,
+        public bool $autoCloseExempt = false,
     ) {}
 
     public function effectiveLastActivityAt(): DateTimeImmutable

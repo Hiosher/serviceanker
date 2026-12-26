@@ -644,6 +644,57 @@ class TicketRepository
         return $insertedId;
     }
 
+    /**
+     * Fügt einen revisionssicheren Systemkommentar ohne Benutzerkonto (author_id = NULL) hinzu (F-112).
+     */
+    public function insertSystemComment(
+        int $ticketId,
+        string $body,
+        DateTimeImmutable $nowUtc,
+        bool $isInternal = false,
+    ): int {
+        $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `ticket_comments` (
+                `ticket_id`,
+                `author_id`,
+                `body`,
+                `is_internal`,
+                `created_at`
+            ) VALUES (
+                :ticket_id,
+                NULL,
+                :body,
+                :is_internal,
+                :created_at
+            )
+        ");
+
+        $stmt->execute([
+            ':ticket_id'   => $ticketId,
+            ':body'        => $body,
+            ':is_internal' => $isInternal ? 1 : 0,
+            ':created_at'  => $timestamp,
+        ]);
+
+        $insertedId = (int) $this->pdo->lastInsertId();
+
+        $upd = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `updated_at` = :updated_at,
+                `last_activity_at` = :last_activity_at
+            WHERE `id` = :ticket_id
+        ");
+        $upd->execute([
+            ':ticket_id'        => $ticketId,
+            ':updated_at'       => $timestamp,
+            ':last_activity_at' => $timestamp,
+        ]);
+
+        return $insertedId;
+    }
+
     public function recordTicketActivity(
         int $ticketId,
         DateTimeImmutable $nowUtc,
@@ -721,6 +772,8 @@ class TicketRepository
                     THEN COALESCE(NULLIF(TRIM(te.`sender_name`), ''), te.`sender_email`)
                     WHEN u.`id` IS NOT NULL
                     THEN CONCAT(u.`first_name`, ' ', u.`last_name`)
+                    WHEN tc.`author_id` IS NULL
+                    THEN ''
                     ELSE 'Benutzer'
                 END AS `author_name`,
                 r.`slug` AS `author_role_slug`,
@@ -748,7 +801,11 @@ class TicketRepository
             $fallbackSql = "
                 SELECT
                     tc.*,
-                    COALESCE(CONCAT(u.`first_name`, ' ', u.`last_name`), 'Benutzer') AS `author_name`,
+                    CASE
+                        WHEN u.`id` IS NOT NULL THEN CONCAT(u.`first_name`, ' ', u.`last_name`)
+                        WHEN tc.`author_id` IS NULL THEN ''
+                        ELSE 'Benutzer'
+                    END AS `author_name`,
                     r.`slug` AS `author_role_slug`,
                     r.`base_role` AS `author_base_role`
                 FROM `ticket_comments` tc
@@ -1337,6 +1394,162 @@ class TicketRepository
         return $children;
     }
 
+    /**
+     * Zählt noch offene Child-Tickets eines Master-Tickets (Sperrprüfung für Auto-Close, F-112).
+     */
+    public function countOpenChildTickets(int $masterTicketId): int
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) FROM `tickets`
+             WHERE `master_ticket_id` = :master_id
+               AND `type` IN (" . $this->validTicketTypesSql() . ")
+               AND `status` NOT IN ('resolved', 'closed')"
+        );
+        $stmt->execute([':master_id' => $masterTicketId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Zählt offene Unteraufgaben (Subtasks) eines Tickets (Sperrprüfung für Auto-Close, F-112).
+     */
+    public function countOpenSubtasks(int $ticketId): int
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT COUNT(*) FROM `ticket_subtasks`
+                 WHERE `ticket_id` = :ticket_id
+                   AND `is_completed` = 0"
+            );
+            $stmt->execute([':ticket_id' => $ticketId]);
+            return (int) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Zählt offene Kollaborationen / interne Rückfragen eines Tickets (Sperrprüfung für Auto-Close, F-112).
+     */
+    public function countOpenCollaborations(int $ticketId): int
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT COUNT(*) FROM `ticket_collaborations`
+                 WHERE `ticket_id` = :ticket_id
+                   AND `status` = 'open'"
+            );
+            $stmt->execute([':ticket_id' => $ticketId]);
+            return (int) $stmt->fetchColumn();
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Lädt alle gelösten Tickets mit gesetztem resolved_at für die Auto-Close-Auswertung (F-112).
+     *
+     * @param list<string>|null $enabledTypes Optionaler Filter auf erlaubte TicketType-Werte
+     * @return list<Ticket>
+     */
+    public function findResolvedTicketsForAutoClose(?array $enabledTypes = null): array
+    {
+        $validTypes = array_map(static fn(TicketType $t): string => $t->value, TicketType::cases());
+        $filterTypes = $validTypes;
+        if ($enabledTypes !== null) {
+            $filterTypes = array_values(array_intersect($validTypes, $enabledTypes));
+            if ($filterTypes === []) {
+                return [];
+            }
+        }
+
+        $placeholders = [];
+        $params = [':status' => TicketStatus::RESOLVED->value];
+        foreach ($filterTypes as $idx => $typeVal) {
+            $ph = ':type_' . $idx;
+            $placeholders[] = $ph;
+            $params[$ph] = $typeVal;
+        }
+
+        $sql = $this->baseTicketSelectSql()
+            . " WHERE t.`status` = :status"
+            . " AND t.`resolved_at` IS NOT NULL"
+            . " AND t.`type` IN (" . implode(', ', $placeholders) . ")"
+            . " ORDER BY t.`resolved_at` ASC, t.`id` ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $tickets = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $ticket = $this->tryHydrateTicket($row);
+            if ($ticket !== null) {
+                $tickets[] = $ticket;
+            }
+        }
+
+        return $tickets;
+    }
+
+    /**
+     * Setzt den Zeitstempel der einmalig versandten Auto-Close-Vorwarnung (F-112).
+     */
+    public function markAutoCloseWarningSent(int $ticketId, DateTimeImmutable $nowUtc): bool
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `auto_close_warning_sent_at` = :warned_at
+            WHERE `id` = :id
+              AND `status` = :status
+              AND `auto_close_warning_sent_at` IS NULL
+        ");
+        $stmt->execute([
+            ':warned_at' => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'        => $ticketId,
+            ':status'    => TicketStatus::RESOLVED->value,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /**
+     * Setzt den Auto-Close-Vorwarnzeitstempel zurück (z. B. bei Wiedereröffnung oder erneuter Lösung, F-112).
+     */
+    public function clearAutoCloseWarningSentAt(int $ticketId): void
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `tickets`
+                SET `auto_close_warning_sent_at` = NULL
+                WHERE `id` = :id
+                  AND `auto_close_warning_sent_at` IS NOT NULL
+            ");
+            $stmt->execute([':id' => $ticketId]);
+        } catch (\Throwable) {
+            // Tolerant gegenüber älteren Schemas in isolierten Legacy-Tests
+        }
+    }
+
+    /**
+     * Schaltet die dauerhafte Per-Ticket-Ausnahme gegen automatisches Schließen um (F-112).
+     */
+    public function updateAutoCloseExempt(int $ticketId, bool $exempt, DateTimeImmutable $nowUtc): bool
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `auto_close_exempt` = :exempt,
+                `updated_at`        = :updated_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':exempt'     => $exempt ? 1 : 0,
+            ':updated_at' => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'         => $ticketId,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
     public function updateMasterTicketId(int $childTicketId, ?int $masterTicketId): void
     {
         $stmt = $this->pdo->prepare("
@@ -1571,6 +1784,10 @@ class TicketRepository
             aiSummaryGeneratedAt: !empty($row['ai_summary_generated_at'])
                 ? new DateTimeImmutable((string) $row['ai_summary_generated_at'], $this->utc)
                 : null,
+            autoCloseWarningSentAt: !empty($row['auto_close_warning_sent_at'])
+                ? new DateTimeImmutable((string) $row['auto_close_warning_sent_at'], $this->utc)
+                : null,
+            autoCloseExempt:     !empty($row['auto_close_exempt']),
         );
     }
 
@@ -1579,15 +1796,24 @@ class TicketRepository
      */
     private function hydrateComment(array $row): TicketComment
     {
+        $authorId = isset($row['author_id']) && $row['author_id'] !== null
+            ? (int) $row['author_id']
+            : null;
+
         $authorRole = UserRole::tryFrom((string) ($row['author_role_slug'] ?? ''))
             ?? (isset($row['author_base_role']) ? UserRole::tryFrom((string) $row['author_base_role']) : null)
             ?? UserRole::REQUESTER;
 
+        $rawAuthorName = trim((string) ($row['author_name'] ?? ''));
+        $authorName = $authorId === null
+            ? \App\Core\Translator::trans('tickets.auto_close.system_author_name')
+            : ($rawAuthorName !== '' ? $rawAuthorName : 'Benutzer');
+
         return new TicketComment(
             id:         (int) $row['id'],
             ticketId:   (int) $row['ticket_id'],
-            authorId:   (int) $row['author_id'],
-            authorName: (string) ($row['author_name'] ?? 'Benutzer'),
+            authorId:   $authorId,
+            authorName: $authorName,
             authorRole: $authorRole,
             body:       (string) $row['body'],
             isInternal: (bool) $row['is_internal'],

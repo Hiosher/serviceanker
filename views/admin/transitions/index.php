@@ -2,13 +2,16 @@
 declare(strict_types=1);
 
 /**
- * Eigenständige Administrationsansicht für Ticket-Statusübergänge (F-036 / F-099).
+ * Eigenständige Administrationsansicht für Ticket-Statusübergänge & automatisches Schließen (F-036 / F-099 / F-112).
  *
  * @var \App\DTOs\TicketStateMachineConfigDto|array<string, mixed>|null $stateMachineConfig
  * @var array<string, list<string>>|null $itilStaffTransitions
  * @var array<string, list<string>>|null $itilRequesterTransitions
  * @var array<string, list<string>>|null $flexibleStaffTransitions
  * @var array<string, list<string>>|null $flexibleRequesterTransitions
+ * @var \App\DTOs\TicketAutoCloseConfigDto|null $autoCloseConfig
+ * @var \App\DTOs\TicketAutoClosePreviewDto|null $autoClosePreview
+ * @var list<\App\Enums\TicketType>|null $allTicketTypes
  */
 $smConfig    = $stateMachineConfig ?? [];
 $itilStaffMap = is_array($itilStaffTransitions ?? null) ? $itilStaffTransitions : [];
@@ -38,6 +41,24 @@ $smReqReopen = ($smConfig instanceof \App\DTOs\TicketStateMachineConfigDto)
 $allTicketStatuses = \App\Enums\TicketStatus::cases();
 $isCustomMode      = $smMode === \App\Enums\StateMachineMode::CUSTOM;
 $csrfToken         = e(\App\Core\Session::getCsrfToken());
+
+$acConfig = ($autoCloseConfig instanceof \App\DTOs\TicketAutoCloseConfigDto)
+    ? $autoCloseConfig
+    : new \App\DTOs\TicketAutoCloseConfigDto(
+        enabled: true,
+        closeAfterDays: 7,
+        enabledTypes: ['incident', 'service_request'],
+        warningEnabled: true,
+        warningDaysBefore: 2,
+        sendClosureEmail: true,
+        closureComment: '',
+    );
+$acPreview = ($autoClosePreview instanceof \App\DTOs\TicketAutoClosePreviewDto)
+    ? $autoClosePreview
+    : new \App\DTOs\TicketAutoClosePreviewDto(0, 0, 0, 0, 0);
+$ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
+    ? $allTicketTypes
+    : \App\Enums\TicketType::cases();
 ?>
 <div id="admin-transitions-root" data-admin-settings>
     <div class="page-toolbar">
@@ -270,10 +291,147 @@ $csrfToken         = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
 
-        <div class="form-actions-end">
+        <div class="form-actions-end mb-lg">
             <button type="submit" class="btn btn-primary">
                 <?= svg_icon('check-circle') ?> <?= _e('admin_settings.transitions.save_btn') ?>
             </button>
+        </div>
+    </form>
+
+    <form method="post" action="/admin/settings/transitions/auto-close" id="form-ticket-auto-close-settings">
+        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+
+        <div class="card mb-lg" id="card-ticket-auto-close">
+            <div class="card-header flex-between">
+                <h2 class="adm-set-card-title">
+                    <?= svg_icon('clock') ?> <?= _e('admin_settings.transitions.auto_close.heading') ?>
+                </h2>
+                <span class="badge <?= $acConfig->enabled ? 'badge-success' : 'badge-neutral' ?>">
+                    <?= $acConfig->enabled
+                        ? _e('admin_settings.transitions.auto_close.status_active')
+                        : _e('admin_settings.transitions.auto_close.status_inactive') ?>
+                </span>
+            </div>
+
+            <div class="card-body">
+                <div class="adm-set-queue-summary mb-lg">
+                    <div>
+                        <span class="text-muted"><?= _e('admin_settings.transitions.auto_close.preview_total_resolved') ?>:</span>
+                        <strong><?= e(format_number($acPreview->totalResolvedCount)) ?></strong>
+                    </div>
+                    <div>
+                        <span class="text-muted"><?= _e('admin_settings.transitions.auto_close.preview_due_warning') ?>:</span>
+                        <strong><?= e(format_number($acPreview->dueForWarningCount)) ?></strong>
+                    </div>
+                    <div>
+                        <span class="text-muted"><?= _e('admin_settings.transitions.auto_close.preview_due_close') ?>:</span>
+                        <strong><?= e(format_number($acPreview->dueForCloseCount)) ?></strong>
+                    </div>
+                    <div>
+                        <span class="text-muted"><?= _e('admin_settings.transitions.auto_close.preview_blocked') ?>:</span>
+                        <strong><?= e(format_number($acPreview->blockedCount)) ?></strong>
+                    </div>
+                    <div>
+                        <span class="text-muted"><?= _e('admin_settings.transitions.auto_close.preview_exempt') ?>:</span>
+                        <strong><?= e(format_number($acPreview->exemptCount)) ?></strong>
+                    </div>
+                </div>
+
+                <div class="adm-set-stack mb-lg">
+                    <label class="adm-set-check-option">
+                        <input type="checkbox" id="ac-enabled" name="enabled" value="1" <?= $acConfig->enabled ? 'checked' : '' ?>>
+                        <span>
+                            <strong><?= _e('admin_settings.transitions.auto_close.enable_label') ?></strong>
+                            <?= _e('admin_settings.transitions.auto_close.enable_desc') ?>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="grid-two-col mb-lg" id="ac-fields-wrapper">
+                    <div class="form-group">
+                        <label for="ac-close-after-days"><?= _e('admin_settings.transitions.auto_close.close_after_days_label') ?></label>
+                        <input type="number"
+                               id="ac-close-after-days"
+                               name="close_after_days"
+                               class="form-control"
+                               min="1"
+                               max="365"
+                               required
+                               value="<?= (int) $acConfig->closeAfterDays ?>">
+                        <small class="text-muted"><?= _e('admin_settings.transitions.auto_close.close_after_days_hint') ?></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label><?= _e('admin_settings.transitions.auto_close.types_label') ?></label>
+                        <div class="adm-set-autoclose-types">
+                            <?php foreach ($ticketTypesList as $ticketType): ?>
+                                <?php $typeActive = in_array($ticketType->value, $acConfig->enabledTypes, true); ?>
+                                <label class="adm-set-check-option">
+                                    <input type="checkbox"
+                                           name="enabled_types[]"
+                                           value="<?= e($ticketType->value) ?>"
+                                           <?= $typeActive ? 'checked' : '' ?>>
+                                    <span>
+                                        <span class="badge <?= e($ticketType->badgeClass()) ?>"><?= e($ticketType->label()) ?></span>
+                                    </span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <small class="text-muted"><?= _e('admin_settings.transitions.auto_close.types_hint') ?></small>
+                    </div>
+                </div>
+
+                <div class="grid-two-col mb-lg">
+                    <div class="form-group">
+                        <label class="adm-set-check-option mb-sm">
+                            <input type="checkbox" id="ac-warning-enabled" name="warning_enabled" value="1" <?= $acConfig->warningEnabled ? 'checked' : '' ?>>
+                            <span>
+                                <strong><?= _e('admin_settings.transitions.auto_close.warning_enable_label') ?></strong>
+                                <?= _e('admin_settings.transitions.auto_close.warning_enable_desc') ?>
+                            </span>
+                        </label>
+                        <label for="ac-warning-days-before"><?= _e('admin_settings.transitions.auto_close.warning_days_label') ?></label>
+                        <input type="number"
+                               id="ac-warning-days-before"
+                               name="warning_days_before"
+                               class="form-control"
+                               min="1"
+                               max="<?= max(1, (int) $acConfig->closeAfterDays - 1) ?>"
+                               value="<?= (int) $acConfig->warningDaysBefore ?>"
+                               <?= !$acConfig->warningEnabled ? 'disabled' : '' ?>>
+                        <small class="text-muted"><?= _e('admin_settings.transitions.auto_close.warning_days_hint') ?></small>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="adm-set-check-option mb-sm">
+                            <input type="checkbox" id="ac-send-closure-email" name="send_closure_email" value="1" <?= $acConfig->sendClosureEmail ? 'checked' : '' ?>>
+                            <span>
+                                <strong><?= _e('admin_settings.transitions.auto_close.send_closure_email_label') ?></strong>
+                                <?= _e('admin_settings.transitions.auto_close.send_closure_email_desc') ?>
+                            </span>
+                        </label>
+                        <label for="ac-closure-comment"><?= _e('admin_settings.transitions.auto_close.closure_comment_label') ?></label>
+                        <textarea id="ac-closure-comment"
+                                  name="closure_comment"
+                                  class="form-control"
+                                  rows="3"
+                                  maxlength="2000"
+                                  placeholder="<?= _e('admin_settings.transitions.auto_close.closure_comment_placeholder') ?>"><?= e($acConfig->closureComment) ?></textarea>
+                        <small class="text-muted"><?= _e('admin_settings.transitions.auto_close.closure_comment_hint') ?></small>
+                    </div>
+                </div>
+
+                <div class="adm-set-note-box mb-lg">
+                    <strong><?= _e('admin_settings.transitions.auto_close.note_prefix') ?></strong>
+                    <?= _e('admin_settings.transitions.auto_close.note_body') ?>
+                </div>
+
+                <div class="form-actions-end">
+                    <button type="submit" class="btn btn-primary">
+                        <?= svg_icon('check-circle') ?> <?= _e('admin_settings.transitions.auto_close.save_btn') ?>
+                    </button>
+                </div>
+            </div>
         </div>
     </form>
 </div>

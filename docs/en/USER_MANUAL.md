@@ -343,7 +343,8 @@ You can reply to support follow-up questions at any time:
 ### 2.6 Confirming a Resolution or Reopening a Ticket
 Once support sets your ticket to **Resolved**, you receive a notification containing the resolution summary:
 * **Is everything working again?** Click the direct quick action **"Confirm Resolution & Close"** inside the ticket.
-* **Does the issue persist?** Click **"Issue Still Persists"**, add a brief note explaining why the solution did not resolve the problem, and the ticket is automatically returned to the assigned agent.
+* **Does the issue persist?** Click **"Issue Still Persists"** or simply post a public reply in the portal or via email — whenever the transition rules allow requester reopening, the ticket automatically returns to **In Progress** and notifies the support team.
+* **Automatic closure after waiting period:** When automatic closure is active for the ticket type, the resolved ticket shows the scheduled automatic closure date (and optionally sends a one-time reminder email beforehand). If no reply is received by that date, the ticket is closed automatically with a public system comment. Agents can permanently pause automatic closure on individual tickets when needed.
 
 ### 2.7 Submitting a Satisfaction Rating (CSAT)
 After a ticket is closed, you receive a brief satisfaction survey:

@@ -1270,6 +1270,56 @@ textarea.input {
     font-size: 0.92rem;
 }
 
+.ticket-resolution-text {
+    margin: 0.35rem 0 0;
+}
+
+.ticket-auto-close-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--primary);
+    border-radius: var(--radius);
+    padding: 0.7rem 0.95rem;
+    font-size: 0.88rem;
+}
+
+.ticket-auto-close-box.is-exempt,
+.ticket-auto-close-box.is-blocked {
+    border-left-color: var(--warning);
+}
+
+.ticket-auto-close-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.ticket-auto-close-headline {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.ticket-auto-close-headline .icon {
+    width: 15px;
+    height: 15px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.adm-set-autoclose-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+    padding: 0.45rem 0;
+}
+
 .comment-stream {
     display: flex;
     flex-direction: column;

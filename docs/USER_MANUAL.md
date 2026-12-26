@@ -339,7 +339,8 @@ Du kannst jederzeit auf Rückfragen des Supports antworten:
 ### 2.6 Lösung bestätigen oder Ticket wiedereröffnen
 Sobald der Support dein Ticket auf **Gelöst (Resolved)** setzt, erhältst du eine Benachrichtigung mit der Lösungsbeschreibung:
 * **Funktioniert alles wieder?** Klicke im Ticket direkt auf den Schnellbutton **„Lösung bestätigen & schließen“**.
-* **Besteht das Problem weiterhin?** Klicke direkt auf **„Problem besteht weiterhin“**, gib eine kurze Rückmeldung an, und das Ticket geht automatisch zurück an den Bearbeiter.
+* **Besteht das Problem weiterhin?** Klicke direkt auf **„Problem besteht weiterhin“** oder schreibe einfach eine öffentliche Antwort im Portal bzw. per E-Mail – sofern die Übergangsregeln die Wiedereröffnung durch Melder erlauben, wechselt das Ticket dadurch automatisch zurück in **In Bearbeitung** und benachrichtigt das Support-Team.
+* **Automatisches Schließen nach Fristablauf:** Ist das automatische Schließen für diesen Ticket-Typ aktiviert, siehst du direkt am gelösten Ticket das voraussichtliche automatische Schließdatum (inkl. optionaler Erinnerungs-E-Mail vorab). Erfolgt bis dahin keine Rückmeldung, wird das Ticket automatisch mit einem öffentlichen Systemkommentar geschlossen. Bearbeiter können das automatische Schließen bei Bedarf dauerhaft für einzelne Tickets aussetzen.
 
 ### 2.7 Zufriedenheitsbewertung abgeben (CSAT)
 Nach Schließung des Tickets erhältst du eine kurze Zufriedenheitsumfrage:

@@ -68,7 +68,7 @@ stateDiagram-v2
    * Complete the dynamic custom fields (including any CMDB asset selection or conditionally required fields) and submit the request.
 3. **Answer Follow-Up Questions & Confirm Resolution (`/tickets/{id}`):**
    * If your ticket is in *Waiting for Reply* status, post a comment or reply directly via email — this automatically transitions the ticket back to *In Progress*.
-   * Once the ticket is *Resolved*, click **"Confirm Solution & Close"** or, if the issue persists, click **"Problem still persists (Reopen)"**.
+   * Once the ticket is *Resolved*, click **"Confirm Solution & Close"** or post a public portal/email reply to automatically reopen it (whenever permitted by the requester transition matrix). If no reply is received by the displayed scheduled auto-close date, the ticket is closed automatically (optionally preceded by a reminder email); agents can permanently pause automatic closure on individual tickets when required.
 
 ### 3.2 For Agents & Teamleads: Efficient Ticket Handling
 1. **Use Queues, Column-Header Filters & Custom Columns (`/tickets`):**

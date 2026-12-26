@@ -462,6 +462,52 @@ function initStateMachineMatrix() {
     });
 }
 
+function initTicketAutoCloseSettings() {
+    const form = document.getElementById('form-ticket-auto-close-settings');
+    if (!form) {
+        return;
+    }
+
+    const closeDaysInput = document.getElementById('ac-close-after-days');
+    const warningCheckbox = document.getElementById('ac-warning-enabled');
+    const warningDaysInput = document.getElementById('ac-warning-days-before');
+
+    function syncWarningConstraints() {
+        const closeDays = closeDaysInput instanceof HTMLInputElement
+            ? Math.max(1, parseInt(closeDaysInput.value || '7', 10) || 7)
+            : 7;
+        const maxWarning = Math.max(1, closeDays - 1);
+
+        if (warningCheckbox instanceof HTMLInputElement) {
+            if (closeDays <= 1) {
+                warningCheckbox.checked = false;
+                warningCheckbox.disabled = true;
+            } else {
+                warningCheckbox.disabled = false;
+            }
+        }
+
+        if (warningDaysInput instanceof HTMLInputElement) {
+            warningDaysInput.max = String(maxWarning);
+            const currentWarn = parseInt(warningDaysInput.value || '1', 10) || 1;
+            if (currentWarn > maxWarning) {
+                warningDaysInput.value = String(maxWarning);
+            }
+            const warnEnabled = warningCheckbox instanceof HTMLInputElement && warningCheckbox.checked && !warningCheckbox.disabled;
+            warningDaysInput.disabled = !warnEnabled;
+        }
+    }
+
+    if (closeDaysInput) {
+        closeDaysInput.addEventListener('input', syncWarningConstraints);
+        closeDaysInput.addEventListener('change', syncWarningConstraints);
+    }
+    if (warningCheckbox) {
+        warningCheckbox.addEventListener('change', syncWarningConstraints);
+    }
+    syncWarningConstraints();
+}
+
 function initTabsAndMaintenance() {
     let maintenancePollTimer = null;
     let isMaintenanceRequestInFlight = false;
@@ -1951,6 +1997,7 @@ export function initAdminSettings() {
         initDocExplorer,
         initInlineDrawers,
         initStateMachineMatrix,
+        initTicketAutoCloseSettings,
         initAppearanceSettings,
         initHardeningGenerator,
         initDatabaseMigrationWizard,

@@ -78,6 +78,43 @@ return [
             'signature' => "-- \nServiceAnker IT Service Desk",
         ],
 
+        'ticket_auto_close_warning' => [
+            'subject' => '[{ticket_number}] Erinnerung: Automatisches Schließen am {auto_close_date} – {ticket_title}',
+            'body' => implode("\n", [
+                'Hallo {recipient_name},',
+                '',
+                'dein Ticket {ticket_number} („{ticket_title}“) befindet sich im Status „Gelöst“.',
+                '',
+                'Sofern keine Rückmeldung erfolgt, wird der Vorgang voraussichtlich am {auto_close_date} (in ca. {remaining_days} Tagen, nach insgesamt {close_after_days} Kalendertagen) automatisch geschlossen.',
+                '',
+                'Falls das Anliegen noch nicht vollständig behoben ist, antworte bitte einfach auf diese E-Mail oder hinterlasse einen Kommentar im Portal – das Ticket wird dann automatisch wieder geöffnet:',
+                '{ticket_url}',
+                '',
+                '{signature}',
+            ]),
+            'signature' => "-- \nServiceAnker IT Service Desk",
+        ],
+
+        'ticket_auto_closed' => [
+            'subject' => '[{ticket_number}] Automatisch geschlossen: {ticket_title}',
+            'body' => implode("\n", [
+                'Hallo {recipient_name},',
+                '',
+                'dein gelöstes Ticket {ticket_number} („{ticket_title}“) wurde nach {close_after_days} Kalendertagen ohne weitere Rückmeldung automatisch geschlossen.',
+                '{#resolution_summary}',
+                '',
+                'Dokumentierte Lösung:',
+                '{resolution_summary}',
+                '{/resolution_summary}',
+                '',
+                'Du kannst den abgeschlossenen Vorgang jederzeit hier einsehen:',
+                '{ticket_url}',
+                '',
+                '{signature}',
+            ]),
+            'signature' => "-- \nServiceAnker IT Service Desk",
+        ],
+
         'ticket_transferred' => [
             'subject' => '[{ticket_number}] Vorgangsübernahme an Service-Center {target_center_name}: {ticket_title}',
             'body' => implode("\n", [
@@ -628,6 +665,9 @@ return [
         'approval_decision_label'       => 'Genehmigungsergebnis (Genehmigt / Abgelehnt / Storniert)',
         'approval_decided_by'           => 'Entscheidender Benutzer',
         'ticket_url'                    => 'Direktlink zum Ticket',
+        'auto_close_date'               => 'Geplantes Schließdatum',
+        'auto_close_remaining_days'     => 'Verbleibende Tage bis zur automatischen Schließung',
+        'auto_close_days'               => 'Konfigurierte Wartezeit in Kalendertagen',
         'feedback_url'                  => 'Persönlicher Feedback-Link',
         'sla_profile_name'              => 'Name des SLA-Profils',
         'consumed_percentage'           => 'Verbrauchte SLA-Zeit in Prozent',

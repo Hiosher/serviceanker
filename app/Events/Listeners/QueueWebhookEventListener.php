@@ -36,6 +36,7 @@ final readonly class QueueWebhookEventListener implements EventListenerInterface
                 'previous_status' => $event->previousStatus->value,
                 'new_status'      => $event->newStatus->value,
                 'comment'         => $event->comment,
+                'auto_closed'     => $event->isAutoClose,
             ];
             $this->webhookQueueService->enqueueEvent('ticket.status_changed', $data, $ticket->serviceCenterId);
             return;

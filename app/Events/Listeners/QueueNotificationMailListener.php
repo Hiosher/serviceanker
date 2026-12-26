@@ -193,6 +193,11 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
 
     private function queueStatusChangedMail(TicketStatusChangedEvent $event): void
     {
+        // Auto-Close nutzt dedizierte E-Mail-Vorlage (ticket.auto_closed) gesteuert über TicketAutoCloseService (F-112)
+        if ($event->isAutoClose) {
+            return;
+        }
+
         $ticket    = $event->ticket;
         $requester = $this->userRepository->findById($ticket->requesterId);
         if ($requester === null || !$requester->isActive) {
