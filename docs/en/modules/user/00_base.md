@@ -51,7 +51,7 @@ ServiceAnker controls all navigation items, buttons, and data views through a fi
 ### 2.3 Accessible Dialogs & Toast System
 ServiceAnker completely avoids native browser dialogs:
 * **Modal Confirmation Dialogs (`modal.js`):** Critical actions open an accessible dialog styled in the ServiceAnker design system. For deletions or destructive actions, initial focus is placed on *"Cancel"* to prevent accidental confirmations (`Esc` closes the dialog).
-* **Toast Notifications:** Non-blocking status messages appear in the bottom-right corner of the screen and dismiss automatically.
+* **Unified Toast Notifications & Scroll Preservation:** All action feedback (success, info, warning, and error) appears consistently in the bottom-right corner of the screen (full-width at the bottom on mobile). Success, info, and warning toasts auto-dismiss with a subtle progress bar (pausing on hover or focus), while error toasts stay visible until you close them manually; at three or more open notifications, a *"Dismiss all"* action is offered. When performing actions in scrolled views or wide tables, your scroll position is automatically preserved across same-page reloads.
 
 ---
 

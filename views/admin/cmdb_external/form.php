@@ -10,7 +10,6 @@ use App\Models\CmdbExternalConnector;
  * @var CmdbExternalConnector|null $connector
  * @var list<CmdbProviderType> $providers
  * @var list<CmdbSyncMode> $syncModes
- * @var string|null $flashError
  */
 
 $isEdit = $connector !== null;

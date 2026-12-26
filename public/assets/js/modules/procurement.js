@@ -878,6 +878,7 @@ function initTestMatrix() {
                 .then((res) => res.json())
                 .then((json) => {
                     if (json.success) {
+                        window.ServiceAnker?.preserveScroll?.();
                         window.location.reload();
                     } else {
                         toast.error(

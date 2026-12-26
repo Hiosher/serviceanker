@@ -274,7 +274,7 @@ The application topbar at the top of the screen is permanently available to ever
 
 To ensure a consistent, calm, and secure working environment across all browsers and operating systems, ServiceAnker never uses native browser popups:
 * **Modal Confirmation Dialogs:** For security-critical actions (such as deleting a deputy, disabling MFA, transferring a ticket to another Service Center, or opening a crisis War Room), a centered dialog opens in the ServiceAnker design. To prevent accidental deletions, keyboard focus defaults to **"Cancel"** for destructive actions. You can dismiss any dialog at any time with the `Escape` key or confirm it with `Enter`.
-* **Click-Saving Toast Notifications:** Asynchronous feedback (such as copying links, successfully pinning quick links, or validation notices) appears as unobtrusive toast cards in the bottom-right corner and automatically dismisses after a few seconds without interrupting your workflow.
+* **Unified Toast Notifications & Scroll Preservation:** All feedback on your actions (success, info, warning, and error)—both inside the workspace and on login pages—appears consistently as floating toast cards in the bottom-right corner (full-width at the bottom on mobile screens). Success, info, and warning notifications auto-dismiss after a few seconds with a subtle progress bar (pausing on hover or keyboard focus), whereas error notifications remain visible until you explicitly close them; once three or more notifications are open, a compact **"Dismiss all"** button appears. Whenever you trigger an action while scrolled down in a long view or sideways inside a wide table, ServiceAnker automatically preserves your scroll position on same-page reloads.
 
 ---
 

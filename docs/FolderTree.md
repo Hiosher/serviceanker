@@ -1668,6 +1668,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 108-linux-sbom-inventory-and-distro-correlation.md
 │   │   ├── 109-custom-cmdb-device-types.md
 │   │   ├── 110-contract-documents-and-health-policies.md
+│   │   ├── 111-unified-toast-notifications-and-scroll-preservation.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1810,6 +1811,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── procurement.js
 │   │       │   ├── procurement_blueprint_designer.js
 │   │       │   ├── procurement_email.js
+│   │       │   ├── scroll_preservation.js
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
@@ -1978,6 +1980,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketNumberingSchemeTest.php
 │       ├── TopbarQuickAccessAndGlobalSearchTest.php
 │       ├── UnifiedTablePaginationTest.php
+│       ├── UnifiedToastAndScrollPreservationTest.php
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
 │       ├── VulnerabilityBulkTriageAndExclusionsTest.php

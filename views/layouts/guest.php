@@ -104,6 +104,16 @@ $guestCurrentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/login', PHP_URL_PATH)
             <?php endif; ?>
         </footer>
     </main>
-    <script type="module" src="/assets/js/app.js?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/js/app.js') ? filemtime(dirname(__DIR__, 2) . '/public/assets/js/app.js') : '1' ?>"></script>
+    <?php
+    $guestAppJsPath = $guestBaseDir . '/public/assets/js/app.js';
+    $guestJsAssetVersion = file_exists($guestAppJsPath) ? (int) filemtime($guestAppJsPath) : 1;
+    foreach (glob($guestBaseDir . '/public/assets/js/modules/*.js') ?: [] as $guestModJsPath) {
+        $guestModMtime = (int) (@filemtime($guestModJsPath) ?: 0);
+        if ($guestModMtime > $guestJsAssetVersion) {
+            $guestJsAssetVersion = $guestModMtime;
+        }
+    }
+    ?>
+    <script type="module" src="/assets/js/app.js?v=<?= e((string) $guestJsAssetVersion) ?>"></script>
 </body>
 </html>

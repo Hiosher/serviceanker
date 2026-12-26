@@ -6,7 +6,8 @@ import { initSidebar } from './modules/sidebar.js';
 import { initUserMenu } from './modules/user_menu.js';
 import { initTopbar } from './modules/topbar.js';
 import { initTheme, setTheme } from './modules/theme.js';
-import { confirm, alert, prompt, toast, initModalInterception, initServerErrorModal } from './modules/modal.js';
+import { confirm, alert, prompt, toast, initModalInterception, initServerErrorModal, initServerFlashToasts } from './modules/modal.js';
+import { initScrollPreservation, preserveScroll } from './modules/scroll_preservation.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -14,6 +15,7 @@ window.ServiceAnker = {
     getLocale,
     initSearchableSelect,
     setTheme,
+    preserveScroll,
     confirm,
     alert,
     prompt,
@@ -32,6 +34,9 @@ const MODULE_ASSET_QUERY = (() => {
 const importModule = (relPath) => import(`${relPath}${MODULE_ASSET_QUERY}`);
 
 document.addEventListener('DOMContentLoaded', async () => {
+    // Scroll-Position sofort synchron wiederherstellen (vor asynchronem i18n-Laden, Zero-Jump, F-111)
+    initScrollPreservation();
+
     // Sprachkatalog vor der Initialisierung interaktiver Module laden (CSP-konformes ES6-Modul)
     await initI18n();
 
@@ -44,6 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initDeclarativeUiActions();
     initSearchableSelect();
     initModalInterception();
+    initServerFlashToasts();
     initServerErrorModal();
 
     // Fach- & Admin-Module bedarfsgesteuert nach DOM-Markern nachladen

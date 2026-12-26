@@ -8,8 +8,6 @@ use App\Models\CmdbExternalConnector;
  * @var list<CmdbExternalConnector> $connectors
  * @var int $pendingQueueCount
  * @var int $openConflictCount
- * @var string|null $flashSuccess
- * @var string|null $flashError
  */
 
 $canManage = Session::hasPermission('cmdb.external.manage')

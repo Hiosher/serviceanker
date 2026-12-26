@@ -641,6 +641,19 @@ foreach ($viewFiles as $viewPath) {
         $guiViolations[] = "$relView: Nativer Browser-Dialog '{$mDlg[0]}' gefunden (§ 5.9)";
     }
 
+    if ($relView !== 'views/partials/flash_messages.php') {
+        if (preg_match('/class=["\'][^"\']*\b(?:flash-stack|sa-toast-container|sa-toast)\b/', $viewContent, $mToast)) {
+            $guiViolations[] = "$relView: Eigener Flash-/Toast-Container '{$mToast[0]}' außerhalb von views/partials/flash_messages.php gefunden – bitte ausschließlich Session::flash() / ServiceAnker.toast verwenden (§ 5.9.2, F-111)";
+        }
+        if (preg_match("/Session::getFlash\(\s*['\"](?:success|error|danger|warning|info)['\"]/", $viewContent, $mFlash)) {
+            $guiViolations[] = "$relView: Manuelles Session::getFlash() für Standard-Meldungen gefunden – bitte ausschließlich das zentrale Toast-System (views/partials/flash_messages.php) verwenden (§ 5.9.2, F-111)";
+        }
+    }
+
+    if (preg_match('/Session::setFlash\s*\(/', $viewContent)) {
+        $guiViolations[] = "$relView: Ungültiger Aufruf Session::setFlash() gefunden – bitte Session::flash() verwenden (§ 5.9.2, F-111)";
+    }
+
     if (preg_match('/\b(Ihnen|Ihre|Ihrer|Ihren|Ihrem)\b/u', $viewContent, $mSie)) {
         $guiViolations[] = "$relView: Formelle Anrede '{$mSie[1]}' statt informellem 'Du' gefunden (§ 6)";
     }
@@ -654,6 +667,41 @@ foreach ($viewFiles as $viewPath) {
             $guiViolations[] = "$relView: Direkter Service-/Repository-Aufruf '{$mSvc[1]}' in View gefunden (§ 7.1)";
             break;
         }
+    }
+}
+
+// 11b. Verbindliches Toast-System über Controller/App & Frontend-JS-Module prüfen (F-111)
+$appToastIter = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($rootDir . '/app', FilesystemIterator::SKIP_DOTS)
+);
+foreach ($appToastIter as $appFile) {
+    if (!$appFile instanceof SplFileInfo || $appFile->getExtension() !== 'php') {
+        continue;
+    }
+    $relApp = str_replace('\\', '/', substr($appFile->getPathname(), strlen($rootDir) + 1));
+    $appContent = (string) file_get_contents($appFile->getPathname());
+    if (preg_match('/Session::setFlash\s*\(/', $appContent)) {
+        $guiViolations[] = "$relApp: Ungültiger Aufruf Session::setFlash() gefunden – bitte Session::flash() verwenden (§ 5.9.2, F-111)";
+    }
+    if ($relApp !== 'app/Core/Session.php' && preg_match("/Session::getFlash\(\s*['\"](?:success|error|danger|warning|info)['\"]/", $appContent)) {
+        $guiViolations[] = "$relApp: Manuelles Session::getFlash() für Standard-Meldungen umgeht das einheitliche Toast-System (§ 5.9.2, F-111)";
+    }
+}
+
+$jsToastIter = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($rootDir . '/public/assets/js', FilesystemIterator::SKIP_DOTS)
+);
+foreach ($jsToastIter as $jsFile) {
+    if (!$jsFile instanceof SplFileInfo || $jsFile->getExtension() !== 'js') {
+        continue;
+    }
+    $relJs = str_replace('\\', '/', substr($jsFile->getPathname(), strlen($rootDir) + 1));
+    if ($relJs === 'public/assets/js/modules/modal.js') {
+        continue;
+    }
+    $jsContent = (string) file_get_contents($jsFile->getPathname());
+    if (preg_match('/\bsa-toast-container\b|className\s*=\s*[\'"`][^\'"`]*\bsa-toast\b/', $jsContent)) {
+        $guiViolations[] = "$relJs: Manuelle .sa-toast-DOM-Erzeugung außerhalb von modal.js gefunden – bitte ServiceAnker.toast / toast() verwenden (§ 5.9.2, F-111)";
     }
 }
 

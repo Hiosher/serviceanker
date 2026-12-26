@@ -33,6 +33,7 @@ return [
         'error_default_title'  => 'An Error Occurred',
         'understood'           => 'Understood',
         'close_aria'           => 'Close',
+        'dismiss_all'          => 'Dismiss all',
         'notifications_region' => 'Notifications',
     ],
 

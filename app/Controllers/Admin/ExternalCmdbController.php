@@ -44,7 +44,7 @@ final readonly class ExternalCmdbController
             $connectors = [];
             $pendingQueueCount = 0;
             $openConflictCount = 0;
-            Session::setFlash('error', Translator::trans('cmdb.messages.external_tables_missing'));
+            Session::flash('error', Translator::trans('cmdb.messages.external_tables_missing'));
         }
 
         View::render('admin/cmdb_external/index', [
@@ -52,8 +52,6 @@ final readonly class ExternalCmdbController
             'connectors'        => $connectors,
             'pendingQueueCount' => $pendingQueueCount,
             'openConflictCount' => $openConflictCount,
-            'flashSuccess'      => Session::getFlash('success'),
-            'flashError'        => Session::getFlash('error'),
         ]);
     }
 
@@ -64,7 +62,6 @@ final readonly class ExternalCmdbController
             'connector'     => null,
             'providers'     => CmdbProviderType::cases(),
             'syncModes'     => CmdbSyncMode::cases(),
-            'flashError'    => Session::getFlash('error'),
         ]);
     }
 
@@ -103,10 +100,10 @@ final readonly class ExternalCmdbController
 
             $id = $this->connectorRepository->insert($dto);
 
-            Session::setFlash('success', Translator::trans('cmdb.messages.external_created', ['name' => $name]));
+            Session::flash('success', Translator::trans('cmdb.messages.external_created', ['name' => $name]));
             Response::redirect('/admin/cmdb/external');
         } catch (Throwable $e) {
-            Session::setFlash('error', $e->getMessage());
+            Session::flash('error', $e->getMessage());
             Response::redirect('/admin/cmdb/external/create');
         }
     }
@@ -117,7 +114,7 @@ final readonly class ExternalCmdbController
         $connector = $this->connectorRepository->findById($id);
 
         if (!$connector) {
-            Session::setFlash('error', Translator::trans('cmdb.messages.external_not_found', ['id' => $id]));
+            Session::flash('error', Translator::trans('cmdb.messages.external_not_found', ['id' => $id]));
             Response::redirect('/admin/cmdb/external');
             return;
         }
@@ -127,7 +124,6 @@ final readonly class ExternalCmdbController
             'connector'  => $connector,
             'providers'  => CmdbProviderType::cases(),
             'syncModes'  => CmdbSyncMode::cases(),
-            'flashError' => Session::getFlash('error'),
         ]);
     }
 
@@ -137,7 +133,7 @@ final readonly class ExternalCmdbController
         $connector = $this->connectorRepository->findById($id);
 
         if (!$connector) {
-            Session::setFlash('error', Translator::trans('cmdb.messages.external_not_found_short', ['id' => $id]));
+            Session::flash('error', Translator::trans('cmdb.messages.external_not_found_short', ['id' => $id]));
             Response::redirect('/admin/cmdb/external');
             return;
         }
@@ -190,10 +186,10 @@ final readonly class ExternalCmdbController
 
             $this->connectorRepository->update($id, $dto);
 
-            Session::setFlash('success', Translator::trans('cmdb.messages.external_updated', ['name' => $name]));
+            Session::flash('success', Translator::trans('cmdb.messages.external_updated', ['name' => $name]));
             Response::redirect('/admin/cmdb/external');
         } catch (Throwable $e) {
-            Session::setFlash('error', $e->getMessage());
+            Session::flash('error', $e->getMessage());
             Response::redirect("/admin/cmdb/external/{$id}/edit");
         }
     }
@@ -203,7 +199,7 @@ final readonly class ExternalCmdbController
         $id = (int) $request->param('id');
         $this->connectorRepository->toggleActive($id);
 
-        Session::setFlash('success', Translator::trans('cmdb.messages.external_toggled'));
+        Session::flash('success', Translator::trans('cmdb.messages.external_toggled'));
         Response::redirect('/admin/cmdb/external');
     }
 
@@ -212,7 +208,7 @@ final readonly class ExternalCmdbController
         $id = (int) $request->param('id');
         $this->connectorRepository->delete($id);
 
-        Session::setFlash('success', Translator::trans('cmdb.messages.external_deleted'));
+        Session::flash('success', Translator::trans('cmdb.messages.external_deleted'));
         Response::redirect('/admin/cmdb/external');
     }
 
@@ -249,14 +245,14 @@ final readonly class ExternalCmdbController
 
         try {
             $stats = $this->syncService->syncConnector($id, $userId);
-            Session::setFlash('success', Translator::trans('cmdb.messages.external_sync_completed', [
+            Session::flash('success', Translator::trans('cmdb.messages.external_sync_completed', [
                 'total'     => $stats['total'],
                 'created'   => $stats['created'],
                 'updated'   => $stats['updated'],
                 'conflicts' => $stats['conflicts'],
             ]));
         } catch (Throwable $e) {
-            Session::setFlash('error', Translator::trans('cmdb.messages.external_sync_error', ['message' => $e->getMessage()]));
+            Session::flash('error', Translator::trans('cmdb.messages.external_sync_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/cmdb/external');
@@ -268,14 +264,12 @@ final readonly class ExternalCmdbController
             $conflicts = $this->conflictService->listOpenConflicts();
         } catch (Throwable $e) {
             $conflicts = [];
-            Session::setFlash('error', Translator::trans('cmdb.messages.external_conflicts_table_missing'));
+            Session::flash('error', Translator::trans('cmdb.messages.external_conflicts_table_missing'));
         }
 
         View::render('admin/cmdb_external/conflicts', [
             'pageTitle'    => Translator::trans('cmdb.page_titles.external_conflicts'),
             'conflicts'    => $conflicts,
-            'flashSuccess' => Session::getFlash('success'),
-            'flashError'   => Session::getFlash('error'),
         ]);
     }
 
@@ -301,9 +295,9 @@ final readonly class ExternalCmdbController
                 notes: $notes !== '' ? $notes : null
             ), $userId);
 
-            Session::setFlash('success', Translator::trans('cmdb.messages.external_conflict_resolved'));
+            Session::flash('success', Translator::trans('cmdb.messages.external_conflict_resolved'));
         } catch (Throwable $e) {
-            Session::setFlash('error', Translator::trans('cmdb.messages.external_conflict_error', ['message' => $e->getMessage()]));
+            Session::flash('error', Translator::trans('cmdb.messages.external_conflict_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/cmdb/external/conflicts');

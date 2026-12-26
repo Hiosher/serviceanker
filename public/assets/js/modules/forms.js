@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { preserveScroll } from './scroll_preservation.js';
 
 /**
  * Stellt sicher, dass Pflichtfeld-Sternchen in allen <label>-Elementen
@@ -229,6 +230,9 @@ export function initDeclarativeUiActions() {
         const reloadBtn = event.target.closest('[data-reload-page]');
         if (reloadBtn) {
             event.preventDefault();
+            if (reloadBtn.getAttribute('data-scroll-reset') !== 'true') {
+                preserveScroll();
+            }
             window.location.reload();
             return;
         }

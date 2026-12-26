@@ -51,7 +51,7 @@ ServiceAnker steuert sämtliche Navigationspunkte, Schaltflächen und Datenansic
 ### 2.3 Barrierefreie Dialoge & Toast-System
 ServiceAnker verzichtet vollständig auf native Browser-Dialoge:
 * **Modale Bestätigungsfenster (`modal.js`):** Kritische Aktionen öffnen einen barrierefreien Dialog im ServiceAnker-Design. Bei Lösch- oder destruktiven Aktionen liegt der initiale Fokus zum Schutz vor Fehlbedienungen auf *„Abbrechen“* (`Esc` schließt den Dialog).
-* **Toast-Meldungen:** Nicht-blockierende Statusmeldungen erscheinen rechts unten am Bildschirmrand und blenden sich automatisch wieder aus.
+* **Einheitliche Toast-Meldungen & Scroll-Erhalt:** Sämtliche Rückmeldungen zu deinen Aktionen (Erfolg, Hinweis, Warnung, Fehler) erscheinen durchgängig rechts unten am Bildschirmrand (mobil vollflächig unten). Erfolg, Info und Warnung blenden mit Fortschrittsbalken automatisch wieder aus (Hover/Fokus pausiert), Fehlermeldungen bleiben bis zum manuellen Schließen sichtbar; ab drei Meldungen erscheint zusätzlich *„Alle schließen“*. Bei Aktionen in gescrollten Ansichten oder breiten Tabellen bleibt deine aktuelle Scroll-Position beim Neuladen derselben Seite automatisch erhalten.
 
 ---
 

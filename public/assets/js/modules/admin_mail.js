@@ -176,7 +176,10 @@ export function initAdminMail() {
                 const msg = data?.message || t('admin_mail.poll_done');
                 showFeedback('mail-accounts-alert', true, msg);
                 toast.success(msg);
-                setTimeout(() => window.location.reload(), 1500);
+                setTimeout(() => {
+                    window.ServiceAnker?.preserveScroll?.();
+                    window.location.reload();
+                }, 1500);
             } catch (err) {
                 const errMsg = err.message || t('admin_mail.poll_failed');
                 showFeedback('mail-accounts-alert', false, errMsg);
@@ -333,7 +336,10 @@ export function initAdminMail() {
                 const msg = data?.message || t('admin_mail.retry_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
-                setTimeout(() => window.location.reload(), 800);
+                setTimeout(() => {
+                    window.ServiceAnker?.preserveScroll?.();
+                    window.location.reload();
+                }, 800);
             } catch (err) {
                 const errMsg = err.message || t('admin_mail.retry_failed');
                 showFeedback('monitor-alert', false, errMsg);
@@ -373,7 +379,10 @@ export function initAdminMail() {
                 const msg = data?.message || t('admin_mail.cancel_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
-                setTimeout(() => window.location.reload(), 800);
+                setTimeout(() => {
+                    window.ServiceAnker?.preserveScroll?.();
+                    window.location.reload();
+                }, 800);
             } catch (err) {
                 const errMsg = err.message || t('admin_mail.cancel_failed');
                 showFeedback('monitor-alert', false, errMsg);
@@ -409,7 +418,10 @@ export function initAdminMail() {
                 const msg = data?.message || t('admin_mail.batch_retry_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
-                setTimeout(() => window.location.reload(), 900);
+                setTimeout(() => {
+                    window.ServiceAnker?.preserveScroll?.();
+                    window.location.reload();
+                }, 900);
             } catch (err) {
                 const errMsg = err.message || t('admin_mail.batch_retry_failed');
                 showFeedback('monitor-alert', false, errMsg);
@@ -472,7 +484,10 @@ export function initAdminMail() {
                 const msg = data?.message || t('admin_mail.reprocess_success');
                 showFeedback('monitor-alert', true, msg);
                 toast.success(msg);
-                setTimeout(() => window.location.reload(), 900);
+                setTimeout(() => {
+                    window.ServiceAnker?.preserveScroll?.();
+                    window.location.reload();
+                }, 900);
             } catch (err) {
                 const errMsg = err.message || t('admin_mail.reprocess_failed');
                 showFeedback('monitor-alert', false, errMsg);

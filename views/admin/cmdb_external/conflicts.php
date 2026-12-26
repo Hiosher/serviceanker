@@ -6,8 +6,6 @@ use App\Models\CmdbSyncConflict;
 
 /**
  * @var list<CmdbSyncConflict> $conflicts
- * @var string|null $flashSuccess
- * @var string|null $flashError
  */
 
 $csrfToken = Session::getCsrfToken();

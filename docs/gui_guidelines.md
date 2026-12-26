@@ -356,13 +356,11 @@ Such- und Filterleisten folgen in allen Listen- und Admin-Views exakt demselben 
   * `.badge-revisor`: Prüf- und Revisionskennzeichnung
   * `.badge-priority-p1` bis `.badge-priority-p4`: Semantische Prioritäts-Badges für P1 (Kritisch) bis P4 (Niedrig)
 
-### 5.6 Benachrichtigungen, Alerts & Systemstatus-Banner (`.alert`, `.broadcast-banner`)
-* **Feedback-Alerts (`.alert`):**
-  * Werden ausschließlich für konkretes Aktions-Feedback verwendet:
-    * `.alert-success`: Erfolgreiche Aktionen („Ticket gespeichert.“).
-    * `.alert-danger`: Fehler und Validierungsprobleme.
-    * `.alert-warning`: Frist-Pausen, veraltete Ticketversionen (Collision Detection).
-  * Permanente Erklär-Alerts („Hier kannst du Tickets bearbeiten...“) sind untersagt.
+### 5.6 Benachrichtigungen, Kontext-Alerts & Systemstatus-Banner (`.alert`, `.broadcast-banner`, `F-111`)
+* **Klare Trennung zwischen Aktions-Feedback (Toasts) und Kontext-Bannern (`.alert`):**
+  * **Transiente Aktions-Rückmeldungen (Erfolg, Information, Warnung, Fehler nach Benutzeraktionen)** werden **ausschließlich** über das zentrale Toast-Benachrichtigungssystem unten rechts ausgespielt (§ 5.9.2): serverseitig stets via `Session::flash('success'|'info'|'warning'|'error', ...)` (automatisch übernommen über `views/partials/flash_messages.php`), clientseitig via `ServiceAnker.toast` / `toast()` aus `public/assets/js/modules/modal.js`.
+  * **Kontextuelle Zustands-Banner (`.alert`)** bleiben ausschließlich dauerhaften oder zustandsgebundenen Hinweisen im Fachkontext vorbehalten – z. B. Wartungsmodus-Banner, Demo-Read-Only-Hinweis, Ticket-Kollisionserkennung, Change-Konflikt-Warnungen, Major-Incident-/4AP-Hinweise, einmalige Secret-/Token-Anzeigeboxen sowie lokale Inline-AJAX-Testboxen (z. B. LDAP-/Mail-/SSO-Verbindungstests).
+  * Permanente Erklär-Alerts („Hier kannst du Tickets bearbeiten...“) sowie eigene Seitenkopf-Flash-Banner (`.flash-stack` außerhalb von `views/partials/flash_messages.php`) sind untersagt.
 * **Systemstatus- & Broadcast-Banner (`.broadcast-banners-container`):**
   * **Nur bei aktiven Vorfällen anzeigen:** Banner für Systemstatus oder Großstörungen werden **ausschließlich dann gerendert, wenn akute Beeinträchtigungen, Störungen oder Wartungsfenster vorliegen**.
   * **Kein „Alles OK“-Füllbanner:** Läuft der Betrieb störungsfrei, wird der Systemstatus-Block auf der Startseite vollständig **ausgeblendet**, um den Melder nicht abzulenken und die kognitive Last minimal zu halten.
@@ -456,18 +454,38 @@ Native Browser-Dialoge (`window.confirm()`, `window.alert()`, `window.prompt()`)
   });
   ```
 
-#### 5.9.2 Toast-Benachrichtigungen (`.sa-toast-*`)
-* **Verwendungszweck:** Für asynchrone, nicht-blockierende Rückmeldungen (z. B. *„In Zwischenablage kopiert“*, *„Schnellzugriff gespeichert“*, API-Validierungsfehler). Sie sparen Klicks, da der Anwender nicht manuell auf „OK“ klicken muss.
-* **Positionierung & Verhalten:**
-  * Schwebender Container in der rechten unteren Bildschirmecke (`bottom: 1.5rem; right: 1.5rem; z-index: 2000;`).
-  * Automatisches Ausblenden nach 3,5 Sekunden (pausiert beim Mouse-Hover) oder manuell über das `×`-Schließensymbol.
-  * Farbliche Akzentlinie links: Grün (`--success`), Rot (`--danger`), Gelb (`--warning`), Blau (`--primary`).
+#### 5.9.2 Verbindliches einheitliches Toast-Benachrichtigungssystem (`.sa-toast-*`, `F-111`)
+* **Verbindliche Pflicht (Single Notification Channel):** Sämtliche transienten Rückmeldungen nach Benutzeraktionen (Erfolg, Information, Warnung, Fehler) **müssen** in der gesamten Anwendung – sowohl im App-Layout (`views/layouts/app.php`) als auch auf Gast-/Anmeldeseiten (`views/layouts/guest.php`) – über das einheitliche Toast-System ausgespielt werden:
+  * **Serverseitig (PHP-Controller):** Ausschließlich `Session::flash('success'|'info'|'warning'|'error', $message)`. Das zentrale Partial `views/partials/flash_messages.php` übergibt die Meldungen flackerfrei per deklarativem Marker (`data-flash-toast="true"`) an `initServerFlashToasts()` in `modal.js` und stellt zusätzlich einen barrierefreien `<noscript>`-Fallback bereit.
+  * **Clientseitig (ES6-Module):** Ausschließlich `toast(...)` / `toast.success()` / `toast.info()` / `toast.warning()` / `toast.error()` aus `public/assets/js/modules/modal.js` bzw. `window.ServiceAnker.toast`.
+  * **Ausdrücklich untersagt (CI-geprüft durch `bin/verify_docs.php`):** Eigene `.flash-stack`-Banner in Views außerhalb von `views/partials/flash_messages.php`, manuelles Konsumieren von Standard-Flashes via `Session::getFlash('success'|'error'|'danger'|'warning'|'info')`, `Session::setFlash(...)` sowie manuelles Erzeugen von `.sa-toast`- / `.sa-toast-container`-DOM-Knoten außerhalb von `modal.js`.
+  * **Bewusste Ausnahmen:** Kontextuelle Zustands-Banner (§ 5.6), einmalige Secret-/Token-Anzeigeboxen (`new_api_key`, `new_scim_token`, `new_monitoring_token`, `new_scanner_api_key`), lokale Inline-AJAX-Testboxen sowie kritische Fehler-Modals (`F-066`, `Session::flashErrorModal()`).
+* **Positionierung, Gestaltung & Responsive-Verhalten:**
+  * **Desktop:** Schwebender Stack unten rechts (`bottom: 1.5rem; right: 1.5rem; max-width: 420px; z-index: 2000;`), sodass weder Topbar noch Primär-Buttons (`.page-toolbar-right`) verdeckt werden und Meldungen unabhängig von der Scroll-Tiefe immer im Sichtfeld liegen.
+  * **Mobil (`<= 768px`):** Volle Breite am unteren Bildschirmrand (`left: 0.75rem; right: 0.75rem; bottom: 0.75rem;`).
+  * **Card-Design:** Ruhige Oberfläche (`var(--bg-surface)`) mit `4px` semantischem linkem Farbbalken (`--success`, `--danger`, `--warning`, `--primary`) und SVG-Icon; Fehler-Toasts erhalten zusätzlich eine dezent getönte, im Hell- und Dark-Mode blickdichte Oberfläche (`var(--danger-subtle)` über `var(--bg-surface)`) und Rahmen (`var(--danger-border)`).
+* **Differenzierte Verweildauer, Stack-Steuerung & Barrierefreiheit (WCAG 2.1 AA):**
+  * **Standard-Timings (Server-Flashes & JS-Toasts einheitlich, sofern kein explizites `duration` übergeben wird):**
+    * `success`: `4,5 s` (Auto-Dismiss mit dezentem Ablauf-Fortschrittsbalken)
+    * `info`: `5 s` (Auto-Dismiss mit Fortschrittsbalken)
+    * `warning`: `8 s` (Auto-Dismiss mit Fortschrittsbalken)
+    * `error` / `danger`: **persistent** (`duration: 0`, bleibt bis zum manuellen Schließen stehen)
+  * **Pause & Schonfrist:** Mouse-Hover und Tastaturfokus (`focusin`) pausieren Countdown und Fortschrittsbalken; beim Verlassen läuft die Restzeit weiter (mind. `1,5 s` Schonfrist).
+  * **Stack-Regeln:** Neueste Meldung oben im Stack (`column-reverse`), maximal `5` gleichzeitig sichtbar (Verdrängung bevorzugt älteste Auto-Dismiss-Meldung), Duplikat-Schutz bei identischem Typ + Text (frischt bestehenden Toast mit kurzem Puls auf) und kompakter **„Alle schließen“**-Button (`modal.dismiss_all`) ab `3` offenen Toasts.
+  * **ARIA & Tastatur:** Fehler-Toasts tragen `role="alert"` und `aria-live="assertive"`, alle übrigen `role="status"` und `aria-live="polite"`. `Escape` schließt Toasts bewusst **nicht** (kein versehentliches Wegdrücken beim Schließen von Popovern/Dropdowns); `@media (prefers-reduced-motion: reduce)` deaktiviert Animationen.
 * **JavaScript-API:**
   ```javascript
-  ServiceAnker.toast.success('In die Zwischenablage kopiert!');
-  ServiceAnker.toast.error('Netzwerkfehler: Vorgang fehlgeschlagen.');
+  ServiceAnker.toast.success('Änderungen gespeichert.');
+  ServiceAnker.toast.info('Synchronisation wurde eingereiht.');
   ServiceAnker.toast.warning('Mindestens eine Zeile muss erhalten bleiben.');
+  ServiceAnker.toast.error('Netzwerkfehler: Vorgang fehlgeschlagen.'); // persistent bis Klick auf Schließen
+  ServiceAnker.toast.dismissAll();
   ```
+
+#### 5.9.3 Automatische Scroll-Wiederherstellung bei Same-Page-Aktionen (`scroll_preservation.js`, `F-111`)
+* Damit das Arbeiten in langen Ansichten und breiten Tabellen nach Formular-Aktionen nicht durch Rücksprünge an den Seitenanfang unterbrochen wird, sichert `public/assets/js/modules/scroll_preservation.js` vor `POST`-Formular-Submissions, bestätigten `data-confirm`-Aktionen, `[data-reload-page]` sowie JS-Reloads (`window.ServiceAnker.preserveScroll()`) die vertikale Scroll-Position von `.app-scroll-area` / `window` sowie die vertikale/horizontale Scroll-Position gescrollter `.table-responsive`-Container kurzlebig in `sessionStorage` (Einmal-Verbrauch, TTL 15 s).
+* Beim erneuten Laden derselben Seite (inkl. Wegfall temporärer Dialog-Parameter wie `edit` oder `modal` sowie bei Validierungsfehlern) wird die Position sofort ohne Sprung-Animation wiederhergestellt.
+* Explizite `#Anker`, echte Seiten-/Tab-/Paginierungswechsel (`tab=`, `page=`), neue Tabs (`target="_blank"`) sowie das explizite Opt-out-Attribut `data-scroll-reset="true"` auf Formularen oder Buttons setzen die Scroll-Position regulär zurück.
 
 ---
 
@@ -521,5 +539,5 @@ Die Benutzeroberfläche spricht konsequent **klares, verständliches Deutsch** i
    * `echo $wert;` ohne Maskierung ist im gesamten Projekt verboten.
 3. **Strikte Trennung von HTML, CSS und JavaScript (Automatisierte Verifikation):**
    * In PHP-Views unter `views/` gelten **Null `<script>`-Tags**, **Null `<style>`-Tags** und **Null Inline-Event-Handler** (`onclick=`, `onerror=`, `onload=`, `onchange=`, `onsubmit=`, `oninput=` etc.) – als verbindliche Basis für die strikte Content-Security-Policy (`script-src 'self'` ohne `'unsafe-inline'`). Neue Inline-`style="..."`-Attribute sind ebenfalls untersagt; bestehende Legacy-Attribute werden schrittweise in CSS-Klassen überführt.
-   * Interaktivität wird ausschließlich über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-modal-auto-open`, `data-modal-close-url`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`, `data-copy-text`, `data-copy-target`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
-   * Die Einhaltung sämtlicher GUI-, View-, Security- und i18n-Richtlinien wird durch **Prüfungen 11, 12 & 13** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest` und `I18nIntegrityTest` automatisiert durchgesetzt.
+   * Interaktivität wird ausschließlich über modulare ES6-Dateien unter `public/assets/js/modules/` gesteuert und über `data-*`-Attribute (u. a. `data-confirm`, `data-modal-open`, `data-modal-close`, `data-modal-auto-open`, `data-modal-close-url`, `data-dismiss-alert`, `data-print-page`, `data-reload-page`, `data-scroll-reset`, `data-scroll-preserve`, `data-copy-text`, `data-copy-target`) mit dem DOM verknüpft; globale Basis-Module werden über `public/assets/js/app.js` initialisiert, fachspezifische Module bei Bedarf dynamisch per `import()` anhand von DOM-Markern nachgeladen.
+   * Die Einhaltung sämtlicher GUI-, View-, Toast-Benachrichtigungs-, Security- und i18n-Richtlinien wird durch **Prüfungen 11, 12 & 13** in `php bin/verify_docs.php` sowie `DocumentationIntegrityTest` und `I18nIntegrityTest` automatisiert durchgesetzt.

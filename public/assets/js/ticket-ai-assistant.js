@@ -301,6 +301,7 @@ async function applyAiTriage(ticketId, version) {
         }
 
         // Seite neu laden zur Aktualisierung von Badges, Fristen und Audit-Trail
+        window.ServiceAnker?.preserveScroll?.();
         window.location.reload();
     } catch (err) {
         if (window.ServiceAnker?.toast?.error) {

@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { preserveScroll } from './scroll_preservation.js';
 
 /**
  * ServiceAnker – Einheitliches modales Dialog-, Bestätigungs- & Toast-System (F-041)
@@ -354,91 +355,341 @@ export function prompt(message, defaultValue = '', options = {}) {
 }
 
 /**
- * Toast-Benachrichtigungssystem (Stack unten rechts)
+ * Einheitliches Toast-Benachrichtigungssystem (Stack unten rechts, F-041 / F-111)
+ *
+ * Alle serverseitigen Session::flash()-Meldungen und clientseitigen JS-Toasts
+ * laufen zentral über diesen Stack:
+ * - Differenzierte Standard-Verweildauer (Erfolg 4,5 s, Info 5 s, Warnung 8 s, Fehler persistent)
+ * - Hover- & Fokus-Pause inkl. synchronisiertem Fortschrittsbalken
+ * - Max. 5 sichtbare Toasts, Duplikat-Schutz, „Alle schließen“-Aktion ab 3 Meldungen
+ * - WCAG 2.1 AA (role="alert"/assertive für Fehler, role="status"/polite sonst; Escape schließt nicht)
  */
+const TOAST_DEFAULT_DURATIONS = {
+    success: 4500,
+    info: 5000,
+    warning: 8000,
+    danger: 0,
+};
+const TOAST_MAX_VISIBLE = 5;
+const TOAST_DISMISS_ALL_THRESHOLD = 3;
+const TOAST_RESUME_MIN_MS = 1500;
+
 let toastContainer = null;
+let toastToolbar = null;
+let toastList = null;
+const activeToasts = [];
+
+function normalizeToastType(rawType) {
+    const normalized = String(rawType || 'info').trim().toLowerCase();
+    if (normalized === 'error' || normalized === 'danger') return 'danger';
+    if (normalized === 'success') return 'success';
+    if (normalized === 'warning') return 'warning';
+    return 'info';
+}
+
+function prefersReducedMotion() {
+    return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function updateToastToolbar() {
+    if (!toastToolbar) return;
+    const count = activeToasts.length;
+    toastToolbar.classList.toggle('is-visible', count >= TOAST_DISMISS_ALL_THRESHOLD);
+}
 
 function ensureToastContainer() {
     if (!toastContainer || !document.body.contains(toastContainer)) {
         toastContainer = document.createElement('div');
         toastContainer.className = 'sa-toast-container';
-        toastContainer.setAttribute('aria-live', 'polite');
         toastContainer.setAttribute('role', 'region');
         toastContainer.setAttribute('aria-label', t('modal.notifications_region', {}, 'Benachrichtigungen'));
+
+        toastToolbar = document.createElement('div');
+        toastToolbar.className = 'sa-toast-toolbar';
+
+        const dismissAllBtn = document.createElement('button');
+        dismissAllBtn.type = 'button';
+        dismissAllBtn.className = 'sa-toast-dismiss-all';
+        dismissAllBtn.innerHTML = `${ICONS.close}<span>${escapeHtml(t('modal.dismiss_all', {}, 'Alle schließen'))}</span>`;
+        dismissAllBtn.addEventListener('click', () => dismissAllToasts());
+        toastToolbar.appendChild(dismissAllBtn);
+
+        toastList = document.createElement('div');
+        toastList.className = 'sa-toast-list';
+
+        toastContainer.appendChild(toastToolbar);
+        toastContainer.appendChild(toastList);
         document.body.appendChild(toastContainer);
     }
-    return toastContainer;
+    return { container: toastContainer, list: toastList };
+}
+
+export function dismissAllToasts() {
+    const snapshot = activeToasts.slice();
+    snapshot.forEach((entry) => entry.dismiss());
 }
 
 export function toast(message, options = {}) {
-    const type = options.type || 'info';
-    const title = options.title || '';
-    const duration = options.duration !== undefined ? options.duration : 3500;
+    const normalizedMessage = message === null || message === undefined ? '' : String(message).trim();
+    if (normalizedMessage === '') {
+        return { dismiss: () => {} };
+    }
+
+    const opts = typeof options === 'string' ? { type: options } : (options || {});
+    const type = normalizeToastType(opts.type);
+    const title = opts.title ? String(opts.title).trim() : '';
+    const defaultDuration = TOAST_DEFAULT_DURATIONS[type] ?? TOAST_DEFAULT_DURATIONS.info;
+    const duration = typeof opts.duration === 'number' && Number.isFinite(opts.duration) && opts.duration >= 0
+        ? opts.duration
+        : defaultDuration;
     const iconHtml = ICONS[type] || ICONS.info;
+    const dedupeKey = `${type}::${title}::${normalizedMessage}`;
 
-    const container = ensureToastContainer();
+    const { list } = ensureToastContainer();
 
+    // Duplikat-Schutz: Identische bereits offene Meldung auffrischen statt doppelt stapeln
+    const existingIdx = activeToasts.findIndex((entry) => entry.key === dedupeKey && !entry.hiding);
+    if (existingIdx !== -1) {
+        const existing = activeToasts[existingIdx];
+        activeToasts.splice(existingIdx, 1);
+        activeToasts.push(existing);
+        list.appendChild(existing.el);
+        existing.refresh(duration);
+        return { dismiss: existing.dismiss };
+    }
+
+    // Stack-Limit durchsetzen: Bevorzugt ältesten Auto-Dismiss-Toast verdrängen
+    while (activeToasts.length >= TOAST_MAX_VISIBLE) {
+        const evictTarget = activeToasts.find((entry) => entry.duration > 0) || activeToasts[0];
+        if (!evictTarget) break;
+        evictTarget.dismiss(true);
+    }
+
+    const isAssertive = type === 'danger';
     const toastEl = document.createElement('div');
     toastEl.className = `sa-toast sa-toast-${type}`;
+    toastEl.setAttribute('role', isAssertive ? 'alert' : 'status');
+    toastEl.setAttribute('aria-live', isAssertive ? 'assertive' : 'polite');
+    toastEl.setAttribute('aria-atomic', 'true');
 
     toastEl.innerHTML = `
-        <span class="sa-toast-icon">${iconHtml}</span>
+        <span class="sa-toast-icon" aria-hidden="true">${iconHtml}</span>
         <div class="sa-toast-content">
             ${title ? `<strong class="sa-toast-title">${escapeHtml(title)}</strong>` : ''}
-            <span class="sa-toast-message">${escapeHtml(message)}</span>
+            <span class="sa-toast-message">${escapeHtml(normalizedMessage)}</span>
         </div>
         <button type="button" class="sa-toast-close" aria-label="${escapeHtml(t('modal.close_aria', {}, 'Schließen'))}">${ICONS.close}</button>
+        ${duration > 0 ? '<div class="sa-toast-progress" aria-hidden="true"><div class="sa-toast-progress-bar"></div></div>' : ''}
     `;
 
-    container.appendChild(toastEl);
+    list.appendChild(toastEl);
+
+    const progressBar = toastEl.querySelector('.sa-toast-progress-bar');
+    const reducedMotion = prefersReducedMotion();
 
     let timer = null;
+    let progressAnim = null;
+    let totalDuration = duration;
+    let remainingMs = duration;
+    let startedAt = 0;
+    let isHovered = false;
+    let isFocused = false;
 
-    function dismiss() {
-        if (timer) clearTimeout(timer);
+    function stopProgressAnimation() {
+        if (progressAnim) {
+            try {
+                progressAnim.cancel();
+            } catch {
+                // Ignorieren, falls Animation bereits beendet wurde
+            }
+            progressAnim = null;
+        }
+    }
+
+    function startCountdown(ms, startScale = 1) {
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+        }
+        stopProgressAnimation();
+
+        if (ms <= 0 || entry.hiding) {
+            return;
+        }
+
+        remainingMs = ms;
+        startedAt = Date.now();
+        timer = setTimeout(() => dismiss(false), ms);
+
+        if (progressBar && !reducedMotion && typeof progressBar.animate === 'function') {
+            progressAnim = progressBar.animate(
+                [
+                    { transform: `scaleX(${Math.max(0, Math.min(1, startScale))})` },
+                    { transform: 'scaleX(0)' },
+                ],
+                {
+                    duration: ms,
+                    easing: 'linear',
+                    fill: 'forwards',
+                }
+            );
+        }
+    }
+
+    function pauseCountdown() {
+        if (totalDuration <= 0 || entry.hiding) return;
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+            const elapsed = Date.now() - startedAt;
+            remainingMs = Math.max(0, remainingMs - elapsed);
+        }
+        if (progressAnim && typeof progressAnim.pause === 'function') {
+            try {
+                progressAnim.pause();
+            } catch {
+                // Ignorieren
+            }
+        }
+    }
+
+    function resumeCountdown() {
+        if (totalDuration <= 0 || entry.hiding || isHovered || isFocused) return;
+        const nextMs = Math.max(TOAST_RESUME_MIN_MS, remainingMs);
+        const startScale = totalDuration > 0 ? Math.min(1, remainingMs / totalDuration) : 1;
+        startCountdown(nextMs, startScale);
+    }
+
+    function dismiss(immediate = false) {
+        if (entry.hiding) return;
+        entry.hiding = true;
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+        }
+        stopProgressAnimation();
+
+        const idx = activeToasts.indexOf(entry);
+        if (idx !== -1) {
+            activeToasts.splice(idx, 1);
+        }
+        updateToastToolbar();
+
+        if (immediate || reducedMotion) {
+            toastEl.remove();
+            return;
+        }
+
         toastEl.classList.add('is-hiding');
         setTimeout(() => {
             toastEl.remove();
         }, 200);
     }
 
-    if (duration > 0) {
-        timer = setTimeout(dismiss, duration);
+    function refresh(nextDuration) {
+        if (typeof nextDuration === 'number' && nextDuration >= 0) {
+            totalDuration = nextDuration;
+            entry.duration = nextDuration;
+        }
+        if (!reducedMotion) {
+            toastEl.classList.remove('is-pulsing');
+            // Reflow erzwingen, damit die Puls-Animation sauber neu anläuft
+            void toastEl.offsetWidth;
+            toastEl.classList.add('is-pulsing');
+        }
+        if (totalDuration > 0 && !isHovered && !isFocused) {
+            startCountdown(totalDuration, 1);
+        }
+    }
+
+    const entry = {
+        key: dedupeKey,
+        el: toastEl,
+        duration: totalDuration,
+        hiding: false,
+        dismiss,
+        refresh,
+    };
+
+    activeToasts.push(entry);
+    updateToastToolbar();
+
+    if (totalDuration > 0) {
+        startCountdown(totalDuration, 1);
 
         toastEl.addEventListener('mouseenter', () => {
-            if (timer) clearTimeout(timer);
+            isHovered = true;
+            pauseCountdown();
         });
 
         toastEl.addEventListener('mouseleave', () => {
-            timer = setTimeout(dismiss, 1500);
+            isHovered = false;
+            resumeCountdown();
+        });
+
+        toastEl.addEventListener('focusin', () => {
+            isFocused = true;
+            pauseCountdown();
+        });
+
+        toastEl.addEventListener('focusout', (e) => {
+            if (e.relatedTarget instanceof Node && toastEl.contains(e.relatedTarget)) {
+                return;
+            }
+            isFocused = false;
+            resumeCountdown();
         });
     }
 
     const closeBtn = toastEl.querySelector('.sa-toast-close');
-    closeBtn.addEventListener('click', dismiss);
+    if (closeBtn) {
+        closeBtn.addEventListener('click', () => dismiss(false));
+    }
 
-    return { dismiss };
+    return { dismiss: () => dismiss(false) };
 }
 
 toast.success = (msg, titleOrOpts) => {
-    const opts = typeof titleOrOpts === 'object' ? titleOrOpts : { title: titleOrOpts || '' };
+    const opts = typeof titleOrOpts === 'object' && titleOrOpts !== null ? titleOrOpts : { title: titleOrOpts || '' };
     return toast(msg, { ...opts, type: 'success' });
 };
 
 toast.error = (msg, titleOrOpts) => {
-    const opts = typeof titleOrOpts === 'object' ? titleOrOpts : { title: titleOrOpts || '' };
+    const opts = typeof titleOrOpts === 'object' && titleOrOpts !== null ? titleOrOpts : { title: titleOrOpts || '' };
     return toast(msg, { ...opts, type: 'danger' });
 };
 
 toast.warning = (msg, titleOrOpts) => {
-    const opts = typeof titleOrOpts === 'object' ? titleOrOpts : { title: titleOrOpts || '' };
+    const opts = typeof titleOrOpts === 'object' && titleOrOpts !== null ? titleOrOpts : { title: titleOrOpts || '' };
     return toast(msg, { ...opts, type: 'warning' });
 };
 
 toast.info = (msg, titleOrOpts) => {
-    const opts = typeof titleOrOpts === 'object' ? titleOrOpts : { title: titleOrOpts || '' };
+    const opts = typeof titleOrOpts === 'object' && titleOrOpts !== null ? titleOrOpts : { title: titleOrOpts || '' };
     return toast(msg, { ...opts, type: 'info' });
 };
+
+toast.dismissAll = dismissAllToasts;
+
+/**
+ * Übernimmt serverseitig vorgemerkte Session::flash()-Meldungen flackerfrei in den Toast-Stack (F-111).
+ */
+export function initServerFlashToasts() {
+    const queues = document.querySelectorAll('[data-flash-toast-queue="true"]');
+    queues.forEach((queue) => {
+        const items = queue.querySelectorAll('[data-flash-toast="true"]');
+        items.forEach((item) => {
+            const type = item.getAttribute('data-flash-type') || 'info';
+            const message = item.getAttribute('data-flash-message') || '';
+            if (message.trim() !== '') {
+                toast(message, { type });
+            }
+        });
+        queue.remove();
+    });
+}
 
 /**
  * Automatischer Declarative Interceptor für Formulare & Buttons mit `data-confirm`
@@ -481,6 +732,11 @@ export function initModalInterception() {
             if (typeof form.requestSubmit === 'function') {
                 form.requestSubmit(submitter || undefined);
             } else {
+                const skipScroll = form.getAttribute('data-scroll-reset') === 'true'
+                    || (submitter && submitter.getAttribute('data-scroll-reset') === 'true');
+                if (!skipScroll && (form.getAttribute('target') || '').trim().toLowerCase() !== '_blank') {
+                    preserveScroll();
+                }
                 if (submitter && submitter.name) {
                     const hidden = document.createElement('input');
                     hidden.type = 'hidden';
@@ -523,6 +779,12 @@ export function initModalInterception() {
         const ok = await confirm(confirmMsg, { type, title, confirmText, cancelText });
         if (ok) {
             if (trigger.tagName.toLowerCase() === 'a' && trigger.href) {
+                if (
+                    trigger.getAttribute('data-scroll-reset') !== 'true' &&
+                    (trigger.getAttribute('target') || '').trim().toLowerCase() !== '_blank'
+                ) {
+                    preserveScroll();
+                }
                 window.location.href = trigger.href;
             } else {
                 trigger.dispatchEvent(new CustomEvent('sa:confirmed', { bubbles: true }));

@@ -1485,7 +1485,10 @@ function initDatabaseMigrationWizard() {
                     showBanner(bannerType, msg);
                 } else {
                     showBanner('success', t('admin_settings.mig_done_reload'));
-                    setTimeout(() => window.location.reload(), 3000);
+                    setTimeout(() => {
+                        window.ServiceAnker?.preserveScroll?.();
+                        window.location.reload();
+                    }, 3000);
                 }
             } catch (err) {
                 const msg = err?.message || t('admin_settings.unknown_error');
@@ -1519,7 +1522,10 @@ function initDatabaseMigrationWizard() {
                 });
                 const data = await res.json();
                 toast.success(data.data?.message || t('admin_settings.mig_cancel_success'));
-                setTimeout(() => window.location.reload(), 800);
+                setTimeout(() => {
+                    window.ServiceAnker?.preserveScroll?.();
+                    window.location.reload();
+                }, 800);
             } catch (err) {
                 toast.error(
                     t('admin_settings.error_prefix', {

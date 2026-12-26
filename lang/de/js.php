@@ -33,6 +33,7 @@ return [
         'error_default_title'  => 'Fehler aufgetreten',
         'understood'           => 'Verstanden',
         'close_aria'           => 'Schließen',
+        'dismiss_all'          => 'Alle schließen',
         'notifications_region' => 'Benachrichtigungen',
     ],
 

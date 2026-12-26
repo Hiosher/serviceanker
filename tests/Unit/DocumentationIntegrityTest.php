@@ -729,6 +729,17 @@ final class DocumentationIntegrityTest
             if (preg_match('/\b(?:alert|confirm|prompt)\s*\(/', $viewContent, $mDlg)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9) in '$relView': Nativer Browser-Dialog '{$mDlg[0]}'.");
             }
+            if ($relView !== 'views/partials/flash_messages.php') {
+                if (preg_match('/class=["\'][^"\']*\b(?:flash-stack|sa-toast-container|sa-toast)\b/', $viewContent, $mToast)) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relView': Eigener Flash-/Toast-Container '{$mToast[0]}' außerhalb von views/partials/flash_messages.php.");
+                }
+                if (preg_match("/Session::getFlash\(\s*['\"](?:success|error|danger|warning|info)['\"]/", $viewContent)) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relView': Manuelles Session::getFlash() für Standard-Meldungen.");
+                }
+            }
+            if (preg_match('/Session::setFlash\s*\(/', $viewContent)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relView': Ungültiger Aufruf Session::setFlash().");
+            }
             if (preg_match('/\b(Ihnen|Ihre|Ihrer|Ihren|Ihrem)\b/u', $viewContent, $mSie)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 6) in '$relView': Formelle Anrede '{$mSie[1]}'.");
             }
@@ -740,6 +751,43 @@ final class DocumentationIntegrityTest
                 if (preg_match('/(Repository|Service::|TicketStateMachine::|new\s+[A-Za-z0-9_\\\\]*Service)/', $trimmedLine, $mSvc)) {
                     throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.1) in '$relView': Direkter Service-/Repository-Aufruf '{$mSvc[1]}'.");
                 }
+            }
+            $this->assertions++;
+        }
+
+        // Einheitliches Toast-System über App & JS-Module verifizieren (F-111)
+        $appIter = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->rootDir . '/app', \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($appIter as $appFile) {
+            if (!$appFile instanceof \SplFileInfo || $appFile->getExtension() !== 'php') {
+                continue;
+            }
+            $relApp = str_replace('\\', '/', substr($appFile->getPathname(), strlen($this->rootDir) + 1));
+            $appContent = (string) file_get_contents($appFile->getPathname());
+            if (preg_match('/Session::setFlash\s*\(/', $appContent)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relApp': Ungültiger Aufruf Session::setFlash().");
+            }
+            if ($relApp !== 'app/Core/Session.php' && preg_match("/Session::getFlash\(\s*['\"](?:success|error|danger|warning|info)['\"]/", $appContent)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relApp': Manuelles Session::getFlash() für Standard-Meldungen.");
+            }
+            $this->assertions++;
+        }
+
+        $jsIter = new \RecursiveIteratorIterator(
+            new \RecursiveDirectoryIterator($this->rootDir . '/public/assets/js', \FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($jsIter as $jsFile) {
+            if (!$jsFile instanceof \SplFileInfo || $jsFile->getExtension() !== 'js') {
+                continue;
+            }
+            $relJs = str_replace('\\', '/', substr($jsFile->getPathname(), strlen($this->rootDir) + 1));
+            if ($relJs === 'public/assets/js/modules/modal.js') {
+                continue;
+            }
+            $jsContent = (string) file_get_contents($jsFile->getPathname());
+            if (preg_match('/\bsa-toast-container\b|className\s*=\s*[\'"`][^\'"`]*\bsa-toast\b/', $jsContent)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relJs': Manuelle .sa-toast-DOM-Erzeugung außerhalb von modal.js.");
             }
             $this->assertions++;
         }
