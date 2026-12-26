@@ -461,7 +461,8 @@ Controls IT Contract Management and Software License Compliance (`F-035`, system
 | **`contract.create`** | Create new contracts | Allows registering new contracts (maintenance, leasing, SaaS, framework, or support agreements) via `GET /contracts/create` and `POST /contracts` including cost centers, notice periods, and auto-renewal rules. | `agent`, `teamlead`, `admin` |
 | **`contract.edit`** | Edit and link existing contracts | Permits updating contract master data, linking or detaching CMDB Configuration Items (`GET/POST /contracts/{id}/edit`), and updating contract status (`active`, `terminating`, `expired`, `cancelled`). | `agent`, `teamlead`, `admin` |
 | **`contract.delete`** | Delete contracts | Audit-protected permission (`POST /contracts/{id}/delete`): permits deleting contracts (provided no active licenses block deletion) with full recording in the audit log. | `admin` |
-| **`contract.manage`** | Complete contract administration | Overarching departmental and process-owner permission for IT Contract Management granting unrestricted administration of all contract types, notice periods, and alert thresholds. | `teamlead`, `admin` |
+| **`contract.manage`** | Complete contract administration | Overarching departmental and process-owner permission for IT Contract Management granting unrestricted administration of all contract types, notice periods, alert thresholds, and deleting contract document attachments (`POST /contracts/{id}/attachments/{attachmentId}/delete`). | `teamlead`, `asset_manager`, `admin` |
+| **`contract.policy_manage`** | Manage contract health policy rules and run audits manually | Allows manually triggering Contract Health audits (`POST /contracts/health/run`) as well as creating, editing, enabling/disabling, and deleting custom contract policy rules (`POST /contracts/health/rules*`, F-110). Read-only access to `/contracts/health` is already granted via `contract.view`. | `teamlead`, `asset_manager`, `admin` |
 | **`license.view`** | View license pools and compliance dashboard | Grants access to the license and compliance dashboard (`GET /licenses`), license pool details (`GET /licenses/{id}`), target-vs-actual reconciliation (over-/under-licensing), and assignment histories. | `agent`, `teamlead`, `revisor`, `admin` |
 | **`license.assign`** | Assign or revoke licenses for users or CIs | Permits assigning software license seats to specific employees (`users`) or CMDB devices (`configuration_items`) and reclaiming assigned seats (`POST /licenses/{id}/assign`, `POST /licenses/{id}/unassign`). | `teamlead`, `admin` |
 | **`license.manage`** | Create, edit, and manage license pools | Permits creating new license pools (`POST /licenses`) and maintaining license models (Named User, Device, Per Core, Enterprise), total seat counts, expiration dates, and maintenance contract links. | `teamlead`, `admin` |
@@ -539,7 +540,8 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 32 | `contract.delete` | `contract_and_license_management` | – | – | – | – | – | – | ✅ |
 | 33 | `contract.edit` | `contract_and_license_management` | – | ✅ | ✅ | – | – | ✅ | ✅ |
 | 34 | `contract.manage` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
-| 35 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
+| 35 | `contract.policy_manage` | `contract_and_license_management` | – | – | ✅ | – | – | ✅ | ✅ |
+| 36 | `contract.view` | `contract_and_license_management` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
 | 36 | `csat.manage` | `admin` | – | – | – | – | – | – | ✅ |
 | 37 | `csat.view` | `audit` | – | – | ✅ | – | 📖 | – | ✅ |
 | 38 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
@@ -664,7 +666,7 @@ All 55 ITSM extensions specified on the [`Product Roadmap`](../roadmap.md) (**F-
 The permissions previously tracked as roadmap previews for:
 * **F-007 (OIDC SSO & MFA):** `auth_security.manage`, `auth_security.view`, `user.self_mfa` (module `auth_security`)
 * **F-034 (SCIM 2.0 Identity Provisioning):** `scim.manage`, `scim.view` (module `scim`)
-* **F-035 (Contract Management & License Compliance / SAM):** `contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose` (module `contract_and_license_management`)
+* **F-035 & F-110 (Contract Management, Contract Documents, Contract Health & SAM):** `contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `contract.policy_manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose` (module `contract_and_license_management`)
 
 are now full parts of the active permission modules (see [Section 4](#4-detailed-reference-of-all-139-permissions-by-module)) and the role matrix (see [Section 5](#5-complete-role-permission-matrix-master-overview)).
 

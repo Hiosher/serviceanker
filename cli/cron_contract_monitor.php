@@ -16,6 +16,7 @@ use App\Core\Database;
 use App\Core\Env;
 use App\Core\SystemClock;
 use App\Enums\SystemModule;
+use App\Services\ContractPolicyEvaluationService;
 use App\Services\ContractService;
 use App\Services\ModuleManagementService;
 
@@ -55,11 +56,19 @@ try {
     $contractService = $container->get(ContractService::class);
     $result = $contractService->checkApproachingDeadlines();
 
+    /** @var ContractPolicyEvaluationService $policyService */
+    $policyService = $container->get(ContractPolicyEvaluationService::class);
+    $policyResult = $policyService->evaluateAllRules();
+
     echo sprintf(
-        "[%s UTC] [OK] cron_contract_monitor: %d Verträge geprüft | %d Fristen-Warnungen versendet.%s",
+        "[%s UTC] [OK] cron_contract_monitor: %d Verträge geprüft | %d Fristen-Warnungen versendet | Policy-Audit: %d Regeln, %d offene Verstöße (Neu: %d, Bereinigt: %d).%s",
         gmdate('Y-m-d H:i:s'),
         $result['checked'],
         $result['alertsSent'],
+        $policyResult->activeRulesCount,
+        $policyResult->totalViolationsCount,
+        $policyResult->newViolationsCount,
+        $policyResult->resolvedViolationsCount,
         PHP_EOL
     );
 } catch (Throwable $e) {

@@ -296,6 +296,49 @@ return [
             'support'     => 'Support Agreement',
         ],
     ],
+    'contract_document_category' => [
+        'label' => [
+            'main_contract'            => 'Main Contract',
+            'addendum'                 => 'Addendum / Amendment',
+            'sla'                      => 'SLA / Service Specification',
+            'avv_gdpr'                 => 'DPA / Data Privacy (GDPR)',
+            'toms_security'            => 'TOMs / Security',
+            'termination_confirmation' => 'Termination Confirmation',
+            'offer_pricing'            => 'Offer / Price List',
+            'other'                    => 'Other',
+        ],
+    ],
+    'contract_policy_severity' => [
+        'label' => [
+            'info'     => 'Info',
+            'warning'  => 'Warning',
+            'critical' => 'Critical',
+        ],
+    ],
+    'contract_policy_rule_type' => [
+        'label' => [
+            'expired_while_active'              => 'Expired end date while active',
+            'cancellation_deadline_approaching' => 'Critical or missed cancellation deadline',
+            'inactive_responsible_user'         => 'Inactive contract owner',
+            'missing_document'                  => 'Missing required document (by category)',
+            'decommissioned_asset_linked'       => 'Decommissioned CMDB asset linked',
+            'missing_cost_amount'               => 'Missing cost amount (cost-bearing)',
+            'stale_contract_review'             => 'Contract not reviewed recently',
+            'license_non_compliant'             => 'Linked license pool non-compliant',
+            'unlinked_contract'                 => 'Orphan contract (no CIs/licenses)',
+        ],
+        'description' => [
+            'expired_while_active'              => 'Checks whether an active contract has an end date in the past.',
+            'cancellation_deadline_approaching' => 'Checks whether the cancellation cutoff of an active contract has passed or is within the configured threshold.',
+            'inactive_responsible_user'         => 'Checks whether the assigned contract owner has an active user account.',
+            'missing_document'                  => 'Checks whether active contracts have at least one document in the selected category.',
+            'decommissioned_asset_linked'       => 'Checks whether an active contract is still linked to a decommissioned or retired configuration item (CI).',
+            'missing_cost_amount'               => 'Checks whether active cost-bearing contracts have a cost amount recorded.',
+            'stale_contract_review'             => 'Checks whether an active contract has not been updated or reviewed within the configured period.',
+            'license_non_compliant'             => 'Checks whether an active contract is linked to an overbooked or expired software license pool.',
+            'unlinked_contract'                 => 'Checks whether an active contract has neither linked configuration items (CIs) nor software licenses.',
+        ],
+    ],
     'custom_field_type' => [
         'label' => [
             'text'           => 'Single-Line Text',

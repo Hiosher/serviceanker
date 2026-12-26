@@ -859,9 +859,11 @@ Under **Data Management → Import** (`/data/import`):
 
 The Contract Management and Software License Compliance module extends ServiceAnker with commercial and audit-proof governance capabilities:
 
-### 10.3.1 Contract Management & Deadline Monitor (`ContractController`, `/contracts`)
-* **Contract List & Traffic-Light Monitor:** Under `/contracts`, purchasing teams and IT managers view all maintenance, leasing, SaaS, and service contracts with status, cancellation deadline, and traffic-light indicator (red/yellow/green).
-* **Creating a Contract:** Under `/contracts/create`, record contracts with contract number, partner/vendor, cost amount, billing cycle, contract term, and cancellation notice period (`cancellation_period_days`, default: 90 days).
+### 10.3.1 Contract Management, Contract Documents & Contract Health (`ContractController`, `/contracts`)
+* **Contract List, Optional Costs & Traffic-Light Monitor:** Under `/contracts`, you view all maintenance, leasing, SaaS, framework, and support contracts with status, cancellation deadline, traffic-light indicator (red/yellow/green), and counts for linked CIs, licenses, and attached documents. Use the *Costs* filter to switch between cost-bearing and cost-free contracts; if no contract in the current view includes costs, the cost column hides automatically.
+* **Creating a Contract (`/contracts/create`):** Record contracts with contract number, vendor/partner, optional cost center, contract term, and cancellation notice period (`cancellation_period_days`, default: 90 days). Toggle *"This contract includes costs"* off for cost-free or framework agreements to hide amount and billing interval fields.
+* **Categorized Contract Documents (`/contracts/{id}`):** Upload categorized documents (Main Contract, Addendum, SLA, DPA/GDPR, TOMs/Security, Termination Confirmation, Offer/Price List, Other; up to 20 MB) directly on the contract and download them securely. When transitioning an approved Application Procurement request, relevant documents (DPA, Offer, TOMs) are carried over automatically.
+* **Contract Health & Policies (`/contracts/health`):** Evaluates contracts against configurable governance rules (such as expired end date while active, critical/missed cancellation deadlines, inactive contract owners, missing main contract or SaaS DPA, linked decommissioned CIs, missing cost amount on cost-bearing contracts, stale contracts, or non-compliant license pools). Open findings appear in the `/contracts/health` cockpit, as navigation/toolbar badges, and directly on `/contracts/{id}`.
 * **Asset & License Linking:** In the contract detail view (`/contracts/{id}`), Configuration Items (CIs) from the CMDB can be linked directly to the contract.
 * **Automated Deadline Monitor:** A daily background service automatically alerts stakeholders via email 90, 60, and 30 days prior to the cancellation cut-off date to prevent unintended renewals.
 

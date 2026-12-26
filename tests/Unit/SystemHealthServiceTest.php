@@ -121,7 +121,7 @@ final class SystemHealthServiceTest
         $this->assertTrue(isset($storage['status']));
         $this->assertTrue(in_array($storage['status'], ['ok', 'warning', 'danger'], true));
         $this->assertTrue(isset($storage['paths']) && is_array($storage['paths']));
-        $this->assertSame(12, count($storage['paths']), 'Alle 12 produktiven storage/-Pfade werden geprüft');
+        $this->assertSame(13, count($storage['paths']), 'Alle 13 produktiven storage/-Pfade werden geprüft');
 
         $storageNames = array_column($storage['paths'], 'name');
         foreach ([
@@ -129,6 +129,7 @@ final class SystemHealthServiceTest
             'storage/appearance',
             'storage/attachments',
             'storage/cache/rate_limits',
+            'storage/contract_attachments',
             'storage/exports',
             'storage/imports',
             'storage/install',
@@ -378,6 +379,7 @@ final class SystemHealthServiceTest
         $this->assertStringContains('/var/www/html/storage/imports', $dockerfile);
         $this->assertStringContains('storage/cache/rate_limits', $dockerfile);
         $this->assertStringContains('storage/procurement_attachments', $dockerfile);
+        $this->assertStringContains('storage/contract_attachments', $dockerfile);
     }
 
     private function removeDirectoryRecursive(string $dir): void

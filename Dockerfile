@@ -140,6 +140,7 @@ export DISPLAY_ERRORS="${PHP_DISP}"
 mkdir -p /var/www/html/storage/appearance \
          /var/www/html/storage/attachments \
          /var/www/html/storage/cache/rate_limits \
+         /var/www/html/storage/contract_attachments \
          /var/www/html/storage/exports \
          /var/www/html/storage/imports \
          /var/www/html/storage/install \
@@ -237,7 +238,7 @@ RUN chmod 755 /usr/local/bin/serviceanker-entrypoint.sh \
 WORKDIR /var/www/html
 COPY --chown=root:www-data . /var/www/html
 RUN chmod -R u=rwX,g=rX,o= /var/www/html \
-    && mkdir -p storage/appearance storage/attachments storage/cache/rate_limits storage/exports storage/imports storage/install storage/locks storage/logs storage/procurement_attachments storage/ssl storage/uploads \
+    && mkdir -p storage/appearance storage/attachments storage/cache/rate_limits storage/contract_attachments storage/exports storage/imports storage/install storage/locks storage/logs storage/procurement_attachments storage/ssl storage/uploads \
     && chown -R www-data:www-data storage \
     && chmod -R 770 storage
 

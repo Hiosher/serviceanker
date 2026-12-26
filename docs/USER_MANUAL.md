@@ -852,9 +852,11 @@ Unter **Datenverwaltung → Import** (`/data/import`):
 
 Das Modul für Vertragsmanagement und Software-Lizenz-Compliance erweitert ServiceAnker um kaufmännische und revisionssichere Funktionen:
 
-### 10.3.1 Vertragsverwaltung & Fristen-Monitor (`ContractController`, `/contracts`)
-* **Vertragsliste & Ampel-Monitor:** Unter `/contracts` sehen Einkäufer und IT-Leiter alle Wartungs-, Leasing-, SaaS- und Dienstleistungsverträge mit Status, Kündigungsstichtag und Farb-Ampel (rot/gelb/grün).
-* **Vertrag anlegen:** Über `/contracts/create` erfasst du Verträge mit Vertragsnummer, Partner/Lieferant, Kostenbetrag, Zahlungsintervall, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage).
+### 10.3.1 Vertragsverwaltung, Vertragsdokumente & Contract Health (`ContractController`, `/contracts`)
+* **Vertragsliste, optionale Kosten & Ampel-Monitor:** Unter `/contracts` siehst du alle Wartungs-, Leasing-, SaaS-, Rahmen- und Supportverträge mit Status, Kündigungsstichtag, Farb-Ampel (rot/gelb/grün) sowie Zählern für verknüpfte Inventarobjekte (CIs), Lizenzen und Vertragsdokumente. Über den Filter *Kosten* lässt sich nach kostenpflichtigen oder kostenfreien Verträgen filtern; enthält kein angezeigter Vertrag Kosten, wird die Kostenspalte automatisch ausgeblendet.
+* **Vertrag anlegen (`/contracts/create`):** Erfasse Verträge mit Vertragsnummer, Partner/Lieferant, optionaler Kostenstelle, Laufzeit und Kündigungsfrist (`cancellation_period_days`, Standard: 90 Tage). Über den Schalter *„Dieser Vertrag enthält Kosten“* lassen sich Betrag und Zahlungsintervall für kostenfreie Verträge oder Rahmenvereinbarungen ausblenden.
+* **Vertragsdokumente als Anhang (`/contracts/{id}`):** Lade kategorisierte Dokumente (Hauptvertrag, Nachtrag, SLA, AVV/Datenschutz, TOMs/Sicherheit, Kündigungsbestätigung, Angebot/Preisliste, Sonstiges; bis 20 MB) direkt am Vertrag hoch und lade sie revisionssicher wieder herunter. Beim Überführen einer genehmigten Anwendungsbeschaffung werden AVV, Angebot und TOMs automatisch mitübernommen.
+* **Contract Health & Policies (`/contracts/health`):** Prüft den Vertragsbestand gegen konfigurierbare Governance-Regeln (z. B. abgelaufenes Enddatum bei aktivem Status, nahende/verpasste Kündigungsfrist, inaktiver Verantwortlicher, fehlender Hauptvertrag, fehlende SaaS-AVV, Verknüpfung mit ausgemusterten CIs, fehlender Betrag bei kostenpflichtigen Verträgen, lange ungeprüfte Verträge oder nicht konforme Lizenzpools). Offene Verstöße erscheinen im Cockpit (`/contracts/health`), im Zähler-Badge der Navigation und direkt auf `/contracts/{id}`.
 * **Asset- & Lizenzverknüpfung:** In der Vertrags-Detailansicht (`/contracts/{id}`) können Configuration Items (CIs) aus der CMDB direkt mit dem Vertrag verknüpft werden.
 * **Automatischer Fristen-Monitor:** Der tägliche Hintergrunddienst warnt 90, 60 und 30 Tage vor Erreichen des Kündigungsstichtags automatisch per E-Mail, um ungewollte Verlängerungen zu vermeiden.
 

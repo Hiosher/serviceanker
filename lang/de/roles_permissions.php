@@ -113,6 +113,7 @@ return [
         'contract__edit'                     => 'Bestehende Verträge bearbeiten und verknüpfen',
         'contract__delete'                   => 'Verträge löschen',
         'contract__manage'                   => 'Vollständige Vertragsverwaltung',
+        'contract__policy_manage'            => 'Vertrags-Health & Policy-Regeln verwalten und Audits manuell ausführen',
         'license__view'                      => 'Lizenzpools und Compliance-Dashboard einsehen',
         'license__assign'                    => 'Lizenzen an Benutzer oder CIs zuweisen oder entziehen',
         'license__manage'                    => 'Lizenzpools anlegen, bearbeiten und verwalten',

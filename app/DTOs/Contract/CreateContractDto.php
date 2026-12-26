@@ -24,6 +24,7 @@ final readonly class CreateContractDto
         public ContractStatus $status,
         public int $responsibleUserId,
         public ?string $notes = null,
+        public bool $hasCosts = true,
     ) {}
 }
 

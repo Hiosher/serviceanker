@@ -6833,6 +6833,73 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     border-top: 1px solid var(--border-color);
 }
 
+/* --- Vertragsmanagement: Optionale Kosten, Dokumente & Health Policies (F-110) --- */
+.contract-cost-toggle-box {
+    padding: 0.75rem 1rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+}
+
+.contract-cost-toggle-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: 0.25rem;
+}
+
+.contract-rule-inactive {
+    opacity: 0.68;
+}
+
+.contract-rule-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+}
+
+.contract-rule-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.contract-health-card {
+    border-left: 4px solid var(--warning);
+}
+
+.contract-health-card-critical {
+    border-left-color: var(--danger);
+}
+
+.contract-violation-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.contract-violation-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0.6rem 0.75rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+}
+
+.contract-toolbar-badge {
+    margin-left: 0.35rem;
+}
+
 .cmdb-type-section h4 {
     margin: 0 0 0.85rem;
     font-size: 0.95rem;

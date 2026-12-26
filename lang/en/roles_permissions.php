@@ -113,6 +113,7 @@ return [
         'contract__edit'                     => 'Edit existing contracts and link assets',
         'contract__delete'                   => 'Delete contracts',
         'contract__manage'                   => 'Full contract management',
+        'contract__policy_manage'            => 'Manage contract health policy rules and run audits manually',
         'license__view'                      => 'View license pools and compliance dashboard',
         'license__assign'                    => 'Assign or revoke licenses for users or CIs',
         'license__manage'                    => 'Create, edit, and manage license pools',

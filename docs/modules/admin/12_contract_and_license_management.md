@@ -9,21 +9,24 @@
 
 ## 1. Architektur, Modul-Schalter & Abhängigkeiten
 
-Das Modul **IT-Vertragsmanagement & Lizenz-Compliance (`contract_and_license_management`)** verwaltet Verträge (`it_contracts`), verknüpfte CMDB-Assets (`contract_cis`), Software-Lizenzpools (`software_licenses`), Lizenz-Zuweisungen (`license_assignments`) sowie die DIN-66399-Ausmusterungsnachweise. Über den automatisierten Fristen-Monitor (`cron_contract_monitor.php`) überwacht es nahende Kündigungs- und Verlängerungsstichtage.
+Das Modul **IT-Vertragsmanagement & Lizenz-Compliance (`contract_and_license_management`)** verwaltet Verträge (`contracts`), kategorisierte Vertragsdokumente (`contract_attachments` unter `storage/contract_attachments/`), verknüpfte CMDB-Assets (`contract_asset_links`), konfigurierbare Contract-Health-Prüfregeln (`contract_policy_rules`, `contract_policy_violations`), Software-Lizenzpools (`software_licenses`), Lizenz-Zuweisungen (`license_assignments`) sowie die DIN-66399-Ausmusterungsnachweise. Über den automatisierten Monitor (`cron_contract_monitor.php`) überwacht es täglich sowohl nahende Kündigungsstichtage als auch alle aktiven Vertrags-Policies.
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Fach-Controller | Kern-Services & Tabellen |
 | :--- | :--- | :--- | :--- |
 | **Modul-Aktivierung** | `/admin/settings?tab=modules` | `SystemSettingsController` | `ModuleManagementService` |
-| **IT-Vertragsverwaltung & Fristen** | `/contracts`, `/contracts/create`, `/contracts/{id}/edit` | `ContractController` | `ContractManagementService` (`it_contracts`, `contract_cis`) |
+| **IT-Vertragsverwaltung, Dokumente & Fristen** | `/contracts`, `/contracts/create`, `/contracts/{id}`, `/contracts/{id}/attachments` | `ContractController` | `ContractService`, `ContractAttachmentService` (`contracts`, `contract_asset_links`, `contract_attachments`) |
+| **Vertrags-Health & Policies** | `/contracts/health`, `/contracts/health/run`, `/contracts/health/rules` | `ContractController` | `ContractPolicyEvaluationService` (`contract_policy_rules`, `contract_policy_violations`) |
 | **Software-Lizenzmanagement (SAM)** | `/licenses`, `/licenses/create`, `/licenses/{id}/assign` | `LicenseController` | `LicenseComplianceService` (`software_licenses`, `license_assignments`) |
 
 ---
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Vertrags-Governance & Kündigungsfristen-Überwachung (`/contracts`)
-* **Kündigungsstichtag-Berechnung:** Aus `end_date` und `notice_period_days` berechnet der `ContractManagementService` automatisch die späteste Kündigungsfrist.
-* **Dreistufige Eskalationsschwellen (90 / 60 / 30 Tage):** Um zu verhindern, dass Jahres- oder Mehrjahresverträge ungewollt in eine automatische Verlängerung (`auto_renew = 1`) laufen, speichert das System die bereits ausgelösten Warnstufen (`last_reminder_stage`) und benachrichtigt den hinterlegten Vertragsverantwortlichen (`owner_user_id`).
+### 2.1 Vertrags-Governance, Dokumente & Health-Policies (`/contracts`, `/contracts/health`)
+* **Optionale Kosten (`has_costs`):** Pro Vertrag schaltbar; bei kostenfreien Verträgen wird `cost_amount` auf `NULL` gesetzt und die Regel für fehlende Kostenbeträge unterdrückt.
+* **Vertragsdokumente (`storage/contract_attachments/`):** Ablage außerhalb von `public/` (`0750`/`0640`), `finfo`-Magic-Byte-Prüfung, 20-MB-Limit, SHA-256-Hash und `Content-Security-Policy: sandbox`-Downloads. Das Verzeichnis ist in der System-Diagnose (`/admin/settings/system`) und im Demo-Reset eingebunden.
+* **Konfigurierbares Policy-Regelwerk (`/contracts/health`):** 9 geschützte Standardregeln (`is_system = 1`, bearbeitbar & deaktivierbar, nicht löschbar) plus frei anlegbare eigene Regel-Instanzen (Schweregrad, Vertragstyp-Filter, Tage-Schwellenwert oder Pflichtdokument-Kategorie, inkl. optionalem Regeltyp für verwaiste Verträge).
+* **Kündigungsstichtag & dreistufige Warnung (90 / 60 / 30 Tage):** Aus `end_date` und `cancellation_period_days` berechnet `ContractService` den Kündigungsstichtag und informiert den hinterlegten Vertragsverantwortlichen (`responsible_user_id`).
 
 ### 2.2 Lizenz-Compliance-Schwellenwerte & DIN-66399-Pflichten (`/licenses`, `/cmdb`)
 * **SAM-Auslastungsschwellen:** Der `LicenseComplianceService` stuft Lizenzpools ab **90 % Auslastung** automatisch als *Warning (Erschöpfung naht)* und ab **> 100 %** als *Non-Compliant / Over-Allocated* ein.
@@ -35,10 +38,12 @@ Das Modul **IT-Vertragsmanagement & Lizenz-Compliance (`contract_and_license_man
 
 | Permission-Slug | Beschreibung | Standard-Rollen |
 | :--- | :--- | :--- |
-| `contracts.view` | IT-Verträge, Laufzeiten, Kosten und verknüpfte Assets einsehen | `asset_manager`, `teamlead`, `revisor`, `admin` |
-| `contracts.manage` | IT-Verträge anlegen, bearbeiten, kündigen und CIs zuordnen | `asset_manager`, `teamlead`, `admin` |
-| `licenses.view` | Software-Lizenzpools, Compliance-Status und Zuweisungen einsehen | `asset_manager`, `teamlead`, `revisor`, `admin` |
-| `licenses.manage` | Lizenzpools anlegen sowie Benutzer- und Geräte-Lizenzen zuweisen/entziehen | `asset_manager`, `teamlead`, `admin` |
+| `contract.view` | Verträge, Dokumente (Download), verknüpfte Assets/Lizenzen und `/contracts/health` lesend einsehen | `agent`, `asset_manager`, `teamlead`, `revisor`, `admin` |
+| `contract.create` / `contract.edit` | Verträge anlegen, bearbeiten, CIs verknüpfen und Vertragsdokumente hochladen | `agent`, `asset_manager`, `teamlead`, `admin` |
+| `contract.manage` / `contract.delete` | Vollständige Vertragsverwaltung, Vertragsdokumente löschen (`manage`/`delete`) bzw. Verträge löschen (`delete`) | `asset_manager`, `teamlead`, `admin` (`delete`: `admin`) |
+| `contract.policy_manage` | Contract-Health-Audits manuell starten und Prüfregeln unter `/contracts/health` verwalten | `asset_manager`, `teamlead`, `admin` |
+| `license.view` | Software-Lizenzpools, Compliance-Status und Zuweisungen einsehen | `agent`, `asset_manager`, `teamlead`, `revisor`, `admin` |
+| `license.assign` / `license.manage` | Lizenzpools verwalten sowie Benutzer- und Geräte-Lizenzen zuweisen/entziehen | `asset_manager`, `teamlead`, `admin` |
 
 ---
 
@@ -46,7 +51,7 @@ Das Modul **IT-Vertragsmanagement & Lizenz-Compliance (`contract_and_license_man
 
 | CLI-Skript | Empfohlenes Intervall | Aufgabe & Funktionsweise |
 | :--- | :--- | :--- |
-| `cli/cron_contract_monitor.php` | Täglich (morgens) | Prüft alle aktiven Verträge auf das Erreichen der 90-, 60- und 30-Tage-Schwelle vor dem Kündigungsstichtag, aktualisiert den Fristenstatus und reiht Erinnerungs-E-Mails in `mail_queue` ein. |
+| `cli/cron_contract_monitor.php` | Täglich (morgens) | Prüft alle aktiven Verträge auf das Erreichen der 90-, 60- und 30-Tage-Schwelle vor dem Kündigungsstichtag, reiht Erinnerungs-E-Mails in `mail_queue` ein und führt anschließend das vollständige Contract-Health-Policy-Audit (`ContractPolicyEvaluationService`) aus. |
 | `cli/cron_mail_queue.php` | Jede Minute | Versendet die Vertrags- und Lizenz-Warnmeldungen unter Berücksichtigung der Benutzer-Präferenzen (`/profile/notifications`). |
 
 ---

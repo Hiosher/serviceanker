@@ -10,6 +10,7 @@ use App\DTOs\Navigation\NavigationContextDto;
 use App\DTOs\Navigation\NavigationGroupDto;
 use App\DTOs\Navigation\NavigationItemDto;
 use App\Enums\SystemModule;
+use App\Repositories\ContractPolicyRepository;
 use App\Repositories\MajorIncidentRepository;
 use App\Repositories\PermissionGrantRequestRepository;
 use Closure;
@@ -36,20 +37,24 @@ final class NavigationService
     private Closure $mimResponderChecker;
     /** @var Closure(): int */
     private Closure $pendingDualControlCounter;
+    /** @var Closure(): int */
+    private Closure $openContractViolationsCounter;
 
     /** @var array<string, bool> */
     private array $moduleCache = [];
 
     /**
-     * @param (Closure(string): bool)|null $permissionChecker         Prüft eine Berechtigung des aktuellen Benutzers.
-     * @param (Closure(int): bool)|null    $mimResponderChecker       Prüft, ob der Benutzer Responder eines offenen Major Incidents ist.
-     * @param (Closure(): int)|null        $pendingDualControlCounter Liefert die Anzahl offener 4-Augen-Freigaben (F-094).
+     * @param (Closure(string): bool)|null $permissionChecker              Prüft eine Berechtigung des aktuellen Benutzers.
+     * @param (Closure(int): bool)|null    $mimResponderChecker            Prüft, ob der Benutzer Responder eines offenen Major Incidents ist.
+     * @param (Closure(): int)|null        $pendingDualControlCounter      Liefert die Anzahl offener 4-Augen-Freigaben (F-094).
+     * @param (Closure(): int)|null        $openContractViolationsCounter  Liefert die Anzahl offener Contract-Policy-Verstöße (F-110).
      */
     public function __construct(
         ?ModuleManagementService $moduleService = null,
         ?Closure $permissionChecker = null,
         ?Closure $mimResponderChecker = null,
         ?Closure $pendingDualControlCounter = null,
+        ?Closure $openContractViolationsCounter = null,
     ) {
         $this->moduleService       = $moduleService ?? new ModuleManagementService();
         $this->permissionChecker   = $permissionChecker ?? static fn (string $permission): bool => Session::hasPermission($permission);
@@ -63,6 +68,13 @@ final class NavigationService
         $this->pendingDualControlCounter = $pendingDualControlCounter ?? static function (): int {
             try {
                 return (new PermissionGrantRequestRepository(Database::getConnection()))->countPending();
+            } catch (Throwable) {
+                return 0;
+            }
+        };
+        $this->openContractViolationsCounter = $openContractViolationsCounter ?? static function (): int {
+            try {
+                return (new ContractPolicyRepository(Database::getConnection()))->countOpenViolations();
             } catch (Throwable) {
                 return 0;
             }
@@ -87,13 +99,19 @@ final class NavigationService
             $pendingDualControlCount = max(0, ($this->pendingDualControlCounter)());
         }
 
+        $openContractViolationsCount = 0;
+        if ($this->module(SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT) && ($this->permissionChecker)('contract.view')) {
+            $openContractViolationsCount = max(0, ($this->openContractViolationsCounter)());
+        }
+
         return $this->buildForContext(new NavigationContextDto(
-            currentPath:             is_string($path) && $path !== '' ? $path : '/',
-            currentTab:              is_string($tab) ? $tab : '',
-            roleSlug:                $roleSlug,
-            userId:                  (int) Session::get('user_id', 0),
-            isReadOnlyRevisor:       $isRevisor,
-            pendingDualControlCount: $pendingDualControlCount,
+            currentPath:                 is_string($path) && $path !== '' ? $path : '/',
+            currentTab:                  is_string($tab) ? $tab : '',
+            roleSlug:                    $roleSlug,
+            userId:                      (int) Session::get('user_id', 0),
+            isReadOnlyRevisor:           $isRevisor,
+            pendingDualControlCount:     $pendingDualControlCount,
+            openContractViolationsCount: $openContractViolationsCount,
         ));
     }
 
@@ -284,7 +302,10 @@ final class NavigationService
         if ($contracts && $this->can('contract.view', 'license.view')) {
             $items = [];
             if ($this->can('contract.view')) {
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.contracts'), '/contracts', str_starts_with($path, '/contracts'));
+                $isContractHealth = str_starts_with($path, '/contracts/health');
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.contracts'), '/contracts', str_starts_with($path, '/contracts') && !$isContractHealth);
+                $healthBadge = $ctx->openContractViolationsCount > 0 ? $ctx->openContractViolationsCount : null;
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.contract_health'), '/contracts/health', $isContractHealth, $healthBadge);
             }
             if ($this->can('license.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.licenses_sam'), '/licenses', str_starts_with($path, '/licenses'));

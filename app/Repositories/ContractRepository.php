@@ -67,6 +67,7 @@ class ContractRepository
                 `contract_type`,
                 `vendor_name`,
                 `cost_center`,
+                `has_costs`,
                 `cost_amount`,
                 `cost_interval`,
                 `start_date`,
@@ -84,6 +85,7 @@ class ContractRepository
                 :contract_type,
                 :vendor_name,
                 :cost_center,
+                :has_costs,
                 :cost_amount,
                 :cost_interval,
                 :start_date,
@@ -93,18 +95,20 @@ class ContractRepository
                 :status,
                 :responsible_user_id,
                 :notes,
-                UTC_TIMESTAMP(),
-                UTC_TIMESTAMP()
+                :created_at,
+                :updated_at
             )
         ");
 
+        $nowStr = (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
         $stmt->execute([
             ':contract_number'         => $dto->contractNumber,
             ':title'                   => $dto->title,
             ':contract_type'           => $dto->contractType->value,
             ':vendor_name'             => $dto->vendorName,
             ':cost_center'             => $dto->costCenter,
-            ':cost_amount'             => $dto->costAmount,
+            ':has_costs'               => $dto->hasCosts ? 1 : 0,
+            ':cost_amount'             => $dto->hasCosts ? $dto->costAmount : null,
             ':cost_interval'           => $dto->costInterval,
             ':start_date'              => $dto->startDate->format('Y-m-d'),
             ':end_date'                => $dto->endDate?->format('Y-m-d'),
@@ -113,6 +117,8 @@ class ContractRepository
             ':status'                  => $dto->status->value,
             ':responsible_user_id'     => $dto->responsibleUserId,
             ':notes'                   => $dto->notes,
+            ':created_at'              => $nowStr,
+            ':updated_at'              => $nowStr,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -128,6 +134,7 @@ class ContractRepository
                 `contract_type`            = :contract_type,
                 `vendor_name`              = :vendor_name,
                 `cost_center`              = :cost_center,
+                `has_costs`                = :has_costs,
                 `cost_amount`              = :cost_amount,
                 `cost_interval`            = :cost_interval,
                 `start_date`               = :start_date,
@@ -137,10 +144,11 @@ class ContractRepository
                 `status`                   = :status,
                 `responsible_user_id`      = :responsible_user_id,
                 `notes`                    = :notes,
-                `updated_at`               = UTC_TIMESTAMP()
+                `updated_at`               = :updated_at
             WHERE `id` = :id
         ");
 
+        $nowStr = (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s');
         return $stmt->execute([
             ':id'                      => $dto->id,
             ':contract_number'         => $dto->contractNumber,
@@ -148,7 +156,8 @@ class ContractRepository
             ':contract_type'           => $dto->contractType->value,
             ':vendor_name'             => $dto->vendorName,
             ':cost_center'             => $dto->costCenter,
-            ':cost_amount'             => $dto->costAmount,
+            ':has_costs'               => $dto->hasCosts ? 1 : 0,
+            ':cost_amount'             => $dto->hasCosts ? $dto->costAmount : null,
             ':cost_interval'           => $dto->costInterval,
             ':start_date'              => $dto->startDate->format('Y-m-d'),
             ':end_date'                => $dto->endDate?->format('Y-m-d'),
@@ -157,6 +166,7 @@ class ContractRepository
             ':status'                  => $dto->status->value,
             ':responsible_user_id'     => $dto->responsibleUserId,
             ':notes'                   => $dto->notes,
+            ':updated_at'              => $nowStr,
         ]);
     }
 
@@ -173,7 +183,8 @@ class ContractRepository
                 c.*,
                 CONCAT(u.`first_name`, ' ', u.`last_name`) AS `responsible_user_name`,
                 (SELECT COUNT(*) FROM `contract_asset_links` cal WHERE cal.`contract_id` = c.`id`) AS `linked_asset_count`,
-                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`
+                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`,
+                (SELECT COUNT(*) FROM `contract_attachments` ca WHERE ca.`contract_id` = c.`id`) AS `attachment_count`
             FROM `contracts` c
             LEFT JOIN `users` u ON c.`responsible_user_id` = u.`id`
             WHERE c.`id` = :id
@@ -193,7 +204,8 @@ class ContractRepository
                 c.*,
                 CONCAT(u.`first_name`, ' ', u.`last_name`) AS `responsible_user_name`,
                 (SELECT COUNT(*) FROM `contract_asset_links` cal WHERE cal.`contract_id` = c.`id`) AS `linked_asset_count`,
-                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`
+                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`,
+                (SELECT COUNT(*) FROM `contract_attachments` ca WHERE ca.`contract_id` = c.`id`) AS `attachment_count`
             FROM `contracts` c
             LEFT JOIN `users` u ON c.`responsible_user_id` = u.`id`
             WHERE c.`contract_number` = :num
@@ -215,19 +227,21 @@ class ContractRepository
         ?string $search = null,
         ?int $limit = null,
         int $offset = 0,
+        ?bool $hasCosts = null,
     ): array {
         $sql = "
             SELECT
                 c.*,
                 CONCAT(u.`first_name`, ' ', u.`last_name`) AS `responsible_user_name`,
                 (SELECT COUNT(*) FROM `contract_asset_links` cal WHERE cal.`contract_id` = c.`id`) AS `linked_asset_count`,
-                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`
+                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`,
+                (SELECT COUNT(*) FROM `contract_attachments` ca WHERE ca.`contract_id` = c.`id`) AS `attachment_count`
             FROM `contracts` c
             LEFT JOIN `users` u ON c.`responsible_user_id` = u.`id`
             WHERE 1=1
         ";
         $params = [];
-        $this->appendListFilters($sql, $params, $status, $type, $search);
+        $this->appendListFilters($sql, $params, $status, $type, $search, $hasCosts);
 
         $sql .= " ORDER BY c.`end_date` ASC, c.`id` DESC";
         if ($limit !== null) {
@@ -247,11 +261,15 @@ class ContractRepository
         return $results;
     }
 
-    public function countAll(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null): int
-    {
+    public function countAll(
+        ?ContractStatus $status = null,
+        ?ContractType $type = null,
+        ?string $search = null,
+        ?bool $hasCosts = null,
+    ): int {
         $sql = "SELECT COUNT(*) FROM `contracts` c WHERE 1=1";
         $params = [];
-        $this->appendListFilters($sql, $params, $status, $type, $search);
+        $this->appendListFilters($sql, $params, $status, $type, $search, $hasCosts);
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -268,6 +286,7 @@ class ContractRepository
         ?ContractStatus $status,
         ?ContractType $type,
         ?string $search,
+        ?bool $hasCosts = null,
     ): void {
         if ($status !== null) {
             $sql .= " AND c.`status` = :status";
@@ -277,6 +296,11 @@ class ContractRepository
         if ($type !== null) {
             $sql .= " AND c.`contract_type` = :type";
             $params[':type'] = $type->value;
+        }
+
+        if ($hasCosts !== null) {
+            $sql .= " AND c.`has_costs` = :has_costs";
+            $params[':has_costs'] = $hasCosts ? 1 : 0;
         }
 
         if ($search !== null && trim($search) !== '') {
@@ -290,6 +314,16 @@ class ContractRepository
     }
 
     /**
+     * Findet alle Verträge ohne Status-Filter für das Contract-Policy-Audit.
+     *
+     * @return list<Contract>
+     */
+    public function findAllForPolicyAudit(): array
+    {
+        return $this->findAll();
+    }
+
+    /**
      * Findet alle aktiven Verträge mit gesetztem Enddatum.
      * @return list<Contract>
      */
@@ -300,7 +334,8 @@ class ContractRepository
                 c.*,
                 CONCAT(u.`first_name`, ' ', u.`last_name`) AS `responsible_user_name`,
                 (SELECT COUNT(*) FROM `contract_asset_links` cal WHERE cal.`contract_id` = c.`id`) AS `linked_asset_count`,
-                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`
+                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`,
+                (SELECT COUNT(*) FROM `contract_attachments` ca WHERE ca.`contract_id` = c.`id`) AS `attachment_count`
             FROM `contracts` c
             LEFT JOIN `users` u ON c.`responsible_user_id` = u.`id`
             WHERE c.`status` = 'active'
@@ -401,7 +436,8 @@ class ContractRepository
                 c.*,
                 CONCAT(u.`first_name`, ' ', u.`last_name`) AS `responsible_user_name`,
                 (SELECT COUNT(*) FROM `contract_asset_links` cal2 WHERE cal2.`contract_id` = c.`id`) AS `linked_asset_count`,
-                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`
+                (SELECT COUNT(*) FROM `software_licenses` sl WHERE sl.`contract_id` = c.`id`) AS `linked_license_count`,
+                (SELECT COUNT(*) FROM `contract_attachments` ca WHERE ca.`contract_id` = c.`id`) AS `attachment_count`
             FROM `contract_asset_links` cal
             JOIN `contracts` c ON cal.`contract_id` = c.`id`
             LEFT JOIN `users` u ON c.`responsible_user_id` = u.`id`

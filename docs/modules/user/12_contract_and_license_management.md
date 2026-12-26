@@ -15,7 +15,8 @@ Das Modul **IT-Vertragsmanagement & Software-Lizenz-Compliance (`contract_and_li
 | :--- | :--- | :--- | :--- |
 | **Vertragsübersicht & Fristen-Cockpit** | `/contracts` | `ContractController` | Asset Manager, Teamlead, Revisor |
 | **Neuen IT-Vertrag erfassen** | `/contracts/create` | `ContractController` | Asset Manager, Teamlead |
-| **Vertragsdetails, CIs & Kündigungswarnung** | `/contracts/{id}`, `/contracts/{id}/edit` | `ContractController` | Asset Manager, Teamlead, Revisor |
+| **Vertragsdetails, Dokumente, CIs & Verstöße** | `/contracts/{id}`, `/contracts/{id}/edit` | `ContractController` | Asset Manager, Teamlead, Revisor |
+| **Vertrags-Health & Policies (Prüfregeln)** | `/contracts/health` | `ContractController` | Asset Manager, Teamlead, Revisor |
 | **Software-Lizenzpools & SAM-Compliance** | `/licenses` | `LicenseController` | Asset Manager, Lizenzmanager, Teamlead, Revisor |
 | **Neuen Lizenzpool anlegen** | `/licenses/create` | `LicenseController` | Asset Manager, Lizenzmanager |
 | **Lizenzdetails & Zuweisungen (User / CI)** | `/licenses/{id}`, `/licenses/{id}/assign` | `LicenseController` | Asset Manager, Lizenzmanager, Revisor |
@@ -27,7 +28,10 @@ Das Modul **IT-Vertragsmanagement & Software-Lizenz-Compliance (`contract_and_li
 ### 2.1 Vertragsarten & Dreistufiger Fristen-Monitor
 * **Vertragsarten (`ContractType`):** *Hardware-Wartung*, *Software-Pflege / Subscription*, *SaaS-Rahmenvertrag*, *Leasingvertrag*, *Dienstleistungs-/SLA-Vertrag*.
 * **Kündigungs- & Verlängerungslogik:** Jeder Vertrag speichert Laufzeitende (`end_date`), Kündigungsfrist in Tagen (`notice_period_days`) sowie die daraus berechnete **späteste Kündigungsfrist (`notice_deadline`)**.
-* **Automatische Warnstufen:** Der Hintergrund-Monitor (`cron_contract_monitor.php`) prüft täglich alle aktiven Verträge und löst exakt **90 Tage**, **60 Tage** und **30 Tage** vor Ablauf der Kündigungsfrist Warnmeldungen an den Vertragsverantwortlichen aus, um ungewollte automatische Vertragsverlängerungen zu verhindern.
+* **Automatische Warnstufen:** Der Hintergrund-Monitor (`cron_contract_monitor.php`) prüft täglich alle aktiven Verträge und löst exakt **90 Tage**, **60 Tage** und **30 Tage** vor Ablauf der Kündigungsfrist Warnmeldungen an den Vertragsverantwortlichen aus, um ungewollte automatische Vertragsverlängerungen zu verhindern. Gleichzeitig führt er das tägliche Contract-Health-Audit aus.
+* **Optionale Kosten pro Vertrag:** Über die Option *„Dieser Vertrag enthält Kosten“* bestimmst du pro Vertrag, ob Kostenbetrag und Zahlungsintervall erfasst werden. Für Rahmenverträge oder kostenfreie Vereinbarungen bleiben diese Felder ausgeblendet (die Kostenstelle bleibt unabhängig optional nutzbar); in der Übersicht `/contracts` kannst du gezielt nach *Mit Kosten* oder *Kostenfrei* filtern.
+* **Kategorisierte Vertragsdokumente:** Direkt am Vertrag lassen sich Dokumente bis 20 MB in 8 Kategorien (*Hauptvertrag*, *Nachtrag / Addendum*, *SLA / Leistungsschein*, *AVV / Datenschutz*, *TOMs / Sicherheit*, *Kündigungsbestätigung*, *Angebot / Preisliste*, *Sonstiges*) revisionssicher mit SHA-256-Prüfsumme hinterlegen und herunterladen.
+* **Contract Health & Policies (`/contracts/health`):** Das Prüfregel-Cockpit überprüft aktive Verträge automatisch (bei jeder Änderung sowie täglich im Cronjob) gegen 9 vorinstallierte Standardregeln (abgelaufenes Enddatum, kritische/verpasste Kündigungsfrist, inaktiver Verantwortlicher, fehlender Hauptvertrag, fehlende SaaS-AVV, ausgemustertes verknüpftes CI, fehlender Betrag bei kostenpflichtigen Verträgen, lange ungeprüfter Vertrag, nicht konformer Lizenzpool) sowie beliebig erweiterbare benutzerdefinierte Prüfregeln.
 
 ### 2.2 Software Asset Management (SAM) & Lizenzmetriken
 * **Lizenzmetriken (`LicenseMetric`):**
@@ -48,12 +52,14 @@ Wird ein speichertragendes Hardware-Asset (Server, Notebook, SAN-Storage) in der
 
 ### 3.1 Für Asset- & Vertragsmanager: Verträge erfassen & Fristen steuern (`/contracts`)
 1. **Vertrag anlegen (`/contracts/create`):**
-   * Vergib Vertragsnummer, Bezeichnung, Lieferant/Hersteller, Vertragsart, jährliche/monatliche Kosten und Kostenstelle.
+   * Vergib Vertragsnummer, Bezeichnung, Lieferant/Hersteller, Vertragsart und optionale Kostenstelle.
+   * Aktiviere oder deaktiviere *„Dieser Vertrag enthält Kosten“*, um Betrag und Zahlungsintervall nur bei kostenpflichtigen Verträgen einzublenden.
    * Trage Startdatum, Laufzeitende sowie die **Kündigungsfrist in Tagen** (z. B. `90` Tage zum Laufzeitende) ein und weise den **Vertragsverantwortlichen** zu.
-2. **CMDB-Assets & Lizenzen mit Vertrag verknüpfen (`/contracts/{id}`):**
+2. **Vertragsdokumente, CMDB-Assets & Lizenzen verknüpfen (`/contracts/{id}`):**
+   * Lade über *„Dokument hochladen“* den unterschriebenen Hauptvertrag, AVVs, SLAs oder Nachträge in der passenden Kategorie hoch.
    * Verknüpfe in der Vertragsakte alle abgedeckten Hardware-CIs (z. B. für Garantiewartung) oder Software-Lizenzpools.
-3. **Auf Fristen-Warnungen reagieren:**
-   * Im Reiter *Anstehende Kündigungsfristen* siehst du alle Verträge mit nahendem Stichtag farblich abgestuft (90/60/30 Tage). Dokumentiere deine Entscheidung (*Verlängern*, *Neu verhandeln* oder *Fristgerecht gekündigt*).
+3. **Auf Fristen-Warnungen & Policy-Hinweise reagieren (`/contracts/health`):**
+   * Prüfe offene Hinweise direkt in der Vertragsakte oder gebündelt unter `/contracts/health`, passe bei Bedarf Standardregeln an oder lege eigene Prüfregeln (z. B. Pflicht-SLA für Wartungsverträge) an. Dokumentiere Fristentscheidungen (*Verlängern*, *Neu verhandeln* oder *Fristgerecht gekündigt*).
 
 ### 3.2 Für Lizenzmanager: Lizenzpools & Zuweisungen verwalten (`/licenses`)
 1. **Lizenzpool anlegen (`/licenses/create`):**
@@ -67,7 +73,7 @@ Wird ein speichertragendes Hardware-Asset (Server, Notebook, SAN-Storage) in der
 ## 4. Modul-Integrationen, SLAs & Benachrichtigungen
 
 * **CMDB (`03_cmdb`):** In jeder CI-Detailansicht sind die verknüpften Wartungsverträge und zugewiesenen Softwarelizenzen direkt einsehbar.
-* **Anwendungsbeschaffung (`13_app_procurement`):** Beim Abschluss (Go-Live-Transition) einer neuen Anwendungsbeschaffung legt ServiceAnker auf Wunsch per 1-Klick automatisch den initialen Vertragsdatensatz und den Software-Lizenzpool aus den Einkaufsdaten an.
+* **Anwendungsbeschaffung (`13_app_procurement`):** Beim Abschluss (Go-Live-Transition) einer neuen Anwendungsbeschaffung legt ServiceAnker auf Wunsch per 1-Klick automatisch den initialen Vertragsdatensatz (inkl. korrektem Kosten-Flag sowie automatischer Übernahme vorhandener AVV-, Angebots- und TOM-Dokumente) und den Software-Lizenzpool aus den Einkaufsdaten an.
 * **Benachrichtigungs-Center (`00_base`):** Vertragsverantwortliche können die 90/60/30-Tage-Erinnerungsmails im Profil unter `/profile/notifications` steuern.
 
 ---

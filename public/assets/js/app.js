@@ -106,6 +106,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     ) {
         importModule('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
     }
+    if (document.querySelector('[data-contract-cost-toggle="true"], [data-contract-health-root="true"]')) {
+        importModule('./modules/contracts.js').then((m) => m.initContracts());
+    }
     if (
         document.querySelector(
             '[data-irm-request-form], [data-irm-campaign-form], [data-irm-certification-root], [data-irm-certification-show-root], [data-irm-schedule-form], [data-access-control-form], [data-irm-regularize-toggle], [data-irm-bulk-form], [data-irm-blueprint-root], [data-irm-positions-root], [data-irm-position-detail-root], [data-irm-templates-root], [data-irm-entitlements-root], [data-irm-connectors-root], .ci-tab-btn[data-ci-tab]'

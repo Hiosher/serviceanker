@@ -4,16 +4,36 @@ declare(strict_types=1);
  * @var list<\App\Models\Contract> $contracts
  * @var string $selectedStatus
  * @var string $selectedType
+ * @var string $selectedHasCosts
  * @var string $searchQuery
  * @var list<\App\Enums\ContractStatus> $contractStatuses
  * @var list<\App\Enums\ContractType> $contractTypes
+ * @var int $openViolationsCount
  */
+$selectedHasCosts = $selectedHasCosts ?? '';
+$openViolationsCount = $openViolationsCount ?? 0;
+$showCostColumn = false;
+foreach ($contracts as $c) {
+    if ($c->hasCosts) {
+        $showCostColumn = true;
+        break;
+    }
+}
+$totalCols = $showCostColumn ? 9 : 8;
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <span class="badge badge-neutral"><?= _e('cmdb.contracts.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($contracts)]) ?></span>
     </div>
     <div class="page-toolbar-right action-group">
+        <?php if (\App\Core\Session::hasPermission('contract.view')): ?>
+            <a href="/contracts/health" class="btn btn-outline btn-sm">
+                <?= svg_icon('shield-check') ?> <?= _e('cmdb.contracts.index.btn_health') ?>
+                <?php if ($openViolationsCount > 0): ?>
+                    <span class="badge badge-warning contract-toolbar-badge"><?= (int) $openViolationsCount ?></span>
+                <?php endif; ?>
+            </a>
+        <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('license.view')): ?>
             <a href="/licenses" class="btn btn-outline btn-sm">
                 <?= svg_icon('shield') ?> <?= _e('cmdb.contracts.index.btn_licenses') ?>
@@ -61,9 +81,18 @@ declare(strict_types=1);
             </select>
         </div>
 
+        <div class="form-group filter-field">
+            <label for="filter-has-costs"><?= _e('cmdb.contracts.index.filter_costs_label') ?></label>
+            <select id="filter-has-costs" name="has_costs" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value=""><?= _e('cmdb.contracts.index.filter_costs_all') ?></option>
+                <option value="1" <?= $selectedHasCosts === '1' ? 'selected' : '' ?>><?= _e('cmdb.contracts.index.filter_costs_yes') ?></option>
+                <option value="0" <?= $selectedHasCosts === '0' ? 'selected' : '' ?>><?= _e('cmdb.contracts.index.filter_costs_no') ?></option>
+            </select>
+        </div>
+
         <div class="filter-actions">
             <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.common.btn_filter') ?></button>
-            <?php if ($selectedStatus !== '' || $selectedType !== '' || $searchQuery !== ''): ?>
+            <?php if ($selectedStatus !== '' || $selectedType !== '' || $selectedHasCosts !== '' || $searchQuery !== ''): ?>
                 <a href="/contracts" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
@@ -78,7 +107,9 @@ declare(strict_types=1);
                     <th><?= _e('cmdb.contracts.index.col_number') ?></th>
                     <th><?= _e('cmdb.contracts.index.col_title_partner') ?></th>
                     <th><?= _e('cmdb.contracts.index.col_type') ?></th>
-                    <th><?= _e('cmdb.contracts.index.col_costs') ?></th>
+                    <?php if ($showCostColumn): ?>
+                        <th><?= _e('cmdb.contracts.index.col_costs') ?></th>
+                    <?php endif; ?>
                     <th><?= _e('cmdb.contracts.index.col_end_date') ?></th>
                     <th><?= _e('cmdb.contracts.index.col_deadline_monitor') ?></th>
                     <th><?= _e('cmdb.contracts.index.col_assets_licenses') ?></th>
@@ -89,7 +120,7 @@ declare(strict_types=1);
             <tbody>
                 <?php if (empty($contracts)): ?>
                     <tr>
-                        <td colspan="9" class="empty-cell"><?= _e('cmdb.contracts.index.empty') ?></td>
+                        <td colspan="<?= (int) $totalCols ?>" class="empty-cell"><?= _e('cmdb.contracts.index.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($contracts as $contract): ?>
@@ -126,14 +157,18 @@ declare(strict_types=1);
                                     <?= e($contract->contractType->label()) ?>
                                 </span>
                             </td>
-                            <td>
-                                <?php if ($contract->costAmount !== null): ?>
-                                    <strong><?= e(format_currency($contract->costAmount)) ?></strong>
-                                    <small class="text-muted">/ <?= _e($intervalKey) ?></small>
-                                <?php else: ?>
-                                    <span class="text-muted">–</span>
-                                <?php endif; ?>
-                            </td>
+                            <?php if ($showCostColumn): ?>
+                                <td>
+                                    <?php if (!$contract->hasCosts): ?>
+                                        <span class="badge badge-neutral"><?= _e('cmdb.contracts.index.cost_free_label') ?></span>
+                                    <?php elseif ($contract->costAmount !== null): ?>
+                                        <strong><?= e(format_currency($contract->costAmount)) ?></strong>
+                                        <small class="text-muted">/ <?= _e($intervalKey) ?></small>
+                                    <?php else: ?>
+                                        <span class="text-muted">–</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
                             <td>
                                 <?php if ($contract->endDate): ?>
                                     <?= e(format_date($contract->endDate)) ?>
@@ -172,6 +207,9 @@ declare(strict_types=1);
                                 </span>
                                 <span class="badge badge-neutral" title="<?= _e('cmdb.contracts.index.linked_licenses_title') ?>">
                                     <?= svg_icon('shield') ?> <?= (int) $contract->linkedLicenseCount ?>
+                                </span>
+                                <span class="badge badge-neutral" title="<?= _e('cmdb.contracts.index.linked_docs_title') ?>">
+                                    <?= svg_icon('paperclip') ?> <?= (int) $contract->attachmentCount ?>
                                 </span>
                             </td>
                             <td>

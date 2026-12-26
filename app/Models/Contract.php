@@ -30,6 +30,8 @@ final readonly class Contract
         public ?string $responsibleUserName = null,
         public int $linkedAssetCount = 0,
         public int $linkedLicenseCount = 0,
+        public bool $hasCosts = true,
+        public int $attachmentCount = 0,
     ) {}
 
     /**
@@ -58,6 +60,8 @@ final readonly class Contract
             responsibleUserName:    isset($data['responsible_user_name']) ? (string) $data['responsible_user_name'] : null,
             linkedAssetCount:       (int) ($data['linked_asset_count'] ?? 0),
             linkedLicenseCount:     (int) ($data['linked_license_count'] ?? 0),
+            hasCosts:               array_key_exists('has_costs', $data) && $data['has_costs'] !== null ? (bool) (int) $data['has_costs'] : true,
+            attachmentCount:        (int) ($data['attachment_count'] ?? 0),
         );
     }
 

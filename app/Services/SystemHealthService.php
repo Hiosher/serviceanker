@@ -831,6 +831,7 @@ final class SystemHealthService
             'storage/appearance'              => ['required_existing' => false],
             'storage/attachments'             => ['required_existing' => true],
             'storage/cache/rate_limits'       => ['required_existing' => false],
+            'storage/contract_attachments'    => ['required_existing' => false],
             'storage/exports'                 => ['required_existing' => true],
             'storage/imports'                 => ['required_existing' => false],
             'storage/install'                 => ['required_existing' => false],

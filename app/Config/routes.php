@@ -682,16 +682,25 @@ $router->get('/data/history/{id}/errors', [DataManagementController::class, 'dow
 $router->get('/api/data/fields', [DataManagementApiController::class, 'fields'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import,data.cmdb.export,data.irm.export,data.templates.manage']);
 $router->get('/api/data/entities', [DataManagementApiController::class, 'entities'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import,data.cmdb.export,data.irm.export,data.templates.manage']);
 
-// F-035: IT-Vertragsmanagement & Software-Lizenz-Compliance (SAM)
+// F-035 & F-110: IT-Vertragsmanagement, Vertragsdokumente, Contract Health & Software-Lizenz-Compliance (SAM)
 $router->get('/contracts', [ContractController::class, 'index'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);
 $router->get('/contracts/create', [ContractController::class, 'create'], [AuthMiddleware::class, 'can:contract.create', 'module:contract_and_license_management']);
 $router->post('/contracts', [ContractController::class, 'store'], [AuthMiddleware::class, 'can:contract.create', 'module:contract_and_license_management']);
+$router->get('/contracts/health', [ContractController::class, 'health'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);
+$router->post('/contracts/health/run', [ContractController::class, 'runHealthAudit'], [AuthMiddleware::class, 'can:contract.policy_manage', 'module:contract_and_license_management']);
+$router->post('/contracts/health/rules', [ContractController::class, 'storePolicyRule'], [AuthMiddleware::class, 'can:contract.policy_manage', 'module:contract_and_license_management']);
+$router->post('/contracts/health/rules/{ruleId}', [ContractController::class, 'updatePolicyRule'], [AuthMiddleware::class, 'can:contract.policy_manage', 'module:contract_and_license_management']);
+$router->post('/contracts/health/rules/{ruleId}/toggle', [ContractController::class, 'togglePolicyRule'], [AuthMiddleware::class, 'can:contract.policy_manage', 'module:contract_and_license_management']);
+$router->post('/contracts/health/rules/{ruleId}/delete', [ContractController::class, 'deletePolicyRule'], [AuthMiddleware::class, 'can:contract.policy_manage', 'module:contract_and_license_management']);
 $router->get('/contracts/{id}', [ContractController::class, 'show'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);
 $router->get('/contracts/{id}/edit', [ContractController::class, 'edit'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
 $router->post('/contracts/{id}', [ContractController::class, 'update'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
 $router->post('/contracts/{id}/delete', [ContractController::class, 'delete'], [AuthMiddleware::class, 'can:contract.delete', 'module:contract_and_license_management']);
 $router->post('/contracts/{id}/link-ci', [ContractController::class, 'linkAsset'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
 $router->post('/contracts/{id}/unlink-ci', [ContractController::class, 'unlinkAsset'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
+$router->post('/contracts/{id}/attachments', [ContractController::class, 'uploadAttachment'], [AuthMiddleware::class, 'can:contract.edit', 'module:contract_and_license_management']);
+$router->get('/contracts/{id}/attachments/{attachmentId}/download', [ContractController::class, 'downloadAttachment'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);
+$router->post('/contracts/{id}/attachments/{attachmentId}/delete', [ContractController::class, 'deleteAttachment'], [AuthMiddleware::class, 'can:contract.manage,contract.delete', 'module:contract_and_license_management']);
 
 $router->get('/licenses', [LicenseController::class, 'index'], [AuthMiddleware::class, 'can:license.view', 'module:contract_and_license_management']);
 $router->get('/licenses/create', [LicenseController::class, 'create'], [AuthMiddleware::class, 'can:license.manage', 'module:contract_and_license_management']);

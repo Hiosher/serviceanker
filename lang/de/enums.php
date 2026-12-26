@@ -296,6 +296,49 @@ return [
             'support' => 'Supportvereinbarung',
         ],
     ],
+    'contract_document_category' => [
+        'label' => [
+            'main_contract' => 'Hauptvertrag',
+            'addendum' => 'Nachtrag / Addendum',
+            'sla' => 'SLA / Leistungsschein',
+            'avv_gdpr' => 'AVV / Datenschutz',
+            'toms_security' => 'TOMs / Sicherheit',
+            'termination_confirmation' => 'Kündigungsbestätigung',
+            'offer_pricing' => 'Angebot / Preisliste',
+            'other' => 'Sonstiges',
+        ],
+    ],
+    'contract_policy_severity' => [
+        'label' => [
+            'info' => 'Hinweis',
+            'warning' => 'Warnung',
+            'critical' => 'Kritisch',
+        ],
+    ],
+    'contract_policy_rule_type' => [
+        'label' => [
+            'expired_while_active' => 'Abgelaufenes Enddatum bei aktivem Status',
+            'cancellation_deadline_approaching' => 'Kritische oder verpasste Kündigungsfrist',
+            'inactive_responsible_user' => 'Inaktiver Vertragsverantwortlicher',
+            'missing_document' => 'Fehlendes Pflichtdokument (nach Kategorie)',
+            'decommissioned_asset_linked' => 'Ausgemustertes CMDB-Asset verknüpft',
+            'missing_cost_amount' => 'Fehlender Kostenbetrag (kostenpflichtig)',
+            'stale_contract_review' => 'Vertrag lange ungeprüft',
+            'license_non_compliant' => 'Verknüpfter Lizenzpool nicht konform',
+            'unlinked_contract' => 'Verwaister Vertrag (ohne CIs/Lizenzen)',
+        ],
+        'description' => [
+            'expired_while_active' => 'Prüft, ob ein aktiver Vertrag ein Enddatum in der Vergangenheit besitzt.',
+            'cancellation_deadline_approaching' => 'Prüft, ob der Kündigungsstichtag eines aktiven Vertrags überschritten ist oder innerhalb des Schwellenwerts liegt.',
+            'inactive_responsible_user' => 'Prüft, ob der zugeordnete Vertragsverantwortliche ein aktives Benutzerkonto besitzt.',
+            'missing_document' => 'Prüft, ob für aktive Verträge mindestens ein Dokument der gewählten Kategorie hinterlegt ist.',
+            'decommissioned_asset_linked' => 'Prüft, ob ein aktiver Vertrag mit einem ausgemusterten oder stillgelegten Inventarobjekt (CI) verknüpft ist.',
+            'missing_cost_amount' => 'Prüft, ob bei aktiven Verträgen mit aktivierter Kosten-Erfassung ein Kostenbetrag hinterlegt ist.',
+            'stale_contract_review' => 'Prüft, ob ein aktiver Vertrag seit längerem weder aktualisiert noch überprüft wurde.',
+            'license_non_compliant' => 'Prüft, ob ein aktiver Vertrag mit einem überbuchten oder abgelaufenen Software-Lizenzpool verknüpft ist.',
+            'unlinked_contract' => 'Prüft, ob ein aktiver Vertrag weder mit Inventarobjekten (CIs) noch mit Software-Lizenzen verknüpft ist.',
+        ],
+    ],
     'custom_field_type' => [
         'label' => [
             'text' => 'Einzeiliger Text',

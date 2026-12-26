@@ -509,7 +509,7 @@ final class ContractAndLicenseManagementTest
                 }
                 return null;
             }
-            public function findAll(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null, ?int $limit = null, int $offset = 0): array
+            public function findAll(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null, ?int $limit = null, int $offset = 0, ?bool $hasCosts = null): array
             {
                 return array_values($this->cRef);
             }

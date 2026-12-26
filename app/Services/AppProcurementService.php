@@ -2450,30 +2450,33 @@ class AppProcurementService
             if ($dto->createSamContract && $contractId === null) {
                 $contractNumber = 'CTR-' . $now->format('Y') . '-APP' . str_pad((string) $req->id, 4, '0', STR_PAD_LEFT);
                 $contractType = $req->deploymentModel->value === 'saas' ? 'saas' : 'maintenance';
+                $estimatedCost = $req->estimatedAnnualCost ?? $req->estimatedOneTimeCost;
+                $hasCosts = $estimatedCost !== null && (float) $estimatedCost > 0.0;
                 $stmtCtr = $this->pdo->prepare(
                     'INSERT INTO contracts
-                        (contract_number, title, contract_type, vendor_name, cost_center, cost_amount, cost_interval,
+                        (contract_number, title, contract_type, vendor_name, cost_center, has_costs, cost_amount, cost_interval,
                          start_date, end_date, cancellation_period_days, auto_renewal_months, status, responsible_user_id, notes, created_at, updated_at)
                      VALUES
-                        (:cnum, :title, :ctype, :vendor, :cc, :amount, :interval, :sdate, :edate, :cdays, :rmonths, :status, :resp, :notes, :created, :updated)'
+                        (:cnum, :title, :ctype, :vendor, :cc, :has_costs, :amount, :interval, :sdate, :edate, :cdays, :rmonths, :status, :resp, :notes, :created, :updated)'
                 );
                 $stmtCtr->execute([
-                    ':cnum'     => $contractNumber,
-                    ':title'    => $req->applicationName . ' (' . $req->vendorName . ')',
-                    ':ctype'    => $contractType,
-                    ':vendor'   => $req->vendorName,
-                    ':cc'       => $req->costCenter,
-                    ':amount'   => $req->estimatedAnnualCost ?? $req->estimatedOneTimeCost ?? 0.0,
-                    ':interval' => 'yearly',
-                    ':sdate'    => $dateStr,
-                    ':edate'    => $now->modify('+1 year')->format('Y-m-d'),
-                    ':cdays'    => max(0, $dto->contractCancellationDays),
-                    ':rmonths'  => max(0, $dto->contractRenewalMonths),
-                    ':status'   => 'active',
-                    ':resp'     => $req->businessOwnerUserId ?? $req->requesterUserId,
-                    ':notes'    => 'Automatisch überführt aus Anwendungsbeschaffung ' . $req->requestNumber . ($req->compiledConditionsText ? "\nAuflagen:\n" . $req->compiledConditionsText : ''),
-                    ':created'  => $nowStr,
-                    ':updated'  => $nowStr,
+                    ':cnum'      => $contractNumber,
+                    ':title'     => $req->applicationName . ' (' . $req->vendorName . ')',
+                    ':ctype'     => $contractType,
+                    ':vendor'    => $req->vendorName,
+                    ':cc'        => $req->costCenter,
+                    ':has_costs' => $hasCosts ? 1 : 0,
+                    ':amount'    => $hasCosts ? (float) $estimatedCost : null,
+                    ':interval'  => 'yearly',
+                    ':sdate'     => $dateStr,
+                    ':edate'     => $now->modify('+1 year')->format('Y-m-d'),
+                    ':cdays'     => max(0, $dto->contractCancellationDays),
+                    ':rmonths'   => max(0, $dto->contractRenewalMonths),
+                    ':status'    => 'active',
+                    ':resp'      => $req->businessOwnerUserId ?? $req->requesterUserId,
+                    ':notes'     => 'Automatisch überführt aus Anwendungsbeschaffung ' . $req->requestNumber . ($req->compiledConditionsText ? "\nAuflagen:\n" . $req->compiledConditionsText : ''),
+                    ':created'   => $nowStr,
+                    ':updated'   => $nowStr,
                 ]);
                 $contractId = (int) $this->pdo->lastInsertId();
 
@@ -2489,6 +2492,43 @@ class AppProcurementService
                         ]);
                     } catch (Throwable) {
                         // Optionaler Link
+                    }
+                }
+
+                // Relevante Beschaffungsdokumente (AVV, Angebot, TOMs/Zertifikate) in den Vertrag übernehmen (F-110)
+                if ($contractId > 0) {
+                    try {
+                        $procAttachments = $this->procurementRepository->findAttachmentsByProcurementId($req->id);
+                        if ($procAttachments !== []) {
+                            $contractAttachmentService = new ContractAttachmentService(
+                                pdo:                $this->pdo,
+                                auditLogRepository: $this->auditLogRepository,
+                                clock:              $this->clock,
+                            );
+                            $categoryMap = [
+                                ProcurementDocumentCategory::AVV_GDPR->value             => \App\Enums\ContractDocumentCategory::AVV_GDPR,
+                                ProcurementDocumentCategory::OFFER->value                => \App\Enums\ContractDocumentCategory::OFFER_PRICING,
+                                ProcurementDocumentCategory::TOMS_SECURITY->value        => \App\Enums\ContractDocumentCategory::TOMS_SECURITY,
+                                ProcurementDocumentCategory::SECURITY_CERTIFICATE->value => \App\Enums\ContractDocumentCategory::TOMS_SECURITY,
+                            ];
+                            foreach ($procAttachments as $procAtt) {
+                                $targetCategory = $categoryMap[$procAtt->documentCategory->value] ?? null;
+                                if ($targetCategory === null) {
+                                    continue;
+                                }
+                                $contractAttachmentService->copyFromProcurementAttachment(
+                                    contractId:       $contractId,
+                                    actorUserId:      $dto->actorUserId,
+                                    sourcePath:       $procAtt->storagePath,
+                                    originalFilename: $procAtt->originalFilename,
+                                    mimeType:         $procAtt->mimeType,
+                                    category:         $targetCategory,
+                                    description:      'Übernommen aus Beschaffung ' . $req->requestNumber,
+                                );
+                            }
+                        }
+                    } catch (Throwable) {
+                        // Best-Effort-Dokumentübernahme ohne Abbruch der Transition
                     }
                 }
             }

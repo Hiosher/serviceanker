@@ -39,6 +39,7 @@ final class DemoModeService
         'uploads',
         'imports',
         'exports',
+        'contract_attachments',
         'procurement_attachments',
         'tmp',
     ];
@@ -60,6 +61,7 @@ final class DemoModeService
         'change_deployment_types',
         'change_templates',
         'ci_policy_rules',
+        'contract_policy_rules',
         'cmdb_type_templates',
         'llm_configurations',
         'system_settings',

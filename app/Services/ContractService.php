@@ -15,6 +15,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\Contract;
 use App\Repositories\AuditLogRepository;
+use App\Repositories\ContractAttachmentRepository;
 use App\Repositories\ContractRepository;
 use App\Repositories\UserRepository;
 use DateTimeImmutable;
@@ -23,15 +24,15 @@ use PDO;
 use Throwable;
 
 /**
- * Domänen-Service für das IT-Vertrags- und Lizenzlaufzeit-Management (F-031).
+ * Domänen-Service für das IT-Vertrags- und Lizenzlaufzeit-Management (F-035, F-110).
  *
  * Verantwortlichkeiten & Invarianten:
- * - Verwaltet Wartungs-, Lizenz-, Leasing- und Cloud-Verträge (`Contract`) sowie deren
- *   Verknüpfungen zu CMDB-Assets (`contract_asset_links`).
+ * - Verwaltet Wartungs-, Lizenz-, Leasing-, Rahmen- und Supportverträge (`Contract`), optionale
+ *   Kosten-Erfassung (`hasCosts`) sowie Verknüpfungen zu CMDB-Assets (`contract_asset_links`).
+ * - Löst nach Vertrags- und Asset-Änderungen unmittelbar eine inkrementelle Policy-Neubewertung aus
+ *   und bereinigt physische Vertragsanhänge nach erfolgreichem Commit bei `deleteContract()`.
  * - Prüft im Rahmen des täglichen Cronjobs (`checkApproachingDeadlines`) aktive Verträge auf
  *   Kündigungsstichtage in exakt 90, 60 und 30 Tagen.
- * - Verhindert doppelte Fristenwarnungen am selben Tag durch deterministische `Message-ID`-Header
- *   (`<contract-alert-{id}-{days}days-{Ymd}@serviceanker.local>`) in Verbindung mit `INSERT IGNORE` auf `mail_queue`.
  */
 class ContractService
 {
@@ -41,6 +42,9 @@ class ContractService
     private UserRepository $userRepository;
     private ClockInterface $clock;
     private DateTimeZone $utc;
+    private ?ContractAttachmentRepository $attachmentRepository;
+    private ?ContractAttachmentService $attachmentService;
+    private ?ContractPolicyEvaluationService $policyService;
 
     public function __construct(
         ?PDO $pdo = null,
@@ -48,6 +52,9 @@ class ContractService
         ?AuditLogRepository $auditLogRepository = null,
         ?UserRepository $userRepository = null,
         ?ClockInterface $clock = null,
+        ?ContractAttachmentRepository $attachmentRepository = null,
+        ?ContractAttachmentService $attachmentService = null,
+        ?ContractPolicyEvaluationService $policyService = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -57,12 +64,15 @@ class ContractService
                 $resolvedPdo = null;
             }
         }
-        $this->pdo                = $resolvedPdo ?? new PDO('sqlite::memory:');
-        $this->contractRepository = $contractRepository ?? new ContractRepository($this->pdo);
-        $this->auditLogRepository = $auditLogRepository ?? new AuditLogRepository($this->pdo);
-        $this->userRepository     = $userRepository ?? new UserRepository($this->pdo);
-        $this->clock              = $clock ?? new SystemClock();
-        $this->utc                = new DateTimeZone('UTC');
+        $this->pdo                  = $resolvedPdo ?? new PDO('sqlite::memory:');
+        $this->contractRepository   = $contractRepository ?? new ContractRepository($this->pdo);
+        $this->auditLogRepository   = $auditLogRepository ?? new AuditLogRepository($this->pdo);
+        $this->userRepository       = $userRepository ?? new UserRepository($this->pdo);
+        $this->clock                = $clock ?? new SystemClock();
+        $this->utc                  = new DateTimeZone('UTC');
+        $this->attachmentRepository = $attachmentRepository;
+        $this->attachmentService    = $attachmentService;
+        $this->policyService        = $policyService;
     }
 
     // =========================================================================
@@ -81,7 +91,27 @@ class ContractService
 
         $this->beginTransaction();
         try {
-            $id = $this->contractRepository->insert($dto);
+            $normalizedDto = $dto->hasCosts
+                ? $dto
+                : new CreateContractDto(
+                    contractNumber:         $dto->contractNumber,
+                    title:                  $dto->title,
+                    contractType:           $dto->contractType,
+                    vendorName:             $dto->vendorName,
+                    costCenter:             $dto->costCenter,
+                    costAmount:             null,
+                    costInterval:           $dto->costInterval,
+                    startDate:              $dto->startDate,
+                    endDate:                $dto->endDate,
+                    cancellationPeriodDays: $dto->cancellationPeriodDays,
+                    autoRenewalMonths:      $dto->autoRenewalMonths,
+                    status:                 $dto->status,
+                    responsibleUserId:      $dto->responsibleUserId,
+                    notes:                  $dto->notes,
+                    hasCosts:               false,
+                );
+
+            $id = $this->contractRepository->insert($normalizedDto);
             $contract = $this->contractRepository->findById($id);
 
             if ($contract === null) {
@@ -99,6 +129,8 @@ class ContractService
                     'title'           => $contract->title,
                     'contract_type'   => $contract->contractType->value,
                     'vendor_name'     => $contract->vendorName,
+                    'has_costs'       => $contract->hasCosts,
+                    'cost_amount'     => $contract->costAmount,
                     'status'          => $contract->status->value,
                     'start_date'      => $contract->startDate->format('Y-m-d'),
                     'end_date'        => $contract->endDate?->format('Y-m-d'),
@@ -108,6 +140,7 @@ class ContractService
             ));
 
             $this->commit();
+            $this->reEvaluatePoliciesSafely($contract->id);
             return $contract;
         } catch (Throwable $e) {
             $this->rollBack();
@@ -134,7 +167,28 @@ class ContractService
 
         $this->beginTransaction();
         try {
-            $this->contractRepository->update($dto);
+            $normalizedDto = $dto->hasCosts
+                ? $dto
+                : new UpdateContractDto(
+                    id:                     $dto->id,
+                    contractNumber:         $dto->contractNumber,
+                    title:                  $dto->title,
+                    contractType:           $dto->contractType,
+                    vendorName:             $dto->vendorName,
+                    costCenter:             $dto->costCenter,
+                    costAmount:             null,
+                    costInterval:           $dto->costInterval,
+                    startDate:              $dto->startDate,
+                    endDate:                $dto->endDate,
+                    cancellationPeriodDays: $dto->cancellationPeriodDays,
+                    autoRenewalMonths:      $dto->autoRenewalMonths,
+                    status:                 $dto->status,
+                    responsibleUserId:      $dto->responsibleUserId,
+                    notes:                  $dto->notes,
+                    hasCosts:               false,
+                );
+
+            $this->contractRepository->update($normalizedDto);
             $updated = $this->contractRepository->findById($dto->id);
 
             if ($updated === null) {
@@ -149,12 +203,16 @@ class ContractService
                 oldValues:   [
                     'contract_number' => $existing->contractNumber,
                     'title'           => $existing->title,
+                    'has_costs'       => $existing->hasCosts,
+                    'cost_amount'     => $existing->costAmount,
                     'status'          => $existing->status->value,
                     'end_date'        => $existing->endDate?->format('Y-m-d'),
                 ],
                 newValues:   [
                     'contract_number' => $updated->contractNumber,
                     'title'           => $updated->title,
+                    'has_costs'       => $updated->hasCosts,
+                    'cost_amount'     => $updated->costAmount,
                     'status'          => $updated->status->value,
                     'end_date'        => $updated->endDate?->format('Y-m-d'),
                 ],
@@ -163,6 +221,7 @@ class ContractService
             ));
 
             $this->commit();
+            $this->reEvaluatePoliciesSafely($updated->id);
             return $updated;
         } catch (Throwable $e) {
             $this->rollBack();
@@ -175,6 +234,14 @@ class ContractService
         $existing = $this->contractRepository->findById($id);
         if ($existing === null) {
             throw new NotFoundException("Vertrag mit ID {$id} nicht gefunden.");
+        }
+
+        $storedFilenames = [];
+        try {
+            $attRepo = $this->attachmentRepository ?? new ContractAttachmentRepository($this->pdo);
+            $storedFilenames = $attRepo->findStoredFilenamesByContractId($id);
+        } catch (Throwable) {
+            $storedFilenames = [];
         }
 
         $this->beginTransaction();
@@ -199,6 +266,21 @@ class ContractService
         } catch (Throwable $e) {
             $this->rollBack();
             throw $e;
+        }
+
+        if ($storedFilenames !== []) {
+            try {
+                $attService = $this->attachmentService ?? new ContractAttachmentService(
+                    pdo:                  $this->pdo,
+                    contractRepository:   $this->contractRepository,
+                    attachmentRepository: $this->attachmentRepository,
+                    auditLogRepository:   $this->auditLogRepository,
+                    clock:                $this->clock,
+                );
+                $attService->deletePhysicalFiles($storedFilenames);
+            } catch (Throwable) {
+                // Best-Effort-Dateibereinigung nach Commit
+            }
         }
     }
 
@@ -229,6 +311,7 @@ class ContractService
             ));
 
             $this->commit();
+            $this->reEvaluatePoliciesSafely($contractId);
         } catch (Throwable $e) {
             $this->rollBack();
             throw $e;
@@ -258,6 +341,7 @@ class ContractService
             ));
 
             $this->commit();
+            $this->reEvaluatePoliciesSafely($contractId);
         } catch (Throwable $e) {
             $this->rollBack();
             throw $e;
@@ -283,13 +367,18 @@ class ContractService
         ?string $search = null,
         ?int $limit = null,
         int $offset = 0,
+        ?bool $hasCosts = null,
     ): array {
-        return $this->contractRepository->findAll($status, $type, $search, $limit, $offset);
+        return $this->contractRepository->findAll($status, $type, $search, $limit, $offset, $hasCosts);
     }
 
-    public function countContracts(?ContractStatus $status = null, ?ContractType $type = null, ?string $search = null): int
-    {
-        return $this->contractRepository->countAll($status, $type, $search);
+    public function countContracts(
+        ?ContractStatus $status = null,
+        ?ContractType $type = null,
+        ?string $search = null,
+        ?bool $hasCosts = null,
+    ): int {
+        return $this->contractRepository->countAll($status, $type, $search, $hasCosts);
     }
 
     /**
@@ -518,6 +607,22 @@ class ContractService
         if (!empty($errors)) {
             $first = reset($errors);
             throw new ValidationException((string) $first, $errors);
+        }
+    }
+
+    private function reEvaluatePoliciesSafely(int $contractId): void
+    {
+        try {
+            $service = $this->policyService ?? new ContractPolicyEvaluationService(
+                pdo:                $this->pdo,
+                contractRepository: $this->contractRepository,
+                userRepository:     $this->userRepository,
+                auditLogRepository: $this->auditLogRepository,
+                clock:              $this->clock,
+            );
+            $service->evaluateContractById($contractId);
+        } catch (Throwable) {
+            // Best-Effort bei noch nicht migrierten Test-Umgebungen
         }
     }
 

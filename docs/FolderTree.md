@@ -202,9 +202,12 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── AssignLicenseDto.php
 │   │   │   ├── CreateContractDto.php
 │   │   │   ├── CreateSoftwareLicenseDto.php
+│   │   │   ├── EvaluateContractPolicyResultDto.php
 │   │   │   ├── RecordAssetDisposalDto.php
+│   │   │   ├── SaveContractPolicyRuleDto.php
 │   │   │   ├── UpdateContractDto.php
-│   │   │   └── UpdateSoftwareLicenseDto.php
+│   │   │   ├── UpdateSoftwareLicenseDto.php
+│   │   │   └── UploadContractAttachmentDto.php
 │   │   ├── CreateCertificationCampaignDto.php
 │   │   ├── CreateChangeRequestDto.php
 │   │   ├── CreateChangeSubtaskDto.php
@@ -518,6 +521,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── CmdbSyncStatus.php
 │   │   ├── CollisionMode.php
 │   │   ├── ColorScheme.php
+│   │   ├── ContractDocumentCategory.php
+│   │   ├── ContractPolicyRuleType.php
+│   │   ├── ContractPolicySeverity.php
 │   │   ├── ContractStatus.php
 │   │   ├── ContractType.php
 │   │   ├── CustomFieldType.php
@@ -707,6 +713,9 @@ serviceanker/                       # Repository-Root
 │   │   ├── CmdbTypeTemplate.php
 │   │   ├── ConfigurationItem.php
 │   │   ├── Contract.php
+│   │   ├── ContractAttachment.php
+│   │   ├── ContractPolicyRule.php
+│   │   ├── ContractPolicyViolation.php
 │   │   ├── CustomCiType.php
 │   │   ├── CustomGroup.php
 │   │   ├── EmailNotificationTemplate.php
@@ -831,6 +840,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── CmdbSyncConflictRepository.php
 │   │   ├── CmdbSyncQueueRepository.php
 │   │   ├── CmdbTypeTemplateRepository.php
+│   │   ├── ContractAttachmentRepository.php
+│   │   ├── ContractPolicyRepository.php
 │   │   ├── ContractRepository.php
 │   │   ├── CsatRepository.php
 │   │   ├── CustomGroupRepository.php
@@ -929,6 +940,8 @@ serviceanker/                       # Repository-Root
 │       ├── CmdbNumberingService.php
 │       ├── CmdbService.php
 │       ├── ColorSchemeService.php
+│       ├── ContractAttachmentService.php
+│       ├── ContractPolicyEvaluationService.php
 │       ├── Contracts/                      # Service-Interfaces & Verträge
 │       │   ├── LdapClientInterface.php
 │       │   └── MsGraphClientInterface.php
@@ -1197,6 +1210,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 090_add_combined_certification_and_access_control.sql
 │   │   ├── 091_add_cmdb_numbering_templates.sql
 │   │   ├── 092_add_custom_cmdb_device_types.sql
+│   │   ├── 093_extend_contracts_documents_and_policies.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1288,7 +1302,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 089_create_irm_certification_schedules.sql
 │   │   │   ├── 090_add_combined_certification_and_access_control.sql
 │   │   │   ├── 091_add_cmdb_numbering_templates.sql
-│   │   │   └── 092_add_custom_cmdb_device_types.sql
+│   │   │   ├── 092_add_custom_cmdb_device_types.sql
+│   │   │   └── 093_extend_contracts_documents_and_policies.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1380,7 +1395,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 089_create_irm_certification_schedules.sql
 │   │   │   ├── 090_add_combined_certification_and_access_control.sql
 │   │   │   ├── 091_add_cmdb_numbering_templates.sql
-│   │   │   └── 092_add_custom_cmdb_device_types.sql
+│   │   │   ├── 092_add_custom_cmdb_device_types.sql
+│   │   │   └── 093_extend_contracts_documents_and_policies.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1472,7 +1488,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 089_create_irm_certification_schedules.sql
 │   │       ├── 090_add_combined_certification_and_access_control.sql
 │   │       ├── 091_add_cmdb_numbering_templates.sql
-│   │       └── 092_add_custom_cmdb_device_types.sql
+│   │       ├── 092_add_custom_cmdb_device_types.sql
+│   │       └── 093_extend_contracts_documents_and_policies.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1650,6 +1667,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 107-cmdb-numbering-templates.md
 │   │   ├── 108-linux-sbom-inventory-and-distro-correlation.md
 │   │   ├── 109-custom-cmdb-device-types.md
+│   │   ├── 110-contract-documents-and-health-policies.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1778,6 +1796,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── catalog.js
 │   │       │   ├── cmdb_assets.js
 │   │       │   ├── collision.js
+│   │       │   ├── contracts.js
 │   │       │   ├── deflection.js
 │   │       │   ├── docs.js
 │   │       │   ├── dual_list.js
@@ -1815,6 +1834,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── .gitkeep
 │   │   └── procurement/
 │   │       └── .gitkeep
+│   ├── contract_attachments/
+│   │   └── .gitkeep
 │   ├── exports/                            # Temporäre CSV/PDF-Exporte
 │   │   └── .gitkeep
 │   ├── imports/
@@ -1866,6 +1887,7 @@ serviceanker/                       # Repository-Root
 │       ├── ConfigurableColorSchemesTest.php
 │       ├── ConfigurableImportExportModuleTest.php
 │       ├── ContractAndLicenseManagementTest.php
+│       ├── ContractDocumentsAndHealthPoliciesTest.php
 │       ├── CsatFeedbackLoopTest.php
 │       ├── CustomCmdbDeviceTypesTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
@@ -2067,6 +2089,7 @@ serviceanker/                       # Repository-Root
 │   ├── contracts/
 │   │   ├── create.php
 │   │   ├── edit.php
+│   │   ├── health.php
 │   │   ├── index.php
 │   │   └── show.php
 │   ├── dashboard/

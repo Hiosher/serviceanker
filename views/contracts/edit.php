@@ -15,7 +15,7 @@ declare(strict_types=1);
 
 <div class="card form-card-medium">
     <div class="card-body">
-        <form method="post" action="/contracts/<?= (int) $contract->id ?>" class="form-stack">
+        <form method="post" action="/contracts/<?= (int) $contract->id ?>" class="form-stack" data-contract-cost-toggle="true">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="grid-two-col">
@@ -46,14 +46,23 @@ declare(strict_types=1);
                 </div>
             </div>
 
-            <div class="grid-two-col">
+            <div class="contract-cost-toggle-box">
+                <input type="hidden" name="has_costs" value="0">
+                <label class="contract-cost-toggle-label" for="has_costs">
+                    <input type="checkbox" id="has_costs" name="has_costs" value="1" <?= $contract->hasCosts ? 'checked' : '' ?> data-cost-toggle-input="true">
+                    <span><?= _e('cmdb.contracts.form.field_has_costs') ?></span>
+                </label>
+                <small class="text-muted"><?= _e('cmdb.contracts.form.field_has_costs_hint') ?></small>
+            </div>
+
+            <div class="grid-two-col" data-contract-cost-fields="true" <?= !$contract->hasCosts ? 'hidden' : '' ?>>
                 <div class="form-group mb-0">
                     <label for="cost_amount"><?= _e('cmdb.contracts.form.field_cost_amount') ?></label>
-                    <input type="number" step="0.01" id="cost_amount" name="cost_amount" class="form-control" value="<?= $contract->costAmount !== null ? e((string) $contract->costAmount) : '' ?>">
+                    <input type="number" step="0.01" id="cost_amount" name="cost_amount" class="form-control" value="<?= $contract->costAmount !== null ? e((string) $contract->costAmount) : '' ?>" <?= !$contract->hasCosts ? 'disabled' : '' ?>>
                 </div>
                 <div class="form-group mb-0">
                     <label for="cost_interval"><?= _e('cmdb.contracts.form.field_cost_interval') ?></label>
-                    <select id="cost_interval" name="cost_interval" class="form-control">
+                    <select id="cost_interval" name="cost_interval" class="form-control" <?= !$contract->hasCosts ? 'disabled' : '' ?>>
                         <option value="yearly" <?= $contract->costInterval === 'yearly' ? 'selected' : '' ?>><?= _e('cmdb.contracts.form.interval_yearly') ?></option>
                         <option value="monthly" <?= $contract->costInterval === 'monthly' ? 'selected' : '' ?>><?= _e('cmdb.contracts.form.interval_monthly') ?></option>
                         <option value="one_time" <?= $contract->costInterval === 'one_time' ? 'selected' : '' ?>><?= _e('cmdb.contracts.form.interval_one_time') ?></option>

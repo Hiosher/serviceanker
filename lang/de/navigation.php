@@ -67,6 +67,7 @@ return [
         'external_cmdb'            => 'Externe CMDB',
         'cmdb_conflicts'           => 'CMDB-Konflikte',
         'contracts'                => 'Verträge',
+        'contract_health'          => 'Health & Policies (Verträge)',
         'licenses_sam'             => 'Lizenzen (SAM)',
         'procurement_dossiers'     => 'Beschaffungs-Dossiers',
         'request_application'      => 'Beschaffung starten',

@@ -16,7 +16,7 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
 
 <div class="card form-card-medium">
     <div class="card-body">
-        <form method="post" action="/contracts" class="form-stack">
+        <form method="post" action="/contracts" class="form-stack" data-contract-cost-toggle="true">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="grid-two-col">
@@ -46,7 +46,16 @@ $currentUserId = (int) \App\Core\Session::get('user_id', 0);
                 </div>
             </div>
 
-            <div class="grid-two-col">
+            <div class="contract-cost-toggle-box">
+                <input type="hidden" name="has_costs" value="0">
+                <label class="contract-cost-toggle-label" for="has_costs">
+                    <input type="checkbox" id="has_costs" name="has_costs" value="1" checked data-cost-toggle-input="true">
+                    <span><?= _e('cmdb.contracts.form.field_has_costs') ?></span>
+                </label>
+                <small class="text-muted"><?= _e('cmdb.contracts.form.field_has_costs_hint') ?></small>
+            </div>
+
+            <div class="grid-two-col" data-contract-cost-fields="true">
                 <div class="form-group mb-0">
                     <label for="cost_amount"><?= _e('cmdb.contracts.form.field_cost_amount') ?></label>
                     <input type="number" step="0.01" id="cost_amount" name="cost_amount" class="form-control" placeholder="<?= _e('cmdb.contracts.form.field_cost_amount_ph') ?>">
