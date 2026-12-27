@@ -162,6 +162,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Router.php
 │   │   ├── Session.php
 │   │   ├── SmtpClient.php
+│   │   ├── SvgSanitizer.php
 │   │   ├── SystemClock.php
 │   │   ├── Translator.php
 │   │   ├── UrlSafetyValidator.php
@@ -188,6 +189,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AuditLogFilterDto.php
 │   │   ├── BareMetalPreFlightResultDto.php
 │   │   ├── BareMetalSetupConfigDto.php
+│   │   ├── BrandingSettingsDto.php
 │   │   ├── CancelAdhocApprovalDto.php
 │   │   ├── CaptureSollEntitlementDto.php
 │   │   ├── CertificationScheduleOverviewRowDto.php
@@ -241,6 +243,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── CsatReportFilterDto.php
 │   │   │   └── SubmitFeedbackDto.php
 │   │   ├── CustomFieldDefinitionDto.php
+│   │   ├── CustomModePaletteDto.php
 │   │   ├── Database/
 │   │   │   ├── DatabaseHardeningCheckItemDto.php
 │   │   │   ├── DatabaseHardeningStatusDto.php
@@ -374,6 +377,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ResolveCiDriftDto.php
 │   │   ├── ResolveConflictDto.php
 │   │   ├── SaveAppearanceSettingsDto.php
+│   │   ├── SaveBrandingSettingsDto.php
 │   │   ├── SaveBroadcastDto.php
 │   │   ├── SaveCategoryDto.php
 │   │   ├── SaveCertificationScheduleDto.php
@@ -502,6 +506,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ApplicationDeploymentModel.php
 │   │   ├── ApprovalStatus.php
 │   │   ├── AuthSource.php
+│   │   ├── BrandLogoDisplayMode.php
 │   │   ├── BroadcastSeverity.php
 │   │   ├── BroadcastStatus.php
 │   │   ├── ChangeCategory.php
@@ -536,6 +541,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ContractStatus.php
 │   │   ├── ContractType.php
 │   │   ├── CustomFieldType.php
+│   │   ├── DarkModeMood.php
 │   │   ├── DeflectionAction.php
 │   │   ├── DeflectionResultType.php
 │   │   ├── DeploymentEnvironment.php
@@ -934,6 +940,7 @@ serviceanker/                       # Repository-Root
 │       ├── AuditLoggerService.php
 │       ├── AuthService.php
 │       ├── BareMetalSetupService.php
+│       ├── BrandingService.php
 │       ├── CannedResponseService.php
 │       ├── CategoryService.php
 │       ├── ChangeEmailService.php
@@ -1709,6 +1716,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 113-configurable-cmdb-health-policies.md
 │   │   ├── 114-ticket-co-requesters-and-on-behalf-of.md
 │   │   ├── 115-unified-ticket-create-layout.md
+│   │   ├── 116-corporate-design-studio-and-white-labeling.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1937,6 +1945,7 @@ serviceanker/                       # Repository-Root
 │       ├── ConfigurableImportExportModuleTest.php
 │       ├── ContractAndLicenseManagementTest.php
 │       ├── ContractDocumentsAndHealthPoliciesTest.php
+│       ├── CorporateDesignStudioAndBrandingTest.php
 │       ├── CsatFeedbackLoopTest.php
 │       ├── CustomCmdbDeviceTypesTest.php
 │       ├── DatabasePrivilegeHardeningTest.php

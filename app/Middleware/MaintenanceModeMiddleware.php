@@ -18,6 +18,9 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
         '/locale',
         '/appearance/custom-scheme.css',
         '/assets/css/custom-scheme.css',
+        '/appearance/brand-logo-light',
+        '/appearance/brand-logo-dark',
+        '/appearance/favicon',
     ];
 
     private string $flagFile;
@@ -114,8 +117,9 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             header('Retry-After: 300');
         }
 
+        $brandName = \App\Services\BrandingService::resolveCurrentAppName();
         View::render('maintenance', [
-            'pageTitle' => \App\Core\Translator::trans('errors.maintenance.page_title') . ' – ServiceAnker',
+            'pageTitle' => \App\Core\Translator::trans('errors.maintenance.page_title') . ' – ' . $brandName,
             'details'   => $details,
         ], 'layouts/guest', 503);
         exit;

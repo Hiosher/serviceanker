@@ -176,12 +176,16 @@ final class TotpService
     /**
      * Erzeugt die standardisierte OTP-Auth-URI für Authenticator-Apps.
      */
-    public function generateOtpAuthUri(string $username, string $secret, string $issuer = 'ServiceAnker'): string
+    public function generateOtpAuthUri(string $username, string $secret, ?string $issuer = null): string
     {
-        $label = rawurlencode($issuer) . ':' . rawurlencode($username);
+        $resolvedIssuer = ($issuer !== null && trim($issuer) !== '')
+            ? trim($issuer)
+            : BrandingService::resolveCurrentAppName();
+
+        $label = rawurlencode($resolvedIssuer) . ':' . rawurlencode($username);
         $query = http_build_query([
             'secret' => $secret,
-            'issuer' => $issuer,
+            'issuer' => $resolvedIssuer,
         ]);
 
         return "otpauth://totp/{$label}?{$query}";

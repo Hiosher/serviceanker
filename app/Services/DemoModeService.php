@@ -42,6 +42,7 @@ final class DemoModeService
         'exports',
         'contract_attachments',
         'procurement_attachments',
+        'appearance/branding',
         'tmp',
     ];
 

@@ -185,7 +185,7 @@ final class View
     }
 
     /**
-     * Reichert Layout-Daten um das aktive Corporate-Farbschema (F-062) an.
+     * Reichert Layout-Daten um das aktive Corporate-Farbschema (F-062) und White-Labeling-Branding (F-116) an.
      *
      * @param array<string, mixed> $viewData
      * @return array<string, mixed>
@@ -203,9 +203,50 @@ final class View
                 $resolved = $schemeService->resolveLayoutData();
                 $viewData['activeColorScheme'] ??= $resolved['colorScheme'];
                 $viewData['customSchemeCssVersion'] ??= $resolved['customCssVersion'];
+                $viewData['sidebarToneLight'] ??= $resolved['sidebarIsLightLightMode'] ? 'light' : 'dark';
+                $viewData['sidebarToneDark']  ??= $resolved['sidebarIsLightDarkMode'] ? 'light' : 'dark';
             } catch (\Throwable) {
                 $viewData['activeColorScheme'] ??= 'blue';
                 $viewData['customSchemeCssVersion'] ??= '1';
+                $viewData['sidebarToneLight'] ??= 'dark';
+                $viewData['sidebarToneDark']  ??= 'dark';
+            }
+        } else {
+            $viewData['sidebarToneLight'] ??= 'dark';
+            $viewData['sidebarToneDark']  ??= 'dark';
+        }
+
+        if (!array_key_exists('brandAppName', $viewData)) {
+            try {
+                $brandingService = new \App\Services\BrandingService();
+                foreach ($brandingService->resolveLayoutData() as $bKey => $bVal) {
+                    $viewData[$bKey] ??= $bVal;
+                }
+            } catch (\Throwable) {
+                $viewData['brandAppName']            ??= \App\Services\BrandingService::DEFAULT_APP_NAME;
+                $viewData['brandTagline']            ??= '';
+                $viewData['brandLogoDisplay']        ??= 'logo_and_title';
+                $viewData['brandShowPoweredBy']      ??= true;
+                $viewData['brandHasCustomAppName']   ??= false;
+                $viewData['brandLogoLightUrl']       ??= '';
+                $viewData['brandLogoDarkUrl']        ??= '';
+                $viewData['brandFaviconUrl']         ??= \App\Services\BrandingService::DEFAULT_FAVICON_URL;
+                $viewData['brandHasCustomLogoLight'] ??= false;
+                $viewData['brandHasCustomLogoDark']  ??= false;
+                $viewData['brandHasCustomFavicon']   ??= false;
+            }
+        }
+
+        // Dynamischen Seitentitel an konfigurierten Portalnamen anpassen (F-116)
+        $brandName = (string) ($viewData['brandAppName'] ?? \App\Services\BrandingService::DEFAULT_APP_NAME);
+        if (isset($viewData['pageTitle']) && is_string($viewData['pageTitle']) && $brandName !== '' && $brandName !== 'ServiceAnker') {
+            $pt = $viewData['pageTitle'];
+            if ($pt === 'ServiceAnker') {
+                $viewData['pageTitle'] = $brandName;
+            } elseif (str_ends_with($pt, ' – ServiceAnker')) {
+                $viewData['pageTitle'] = substr($pt, 0, -strlen(' – ServiceAnker')) . ' – ' . $brandName;
+            } elseif (str_ends_with($pt, ' - ServiceAnker')) {
+                $viewData['pageTitle'] = substr($pt, 0, -strlen(' - ServiceAnker')) . ' - ' . $brandName;
             }
         }
 

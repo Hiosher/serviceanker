@@ -294,7 +294,29 @@ return [
             'indigo' => 'Modernes Indigo-Violett mit nachtblauer Seitenleiste und kontraststarker Indigo-Schiefer-Schrift.',
             'amber' => 'Warme Kupfer- und Bernsteinausprägung mit Anthrazit-Seitenleiste und warmer Espresso-Steingrau-Schrift.',
             'slate' => 'Zurückhaltendes, fast monochromes Graphit- und Schiefer-Schema für maximalen Inhaltsfokus.',
-            'custom' => 'Freie Wahl von Primär-, Sidebar- und Schriftfarben (Haupttext, Sidebar-Text, Button-Text) mit WCAG-Prüfung.',
+            'custom' => 'Getrennte Hell- & Dunkel-Farbkonfiguration (7 Kernfarben + 20 Feintuning-Tokens inkl. Flächen, Rahmen, Topbar & WCAG-Prüfung).',
+        ],
+    ],
+    'dark_mode_mood' => [
+        'label' => [
+            'neutral' => 'Neutral-Anthrazit (Farbneutrales Dunkel)',
+            'slate'   => 'Tief-Schiefer (Kühles Enterprise-Slate)',
+            'tinted'  => 'Subtil markengetönt (Aus Akzentfarbe abgeleitet)',
+        ],
+        'description' => [
+            'neutral' => 'Ausgewogene, farbneutra­le Anthrazit-Flächen – ideal für warme, rote, gelbe oder graue Markenfarben.',
+            'slate'   => 'Klassische dunkle Schiefer-Flächen analog zum ServiceAnker-Standard-Dunkelmodus.',
+            'tinted'  => 'Dunkle Flächen mit dezenter Einfärbung aus deiner Primär- und Sidebar-Farbe.',
+        ],
+    ],
+    'brand_logo_display' => [
+        'label' => [
+            'logo_and_title' => 'Logo + Portalname nebeneinander',
+            'logo_only'      => 'Nur Logo (Wortmarke – Portalname visuell ausblenden)',
+        ],
+        'description' => [
+            'logo_and_title' => 'Zeigt das hochgeladene Symbol-Logo zusammen mit dem Portalnamen in Sidebar und Login.',
+            'logo_only'      => 'Zeigt ausschließlich das hochgeladene Wortmarken-Logo (der Portalname bleibt für Screenreader & Browser-Tab aktiv).',
         ],
     ],
     'contract_status' => [

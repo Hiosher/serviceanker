@@ -176,7 +176,7 @@ The administration navigation is organized into four clear domain groups: **Serv
 
 | Area | URL Path | Responsible Controller | Required Permission |
 | :--- | :--- | :--- | :--- |
-| **Platform & Interface** (Modules, Appearance, Language & Region, Home & Widgets, Manual Visibility) | `/admin/settings/platform` (`?tab=modules\|appearance\|localization\|dashboard\|documentation`) | `SystemSettingsController` (`ModuleManagementService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService`) | `can:system.settings` / `can:system.modules.manage` |
+| **Platform & Interface** (Modules, Appearance & White-Labeling, Language & Region, Home & Widgets, Manual Visibility) | `/admin/settings/platform` (`?tab=modules\|appearance\|localization\|dashboard\|documentation`) | `SystemSettingsController` (`ModuleManagementService`, `BrandingService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService`) | `can:system.settings` / `can:system.modules.manage` |
 | **System & Infrastructure** (System Health & Components, Maintenance Mode & Drain, SSL/TLS & HTTPS, Database & Migration) | `/admin/settings/system` (`?tab=system\|maintenance\|ssl\|database`) | `SystemSettingsController` (`SystemHealthService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`) | `can:system.settings` |
 | **Ticket Status Transitions** | `/admin/transitions` | `SystemSettingsController` (`TicketStateMachine`) | `can:system.settings` |
 | **Organizational Positions (Fallback when IRM disabled)** | `/admin/settings/positions` | `PositionController` | `can:system.settings` / `can:irm.positions.manage` |
@@ -411,21 +411,23 @@ Under **Service Configuration → Ticket Status Transitions** (`/admin/transitio
 | **Closed (`closed`)** | *(Terminal status)* | `in_progress` *(Reopen)* | *(Terminal status)* | – |
 
 ### 2.10 Global Appearance, Color Schemes & Corporate Design
-Under **System & Operations → Platform & Interface → Appearance & Colors** (`/admin/settings/platform?tab=appearance`), Administrators define the global corporate color scheme (`ColorSchemeService`) for the entire ServiceAnker instance (including login, MFA, password reset, and CSAT pages):
+Under **System & Operations → Platform & Interface → Appearance & Colors** (`/admin/settings/platform?tab=appearance`), brand identity (white-labeling) and the color scheme studio are organized in two separate cards:
 
-1. **Curated Enterprise Color Palettes (WCAG 2.1 AA):**
+1. **Brand Identity & White-Labeling (`BrandingService`, scheme-independent):**
+   * **Portal Name / App Title & Login Tagline:** Applies independently of the selected color scheme to the sidebar, browser tab (`<title>`), login/auth pages, footer, public pages (maintenance page, status page, error pages), unmodified default email templates, fallback sender name, MFA TOTP issuer, and headers/footers, filenames, and metadata of generated PDF dossiers (while preserving the neutral print layout).
+   * **Logos & Favicon:** Upload a light/default logo, an optional dark/sidebar logo (automatically active on dark sidebars and in dark login mode), and a custom favicon (also used as the compact icon when the sidebar is collapsed). Allowed formats are `PNG`, `WebP`, and strictly sanitized `SVG` (max 512 KB), plus `ICO` for favicons (max 256 KB); any uploaded asset can be removed individually upon saving.
+   * **Display & Footer Options:** Switch between *"Logo + Portal Title side by side"* and *"Logo only (Wordmark)"*, and toggle the *"Powered by ServiceAnker"* attribution next to the preserved AGPL-3.0 license and source links (`POST /admin/settings/branding`, audit log `appearance.branding.updated`).
+2. **Curated Enterprise Color Palettes (WCAG 2.1 AA, `ColorSchemeService`):**
    * **ServiceAnker Blue (`blue` – Default):** Classic ITSM blue (`#2563eb`) with a dark slate sidebar (`#0f172a`).
    * **Ocean & Teal (`teal`):** Calm teal and ocean blue tones (`#0d9488`) suited for shift and operations center environments.
    * **Emerald & Nature (`emerald`):** Confident emerald green (`#059669`) with a deep forest sidebar (`#0b241c`).
    * **Royal Indigo (`indigo`):** Modern indigo-violet (`#4f46e5`) with a midnight-blue sidebar (`#131633`).
    * **Amber & Copper (`amber`):** Warm copper and amber palette (`#b45309`) with an anthracite sidebar (`#1c1917`).
    * **Slate & Monochrome (`slate`):** Understated graphite and slate theme (`#334155`) for maximum content focus.
-2. **Custom Corporate Design (`custom`):**
-   * Free selection of the **Primary & Accent Color**, **Sidebar Background Color**, and the **3 core text colors** (**Main Text Color**, **Sidebar Text Color**, **Button Text Color on Primary Color**) via native color picker or 6-digit hex code.
-   * Clicking **"Auto-tune text colors for backgrounds"** computes harmonically tinted, guaranteed WCAG-AA-compliant text colors matched to the selected backgrounds in one click.
-   * All derived shades (secondary and muted text colors, hover states, badge backgrounds, borders, and hue-preserving smart Dark Mode adaptation) as well as the **3-fold WCAG 2.1 contrast check** (body text on surface ≥ 4.5:1, sidebar text on navigation ≥ 4.5:1, button text on primary color ≥ 3.0:1) are computed automatically in real time.
-3. **Live Preview & Interaction with Display Mode:**
-   * Every selection is immediately rendered as a live preview inside the browser settings tab and can be tested directly with the 3-way toggle (**System**, **Light**, **Dark**) before saving permanently via **Save Color Scheme** (`POST /admin/settings/appearance`) into `system_settings` and `audit_logs` (`appearance.settings.updated`).
+3. **Corporate Design Studio (`custom` – Separate Light & Dark Configuration):**
+   * **Independent Light & Dark Palettes:** Dedicated editor tabs (*Light Mode* / *Dark Mode*) expose **7 core colors** per mode (primary color, button text, page background, card surface, main text, sidebar surface, sidebar text) directly. Across **5 collapsible fine-tuning groups** (*Surfaces & Tables*, *Borders & Forms*, *Typography Nuances*, *Sidebar & Topbar* incl. dedicated topbar colors, and *Primary & Accent Nuances*), 20 additional detail tokens default to "Auto" and can be individually overridden.
+   * **Starter Presets & 1-Click Dark Derivation:** Load any of the 6 curated palettes into the studio as a starting point. Dark Mode remains auto-synced until you manually adjust a dark color; at any time you can re-derive Dark Mode from Light Mode using three base moods (*Neutral Charcoal*, *Deep Slate*, *Subtly Brand-Tinted*).
+   * **Combined Live Preview, 5-Point WCAG Verification & JSON Export/Import:** An embedded interactive mini-UI preview (Light, Dark, or Side by Side) plus optional live preview on the current page give instant feedback. Five real surface contrast pairs per mode (main text/card, secondary text/card, sidebar text/sidebar, button text/primary, topbar text/topbar) are evaluated against WCAG 2.1 with 1-click contrast auto-fix. Use **Export JSON** (`GET /admin/settings/appearance/export`) and **Import JSON** to transfer corporate color concepts between staging and production (`POST /admin/settings/appearance`, audit log `appearance.settings.updated`).
    * Individual users continue to control their preferred display brightness mode independently (System / Light / Dark). Print views (`@media print`) and generated compliance PDF dossiers always stay in a neutral standard print layout for document authenticity.
 
 ### 2.11 Central Standard for Procurement & Compliance PDF Dossiers

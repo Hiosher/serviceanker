@@ -130,10 +130,16 @@ class AppProcurementPdfService
      */
     public function getPdfSettings(?string $locale = null): array
     {
+        $brandName = BrandingService::resolveCurrentAppName();
+        $defaultFooter = Translator::trans('pdf.procurement.default_footer', [], $locale);
+        if ($brandName !== BrandingService::DEFAULT_APP_NAME) {
+            $defaultFooter = str_replace(BrandingService::DEFAULT_APP_NAME, $brandName, $defaultFooter);
+        }
+
         $settings = [
             'document_title'    => Translator::trans('pdf.procurement.default_title', [], $locale),
             'document_subtitle' => Translator::trans('pdf.procurement.default_subtitle', [], $locale),
-            'footer_text'       => Translator::trans('pdf.procurement.default_footer', [], $locale),
+            'footer_text'       => $defaultFooter,
         ];
 
         if ($this->pdo === null) {
@@ -2354,8 +2360,11 @@ class AppProcurementPdfService
         $objects[2] = "<< /Type /Pages /Kids [ " . implode(' ', $kidsRefs) . " ] /Count {$totalPages} >>";
 
         $infoObjId = $nextObjId++;
+        $brandName = BrandingService::resolveCurrentAppName();
         $encodedTitle = $this->encodePdfText($title . ' - ' . $requestNumber);
-        $objects[$infoObjId] = "<< /Title ({$encodedTitle}) /Creator (ServiceAnker IT-Governance) /Producer (ServiceAnker Native PDF Engine) >>";
+        $encodedCreator = $this->encodePdfText($brandName . ' IT-Governance');
+        $encodedProducer = $this->encodePdfText($brandName . ' Native PDF Engine');
+        $objects[$infoObjId] = "<< /Title ({$encodedTitle}) /Creator ({$encodedCreator}) /Producer ({$encodedProducer}) >>";
 
         ksort($objects);
 

@@ -11,18 +11,22 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
+use App\DTOs\CustomModePaletteDto;
 use App\DTOs\Documentation\SaveDocumentationVisibilityDto;
 use App\DTOs\Module\RequestModuleStateChangeDto;
 use App\DTOs\Module\ReviewModuleStateChangeDto;
 use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
 use App\DTOs\SaveAppearanceSettingsDto;
+use App\DTOs\SaveBrandingSettingsDto;
 use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
 use App\DTOs\TicketAutoCloseConfigDto;
 use App\DTOs\TicketAutoClosePreviewDto;
 use App\DTOs\TicketStateMachineConfigDto;
 use App\DTOs\UpdateLocalizationSettingsDto;
+use App\Enums\BrandLogoDisplayMode;
 use App\Enums\ColorScheme;
+use App\Enums\DarkModeMood;
 use App\Enums\DeploymentEnvironment;
 use App\Enums\ModuleRequestStatus;
 use App\Enums\StateMachineMode;
@@ -32,6 +36,7 @@ use App\Exceptions\ValidationException;
 use App\Repositories\IrmRepository;
 use App\Services\AppProcurementPdfService;
 use App\Services\AuditLoggerService;
+use App\Services\BrandingService;
 use App\Services\ColorSchemeService;
 use App\Services\CsatService;
 use App\Services\DatabaseGrantGeneratorService;
@@ -55,6 +60,7 @@ final class SystemSettingsController
     private TicketAutoCloseService $ticketAutoCloseService;
     private AppProcurementPdfService $procurementPdfService;
     private ColorSchemeService $colorSchemeService;
+    private BrandingService $brandingService;
     private DocumentationVisibilityService $documentationVisibilityService;
     private LocaleService $localeService;
     private ?IrmRepository $irmRepository;
@@ -74,6 +80,7 @@ final class SystemSettingsController
         ?DocumentationVisibilityService $documentationVisibilityService = null,
         ?LocaleService $localeService = null,
         ?TicketAutoCloseService $ticketAutoCloseService = null,
+        ?BrandingService $brandingService = null,
     ) {
         $this->systemHealthService            = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService             = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
@@ -81,6 +88,7 @@ final class SystemSettingsController
         $this->grantGeneratorService          = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
         $this->procurementPdfService          = $procurementPdfService ?? new AppProcurementPdfService();
         $this->colorSchemeService             = $colorSchemeService ?? new ColorSchemeService();
+        $this->brandingService                = $brandingService ?? new BrandingService();
         $this->documentationVisibilityService = $documentationVisibilityService ?? new DocumentationVisibilityService(null, null, $this->moduleService, $auditLogger);
         $this->localeService                  = $localeService ?? new LocaleService();
         if ($ticketStateMachine !== null) {
@@ -185,8 +193,16 @@ final class SystemSettingsController
         }
 
         $appearanceSettings   = $this->colorSchemeService->getSettings();
+        $brandingSettings     = $this->brandingService->getSettings();
         $localizationSettings = $this->localeService->getSettings();
         $localeCoverageStats  = $this->localeService->getLocaleCoverageStats();
+
+        $studioPresets = [];
+        foreach (ColorScheme::cases() as $schemeCase) {
+            if (!$schemeCase->isCustom()) {
+                $studioPresets[$schemeCase->value] = $schemeCase->studioPreset();
+            }
+        }
 
         try {
             $docVisibilityItems = $this->documentationVisibilityService->getConfigurableItems();
@@ -203,7 +219,11 @@ final class SystemSettingsController
             'moduleRequestsHistory' => $moduleRequestsHistory,
             'dashboardWidgets'      => $dashboardWidgets,
             'appearanceSettings'    => $appearanceSettings,
+            'brandingSettings'      => $brandingSettings,
             'colorSchemeCases'      => ColorScheme::cases(),
+            'darkModeMoodCases'     => DarkModeMood::cases(),
+            'brandLogoDisplayCases' => BrandLogoDisplayMode::cases(),
+            'studioPresets'         => $studioPresets,
             'localizationSettings'  => $localizationSettings,
             'localeCoverageStats'   => $localeCoverageStats,
             'docVisibilityItems'    => $docVisibilityItems,
@@ -921,28 +941,57 @@ final class SystemSettingsController
     }
 
     /**
-     * Speichert das globale Corporate-Farbschema (F-062).
+     * Speichert das globale Corporate-Farbschema inkl. Hell-/Dunkel-Studio & Feintuning (F-062 / F-116).
      */
     public function saveAppearance(Request $request): void
     {
         $userId = (int) Session::get('user_id', 0);
 
-        $schemeRaw      = (string) $request->input('color_scheme', ColorScheme::BLUE->value);
-        $colorScheme    = ColorScheme::tryFrom($schemeRaw) ?? ColorScheme::BLUE;
-        $primaryHex     = (string) $request->input('custom_primary_color', ColorSchemeService::DEFAULT_PRIMARY_COLOR);
-        $sidebarHex     = (string) $request->input('custom_sidebar_color', ColorSchemeService::DEFAULT_SIDEBAR_COLOR);
-        $textMainHex    = (string) $request->input('custom_text_main_color', ColorSchemeService::DEFAULT_TEXT_MAIN_COLOR);
-        $textSidebarHex = (string) $request->input('custom_text_sidebar_color', ColorSchemeService::DEFAULT_TEXT_SIDEBAR_COLOR);
-        $textOnPrimary  = (string) $request->input('custom_text_on_primary_color', ColorSchemeService::DEFAULT_TEXT_ON_PRIMARY_COLOR);
+        $schemeRaw   = (string) $request->input('color_scheme', ColorScheme::BLUE->value);
+        $colorScheme = ColorScheme::tryFrom($schemeRaw) ?? ColorScheme::BLUE;
 
-        $dto = new SaveAppearanceSettingsDto(
-            colorScheme:              $colorScheme,
-            customPrimaryColor:       $primaryHex,
-            customSidebarColor:       $sidebarHex,
-            customTextMainColor:      $textMainHex,
-            customTextSidebarColor:   $textSidebarHex,
-            customTextOnPrimaryColor: $textOnPrimary,
-        );
+        $isStudioV2 = (string) $request->input('palette_studio_v2', '') === '1'
+            || $request->has('light_primary');
+
+        if ($isStudioV2) {
+            $darkMoodRaw = (string) $request->input('dark_mood', DarkModeMood::SLATE->value);
+            $darkMood    = DarkModeMood::tryFrom($darkMoodRaw) ?? DarkModeMood::SLATE;
+            $darkSync    = (string) $request->input('dark_sync_enabled', '0') === '1';
+
+            $lightPalette = $this->extractModePaletteFromRequest($request, 'light', CustomModePaletteDto::defaultLight());
+            $darkPalette  = $darkSync
+                ? null
+                : $this->extractModePaletteFromRequest($request, 'dark', CustomModePaletteDto::defaultDark());
+
+            $dto = new SaveAppearanceSettingsDto(
+                colorScheme:              $colorScheme,
+                customPrimaryColor:       $lightPalette->primary,
+                customSidebarColor:       $lightPalette->bgSidebar,
+                customTextMainColor:      $lightPalette->textMain,
+                customTextSidebarColor:   $lightPalette->textSidebarMain,
+                customTextOnPrimaryColor: $lightPalette->textOnPrimary,
+                darkSyncEnabled:          $darkSync,
+                darkMood:                 $darkMood,
+                lightPalette:             $lightPalette,
+                darkPalette:              $darkPalette,
+            );
+        } else {
+            // Abwärtskompatibler Legacy-5-Felder-POST (F-062)
+            $primaryHex     = (string) $request->input('custom_primary_color', ColorSchemeService::DEFAULT_PRIMARY_COLOR);
+            $sidebarHex     = (string) $request->input('custom_sidebar_color', ColorSchemeService::DEFAULT_SIDEBAR_COLOR);
+            $textMainHex    = (string) $request->input('custom_text_main_color', ColorSchemeService::DEFAULT_TEXT_MAIN_COLOR);
+            $textSidebarHex = (string) $request->input('custom_text_sidebar_color', ColorSchemeService::DEFAULT_TEXT_SIDEBAR_COLOR);
+            $textOnPrimary  = (string) $request->input('custom_text_on_primary_color', ColorSchemeService::DEFAULT_TEXT_ON_PRIMARY_COLOR);
+
+            $dto = new SaveAppearanceSettingsDto(
+                colorScheme:              $colorScheme,
+                customPrimaryColor:       $primaryHex,
+                customSidebarColor:       $sidebarHex,
+                customTextMainColor:      $textMainHex,
+                customTextSidebarColor:   $textSidebarHex,
+                customTextOnPrimaryColor: $textOnPrimary,
+            );
+        }
 
         try {
             $saved = $this->colorSchemeService->saveSettings(
@@ -963,6 +1012,89 @@ final class SystemSettingsController
         }
 
         Response::redirect('/admin/settings/platform?tab=appearance');
+    }
+
+    /**
+     * Speichert Markenidentität & White-Labeling (App-Titel, Tagline, Logos, Favicon, Footer-Option) (F-116).
+     */
+    public function saveBranding(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        $appNameRaw      = (string) $request->input('brand_name', BrandingService::DEFAULT_APP_NAME);
+        $taglineRaw      = (string) $request->input('brand_tagline', '');
+        $displayModeRaw  = (string) $request->input('brand_logo_display', BrandLogoDisplayMode::LOGO_AND_TITLE->value);
+        $displayMode     = BrandLogoDisplayMode::tryFrom($displayModeRaw) ?? BrandLogoDisplayMode::LOGO_AND_TITLE;
+        $showPoweredBy   = (string) $request->input('brand_show_powered_by', '0') === '1';
+
+        $dto = new SaveBrandingSettingsDto(
+            appName:         $appNameRaw,
+            loginTagline:    $taglineRaw,
+            logoDisplayMode: $displayMode,
+            showPoweredBy:   $showPoweredBy,
+            logoLightUpload: $request->file('brand_logo_light'),
+            logoDarkUpload:  $request->file('brand_logo_dark'),
+            faviconUpload:   $request->file('brand_favicon'),
+            removeLogoLight: (string) $request->input('remove_brand_logo_light', '0') === '1',
+            removeLogoDark:  (string) $request->input('remove_brand_logo_dark', '0') === '1',
+            removeFavicon:   (string) $request->input('remove_brand_favicon', '0') === '1',
+        );
+
+        try {
+            $saved = $this->brandingService->saveSettings(
+                dto:         $dto,
+                actorUserId: $userId,
+                ip:          $request->ip(),
+                ua:          $request->userAgent(),
+            );
+
+            Session::flash(
+                'success',
+                Translator::trans('admin_settings.branding.flash_saved', ['name' => $saved->appName])
+            );
+        } catch (ValidationException $e) {
+            $firstErr = $e->errors() !== [] ? (string) reset($e->errors()) : $e->getMessage();
+            Session::flash('error', $firstErr);
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_settings.branding.flash_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/admin/settings/platform?tab=appearance');
+    }
+
+    /**
+     * Exportiert das aktive Custom-Farbkonzept (Hell & Dunkel inkl. Feintuning) als JSON-Download (F-116).
+     */
+    public function exportAppearanceJson(Request $request): void
+    {
+        $json = $this->colorSchemeService->exportCustomPaletteJson();
+        Response::downloadContent($json, 'serviceanker-corporate-design.json', 'application/json; charset=utf-8');
+    }
+
+    private function extractModePaletteFromRequest(
+        Request $request,
+        string $modePrefix,
+        CustomModePaletteDto $defaults,
+    ): CustomModePaletteDto {
+        $overrides = CustomModePaletteDto::emptyOverrides();
+        foreach (CustomModePaletteDto::OVERRIDE_KEYS as $key) {
+            $isCustomEnabled = (string) $request->input("{$modePrefix}_override_enabled_{$key}", '0') === '1';
+            if ($isCustomEnabled) {
+                $val = trim((string) $request->input("{$modePrefix}_override_{$key}", ''));
+                $overrides[$key] = $val !== '' ? $val : null;
+            }
+        }
+
+        return new CustomModePaletteDto(
+            primary:         (string) $request->input("{$modePrefix}_primary", $defaults->primary),
+            textOnPrimary:   (string) $request->input("{$modePrefix}_text_on_primary", $defaults->textOnPrimary),
+            bgBody:          (string) $request->input("{$modePrefix}_bg_body", $defaults->bgBody),
+            bgSurface:       (string) $request->input("{$modePrefix}_bg_surface", $defaults->bgSurface),
+            textMain:        (string) $request->input("{$modePrefix}_text_main", $defaults->textMain),
+            bgSidebar:       (string) $request->input("{$modePrefix}_bg_sidebar", $defaults->bgSidebar),
+            textSidebarMain: (string) $request->input("{$modePrefix}_text_sidebar_main", $defaults->textSidebarMain),
+            overrides:       $overrides,
+        );
     }
 
     /**

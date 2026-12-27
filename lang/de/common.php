@@ -112,6 +112,7 @@ return [
 
     'footer' => [
         'aria'          => 'Lizenz- und Quellcode-Hinweis',
+        'powered_by'    => 'Powered by ServiceAnker',
         'free_software' => 'Freie Software unter',
         'homepage'      => 'Projektseite',
         'source_code'   => 'Quellcode',

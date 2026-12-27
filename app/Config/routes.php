@@ -62,6 +62,9 @@ $router->post('/locale', [LocaleController::class, 'switchLocale']);
 $router->get('/i18n/{locale}.js', [LocaleController::class, 'serveJsCatalog']);
 $router->get('/appearance/custom-scheme.css', [AppearanceController::class, 'serveCustomSchemeCss']);
 $router->get('/assets/css/custom-scheme.css', [AppearanceController::class, 'serveCustomSchemeCss']);
+$router->get('/appearance/brand-logo-light', [AppearanceController::class, 'serveBrandLogoLight']);
+$router->get('/appearance/brand-logo-dark', [AppearanceController::class, 'serveBrandLogoDark']);
+$router->get('/appearance/favicon', [AppearanceController::class, 'serveFavicon']);
 $router->get('/login', [AuthController::class, 'showLogin']);
 $router->post('/login', [AuthController::class, 'login']);
 $router->post('/demo/login', [AuthController::class, 'demoLogin']);
@@ -572,6 +575,8 @@ $router->post('/admin/settings/transitions/reset', [SystemSettingsController::cl
 $router->post('/admin/settings/transitions/auto-close', [SystemSettingsController::class, 'saveAutoClose'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
 $router->post('/admin/settings/procurement-pdf', [SystemSettingsController::class, 'saveProcurementPdf'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/appearance', [SystemSettingsController::class, 'saveAppearance'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/settings/appearance/export', [SystemSettingsController::class, 'exportAppearanceJson'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/branding', [SystemSettingsController::class, 'saveBranding'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/localization', [SystemSettingsController::class, 'saveLocalization'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-058 / F-103: Organisatorische Stellen in den Systemeinstellungen (Fallback bei deaktiviertem IRM-Modul)

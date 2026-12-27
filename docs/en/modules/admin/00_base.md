@@ -13,7 +13,7 @@ The **Application Base** encompasses central system administration, the Role-Bas
 
 | Administration Area | URL Path | Responsible Admin / Core Controller | Core Services |
 | :--- | :--- | :--- | :--- |
-| **Platform & Interface** (Modules, Colors, Language, Home, Manual Visibility) | `/admin/settings/platform` | `SystemSettingsController` | `ModuleManagementService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService` |
+| **Platform & Interface** (Modules, Colors & Branding, Language, Home, Manual Visibility) | `/admin/settings/platform` | `SystemSettingsController` | `ModuleManagementService`, `BrandingService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService` |
 | **System & Infrastructure** (Diagnostics, Maintenance Mode, SSL/TLS, Database) | `/admin/settings/system` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
 | **User Management** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Roles, RBAC & Dual Control (4-Eyes Principle)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
@@ -41,7 +41,7 @@ Global system settings are divided into two focused areas under **System & Opera
 
 **Platform & Interface (`/admin/settings/platform`):**
 1. **“Modules & Features” Tab:** Enable or disable all 15 functional modules (`App\Enums\SystemModule`) under **Technical Dual Control** (request with at least 10 characters justification + approval by a second Administrator without self-approval; `.env` overrides such as `MODULE_IRM_ENABLED=true` lock the toggle).
-2. **“Appearance & Colors” Tab:** Instance-wide selection of the corporate color scheme from 6 WCAG 2.1 AA–verified enterprise palettes (*Blue*, *Ocean / Teal*, *Emerald*, *Indigo*, *Amber*, *Slate*) or *Custom Corporate Design* mode (color picker with live preview and contrast verification).
+2. **“Appearance & Colors” Tab:** Organized into **Brand Identity & White-Labeling** (scheme-independent portal title, login tagline, light/dark logos, favicon including collapsed sidebar icon, wordmark and footer attribution options) and the **Global Color Scheme & Corporate Design Studio** featuring 6 curated WCAG 2.1 AA enterprise palettes or independent Light & Dark customization (7 core colors + 20 optional fine-tuning tokens incl. topbar, 3 dark base moods, interactive mini-UI & live page preview, 5-point WCAG verification, and JSON export/import).
 3. **“Language & Region” Tab:** Central configuration of the instance default language, language packs enabled for users (with translation coverage indicator), and automatic browser language detection (`Accept-Language`) via `POST /admin/settings/localization` (`LocaleService`).
 4. **“Home & Widgets” Tab:** Enabling and disabling dashboard widgets (including `navigation_tiles` for quick-access tiles).
 5. **“Manual Visibility” Tab:** Granular show/hide controls for all 23 user manuals with a direct link to the full-screen Documentation Center (`/documentation/admin`).

@@ -92,6 +92,79 @@ final class Response
         exit;
     }
 
+    /** @var (\Closure(string, string, int, bool): never)|null */
+    public static ?\Closure $inlineAssetHandler = null;
+
+    /**
+     * Liefert ein verifiziertes lokales Branding-Asset (PNG, WebP, ICO, sanitisiertes SVG) aus storage/ aus (F-116).
+     * SVG-Dateien erhalten zwingend `Content-Security-Policy: sandbox`.
+     */
+    public static function inlineAsset(string $filePath, string $mimeType, int $maxAgeSeconds = 300, bool $sandboxCsp = false): never
+    {
+        if (self::$inlineAssetHandler !== null) {
+            (self::$inlineAssetHandler)($filePath, $mimeType, $maxAgeSeconds, $sandboxCsp);
+        }
+
+        $cleanMime = trim(str_replace(["\r", "\n", "\0"], '', $mimeType));
+        if (!preg_match('/^[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+$/', $cleanMime)) {
+            $cleanMime = 'application/octet-stream';
+        }
+
+        self::sendSecurityHeaders();
+        http_response_code(200);
+        if ($sandboxCsp) {
+            header('Content-Security-Policy: sandbox');
+        }
+        header('Content-Type: ' . $cleanMime);
+        header('X-Content-Type-Options: nosniff');
+        header('Cross-Origin-Resource-Policy: same-origin');
+        $size = @filesize($filePath);
+        if ($size !== false) {
+            header('Content-Length: ' . $size);
+        }
+        if (!headers_sent()) {
+            if ($maxAgeSeconds >= 86400) {
+                header('Cache-Control: public, max-age=' . $maxAgeSeconds . ', immutable');
+            } elseif ($maxAgeSeconds > 0) {
+                header('Cache-Control: public, max-age=' . $maxAgeSeconds);
+            } else {
+                header('Cache-Control: no-store, no-cache, must-revalidate, private');
+            }
+        }
+
+        readfile($filePath);
+        exit;
+    }
+
+    /** @var (\Closure(string, string, string): never)|null */
+    public static ?\Closure $downloadContentHandler = null;
+
+    /**
+     * Liefert generierte Text-/JSON-Inhalte als sicheren Datei-Download aus (z. B. Corporate-Design-JSON-Export, F-116).
+     */
+    public static function downloadContent(string $content, string $filename, string $mimeType = 'application/json; charset=utf-8'): never
+    {
+        if (self::$downloadContentHandler !== null) {
+            (self::$downloadContentHandler)($content, $filename, $mimeType);
+        }
+
+        $cleanName = str_replace(["\r", "\n", "\0", '"', '\\', '/'], '_', basename($filename));
+        $safeFilename = preg_replace('/[^a-zA-Z0-9._-]/', '_', $cleanName) ?: 'export.json';
+        $cleanMime = trim(str_replace(["\r", "\n", "\0"], '', $mimeType));
+
+        self::sendSecurityHeaders();
+        http_response_code(200);
+        header('Content-Security-Policy: sandbox');
+        header('Content-Type: ' . $cleanMime);
+        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Length: ' . strlen($content));
+        header('Cache-Control: private, no-transform, no-store, must-revalidate');
+
+        echo $content;
+        exit;
+    }
+
     /** @var (\Closure(array, int, array): never)|null */
     public static ?\Closure $scimHandler = null;
 
@@ -383,13 +456,14 @@ final class Response
             }
         }
 
-        // Direktaufruf, 401 oder HTTP 500: Zentrierte Fehler-Karte im normalen ServiceAnker-Layout
+        // Direktaufruf, 401 oder HTTP 500: Zentrierte Fehler-Karte im normalen Layout
         $isLoggedIn = Session::has('user_id');
         $layout = $isLoggedIn ? 'layouts/app' : 'layouts/guest';
+        $brandAppName = \App\Services\BrandingService::resolveCurrentAppName();
 
         try {
             View::render('errors/http_error', [
-                'pageTitle'    => $meta['title'] . ' – ServiceAnker',
+                'pageTitle'    => $meta['title'] . ' – ' . $brandAppName,
                 'statusCode'   => $statusCode,
                 'errorTitle'   => $meta['title'],
                 'errorBadge'   => $meta['badge'],
@@ -408,6 +482,7 @@ final class Response
         // Fail-Safe-Notfallseite, falls das Layout-Rendering selbst (z. B. bei kritischem 500er) fehlschlägt
         $safeLocale = htmlspecialchars(LocaleContext::current(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeTitle = htmlspecialchars($meta['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safeBrandName = htmlspecialchars($brandAppName, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeBadge = htmlspecialchars($meta['badge'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $safeMsg = htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $backHomeRaw = Translator::trans('errors.back_to_home');
@@ -415,7 +490,7 @@ final class Response
         $accentColor = $meta['severity'] === 'danger' ? '#ef4444' : '#f59e0b';
         self::html(
             "<!DOCTYPE html><html lang='{$safeLocale}'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1.0'>"
-            . "<title>{$safeTitle} – ServiceAnker</title>"
+            . "<title>{$safeTitle} – {$safeBrandName}</title>"
             . "<style>:root{color-scheme:light dark}body{font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#1e293b;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:1.5rem;box-sizing:border-box}"
             . ".box{background:#fff;padding:2rem;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,.12);max-width:480px;width:100%;border-top:4px solid {$accentColor}}"
             . ".badge{display:inline-block;font-size:.75rem;font-weight:600;padding:.2rem .55rem;border-radius:999px;background:#f1f5f9;color:#475569;margin-bottom:.75rem}"

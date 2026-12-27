@@ -202,6 +202,11 @@ final readonly class SmtpQueueService
     private function sendViaSmtpSocket(MailQueueItem $item): void
     {
         $client = $this->smtpClient ?? new SmtpClient();
+        $envFromName = trim((string) Env::get('SMTP_FROM_NAME', ''));
+        $resolvedFromName = $envFromName !== ''
+            ? $envFromName
+            : BrandingService::resolveCurrentAppName() . ' IT Service Desk';
+
         $client->send(
             host:        (string) Env::get('SMTP_HOST', 'mailpit'),
             port:        (int) Env::get('SMTP_PORT', '1025'),
@@ -209,7 +214,7 @@ final readonly class SmtpQueueService
             username:    (string) Env::get('SMTP_USERNAME', ''),
             password:    (string) Env::get('SMTP_PASSWORD', ''),
             fromAddress: (string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'),
-            fromName:    (string) Env::get('SMTP_FROM_NAME', 'ServiceAnker IT Service Desk'),
+            fromName:    $resolvedFromName,
             toEmail:     $item->recipientEmail,
             toName:      $item->recipientName ?? $item->recipientEmail,
             subject:     $item->subject,

@@ -294,7 +294,29 @@ return [
             'indigo'  => 'Modern indigo-violet with a midnight-blue sidebar and high-contrast indigo-slate typography.',
             'amber'   => 'Warm copper and amber palette with an anthracite sidebar and warm espresso-stone typography.',
             'slate'   => 'Understated, near-monochrome graphite and slate theme for maximum content focus.',
-            'custom'  => 'Free choice of primary, sidebar, and text colors (main text, sidebar text, button text) with WCAG verification.',
+            'custom'  => 'Separate Light & Dark color configuration (7 core colors + 20 fine-tuning tokens incl. surfaces, borders, topbar & WCAG checks).',
+        ],
+    ],
+    'dark_mode_mood' => [
+        'label' => [
+            'neutral' => 'Neutral Charcoal (Color-neutral dark)',
+            'slate'   => 'Deep Slate (Cool enterprise slate)',
+            'tinted'  => 'Subtly Brand-Tinted (Derived from accent hue)',
+        ],
+        'description' => [
+            'neutral' => 'Balanced, color-neutral charcoal surfaces – ideal for warm, red, amber, or neutral brand colors.',
+            'slate'   => 'Classic dark slate surfaces matching the default ServiceAnker dark theme.',
+            'tinted'  => 'Dark surfaces subtly tinted with your primary and sidebar hues.',
+        ],
+    ],
+    'brand_logo_display' => [
+        'label' => [
+            'logo_and_title' => 'Logo + Portal Title side by side',
+            'logo_only'      => 'Logo only (Wordmark – visually hide portal title)',
+        ],
+        'description' => [
+            'logo_and_title' => 'Displays the uploaded symbol logo alongside the portal title in sidebar and login views.',
+            'logo_only'      => 'Displays only the uploaded wordmark logo (the portal title stays active for screen readers and browser tabs).',
         ],
     ],
     'contract_status' => [

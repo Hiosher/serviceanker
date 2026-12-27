@@ -69,13 +69,31 @@ final readonly class EmailTemplateService
             );
         }
 
+        $appName = BrandingService::resolveCurrentAppName();
+
         $vars = $variables;
+        if (!array_key_exists('app_name', $vars)) {
+            $vars['app_name'] = $appName;
+        }
         if (!array_key_exists('signature', $vars)) {
             $vars['signature'] = $this->resolveSignatureText($template, $serviceCenterId, $resolved['resolvedLocale']);
         }
 
-        $subject = trim(self::interpolate($resolved['subjectTemplate'], $vars));
-        $body    = trim(self::interpolate($resolved['bodyTemplate'], $vars));
+        $subjectTemplate = $resolved['subjectTemplate'];
+        $bodyTemplate    = $resolved['bodyTemplate'];
+
+        // Unmodifizierte System-Standardvorlagen übernehmen automatisch den White-Labeling-Portalnamen (F-116),
+        // während manuell angepasste Datenbank-Vorlagen unangetastet bleiben.
+        if (!$resolved['isCustomized'] && $appName !== BrandingService::DEFAULT_APP_NAME) {
+            $subjectTemplate = str_replace(BrandingService::DEFAULT_APP_NAME, $appName, $subjectTemplate);
+            $bodyTemplate    = str_replace(BrandingService::DEFAULT_APP_NAME, $appName, $bodyTemplate);
+            if (is_string($vars['signature'] ?? null)) {
+                $vars['signature'] = str_replace(BrandingService::DEFAULT_APP_NAME, $appName, $vars['signature']);
+            }
+        }
+
+        $subject = trim(self::interpolate($subjectTemplate, $vars));
+        $body    = trim(self::interpolate($bodyTemplate, $vars));
 
         return new RenderedEmailTemplateDto(
             shouldSend:              true,

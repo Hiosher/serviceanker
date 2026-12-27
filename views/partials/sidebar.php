@@ -6,14 +6,42 @@ declare(strict_types=1);
  *
  * @var list<\App\DTOs\Navigation\NavigationGroupDto>|null $navigationGroups
  */
-$_resolvedNavGroups = $navigationGroups ?? navigation_groups();
+$_resolvedNavGroups      = $navigationGroups ?? navigation_groups();
+$_brandAppName           = (string) ($brandAppName ?? 'ServiceAnker');
+$_brandLogoDisplay       = (string) ($brandLogoDisplay ?? 'logo_and_title');
+$_brandLogoLightUrl      = (string) ($brandLogoLightUrl ?? '');
+$_brandLogoDarkUrl       = (string) ($brandLogoDarkUrl ?? '');
+$_brandFaviconUrl        = (string) ($brandFaviconUrl ?? '/assets/favicon.svg');
+$_brandHasCustomLight    = (bool) ($brandHasCustomLogoLight ?? ($_brandLogoLightUrl !== ''));
+$_brandHasCustomDark     = (bool) ($brandHasCustomLogoDark ?? ($_brandLogoDarkUrl !== ''));
+$_brandHasCustomFavicon  = (bool) ($brandHasCustomFavicon ?? false);
+$_brandHasAnyLogo        = $_brandHasCustomLight || $_brandHasCustomDark;
+$_brandIsLogoOnly        = $_brandHasAnyLogo && $_brandLogoDisplay === 'logo_only';
 ?>
 <aside class="app-sidebar" id="app-sidebar">
-    <div class="sidebar-brand">
-        <a href="/" class="brand-link">
-            <span class="brand-icon"><?= svg_icon('anchor') ?></span>
-            <div class="brand-text">
-                <div class="brand-name">ServiceAnker</div>
+    <div class="sidebar-brand<?= $_brandIsLogoOnly ? ' is-logo-only' : '' ?>">
+        <a href="/" class="brand-link" title="<?= e($_brandAppName) ?>">
+            <?php if ($_brandHasAnyLogo): ?>
+                <span class="brand-logo-expanded">
+                    <?php if ($_brandHasCustomLight && $_brandHasCustomDark): ?>
+                        <img src="<?= e($_brandLogoLightUrl) ?>" alt="<?= e($_brandAppName) ?>" class="brand-logo-img brand-logo-for-light-sidebar">
+                        <img src="<?= e($_brandLogoDarkUrl) ?>" alt="<?= e($_brandAppName) ?>" class="brand-logo-img brand-logo-for-dark-sidebar">
+                    <?php else: ?>
+                        <img src="<?= e($_brandHasCustomDark ? $_brandLogoDarkUrl : $_brandLogoLightUrl) ?>" alt="<?= e($_brandAppName) ?>" class="brand-logo-img">
+                    <?php endif; ?>
+                </span>
+                <span class="brand-logo-collapsed" aria-hidden="true">
+                    <?php if ($_brandHasCustomFavicon): ?>
+                        <img src="<?= e($_brandFaviconUrl) ?>" alt="" class="brand-collapsed-favicon">
+                    <?php else: ?>
+                        <span class="brand-icon"><?= svg_icon('anchor') ?></span>
+                    <?php endif; ?>
+                </span>
+            <?php else: ?>
+                <span class="brand-icon"><?= svg_icon('anchor') ?></span>
+            <?php endif; ?>
+            <div class="brand-text<?= $_brandIsLogoOnly ? ' sr-only' : '' ?>">
+                <div class="brand-name"><?= e($_brandAppName) ?></div>
             </div>
         </a>
         <button type="button" class="sidebar-toggle-btn" id="sidebar-toggle-btn" aria-label="<?= _e('navigation.sidebar_collapse_aria') ?>" title="<?= _e('navigation.sidebar_collapse_title') ?>">

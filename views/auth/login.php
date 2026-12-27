@@ -1,8 +1,31 @@
-<?php declare(strict_types=1); ?>
+<?php
+declare(strict_types=1);
+$_brandAppName        = (string) ($brandAppName ?? 'ServiceAnker');
+$_brandTagline        = (string) ($brandTagline ?? '');
+$_brandLogoDisplay    = (string) ($brandLogoDisplay ?? 'logo_and_title');
+$_brandLogoLightUrl   = (string) ($brandLogoLightUrl ?? '');
+$_brandLogoDarkUrl    = (string) ($brandLogoDarkUrl ?? '');
+$_brandHasCustomLight = (bool) ($brandHasCustomLogoLight ?? ($_brandLogoLightUrl !== ''));
+$_brandHasCustomDark  = (bool) ($brandHasCustomLogoDark ?? ($_brandLogoDarkUrl !== ''));
+$_brandHasAnyLogo     = $_brandHasCustomLight || $_brandHasCustomDark;
+$_brandIsLogoOnly     = $_brandHasAnyLogo && $_brandLogoDisplay === 'logo_only';
+?>
 <section class="auth-card card<?= !empty($demoModeEnabled) ? ' auth-card-demo' : '' ?>">
     <div class="auth-header">
-        <div class="auth-logo"><?= svg_icon('anchor') ?></div>
-        <h1>ServiceAnker</h1>
+        <div class="auth-logo<?= $_brandHasAnyLogo ? ' auth-logo-custom' : '' ?>">
+            <?php if ($_brandHasCustomLight && $_brandHasCustomDark): ?>
+                <img src="<?= e($_brandLogoLightUrl) ?>" alt="<?= e($_brandAppName) ?>" class="auth-logo-img auth-logo-for-light">
+                <img src="<?= e($_brandLogoDarkUrl) ?>" alt="<?= e($_brandAppName) ?>" class="auth-logo-img auth-logo-for-dark">
+            <?php elseif ($_brandHasAnyLogo): ?>
+                <img src="<?= e($_brandHasCustomLight ? $_brandLogoLightUrl : $_brandLogoDarkUrl) ?>" alt="<?= e($_brandAppName) ?>" class="auth-logo-img">
+            <?php else: ?>
+                <?= svg_icon('anchor') ?>
+            <?php endif; ?>
+        </div>
+        <h1<?= $_brandIsLogoOnly ? ' class="sr-only"' : '' ?>><?= e($_brandAppName) ?></h1>
+        <?php if ($_brandTagline !== ''): ?>
+            <p class="auth-tagline text-muted text-sm mt-xs mb-none"><?= e($_brandTagline) ?></p>
+        <?php endif; ?>
         <?php if (!empty($demoModeEnabled)): ?>
             <div class="auth-demo-badge-row">
                 <span class="badge badge-info"><?= svg_icon('globe') ?> <?= _e('auth.login.demo_badge') ?></span>

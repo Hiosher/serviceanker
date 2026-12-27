@@ -1591,52 +1591,114 @@ function initDatabaseMigrationWizard() {
     }
 }
 
+function initBrandingSettings() {
+    const brandForm = document.getElementById('form-branding-settings');
+    if (!brandForm) {
+        return;
+    }
+
+    const nameInput = document.getElementById('brand-name-input');
+    if (nameInput instanceof HTMLInputElement) {
+        nameInput.addEventListener('input', () => {
+            const val = nameInput.value.trim() || 'ServiceAnker';
+            document.querySelectorAll('[data-preview-brand-name]').forEach((el) => {
+                el.textContent = val;
+            });
+        });
+    }
+
+    brandForm.querySelectorAll('[data-brand-file-input]').forEach((input) => {
+        if (!(input instanceof HTMLInputElement)) {
+            return;
+        }
+        const slot = input.getAttribute('data-brand-file-input') || '';
+        const stage = brandForm.querySelector(`[data-brand-preview-stage="${slot}"]`);
+        if (!stage) {
+            return;
+        }
+
+        input.addEventListener('change', () => {
+            const file = input.files?.[0];
+            if (!file) {
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof reader.result !== 'string') {
+                    return;
+                }
+                const img = document.createElement('img');
+                img.src = reader.result;
+                img.alt = slot;
+                img.className = slot === 'favicon' ? 'branding-preview-img is-favicon' : 'branding-preview-img';
+                stage.innerHTML = '';
+                stage.appendChild(img);
+            };
+            reader.readAsDataURL(file);
+        });
+    });
+}
+
 function initAppearanceSettings() {
     const form = document.getElementById('form-appearance-settings');
     if (!form) {
         return;
     }
 
-    const customPanel = document.getElementById('custom-color-scheme-panel');
-    const primaryPicker = document.getElementById('custom-primary-picker');
-    const primaryHexInput = document.getElementById('custom-primary-hex');
-    const sidebarPicker = document.getElementById('custom-sidebar-picker');
-    const sidebarHexInput = document.getElementById('custom-sidebar-hex');
-    const textMainPicker = document.getElementById('custom-text-main-picker');
-    const textMainHexInput = document.getElementById('custom-text-main-hex');
-    const textSidebarPicker = document.getElementById('custom-text-sidebar-picker');
-    const textSidebarHexInput = document.getElementById('custom-text-sidebar-hex');
-    const textOnPrimaryPicker = document.getElementById('custom-text-on-primary-picker');
-    const textOnPrimaryHexInput = document.getElementById('custom-text-on-primary-hex');
+    const CORE_KEYS = [
+        'primary',
+        'text_on_primary',
+        'bg_body',
+        'bg_surface',
+        'text_main',
+        'bg_sidebar',
+        'text_sidebar_main',
+    ];
 
-    const resetPreviewBtn = document.getElementById('btn-reset-appearance-preview');
-    const defaultColorsBtn = document.getElementById('btn-custom-colors-default');
-    const autoTuneTextBtn = document.getElementById('btn-auto-tune-text-colors');
-    const activeBadge = document.getElementById('appearance-active-scheme-badge');
+    const OVERRIDE_GROUPS = {
+        surfaces: ['bg_surface_elevated', 'bg_surface_hover', 'bg_surface_stripe'],
+        borders_forms: ['border_color', 'bg_input', 'border_input', 'border_input_hover'],
+        typography: ['text_secondary', 'text_muted', 'text_sidebar_muted'],
+        navigation: ['bg_sidebar_elevated', 'border_sidebar', 'bg_topbar', 'border_topbar', 'text_topbar'],
+        primary_accents: ['primary_hover', 'primary_light', 'primary_subtle', 'primary_border', 'primary_text_strong'],
+    };
 
-    const textMainRatioLabel = document.getElementById('wcag-text-main-ratio-label');
-    const textMainWcagBadge = document.getElementById('wcag-text-main-badge');
-    const primaryRatioLabel = document.getElementById('wcag-primary-ratio-label');
-    const primaryWcagBadge = document.getElementById('wcag-primary-badge');
-    const sidebarRatioLabel = document.getElementById('wcag-sidebar-ratio-label');
-    const sidebarWcagBadge = document.getElementById('wcag-sidebar-badge');
+    const OVERRIDE_KEYS = Object.values(OVERRIDE_GROUPS).flat();
 
-    const PREVIEW_PROPS = [
-        '--primary',
-        '--primary-hover',
-        '--primary-light',
-        '--primary-subtle',
-        '--primary-border',
-        '--primary-text-strong',
-        '--text-on-primary',
-        '--text-main',
-        '--text-secondary',
-        '--text-muted',
-        '--bg-sidebar',
-        '--bg-sidebar-elevated',
-        '--border-sidebar',
-        '--text-sidebar-main',
-        '--text-sidebar-muted',
+    const TOKEN_TO_CSS_VAR = {
+        primary: '--primary',
+        text_on_primary: '--text-on-primary',
+        bg_body: '--bg-body',
+        bg_surface: '--bg-surface',
+        text_main: '--text-main',
+        bg_sidebar: '--bg-sidebar',
+        text_sidebar_main: '--text-sidebar-main',
+        bg_surface_elevated: '--bg-surface-elevated',
+        bg_surface_hover: '--bg-surface-hover',
+        bg_surface_stripe: '--bg-surface-stripe',
+        border_color: '--border-color',
+        bg_input: '--bg-input',
+        border_input: '--border-input',
+        border_input_hover: '--border-input-hover',
+        text_secondary: '--text-secondary',
+        text_muted: '--text-muted',
+        text_sidebar_muted: '--text-sidebar-muted',
+        bg_sidebar_elevated: '--bg-sidebar-elevated',
+        border_sidebar: '--border-sidebar',
+        bg_topbar: '--bg-topbar',
+        border_topbar: '--border-topbar',
+        text_topbar: '--text-topbar',
+        primary_hover: '--primary-hover',
+        primary_light: '--primary-light',
+        primary_subtle: '--primary-subtle',
+        primary_border: '--primary-border',
+        primary_text_strong: '--primary-text-strong',
+    };
+
+    const PAGE_PREVIEW_PROPS = [
+        ...Object.values(TOKEN_TO_CSS_VAR),
+        '--bg-disabled',
+        '--text-topbar-muted',
         '--swatch-custom-primary',
         '--swatch-custom-sidebar',
         '--swatch-custom-text',
@@ -1644,12 +1706,47 @@ function initAppearanceSettings() {
         '--swatch-custom-on-primary',
     ];
 
+    const customPanel = document.getElementById('custom-color-scheme-panel');
+    const resetPreviewBtn = document.getElementById('btn-reset-appearance-preview');
+    const defaultColorsBtn = document.getElementById('btn-custom-colors-default');
+    const activeBadge = document.getElementById('appearance-active-scheme-badge');
+    const darkSyncInput = document.getElementById('studio-dark-sync-input');
+    const darkSyncBadge = document.getElementById('studio-dark-sync-badge');
+    const darkMoodSelect = document.getElementById('studio-dark-mood-select');
+    const deriveDarkBtn = document.getElementById('btn-derive-dark-from-light');
+    const presetSelect = document.getElementById('studio-preset-select');
+    const applyPresetBtn = document.getElementById('btn-studio-apply-preset');
+    const importBtn = document.getElementById('btn-studio-import-json');
+    const importFileInput = document.getElementById('studio-json-import-file');
+    const livePageToggle = document.getElementById('studio-live-page-toggle');
+    const previewGrid = document.getElementById('studio-preview-grid');
+
+    let studioPresets = {};
+    try {
+        studioPresets = JSON.parse(form.getAttribute('data-studio-presets') || '{}');
+    } catch {
+        studioPresets = {};
+    }
+
+    let activeEditMode = 'light';
+    let temporaryThemeOverrideActive = false;
+    let savedUserDataTheme = document.documentElement.getAttribute('data-theme') || 'system';
+    let savedUserResolvedTheme = document.documentElement.getAttribute('data-resolved-theme') || '';
+    const savedSidebarToneLight = document.documentElement.getAttribute('data-sidebar-tone-light') || 'dark';
+    const savedSidebarToneDark = document.documentElement.getAttribute('data-sidebar-tone-dark') || 'dark';
+
     function isValidHex(val) {
         return /^#[0-9a-fA-F]{6}$/.test((val || '').trim());
     }
 
+    function normalizeHex(val, fallback) {
+        const trimmed = String(val || '').trim().toLowerCase();
+        const prefixed = trimmed && !trimmed.startsWith('#') ? '#' + trimmed : trimmed;
+        return isValidHex(prefixed) ? prefixed : fallback;
+    }
+
     function hexToRgb(hex) {
-        const clean = hex.replace('#', '');
+        const clean = normalizeHex(hex, '#000000').replace('#', '');
         return [
             parseInt(clean.substring(0, 2), 16),
             parseInt(clean.substring(2, 4), 16),
@@ -1699,56 +1796,375 @@ function initAppearanceSettings() {
         return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     }
 
-    function suggestOptimalTextColors(pHex, sHex) {
-        let tMain = mixColors('#0f172a', sHex, 0.35);
-        if (contrastRatio(tMain, '#ffffff') < 10.0) {
-            tMain = '#0f172a';
-        }
-        const sLum = relativeLuminance(sHex);
-        const tSidebar = sLum > 0.32 ? '#0f172a' : '#f8fafc';
-        const cWhite = contrastRatio(pHex, '#ffffff');
-        const cDark = contrastRatio(pHex, '#0f172a');
-        const tOnPrimary = cWhite >= 3.0 || cWhite >= cDark ? '#ffffff' : '#0f172a';
-        return { tMain, tSidebar, tOnPrimary };
-    }
-
-    function isDarkModeActive() {
+    function isDarkModeActiveOnPage() {
         const resolved = document.documentElement.getAttribute('data-resolved-theme');
         if (resolved === 'dark' || resolved === 'light') {
             return resolved === 'dark';
         }
         const explicit = document.documentElement.getAttribute('data-theme');
-        if (explicit === 'dark') {
-            return true;
-        }
-        if (explicit === 'light') {
-            return false;
-        }
+        if (explicit === 'dark') return true;
+        if (explicit === 'light') return false;
         return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
 
-    function clearInlineCustomPreview() {
-        PREVIEW_PROPS.forEach((prop) => {
-            document.documentElement.style.removeProperty(prop);
+    function isDarkSyncEnabled() {
+        return darkSyncInput instanceof HTMLInputElement && darkSyncInput.value === '1';
+    }
+
+    function setDarkSyncEnabled(enabled) {
+        if (darkSyncInput instanceof HTMLInputElement) {
+            darkSyncInput.value = enabled ? '1' : '0';
+        }
+        if (darkSyncBadge) {
+            darkSyncBadge.className = 'badge ' + (enabled ? 'badge-info' : 'badge-neutral');
+            darkSyncBadge.textContent = enabled
+                ? t('admin_settings.appearance_dark_sync_auto')
+                : t('admin_settings.appearance_dark_sync_custom');
+        }
+    }
+
+    function getCurrentDarkMood() {
+        return darkMoodSelect instanceof HTMLSelectElement ? darkMoodSelect.value : 'slate';
+    }
+
+    function readModePaletteFromDom(mode) {
+        const defaults = mode === 'dark'
+            ? {
+                primary: '#3b82f6',
+                text_on_primary: '#ffffff',
+                bg_body: '#0f172a',
+                bg_surface: '#1e293b',
+                text_main: '#f1f5f9',
+                bg_sidebar: '#090d16',
+                text_sidebar_main: '#f8fafc',
+            }
+            : {
+                primary: '#2563eb',
+                text_on_primary: '#ffffff',
+                bg_body: '#f1f5f9',
+                bg_surface: '#ffffff',
+                text_main: '#0f172a',
+                bg_sidebar: '#0f172a',
+                text_sidebar_main: '#f8fafc',
+            };
+
+        const core = {};
+        CORE_KEYS.forEach((key) => {
+            const hexEl = form.querySelector(`[data-studio-core-hex="${mode}:${key}"]`);
+            core[key] = normalizeHex(hexEl instanceof HTMLInputElement ? hexEl.value : '', defaults[key]);
+        });
+
+        const overrides = {};
+        OVERRIDE_KEYS.forEach((key) => {
+            const toggleEl = form.querySelector(`[data-studio-override-toggle="${mode}:${key}"]`);
+            const hexEl = form.querySelector(`[data-studio-override-hex="${mode}:${key}"]`);
+            if (toggleEl instanceof HTMLInputElement && toggleEl.checked && hexEl instanceof HTMLInputElement && isValidHex(hexEl.value)) {
+                overrides[key] = hexEl.value.toLowerCase();
+            } else {
+                overrides[key] = null;
+            }
+        });
+
+        return { core, overrides };
+    }
+
+    function writeModePaletteToDom(mode, palette) {
+        const core = palette.core || {};
+        const overrides = palette.overrides || {};
+
+        CORE_KEYS.forEach((key) => {
+            const val = normalizeHex(core[key], '#2563eb');
+            const hexEl = form.querySelector(`[data-studio-core-hex="${mode}:${key}"]`);
+            const pickerEl = form.querySelector(`[data-studio-core-picker="${mode}:${key}"]`);
+            if (hexEl instanceof HTMLInputElement) hexEl.value = val;
+            if (pickerEl instanceof HTMLInputElement) pickerEl.value = val;
+        });
+
+        OVERRIDE_KEYS.forEach((key) => {
+            const ovVal = overrides[key];
+            const isOverridden = typeof ovVal === 'string' && isValidHex(ovVal);
+            const toggleEl = form.querySelector(`[data-studio-override-toggle="${mode}:${key}"]`);
+            const hexEl = form.querySelector(`[data-studio-override-hex="${mode}:${key}"]`);
+            const pickerEl = form.querySelector(`[data-studio-override-picker="${mode}:${key}"]`);
+            const cardEl = form.querySelector(`[data-studio-override-card="${mode}:${key}"]`);
+
+            if (toggleEl instanceof HTMLInputElement) {
+                toggleEl.checked = isOverridden;
+            }
+            if (cardEl) {
+                cardEl.classList.toggle('is-overridden', isOverridden);
+            }
+            if (isOverridden) {
+                const norm = ovVal.toLowerCase();
+                if (hexEl instanceof HTMLInputElement) hexEl.value = norm;
+                if (pickerEl instanceof HTMLInputElement) pickerEl.value = norm;
+            }
         });
     }
 
-    function updateCustomPreviewAndWcag() {
-        const pHex = isValidHex(primaryHexInput?.value) ? primaryHexInput.value.toLowerCase() : '#2563eb';
-        const sHex = isValidHex(sidebarHexInput?.value) ? sidebarHexInput.value.toLowerCase() : '#0f172a';
-        const optimal = suggestOptimalTextColors(pHex, sHex);
+    function deriveDarkPaletteFromLight(lightPalette, mood) {
+        const lc = lightPalette.core;
+        const pHex = lc.primary;
+        const sHex = lc.bg_sidebar;
+        const tMainHex = lc.text_main;
+        const tSidebarHex = lc.text_sidebar_main;
+        const tOnPrimaryHex = lc.text_on_primary;
+        const sidebarIsLight = relativeLuminance(sHex) > 0.32;
 
-        const tMainHex = isValidHex(textMainHexInput?.value) ? textMainHexInput.value.toLowerCase() : optimal.tMain;
-        const tSidebarHex = isValidHex(textSidebarHexInput?.value) ? textSidebarHexInput.value.toLowerCase() : optimal.tSidebar;
-        const tOnPrimaryHex = isValidHex(textOnPrimaryHexInput?.value) ? textOnPrimaryHexInput.value.toLowerCase() : optimal.tOnPrimary;
+        let darkBgBody = '#0f172a';
+        let darkBgSurface = '#1e293b';
+        let darkTextMain = '#f1f5f9';
+        let darkSidebar = '#090d16';
 
-        const tMainRatio = contrastRatio(tMainHex, '#ffffff');
-        const tMainPassed = tMainRatio >= 4.5;
-        const sRatio = contrastRatio(sHex, tSidebarHex);
-        const sPassed = sRatio >= 4.5;
-        const pRatio = contrastRatio(pHex, tOnPrimaryHex);
-        const pPassed = pRatio >= 3.0;
+        if (mood === 'neutral') {
+            darkBgBody = '#121316';
+            darkBgSurface = '#1b1d22';
+            darkTextMain = '#f4f4f5';
+            darkSidebar = sidebarIsLight ? '#0c0d10' : mixColors('#0c0d10', sHex, 0.35);
+        } else if (mood === 'tinted') {
+            darkBgBody = mixColors('#0e1116', pHex, 0.08);
+            darkBgSurface = mixColors('#191e26', pHex, 0.11);
+            darkTextMain = mixColors('#f4f6f9', pHex, 0.06);
+            darkSidebar = sidebarIsLight ? mixColors('#090c11', pHex, 0.12) : mixColors('#090c11', sHex, 0.55);
+        } else {
+            darkBgBody = '#0f172a';
+            darkBgSurface = '#1e293b';
+            darkTextMain = contrastRatio(tMainHex, '#1e293b') >= 7.0 ? tMainHex : mixColors('#f1f5f9', tMainHex, 0.12);
+            darkSidebar = sidebarIsLight ? mixColors('#090d16', sHex, 0.25) : adjustBrightness(sHex, -6);
+        }
 
+        let darkPrimary = mixColors(pHex, '#ffffff', 0.2);
+        if (contrastRatio(darkPrimary, darkBgSurface) < 3.5) {
+            darkPrimary = mixColors(pHex, '#ffffff', 0.36);
+        }
+
+        const darkTextOnPrimary = contrastRatio(darkPrimary, tOnPrimaryHex) >= 3.0
+            ? tOnPrimaryHex
+            : (contrastRatio(darkPrimary, '#ffffff') >= contrastRatio(darkPrimary, '#0f172a') ? '#ffffff' : '#0f172a');
+
+        const darkTextSidebarMain = contrastRatio(darkSidebar, tSidebarHex) >= 4.5
+            ? tSidebarHex
+            : (contrastRatio(darkSidebar, '#f8fafc') >= contrastRatio(darkSidebar, '#0f172a') ? '#f8fafc' : '#0f172a');
+
+        const emptyOverrides = {};
+        OVERRIDE_KEYS.forEach((k) => {
+            emptyOverrides[k] = null;
+        });
+
+        return {
+            core: {
+                primary: darkPrimary,
+                text_on_primary: darkTextOnPrimary,
+                bg_body: darkBgBody,
+                bg_surface: darkBgSurface,
+                text_main: darkTextMain,
+                bg_sidebar: darkSidebar,
+                text_sidebar_main: darkTextSidebarMain,
+            },
+            overrides: emptyOverrides,
+        };
+    }
+
+    function resolveModeTokens(palette, isDark) {
+        const c = palette.core;
+        const ov = palette.overrides || {};
+        const pick = (key, fallback) => (typeof ov[key] === 'string' && isValidHex(ov[key]) ? ov[key].toLowerCase() : fallback);
+
+        const sidebarIsLight = relativeLuminance(c.bg_sidebar) > 0.32;
+        let auto;
+        if (isDark) {
+            auto = {
+                bg_surface_elevated: mixColors(c.bg_surface, '#ffffff', 0.07),
+                bg_surface_hover: mixColors(c.bg_surface, '#ffffff', 0.09),
+                bg_surface_stripe: mixColors(c.bg_surface, c.bg_body, 0.38),
+                border_color: mixColors(c.bg_surface, '#ffffff', 0.14),
+                bg_input: mixColors(c.bg_body, c.bg_surface, 0.25),
+                bg_disabled: mixColors(c.bg_body, c.bg_surface, 0.45),
+                border_input: mixColors(c.bg_surface, '#ffffff', 0.22),
+                border_input_hover: mixColors(c.bg_surface, '#ffffff', 0.35),
+                text_secondary: mixColors(c.text_main, c.bg_surface, 0.18),
+                text_muted: mixColors(c.text_main, c.bg_surface, 0.40),
+                bg_sidebar_elevated: sidebarIsLight ? adjustBrightness(c.bg_sidebar, -7) : mixColors(c.bg_sidebar, '#ffffff', 0.08),
+                border_sidebar: sidebarIsLight ? adjustBrightness(c.bg_sidebar, -14) : mixColors(c.bg_sidebar, '#ffffff', 0.15),
+                text_sidebar_muted: mixColors(c.bg_sidebar, c.text_sidebar_main, 0.64),
+                primary_hover: adjustBrightness(c.primary, -12),
+                primary_light: mixColors(c.bg_surface, c.primary, 0.20),
+                primary_subtle: mixColors(c.bg_surface, c.primary, 0.12),
+                primary_border: mixColors(c.bg_surface, c.primary, 0.38),
+                primary_text_strong: mixColors(c.primary, '#ffffff', 0.48),
+            };
+        } else {
+            auto = {
+                bg_surface_elevated: mixColors(c.bg_surface, c.bg_body, 0.45),
+                bg_surface_hover: mixColors(c.bg_surface, c.bg_body, 0.55),
+                bg_surface_stripe: mixColors(c.bg_surface, c.bg_body, 0.28),
+                border_color: mixColors(c.bg_surface, c.text_main, 0.13),
+                bg_input: mixColors(c.bg_surface, c.bg_body, 0.40),
+                bg_disabled: mixColors(c.bg_body, c.text_main, 0.04),
+                border_input: mixColors(c.bg_surface, c.text_main, 0.22),
+                border_input_hover: mixColors(c.bg_surface, c.text_main, 0.38),
+                text_secondary: mixColors(c.text_main, c.bg_surface, 0.20),
+                text_muted: mixColors(c.text_main, c.bg_surface, 0.42),
+                bg_sidebar_elevated: sidebarIsLight ? adjustBrightness(c.bg_sidebar, -7) : adjustBrightness(c.bg_sidebar, 10),
+                border_sidebar: sidebarIsLight ? adjustBrightness(c.bg_sidebar, -14) : adjustBrightness(c.bg_sidebar, 18),
+                text_sidebar_muted: mixColors(c.bg_sidebar, c.text_sidebar_main, 0.65),
+                primary_hover: adjustBrightness(c.primary, -14),
+                primary_light: mixColors(c.bg_surface, c.primary, 0.16),
+                primary_subtle: mixColors(c.bg_surface, c.primary, 0.08),
+                primary_border: mixColors(c.bg_surface, c.primary, 0.30),
+                primary_text_strong: adjustBrightness(c.primary, -26),
+            };
+        }
+
+        const effectiveBorderColor = pick('border_color', auto.border_color);
+        const effectiveBgTopbar = pick('bg_topbar', c.bg_surface);
+        auto.bg_topbar = c.bg_surface;
+        auto.border_topbar = ov.bg_topbar
+            ? (relativeLuminance(effectiveBgTopbar) > 0.32 ? adjustBrightness(effectiveBgTopbar, -12) : mixColors(effectiveBgTopbar, '#ffffff', 0.16))
+            : effectiveBorderColor;
+        auto.text_topbar = contrastRatio(c.text_main, effectiveBgTopbar) >= 4.5
+            ? c.text_main
+            : (contrastRatio('#f8fafc', effectiveBgTopbar) >= contrastRatio('#0f172a', effectiveBgTopbar) ? '#f8fafc' : '#0f172a');
+
+        const effectiveTextSecondary = pick('text_secondary', auto.text_secondary);
+        const effectiveTextTopbar = pick('text_topbar', auto.text_topbar);
+
+        const tokens = {
+            '--bg-body': c.bg_body,
+            '--bg-surface': c.bg_surface,
+            '--bg-surface-elevated': pick('bg_surface_elevated', auto.bg_surface_elevated),
+            '--bg-surface-hover': pick('bg_surface_hover', auto.bg_surface_hover),
+            '--bg-surface-stripe': pick('bg_surface_stripe', auto.bg_surface_stripe),
+            '--bg-input': pick('bg_input', auto.bg_input),
+            '--bg-disabled': auto.bg_disabled,
+            '--border-color': effectiveBorderColor,
+            '--border-input': pick('border_input', auto.border_input),
+            '--border-input-hover': pick('border_input_hover', auto.border_input_hover),
+            '--primary': c.primary,
+            '--primary-hover': pick('primary_hover', auto.primary_hover),
+            '--primary-light': pick('primary_light', auto.primary_light),
+            '--primary-subtle': pick('primary_subtle', auto.primary_subtle),
+            '--primary-border': pick('primary_border', auto.primary_border),
+            '--primary-text-strong': pick('primary_text_strong', auto.primary_text_strong),
+            '--text-on-primary': c.text_on_primary,
+            '--text-main': c.text_main,
+            '--text-secondary': effectiveTextSecondary,
+            '--text-muted': pick('text_muted', auto.text_muted),
+            '--bg-sidebar': c.bg_sidebar,
+            '--bg-sidebar-elevated': pick('bg_sidebar_elevated', auto.bg_sidebar_elevated),
+            '--border-sidebar': pick('border_sidebar', auto.border_sidebar),
+            '--text-sidebar-main': c.text_sidebar_main,
+            '--text-sidebar-muted': pick('text_sidebar_muted', auto.text_sidebar_muted),
+            '--bg-topbar': effectiveBgTopbar,
+            '--border-topbar': pick('border_topbar', auto.border_topbar),
+            '--text-topbar': effectiveTextTopbar,
+            '--text-topbar-muted': mixColors(effectiveBgTopbar, effectiveTextTopbar, 0.62),
+        };
+
+        const contrast = {
+            text_main: { ratio: contrastRatio(c.text_main, c.bg_surface), min: 4.5 },
+            text_secondary: { ratio: contrastRatio(effectiveTextSecondary, c.bg_surface), min: 4.5 },
+            sidebar: { ratio: contrastRatio(c.text_sidebar_main, c.bg_sidebar), min: 4.5 },
+            primary: { ratio: contrastRatio(c.text_on_primary, c.primary), min: 3.0 },
+            topbar: { ratio: contrastRatio(effectiveTextTopbar, effectiveBgTopbar), min: 4.5 },
+        };
+
+        Object.keys(contrast).forEach((k) => {
+            contrast[k].passed = contrast[k].ratio >= contrast[k].min;
+        });
+
+        return { tokens, auto, contrast };
+    }
+
+    function clearInlineCustomPreview() {
+        PAGE_PREVIEW_PROPS.forEach((prop) => {
+            document.documentElement.style.removeProperty(prop);
+        });
+        document.documentElement.setAttribute('data-sidebar-tone-light', savedSidebarToneLight);
+        document.documentElement.setAttribute('data-sidebar-tone-dark', savedSidebarToneDark);
+        if (temporaryThemeOverrideActive) {
+            document.documentElement.setAttribute('data-theme', savedUserDataTheme);
+            if (savedUserResolvedTheme) {
+                document.documentElement.setAttribute('data-resolved-theme', savedUserResolvedTheme);
+            }
+            temporaryThemeOverrideActive = false;
+        }
+    }
+
+    function applyMiniPreviewFrame(mode, tokens, contrast) {
+        const frame = form.querySelector(`[data-studio-preview="${mode}"]`);
+        if (!(frame instanceof HTMLElement)) {
+            return;
+        }
+        const map = {
+            '--pv-bg-body': tokens['--bg-body'],
+            '--pv-bg-surface': tokens['--bg-surface'],
+            '--pv-bg-surface-elevated': tokens['--bg-surface-elevated'],
+            '--pv-bg-surface-stripe': tokens['--bg-surface-stripe'],
+            '--pv-bg-input': tokens['--bg-input'],
+            '--pv-border-color': tokens['--border-color'],
+            '--pv-border-input': tokens['--border-input'],
+            '--pv-primary': tokens['--primary'],
+            '--pv-primary-light': tokens['--primary-light'],
+            '--pv-primary-border': tokens['--primary-border'],
+            '--pv-primary-text-strong': tokens['--primary-text-strong'],
+            '--pv-text-on-primary': tokens['--text-on-primary'],
+            '--pv-text-main': tokens['--text-main'],
+            '--pv-text-secondary': tokens['--text-secondary'],
+            '--pv-text-muted': tokens['--text-muted'],
+            '--pv-bg-sidebar': tokens['--bg-sidebar'],
+            '--pv-bg-sidebar-elevated': tokens['--bg-sidebar-elevated'],
+            '--pv-border-sidebar': tokens['--border-sidebar'],
+            '--pv-text-sidebar-main': tokens['--text-sidebar-main'],
+            '--pv-text-sidebar-muted': tokens['--text-sidebar-muted'],
+            '--pv-bg-topbar': tokens['--bg-topbar'],
+            '--pv-border-topbar': tokens['--border-topbar'],
+            '--pv-text-topbar': tokens['--text-topbar'],
+        };
+        Object.entries(map).forEach(([k, v]) => {
+            frame.style.setProperty(k, v);
+        });
+
+        const summaryEl = frame.querySelector(`[data-preview-wcag-summary="${mode}"]`);
+        if (summaryEl) {
+            const passedCount = Object.values(contrast).filter((item) => item.passed).length;
+            summaryEl.textContent = `WCAG ${passedCount}/5`;
+        }
+    }
+
+    function syncAutoInputsAndGroupBadges(mode, palette, resolved) {
+        OVERRIDE_KEYS.forEach((key) => {
+            const isOverridden = palette.overrides[key] !== null;
+            const cardEl = form.querySelector(`[data-studio-override-card="${mode}:${key}"]`);
+            if (cardEl) {
+                cardEl.classList.toggle('is-overridden', isOverridden);
+            }
+            if (!isOverridden) {
+                const autoVal = resolved.auto[key];
+                const hexEl = form.querySelector(`[data-studio-override-hex="${mode}:${key}"]`);
+                const pickerEl = form.querySelector(`[data-studio-override-picker="${mode}:${key}"]`);
+                if (hexEl instanceof HTMLInputElement && document.activeElement !== hexEl) {
+                    hexEl.value = autoVal;
+                }
+                if (pickerEl instanceof HTMLInputElement) {
+                    pickerEl.value = autoVal;
+                }
+            }
+        });
+
+        Object.entries(OVERRIDE_GROUPS).forEach(([groupKey, keys]) => {
+            const activeCount = keys.filter((k) => palette.overrides[k] !== null).length;
+            const badgeEl = form.querySelector(`[data-studio-group-badge="${mode}:${groupKey}"]`);
+            if (badgeEl) {
+                badgeEl.className = 'badge ' + (activeCount > 0 ? 'badge-primary' : 'badge-neutral');
+                badgeEl.textContent = activeCount > 0
+                    ? t('admin_settings.appearance_group_overrides_active', { count: activeCount })
+                    : t('admin_settings.appearance_group_overrides_auto');
+            }
+        });
+    }
+
+    function renderModeWcag(mode, contrast) {
         const formatContrastRatio = (ratio) => {
             const fixed = ratio.toFixed(2);
             return (getLocale() === 'de' ? fixed.replace('.', ',') : fixed) + ' : 1';
@@ -1756,100 +2172,90 @@ function initAppearanceSettings() {
         const wcagPassedLabel = t('admin_settings.wcag_aa_passed');
         const wcagCheckLabel = t('admin_settings.wcag_check_contrast');
 
-        if (textMainRatioLabel) {
-            textMainRatioLabel.textContent = formatContrastRatio(tMainRatio);
-        }
-        if (textMainWcagBadge) {
-            textMainWcagBadge.className = 'badge ' + (tMainPassed ? 'badge-success' : 'badge-warning');
-            textMainWcagBadge.textContent = tMainPassed ? wcagPassedLabel : wcagCheckLabel;
-        }
-        if (primaryRatioLabel) {
-            primaryRatioLabel.textContent = formatContrastRatio(pRatio);
-        }
-        if (primaryWcagBadge) {
-            primaryWcagBadge.className = 'badge ' + (pPassed ? 'badge-success' : 'badge-warning');
-            primaryWcagBadge.textContent = pPassed ? wcagPassedLabel : wcagCheckLabel;
-        }
-        if (sidebarRatioLabel) {
-            sidebarRatioLabel.textContent = formatContrastRatio(sRatio);
-        }
-        if (sidebarWcagBadge) {
-            sidebarWcagBadge.className = 'badge ' + (sPassed ? 'badge-success' : 'badge-warning');
-            sidebarWcagBadge.textContent = sPassed ? wcagPassedLabel : wcagCheckLabel;
+        Object.entries(contrast).forEach(([pairKey, info]) => {
+            const ratioEl = form.querySelector(`[data-wcag-ratio="${mode}:${pairKey}"]`);
+            const badgeEl = form.querySelector(`[data-wcag-badge="${mode}:${pairKey}"]`);
+            if (ratioEl) {
+                ratioEl.textContent = formatContrastRatio(info.ratio);
+            }
+            if (badgeEl) {
+                badgeEl.className = 'badge ' + (info.passed ? 'badge-success' : 'badge-warning');
+                badgeEl.textContent = info.passed ? wcagPassedLabel : wcagCheckLabel;
+            }
+        });
+    }
+
+    function updateStudioPreviewAndWcag(syncPageTheme = false) {
+        const lightPalette = readModePaletteFromDom('light');
+        let darkPalette = readModePaletteFromDom('dark');
+
+        if (isDarkSyncEnabled()) {
+            darkPalette = deriveDarkPaletteFromLight(lightPalette, getCurrentDarkMood());
+            writeModePaletteToDom('dark', darkPalette);
         }
 
-        document.documentElement.style.setProperty('--swatch-custom-primary', pHex);
-        document.documentElement.style.setProperty('--swatch-custom-sidebar', sHex);
-        document.documentElement.style.setProperty('--swatch-custom-text', tMainHex);
-        document.documentElement.style.setProperty('--swatch-custom-sidebar-text', tSidebarHex);
-        document.documentElement.style.setProperty('--swatch-custom-on-primary', tOnPrimaryHex);
+        const resolvedLight = resolveModeTokens(lightPalette, false);
+        const resolvedDark = resolveModeTokens(darkPalette, true);
+
+        syncAutoInputsAndGroupBadges('light', lightPalette, resolvedLight);
+        syncAutoInputsAndGroupBadges('dark', darkPalette, resolvedDark);
+        renderModeWcag('light', resolvedLight.contrast);
+        renderModeWcag('dark', resolvedDark.contrast);
+        applyMiniPreviewFrame('light', resolvedLight.tokens, resolvedLight.contrast);
+        applyMiniPreviewFrame('dark', resolvedDark.tokens, resolvedDark.contrast);
+
+        document.documentElement.style.setProperty('--swatch-custom-primary', lightPalette.core.primary);
+        document.documentElement.style.setProperty('--swatch-custom-sidebar', lightPalette.core.bg_sidebar);
+        document.documentElement.style.setProperty('--swatch-custom-text', lightPalette.core.text_main);
+        document.documentElement.style.setProperty('--swatch-custom-sidebar-text', lightPalette.core.text_sidebar_main);
+        document.documentElement.style.setProperty('--swatch-custom-on-primary', lightPalette.core.text_on_primary);
 
         const selectedRadio = form.querySelector('input[name="color_scheme"]:checked');
-        if (!selectedRadio || selectedRadio.value !== 'custom') {
+        const isCustomSelected = selectedRadio instanceof HTMLInputElement && selectedRadio.value === 'custom';
+        const isLivePageEnabled = !(livePageToggle instanceof HTMLInputElement) || livePageToggle.checked;
+
+        if (!isCustomSelected || !isLivePageEnabled) {
+            clearInlineCustomPreview();
             return;
         }
 
-        const sLum = relativeLuminance(sHex);
-        const sIsLight = sLum > 0.32;
-
-        if (isDarkModeActive()) {
-            const darkPrimary = mixColors(pHex, '#ffffff', 0.2);
-            const [dpr, dpg, dpb] = hexToRgb(darkPrimary);
-            const darkSidebar = sIsLight ? mixColors('#090d16', sHex, 0.25) : adjustBrightness(sHex, -6);
-            const darkTextOnPrimary = contrastRatio(darkPrimary, tOnPrimaryHex) >= 3.0
-                ? tOnPrimaryHex
-                : (contrastRatio(darkPrimary, '#ffffff') >= 3.0 ? '#ffffff' : '#0f172a');
-            const darkTextMain = contrastRatio(tMainHex, '#1e293b') >= 7.0
-                ? tMainHex
-                : mixColors('#f1f5f9', tMainHex, 0.12);
-            const darkTextSecondary = mixColors('#cbd5e1', tMainHex, 0.12);
-            const darkTextMuted = mixColors('#94a3b8', tMainHex, 0.10);
-            const darkTextSidebarMain = contrastRatio(darkSidebar, tSidebarHex) >= 4.5
-                ? tSidebarHex
-                : mixColors('#f8fafc', tSidebarHex, 0.20);
-            const darkTextSidebarMuted = mixColors(darkSidebar, darkTextSidebarMain, 0.64);
-
-            document.documentElement.style.setProperty('--primary', darkPrimary);
-            document.documentElement.style.setProperty('--primary-hover', pHex);
-            document.documentElement.style.setProperty('--primary-light', `rgba(${dpr}, ${dpg}, ${dpb}, 0.18)`);
-            document.documentElement.style.setProperty('--primary-subtle', `rgba(${dpr}, ${dpg}, ${dpb}, 0.12)`);
-            document.documentElement.style.setProperty('--primary-border', `rgba(${dpr}, ${dpg}, ${dpb}, 0.35)`);
-            document.documentElement.style.setProperty('--primary-text-strong', mixColors(pHex, '#ffffff', 0.58));
-            document.documentElement.style.setProperty('--text-on-primary', darkTextOnPrimary);
-            document.documentElement.style.setProperty('--text-main', darkTextMain);
-            document.documentElement.style.setProperty('--text-secondary', darkTextSecondary);
-            document.documentElement.style.setProperty('--text-muted', darkTextMuted);
-            document.documentElement.style.setProperty('--bg-sidebar', darkSidebar);
-            document.documentElement.style.setProperty('--bg-sidebar-elevated', adjustBrightness(darkSidebar, 8));
-            document.documentElement.style.setProperty('--border-sidebar', adjustBrightness(darkSidebar, 15));
-            document.documentElement.style.setProperty('--text-sidebar-main', darkTextSidebarMain);
-            document.documentElement.style.setProperty('--text-sidebar-muted', darkTextSidebarMuted);
-        } else {
-            document.documentElement.style.setProperty('--primary', pHex);
-            document.documentElement.style.setProperty('--primary-hover', adjustBrightness(pHex, -14));
-            document.documentElement.style.setProperty('--primary-light', mixColors('#ffffff', pHex, 0.16));
-            document.documentElement.style.setProperty('--primary-subtle', mixColors('#ffffff', pHex, 0.08));
-            document.documentElement.style.setProperty('--primary-border', mixColors('#ffffff', pHex, 0.3));
-            document.documentElement.style.setProperty('--primary-text-strong', adjustBrightness(pHex, -26));
-            document.documentElement.style.setProperty('--text-on-primary', tOnPrimaryHex);
-            document.documentElement.style.setProperty('--text-main', tMainHex);
-            document.documentElement.style.setProperty('--text-secondary', mixColors(tMainHex, '#ffffff', 0.22));
-            document.documentElement.style.setProperty('--text-muted', mixColors(tMainHex, '#ffffff', 0.45));
-            document.documentElement.style.setProperty('--bg-sidebar', sHex);
-            document.documentElement.style.setProperty(
-                '--bg-sidebar-elevated',
-                sIsLight ? adjustBrightness(sHex, -7) : adjustBrightness(sHex, 10)
-            );
-            document.documentElement.style.setProperty(
-                '--border-sidebar',
-                sIsLight ? adjustBrightness(sHex, -14) : adjustBrightness(sHex, 18)
-            );
-            document.documentElement.style.setProperty('--text-sidebar-main', tSidebarHex);
-            document.documentElement.style.setProperty(
-                '--text-sidebar-muted',
-                mixColors(sHex, tSidebarHex, 0.65)
-            );
+        if (syncPageTheme) {
+            if (!temporaryThemeOverrideActive) {
+                savedUserDataTheme = document.documentElement.getAttribute('data-theme') || 'system';
+                savedUserResolvedTheme = document.documentElement.getAttribute('data-resolved-theme') || '';
+                temporaryThemeOverrideActive = true;
+            }
+            document.documentElement.setAttribute('data-theme', activeEditMode);
+            document.documentElement.setAttribute('data-resolved-theme', activeEditMode);
         }
+
+        document.documentElement.setAttribute(
+            'data-sidebar-tone-light',
+            relativeLuminance(lightPalette.core.bg_sidebar) > 0.32 ? 'light' : 'dark'
+        );
+        document.documentElement.setAttribute(
+            'data-sidebar-tone-dark',
+            relativeLuminance(darkPalette.core.bg_sidebar) > 0.32 ? 'light' : 'dark'
+        );
+
+        const activeTokens = isDarkModeActiveOnPage() ? resolvedDark.tokens : resolvedLight.tokens;
+        Object.entries(activeTokens).forEach(([prop, val]) => {
+            document.documentElement.style.setProperty(prop, val);
+        });
+    }
+
+    function switchEditMode(targetMode, triggerLiveTheme = true) {
+        activeEditMode = targetMode === 'dark' ? 'dark' : 'light';
+        form.querySelectorAll('[data-studio-edit-mode]').forEach((btn) => {
+            const isMatch = btn.getAttribute('data-studio-edit-mode') === activeEditMode;
+            btn.classList.toggle('is-active', isMatch);
+            btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+        form.querySelectorAll('[data-studio-pane]').forEach((pane) => {
+            const isMatch = pane.getAttribute('data-studio-pane') === activeEditMode;
+            pane.classList.toggle('is-hidden', !isMatch);
+        });
+        updateStudioPreviewAndWcag(triggerLiveTheme);
     }
 
     function applySchemeSelection(schemeVal) {
@@ -1871,12 +2277,13 @@ function initAppearanceSettings() {
         }
 
         if (schemeVal === 'custom') {
-            updateCustomPreviewAndWcag();
+            updateStudioPreviewAndWcag(false);
         } else {
             clearInlineCustomPreview();
         }
     }
 
+    // Scheme Radio Listener
     form.querySelectorAll('.scheme-radio-input').forEach((radio) => {
         radio.addEventListener('change', () => {
             if (radio instanceof HTMLInputElement && radio.checked) {
@@ -1885,102 +2292,342 @@ function initAppearanceSettings() {
         });
     });
 
-    function bindColorPair(pickerEl, hexEl) {
-        if (!(pickerEl instanceof HTMLInputElement) || !(hexEl instanceof HTMLInputElement)) {
-            return;
-        }
-        pickerEl.addEventListener('input', () => {
-            hexEl.value = pickerEl.value.toLowerCase();
-            updateCustomPreviewAndWcag();
+    // Mode Edit Tabs (Light / Dark)
+    form.querySelectorAll('[data-studio-edit-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-studio-edit-mode') || 'light';
+            switchEditMode(target, true);
         });
-        hexEl.addEventListener('input', () => {
-            let val = hexEl.value.trim();
-            if (val && !val.startsWith('#')) {
-                val = '#' + val;
+    });
+
+    // Mini-UI Preview Layout Switcher (Split / Light / Dark)
+    form.querySelectorAll('[data-preview-layout]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const layout = btn.getAttribute('data-preview-layout') || 'split';
+            form.querySelectorAll('[data-preview-layout]').forEach((b) => {
+                b.classList.toggle('is-active', b === btn);
+            });
+            if (previewGrid) {
+                previewGrid.classList.toggle('is-split', layout === 'split');
             }
-            if (isValidHex(val)) {
-                const normalized = val.toLowerCase();
-                if (hexEl.value !== normalized) {
-                    hexEl.value = normalized;
+            form.querySelectorAll('[data-studio-preview]').forEach((frame) => {
+                const fMode = frame.getAttribute('data-studio-preview');
+                frame.classList.toggle('is-hidden', layout !== 'split' && fMode !== layout);
+            });
+        });
+    });
+
+    // Live Page Preview Toggle
+    if (livePageToggle instanceof HTMLInputElement) {
+        livePageToggle.addEventListener('change', () => {
+            if (!livePageToggle.checked) {
+                clearInlineCustomPreview();
+            } else {
+                updateStudioPreviewAndWcag(false);
+            }
+        });
+    }
+
+    // Core Color Inputs Binding
+    ['light', 'dark'].forEach((mode) => {
+        CORE_KEYS.forEach((key) => {
+            const pickerEl = form.querySelector(`[data-studio-core-picker="${mode}:${key}"]`);
+            const hexEl = form.querySelector(`[data-studio-core-hex="${mode}:${key}"]`);
+            if (!(pickerEl instanceof HTMLInputElement) || !(hexEl instanceof HTMLInputElement)) {
+                return;
+            }
+            const onChanged = () => {
+                if (mode === 'dark' && isDarkSyncEnabled()) {
+                    setDarkSyncEnabled(false);
                 }
-                pickerEl.value = normalized;
-                updateCustomPreviewAndWcag();
+                updateStudioPreviewAndWcag(false);
+            };
+            pickerEl.addEventListener('input', () => {
+                hexEl.value = pickerEl.value.toLowerCase();
+                onChanged();
+            });
+            hexEl.addEventListener('input', () => {
+                let val = hexEl.value.trim();
+                if (val && !val.startsWith('#')) {
+                    val = '#' + val;
+                }
+                if (isValidHex(val)) {
+                    const norm = val.toLowerCase();
+                    if (hexEl.value !== norm) hexEl.value = norm;
+                    pickerEl.value = norm;
+                    onChanged();
+                }
+            });
+        });
+
+        // Override Inputs Binding
+        OVERRIDE_KEYS.forEach((key) => {
+            const toggleEl = form.querySelector(`[data-studio-override-toggle="${mode}:${key}"]`);
+            const pickerEl = form.querySelector(`[data-studio-override-picker="${mode}:${key}"]`);
+            const hexEl = form.querySelector(`[data-studio-override-hex="${mode}:${key}"]`);
+            if (!(toggleEl instanceof HTMLInputElement) || !(pickerEl instanceof HTMLInputElement) || !(hexEl instanceof HTMLInputElement)) {
+                return;
+            }
+            const activateOverride = () => {
+                if (!toggleEl.checked) {
+                    toggleEl.checked = true;
+                }
+                if (mode === 'dark' && isDarkSyncEnabled()) {
+                    setDarkSyncEnabled(false);
+                }
+                updateStudioPreviewAndWcag(false);
+            };
+            toggleEl.addEventListener('change', () => {
+                if (mode === 'dark' && isDarkSyncEnabled()) {
+                    setDarkSyncEnabled(false);
+                }
+                updateStudioPreviewAndWcag(false);
+            });
+            pickerEl.addEventListener('input', () => {
+                hexEl.value = pickerEl.value.toLowerCase();
+                activateOverride();
+            });
+            hexEl.addEventListener('input', () => {
+                let val = hexEl.value.trim();
+                if (val && !val.startsWith('#')) {
+                    val = '#' + val;
+                }
+                if (isValidHex(val)) {
+                    const norm = val.toLowerCase();
+                    if (hexEl.value !== norm) hexEl.value = norm;
+                    pickerEl.value = norm;
+                    activateOverride();
+                }
+            });
+        });
+    });
+
+    // Dark Mood Change
+    if (darkMoodSelect instanceof HTMLSelectElement) {
+        darkMoodSelect.addEventListener('change', () => {
+            if (isDarkSyncEnabled()) {
+                updateStudioPreviewAndWcag(false);
             }
         });
     }
 
-    bindColorPair(primaryPicker, primaryHexInput);
-    bindColorPair(sidebarPicker, sidebarHexInput);
-    bindColorPair(textMainPicker, textMainHexInput);
-    bindColorPair(textSidebarPicker, textSidebarHexInput);
-    bindColorPair(textOnPrimaryPicker, textOnPrimaryHexInput);
-
-    function setPairValue(pickerEl, hexEl, val) {
-        if (hexEl instanceof HTMLInputElement) hexEl.value = val;
-        if (pickerEl instanceof HTMLInputElement) pickerEl.value = val;
+    // 1-Klick Dunkel aus Hell ableiten
+    if (deriveDarkBtn) {
+        deriveDarkBtn.addEventListener('click', async () => {
+            if (!isDarkSyncEnabled()) {
+                const ok = await modalConfirm(
+                    t('admin_settings.appearance_derive_dark_confirm_msg'),
+                    {
+                        title: t('admin_settings.appearance_derive_dark_confirm_title'),
+                        type: 'warning',
+                        confirmText: t('admin_settings.appearance_derive_dark_confirm_btn'),
+                    }
+                );
+                if (!ok) {
+                    return;
+                }
+            }
+            setDarkSyncEnabled(true);
+            updateStudioPreviewAndWcag(false);
+            toast.success(t('admin_settings.appearance_dark_derived_success'));
+        });
     }
 
-    if (autoTuneTextBtn) {
-        autoTuneTextBtn.addEventListener('click', () => {
-            const pHex = isValidHex(primaryHexInput?.value) ? primaryHexInput.value.toLowerCase() : '#2563eb';
-            const sHex = isValidHex(sidebarHexInput?.value) ? sidebarHexInput.value.toLowerCase() : '#0f172a';
-            const optimal = suggestOptimalTextColors(pHex, sHex);
-            setPairValue(textMainPicker, textMainHexInput, optimal.tMain);
-            setPairValue(textSidebarPicker, textSidebarHexInput, optimal.tSidebar);
-            setPairValue(textOnPrimaryPicker, textOnPrimaryHexInput, optimal.tOnPrimary);
-            updateCustomPreviewAndWcag();
+    // Kuratierte Palette als Startvorlage übernehmen
+    if (applyPresetBtn && presetSelect instanceof HTMLSelectElement) {
+        applyPresetBtn.addEventListener('click', () => {
+            const presetKey = presetSelect.value;
+            const preset = studioPresets[presetKey];
+            if (!preset || !preset.light || !preset.dark) {
+                return;
+            }
+            const emptyOv = {};
+            OVERRIDE_KEYS.forEach((k) => {
+                emptyOv[k] = null;
+            });
+            writeModePaletteToDom('light', { core: preset.light, overrides: emptyOv });
+            writeModePaletteToDom('dark', { core: preset.dark, overrides: emptyOv });
+            if (darkMoodSelect instanceof HTMLSelectElement && preset.dark_mood) {
+                darkMoodSelect.value = preset.dark_mood;
+            }
+            setDarkSyncEnabled(false);
+            updateStudioPreviewAndWcag(false);
+            toast.success(t('admin_settings.appearance_preset_loaded'));
+        });
+    }
+
+    // 1-Klick Kontrast-Korrektur für aktiven Modus
+    form.querySelectorAll('[data-studio-fix-contrast]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const mode = btn.getAttribute('data-studio-fix-contrast') === 'dark' ? 'dark' : 'light';
+            const palette = readModePaletteFromDom(mode);
+            const c = palette.core;
+
+            const pickBestFg = (bg, lightCand, darkCand) => (
+                contrastRatio(lightCand, bg) >= contrastRatio(darkCand, bg) ? lightCand : darkCand
+            );
+
+            if (contrastRatio(c.text_main, c.bg_surface) < 4.5) {
+                c.text_main = pickBestFg(c.bg_surface, '#f8fafc', '#0f172a');
+            }
+            if (contrastRatio(c.text_sidebar_main, c.bg_sidebar) < 4.5) {
+                c.text_sidebar_main = pickBestFg(c.bg_sidebar, '#f8fafc', '#0f172a');
+            }
+            if (contrastRatio(c.text_on_primary, c.primary) < 3.0) {
+                c.text_on_primary = pickBestFg(c.primary, '#ffffff', '#0f172a');
+            }
+            // Falls überschriebene Sekundär- oder Topbar-Textfarbe den Kontrast verletzt, auf Auto zurücksetzen
+            const preCheck = resolveModeTokens(palette, mode === 'dark');
+            if (!preCheck.contrast.text_secondary.passed) {
+                palette.overrides.text_secondary = null;
+            }
+            if (!preCheck.contrast.topbar.passed) {
+                palette.overrides.text_topbar = null;
+            }
+
+            if (mode === 'dark' && isDarkSyncEnabled()) {
+                setDarkSyncEnabled(false);
+            }
+            writeModePaletteToDom(mode, palette);
+            updateStudioPreviewAndWcag(false);
             toast.success(t('admin_settings.appearance_auto_tuned'));
         });
+    });
+
+    // JSON Import direkt ins Live-Studio
+    if (importBtn && importFileInput instanceof HTMLInputElement) {
+        importBtn.addEventListener('click', () => {
+            importFileInput.value = '';
+            importFileInput.click();
+        });
+
+        importFileInput.addEventListener('change', () => {
+            const file = importFileInput.files?.[0];
+            if (!file) {
+                return;
+            }
+            if (file.size > 65536) {
+                toast.error(t('admin_settings.appearance_import_too_large'));
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || ''));
+                    if (!parsed || typeof parsed !== 'object' || !parsed.light?.core) {
+                        throw new Error('invalid_schema');
+                    }
+
+                    const validateMode = (modeObj) => {
+                        const core = {};
+                        for (const k of CORE_KEYS) {
+                            const candidate = normalizeHex(modeObj?.core?.[k], '');
+                            if (!isValidHex(candidate)) {
+                                throw new Error('invalid_hex_' + k);
+                            }
+                            core[k] = candidate;
+                        }
+                        const overrides = {};
+                        for (const k of OVERRIDE_KEYS) {
+                            const rawOv = modeObj?.overrides?.[k];
+                            if (rawOv === null || rawOv === undefined || rawOv === '') {
+                                overrides[k] = null;
+                            } else {
+                                const cand = normalizeHex(rawOv, '');
+                                if (!isValidHex(cand)) {
+                                    throw new Error('invalid_override_' + k);
+                                }
+                                overrides[k] = cand;
+                            }
+                        }
+                        return { core, overrides };
+                    };
+
+                    const importedLight = validateMode(parsed.light);
+                    const mood = ['neutral', 'slate', 'tinted'].includes(parsed.dark_mood) ? parsed.dark_mood : 'slate';
+                    const syncEnabled = Boolean(parsed.dark_sync_enabled);
+                    const importedDark = (!syncEnabled && parsed.dark?.core)
+                        ? validateMode(parsed.dark)
+                        : deriveDarkPaletteFromLight(importedLight, mood);
+
+                    if (darkMoodSelect instanceof HTMLSelectElement) {
+                        darkMoodSelect.value = mood;
+                    }
+                    setDarkSyncEnabled(syncEnabled);
+                    writeModePaletteToDom('light', importedLight);
+                    writeModePaletteToDom('dark', importedDark);
+
+                    const customRadio = form.querySelector('input[name="color_scheme"][value="custom"]');
+                    if (customRadio instanceof HTMLInputElement) {
+                        customRadio.checked = true;
+                    }
+                    applySchemeSelection('custom');
+                    toast.success(t('admin_settings.appearance_import_success'));
+                } catch {
+                    toast.error(t('admin_settings.appearance_import_invalid'));
+                }
+            };
+            reader.readAsText(file);
+        });
     }
 
+    // Standardwerte laden
     if (defaultColorsBtn && resetPreviewBtn) {
         defaultColorsBtn.addEventListener('click', () => {
-            const defPrimary = resetPreviewBtn.getAttribute('data-default-primary') || '#2563eb';
-            const defSidebar = resetPreviewBtn.getAttribute('data-default-sidebar') || '#0f172a';
-            const defTextMain = resetPreviewBtn.getAttribute('data-default-text-main') || '#0f172a';
-            const defTextSidebar = resetPreviewBtn.getAttribute('data-default-text-sidebar') || '#f8fafc';
-            const defTextOnPrimary = resetPreviewBtn.getAttribute('data-default-text-on-primary') || '#ffffff';
-            setPairValue(primaryPicker, primaryHexInput, defPrimary);
-            setPairValue(sidebarPicker, sidebarHexInput, defSidebar);
-            setPairValue(textMainPicker, textMainHexInput, defTextMain);
-            setPairValue(textSidebarPicker, textSidebarHexInput, defTextSidebar);
-            setPairValue(textOnPrimaryPicker, textOnPrimaryHexInput, defTextOnPrimary);
-            updateCustomPreviewAndWcag();
+            try {
+                const defLight = JSON.parse(resetPreviewBtn.getAttribute('data-default-light') || '{}');
+                const defDark = JSON.parse(resetPreviewBtn.getAttribute('data-default-dark') || '{}');
+                writeModePaletteToDom('light', defLight);
+                writeModePaletteToDom('dark', defDark);
+                if (darkMoodSelect instanceof HTMLSelectElement) {
+                    darkMoodSelect.value = 'slate';
+                }
+                setDarkSyncEnabled(true);
+                updateStudioPreviewAndWcag(false);
+            } catch {
+                // Ignoriere Parse-Fehler
+            }
         });
     }
 
+    // Vorschau auf zuletzt gespeicherten Zustand zurücksetzen
     if (resetPreviewBtn) {
         resetPreviewBtn.addEventListener('click', () => {
-            const savedScheme = resetPreviewBtn.getAttribute('data-saved-scheme') || 'blue';
-            const savedPrimary = resetPreviewBtn.getAttribute('data-saved-primary') || '#2563eb';
-            const savedSidebar = resetPreviewBtn.getAttribute('data-saved-sidebar') || '#0f172a';
-            const savedTextMain = resetPreviewBtn.getAttribute('data-saved-text-main') || '#0f172a';
-            const savedTextSidebar = resetPreviewBtn.getAttribute('data-saved-text-sidebar') || '#f8fafc';
-            const savedTextOnPrimary = resetPreviewBtn.getAttribute('data-saved-text-on-primary') || '#ffffff';
+            try {
+                const saved = JSON.parse(resetPreviewBtn.getAttribute('data-saved-state') || '{}');
+                const savedScheme = saved.color_scheme || 'blue';
+                if (darkMoodSelect instanceof HTMLSelectElement && saved.dark_mood) {
+                    darkMoodSelect.value = saved.dark_mood;
+                }
+                setDarkSyncEnabled(Boolean(saved.dark_sync_enabled));
+                if (saved.light) writeModePaletteToDom('light', saved.light);
+                if (saved.dark) writeModePaletteToDom('dark', saved.dark);
 
-            setPairValue(primaryPicker, primaryHexInput, savedPrimary);
-            setPairValue(sidebarPicker, sidebarHexInput, savedSidebar);
-            setPairValue(textMainPicker, textMainHexInput, savedTextMain);
-            setPairValue(textSidebarPicker, textSidebarHexInput, savedTextSidebar);
-            setPairValue(textOnPrimaryPicker, textOnPrimaryHexInput, savedTextOnPrimary);
-
-            const targetRadio = form.querySelector(`input[name="color_scheme"][value="${savedScheme}"]`);
-            if (targetRadio instanceof HTMLInputElement) {
-                targetRadio.checked = true;
+                const targetRadio = form.querySelector(`input[name="color_scheme"][value="${savedScheme}"]`);
+                if (targetRadio instanceof HTMLInputElement) {
+                    targetRadio.checked = true;
+                }
+                clearInlineCustomPreview();
+                applySchemeSelection(savedScheme);
+                toast.info(t('admin_settings.appearance_preview_reset'));
+            } catch {
+                clearInlineCustomPreview();
             }
-            applySchemeSelection(savedScheme);
-            toast.info(t('admin_settings.appearance_preview_reset'));
         });
     }
 
+    // Reaktion auf den globalen 3-Wege-Umschalter (System / Hell / Dunkel)
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-theme-set]')) {
+            temporaryThemeOverrideActive = false;
             setTimeout(() => {
+                savedUserDataTheme = document.documentElement.getAttribute('data-theme') || 'system';
+                savedUserResolvedTheme = document.documentElement.getAttribute('data-resolved-theme') || '';
                 const selectedRadio = form.querySelector('input[name="color_scheme"]:checked');
                 if (selectedRadio instanceof HTMLInputElement && selectedRadio.value === 'custom') {
-                    updateCustomPreviewAndWcag();
+                    updateStudioPreviewAndWcag(false);
                 }
-            }, 20);
+            }, 25);
         }
     });
 
@@ -1989,13 +2636,16 @@ function initAppearanceSettings() {
         const onSystemThemeChange = () => {
             const selectedRadio = form.querySelector('input[name="color_scheme"]:checked');
             if (selectedRadio instanceof HTMLInputElement && selectedRadio.value === 'custom') {
-                updateCustomPreviewAndWcag();
+                updateStudioPreviewAndWcag(false);
             }
         };
         if (typeof darkMql.addEventListener === 'function') {
             darkMql.addEventListener('change', onSystemThemeChange);
         }
     }
+
+    // Initiale Mini-Vorschau & WCAG-Synchronisation
+    updateStudioPreviewAndWcag(false);
 }
 
 export function initAdminSettings() {
@@ -2006,6 +2656,7 @@ export function initAdminSettings() {
         initInlineDrawers,
         initStateMachineMatrix,
         initTicketAutoCloseSettings,
+        initBrandingSettings,
         initAppearanceSettings,
         initHardeningGenerator,
         initDatabaseMigrationWizard,

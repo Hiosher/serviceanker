@@ -169,7 +169,7 @@ Die Administrations-Navigation ist klar in vier Bereiche gegliedert: **Service-K
 
 | Bereich | URL-Pfad | Zuständiger Controller | Benötigtes Recht |
 | :--- | :--- | :--- | :--- |
-| **Plattform & Oberfläche** (Module, Erscheinungsbild, Sprache & Region, Startseite & Widgets, Handbuch-Sichtbarkeit) | `/admin/settings/platform` (`?tab=modules\|appearance\|localization\|dashboard\|documentation`) | `SystemSettingsController` (`ModuleManagementService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService`) | `can:system.settings` / `can:system.modules.manage` |
+| **Plattform & Oberfläche** (Module, Erscheinungsbild & White-Labeling, Sprache & Region, Startseite & Widgets, Handbuch-Sichtbarkeit) | `/admin/settings/platform` (`?tab=modules\|appearance\|localization\|dashboard\|documentation`) | `SystemSettingsController` (`ModuleManagementService`, `BrandingService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService`) | `can:system.settings` / `can:system.modules.manage` |
 | **Systembetrieb & Technik** (Systemzustand & Komponenten, Wartungsmodus & Drain, SSL/TLS & HTTPS, Datenbank & Migration) | `/admin/settings/system` (`?tab=system\|maintenance\|ssl\|database`) | `SystemSettingsController` (`SystemHealthService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`) | `can:system.settings` |
 | **Ticket-Statusübergänge** | `/admin/transitions` | `SystemSettingsController` (`TicketStateMachine`) | `can:system.settings` |
 | **Organisatorische Stellen (Fallback bei inaktivem IRM)** | `/admin/settings/positions` | `PositionController` | `can:system.settings` / `can:irm.positions.manage` |
@@ -363,21 +363,23 @@ Unter **System & Betrieb → Plattform & Oberfläche → Startseite & Widgets** 
 * **Audit-Protokollierung:** Jede Änderung an der Startseitenkonfiguration wird im Audit-Log revisionssicher unter `dashboard_widget_toggled` festgehalten.
 
 ### 2.10 Globales Erscheinungsbild, Farbschemata & Corporate Design
-Unter **System & Betrieb → Plattform & Oberfläche → Erscheinungsbild & Farben** (`/admin/settings/platform?tab=appearance`) legen Administratoren das globale Corporate-Farbschema (`ColorSchemeService`) für die gesamte ServiceAnker-Instanz (einschließlich Login-, MFA-, Kennwort-Reset- und CSAT-Seiten) fest:
+Unter **System & Betrieb → Plattform & Oberfläche → Erscheinungsbild & Farben** (`/admin/settings/platform?tab=appearance`) sind Markenidentität (White-Labeling) und Farbschema in zwei klar getrennten Karten organisiert:
 
-1. **Kuratierte Enterprise-Farbpaletten (WCAG 2.1 AA):**
+1. **Markenidentität & White-Labeling (`BrandingService`, schema-unabhängig):**
+   * **Portalname / App-Titel & Login-Untertitel:** Gilt unabhängig vom gewählten Farbschema für Sidebar, Browser-Tab (`<title>`), Login-/Auth-Seiten, Footer, öffentliche Seiten (Wartungsseite, Status-Page, Fehlerseiten), unmodifizierte Standard-E-Mail-Vorlagen, Fallback-Absendername, MFA-TOTP-Issuer sowie Kopf-/Fußzeilen, Dateinamen und Metadaten generierter PDF-Dossiers (bei unverändert neutralem Drucklayout).
+   * **Logos & Favicon:** Hochladen eines Logos für helle Flächen (Standard), eines optionalen Logos für dunkle Hintergründe (automatisch aktiv auf dunkler Sidebar sowie im Dunkel-Modus der Login-Karte) und eines eigenen Favicons (zusätzlich als kompaktes Symbol in der eingeklappten Sidebar). Erlaubt sind `PNG`, `WebP` und streng bereinigtes `SVG` (max. 512 KB) sowie `ICO` fürs Favicon (max. 256 KB); jede Datei lässt sich beim Speichern gezielt entfernen.
+   * **Darstellungs- & Footer-Optionen:** Wahl zwischen *„Logo + Portalname nebeneinander“* und *„Nur Logo (Wortmarke)“* sowie optionaler Anzeige von *„Powered by ServiceAnker“* neben dem AGPL-3.0-Lizenz- und Quellcode-Link (`POST /admin/settings/branding`, Audit-Log `appearance.branding.updated`).
+2. **Kuratierte Enterprise-Farbpaletten (WCAG 2.1 AA, `ColorSchemeService`):**
    * **ServiceAnker Blau (`blue` – Standard):** Klassisches ITSM-Blau (`#2563eb`) mit Schiefer-Seitenleiste (`#0f172a`).
    * **Ozean & Petrol (`teal`):** Ruhige Petrol- und Meeresblautöne (`#0d9488`) für den Schicht- und Leitstandbetrieb.
    * **Smaragd & Natur (`emerald`):** Souveränes Smaragdgrün (`#059669`) mit tiefdunkler Wald-Seitenleiste (`#0b241c`).
    * **Königlich Indigo (`indigo`):** Modernes Indigo-Violett (`#4f46e5`) mit nachtblauer Seitenleiste (`#131633`).
    * **Bernstein & Kupfer (`amber`):** Warme Kupfer- und Bernsteinausprägung (`#b45309`) mit Anthrazit-Seitenleiste (`#1c1917`).
    * **Schiefer & Monochrom (`slate`):** Zurückhaltendes Graphit- und Schiefer-Schema (`#334155`) für maximalen Inhaltsfokus.
-2. **Eigenes Corporate-Design (`custom` – Benutzerdefiniert):**
-   * Freie Auswahl der **Primär- & Akzentfarbe**, der **Sidebar-Hintergrundfarbe** sowie der **3 zentralen Schriftfarben** (**Haupttextfarbe**, **Sidebar-Schriftfarbe**, **Button-Schriftfarbe auf Primärfarbe**) per nativem Color-Picker oder 6-stelligem Hex-Code.
-   * Über die Schaltfläche **„Schriftfarben optimal auf Hintergründe abstimmen“** lassen sich mit einem Klick harmonisch getönte, garantiert WCAG-AA-konforme Schriftfarben zu den gewählten Hintergründen berechnen.
-   * Sämtliche Farbnuancen (Sekundär- und Muted-Schriftfarben, Hover-Zustände, Badge-Hintergründe, Rahmen sowie die intelligente Dark-Mode-Adaption mit Farbton-Erhalt) und das **3-fache WCAG-2.1-Kontrastverhältnis** (Fließtext auf Oberfläche ≥ 4,5:1, Sidebar-Schrift auf Navigation ≥ 4,5:1, Button-Schrift auf Primärfarbe ≥ 3,0:1) werden automatisch in Echtzeit berechnet.
-3. **Live-Vorschau & Zusammenspiel mit dem Helligkeitsmodus:**
-   * Jede Auswahl wird im Einstellungs-Tab sofort als Live-Vorschau im Browser gerendert und lässt sich direkt mit dem 3-Wege-Umschalter (**System**, **Hell**, **Dunkel**) testen, bevor sie über **Farbschema verbindlich speichern** (`POST /admin/settings/appearance`) revisionssicher in `system_settings` und `audit_logs` (`appearance.settings.updated`) übernommen wird.
+3. **Corporate-Design-Studio (`custom` – Benutzerdefiniert für Hell & Dunkel):**
+   * **Getrennte Hell- & Dunkel-Konfiguration:** Über eigene Bearbeitungs-Tabs (*Hell-Modus* / *Dunkel-Modus*) legst du pro Modus **7 Kernfarben** (Primärfarbe, Button-Schrift, Seitenhintergrund, Kartenfläche, Haupttext, Sidebar-Fläche, Sidebar-Text) direkt fest. Über **5 aufklappbare Feintuning-Gruppen** (*Flächen & Tabellen*, *Rahmen & Formulare*, *Typografie-Nuancen*, *Sidebar & Topbar* inkl. eigener Topbar-Farben sowie *Primär- & Akzent-Nuancen*) lassen sich weitere 20 Detail-Tokens aus dem automatischen Modus („Auto“) gezielt individuell überschreiben.
+   * **Startvorlagen & 1-Klick-Dunkel-Ableitung:** Jede der 6 kuratierten Paletten lässt sich als Ausgangsbasis ins Studio laden. Solange im Dunkel-Tab nichts manuell verändert wurde, bleibt der Dunkel-Modus automatisch synchron; ab der ersten manuellen Bearbeitung wird entkoppelt, und über *„Dunkel-Modus aus Hell ableiten“* steht jederzeit eine Neuberechnung in drei Grundstimmungen (*Neutral-Anthrazit*, *Tief-Schiefer*, *Subtil markengetönt*) bereit.
+   * **Kombinierte Live-Vorschau, 5-Punkte-WCAG-Prüfung & JSON-Export/-Import:** Eine interaktive Mini-UI-Vorschau (Hell, Dunkel oder nebeneinander) plus optionale Live-Anwendung auf der aktuellen Seite zeigen jede Änderung sofort an. Pro Modus werden 5 reale Flächen-Kontrastpaare (Haupttext/Karte, Sekundärtext/Karte, Sidebar-Text/Sidebar, Button-Text/Primär, Topbar-Text/Topbar) nach WCAG 2.1 geprüft und lassen sich per 1-Klick optimieren. Über **JSON exportieren** (`GET /admin/settings/appearance/export`) und **JSON importieren** überträgst du abgestimmte Farbkonzepte direkt zwischen Test- und Produktivinstanzen (`POST /admin/settings/appearance`, Audit-Log `appearance.settings.updated`).
    * Einzelne Benutzer steuern weiterhin individuell ihren bevorzugten Helligkeitsmodus (System / Hell / Dunkel). Druckansichten (`@media print`) und generierte Compliance-PDF-Dossiers bleiben für Dokumentenechtheit stets im neutralen Standard-Drucklayout.
 
 ### 2.9 Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell

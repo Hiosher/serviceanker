@@ -13,7 +13,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 
 | Verwaltungsbereich | URL-Pfad | Zuständiger Admin-/Kern-Controller | Kern-Services |
 | :--- | :--- | :--- | :--- |
-| **Plattform & Oberfläche** (Module, Farben, Sprache, Startseite, Handbuch-Sichtbarkeit) | `/admin/settings/platform` | `SystemSettingsController` | `ModuleManagementService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService` |
+| **Plattform & Oberfläche** (Module, Farben & Branding, Sprache, Startseite, Handbuch-Sichtbarkeit) | `/admin/settings/platform` | `SystemSettingsController` | `ModuleManagementService`, `BrandingService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService` |
 | **Systembetrieb & Technik** (Diagnose, Wartungsmodus, SSL/TLS, Datenbank) | `/admin/settings/system` | `SystemSettingsController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
@@ -41,7 +41,7 @@ Die globalen Systemeinstellungen sind in zwei fokussierte Arbeitsbereiche unter 
 
 **Plattform & Oberfläche (`/admin/settings/platform`):**
 1. **Tab „Module & Funktionen“:** Aktivieren/Deaktivieren aller 15 Fachmodule (`App\Enums\SystemModule`) über das **technische Vier-Augen-Prinzip** (Antrag mit mind. 10 Zeichen Begründung + Freigabe durch zweiten Administrator ohne Selbstfreigabe; `.env`-Vorrang wie `MODULE_IRM_ENABLED=true` sperrt den Schalter).
-2. **Tab „Erscheinungsbild & Farben“:** Instanzweite Auswahl des Corporate-Farbschemas aus 6 WCAG-2.1-AA-geprüften Enterprise-Paletten (*Blau*, *Ozean/Petrol*, *Smaragd*, *Indigo*, *Bernstein*, *Schiefer*) oder dem Modus *Eigenes Corporate-Design* (Color-Picker inkl. Live-Vorschau und Kontrastprüfung).
+2. **Tab „Erscheinungsbild & Farben“:** Zweigeteilt in **Markenidentität & White-Labeling** (schema-unabhängiger App-Titel, Login-Untertitel, Logo Hell/Dunkel, Favicon inkl. eingeklappter Sidebar, Wortmarken- & Footer-Optionen) sowie **Globales Farbschema & Corporate-Design-Studio** mit 6 kuratierten WCAG-2.1-AA-Enterprise-Paletten oder getrennt konfigurierbarem Hell-/Dunkel-Design (7 Kernfarben + 20 optionale Feintuning-Tokens inkl. Topbar, 3 Dunkel-Grundstimmungen, interaktiver Mini-UI- & Seiten-Live-Vorschau, 5-Punkte-WCAG-Prüfung und JSON-Export/-Import).
 3. **Tab „Sprache & Region“:** Zentrale Konfiguration von Instanz-Standardsprache, für Benutzer freigegebenen Sprachpaketen (inkl. Abdeckungsanzeige) und automatischer Browser-Spracherkennung (`Accept-Language`) über `POST /admin/settings/localization` (`LocaleService`).
 4. **Tab „Startseite & Widgets“:** Ein- und Ausschalten der Dashboard-Widgets (inkl. `navigation_tiles` für Schnellzugriffs-Kacheln).
 5. **Tab „Handbuch-Sichtbarkeit“:** Granulare Ein-/Ausblendung der 23 Benutzer-Handbücher mit direktem Link zum Vollbild-Dokumentations-Center (`/documentation/admin`).

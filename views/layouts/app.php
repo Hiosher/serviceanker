@@ -6,7 +6,15 @@ declare(strict_types=1);
  */
 $currentUser = (array) \App\Core\Session::get('user', []);
 $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
-$rawTitle = (string) ($pageTitle ?? 'ServiceAnker');
+$brandAppName = (string) ($brandAppName ?? 'ServiceAnker');
+$brandShowPoweredBy = (bool) ($brandShowPoweredBy ?? true);
+$brandHasCustomAppName = (bool) ($brandHasCustomAppName ?? ($brandAppName !== 'ServiceAnker'));
+$brandFaviconUrl = (string) ($brandFaviconUrl ?? '/assets/favicon.svg');
+$brandHasCustomFavicon = (bool) ($brandHasCustomFavicon ?? false);
+$sidebarToneLight = in_array((string) ($sidebarToneLight ?? 'dark'), ['light', 'dark'], true) ? (string) $sidebarToneLight : 'dark';
+$sidebarToneDark = in_array((string) ($sidebarToneDark ?? 'dark'), ['light', 'dark'], true) ? (string) $sidebarToneDark : 'dark';
+
+$rawTitle = (string) ($pageTitle ?? $brandAppName);
 $locationTitle = trim(explode(' – ', $rawTitle)[0]);
 if ($locationTitle === 'Dashboard' || $locationTitle === 'Startseite') {
     $locationTitle = __('common.topbar.home_title');
@@ -56,15 +64,19 @@ $demoResetSchedule = $isDemoModeActive ? \App\Core\DemoMode::resetScheduleLabel(
 $currentUsername = (string) ($currentUser['username'] ?? '');
 ?>
 <!DOCTYPE html>
-<html lang="<?= e($activeLocale) ?>" dir="<?= e($activeTextDirection) ?>" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">
+<html lang="<?= e($activeLocale) ?>" dir="<?= e($activeTextDirection) ?>" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>" data-sidebar-tone-light="<?= e($sidebarToneLight) ?>" data-sidebar-tone-dark="<?= e($sidebarToneDark) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= e(\App\Core\Session::getCsrfToken()) ?>">
     <meta name="app-locale" content="<?= e($activeLocale) ?>">
     <meta name="i18n-url" content="/i18n/<?= e($activeLocale) ?>.js?v=<?= e($i18nAssetVersion) ?>">
-    <title><?= e($pageTitle ?? 'ServiceAnker') ?></title>
-    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <title><?= e($pageTitle ?? $brandAppName) ?></title>
+    <?php if ($brandHasCustomFavicon): ?>
+        <link rel="icon" href="<?= e($brandFaviconUrl) ?>">
+    <?php else: ?>
+        <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <?php endif; ?>
     <link rel="stylesheet" href="/assets/css/main.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/main.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/main.css') : '1' ?>">
     <link rel="stylesheet" href="/assets/css/components.css?v=<?= file_exists(dirname(__DIR__, 2) . '/public/assets/css/components.css') ? filemtime(dirname(__DIR__, 2) . '/public/assets/css/components.css') : '1' ?>">
     <link rel="stylesheet" href="/appearance/custom-scheme.css?v=<?= e($customSchemeCssVersion) ?>">
@@ -279,7 +291,11 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 <?= $content ?>
             </main>
             <footer class="app-legal-footer" aria-label="<?= _e('common.footer.aria') ?>">
-                <span>ServiceAnker <?= e(\App\Core\AppVersion::prefixed()) ?></span>
+                <span><?= e($brandAppName) ?> <?= e(\App\Core\AppVersion::prefixed()) ?></span>
+                <?php if ($brandHasCustomAppName && $brandShowPoweredBy): ?>
+                    <span class="app-legal-sep" aria-hidden="true">&middot;</span>
+                    <span><?= _e('common.footer.powered_by') ?></span>
+                <?php endif; ?>
                 <span class="app-legal-sep" aria-hidden="true">&middot;</span>
                 <span><?= _e('common.footer.free_software') ?> <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer">GNU AGPL-3.0-or-later</a></span>
                 <?php if ($safeHomepageUrl !== '#'): ?>

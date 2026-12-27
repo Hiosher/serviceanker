@@ -1,7 +1,24 @@
-<?php declare(strict_types=1); ?>
+<?php
+declare(strict_types=1);
+$_brandAppName        = (string) ($brandAppName ?? 'ServiceAnker');
+$_brandLogoLightUrl   = (string) ($brandLogoLightUrl ?? '');
+$_brandLogoDarkUrl    = (string) ($brandLogoDarkUrl ?? '');
+$_brandHasCustomLight = (bool) ($brandHasCustomLogoLight ?? ($_brandLogoLightUrl !== ''));
+$_brandHasCustomDark  = (bool) ($brandHasCustomLogoDark ?? ($_brandLogoDarkUrl !== ''));
+$_brandHasAnyLogo     = $_brandHasCustomLight || $_brandHasCustomDark;
+?>
 <section class="auth-card card">
     <div class="auth-header">
-        <div class="auth-logo"><?= svg_icon('anchor') ?></div>
+        <div class="auth-logo<?= $_brandHasAnyLogo ? ' auth-logo-custom' : '' ?>">
+            <?php if ($_brandHasCustomLight && $_brandHasCustomDark): ?>
+                <img src="<?= e($_brandLogoLightUrl) ?>" alt="<?= e($_brandAppName) ?>" class="auth-logo-img auth-logo-for-light">
+                <img src="<?= e($_brandLogoDarkUrl) ?>" alt="<?= e($_brandAppName) ?>" class="auth-logo-img auth-logo-for-dark">
+            <?php elseif ($_brandHasAnyLogo): ?>
+                <img src="<?= e($_brandHasCustomLight ? $_brandLogoLightUrl : $_brandLogoDarkUrl) ?>" alt="<?= e($_brandAppName) ?>" class="auth-logo-img">
+            <?php else: ?>
+                <?= svg_icon('anchor') ?>
+            <?php endif; ?>
+        </div>
         <h1><?= _e('auth.forgot_password.heading') ?></h1>
         <p class="text-muted text-sm mt-xs mb-none">
             <?= _e('auth.forgot_password.intro') ?>

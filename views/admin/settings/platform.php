@@ -9,7 +9,11 @@ declare(strict_types=1);
  * @var list<\App\Models\ModuleStateChangeRequest>|null $moduleRequestsHistory
  * @var list<array<string, mixed>> $dashboardWidgets
  * @var \App\DTOs\AppearanceSettingsDto|null $appearanceSettings
+ * @var \App\DTOs\BrandingSettingsDto|null $brandingSettings
  * @var list<\App\Enums\ColorScheme>|null $colorSchemeCases
+ * @var list<\App\Enums\DarkModeMood>|null $darkModeMoodCases
+ * @var list<\App\Enums\BrandLogoDisplayMode>|null $brandLogoDisplayCases
+ * @var array<string, array<string, mixed>>|null $studioPresets
  * @var \App\DTOs\LocalizationSettingsDto|null $localizationSettings
  * @var array<string, array{manifest: \App\DTOs\LocaleManifestDto, translatedKeys: int, referenceKeys: int, coveragePercent: int}>|null $localeCoverageStats
  * @var list<\App\DTOs\Documentation\DocumentationVisibilityItemDto>|null $docVisibilityItems
@@ -22,52 +26,61 @@ $moduleRequestsHistory = $moduleRequestsHistory ?? [];
 $dashboardWidgets      = $dashboardWidgets ?? [];
 $currentUserId         = (int) ($currentUserId ?? 0);
 $colorSchemeCases      = is_array($colorSchemeCases ?? null) ? $colorSchemeCases : \App\Enums\ColorScheme::cases();
+$darkModeMoodCases     = is_array($darkModeMoodCases ?? null) ? $darkModeMoodCases : \App\Enums\DarkModeMood::cases();
+$brandLogoDisplayCases = is_array($brandLogoDisplayCases ?? null) ? $brandLogoDisplayCases : \App\Enums\BrandLogoDisplayMode::cases();
+$studioPresets         = is_array($studioPresets ?? null) ? $studioPresets : [];
 $locCfg                = $localizationSettings ?? null;
 $locStats              = is_array($localeCoverageStats ?? null) ? $localeCoverageStats : [];
 $docVisItems           = is_array($docVisibilityItems ?? null) ? $docVisibilityItems : [];
 
-$defaultPrimaryFallback       = chr(35) . '2563eb';
-$defaultSidebarFallback       = chr(35) . '0f172a';
-$defaultTextMainFallback      = chr(35) . '0f172a';
-$defaultTextSidebarFallback   = chr(35) . 'f8fafc';
-$defaultTextOnPrimaryFallback = chr(35) . 'ffffff';
+$brandingCfg = ($brandingSettings instanceof \App\DTOs\BrandingSettingsDto)
+    ? $brandingSettings
+    : new \App\DTOs\BrandingSettingsDto();
 
 $activeAppearanceScheme = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
     ? $appearanceSettings->colorScheme
     : \App\Enums\ColorScheme::BLUE;
-$customPrimaryVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->customPrimaryColor
-    : $defaultPrimaryFallback;
-$customSidebarVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->customSidebarColor
-    : $defaultSidebarFallback;
-$customTextMainVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->customTextMainColor
-    : $defaultTextMainFallback;
-$customTextSidebarVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->customTextSidebarColor
-    : $defaultTextSidebarFallback;
-$customTextOnPrimaryVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->customTextOnPrimaryColor
-    : $defaultTextOnPrimaryFallback;
-$primaryContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->primaryContrastRatio
-    : 5.17;
-$sidebarContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->sidebarContrastRatio
-    : 16.51;
-$textMainContrastVal = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->textMainContrastRatio
-    : 17.75;
-$wcagPrimaryOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->wcagPrimaryPassed
+$darkSyncEnabled = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->darkSyncEnabled
     : true;
-$wcagSidebarOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->wcagSidebarPassed
-    : true;
-$wcagTextMainOk = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
-    ? $appearanceSettings->wcagTextMainPassed
-    : true;
+$activeDarkMood = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->darkMood
+    : \App\Enums\DarkModeMood::SLATE;
+$lightPaletteDto = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->resolvedLightPalette()
+    : \App\DTOs\CustomModePaletteDto::defaultLight();
+$darkPaletteDto = ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto)
+    ? $appearanceSettings->resolvedDarkPalette()
+    : \App\DTOs\CustomModePaletteDto::defaultDark();
+
+$resolvedTokensByMode = [
+    'light' => ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto && $appearanceSettings->resolvedLightTokens !== [])
+        ? $appearanceSettings->resolvedLightTokens
+        : [],
+    'dark'  => ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto && $appearanceSettings->resolvedDarkTokens !== [])
+        ? $appearanceSettings->resolvedDarkTokens
+        : [],
+];
+$contrastByMode = [
+    'light' => ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto) ? $appearanceSettings->lightContrast : [],
+    'dark'  => ($appearanceSettings instanceof \App\DTOs\AppearanceSettingsDto) ? $appearanceSettings->darkContrast : [],
+];
+$palettesByMode = [
+    'light' => $lightPaletteDto,
+    'dark'  => $darkPaletteDto,
+];
+
+$savedStudioStateJson = (string) json_encode([
+    'color_scheme'      => $activeAppearanceScheme->value,
+    'dark_sync_enabled' => $darkSyncEnabled,
+    'dark_mood'         => $activeDarkMood->value,
+    'light'             => $lightPaletteDto->toArray(),
+    'dark'              => $darkPaletteDto->toArray(),
+], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+$studioPresetsJson = (string) json_encode($studioPresets, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+$defaultLightJson  = (string) json_encode(\App\DTOs\CustomModePaletteDto::defaultLight()->toArray(), JSON_UNESCAPED_SLASHES);
+$defaultDarkJson   = (string) json_encode(\App\DTOs\CustomModePaletteDto::defaultDark()->toArray(), JSON_UNESCAPED_SLASHES);
 
 $csrfToken = e(\App\Core\Session::getCsrfToken());
 ?>
@@ -365,270 +378,560 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
     </div>
 
-    <!-- TAB 3B: ERSCHEINUNGSBILD & GLOBALES FARBSCHEMA (F-062)                  -->
+    <!-- TAB 3B: ERSCHEINUNGSBILD, WHITE-LABELING & CORPORATE-DESIGN-STUDIO (F-062 / F-116) -->
     <!-- ======================================================================= -->
     <div id="tab-appearance" class="tab-content adm-set-panel <?= $activeTab === 'appearance' ? 'active' : '' ?>">
-        <div class="adm-set-toolbar-bar mb-lg">
-            <div class="adm-set-title-group">
-                <h3 class="adm-set-card-title"><?= svg_icon('palette') ?> <?= _e('admin_settings.appearance.heading') ?></h3>
-                <span class="badge badge-primary" id="appearance-active-scheme-badge">
-                    <?= e($activeAppearanceScheme->label()) ?>
+
+        <!-- KARTE 1: MARKENIDENTITÄT & WHITE-LABELING (SCHEMA-UNABHÄNGIG) -->
+        <div class="card mb-lg" id="branding-settings-card">
+            <div class="card-header flex-between">
+                <h3 class="adm-set-card-title"><?= svg_icon('image') ?> <?= _e('admin_settings.branding.heading') ?></h3>
+                <span class="badge <?= ($brandingCfg->hasCustomAppName || $brandingCfg->hasCustomLogoLight || $brandingCfg->hasCustomLogoDark || $brandingCfg->hasCustomFavicon) ? 'badge-primary' : 'badge-neutral' ?>">
+                    <?= e($brandingCfg->appName) ?>
                 </span>
             </div>
-            <div class="action-group">
-                <button type="button" class="btn btn-outline btn-sm" id="btn-reset-appearance-preview"
-                        data-saved-scheme="<?= e($activeAppearanceScheme->value) ?>"
-                        data-saved-primary="<?= e($customPrimaryVal) ?>"
-                        data-saved-sidebar="<?= e($customSidebarVal) ?>"
-                        data-saved-text-main="<?= e($customTextMainVal) ?>"
-                        data-saved-text-sidebar="<?= e($customTextSidebarVal) ?>"
-                        data-saved-text-on-primary="<?= e($customTextOnPrimaryVal) ?>"
-                        data-default-primary="<?= e($defaultPrimaryFallback) ?>"
-                        data-default-sidebar="<?= e($defaultSidebarFallback) ?>"
-                        data-default-text-main="<?= e($defaultTextMainFallback) ?>"
-                        data-default-text-sidebar="<?= e($defaultTextSidebarFallback) ?>"
-                        data-default-text-on-primary="<?= e($defaultTextOnPrimaryFallback) ?>">
-                    <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.appearance.reset_preview_btn') ?>
-                </button>
+            <div class="card-body">
+                <form method="POST" action="/admin/settings/branding" enctype="multipart/form-data" id="form-branding-settings">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+                    <div class="grid-two-col mb-md">
+                        <div class="form-group mb-none">
+                            <label for="brand-name-input"><?= _e('admin_settings.branding.app_name_label') ?></label>
+                            <input type="text"
+                                   id="brand-name-input"
+                                   name="brand_name"
+                                   class="form-control"
+                                   value="<?= e($brandingCfg->appName) ?>"
+                                   maxlength="60"
+                                   required
+                                   placeholder="<?= _e('admin_settings.branding.app_name_ph') ?>">
+                            <small class="form-hint"><?= _e('admin_settings.branding.app_name_hint') ?></small>
+                        </div>
+
+                        <div class="form-group mb-none">
+                            <label for="brand-tagline-input"><?= _e('admin_settings.branding.tagline_label') ?></label>
+                            <input type="text"
+                                   id="brand-tagline-input"
+                                   name="brand_tagline"
+                                   class="form-control"
+                                   value="<?= e($brandingCfg->loginTagline) ?>"
+                                   maxlength="140"
+                                   placeholder="<?= _e('admin_settings.branding.tagline_ph') ?>">
+                            <small class="form-hint"><?= _e('admin_settings.branding.tagline_hint') ?></small>
+                        </div>
+                    </div>
+
+                    <div class="branding-upload-grid mb-md">
+                        <!-- Logo Hell / Standard -->
+                        <div class="branding-upload-box">
+                            <div class="branding-upload-head">
+                                <label for="brand-logo-light-input" class="text-bold mb-none"><?= _e('admin_settings.branding.logo_light_label') ?></label>
+                                <span class="badge <?= $brandingCfg->hasCustomLogoLight ? 'badge-success' : 'badge-neutral' ?>">
+                                    <?= $brandingCfg->hasCustomLogoLight ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.common.standard') ?>
+                                </span>
+                            </div>
+                            <div class="branding-preview-stage is-light-canvas" data-brand-preview-stage="logo_light">
+                                <?php if ($brandingCfg->hasCustomLogoLight): ?>
+                                    <img src="<?= e($brandingCfg->logoLightUrl) ?>" alt="<?= e($brandingCfg->appName) ?>" class="branding-preview-img">
+                                <?php else: ?>
+                                    <span class="branding-preview-empty"><?= svg_icon('anchor') ?> <?= _e('admin_settings.branding.no_logo_uploaded') ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <input type="file"
+                                   id="brand-logo-light-input"
+                                   name="brand_logo_light"
+                                   class="form-control form-control-sm"
+                                   accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml"
+                                   data-brand-file-input="logo_light">
+                            <small class="form-hint"><?= _e('admin_settings.branding.logo_light_hint') ?></small>
+                            <?php if ($brandingCfg->hasCustomLogoLight): ?>
+                                <label class="branding-remove-label">
+                                    <input type="checkbox" name="remove_brand_logo_light" value="1">
+                                    <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_logo_light') ?></span>
+                                </label>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- Logo Dunkel / Sidebar -->
+                        <div class="branding-upload-box">
+                            <div class="branding-upload-head">
+                                <label for="brand-logo-dark-input" class="text-bold mb-none"><?= _e('admin_settings.branding.logo_dark_label') ?></label>
+                                <span class="badge <?= $brandingCfg->hasCustomLogoDark ? 'badge-success' : 'badge-neutral' ?>">
+                                    <?= $brandingCfg->hasCustomLogoDark ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.branding.status_optional') ?>
+                                </span>
+                            </div>
+                            <div class="branding-preview-stage is-dark-canvas" data-brand-preview-stage="logo_dark">
+                                <?php if ($brandingCfg->hasCustomLogoDark): ?>
+                                    <img src="<?= e($brandingCfg->logoDarkUrl) ?>" alt="<?= e($brandingCfg->appName) ?>" class="branding-preview-img">
+                                <?php else: ?>
+                                    <span class="branding-preview-empty"><?= svg_icon('anchor') ?> <?= _e('admin_settings.branding.no_logo_dark_uploaded') ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <input type="file"
+                                   id="brand-logo-dark-input"
+                                   name="brand_logo_dark"
+                                   class="form-control form-control-sm"
+                                   accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml"
+                                   data-brand-file-input="logo_dark">
+                            <small class="form-hint"><?= _e('admin_settings.branding.logo_dark_hint') ?></small>
+                            <?php if ($brandingCfg->hasCustomLogoDark): ?>
+                                <label class="branding-remove-label">
+                                    <input type="checkbox" name="remove_brand_logo_dark" value="1">
+                                    <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_logo_dark') ?></span>
+                                </label>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- Favicon -->
+                        <div class="branding-upload-box">
+                            <div class="branding-upload-head">
+                                <label for="brand-favicon-input" class="text-bold mb-none"><?= _e('admin_settings.branding.favicon_label') ?></label>
+                                <span class="badge <?= $brandingCfg->hasCustomFavicon ? 'badge-success' : 'badge-neutral' ?>">
+                                    <?= $brandingCfg->hasCustomFavicon ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.common.standard') ?>
+                                </span>
+                            </div>
+                            <div class="branding-preview-stage is-light-canvas" data-brand-preview-stage="favicon">
+                                <img src="<?= e($brandingCfg->faviconUrl) ?>" alt="Favicon" class="branding-preview-img is-favicon">
+                            </div>
+                            <input type="file"
+                                   id="brand-favicon-input"
+                                   name="brand_favicon"
+                                   class="form-control form-control-sm"
+                                   accept=".ico,.png,.webp,.svg,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/svg+xml"
+                                   data-brand-file-input="favicon">
+                            <small class="form-hint"><?= _e('admin_settings.branding.favicon_hint') ?></small>
+                            <?php if ($brandingCfg->hasCustomFavicon): ?>
+                                <label class="branding-remove-label">
+                                    <input type="checkbox" name="remove_brand_favicon" value="1">
+                                    <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_favicon') ?></span>
+                                </label>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <div class="branding-option-row mb-md">
+                        <div class="form-group mb-none">
+                            <label for="brand-logo-display-select"><?= _e('admin_settings.branding.logo_display_label') ?></label>
+                            <select id="brand-logo-display-select" name="brand_logo_display" class="form-control">
+                                <?php foreach ($brandLogoDisplayCases as $dispCase): ?>
+                                    <option value="<?= e($dispCase->value) ?>"<?= $brandingCfg->logoDisplayMode === $dispCase ? ' selected' : '' ?>>
+                                        <?= e($dispCase->label()) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <small class="form-hint"><?= _e('admin_settings.branding.logo_display_hint') ?></small>
+                        </div>
+
+                        <label class="branding-toggle-card" for="brand-show-powered-by">
+                            <input type="checkbox"
+                                   id="brand-show-powered-by"
+                                   name="brand_show_powered_by"
+                                   value="1"
+                                   <?= $brandingCfg->showPoweredBy ? 'checked' : '' ?>>
+                            <span>
+                                <strong><?= _e('admin_settings.branding.powered_by_label') ?></strong>
+                                <span class="is-block text-xs text-muted mt-xs"><?= _e('admin_settings.branding.powered_by_hint') ?></span>
+                            </span>
+                        </label>
+                    </div>
+
+                    <div class="form-actions-end">
+                        <button type="submit" class="btn btn-primary" id="btn-save-branding">
+                            <?= svg_icon('check-circle') ?> <?= _e('admin_settings.branding.save_btn') ?>
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
 
-        <form method="POST" action="/admin/settings/appearance" id="form-appearance-settings">
-            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+        <!-- KARTE 2: GLOBALES FARBSCHEMA & CORPORATE-DESIGN-STUDIO -->
+        <div class="card" id="color-scheme-studio-card">
+            <div class="card-header flex-between">
+                <div class="adm-set-title-group">
+                    <h3 class="adm-set-card-title"><?= svg_icon('palette') ?> <?= _e('admin_settings.appearance.heading') ?></h3>
+                    <span class="badge badge-primary" id="appearance-active-scheme-badge">
+                        <?= e($activeAppearanceScheme->label()) ?>
+                    </span>
+                </div>
+                <div class="action-group">
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-reset-appearance-preview"
+                            data-saved-state="<?= e($savedStudioStateJson) ?>"
+                            data-default-light="<?= e($defaultLightJson) ?>"
+                            data-default-dark="<?= e($defaultDarkJson) ?>">
+                        <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.appearance.reset_preview_btn') ?>
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="/admin/settings/appearance" id="form-appearance-settings"
+                      data-studio-presets="<?= e($studioPresetsJson) ?>"
+                      data-brand-name="<?= e($brandingCfg->appName) ?>">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                    <input type="hidden" name="palette_studio_v2" value="1">
+                    <input type="hidden" name="dark_sync_enabled" id="studio-dark-sync-input" value="<?= $darkSyncEnabled ? '1' : '0' ?>">
 
-            <div class="scheme-palette-grid" role="radiogroup" aria-label="<?= _e('admin_settings.appearance.radiogroup_aria') ?>">
-                <?php foreach ($colorSchemeCases as $schemeCase): ?>
-                    <?php
-                    $isSelected = $activeAppearanceScheme === $schemeCase;
-                    $schemeKey = $schemeCase->value;
-                    $defaults = $schemeCase->defaultColors();
-                    ?>
-                    <label class="scheme-palette-card <?= $isSelected ? 'is-selected' : '' ?>"
-                           for="scheme-radio-<?= e($schemeKey) ?>"
-                           data-scheme-card="<?= e($schemeKey) ?>"
-                           data-scheme-primary="<?= e($defaults['primary_light']) ?>"
-                           data-scheme-sidebar="<?= e($defaults['sidebar_bg']) ?>"
-                           data-scheme-text-main="<?= e($defaults['text_main']) ?>"
-                           data-scheme-text-sidebar="<?= e($defaults['text_sidebar']) ?>"
-                           data-scheme-text-on-primary="<?= e($defaults['text_on_primary']) ?>">
-                        <div>
-                            <div class="scheme-palette-card-head">
-                                <span class="scheme-palette-card-title">
-                                    <input type="radio"
-                                           name="color_scheme"
-                                           id="scheme-radio-<?= e($schemeKey) ?>"
-                                           value="<?= e($schemeKey) ?>"
-                                           class="scheme-radio-input"
-                                           <?= $isSelected ? 'checked' : '' ?>>
-                                    <span><?= e($schemeCase->label()) ?></span>
-                                </span>
-                                <?php if ($schemeCase === \App\Enums\ColorScheme::BLUE): ?>
-                                    <span class="badge badge-neutral"><?= _e('admin_settings.common.standard') ?></span>
-                                <?php elseif ($schemeCase->isCustom()): ?>
-                                    <span class="badge badge-primary"><?= _e('admin_settings.appearance.badge_color_picker') ?></span>
-                                <?php else: ?>
-                                    <span class="badge badge-success"><?= _e('admin_settings.appearance.badge_wcag_aa') ?></span>
-                                <?php endif; ?>
-                            </div>
-                            <p class="scheme-palette-card-desc"><?= e($schemeCase->description()) ?></p>
-                        </div>
-
-                        <div class="scheme-swatch-preview" aria-hidden="true">
-                            <div class="scheme-swatch-sidebar swatch-sidebar-<?= e($schemeKey) ?>">
-                                <?= _e('admin_settings.appearance.swatch_navigation') ?>
-                            </div>
-                            <div class="scheme-swatch-main">
-                                <span class="scheme-swatch-aa swatch-text-<?= e($schemeKey) ?>" title="<?= _e('admin_settings.appearance.swatch_typography_title') ?>"><?= _e('admin_settings.appearance.swatch_aa_text') ?></span>
-                                <div class="scheme-swatch-lines">
-                                    <span class="scheme-swatch-line"></span>
-                                    <span class="scheme-swatch-line is-short"></span>
+                    <div class="scheme-palette-grid" role="radiogroup" aria-label="<?= _e('admin_settings.appearance.radiogroup_aria') ?>">
+                        <?php foreach ($colorSchemeCases as $schemeCase): ?>
+                            <?php
+                            $isSelected = $activeAppearanceScheme === $schemeCase;
+                            $schemeKey  = $schemeCase->value;
+                            ?>
+                            <label class="scheme-palette-card <?= $isSelected ? 'is-selected' : '' ?>"
+                                   for="scheme-radio-<?= e($schemeKey) ?>"
+                                   data-scheme-card="<?= e($schemeKey) ?>">
+                                <div>
+                                    <div class="scheme-palette-card-head">
+                                        <span class="scheme-palette-card-title">
+                                            <input type="radio"
+                                                   name="color_scheme"
+                                                   id="scheme-radio-<?= e($schemeKey) ?>"
+                                                   value="<?= e($schemeKey) ?>"
+                                                   class="scheme-radio-input"
+                                                   <?= $isSelected ? 'checked' : '' ?>>
+                                            <span><?= e($schemeCase->label()) ?></span>
+                                        </span>
+                                        <?php if ($schemeCase === \App\Enums\ColorScheme::BLUE): ?>
+                                            <span class="badge badge-neutral"><?= _e('admin_settings.common.standard') ?></span>
+                                        <?php elseif ($schemeCase->isCustom()): ?>
+                                            <span class="badge badge-primary"><?= _e('admin_settings.appearance.badge_color_picker') ?></span>
+                                        <?php else: ?>
+                                            <span class="badge badge-success"><?= _e('admin_settings.appearance.badge_wcag_aa') ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <p class="scheme-palette-card-desc"><?= e($schemeCase->description()) ?></p>
                                 </div>
-                                <span class="scheme-swatch-pill swatch-primary-<?= e($schemeKey) ?>">
-                                    <?= _e('admin_settings.appearance.swatch_action') ?>
-                                </span>
+
+                                <div class="scheme-swatch-preview" aria-hidden="true">
+                                    <div class="scheme-swatch-sidebar swatch-sidebar-<?= e($schemeKey) ?>">
+                                        <?= _e('admin_settings.appearance.swatch_navigation') ?>
+                                    </div>
+                                    <div class="scheme-swatch-main">
+                                        <span class="scheme-swatch-aa swatch-text-<?= e($schemeKey) ?>" title="<?= _e('admin_settings.appearance.swatch_typography_title') ?>"><?= _e('admin_settings.appearance.swatch_aa_text') ?></span>
+                                        <div class="scheme-swatch-lines">
+                                            <span class="scheme-swatch-line"></span>
+                                            <span class="scheme-swatch-line is-short"></span>
+                                        </div>
+                                        <span class="scheme-swatch-pill swatch-primary-<?= e($schemeKey) ?>">
+                                            <?= _e('admin_settings.appearance.swatch_action') ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div id="custom-color-scheme-panel" class="scheme-custom-panel <?= $activeAppearanceScheme->isCustom() ? '' : 'is-hidden' ?>">
+                        <div class="studio-header-bar">
+                            <h4 class="m-none"><?= svg_icon('sliders') ?> <?= _e('admin_settings.appearance.custom_heading') ?></h4>
+                            <div class="action-group">
+                                <a href="/admin/settings/appearance/export" class="btn btn-outline btn-sm" id="btn-studio-export-json">
+                                    <?= svg_icon('download') ?> <?= _e('admin_settings.appearance.export_json_btn') ?>
+                                </a>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-studio-import-json">
+                                    <?= svg_icon('upload') ?> <?= _e('admin_settings.appearance.import_json_btn') ?>
+                                </button>
+                                <input type="file" id="studio-json-import-file" class="studio-file-input-hidden" accept=".json,application/json">
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-custom-colors-default">
+                                    <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.appearance.load_defaults_btn') ?>
+                                </button>
                             </div>
                         </div>
-                    </label>
-                <?php endforeach; ?>
+
+                        <!-- INTERAKTIVE LIVE-VORSCHAU (MINI-UI + SEITEN-MODUS) -->
+                        <div class="studio-preview-stage" id="studio-preview-stage">
+                            <div class="studio-preview-head">
+                                <div class="inline-cluster">
+                                    <strong class="text-sm"><?= svg_icon('eye') ?> <?= _e('admin_settings.appearance.preview_heading') ?></strong>
+                                    <div class="studio-mode-tabs" role="group" aria-label="<?= _e('admin_settings.appearance.preview_layout_aria') ?>">
+                                        <button type="button" class="studio-mode-tab is-active" data-preview-layout="split">
+                                            <?= svg_icon('columns') ?> <?= _e('admin_settings.appearance.preview_split') ?>
+                                        </button>
+                                        <button type="button" class="studio-mode-tab" data-preview-layout="light">
+                                            <?= svg_icon('sun') ?> <?= _e('admin_settings.appearance.mode_light') ?>
+                                        </button>
+                                        <button type="button" class="studio-mode-tab" data-preview-layout="dark">
+                                            <?= svg_icon('moon') ?> <?= _e('admin_settings.appearance.mode_dark') ?>
+                                        </button>
+                                    </div>
+                                </div>
+                                <label class="studio-live-toggle-label" for="studio-live-page-toggle">
+                                    <input type="checkbox" id="studio-live-page-toggle" checked>
+                                    <span><?= _e('admin_settings.appearance.live_page_preview_toggle') ?></span>
+                                </label>
+                            </div>
+
+                            <div class="studio-preview-grid is-split" id="studio-preview-grid">
+                                <?php foreach (['light', 'dark'] as $pvMode): ?>
+                                    <div class="studio-mini-frame" data-studio-preview="<?= e($pvMode) ?>">
+                                        <div class="studio-mini-caption">
+                                            <span><?= $pvMode === 'light' ? _e('admin_settings.appearance.mode_light') : _e('admin_settings.appearance.mode_dark') ?></span>
+                                            <span class="text-mono" data-preview-wcag-summary="<?= e($pvMode) ?>">WCAG AA</span>
+                                        </div>
+                                        <div class="studio-mini-shell">
+                                            <div class="studio-mini-sidebar">
+                                                <div class="studio-mini-brand">
+                                                    <span class="studio-mini-brand-dot"></span>
+                                                    <span class="studio-mini-brand-title" data-preview-brand-name><?= e($brandingCfg->appName) ?></span>
+                                                </div>
+                                                <div class="studio-mini-nav-item is-active"><?= _e('admin_settings.appearance.preview_nav_dashboard') ?></div>
+                                                <div class="studio-mini-nav-item"><?= _e('admin_settings.appearance.preview_nav_tickets') ?></div>
+                                                <div class="studio-mini-nav-item"><?= _e('admin_settings.appearance.preview_nav_cmdb') ?></div>
+                                            </div>
+                                            <div class="studio-mini-main">
+                                                <div class="studio-mini-topbar">
+                                                    <span><?= _e('admin_settings.appearance.preview_topbar_title') ?></span>
+                                                    <span class="studio-mini-badge"><?= _e('admin_settings.appearance.preview_badge_active') ?></span>
+                                                </div>
+                                                <div class="studio-mini-body">
+                                                    <div class="studio-mini-card">
+                                                        <div class="studio-mini-card-head">
+                                                            <span class="studio-mini-card-title"><?= _e('admin_settings.appearance.preview_card_title') ?></span>
+                                                            <span class="studio-mini-muted"><?= _e('admin_settings.appearance.preview_muted_meta') ?></span>
+                                                        </div>
+                                                        <div class="studio-mini-subtext"><?= _e('admin_settings.appearance.preview_card_body') ?></div>
+                                                        <div class="studio-mini-input-row">
+                                                            <div class="studio-mini-input"><?= _e('admin_settings.appearance.preview_input_ph') ?></div>
+                                                            <span class="studio-mini-btn-primary"><?= _e('admin_settings.appearance.swatch_action') ?></span>
+                                                            <span class="studio-mini-btn-outline"><?= _e('admin_settings.appearance.preview_btn_secondary') ?></span>
+                                                        </div>
+                                                        <div class="studio-mini-table-row">
+                                                            <span>INC#2026-12-001</span>
+                                                            <span class="studio-mini-muted"><?= _e('admin_settings.appearance.preview_row_status') ?></span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+
+                        <!-- BEARBEITUNGS-TABS (HELL / DUNKEL) & STARTVORLAGE -->
+                        <div class="studio-toolbar-strip">
+                            <div class="studio-mode-tabs" role="tablist" aria-label="<?= _e('admin_settings.appearance.editor_mode_aria') ?>">
+                                <button type="button" class="studio-mode-tab is-active" role="tab" aria-selected="true" data-studio-edit-mode="light">
+                                    <?= svg_icon('sun') ?> <?= _e('admin_settings.appearance.edit_mode_light') ?>
+                                </button>
+                                <button type="button" class="studio-mode-tab" role="tab" aria-selected="false" data-studio-edit-mode="dark">
+                                    <?= svg_icon('moon') ?> <?= _e('admin_settings.appearance.edit_mode_dark') ?>
+                                    <span class="badge <?= $darkSyncEnabled ? 'badge-info' : 'badge-neutral' ?>" id="studio-dark-sync-badge">
+                                        <?= $darkSyncEnabled ? _e('admin_settings.appearance.dark_sync_auto_badge') : _e('admin_settings.appearance.dark_sync_custom_badge') ?>
+                                    </span>
+                                </button>
+                            </div>
+
+                            <div class="studio-preset-inline">
+                                <label for="studio-preset-select" class="sr-only"><?= _e('admin_settings.appearance.preset_select_label') ?></label>
+                                <select id="studio-preset-select" class="form-control form-control-sm studio-preset-select">
+                                    <?php foreach ($colorSchemeCases as $presetCase): ?>
+                                        <?php if ($presetCase->isCustom()) { continue; } ?>
+                                        <option value="<?= e($presetCase->value) ?>"><?= e($presetCase->label()) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-studio-apply-preset">
+                                    <?= svg_icon('palette') ?> <?= _e('admin_settings.appearance.apply_preset_btn') ?>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- DUNKEL-MODUS-ABLEITUNG & GRUNDSTIMMUNG -->
+                        <div class="studio-dark-sync-bar">
+                            <div class="studio-dark-mood-group">
+                                <label for="studio-dark-mood-select" class="text-sm text-bold mb-none"><?= _e('admin_settings.appearance.dark_mood_label') ?></label>
+                                <select id="studio-dark-mood-select" name="dark_mood" class="form-control form-control-sm studio-preset-select">
+                                    <?php foreach ($darkModeMoodCases as $moodCase): ?>
+                                        <option value="<?= e($moodCase->value) ?>"<?= $activeDarkMood === $moodCase ? ' selected' : '' ?>>
+                                            <?= e($moodCase->label()) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="action-group">
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-derive-dark-from-light">
+                                    <?= svg_icon('zap') ?> <?= _e('admin_settings.appearance.derive_dark_btn') ?>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- BEARBEITUNGS-BEREICHE JE MODUS (HELL & DUNKEL) -->
+                        <?php foreach (['light', 'dark'] as $editMode): ?>
+                            <?php
+                            /** @var \App\DTOs\CustomModePaletteDto $modePalette */
+                            $modePalette  = $palettesByMode[$editMode];
+                            $modeCoreMap  = $modePalette->coreMap();
+                            $modeResolved = $resolvedTokensByMode[$editMode];
+                            $modeContrast = $contrastByMode[$editMode];
+                            ?>
+                            <div id="studio-pane-<?= e($editMode) ?>" class="studio-mode-pane <?= $editMode === 'light' ? '' : 'is-hidden' ?>" data-studio-pane="<?= e($editMode) ?>">
+                                <div class="studio-wcag-header">
+                                    <strong class="text-sm">
+                                        <?= $editMode === 'light' ? _e('admin_settings.appearance.core_colors_light_heading') : _e('admin_settings.appearance.core_colors_dark_heading') ?>
+                                    </strong>
+                                    <button type="button" class="btn btn-outline btn-sm" data-studio-fix-contrast="<?= e($editMode) ?>">
+                                        <?= svg_icon('zap') ?> <?= _e('admin_settings.appearance.fix_contrast_btn') ?>
+                                    </button>
+                                </div>
+
+                                <!-- 7 KERNFARBEN -->
+                                <div class="studio-core-grid">
+                                    <?php foreach (\App\DTOs\CustomModePaletteDto::CORE_KEYS as $coreKey): ?>
+                                        <?php $coreVal = $modeCoreMap[$coreKey]; ?>
+                                        <div class="form-group mb-none">
+                                            <label for="studio-<?= e($editMode) ?>-<?= e($coreKey) ?>-hex">
+                                                <?= _e('admin_settings.appearance.token_' . $coreKey) ?>
+                                            </label>
+                                            <div class="scheme-color-picker-group">
+                                                <input type="color"
+                                                       id="studio-<?= e($editMode) ?>-<?= e($coreKey) ?>-picker"
+                                                       class="scheme-color-input-native"
+                                                       value="<?= e($coreVal) ?>"
+                                                       data-studio-core-picker="<?= e($editMode) ?>:<?= e($coreKey) ?>"
+                                                       aria-label="<?= _e('admin_settings.appearance.token_' . $coreKey) ?>">
+                                                <input type="text"
+                                                       id="studio-<?= e($editMode) ?>-<?= e($coreKey) ?>-hex"
+                                                       name="<?= e($editMode) ?>_<?= e($coreKey) ?>"
+                                                       class="form-control text-mono"
+                                                       value="<?= e($coreVal) ?>"
+                                                       maxlength="7"
+                                                       pattern="^#[0-9a-fA-F]{6}$"
+                                                       data-studio-core-hex="<?= e($editMode) ?>:<?= e($coreKey) ?>"
+                                                       required>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+
+                                <!-- 5 AUFKLAPPBARE FEINTUNING-GRUPPEN -->
+                                <div class="studio-finetune-stack">
+                                    <?php foreach (\App\DTOs\CustomModePaletteDto::OVERRIDE_GROUPS as $groupKey => $groupTokenKeys): ?>
+                                        <?php
+                                        $groupActiveCount = 0;
+                                        foreach ($groupTokenKeys as $gtk) {
+                                            if ($modePalette->override($gtk) !== null) {
+                                                $groupActiveCount++;
+                                            }
+                                        }
+                                        ?>
+                                        <details class="studio-finetune-group" data-studio-override-group="<?= e($editMode) ?>:<?= e($groupKey) ?>"<?= $groupActiveCount > 0 ? ' open' : '' ?>>
+                                            <summary class="studio-finetune-summary">
+                                                <span class="inline-cluster">
+                                                    <?= svg_icon('sliders') ?>
+                                                    <span><?= _e('admin_settings.appearance.group_' . $groupKey) ?></span>
+                                                </span>
+                                                <span class="inline-cluster">
+                                                    <span class="badge <?= $groupActiveCount > 0 ? 'badge-primary' : 'badge-neutral' ?>" data-studio-group-badge="<?= e($editMode) ?>:<?= e($groupKey) ?>">
+                                                        <?= $groupActiveCount > 0
+                                                            ? _e('admin_settings.appearance.group_overrides_active', ['count' => $groupActiveCount])
+                                                            : _e('admin_settings.appearance.group_overrides_auto') ?>
+                                                    </span>
+                                                    <?= svg_icon('chevron-down') ?>
+                                                </span>
+                                            </summary>
+                                            <div class="studio-finetune-body">
+                                                <?php foreach ($groupTokenKeys as $ovKey): ?>
+                                                    <?php
+                                                    $cssVarName = \App\DTOs\CustomModePaletteDto::TOKEN_TO_CSS_VAR[$ovKey];
+                                                    $ovExplicit = $modePalette->override($ovKey);
+                                                    $isOverridden = $ovExplicit !== null;
+                                                    $displayVal = $isOverridden
+                                                        ? $ovExplicit
+                                                        : ($modeResolved[$cssVarName] ?? $modeCoreMap['bg_surface']);
+                                                    ?>
+                                                    <div class="studio-override-field <?= $isOverridden ? 'is-overridden' : '' ?>" data-studio-override-card="<?= e($editMode) ?>:<?= e($ovKey) ?>">
+                                                        <div class="studio-override-head">
+                                                            <label class="studio-override-label" for="studio-<?= e($editMode) ?>-ov-<?= e($ovKey) ?>-hex">
+                                                                <?= _e('admin_settings.appearance.token_' . $ovKey) ?>
+                                                            </label>
+                                                            <label class="studio-override-auto-toggle">
+                                                                <input type="checkbox"
+                                                                       name="<?= e($editMode) ?>_override_enabled_<?= e($ovKey) ?>"
+                                                                       value="1"
+                                                                       data-studio-override-toggle="<?= e($editMode) ?>:<?= e($ovKey) ?>"
+                                                                       <?= $isOverridden ? 'checked' : '' ?>>
+                                                                <span><?= _e('admin_settings.appearance.override_custom_label') ?></span>
+                                                            </label>
+                                                        </div>
+                                                        <div class="text-xs text-mono text-muted"><?= e($cssVarName) ?></div>
+                                                        <div class="scheme-color-picker-group">
+                                                            <input type="color"
+                                                                   id="studio-<?= e($editMode) ?>-ov-<?= e($ovKey) ?>-picker"
+                                                                   class="scheme-color-input-native"
+                                                                   value="<?= e($displayVal) ?>"
+                                                                   data-studio-override-picker="<?= e($editMode) ?>:<?= e($ovKey) ?>"
+                                                                   aria-label="<?= _e('admin_settings.appearance.token_' . $ovKey) ?>">
+                                                            <input type="text"
+                                                                   id="studio-<?= e($editMode) ?>-ov-<?= e($ovKey) ?>-hex"
+                                                                   name="<?= e($editMode) ?>_override_<?= e($ovKey) ?>"
+                                                                   class="form-control form-control-sm text-mono"
+                                                                   value="<?= e($displayVal) ?>"
+                                                                   maxlength="7"
+                                                                   pattern="^#[0-9a-fA-F]{6}$"
+                                                                   data-studio-override-hex="<?= e($editMode) ?>:<?= e($ovKey) ?>">
+                                                        </div>
+                                                    </div>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </details>
+                                    <?php endforeach; ?>
+                                </div>
+
+                                <!-- 5-PUNKTE-WCAG-2.1-KONTRASTPRÜFUNG FÜR DIESEN MODUS -->
+                                <div class="studio-wcag-grid" data-studio-wcag-grid="<?= e($editMode) ?>">
+                                    <?php foreach (['text_main', 'text_secondary', 'sidebar', 'primary', 'topbar'] as $wcagKey): ?>
+                                        <?php
+                                        $wInfo   = $modeContrast[$wcagKey] ?? ['ratio' => 7.0, 'passed' => true];
+                                        $wRatio  = (float) ($wInfo['ratio'] ?? 7.0);
+                                        $wPassed = (bool) ($wInfo['passed'] ?? true);
+                                        ?>
+                                        <div class="studio-wcag-card">
+                                            <div>
+                                                <div class="text-xs text-muted"><?= _e('admin_settings.appearance.wcag_pair_' . $wcagKey) ?></div>
+                                                <strong class="text-mono" data-wcag-ratio="<?= e($editMode) ?>:<?= e($wcagKey) ?>"><?= _e('admin_settings.appearance.wcag_ratio', ['ratio' => format_number($wRatio, 2)]) ?></strong>
+                                            </div>
+                                            <span class="badge <?= $wPassed ? 'badge-success' : 'badge-warning' ?>" data-wcag-badge="<?= e($editMode) ?>:<?= e($wcagKey) ?>">
+                                                <?= $wPassed ? _e('admin_settings.appearance.wcag_passed') : _e('admin_settings.appearance.wcag_check') ?>
+                                            </span>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div class="card bg-subtle mb-lg">
+                        <div class="card-body flex-between">
+                            <div>
+                                <strong><?= _e('admin_settings.appearance.theme_interplay_title') ?></strong>
+                                <p class="text-muted text-sm mb-none">
+                                    <?= _e('admin_settings.appearance.theme_interplay_desc') ?>
+                                </p>
+                            </div>
+                            <div class="theme-switcher-group" role="group" aria-label="<?= _e('admin_settings.appearance.theme_switcher_aria') ?>">
+                                <button type="button" class="theme-switcher-btn" data-theme-set="system" aria-pressed="false">
+                                    <?= svg_icon('workstation') ?>
+                                    <span><?= _e('admin_settings.appearance.theme_system') ?></span>
+                                </button>
+                                <button type="button" class="theme-switcher-btn" data-theme-set="light" aria-pressed="false">
+                                    <?= svg_icon('sun') ?>
+                                    <span><?= _e('admin_settings.appearance.theme_light') ?></span>
+                                </button>
+                                <button type="button" class="theme-switcher-btn" data-theme-set="dark" aria-pressed="false">
+                                    <?= svg_icon('moon') ?>
+                                    <span><?= _e('admin_settings.appearance.theme_dark') ?></span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions-end">
+                        <button type="submit" class="btn btn-primary" id="btn-save-appearance">
+                            <?= svg_icon('check-circle') ?> <?= _e('admin_settings.appearance.save_btn') ?>
+                        </button>
+                    </div>
+                </form>
             </div>
-
-            <div id="custom-color-scheme-panel" class="scheme-custom-panel <?= $activeAppearanceScheme->isCustom() ? '' : 'is-hidden' ?>">
-                <div class="flex-between mb-md">
-                    <h4 class="m-none"><?= svg_icon('sliders') ?> <?= _e('admin_settings.appearance.custom_heading') ?></h4>
-                    <div class="action-group">
-                        <button type="button" class="btn btn-outline btn-sm" id="btn-auto-tune-text-colors"
-                                title="<?= _e('admin_settings.appearance.auto_tune_title') ?>">
-                            <?= svg_icon('zap') ?> <?= _e('admin_settings.appearance.auto_tune_btn') ?>
-                        </button>
-                        <button type="button" class="btn btn-outline btn-sm" id="btn-custom-colors-default">
-                            <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.appearance.load_defaults_btn') ?>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="grid-two-col mb-md">
-                    <div class="form-group mb-none">
-                        <label for="custom-primary-hex"><?= _e('admin_settings.appearance.primary_label') ?></label>
-                        <div class="scheme-color-picker-group">
-                            <input type="color"
-                                   id="custom-primary-picker"
-                                   class="scheme-color-input-native"
-                                   value="<?= e($customPrimaryVal) ?>"
-                                   aria-label="<?= _e('admin_settings.appearance.primary_picker_aria') ?>">
-                            <input type="text"
-                                   id="custom-primary-hex"
-                                   name="custom_primary_color"
-                                   class="form-control text-mono"
-                                   value="<?= e($customPrimaryVal) ?>"
-                                   maxlength="7"
-                                   pattern="^#[0-9a-fA-F]{6}$"
-                                   required>
-                        </div>
-                    </div>
-
-                    <div class="form-group mb-none">
-                        <label for="custom-sidebar-hex"><?= _e('admin_settings.appearance.sidebar_label') ?></label>
-                        <div class="scheme-color-picker-group">
-                            <input type="color"
-                                   id="custom-sidebar-picker"
-                                   class="scheme-color-input-native"
-                                   value="<?= e($customSidebarVal) ?>"
-                                   aria-label="<?= _e('admin_settings.appearance.sidebar_picker_aria') ?>">
-                            <input type="text"
-                                   id="custom-sidebar-hex"
-                                   name="custom_sidebar_color"
-                                   class="form-control text-mono"
-                                   value="<?= e($customSidebarVal) ?>"
-                                   maxlength="7"
-                                   pattern="^#[0-9a-fA-F]{6}$"
-                                   required>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="scheme-typography-grid">
-                    <div class="form-group mb-none">
-                        <label for="custom-text-main-hex"><?= _e('admin_settings.appearance.text_main_label') ?></label>
-                        <div class="scheme-color-picker-group">
-                            <input type="color"
-                                   id="custom-text-main-picker"
-                                   class="scheme-color-input-native"
-                                   value="<?= e($customTextMainVal) ?>"
-                                   aria-label="<?= _e('admin_settings.appearance.text_main_picker_aria') ?>">
-                            <input type="text"
-                                   id="custom-text-main-hex"
-                                   name="custom_text_main_color"
-                                   class="form-control text-mono"
-                                   value="<?= e($customTextMainVal) ?>"
-                                   maxlength="7"
-                                   pattern="^#[0-9a-fA-F]{6}$"
-                                   required>
-                        </div>
-                    </div>
-
-                    <div class="form-group mb-none">
-                        <label for="custom-text-sidebar-hex"><?= _e('admin_settings.appearance.text_sidebar_label') ?></label>
-                        <div class="scheme-color-picker-group">
-                            <input type="color"
-                                   id="custom-text-sidebar-picker"
-                                   class="scheme-color-input-native"
-                                   value="<?= e($customTextSidebarVal) ?>"
-                                   aria-label="<?= _e('admin_settings.appearance.text_sidebar_picker_aria') ?>">
-                            <input type="text"
-                                   id="custom-text-sidebar-hex"
-                                   name="custom_text_sidebar_color"
-                                   class="form-control text-mono"
-                                   value="<?= e($customTextSidebarVal) ?>"
-                                   maxlength="7"
-                                   pattern="^#[0-9a-fA-F]{6}$"
-                                   required>
-                        </div>
-                    </div>
-
-                    <div class="form-group mb-none">
-                        <label for="custom-text-on-primary-hex"><?= _e('admin_settings.appearance.text_on_primary_label') ?></label>
-                        <div class="scheme-color-picker-group">
-                            <input type="color"
-                                   id="custom-text-on-primary-picker"
-                                   class="scheme-color-input-native"
-                                   value="<?= e($customTextOnPrimaryVal) ?>"
-                                   aria-label="<?= _e('admin_settings.appearance.text_on_primary_picker_aria') ?>">
-                            <input type="text"
-                                   id="custom-text-on-primary-hex"
-                                   name="custom_text_on_primary_color"
-                                   class="form-control text-mono"
-                                   value="<?= e($customTextOnPrimaryVal) ?>"
-                                   maxlength="7"
-                                   pattern="^#[0-9a-fA-F]{6}$"
-                                   required>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="scheme-wcag-grid">
-                    <div class="scheme-wcag-box">
-                        <div>
-                            <div class="text-xs text-muted"><?= _e('admin_settings.appearance.wcag_text_main_label') ?></div>
-                            <strong class="text-mono" id="wcag-text-main-ratio-label"><?= _e('admin_settings.appearance.wcag_ratio', ['ratio' => format_number($textMainContrastVal, 2)]) ?></strong>
-                        </div>
-                        <span class="badge <?= $wcagTextMainOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-text-main-badge">
-                            <?= $wcagTextMainOk ? _e('admin_settings.appearance.wcag_passed') : _e('admin_settings.appearance.wcag_check') ?>
-                        </span>
-                    </div>
-
-                    <div class="scheme-wcag-box">
-                        <div>
-                            <div class="text-xs text-muted"><?= _e('admin_settings.appearance.wcag_sidebar_label') ?></div>
-                            <strong class="text-mono" id="wcag-sidebar-ratio-label"><?= _e('admin_settings.appearance.wcag_ratio', ['ratio' => format_number($sidebarContrastVal, 2)]) ?></strong>
-                        </div>
-                        <span class="badge <?= $wcagSidebarOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-sidebar-badge">
-                            <?= $wcagSidebarOk ? _e('admin_settings.appearance.wcag_passed') : _e('admin_settings.appearance.wcag_check') ?>
-                        </span>
-                    </div>
-
-                    <div class="scheme-wcag-box">
-                        <div>
-                            <div class="text-xs text-muted"><?= _e('admin_settings.appearance.wcag_primary_label') ?></div>
-                            <strong class="text-mono" id="wcag-primary-ratio-label"><?= _e('admin_settings.appearance.wcag_ratio', ['ratio' => format_number($primaryContrastVal, 2)]) ?></strong>
-                        </div>
-                        <span class="badge <?= $wcagPrimaryOk ? 'badge-success' : 'badge-warning' ?>" id="wcag-primary-badge">
-                            <?= $wcagPrimaryOk ? _e('admin_settings.appearance.wcag_passed') : _e('admin_settings.appearance.wcag_check') ?>
-                        </span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card bg-subtle mb-lg">
-                <div class="card-body flex-between">
-                    <div>
-                        <strong><?= _e('admin_settings.appearance.theme_interplay_title') ?></strong>
-                        <p class="text-muted text-sm mb-none">
-                            <?= _e('admin_settings.appearance.theme_interplay_desc') ?>
-                        </p>
-                    </div>
-                    <div class="theme-switcher-group" role="group" aria-label="<?= _e('admin_settings.appearance.theme_switcher_aria') ?>">
-                        <button type="button" class="theme-switcher-btn" data-theme-set="system" aria-pressed="false">
-                            <?= svg_icon('workstation') ?>
-                            <span><?= _e('admin_settings.appearance.theme_system') ?></span>
-                        </button>
-                        <button type="button" class="theme-switcher-btn" data-theme-set="light" aria-pressed="false">
-                            <?= svg_icon('sun') ?>
-                            <span><?= _e('admin_settings.appearance.theme_light') ?></span>
-                        </button>
-                        <button type="button" class="theme-switcher-btn" data-theme-set="dark" aria-pressed="false">
-                            <?= svg_icon('moon') ?>
-                            <span><?= _e('admin_settings.appearance.theme_dark') ?></span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-actions-end">
-                <button type="submit" class="btn btn-primary" id="btn-save-appearance">
-                    <?= svg_icon('check-circle') ?> <?= _e('admin_settings.appearance.save_btn') ?>
-                </button>
-            </div>
-        </form>
+        </div>
     </div>
 
     <!-- ======================================================================= -->

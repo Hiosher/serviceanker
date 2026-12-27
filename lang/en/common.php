@@ -112,6 +112,7 @@ return [
 
     'footer' => [
         'aria'          => 'License and source code notice',
+        'powered_by'    => 'Powered by ServiceAnker',
         'free_software' => 'Free Software under',
         'homepage'      => 'Project Site',
         'source_code'   => 'Source Code',

@@ -19,6 +19,10 @@
     --border-input-hover: #94a3b8;
     --bg-input: #f8fafc;
     --bg-disabled: #f1f5f9;
+    --bg-topbar: var(--bg-surface);
+    --border-topbar: var(--border-color);
+    --text-topbar: var(--text-main);
+    --text-topbar-muted: var(--text-muted);
     --primary: #2563eb;
     --primary-hover: #1d4ed8;
     --primary-light: #dbeafe;
@@ -693,6 +697,138 @@ textarea:focus-visible,
     white-space: nowrap;
 }
 
+/* Custom Brand Logos in Sidebar & Auth Views (F-116) */
+.brand-logo-expanded {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    max-width: 155px;
+}
+
+.sidebar-brand.is-logo-only .brand-logo-expanded {
+    max-width: 175px;
+}
+
+.brand-logo-img {
+    display: block;
+    max-height: 30px;
+    max-width: 100%;
+    width: auto;
+    object-fit: contain;
+}
+
+.sidebar-brand.is-logo-only .brand-logo-img {
+    max-height: 34px;
+}
+
+.brand-logo-collapsed {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.brand-collapsed-favicon {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    display: block;
+    border-radius: 4px;
+}
+
+/* Sidebar Light/Dark Logo Umschaltung anhand Sidebar-Hintergrund-Luminanz (F-116) */
+.brand-logo-for-light-sidebar {
+    display: none;
+}
+
+.brand-logo-for-dark-sidebar {
+    display: block;
+}
+
+html[data-sidebar-tone-light="light"] .brand-logo-for-light-sidebar {
+    display: block;
+}
+
+html[data-sidebar-tone-light="light"] .brand-logo-for-dark-sidebar {
+    display: none;
+}
+
+html[data-theme="dark"][data-sidebar-tone-dark="light"] .brand-logo-for-light-sidebar {
+    display: block;
+}
+
+html[data-theme="dark"][data-sidebar-tone-dark="light"] .brand-logo-for-dark-sidebar {
+    display: none;
+}
+
+html[data-theme="dark"][data-sidebar-tone-dark="dark"] .brand-logo-for-light-sidebar {
+    display: none;
+}
+
+html[data-theme="dark"][data-sidebar-tone-dark="dark"] .brand-logo-for-dark-sidebar {
+    display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"])[data-sidebar-tone-dark="light"] .brand-logo-for-light-sidebar {
+        display: block;
+    }
+
+    html:not([data-theme="light"])[data-sidebar-tone-dark="light"] .brand-logo-for-dark-sidebar {
+        display: none;
+    }
+
+    html:not([data-theme="light"])[data-sidebar-tone-dark="dark"] .brand-logo-for-light-sidebar {
+        display: none;
+    }
+
+    html:not([data-theme="light"])[data-sidebar-tone-dark="dark"] .brand-logo-for-dark-sidebar {
+        display: block;
+    }
+}
+
+/* Auth / Login / Wartungs-Logo Hell/Dunkel-Umschaltung (F-116) */
+.auth-logo-custom {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.6rem;
+}
+
+.auth-logo-img {
+    display: block;
+    max-height: 52px;
+    max-width: 240px;
+    width: auto;
+    object-fit: contain;
+}
+
+.auth-logo-for-dark {
+    display: none;
+}
+
+html[data-theme="dark"] .auth-logo-for-light {
+    display: none;
+}
+
+html[data-theme="dark"] .auth-logo-for-dark {
+    display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) .auth-logo-for-light {
+        display: none;
+    }
+
+    html:not([data-theme="light"]) .auth-logo-for-dark {
+        display: block;
+    }
+}
+
+.auth-tagline {
+    line-height: 1.4;
+}
+
 .sidebar-toggle-btn {
     background: transparent;
     border: none;
@@ -905,10 +1041,15 @@ textarea:focus-visible,
 
 /* Collapsed Sidebar behavior (Icon-Rail + Flyout) */
 .layout-app.sidebar-collapsed .brand-text,
+.layout-app.sidebar-collapsed .brand-logo-expanded,
 .layout-app.sidebar-collapsed .nav-section-title > span:not(.nav-section-icon),
 .layout-app.sidebar-collapsed .nav-section-arrow,
 .layout-app.sidebar-collapsed .app-sidebar .nav-group-items {
     display: none;
+}
+
+.layout-app.sidebar-collapsed .brand-logo-collapsed {
+    display: inline-flex;
 }
 
 .layout-app.sidebar-collapsed .sidebar-footer {
@@ -1050,8 +1191,9 @@ textarea:focus-visible,
 }
 
 .app-topbar {
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-topbar);
+    border-bottom: 1px solid var(--border-topbar);
+    color: var(--text-topbar);
     padding: 0.75rem 1.75rem;
     display: flex;
     align-items: center;
@@ -1073,7 +1215,7 @@ textarea:focus-visible,
     margin: 0;
     font-size: 1.15rem;
     font-weight: 600;
-    color: var(--text-main);
+    color: var(--text-topbar);
     letter-spacing: -0.01em;
 }
 
@@ -1091,9 +1233,9 @@ textarea:focus-visible,
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    border: 1px solid var(--border-color);
-    background: var(--bg-surface);
-    color: var(--text-muted);
+    border: 1px solid var(--border-topbar);
+    background: var(--bg-topbar);
+    color: var(--text-topbar-muted);
     cursor: pointer;
     text-decoration: none;
     transition: background-color 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
@@ -1116,11 +1258,11 @@ textarea:focus-visible,
 .sidebar-mobile-toggle {
     display: none;
     background: transparent;
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--border-topbar);
     border-radius: 6px;
     padding: 0.35rem;
     cursor: pointer;
-    color: var(--text-main);
+    color: var(--text-topbar);
 }
 
 .sidebar-backdrop {
