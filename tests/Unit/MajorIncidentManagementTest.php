@@ -124,6 +124,7 @@ final class MajorIncidentManagementTest
         $this->testCloseMajorIncidentAndPir();
         $this->testModuleManagementDualControlIntegration();
         $this->testWarRoomViewRendersCompletely();
+        $this->testMajorIncidentControllerIndexRendersAndFiltersCountsSafely();
 
         echo "[OK] MajorIncidentManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -221,6 +222,12 @@ final class MajorIncidentManagementTest
         $this->assertSame('badge-info', MajorIncidentStatus::MITIGATED->badgeClass());
         $this->assertSame('badge-success', MajorIncidentStatus::RESOLVED->badgeClass());
         $this->assertSame('badge-secondary', MajorIncidentStatus::CLOSED->badgeClass());
+
+        $this->assert(MajorIncidentStatus::ACTIVE->isActive(), 'ACTIVE is active');
+        $this->assert(MajorIncidentStatus::MONITORING->isActive(), 'MONITORING is active');
+        $this->assert(!MajorIncidentStatus::MITIGATED->isActive(), 'MITIGATED is not active');
+        $this->assert(!MajorIncidentStatus::RESOLVED->isActive(), 'RESOLVED is not active');
+        $this->assert(!MajorIncidentStatus::CLOSED->isActive(), 'CLOSED is not active');
 
         $this->assert(!MajorIncidentStatus::ACTIVE->isTerminal(), 'ACTIVE is not terminal');
         $this->assert(MajorIncidentStatus::CLOSED->isTerminal(), 'CLOSED is terminal');
@@ -909,6 +916,270 @@ final class MajorIncidentManagementTest
         $this->assert(isset($report['timeline']), 'Report enthält timeline');
     }
 
+    /**
+     * Regressionstest: GET /major-incidents darf nach der Deklaration eines Major Incidents
+     * keinen HTTP 500 (Call to undefined method MajorIncidentStatus::isActive()) auslösen,
+     * muss den Gesamt-Tab-Zähler ('total') korrekt ausweisen und vertrauliche Center aus Zählern/MTTR ausschließen.
+     */
+    public function testMajorIncidentControllerIndexRendersAndFiltersCountsSafely(): void
+    {
+        require_once dirname(__DIR__, 2) . '/app/Core/View.php';
+
+        $pdo = new MockMajorIncidentPdo();
+        $tPublicActive = $this->createDummyTicket(10, TicketStatus::IN_PROGRESS, Impact::CRITICAL, Urgency::CRITICAL, Priority::P1_CRITICAL);
+        $tPublicResolved = new Ticket(
+            id: 11,
+            ticketNumber: 'INC#2026-10-29-0002',
+            type: TicketType::INCIDENT,
+            catalogItemId: null,
+            catalogItemName: null,
+            requesterId: 100,
+            requesterName: 'Klaus Kunde',
+            requesterDepartment: 'IT',
+            assignedAgentId: 2,
+            assignedAgentName: 'Admin User',
+            masterTicketId: null,
+            title: 'Netzwerk-Core gestört',
+            description: 'Paketverluste im Backbone',
+            category: 'Netzwerk',
+            status: TicketStatus::RESOLVED,
+            impact: Impact::CRITICAL,
+            urgency: Urgency::CRITICAL,
+            priority: Priority::P1_CRITICAL,
+            customFields: null,
+            resolutionSummary: 'Redundanzpfad aktiviert',
+            version: 1,
+            resolvedAt: $this->now,
+            closedAt: null,
+            createdAt: $this->now->modify('-60 minutes'),
+            updatedAt: $this->now,
+            serviceCenterId: 1,
+            serviceCenterName: 'IT Operations'
+        );
+        $tConfidential = new Ticket(
+            id: 12,
+            ticketNumber: 'INC#2026-10-29-0003',
+            type: TicketType::INCIDENT,
+            catalogItemId: null,
+            catalogItemName: null,
+            requesterId: 101,
+            requesterName: 'HR Leitung',
+            requesterDepartment: 'HR',
+            assignedAgentId: 3,
+            assignedAgentName: 'HR Agent',
+            masterTicketId: null,
+            title: 'Vertraulicher HR-Ausfall',
+            description: 'Lohnabrechnung gestört',
+            category: 'HR',
+            status: TicketStatus::IN_PROGRESS,
+            impact: Impact::CRITICAL,
+            urgency: Urgency::CRITICAL,
+            priority: Priority::P1_CRITICAL,
+            customFields: null,
+            resolutionSummary: null,
+            version: 1,
+            resolvedAt: null,
+            closedAt: null,
+            createdAt: $this->now->modify('-30 minutes'),
+            updatedAt: $this->now,
+            serviceCenterId: 2,
+            serviceCenterName: 'HR Vertraulich'
+        );
+
+        $tickets = [
+            10 => $tPublicActive,
+            11 => $tPublicResolved,
+            12 => $tConfidential,
+        ];
+        $incidents = [
+            1 => new MajorIncident(
+                id: 1,
+                ticketId: 10,
+                commanderUserId: 2,
+                bridgeUrl: 'https://teams.example/erp',
+                businessImpact: 'ERP-Ausfall betrifft alle Standorte',
+                currentStatus: MajorIncidentStatus::ACTIVE,
+                startedAt: $this->now->modify('-20 minutes'),
+                mitigatedAt: null,
+                resolvedAt: null,
+                nextBroadcastDueAt: $this->now->modify('+10 minutes'),
+                pirSummary: null,
+                createdAt: $this->now->modify('-20 minutes'),
+                updatedAt: $this->now,
+                ticketNumber: 'INC#2026-10-29-0001',
+                ticketTitle: 'ERP-Server nicht erreichbar',
+                commanderName: 'Admin User'
+            ),
+            2 => new MajorIncident(
+                id: 2,
+                ticketId: 11,
+                commanderUserId: 2,
+                bridgeUrl: null,
+                businessImpact: 'Backbone-Ausfall behoben',
+                currentStatus: MajorIncidentStatus::RESOLVED,
+                startedAt: $this->now->modify('-60 minutes'),
+                mitigatedAt: $this->now->modify('-30 minutes'),
+                resolvedAt: $this->now,
+                nextBroadcastDueAt: null,
+                pirSummary: null,
+                createdAt: $this->now->modify('-60 minutes'),
+                updatedAt: $this->now,
+                ticketNumber: 'INC#2026-10-29-0002',
+                ticketTitle: 'Netzwerk-Core gestört',
+                commanderName: 'Admin User'
+            ),
+            3 => new MajorIncident(
+                id: 3,
+                ticketId: 12,
+                commanderUserId: 3,
+                bridgeUrl: null,
+                businessImpact: 'Vertraulicher Gehaltslauf gestört',
+                currentStatus: MajorIncidentStatus::MONITORING,
+                startedAt: $this->now->modify('-30 minutes'),
+                mitigatedAt: null,
+                resolvedAt: null,
+                nextBroadcastDueAt: $this->now->modify('+15 minutes'),
+                pirSummary: null,
+                createdAt: $this->now->modify('-30 minutes'),
+                updatedAt: $this->now,
+                ticketNumber: 'INC#2026-10-29-0003',
+                ticketTitle: 'Vertraulicher HR-Ausfall',
+                commanderName: 'HR Agent'
+            ),
+        ];
+        $responders = [];
+
+        $miRepo = $this->createMockMajorIncidentRepo($pdo, $incidents, $responders);
+        $ticketRepo = $this->createMockTicketRepo($pdo, $tickets);
+        $now = $this->now;
+        $scRepo = new class($pdo, $now) extends \App\Repositories\ServiceCenterRepository {
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) {
+                parent::__construct($pdo);
+            }
+
+            public function findById(int $id): ?\App\Models\ServiceCenter {
+                return new \App\Models\ServiceCenter(
+                    id: $id,
+                    slug: $id === 2 ? 'hr-conf' : 'it-ops',
+                    codePrefix: $id === 2 ? 'HR' : 'IT',
+                    name: $id === 2 ? 'HR Vertraulich' : 'IT Operations',
+                    description: null,
+                    isConfidential: $id === 2,
+                    isActive: true,
+                    createdAt: $this->now,
+                    updatedAt: $this->now,
+                );
+            }
+
+            public function isUserAssignedToCenter(int $serviceCenterId, int $userId): bool {
+                return $serviceCenterId === 1 || $userId === 3;
+            }
+        };
+
+        $service = new MajorIncidentService(
+            pdo: $pdo,
+            majorIncidentRepository: $miRepo,
+            timelineRepository: $this->createMockTimelineRepo($pdo),
+            auditLogRepository: $this->createMockAuditRepo($pdo),
+            ticketRepository: $ticketRepo,
+            clock: $this->clock,
+            serviceCenterRepository: $scRepo
+        );
+        $controller = new \App\Controllers\MajorIncidentController(
+            majorIncidentService:    $service,
+            majorIncidentRepository: $miRepo,
+            ticketRepository:        $ticketRepo,
+            serviceCenterRepository: $scRepo,
+        );
+
+        $previousSession = $_SESSION ?? [];
+        $previousServer = $_SERVER;
+        $previousGet = $_GET;
+        $capturedHtml = '';
+        $capturedStatus = 0;
+        $warnings = [];
+        $prevHandler = set_error_handler(static function (int $severity, string $message, string $file, int $line) use (&$warnings): bool {
+            if ((error_reporting() & $severity) === 0) {
+                return false;
+            }
+            $warnings[] = "{$message} ({$file}:{$line})";
+            return true;
+        });
+
+        try {
+            \App\Core\Response::$htmlHandler = static function (string $html, int $status) use (&$capturedHtml, &$capturedStatus): never {
+                $capturedHtml = $html;
+                $capturedStatus = $status;
+                throw new RuntimeException('__HTML_CAPTURED__');
+            };
+
+            // 1. System-Admin sieht alle 3 Major Incidents inkl. vertraulichem Center
+            $_SESSION = [
+                'user_id'     => 1,
+                'role'        => 'admin',
+                'role_slug'   => 'admin',
+                'base_role'   => 'admin',
+                'permissions' => ['major_incident.view'],
+                'csrf_token'  => 'test-csrf',
+            ];
+            $_GET = [];
+            $_SERVER['REQUEST_METHOD'] = 'GET';
+            $_SERVER['REQUEST_URI'] = '/major-incidents';
+
+            try {
+                $controller->index(new \App\Core\Request());
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__HTML_CAPTURED__') {
+                    throw $e;
+                }
+            }
+
+            $this->assertSame(200, $capturedStatus, 'GET /major-incidents liefert HTTP 200 für Admin bei aktiven Major Incidents');
+            $this->assertSame([], $warnings, 'GET /major-incidents erzeugt für Admin keine PHP-Warnungen: ' . implode('; ', $warnings));
+            $this->assert(str_contains($capturedHtml, 'ERP-Server nicht erreichbar'), 'Admin sieht aktiven Major Incident in der Liste');
+            $this->assert(str_contains($capturedHtml, 'Vertraulicher HR-Ausfall'), 'Admin sieht vertraulichen Major Incident in der Liste');
+            $this->assert(str_contains($capturedHtml, 'Alle (3)'), 'Filter-Tab Alle zeigt korrekten total-Zähler (3) für Admin');
+            $this->assert(str_contains($capturedHtml, 'Aktive Krisen &amp; Monitoring (2)'), 'Filter-Tab Aktive Krisen & Monitoring zeigt 2 für Admin');
+            $this->assert(str_contains($capturedHtml, '60 <span'), 'KPI-Karte MTTR zeigt berechnete Ø Wiederherstellungszeit (60 Min.)');
+
+            // 2. Normaler Agent ohne Zugang zu SC 2 (vertraulich) sieht nur die 2 öffentlichen Incidents
+            $_SESSION = [
+                'user_id'     => 2,
+                'role'        => 'agent',
+                'role_slug'   => 'agent',
+                'base_role'   => 'agent',
+                'permissions' => ['major_incident.view'],
+                'csrf_token'  => 'test-csrf',
+            ];
+            $capturedHtml = '';
+            $capturedStatus = 0;
+
+            try {
+                $controller->index(new \App\Core\Request());
+            } catch (RuntimeException $e) {
+                if ($e->getMessage() !== '__HTML_CAPTURED__') {
+                    throw $e;
+                }
+            }
+
+            $this->assertSame(200, $capturedStatus, 'GET /major-incidents liefert HTTP 200 für Agent mit eingeschränktem SC-Zugriff');
+            $this->assertSame([], $warnings, 'GET /major-incidents erzeugt für Agent keine PHP-Warnungen: ' . implode('; ', $warnings));
+            $this->assert(str_contains($capturedHtml, 'ERP-Server nicht erreichbar'), 'Agent sieht öffentlichen Major Incident');
+            $this->assert(!str_contains($capturedHtml, 'Vertraulicher HR-Ausfall'), 'Agent sieht vertraulichen Major Incident nicht');
+            $this->assert(str_contains($capturedHtml, 'Alle (2)'), 'Filter-Tab Alle zählt für Agent nur sichtbare Major Incidents (2, kein Leak)');
+        } finally {
+            \App\Core\Response::$htmlHandler = null;
+            if ($prevHandler !== null) {
+                set_error_handler($prevHandler);
+            } else {
+                restore_error_handler();
+            }
+            $_SESSION = $previousSession;
+            $_SERVER = $previousServer;
+            $_GET = $previousGet;
+        }
+    }
+
     public function testModuleManagementDualControlIntegration(): void
     {
         $pdo = new MockMajorIncidentPdo();
@@ -1086,6 +1357,31 @@ final class MajorIncidentManagementTest
 
             public function findById(int $id): ?MajorIncident {
                 return $this->incidents[$id] ?? null;
+            }
+
+            public function findAll(?string $statusFilter = null, int $limit = 25, int $offset = 0): array {
+                $filtered = array_values(array_filter(
+                    $this->incidents,
+                    static function (MajorIncident $mi) use ($statusFilter): bool {
+                        if ($statusFilter === null || $statusFilter === '' || $statusFilter === 'all') {
+                            return true;
+                        }
+                        if ($statusFilter === 'active_only') {
+                            return $mi->currentStatus->isActive();
+                        }
+                        return $mi->currentStatus->value === $statusFilter;
+                    }
+                ));
+                return array_slice($filtered, $offset, $limit);
+            }
+
+            public function isUserResponderInAnyMajorIncident(int $userId): bool {
+                foreach ($this->responders as $incidentResponders) {
+                    if (isset($incidentResponders[$userId])) {
+                        return true;
+                    }
+                }
+                return false;
             }
 
             public function findByTicketId(int $ticketId): ?MajorIncident {

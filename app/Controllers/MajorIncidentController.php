@@ -85,6 +85,7 @@ final readonly class MajorIncidentController
 
         // SA-M14: Status-Zähler & MTTR strikt aus den für diesen Benutzer sichtbaren Major Incidents berechnen (kein Leak vertraulicher Center)
         $statusCounts = [
+            'total'       => 0,
             'all'         => 0,
             'active'      => 0,
             'mitigated'   => 0,
@@ -108,6 +109,7 @@ final readonly class MajorIncidentController
             if (isset($statusCounts[$st])) {
                 $statusCounts[$st]++;
             }
+            $statusCounts['total']++;
             $statusCounts['all']++;
             if ($vmi->currentStatus->isActive()) {
                 $statusCounts['active_open']++;
@@ -117,7 +119,7 @@ final readonly class MajorIncidentController
                 $mttrValues[] = $mttr;
             }
         }
-        $avgMttr = $mttrValues !== [] ? (int) round(array_sum($mttrValues) / count($mttrValues)) : null;
+        $avgMttr = $mttrValues !== [] ? round(array_sum($mttrValues) / count($mttrValues), 1) : null;
 
         View::render('major_incidents/index', [
             'pageTitle'    => Translator::trans('problems.major_incidents.page_titles.index'),

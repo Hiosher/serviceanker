@@ -27,6 +27,11 @@ enum MajorIncidentStatus: string
         };
     }
 
+    public function isActive(): bool
+    {
+        return in_array($this, [self::ACTIVE, self::MONITORING], true);
+    }
+
     public function isTerminal(): bool
     {
         return $this === self::CLOSED;
