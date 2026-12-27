@@ -7,6 +7,7 @@ use App\Controllers\Admin\SystemSettingsController;
 use App\Controllers\AppearanceController;
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
+use App\Core\DemoMode;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -21,6 +22,7 @@ use App\Enums\ColorScheme;
 use App\Enums\DarkModeMood;
 use App\Exceptions\HttpRedirectException;
 use App\Exceptions\ValidationException;
+use App\Middleware\DemoModeRestrictionMiddleware;
 use App\Middleware\MaintenanceModeMiddleware;
 use App\Repositories\AuditLogRepository;
 use App\Services\BrandingService;
@@ -65,6 +67,7 @@ final class CorporateDesignStudioAndBrandingTest
         $this->testAppearanceControllerBrandAssetsAndMaintenanceAllowlist();
         $this->testSystemSettingsControllerStudioV2ExportAndBranding();
         $this->testWhiteLabelingLayoutAndServiceIntegration();
+        $this->testBrandingDisabledInDemoMode();
 
         echo "[OK] CorporateDesignStudioAndBrandingTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -445,10 +448,20 @@ final class CorporateDesignStudioAndBrandingTest
             $this->assert($saved->appName === 'MusterCorp ServicePortal', 'App-Name gespeichert');
             $this->assert($saved->loginTagline === 'Zentrales IT-Portal', 'Login-Tagline gespeichert');
             $this->assert($saved->logoDisplayMode === BrandLogoDisplayMode::LOGO_ONLY, 'Wortmarken-Modus gespeichert');
-            $this->assert($saved->showPoweredBy === false, 'Powered-by-Flag gespeichert');
+            $this->assert($saved->showPoweredBy === true, 'Powered-by-Hinweis bleibt trotz showPoweredBy=false stets aktiv');
+            $this->assert(($pdo->settings['appearance.brand_show_powered_by'] ?? '') === '1', 'DB speichert appearance.brand_show_powered_by immer als 1');
             $this->assert($saved->hasCustomLogoLight && str_starts_with($saved->logoLightUrl, '/appearance/brand-logo-light?v='), 'Helles PNG-Logo aktiv mit Cache-Busting');
             $this->assert($saved->hasCustomLogoDark && str_starts_with($saved->logoDarkUrl, '/appearance/brand-logo-dark?v='), 'Dunkles SVG-Logo aktiv mit Cache-Busting');
             $this->assert($saved->hasCustomFavicon && str_starts_with($saved->faviconUrl, '/appearance/favicon?v='), 'Eigenes ICO-Favicon aktiv');
+
+            // Legacy-Wert '0' in DB und false im Cache dürfen Powered-by ebenfalls nicht abschalten
+            $pdo->settings['appearance.brand_show_powered_by'] = '0';
+            $this->assert($service->getSettings()->showPoweredBy === true, 'Legacy-DB-Wert 0 für brand_show_powered_by wird auf true erzwungen');
+            $legacyCache = json_decode((string) file_get_contents($cacheFile), true);
+            $legacyCache['branding']['show_powered_by'] = false;
+            file_put_contents($cacheFile, json_encode($legacyCache));
+            $this->assert($service->resolveLayoutData()['brandShowPoweredBy'] === true, 'Legacy-Cache-Wert show_powered_by=false wird auf true erzwungen');
+            $pdo->settings['appearance.brand_show_powered_by'] = '1';
 
             // Gespeichertes SVG darf kein <script> mehr enthalten
             $storedSvg = (string) file_get_contents($brandingDir . '/logo-dark.svg');
@@ -658,7 +671,7 @@ final class CorporateDesignStudioAndBrandingTest
             $this->assert($bLoaded->appName === 'Nordlicht Desk', 'saveBranding persistiert App-Namen');
             $this->assert($bLoaded->loginTagline === 'Internes Serviceportal', 'saveBranding persistiert Tagline');
             $this->assert($bLoaded->logoDisplayMode === BrandLogoDisplayMode::LOGO_ONLY, 'saveBranding persistiert Logo-Darstellungsmodus');
-            $this->assert($bLoaded->showPoweredBy === false, 'saveBranding persistiert Footer-Flag');
+            $this->assert($bLoaded->showPoweredBy === true, 'saveBranding erzwingt dauerhaft aktiven Powered-by-Footer-Hinweis trotz POST=0');
         } finally {
             Response::$redirectHandler = null;
             Response::$downloadContentHandler = null;
@@ -700,6 +713,199 @@ final class CorporateDesignStudioAndBrandingTest
 
         $loginView = (string) file_get_contents($rootDir . '/views/auth/login.php');
         $this->assert(str_contains($loginView, 'auth-tagline'), 'login.php rendert optionalen Login-Untertitel');
+
+        $appLayout = (string) file_get_contents($rootDir . '/views/layouts/app.php');
+        $guestLayout = (string) file_get_contents($rootDir . '/views/layouts/guest.php');
+        $this->assert(
+            str_contains($appLayout, 'if ($brandHasCustomAppName):') && !str_contains($appLayout, '$brandHasCustomAppName && $brandShowPoweredBy'),
+            'layouts/app.php zeigt Powered by ServiceAnker bei eigenem Portalnamen immer an'
+        );
+        $this->assert(
+            str_contains($guestLayout, 'if ($brandHasCustomAppName):') && !str_contains($guestLayout, '$brandHasCustomAppName && $brandShowPoweredBy'),
+            'layouts/guest.php zeigt Powered by ServiceAnker bei eigenem Portalnamen immer an'
+        );
+        $this->assert(
+            str_contains($platformView, 'id="brand-powered-by-locked-card"') && !str_contains($platformView, 'name="brand_show_powered_by"'),
+            'platform.php stellt Powered by ServiceAnker als dauerhaft aktive, gesperrte Statuskarte dar'
+        );
+    }
+
+    private function testBrandingDisabledInDemoMode(): void
+    {
+        $rootDir = dirname(__DIR__, 2);
+        $origDemoEnv = getenv('APP_DEMO_MODE');
+        $hadDemoEnvArray = array_key_exists('APP_DEMO_MODE', $_ENV);
+        $origDemoEnvArray = $_ENV['APP_DEMO_MODE'] ?? null;
+        $savedServer = $_SERVER;
+
+        $tmpDir      = sys_get_temp_dir() . '/sa_branding_demo_' . bin2hex(random_bytes(4));
+        $cacheFile   = $tmpDir . '/appearance.json';
+        $brandingDir = $tmpDir . '/branding';
+        $uploadTmp   = $tmpDir . '/evil.svg';
+        mkdir($tmpDir, 0750, true);
+        file_put_contents($uploadTmp, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>');
+
+        try {
+            // Demo-Modus aktivieren
+            putenv('APP_DEMO_MODE=true');
+            $_ENV['APP_DEMO_MODE'] = 'true';
+
+            // 1. DemoMode & DemoModeRestrictionMiddleware blockieren POST /admin/settings/branding (HTTP 403),
+            //    während das Corporate-Design-Studio (POST /admin/settings/appearance) testbar bleibt
+            $this->assert(
+                DemoMode::isBlockedIntegrationRequest('POST', '/admin/settings/branding'),
+                'DemoMode blockiert POST /admin/settings/branding zum Schutz vor Defacing'
+            );
+            $this->assert(
+                !DemoMode::isBlockedIntegrationRequest('POST', '/admin/settings/appearance'),
+                'DemoMode lässt POST /admin/settings/appearance (Farbschema-Studio) weiterhin zu'
+            );
+
+            $abortedStatus = 0;
+            Response::$jsonHandler = static function (array $payload, int $status) use (&$abortedStatus): never {
+                $abortedStatus = $status;
+                throw new RuntimeException('DEMO_ABORT_CAPTURED');
+            };
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI']    = '/admin/settings/branding';
+            $_SERVER['HTTP_ACCEPT']    = 'application/json';
+
+            $mw = new DemoModeRestrictionMiddleware();
+            $mwBlocked = false;
+            try {
+                $mw->handle(new Request(), static fn(): bool => true);
+            } catch (RuntimeException $e) {
+                $mwBlocked = ($e->getMessage() === 'DEMO_ABORT_CAPTURED');
+            }
+            $this->assert($mwBlocked && $abortedStatus === 403, 'DemoModeRestrictionMiddleware weist POST /admin/settings/branding mit HTTP 403 ab');
+            Response::$jsonHandler = null;
+
+            // 2. BrandingService::saveSettings() wirft fail-closed ValidationException ohne DB-/Datei-Schreibzugriff
+            $pdo = new MockStudioPdo();
+            $brandSvc = new BrandingService($pdo, null, $this->clock, $cacheFile, $brandingDir);
+            $serviceBlocked = false;
+            try {
+                $brandSvc->saveSettings(
+                    dto: new SaveBrandingSettingsDto(
+                        appName: 'Defaced Portal',
+                        loginTagline: 'Hacked',
+                        logoDisplayMode: BrandLogoDisplayMode::LOGO_ONLY,
+                        showPoweredBy: false,
+                        logoLightUpload: new UploadedFileDto(
+                            originalName: 'evil.svg',
+                            tmpPath: $uploadTmp,
+                            sizeBytes: (int) filesize($uploadTmp),
+                            errorCode: UPLOAD_ERR_OK,
+                        ),
+                    ),
+                    actorUserId: 1,
+                );
+            } catch (ValidationException $e) {
+                $serviceBlocked = str_contains($e->getMessage(), 'Demo-Modus');
+            }
+            $this->assert($serviceBlocked, 'BrandingService::saveSettings() blockiert Änderungen im Demo-Modus fail-closed');
+            $this->assert($pdo->settings === [], 'BrandingService schreibt im Demo-Modus keine Settings in die Datenbank');
+            $this->assert(!is_file($cacheFile), 'BrandingService legt im Demo-Modus keinen appearance.json-Cache an');
+            $this->assert(!is_dir($brandingDir), 'BrandingService schreibt im Demo-Modus keine Upload-Dateien auf Disk');
+
+            // 3. SystemSettingsController::saveBranding() weist direkt ab, setzt Error-Flash und mutiert nichts
+            Response::$redirectHandler = static function (string $url): never {
+                throw new HttpRedirectException($url);
+            };
+            $ctrl = new SystemSettingsController(brandingService: $brandSvc);
+            Session::set('user_id', 1);
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REQUEST_URI']    = '/admin/settings/branding';
+            unset($_SERVER['HTTP_ACCEPT']);
+            $_POST = [
+                'brand_name'            => 'Defaced Controller',
+                'brand_tagline'         => 'Spam',
+                'brand_logo_display'    => 'logo_only',
+                'brand_show_powered_by' => '0',
+            ];
+            $_FILES = [];
+
+            $redirectUrl = '';
+            try {
+                $ctrl->saveBranding(new Request());
+            } catch (HttpRedirectException $r) {
+                $redirectUrl = $r->url;
+            }
+            $this->assert($redirectUrl === '/admin/settings/platform?tab=appearance', 'SystemSettingsController::saveBranding() leitet im Demo-Modus auf appearance-Tab zurück');
+            $this->assert($pdo->settings === [], 'SystemSettingsController::saveBranding() persistiert im Demo-Modus keine Änderungen');
+            $errorFlash = Session::getFlash('error');
+            $this->assert(is_string($errorFlash) && $errorFlash !== '', 'SystemSettingsController::saveBranding() setzt eine lokalisierte Demo-Fehlermeldung');
+
+            // 4. View-Rendering in Demo-Modus vs. Normalbetrieb prüfen
+            $renderPlatform = static function (bool $demoFlag) use ($rootDir): string {
+                $activeTab             = 'appearance';
+                $isDemoMode            = $demoFlag;
+                $moduleStatuses        = [];
+                $pendingModuleRequests = [];
+                $moduleRequestsHistory = [];
+                $dashboardWidgets      = [];
+                $appearanceSettings    = null;
+                $brandingSettings      = new \App\DTOs\BrandingSettingsDto();
+                $colorSchemeCases      = ColorScheme::cases();
+                $darkModeMoodCases     = DarkModeMood::cases();
+                $brandLogoDisplayCases = BrandLogoDisplayMode::cases();
+                $studioPresets         = [];
+                $localizationSettings  = null;
+                $localeCoverageStats   = [];
+                $docVisibilityItems    = [];
+                $currentUserId         = 1;
+
+                ob_start();
+                require $rootDir . '/views/admin/settings/platform.php';
+                return (string) ob_get_clean();
+            };
+
+            $demoHtml = $renderPlatform(true);
+            $this->assert(str_contains($demoHtml, 'id="branding-demo-locked-badge"'), 'platform.php zeigt im Demo-Modus Sperr-Badge für Markenidentität');
+            $this->assert(str_contains($demoHtml, 'id="branding-demo-locked-notice"'), 'platform.php zeigt im Demo-Modus Hinweis-Banner zum Defacing-Schutz');
+            $this->assert(str_contains($demoHtml, 'data-demo-locked="1"'), 'platform.php markiert #form-branding-settings mit data-demo-locked="1"');
+            $this->assert(str_contains($demoHtml, '<fieldset class="branding-demo-fieldset" disabled>'), 'platform.php sperrt alle Formularfelder der Markenidentität per disabled-Fieldset');
+            $this->assert(str_contains($demoHtml, 'id="btn-save-branding" disabled'), 'platform.php deaktiviert den Speichern-Button der Markenidentität im Demo-Modus');
+            $this->assert(str_contains($demoHtml, 'id="btn-save-appearance"') && !str_contains($demoHtml, 'id="btn-save-appearance" disabled'), 'platform.php belässt den Speichern-Button des Farbschema-Studios im Demo-Modus aktiv');
+
+            // 5. Normalbetrieb wiederherstellen und prüfen, dass keine Demo-Sperre gerendert wird
+            putenv('APP_DEMO_MODE=false');
+            $_ENV['APP_DEMO_MODE'] = 'false';
+            $normalHtml = $renderPlatform(false);
+            $this->assert(!str_contains($normalHtml, 'id="branding-demo-locked-badge"'), 'platform.php zeigt im Normalbetrieb kein Demo-Sperr-Badge');
+            $this->assert(!str_contains($normalHtml, 'id="branding-demo-locked-notice"'), 'platform.php zeigt im Normalbetrieb keinen Demo-Sperrhinweis');
+            $this->assert(!str_contains($normalHtml, 'data-demo-locked="1"'), 'platform.php setzt im Normalbetrieb kein data-demo-locked="1"');
+            $this->assert(!str_contains($normalHtml, 'id="btn-save-branding" disabled'), 'platform.php belässt #btn-save-branding im Normalbetrieb aktiv');
+
+            // 6. Frontend-JS-Guard prüfen
+            $adminSettingsJs = (string) file_get_contents($rootDir . '/public/assets/js/modules/admin_settings.js');
+            $this->assert(
+                str_contains($adminSettingsJs, "brandForm.dataset.demoLocked === '1'"),
+                'admin_settings.js deaktiviert Branding-Interaktionen bei data-demo-locked="1"'
+            );
+        } finally {
+            Response::$redirectHandler = null;
+            Response::$jsonHandler = null;
+            $_SERVER = $savedServer;
+            $_POST = [];
+            $_FILES = [];
+
+            if ($origDemoEnv === false) {
+                putenv('APP_DEMO_MODE');
+            } else {
+                putenv("APP_DEMO_MODE={$origDemoEnv}");
+            }
+            if ($hadDemoEnvArray) {
+                $_ENV['APP_DEMO_MODE'] = $origDemoEnvArray;
+            } else {
+                unset($_ENV['APP_DEMO_MODE']);
+            }
+
+            @unlink($uploadTmp);
+            @unlink($cacheFile);
+            @rmdir($brandingDir);
+            @rmdir($tmpDir);
+        }
     }
 }
 

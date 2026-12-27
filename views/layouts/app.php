@@ -7,7 +7,7 @@ declare(strict_types=1);
 $currentUser = (array) \App\Core\Session::get('user', []);
 $currentRole = (string) \App\Core\Session::get('role_slug', 'guest');
 $brandAppName = (string) ($brandAppName ?? 'ServiceAnker');
-$brandShowPoweredBy = (bool) ($brandShowPoweredBy ?? true);
+$brandShowPoweredBy = true;
 $brandHasCustomAppName = (bool) ($brandHasCustomAppName ?? ($brandAppName !== 'ServiceAnker'));
 $brandFaviconUrl = (string) ($brandFaviconUrl ?? '/assets/favicon.svg');
 $brandHasCustomFavicon = (bool) ($brandHasCustomFavicon ?? false);
@@ -292,7 +292,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
             </main>
             <footer class="app-legal-footer" aria-label="<?= _e('common.footer.aria') ?>">
                 <span><?= e($brandAppName) ?> <?= e(\App\Core\AppVersion::prefixed()) ?></span>
-                <?php if ($brandHasCustomAppName && $brandShowPoweredBy): ?>
+                <?php if ($brandHasCustomAppName): ?>
                     <span class="app-legal-sep" aria-hidden="true">&middot;</span>
                     <span><?= _e('common.footer.powered_by') ?></span>
                 <?php endif; ?>

@@ -1050,6 +1050,7 @@ final class DemoModeTest
             $this->setEnv('APP_DEMO_MODE', 'false');
             $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/webhooks'), 'Webhooks im Normalbetrieb nicht blockiert');
             $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/ldap'), 'LDAP im Normalbetrieb nicht blockiert');
+            $this->assertFalse(DemoMode::isBlockedIntegrationRequest('POST', '/admin/settings/branding'), 'Markenidentität/White-Labeling im Normalbetrieb nicht blockiert');
 
             $_SERVER['REQUEST_METHOD'] = 'POST';
             $_SERVER['REQUEST_URI'] = '/admin/webhooks';
@@ -1092,6 +1093,7 @@ final class DemoModeTest
             ['POST', '/api/admin/mail-accounts/1/send-test'],
             ['POST', '/admin/llm'],
             ['GET',  '/api/admin/llm/models'],
+            ['POST', '/admin/settings/branding'],
             ['POST', '/admin/settings/ssl'],
             ['POST', '/admin/settings/https'],
             ['POST', '/admin/settings/maintenance'],
@@ -1102,11 +1104,13 @@ final class DemoModeTest
             $this->assertTrue(DemoMode::isBlockedIntegrationRequest($method, $path), "{$method} {$path} wird im Demo-Modus gesperrt");
         }
 
-        // Reguläre Fachfunktionen (Tickets, CMDB, Changes, Grant-Generator) bleiben im Demo-Modus schreibbar
+        // Reguläre Fachfunktionen (Tickets, CMDB, Changes, Farbschema-Studio, Grant-Generator) bleiben im Demo-Modus schreibbar
         foreach ([
             ['POST', '/tickets'],
             ['POST', '/changes'],
             ['POST', '/cmdb'],
+            ['GET',  '/admin/settings/platform'],
+            ['POST', '/admin/settings/appearance'],
             ['POST', '/api/admin/database/generate-grants'],
         ] as [$method, $path]) {
             $this->assertFalse(DemoMode::isBlockedIntegrationRequest($method, $path), "{$method} {$path} bleibt im Demo-Modus testbar");

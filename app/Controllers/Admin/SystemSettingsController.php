@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Database;
+use App\Core\DemoMode;
 use App\Core\LocaleContext;
 use App\Core\Request;
 use App\Core\Response;
@@ -228,6 +229,7 @@ final class SystemSettingsController
             'localeCoverageStats'   => $localeCoverageStats,
             'docVisibilityItems'    => $docVisibilityItems,
             'currentUserId'         => $userId,
+            'isDemoMode'            => DemoMode::isEnabled(),
         ]);
     }
 
@@ -1019,19 +1021,24 @@ final class SystemSettingsController
      */
     public function saveBranding(Request $request): void
     {
+        // Defacing-Schutz im öffentlichen Demo-Modus (zusätzlich zu DemoModeRestrictionMiddleware & BrandingService)
+        if (DemoMode::isEnabled()) {
+            Session::flash('error', Translator::trans('admin_settings.branding.demo_locked_flash'));
+            Response::redirect('/admin/settings/platform?tab=appearance');
+        }
+
         $userId = (int) Session::get('user_id', 0);
 
         $appNameRaw      = (string) $request->input('brand_name', BrandingService::DEFAULT_APP_NAME);
         $taglineRaw      = (string) $request->input('brand_tagline', '');
         $displayModeRaw  = (string) $request->input('brand_logo_display', BrandLogoDisplayMode::LOGO_AND_TITLE->value);
         $displayMode     = BrandLogoDisplayMode::tryFrom($displayModeRaw) ?? BrandLogoDisplayMode::LOGO_AND_TITLE;
-        $showPoweredBy   = (string) $request->input('brand_show_powered_by', '0') === '1';
 
         $dto = new SaveBrandingSettingsDto(
             appName:         $appNameRaw,
             loginTagline:    $taglineRaw,
             logoDisplayMode: $displayMode,
-            showPoweredBy:   $showPoweredBy,
+            showPoweredBy:   true,
             logoLightUpload: $request->file('brand_logo_light'),
             logoDarkUpload:  $request->file('brand_logo_dark'),
             faviconUpload:   $request->file('brand_favicon'),

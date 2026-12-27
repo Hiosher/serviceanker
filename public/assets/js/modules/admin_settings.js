@@ -1597,6 +1597,13 @@ function initBrandingSettings() {
         return;
     }
 
+    if (brandForm.dataset.demoLocked === '1') {
+        brandForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+        });
+        return;
+    }
+
     const nameInput = document.getElementById('brand-name-input');
     if (nameInput instanceof HTMLInputElement) {
         nameInput.addEventListener('input', () => {

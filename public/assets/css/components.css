@@ -13659,8 +13659,28 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     cursor: pointer;
 }
 
+.branding-toggle-card.is-locked {
+    cursor: default;
+}
+
 .branding-toggle-card input[type="checkbox"] {
     margin-top: 0.2rem;
+}
+
+.branding-demo-fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+.branding-form-demo-locked .branding-demo-fieldset:disabled {
+    opacity: 0.72;
+}
+
+.branding-form-demo-locked .branding-toggle-card,
+.branding-form-demo-locked .branding-remove-label {
+    cursor: not-allowed;
 }
 
 .studio-header-bar {

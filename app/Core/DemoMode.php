@@ -14,7 +14,8 @@ use App\Exceptions\ValidationException;
  *   und hat im regulären Produktivbetrieb keinerlei Auswirkungen.
  * - Bei aktivem Demo-Modus werden geschützte Seed-Konten vor Übernahme/Aussperrung bewahrt,
  *   ausgehende Netzwerkverbindungen (SMTP, Webhooks, LDAP, OIDC, IMAP/Graph, i-doit, LLM)
- *   unterbunden und destruktive Systemaktionen (Wartungsmodus, Live-DB-Migration) gesperrt.
+ *   unterbunden, Markenidentität & White-Labeling gegen Defacing gesperrt und destruktive
+ *   Systemaktionen (Wartungsmodus, Live-DB-Migration) blockiert.
  * - Der optionale HTTP-Reset-Endpunkt erfordert zusätzlich ein starkes Secret (`>= 32` Zeichen)
  *   und zeitkonstanten Vergleich via `hash_equals()`.
  */
@@ -81,6 +82,7 @@ final class DemoMode
         '/api/admin/mail-accounts',
         '/api/admin/mail',
         '/api/admin/llm',
+        '/admin/settings/branding',
         '/admin/settings/ssl',
         '/admin/settings/https',
         '/admin/settings/maintenance',

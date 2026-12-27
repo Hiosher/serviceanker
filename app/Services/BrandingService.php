@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Database;
+use App\Core\DemoMode;
 use App\Core\SvgSanitizer;
 use App\Core\SystemClock;
 use App\DTOs\BrandingSettingsDto;
@@ -21,7 +22,7 @@ use Throwable;
 
 /**
  * Verwaltet Markenidentität & White-Labeling (App-Titel, Login-Untertitel, Logo Hell/Dunkel,
- * Favicon, Logo-Darstellungsmodus & Footer-Hinweis) unabhängig vom Farbschema (F-116).
+ * Favicon, Logo-Darstellungsmodus & dauerhaften Footer-Hinweis „Powered by ServiceAnker“) unabhängig vom Farbschema (F-116).
  *
  * Sicherheits- & Architektur-Invarianten:
  * - Uploads werden vor dem Schreiben gegen Größenlimit, Extension-Allowlist, Magic-Bytes (`finfo`),
@@ -31,6 +32,10 @@ use Throwable;
  * - Auslieferung prüft Pfad-Containment via `realpath()`.
  * - Jede Änderung wird atomar in `system_settings` (`appearance.brand_*`) und `audit_logs` protokolliert
  *   sowie im gemeinsamen Laufzeit-Cache `storage/appearance.json` (unter Erhalt des Farbschemas) gespiegelt.
+ * - Der Footer-Hinweis „Powered by ServiceAnker“ bleibt bei eigenem Portalnamen stets aktiv (`showPoweredBy = true`)
+ *   und lässt sich weder über UI, POST-Parameter noch über Altdaten/Cache deaktivieren.
+ * - Im öffentlichen Demo-Modus (`APP_DEMO_MODE=true`, F-073) sind Schreibänderungen fail-closed gesperrt,
+ *   um Defacing über Portalname, Tagline, Logos oder Favicon zu verhindern.
  */
 final class BrandingService
 {
@@ -147,7 +152,8 @@ final class BrandingService
                         } elseif ($key === 'appearance.brand_logo_display' && $val !== '') {
                             $displayRaw = $val;
                         } elseif ($key === 'appearance.brand_show_powered_by') {
-                            $showPoweredBy = $val !== '0';
+                            // „Powered by ServiceAnker“ ist dauerhaft aktiv (auch bei Altwerten '0')
+                            $showPoweredBy = true;
                         } elseif ($key === 'appearance.brand_logo_light_file') {
                             $logoLightFile = self::sanitizeStoredFilename($val);
                         } elseif ($key === 'appearance.brand_logo_dark_file') {
@@ -175,9 +181,7 @@ final class BrandingService
                 if (is_string($b['logo_display'] ?? null) && $b['logo_display'] !== '') {
                     $displayRaw = $b['logo_display'];
                 }
-                if (array_key_exists('show_powered_by', $b)) {
-                    $showPoweredBy = (bool) $b['show_powered_by'];
-                }
+                $showPoweredBy = true;
                 if (is_string($b['logo_light_file'] ?? null)) {
                     $logoLightFile = self::sanitizeStoredFilename($b['logo_light_file']);
                 }
@@ -257,7 +261,7 @@ final class BrandingService
                 $appName       = is_string($b['app_name'] ?? null) && trim($b['app_name']) !== '' ? trim($b['app_name']) : self::DEFAULT_APP_NAME;
                 $tagline       = is_string($b['login_tagline'] ?? null) ? trim($b['login_tagline']) : '';
                 $displayMode   = BrandLogoDisplayMode::tryFrom((string) ($b['logo_display'] ?? '')) ?? BrandLogoDisplayMode::LOGO_AND_TITLE;
-                $showPoweredBy = array_key_exists('show_powered_by', $b) ? (bool) $b['show_powered_by'] : true;
+                $showPoweredBy = true;
                 $logoLightFile = self::sanitizeStoredFilename((string) ($b['logo_light_file'] ?? ''));
                 $logoDarkFile  = self::sanitizeStoredFilename((string) ($b['logo_dark_file'] ?? ''));
                 $faviconFile   = self::sanitizeStoredFilename((string) ($b['favicon_file'] ?? ''));
@@ -296,6 +300,9 @@ final class BrandingService
         ?string $ip = null,
         ?string $ua = null,
     ): BrandingSettingsDto {
+        // Defacing-Schutz im öffentlichen Demo-Modus (F-073 / F-116): keine Mutationen an Name, Logos oder Favicon
+        DemoMode::assertNotDemoMode('Markenidentität & White-Labeling ändern');
+
         $errors = [];
 
         $appName = trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $dto->appName));
@@ -365,11 +372,13 @@ final class BrandingService
         }
 
         $nowStr = $this->clock->now()->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        // „Powered by ServiceAnker“ im Footer bleibt stets aktiv (unabhängig vom Client-Input)
+        $showPoweredBy = true;
         $pairs = [
             'appearance.brand_name'            => $appName,
             'appearance.brand_tagline'         => $tagline,
             'appearance.brand_logo_display'    => $dto->logoDisplayMode->value,
-            'appearance.brand_show_powered_by' => $dto->showPoweredBy ? '1' : '0',
+            'appearance.brand_show_powered_by' => '1',
             'appearance.brand_logo_light_file' => $nextLogoLight,
             'appearance.brand_logo_dark_file'  => $nextLogoDark,
             'appearance.brand_favicon_file'    => $nextFavicon,
@@ -417,7 +426,7 @@ final class BrandingService
                             'brand_name'            => $appName,
                             'brand_tagline'         => $tagline,
                             'brand_logo_display'    => $dto->logoDisplayMode->value,
-                            'brand_show_powered_by' => $dto->showPoweredBy,
+                            'brand_show_powered_by' => $showPoweredBy,
                             'brand_logo_light_file' => $nextLogoLight,
                             'brand_logo_dark_file'  => $nextLogoDark,
                             'brand_favicon_file'    => $nextFavicon,
@@ -442,7 +451,7 @@ final class BrandingService
             $this->deleteBrandingAssetIfInsideDir($obsoleteFile);
         }
 
-        $savedDto = $this->buildDto($appName, $tagline, $dto->logoDisplayMode, $dto->showPoweredBy, $nextLogoLight, $nextLogoDark, $nextFavicon);
+        $savedDto = $this->buildDto($appName, $tagline, $dto->logoDisplayMode, $showPoweredBy, $nextLogoLight, $nextLogoDark, $nextFavicon);
         $this->writeBrandingCache($savedDto, $nowStr);
 
         return $savedDto;
@@ -738,7 +747,7 @@ final class BrandingService
             appName:            $appName !== '' ? $appName : self::DEFAULT_APP_NAME,
             loginTagline:       $tagline,
             logoDisplayMode:    $displayMode,
-            showPoweredBy:      $showPoweredBy,
+            showPoweredBy:      true,
             logoLightFile:      $lightExists ? $logoLightFile : '',
             logoDarkFile:       $darkExists ? $logoDarkFile : '',
             faviconFile:        $faviconExists ? $faviconFile : '',

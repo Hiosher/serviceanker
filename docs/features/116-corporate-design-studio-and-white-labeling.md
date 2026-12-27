@@ -17,7 +17,7 @@ Gleichzeitig benötigen Unternehmen, Behörden und MSPs echtes **White-Labeling*
 * **Als Systemadministrator** möchte ich im benutzerdefinierten Corporate-Design **getrennte Paletten für Hell- und Dunkel-Modus** mit jeweils 7 direkt sichtbaren Kernfarben (Primär, Button-Text, Seitenhintergrund, Kartenfläche, Haupttext, Sidebar-Fläche, Sidebar-Text) pflegen und alle Detail-Nuancen (erhöhte/Hover-/Zebra-Flächen, Rahmen & Inputs, Sekundär-/Muted-Text, Sidebar-/Topbar-Farben, Primär-Nuancen) über aufklappbare Feintuning-Sektionen („Auto“ oder individueller Override) feinjustieren können.
 * **Als Systemadministrator** möchte ich jede der 6 kuratierten Enterprise-Paletten per 1-Klick als Startvorlage ins Custom-Design laden und den Dunkel-Modus per 1-Klick mit wählbarer Grundstimmung (**Neutral-Anthrazit**, **Tief-Schiefer**, **Subtil markengetönt**) harmonisch aus dem Hell-Modus ableiten können, wobei manuelle Anpassungen im Dunkel-Tab automatisch vor versehentlichem Überschreiben geschützt bleiben.
 * **Als Systemadministrator** möchte ich eine **kombinierte Live-Vorschau** (eingebettete interaktive Mini-UI-Vorschau in Hell, Dunkel oder nebeneinander PLUS temporäre Live-Anwendung auf der laufenden Seite), eine **WCAG-2.1-Kontrastprüfung für beide Modi** gegen die realen Flächen inkl. 1-Klick-*„Kontrast korrigieren“* sowie **JSON-Export & -Import** nutzen, um Farbkonzepte sicher zwischen Test/Staging und Produktion zu übertragen.
-* **Als Systemadministrator** möchte ich unabhängig vom gewählten Farbschema **App-Titel, Login-Untertitel, Logo (Hell & optional Dunkel), Favicon, Logo-Darstellungsmodus („Logo + Titel“ vs. „Nur Logo“) sowie den „Powered by ServiceAnker“-Footer-Hinweis** konfigurieren können, damit das gesamte Portal inkl. Auth-Seiten, öffentlicher Seiten, Standard-E-Mails, MFA-Issuer und nativer PDF-Dossiers im eigenen Erscheinungsbild auftritt.
+* **Als Systemadministrator** möchte ich unabhängig vom gewählten Farbschema **App-Titel, Login-Untertitel, Logo (Hell & optional Dunkel), Favicon sowie den Logo-Darstellungsmodus („Logo + Titel“ vs. „Nur Logo“)** konfigurieren können (bei dauerhaft aktivem *„Powered by ServiceAnker“*-Footer-Hinweis und unverändert erhaltenen AGPL-3.0-/Quellcode-Links), damit das gesamte Portal inkl. Auth-Seiten, öffentlicher Seiten, Standard-E-Mails, MFA-Issuer und nativer PDF-Dossiers im eigenen Erscheinungsbild auftritt.
 
 ---
 
@@ -50,7 +50,7 @@ Sämtliche neuen Konfigurationsschlüssel liegen unter dem Präfix `appearance.*
   * `appearance.brand_name` *(Standard: `ServiceAnker`, max. 60 Zeichen)*
   * `appearance.brand_tagline` *(Standard: leer, max. 140 Zeichen)*
   * `appearance.brand_logo_display` (`logo_and_title` | `logo_only`, Standard: `logo_and_title`)
-  * `appearance.brand_show_powered_by` (`1` | `0`, Standard: `1`)
+  * `appearance.brand_show_powered_by` (dauerhaft `'1'` – *„Powered by ServiceAnker“* ist im Footer bei eigenem Portalnamen stets aktiv)
   * `appearance.brand_logo_light_file` *(Dateiname relativ zu `storage/appearance/branding/`)*
   * `appearance.brand_logo_dark_file` *(Dateiname relativ zu `storage/appearance/branding/`)*
   * `appearance.brand_favicon_file` *(Dateiname relativ zu `storage/appearance/branding/`)*
@@ -89,7 +89,8 @@ Gemäß **Architekturregel 1, 2 & 3** (`declare(strict_types=1)`, typisierte DTO
   * Lädt/speichert Markenidentität & White-Labeling-Dateien (Magic-Byte-Prüfung via `finfo`, Bild-/ICO-/SVG-Validierung, atomares Speichern mit `0750`/`0640`, Löschen veralteter Dateien bei Formatwechsel/Entfernen).
   * Atomares Speichern in `system_settings` + `audit_logs` (`action = 'appearance.branding.updated'`).
   * Zentraler Schnellzugriff `getAppName()` / `resolveLayoutData()` für Layouts, Auth-/Fehler-/Wartungsseiten, `EmailTemplateService` (`{app_name}` & dynamische Ersetzung unmodifizierter Standardvorlagen), `SmtpQueueService` (Fallback-Absendername), `TotpService` (Standard-Issuer) sowie `AppProcurementPdfService` und `VulnerabilityPdfReportService` (Kopf-/Fußzeile, Titel, Dateiname, PDF-Metadaten im neutralen Drucklayout).
-* **Demo-Modus (`App\Services\DemoModeService`):**
+* **Demo-Modus (`App\Core\DemoMode`, `App\Middleware\DemoModeRestrictionMiddleware`, `App\Services\BrandingService`, `App\Services\DemoModeService`):**
+  * Sperrt bei `APP_DEMO_MODE=true` zum Schutz vor Defacing sämtliche Schreibänderungen an Markenidentität & White-Labeling mehrstufig (Middleware HTTP 403 auf `POST /admin/settings/branding`, Controller-Guard in `SystemSettingsController::saveBranding()`, Fail-Closed-Guard in `BrandingService::saveSettings()` sowie deaktiviertes Formular inkl. Warnhinweis in `views/admin/settings/platform.php` und `admin_settings.js`), während das Corporate-Design-Studio darunter testbar bleibt.
   * Bereinigt beim Demo-Reset zusätzlich `storage/appearance/branding/` sowie die erweiterten `appearance.*`-Keys.
 
 ---
@@ -117,7 +118,7 @@ Gemäß [`.agents/rules/security_guidelines.md`](../../.agents/rules/security_gu
 - [x] **Fail-Closed Auth & RBAC:** Schreib- & Export-Routen strikt durch `[AuthMiddleware::class, 'can:system.settings']` geschützt; keine `user_id = 1`-Fallbacks; Revisor bleibt strikt Read-Only.
 - [x] **Uploads, SVG-Sanitizing & Downloads:** Sämtliche Uploads laufen über `$request->file()` mit Extension-, Magic-Byte- (`finfo`) und Größenprüfung (Logo max. 512 KB, Favicon max. 256 KB) **vor** dem Schreiben auf Disk; SVG-Dateien durchlaufen `SvgSanitizer` (XML-DOM-Allowlist, XXE-Sperre); Ablage unter `storage/appearance/branding/` (`0750`/`0640`); Auslieferung über `AppearanceController` mit `realpath()`-Containment, `X-Content-Type-Options: nosniff` und `Content-Security-Policy: sandbox`.
 - [x] **XSS, CSP & Parser-Limits:** Konsequentes `e()`-Escaping für App-Titel/Tagline; striktes `script-src 'self'` ohne Inline-Skripte/-Styles in Views; JSON-Import mit Größen-, Tiefen- und Hex-Allowlist-Validierung.
-- [x] **Revisionssicherheit & Lizenztreue:** Jede Farb- und Branding-Änderung erzeugt atomar einen `audit_logs`-Eintrag; AGPL-3.0-Lizenz- und Quellcode-Links im Footer bleiben unverändert erhalten.
+- [x] **Revisionssicherheit, Demo-Defacing-Schutz & Lizenztreue:** Jede Farb- und Branding-Änderung erzeugt atomar einen `audit_logs`-Eintrag; im öffentlichen Demo-Modus (`APP_DEMO_MODE=true`) ist Markenidentität & White-Labeling mehrstufig gegen Änderungen gesperrt; AGPL-3.0-Lizenz- und Quellcode-Links im Footer bleiben unverändert erhalten.
 
 ---
 

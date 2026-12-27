@@ -19,12 +19,14 @@ declare(strict_types=1);
  * @var list<\App\DTOs\Documentation\DocumentationVisibilityItemDto>|null $docVisibilityItems
  * @var int|null $currentUserId
  * @var string $activeTab
+ * @var bool|null $isDemoMode
  */
 $moduleStatuses        = $moduleStatuses ?? [];
 $pendingModuleRequests = $pendingModuleRequests ?? [];
 $moduleRequestsHistory = $moduleRequestsHistory ?? [];
 $dashboardWidgets      = $dashboardWidgets ?? [];
 $currentUserId         = (int) ($currentUserId ?? 0);
+$isDemoMode            = isset($isDemoMode) ? (bool) $isDemoMode : \App\Core\DemoMode::isEnabled();
 $colorSchemeCases      = is_array($colorSchemeCases ?? null) ? $colorSchemeCases : \App\Enums\ColorScheme::cases();
 $darkModeMoodCases     = is_array($darkModeMoodCases ?? null) ? $darkModeMoodCases : \App\Enums\DarkModeMood::cases();
 $brandLogoDisplayCases = is_array($brandLogoDisplayCases ?? null) ? $brandLogoDisplayCases : \App\Enums\BrandLogoDisplayMode::cases();
@@ -386,160 +388,196 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="card mb-lg" id="branding-settings-card">
             <div class="card-header flex-between">
                 <h3 class="adm-set-card-title"><?= svg_icon('image') ?> <?= _e('admin_settings.branding.heading') ?></h3>
-                <span class="badge <?= ($brandingCfg->hasCustomAppName || $brandingCfg->hasCustomLogoLight || $brandingCfg->hasCustomLogoDark || $brandingCfg->hasCustomFavicon) ? 'badge-primary' : 'badge-neutral' ?>">
-                    <?= e($brandingCfg->appName) ?>
-                </span>
+                <?php if ($isDemoMode): ?>
+                    <span class="badge badge-neutral" id="branding-demo-locked-badge">
+                        <?= svg_icon('lock') ?> <?= _e('admin_settings.branding.demo_locked_badge') ?>
+                    </span>
+                <?php else: ?>
+                    <span class="badge <?= ($brandingCfg->hasCustomAppName || $brandingCfg->hasCustomLogoLight || $brandingCfg->hasCustomLogoDark || $brandingCfg->hasCustomFavicon) ? 'badge-primary' : 'badge-neutral' ?>">
+                        <?= e($brandingCfg->appName) ?>
+                    </span>
+                <?php endif; ?>
             </div>
             <div class="card-body">
-                <form method="POST" action="/admin/settings/branding" enctype="multipart/form-data" id="form-branding-settings">
+                <?php if ($isDemoMode): ?>
+                    <div class="alert alert-warning mb-md" role="status" id="branding-demo-locked-notice">
+                        <?= svg_icon('lock') ?>
+                        <strong><?= _e('admin_settings.branding.demo_locked_prefix') ?></strong>
+                        <?= _e('admin_settings.branding.demo_locked_notice') ?>
+                    </div>
+                <?php endif; ?>
+
+                <form method="POST"
+                      action="/admin/settings/branding"
+                      enctype="multipart/form-data"
+                      id="form-branding-settings"<?= $isDemoMode ? ' class="branding-form-demo-locked" data-demo-locked="1"' : '' ?>>
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                    <div class="grid-two-col mb-md">
-                        <div class="form-group mb-none">
-                            <label for="brand-name-input"><?= _e('admin_settings.branding.app_name_label') ?></label>
-                            <input type="text"
-                                   id="brand-name-input"
-                                   name="brand_name"
-                                   class="form-control"
-                                   value="<?= e($brandingCfg->appName) ?>"
-                                   maxlength="60"
-                                   required
-                                   placeholder="<?= _e('admin_settings.branding.app_name_ph') ?>">
-                            <small class="form-hint"><?= _e('admin_settings.branding.app_name_hint') ?></small>
-                        </div>
-
-                        <div class="form-group mb-none">
-                            <label for="brand-tagline-input"><?= _e('admin_settings.branding.tagline_label') ?></label>
-                            <input type="text"
-                                   id="brand-tagline-input"
-                                   name="brand_tagline"
-                                   class="form-control"
-                                   value="<?= e($brandingCfg->loginTagline) ?>"
-                                   maxlength="140"
-                                   placeholder="<?= _e('admin_settings.branding.tagline_ph') ?>">
-                            <small class="form-hint"><?= _e('admin_settings.branding.tagline_hint') ?></small>
-                        </div>
-                    </div>
-
-                    <div class="branding-upload-grid mb-md">
-                        <!-- Logo Hell / Standard -->
-                        <div class="branding-upload-box">
-                            <div class="branding-upload-head">
-                                <label for="brand-logo-light-input" class="text-bold mb-none"><?= _e('admin_settings.branding.logo_light_label') ?></label>
-                                <span class="badge <?= $brandingCfg->hasCustomLogoLight ? 'badge-success' : 'badge-neutral' ?>">
-                                    <?= $brandingCfg->hasCustomLogoLight ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.common.standard') ?>
-                                </span>
+                    <fieldset class="branding-demo-fieldset"<?= $isDemoMode ? ' disabled' : '' ?>>
+                        <div class="grid-two-col mb-md">
+                            <div class="form-group mb-none">
+                                <label for="brand-name-input"><?= _e('admin_settings.branding.app_name_label') ?></label>
+                                <input type="text"
+                                       id="brand-name-input"
+                                       name="brand_name"
+                                       class="form-control"
+                                       value="<?= e($brandingCfg->appName) ?>"
+                                       maxlength="60"
+                                       required
+                                       <?= $isDemoMode ? 'disabled' : '' ?>
+                                       placeholder="<?= _e('admin_settings.branding.app_name_ph') ?>">
+                                <small class="form-hint"><?= _e('admin_settings.branding.app_name_hint') ?></small>
                             </div>
-                            <div class="branding-preview-stage is-light-canvas" data-brand-preview-stage="logo_light">
+
+                            <div class="form-group mb-none">
+                                <label for="brand-tagline-input"><?= _e('admin_settings.branding.tagline_label') ?></label>
+                                <input type="text"
+                                       id="brand-tagline-input"
+                                       name="brand_tagline"
+                                       class="form-control"
+                                       value="<?= e($brandingCfg->loginTagline) ?>"
+                                       maxlength="140"
+                                       <?= $isDemoMode ? 'disabled' : '' ?>
+                                       placeholder="<?= _e('admin_settings.branding.tagline_ph') ?>">
+                                <small class="form-hint"><?= _e('admin_settings.branding.tagline_hint') ?></small>
+                            </div>
+                        </div>
+
+                        <div class="branding-upload-grid mb-md">
+                            <!-- Logo Hell / Standard -->
+                            <div class="branding-upload-box">
+                                <div class="branding-upload-head">
+                                    <label for="brand-logo-light-input" class="text-bold mb-none"><?= _e('admin_settings.branding.logo_light_label') ?></label>
+                                    <span class="badge <?= $brandingCfg->hasCustomLogoLight ? 'badge-success' : 'badge-neutral' ?>">
+                                        <?= $brandingCfg->hasCustomLogoLight ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.common.standard') ?>
+                                    </span>
+                                </div>
+                                <div class="branding-preview-stage is-light-canvas" data-brand-preview-stage="logo_light">
+                                    <?php if ($brandingCfg->hasCustomLogoLight): ?>
+                                        <img src="<?= e($brandingCfg->logoLightUrl) ?>" alt="<?= e($brandingCfg->appName) ?>" class="branding-preview-img">
+                                    <?php else: ?>
+                                        <span class="branding-preview-empty"><?= svg_icon('anchor') ?> <?= _e('admin_settings.branding.no_logo_uploaded') ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <input type="file"
+                                       id="brand-logo-light-input"
+                                       name="brand_logo_light"
+                                       class="form-control form-control-sm"
+                                       accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml"
+                                       <?= $isDemoMode ? 'disabled' : '' ?>
+                                       data-brand-file-input="logo_light">
+                                <small class="form-hint"><?= _e('admin_settings.branding.logo_light_hint') ?></small>
                                 <?php if ($brandingCfg->hasCustomLogoLight): ?>
-                                    <img src="<?= e($brandingCfg->logoLightUrl) ?>" alt="<?= e($brandingCfg->appName) ?>" class="branding-preview-img">
-                                <?php else: ?>
-                                    <span class="branding-preview-empty"><?= svg_icon('anchor') ?> <?= _e('admin_settings.branding.no_logo_uploaded') ?></span>
+                                    <label class="branding-remove-label">
+                                        <input type="checkbox" name="remove_brand_logo_light" value="1"<?= $isDemoMode ? ' disabled' : '' ?>>
+                                        <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_logo_light') ?></span>
+                                    </label>
                                 <?php endif; ?>
                             </div>
-                            <input type="file"
-                                   id="brand-logo-light-input"
-                                   name="brand_logo_light"
-                                   class="form-control form-control-sm"
-                                   accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml"
-                                   data-brand-file-input="logo_light">
-                            <small class="form-hint"><?= _e('admin_settings.branding.logo_light_hint') ?></small>
-                            <?php if ($brandingCfg->hasCustomLogoLight): ?>
-                                <label class="branding-remove-label">
-                                    <input type="checkbox" name="remove_brand_logo_light" value="1">
-                                    <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_logo_light') ?></span>
-                                </label>
-                            <?php endif; ?>
-                        </div>
 
-                        <!-- Logo Dunkel / Sidebar -->
-                        <div class="branding-upload-box">
-                            <div class="branding-upload-head">
-                                <label for="brand-logo-dark-input" class="text-bold mb-none"><?= _e('admin_settings.branding.logo_dark_label') ?></label>
-                                <span class="badge <?= $brandingCfg->hasCustomLogoDark ? 'badge-success' : 'badge-neutral' ?>">
-                                    <?= $brandingCfg->hasCustomLogoDark ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.branding.status_optional') ?>
-                                </span>
-                            </div>
-                            <div class="branding-preview-stage is-dark-canvas" data-brand-preview-stage="logo_dark">
+                            <!-- Logo Dunkel / Sidebar -->
+                            <div class="branding-upload-box">
+                                <div class="branding-upload-head">
+                                    <label for="brand-logo-dark-input" class="text-bold mb-none"><?= _e('admin_settings.branding.logo_dark_label') ?></label>
+                                    <span class="badge <?= $brandingCfg->hasCustomLogoDark ? 'badge-success' : 'badge-neutral' ?>">
+                                        <?= $brandingCfg->hasCustomLogoDark ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.branding.status_optional') ?>
+                                    </span>
+                                </div>
+                                <div class="branding-preview-stage is-dark-canvas" data-brand-preview-stage="logo_dark">
+                                    <?php if ($brandingCfg->hasCustomLogoDark): ?>
+                                        <img src="<?= e($brandingCfg->logoDarkUrl) ?>" alt="<?= e($brandingCfg->appName) ?>" class="branding-preview-img">
+                                    <?php else: ?>
+                                        <span class="branding-preview-empty"><?= svg_icon('anchor') ?> <?= _e('admin_settings.branding.no_logo_dark_uploaded') ?></span>
+                                    <?php endif; ?>
+                                </div>
+                                <input type="file"
+                                       id="brand-logo-dark-input"
+                                       name="brand_logo_dark"
+                                       class="form-control form-control-sm"
+                                       accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml"
+                                       <?= $isDemoMode ? 'disabled' : '' ?>
+                                       data-brand-file-input="logo_dark">
+                                <small class="form-hint"><?= _e('admin_settings.branding.logo_dark_hint') ?></small>
                                 <?php if ($brandingCfg->hasCustomLogoDark): ?>
-                                    <img src="<?= e($brandingCfg->logoDarkUrl) ?>" alt="<?= e($brandingCfg->appName) ?>" class="branding-preview-img">
-                                <?php else: ?>
-                                    <span class="branding-preview-empty"><?= svg_icon('anchor') ?> <?= _e('admin_settings.branding.no_logo_dark_uploaded') ?></span>
+                                    <label class="branding-remove-label">
+                                        <input type="checkbox" name="remove_brand_logo_dark" value="1"<?= $isDemoMode ? ' disabled' : '' ?>>
+                                        <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_logo_dark') ?></span>
+                                    </label>
                                 <?php endif; ?>
                             </div>
-                            <input type="file"
-                                   id="brand-logo-dark-input"
-                                   name="brand_logo_dark"
-                                   class="form-control form-control-sm"
-                                   accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml"
-                                   data-brand-file-input="logo_dark">
-                            <small class="form-hint"><?= _e('admin_settings.branding.logo_dark_hint') ?></small>
-                            <?php if ($brandingCfg->hasCustomLogoDark): ?>
-                                <label class="branding-remove-label">
-                                    <input type="checkbox" name="remove_brand_logo_dark" value="1">
-                                    <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_logo_dark') ?></span>
-                                </label>
-                            <?php endif; ?>
+
+                            <!-- Favicon -->
+                            <div class="branding-upload-box">
+                                <div class="branding-upload-head">
+                                    <label for="brand-favicon-input" class="text-bold mb-none"><?= _e('admin_settings.branding.favicon_label') ?></label>
+                                    <span class="badge <?= $brandingCfg->hasCustomFavicon ? 'badge-success' : 'badge-neutral' ?>">
+                                        <?= $brandingCfg->hasCustomFavicon ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.common.standard') ?>
+                                    </span>
+                                </div>
+                                <div class="branding-preview-stage is-light-canvas" data-brand-preview-stage="favicon">
+                                    <img src="<?= e($brandingCfg->faviconUrl) ?>" alt="Favicon" class="branding-preview-img is-favicon">
+                                </div>
+                                <input type="file"
+                                       id="brand-favicon-input"
+                                       name="brand_favicon"
+                                       class="form-control form-control-sm"
+                                       accept=".ico,.png,.webp,.svg,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/svg+xml"
+                                       <?= $isDemoMode ? 'disabled' : '' ?>
+                                       data-brand-file-input="favicon">
+                                <small class="form-hint"><?= _e('admin_settings.branding.favicon_hint') ?></small>
+                                <?php if ($brandingCfg->hasCustomFavicon): ?>
+                                    <label class="branding-remove-label">
+                                        <input type="checkbox" name="remove_brand_favicon" value="1"<?= $isDemoMode ? ' disabled' : '' ?>>
+                                        <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_favicon') ?></span>
+                                    </label>
+                                <?php endif; ?>
+                            </div>
                         </div>
 
-                        <!-- Favicon -->
-                        <div class="branding-upload-box">
-                            <div class="branding-upload-head">
-                                <label for="brand-favicon-input" class="text-bold mb-none"><?= _e('admin_settings.branding.favicon_label') ?></label>
-                                <span class="badge <?= $brandingCfg->hasCustomFavicon ? 'badge-success' : 'badge-neutral' ?>">
-                                    <?= $brandingCfg->hasCustomFavicon ? _e('admin_settings.branding.status_uploaded') : _e('admin_settings.common.standard') ?>
+                        <div class="branding-option-row mb-md">
+                            <div class="form-group mb-none">
+                                <label for="brand-logo-display-select"><?= _e('admin_settings.branding.logo_display_label') ?></label>
+                                <select id="brand-logo-display-select" name="brand_logo_display" class="form-control"<?= $isDemoMode ? ' disabled' : '' ?>>
+                                    <?php foreach ($brandLogoDisplayCases as $dispCase): ?>
+                                        <option value="<?= e($dispCase->value) ?>"<?= $brandingCfg->logoDisplayMode === $dispCase ? ' selected' : '' ?>>
+                                            <?= e($dispCase->label()) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-hint"><?= _e('admin_settings.branding.logo_display_hint') ?></small>
+                            </div>
+
+                            <div class="branding-toggle-card is-locked" id="brand-powered-by-locked-card">
+                                <input type="checkbox"
+                                       id="brand-show-powered-by"
+                                       value="1"
+                                       checked
+                                       disabled
+                                       aria-label="<?= _e('admin_settings.branding.powered_by_label') ?>">
+                                <span>
+                                    <span class="inline-cluster gap-xs">
+                                        <strong><?= _e('admin_settings.branding.powered_by_label') ?></strong>
+                                        <span class="badge badge-neutral">
+                                            <?= svg_icon('lock') ?> <?= _e('admin_settings.branding.powered_by_always_active_badge') ?>
+                                        </span>
+                                    </span>
+                                    <span class="is-block text-xs text-muted mt-xs"><?= _e('admin_settings.branding.powered_by_hint') ?></span>
                                 </span>
                             </div>
-                            <div class="branding-preview-stage is-light-canvas" data-brand-preview-stage="favicon">
-                                <img src="<?= e($brandingCfg->faviconUrl) ?>" alt="Favicon" class="branding-preview-img is-favicon">
-                            </div>
-                            <input type="file"
-                                   id="brand-favicon-input"
-                                   name="brand_favicon"
-                                   class="form-control form-control-sm"
-                                   accept=".ico,.png,.webp,.svg,image/x-icon,image/vnd.microsoft.icon,image/png,image/webp,image/svg+xml"
-                                   data-brand-file-input="favicon">
-                            <small class="form-hint"><?= _e('admin_settings.branding.favicon_hint') ?></small>
-                            <?php if ($brandingCfg->hasCustomFavicon): ?>
-                                <label class="branding-remove-label">
-                                    <input type="checkbox" name="remove_brand_favicon" value="1">
-                                    <span><?= svg_icon('trash') ?> <?= _e('admin_settings.branding.remove_favicon') ?></span>
-                                </label>
+                        </div>
+
+                        <div class="form-actions-end">
+                            <?php if ($isDemoMode): ?>
+                                <button type="submit" class="btn btn-outline" id="btn-save-branding" disabled title="<?= _e('admin_settings.branding.demo_locked_btn_title') ?>">
+                                    <?= svg_icon('lock') ?> <?= _e('admin_settings.branding.demo_locked_btn') ?>
+                                </button>
+                            <?php else: ?>
+                                <button type="submit" class="btn btn-primary" id="btn-save-branding">
+                                    <?= svg_icon('check-circle') ?> <?= _e('admin_settings.branding.save_btn') ?>
+                                </button>
                             <?php endif; ?>
                         </div>
-                    </div>
-
-                    <div class="branding-option-row mb-md">
-                        <div class="form-group mb-none">
-                            <label for="brand-logo-display-select"><?= _e('admin_settings.branding.logo_display_label') ?></label>
-                            <select id="brand-logo-display-select" name="brand_logo_display" class="form-control">
-                                <?php foreach ($brandLogoDisplayCases as $dispCase): ?>
-                                    <option value="<?= e($dispCase->value) ?>"<?= $brandingCfg->logoDisplayMode === $dispCase ? ' selected' : '' ?>>
-                                        <?= e($dispCase->label()) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                            <small class="form-hint"><?= _e('admin_settings.branding.logo_display_hint') ?></small>
-                        </div>
-
-                        <label class="branding-toggle-card" for="brand-show-powered-by">
-                            <input type="checkbox"
-                                   id="brand-show-powered-by"
-                                   name="brand_show_powered_by"
-                                   value="1"
-                                   <?= $brandingCfg->showPoweredBy ? 'checked' : '' ?>>
-                            <span>
-                                <strong><?= _e('admin_settings.branding.powered_by_label') ?></strong>
-                                <span class="is-block text-xs text-muted mt-xs"><?= _e('admin_settings.branding.powered_by_hint') ?></span>
-                            </span>
-                        </label>
-                    </div>
-
-                    <div class="form-actions-end">
-                        <button type="submit" class="btn btn-primary" id="btn-save-branding">
-                            <?= svg_icon('check-circle') ?> <?= _e('admin_settings.branding.save_btn') ?>
-                        </button>
-                    </div>
+                    </fieldset>
                 </form>
             </div>
         </div>

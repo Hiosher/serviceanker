@@ -35,7 +35,7 @@ $enabledLocaleManifests = is_array($enabledLocaleManifests ?? null) && $enabledL
     : [\App\Core\LocaleContext::manifest($activeLocale)];
 $guestCurrentPath = (string) ($guestCurrentPath ?? '/login');
 $brandAppName = (string) ($brandAppName ?? 'ServiceAnker');
-$brandShowPoweredBy = (bool) ($brandShowPoweredBy ?? true);
+$brandShowPoweredBy = true;
 $brandHasCustomAppName = (bool) ($brandHasCustomAppName ?? ($brandAppName !== 'ServiceAnker'));
 $brandFaviconUrl = (string) ($brandFaviconUrl ?? '/assets/favicon.svg');
 $brandHasCustomFavicon = (bool) ($brandHasCustomFavicon ?? false);
@@ -96,7 +96,7 @@ $sidebarToneDark = in_array((string) ($sidebarToneDark ?? 'dark'), ['light', 'da
         <?= $content ?>
         <footer class="guest-legal-footer" aria-label="<?= _e('common.footer.aria') ?>">
             <span><?= e($brandAppName) ?></span>
-            <?php if ($brandHasCustomAppName && $brandShowPoweredBy): ?>
+            <?php if ($brandHasCustomAppName): ?>
                 <span aria-hidden="true">&middot;</span>
                 <span><?= _e('common.footer.powered_by') ?></span>
             <?php endif; ?>

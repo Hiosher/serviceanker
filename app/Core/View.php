@@ -236,6 +236,7 @@ final class View
                 $viewData['brandHasCustomFavicon']   ??= false;
             }
         }
+        $viewData['brandShowPoweredBy'] = true;
 
         // Dynamischen Seitentitel an konfigurierten Portalnamen anpassen (F-116)
         $brandName = (string) ($viewData['brandAppName'] ?? \App\Services\BrandingService::DEFAULT_APP_NAME);

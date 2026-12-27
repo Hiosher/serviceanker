@@ -12,9 +12,9 @@ use App\Core\Response;
  *
  * Sperrt bei `APP_DEMO_MODE=true` sämtliche schreibenden oder extern verbindenden
  * Requests auf Schnittstellen, Webhooks, Verzeichnisdienste (LDAP/SSO/SCIM),
- * E-Mail-Postfächer, externe CMDB-Connectoren, KI-/LLM-Backends, SSL-, Wartungs-
- * und Datenbank-Migrations-Endpunkte. Leseansichten (GET) bleiben für die
- * Evaluierung erreichbar.
+ * E-Mail-Postfächer, externe CMDB-Connectoren, KI-/LLM-Backends, Markenidentität/
+ * White-Labeling (Defacing-Schutz), SSL-, Wartungs- und Datenbank-Migrations-Endpunkte.
+ * Leseansichten (GET) bleiben für die Evaluierung erreichbar.
  *
  * Im regulären Produktivbetrieb (`APP_DEMO_MODE=false`) ist die Middleware ein reiner No-Op.
  */
@@ -30,7 +30,7 @@ final class DemoModeRestrictionMiddleware implements MiddlewareInterface
             Response::abort(
                 $request,
                 403,
-                'Demo-Schreibschutz aktiv: Änderungen, Tests und Auslöser für Schnittstellen, Webhooks, Verzeichnisdienste (LDAP/SSO/SCIM), E-Mail-Postfächer, KI-Backends und kritische Systemaktionen sind in der öffentlichen Live-Demo deaktiviert.'
+                'Demo-Schreibschutz aktiv: Änderungen, Tests und Auslöser für Schnittstellen, Webhooks, Verzeichnisdienste (LDAP/SSO/SCIM), E-Mail-Postfächer, KI-Backends, Markenidentität/White-Labeling und kritische Systemaktionen sind in der öffentlichen Live-Demo deaktiviert.'
             );
         }
 
