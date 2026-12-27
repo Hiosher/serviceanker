@@ -7,9 +7,12 @@ use App\Controllers\AuthController;
 use App\Controllers\ProfileController;
 use App\Core\Autoloader;
 use App\Core\ClockInterface;
+use App\Core\LocaleContext;
+use App\Core\LocaleRegistry;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\DTOs\ChangePasswordDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\UserRole;
@@ -65,6 +68,7 @@ final class DeepLinkPostLoginRedirectTest
         $this->testShowLoginCapturesReturnToQueryParam();
         $this->testShowLoginRedirectsAuthenticatedUserToIntendedUrl();
         $this->testPasswordChangeForwardsToIntendedUrl();
+        $this->testLoginWelcomeBackMessageShowsOnlyFullName();
 
         echo "[OK] DeepLinkPostLoginRedirectTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -393,5 +397,97 @@ final class DeepLinkPostLoginRedirectTest
 
         $this->assertSame('/app-procurement/99', $redirectedTo);
         $this->assertFalse(Session::has(AuthMiddleware::INTENDED_URL_SESSION_KEY));
+    }
+
+    private function testLoginWelcomeBackMessageShowsOnlyFullName(): void
+    {
+        LocaleRegistry::setBaseDir(dirname(__DIR__, 2) . '/lang');
+        LocaleContext::reset();
+
+        $dummyUser = new User(
+            id:                  21,
+            roleId:              1,
+            role:                UserRole::ADMIN,
+            roleName:            'System-Administrator',
+            username:            'max.mustermann',
+            email:               'max.mustermann@example.local',
+            passwordHash:        password_hash('SecretPass123!', PASSWORD_BCRYPT),
+            firstName:           'Max',
+            lastName:            'Mustermann',
+            department:          'IT',
+            phone:               null,
+            isActive:            true,
+            isAnonymized:        false,
+            anonymizedAt:        null,
+            failedLoginAttempts: 0,
+            lockedUntil:         null,
+            lastLoginAt:         null,
+            createdAt:           new DateTimeImmutable('2026-01-01 00:00:00'),
+            updatedAt:           new DateTimeImmutable('2026-01-01 00:00:00'),
+            authSource:          'local',
+            mustChangePassword:  false,
+        );
+
+        $mockUserRepo = new class($this->mockPdo, $dummyUser) extends UserRepository {
+            public function __construct(PDO $pdo, private User $u) {
+                parent::__construct($pdo);
+            }
+            public function findByIdentifier(string $identifier): ?User {
+                return $identifier === $this->u->username ? $this->u : null;
+            }
+            public function findById(int $id): ?User {
+                return $this->u->id === $id ? $this->u : null;
+            }
+            public function recordSuccessfulLogin(int $userId, DateTimeImmutable $nowUtc): void {}
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return ['ticket.view'];
+            }
+        };
+
+        $auditRepo = new class($this->mockPdo) extends AuditLogRepository {
+            public function __construct(PDO $pdo) { parent::__construct($pdo); }
+            public function insert(RecordAuditLogDto $dto, DateTimeImmutable $nowUtc): int { return 1; }
+        };
+
+        $authService = new AuthService(
+            pdo:            $this->mockPdo,
+            userRepository: $mockUserRepo,
+            auditLogger:    new AuditLoggerService($auditRepo, $this->clock),
+            clock:          $this->clock,
+        );
+        $controller = new AuthController($authService, $mockUserRepo);
+
+        $redirectedTo = null;
+        Response::$redirectHandler = function (string $url, int $statusCode = 302) use (&$redirectedTo): never {
+            $redirectedTo = $url;
+            throw new RuntimeException("Redirected: {$url}");
+        };
+
+        $_SESSION = [];
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_SERVER['REQUEST_URI'] = '/login';
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.99';
+        $_POST = [
+            'identifier' => 'max.mustermann',
+            'password'   => 'SecretPass123!',
+        ];
+
+        try {
+            $controller->login(Request::capture());
+        } catch (RuntimeException $e) {
+        } finally {
+            Response::$redirectHandler = null;
+        }
+
+        $this->assertSame('/', $redirectedTo);
+        $flashes = Session::pullFlashes();
+        $this->assertSame(1, count($flashes), 'Genau eine Erfolgs-Flash-Meldung erwartet');
+        $this->assertSame('success', $flashes[0]['type'] ?? null);
+        $this->assertSame('Willkommen zurück, Max Mustermann!', $flashes[0]['message'] ?? null);
+        $this->assertSame(
+            'Welcome back, Max Mustermann!',
+            Translator::trans('auth.controller.welcome_back', ['name' => $dummyUser->fullName()], 'en')
+        );
+        Session::remove('user_id');
     }
 }

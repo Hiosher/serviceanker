@@ -82,7 +82,6 @@ return [
         'reset_invalid_page_title'    => 'Invalid Password Reset – ServiceAnker',
         'reset_invalid_title'         => 'Password Reset Not Possible',
         'must_change_password'        => 'Welcome, {name}! A password change is required for your account. Please set a new password.',
-        'welcome_back_role'           => 'Welcome back, {name} ({role})!',
         'welcome_back'                => 'Welcome back, {name}!',
         'account_locked'              => 'This account is temporarily locked due to too many failed attempts.',
         'account_locked_retry'        => 'This account is temporarily locked due to too many failed attempts. Please try again later.',

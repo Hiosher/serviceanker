@@ -101,10 +101,7 @@ final readonly class AuthController
                 Response::redirect('/profile');
             }
 
-            Session::flash('success', Translator::trans('auth.controller.welcome_back_role', [
-                'name' => $user->fullName(),
-                'role' => $user->role->label(),
-            ]));
+            Session::flash('success', Translator::trans('auth.controller.welcome_back', ['name' => $user->fullName()]));
             Response::redirect(AuthMiddleware::consumeIntendedUrl('/'));
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());

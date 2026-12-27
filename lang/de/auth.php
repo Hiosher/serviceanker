@@ -82,7 +82,6 @@ return [
         'reset_invalid_page_title'    => 'Kennwort-Reset ungültig – ServiceAnker',
         'reset_invalid_title'         => 'Kennwort-Reset nicht möglich',
         'must_change_password'        => 'Willkommen, {name}! Für dein Benutzerkonto ist eine Kennwortänderung erforderlich. Bitte vergib ein neues Kennwort.',
-        'welcome_back_role'           => 'Willkommen zurück, {name} ({role})!',
         'welcome_back'                => 'Willkommen zurück, {name}!',
         'account_locked'              => 'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.',
         'account_locked_retry'        => 'Das Konto ist wegen zu vieler Fehlversuche vorübergehend gesperrt. Bitte später erneut versuchen.',
