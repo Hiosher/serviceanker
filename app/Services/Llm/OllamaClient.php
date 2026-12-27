@@ -14,10 +14,10 @@ use Throwable;
  * HTTP-Client für lokale Ollama-Instanzen und OpenAI-kompatible LLM-Endpunkte (F-017 / F-025 / F-046).
  *
  * KI- & Sicherheits-Leitplanken (`docs/ai_guidelines.md`):
- * - Leitplanke 3 (On-Premise / Ollama-First): Primäre Anbindung an lokale/selbstgehostete LLM-Instanzen.
+ * - Leitplanke 2 (Datenschutz & On-Premise / Ollama-First): Primäre Anbindung an lokale/selbstgehostete LLM-Instanzen.
+ * - Leitplanke 3 (Resilienz & Timeouts): Erzwingt strikte synchrone Verbindungs-/Ausführungs-Timeouts (1–5 s) und
+ *   degradiert bei Netzwerk-, Timeout- oder JSON-Fehlern unterbrechungsfrei (Graceful Degradation ohne Request-Abbruch).
  * - Leitplanke 4 (Prompt-Injection-Schutz): Kapselt freie Benutzersucheingaben in `<user_search_query>`-XML-Delimitern.
- * - Leitplanke 5 (Resilienz & Timeouts): Erzwingt strikte Verbindungs-/Ausführungs-Timeouts und degradiert bei
- *   Netzwerk-, Timeout- oder JSON-Fehlern unterbrechungsfrei (Graceful Degradation ohne Request-Abbruch).
  */
 final class OllamaClient
 {

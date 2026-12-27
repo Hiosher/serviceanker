@@ -62,7 +62,7 @@ Der Einsatz von KI in ServiceAnker dient der **Entlastung und Unterstützung von
 * **Audit-Trail-Dokumentation:** Übernimmt ein Bearbeiter eine KI-Empfehlung (z. B. automatische Klassifikation oder Zuweisung), wird im Revisions-Log (`audit_logs`) vermerkt, dass die Aktion KI-gestützt initiiert und durch den jeweiligen Benutzer bestätigt wurde.
 
 ### Leitplanke 6: Granulare Abschaltbarkeit & Mandanten-Governance
-* **Feature-Toggles pro Funktion:** Jedes KI-Feature (`AiTask`: Suchunterstützung `smart_search`, Antwortentwürfe `ticket_reply`, Ticket-Zusammenfassung `ticket_summary`, Triage `ticket_triage`, Wissensartikel-Entwurf `kb_draft`, Herstellerunterlagen-Analyse in der Anwendungsbeschaffung `procurement_doc_analysis`) muss in den Systemeinstellungen (`/admin/llm`) separat aktivier- und deaktivierbar sein.
+* **Feature-Toggles pro Funktion:** Jedes der 8 KI-Features (`AiTask`: Suchunterstützung `smart_search`, Antwortentwürfe `ticket_reply`, Ticket-Zusammenfassung `ticket_summary`, Triage `ticket_triage`, Wissensartikel-Entwurf `kb_draft`, Herstellerunterlagen-Analyse in der Anwendungsbeschaffung `procurement_doc_analysis`, Schwachstellen-Advisory-Zusammenfassung `vulnerability_advisory_summary` und Schwachstellen-Triage-Entwurf `vulnerability_triage_draft`) muss in den Systemeinstellungen (`/admin/llm`) separat aktivier- und deaktivierbar sein.
 * **Service-Center-spezifische Richtlinien (nicht durch Client-Parameter umgehbar):** Da in einem ESM-System unterschiedliche Abteilungen arbeiten, können Service-Center (z. B. Personalabteilung / HR mit hochsensiblen Mitarbeiterdaten) KI-Funktionen für ihren Bereich sperren, während andere Center (z. B. IT oder Facility) die Assistenz vollumfänglich nutzen. Die maßgebliche Center-Policy wird serverseitig aus der Entität bzw. Blueprint-Zuordnung abgeleitet (niemals ungeprüft aus Client-Parametern oder durch Weglassen von `center_id` umgehbar).
 
 ---
@@ -76,6 +76,7 @@ Der Einsatz von KI in ServiceAnker dient der **Entlastung und Unterstützung von
 | **Vorschlagen von Kategorie, Typ oder Priorität** | ✅ **JA** | Der Agent sieht den Vorschlag als Empfehlung und muss ihn manuell anklicken. |
 | **Erstellen eines KB-Artikel-Entwurfs aus gelöstem Ticket** | ✅ **JA** | Entwurf wird im Status *Draft* angelegt und bedarf redaktioneller Freigabe. |
 | **Vorbefüllen von Beschaffungs- & Gate-Checklisten aus Herstellerunterlagen (`F-046`)** | ✅ **JA** | Extrahierte Werte werden mit Quellenbeleg (Zitat & Fundstelle) und Konfidenz-Badge nur vorgeschlagen; Speicherung und Gate-Entscheidung liegen beim Menschen. |
+| **Zusammenfassen von Advisories & Triage-Entwurf im Schwachstellenmanagement (`F-084`)** | ✅ **JA** | Erzeugt unverbindliche Management-Zusammenfassungen und validierte Triage-Entwürfe; finale Triage-Entscheidung und `ai_assisted`-Audit liegen beim Bearbeiter. |
 | **Automatischer E-Mail-Versand ohne Klick des Agenten** | ❌ **NEIN** | **Strikter Verstoß gegen Leitplanke 1.** Haftungs- und Reputationsrisiko. |
 | **Automatisches Schließen oder Ablehnen von Tickets** | ❌ **NEIN** | Verletzung von ITIL-Prozessregeln und SLA-Integrität. |
 | **Ungefilterte Übermittlung von PII, internen Notizen oder vertraulichen Center-Daten an externe Public APIs** | ❌ **NEIN** | Verstoß gegen DSGVO, Vertraulichkeit und Mandantenschutz (vertrauliche Center = Ollama-Only). |

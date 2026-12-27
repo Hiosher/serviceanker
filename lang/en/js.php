@@ -84,6 +84,7 @@ return [
         'intent_incident'      => 'Incident detected',
         'intent_request'       => 'Request detected',
         'intent_analyzed'      => 'Analyzed',
+        'ai_badge'             => 'AI Analysis',
         'detected_prefix'      => 'Detected:',
         'tags_prefix'          => 'Tags:',
         'kb_heading'           => 'Knowledge Base',

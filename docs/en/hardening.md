@@ -45,13 +45,13 @@ Configured in `public/.htaccess`, `docker/apache-security.conf`, and `app/Core/R
 
 | Header | Value |
 |---|---|
-| `X-Frame-Options` | `SAMEORIGIN` |
+| `X-Frame-Options` | `DENY` |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Permissions-Policy` | `geolocation=(), microphone=(), camera=(), payment=(), usb=()` |
 | `Cross-Origin-Opener-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
 | `Cross-Origin-Resource-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'` (`public/.htaccess`, `docker/apache-security.conf`, `public/web.config`, `app/Core/Response.php`, `BareMetalSetupService`) |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (`public/.htaccess`, `docker/apache-security.conf` via `Header setifempty`, `public/web.config`, `app/Core/Response.php`, `BareMetalSetupService`) |
 | `Strict-Transport-Security` | Set by `HttpsEnforcementMiddleware` (HTTPS only, configurable) |
 
 > [!NOTE]
@@ -290,4 +290,4 @@ Beyond container and web server hardening, ServiceAnker enforces the following p
 - [x] **Elimination of Inline JS & Strict Script CSP:** Fully completed across all PHP views (`0` `<script>`, `0` `<style>`, `0` `on*=` handlers; verified automatically by Checks 11 & 12 in `bin/verify_docs.php`). Remaining legacy `style="..."` attributes are being phased out incrementally so `style-src 'unsafe-inline'` can also be removed.
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set or Coraza WAF should be deployed at the **reverse proxy** (Caddy/Nginx) to keep the application container lean.
 - [x] **Run Container as Non-Root:** Fully implemented (`USER www-data`, Apache `Listen 8080`, `cap_drop: ALL`).
-- [x] **Pin Mailpit Image to a Fixed Version:** Implemented (`axllent/mailpit:v1.22`).
+- [x] **Pin Mailpit Image to a Fixed Version:** Implemented (`axllent/mailpit:v1.22.3`).

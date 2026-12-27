@@ -191,9 +191,10 @@ export function initSmartSearch(
                     ? t('smart_search.intent_request', {}, 'Anfrage vermutet')
                     : t('smart_search.intent_analyzed', {}, 'Analysiert'));
             const kwList = data.extracted_keywords && data.extracted_keywords.length > 0 ? data.extracted_keywords.join(', ') : '';
+            const aiBadgeLabel = escapeHtml(t('smart_search.ai_badge', {}, 'KI-Analyse'));
             html += `
                 <div style="background:var(--bg-input);padding:0.45rem 1rem;border-bottom:1px solid var(--border-color);font-size:0.78rem;color:var(--text-muted);display:flex;justify-content:space-between;align-items:center;">
-                    <span><strong>${escapeHtml(t('smart_search.detected_prefix', {}, 'Erkannt:'))}</strong> ${escapeHtml(intentLabel)}</span>
+                    <span class="inline-cluster gap-xs"><span class="badge badge-info">${aiBadgeLabel}</span> <strong>${escapeHtml(t('smart_search.detected_prefix', {}, 'Erkannt:'))}</strong> ${escapeHtml(intentLabel)}</span>
                     ${kwList ? `<span>${escapeHtml(t('smart_search.tags_prefix', {}, 'Tags:'))} <em>${escapeHtml(kwList)}</em></span>` : ''}
                 </div>
             `;

@@ -25,7 +25,8 @@ function persistTheme(theme) {
     try {
         localStorage.setItem(THEME_KEY, normalized);
     } catch (e) {}
-    document.cookie = `${THEME_KEY}=${normalized}; path=/; max-age=31536000; SameSite=Lax`;
+    const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${THEME_KEY}=${normalized}; path=/; max-age=31536000; SameSite=Lax${secureFlag}`;
 }
 
 function updateThemeControls(activeTheme) {

@@ -16,6 +16,7 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 256
+    mem_limit: 512m
     logging:
       driver: "json-file"
       options:
@@ -75,6 +76,7 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 256
+    mem_limit: 512m
     logging:
       driver: "json-file"
       options:
@@ -158,8 +160,12 @@ services:
     image: axllent/mailpit:v1.22.3
     container_name: serviceanker_mail
     restart: unless-stopped
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 128m
     logging:
       driver: "json-file"
       options:

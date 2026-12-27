@@ -73,7 +73,7 @@ $ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
                   data-confirm-title="<?= _e('admin_settings.transitions.reset_confirm_title') ?>"
                   data-confirm-type="warning"
                   data-confirm-btn="<?= _e('admin_settings.common.reset') ?>">
-                <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                 <button type="submit" class="btn btn-outline btn-sm">
                     <?= svg_icon('rotate-ccw') ?> <?= _e('admin_settings.transitions.reset_btn') ?>
                 </button>
@@ -86,7 +86,7 @@ $ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
           data-preset-itil-req="<?= e((string) json_encode($itilReqMap)) ?>"
           data-preset-flex-staff="<?= e((string) json_encode($flexStaffMap)) ?>"
           data-preset-flex-req="<?= e((string) json_encode($flexReqMap)) ?>">
-        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
         <div class="grid-two-col mb-lg">
             <label class="card adm-set-mode-card <?= !$isCustomMode ? 'is-selected' : '' ?>" id="card-mode-itil">
@@ -299,7 +299,7 @@ $ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
     </form>
 
     <form method="post" action="/admin/settings/transitions/auto-close" id="form-ticket-auto-close-settings">
-        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
         <div class="card mb-lg" id="card-ticket-auto-close">
             <div class="card-header flex-between">

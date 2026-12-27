@@ -67,7 +67,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <div class="card mb-lg">
             <div class="card-body">
                 <form method="post" action="/admin/csat/settings" class="form-stack">
-                    <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <fieldset class="schema-fieldset mb-lg">
                         <legend><?= _e('admin_settings.csat.legend') ?></legend>

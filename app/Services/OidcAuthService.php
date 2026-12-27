@@ -678,6 +678,22 @@ final class OidcAuthService
                 if ($pub !== false) {
                     $details = openssl_pkey_get_details($pub);
                     if (is_array($details) && !empty($details['key'])) {
+                        $expectedOpenSslType = $expectedKty === 'RSA' ? OPENSSL_KEYTYPE_RSA : OPENSSL_KEYTYPE_EC;
+                        if (($details['type'] ?? null) !== $expectedOpenSslType) {
+                            continue;
+                        }
+                        if ($expectedEcCurve !== null) {
+                            $expectedOpenSslCurve = match ($expectedEcCurve) {
+                                'P-256' => 'prime256v1',
+                                'P-384' => 'secp384r1',
+                                'P-521' => 'secp521r1',
+                                default => null,
+                            };
+                            $actualCurve = (string) ($details['ec']['curve_name'] ?? '');
+                            if ($expectedOpenSslCurve === null || $actualCurve !== $expectedOpenSslCurve) {
+                                continue;
+                            }
+                        }
                         return (string) $details['key'];
                     }
                 }

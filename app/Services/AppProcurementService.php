@@ -2683,7 +2683,7 @@ class AppProcurementService
             $pdfSha256             = hash('sha256', $pdfBytes);
 
             if (!is_dir($this->storageBaseDir)) {
-                @mkdir($this->storageBaseDir, 0775, true);
+                @mkdir($this->storageBaseDir, 0750, true);
             }
             $dossierFilename = sprintf('Dossier_%s.pdf', preg_replace('/[^A-Za-z0-9\-_]/', '_', $req->requestNumber));
             $dossierPath     = $this->storageBaseDir . '/' . $dossierFilename;

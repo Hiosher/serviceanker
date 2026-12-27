@@ -163,7 +163,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                           data-confirm-title="<?= _e('admin_settings.modules.approve_confirm_title') ?>"
                                                           data-confirm-type="primary"
                                                           data-confirm-btn="<?= _e('admin_settings.modules.approve_btn') ?>">
-                                                        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                                                        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                         <input type="hidden" name="request_id" value="<?= (int) $req->id ?>">
                                                         <input type="hidden" name="decision" value="approve">
                                                         <button type="submit" class="btn btn-sm btn-secondary">
@@ -176,7 +176,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                 </div>
                                                 <div id="reject-form-<?= (int) $req->id ?>" class="adm-set-inline-drawer is-hidden">
                                                     <form method="POST" action="/admin/settings/modules/review">
-                                                        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                                                        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                         <input type="hidden" name="request_id" value="<?= (int) $req->id ?>">
                                                         <input type="hidden" name="decision" value="reject">
                                                         <div class="adm-set-inline-drawer-row">
@@ -275,7 +275,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             <?php if (!$isLocked && !$isPending): ?>
                                 <div id="req-box-<?= e($mEnum->value) ?>" class="adm-set-req-drawer is-hidden">
                                     <form method="POST" action="/admin/settings/modules/request">
-                                        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                                        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                         <input type="hidden" name="module" value="<?= e($mEnum->value) ?>">
                                         <input type="hidden" name="requested_state" value="<?= $isActive ? '0' : '1' ?>">
 
@@ -394,7 +394,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
 
         <form method="POST" action="/admin/settings/appearance" id="form-appearance-settings">
-            <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
             <div class="scheme-palette-grid" role="radiogroup" aria-label="<?= _e('admin_settings.appearance.radiogroup_aria') ?>">
                 <?php foreach ($colorSchemeCases as $schemeCase): ?>
@@ -729,7 +729,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
     <!-- ======================================================================= -->
     <div id="tab-dashboard" class="tab-content adm-set-panel <?= $activeTab === 'dashboard' ? 'active' : '' ?>">
         <form method="POST" action="/admin/settings/dashboard">
-            <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
             <div class="adm-set-stack mb-lg">
                 <?php foreach ($dashboardWidgets as $w): ?>
@@ -816,7 +816,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card">
                 <div class="card-body">
                     <form method="POST" action="/admin/settings/documentation/visibility">
-                        <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                         <?php foreach ($docVisGroups as $catKey => $group): ?>
                             <h4 class="mb-sm mt-md"><?= e((string) $group['label']) ?></h4>

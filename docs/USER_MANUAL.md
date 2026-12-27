@@ -22,7 +22,7 @@ Für maximale Übersichtlichkeit und zielgruppengerechte Nutzung ist die Service
 
 ## Modul-Handbücher für Anwender & Fachbearbeiter (`docs/modules/user/`)
 
-Ergänzend zu den vier Rollen-Leitfäden stehen für die **Anwendungs-Basis** sowie für **jedes einzelne der 15 Systemmodule** (`App\Enums\SystemModule`) eigenständige, tiefgehende Benutzer-Handbücher nach einheitlichem 5-Kapitel-Raster zur Verfügung (im Dokumentations-Center `/documentation/user` werden deaktivierte Module automatisch ausgeblendet):
+Ergänzend zu den vier Rollen-Leitfäden stehen für die **Anwendungs-Basis** sowie für **jedes einzelne der 16 Systemmodule** (`App\Enums\SystemModule`) eigenständige, tiefgehende Benutzer-Handbücher nach einheitlichem 5-Kapitel-Raster zur Verfügung (im Dokumentations-Center `/documentation/user` werden deaktivierte Module automatisch ausgeblendet):
 
 | Nr. | Modul / Bereich | SystemModule-Key | Kerninhalte (Anwender & Fachbearbeiter) | Benutzer-Handbuch |
 | :--- | :--- | :--- | :--- | :--- |

@@ -85,7 +85,7 @@ Um externe Anfragen (Google Fonts) zu vermeiden und native Rendering-Geschwindig
 ```css
 font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 ```
-Für technische Kennungen (Ticketnummern `INC-2026-0001`, Asset-Tags, GUIDs, IP-Adressen, JSON) gilt der Monospace-Stack:
+Für technische Kennungen (Ticketnummern `INC#2026-0001`, Asset-Tags, GUIDs, IP-Adressen, JSON) gilt der Monospace-Stack:
 ```css
 font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 ```

@@ -61,7 +61,8 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('tickets.messages.ai_reply_error', ['message' => $e->getMessage()]), 500);
+            error_log('[TicketAiApiController::suggestReply] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -87,7 +88,8 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('tickets.messages.ai_summary_error', ['message' => $e->getMessage()]), 500);
+            error_log('[TicketAiApiController::summarize] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -112,7 +114,8 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('tickets.messages.ai_triage_error', ['message' => $e->getMessage()]), 500);
+            error_log('[TicketAiApiController::suggestTriage] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -171,7 +174,8 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('tickets.messages.ai_triage_apply_error', ['message' => $e->getMessage()]), 500);
+            error_log('[TicketAiApiController::applyTriage] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -196,7 +200,8 @@ final readonly class TicketAiApiController
         } catch (AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('tickets.messages.ai_kb_draft_error', ['message' => $e->getMessage()]), 500);
+            error_log('[TicketAiApiController::generateKbDraft] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 

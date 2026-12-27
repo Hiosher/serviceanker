@@ -1928,6 +1928,7 @@ serviceanker/                       # Repository-Root
 │       ├── ComplianceAuditWave1HardeningTest.php
 │       ├── ComplianceAuditWave2HardeningTest.php
 │       ├── ComplianceAuditWave3HardeningTest.php
+│       ├── ComplianceAuditWave4HardeningTest.php
 │       ├── ConfigurableColorSchemesTest.php
 │       ├── ConfigurableImportExportModuleTest.php
 │       ├── ContractAndLicenseManagementTest.php

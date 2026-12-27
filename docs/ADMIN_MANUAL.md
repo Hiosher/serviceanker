@@ -9,7 +9,7 @@
 
 ## Modul-Handbücher für Administration & Betrieb (`docs/modules/admin/`)
 
-Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis** sowie für **jedes einzelne der 15 Systemmodule** (`App\Enums\SystemModule`) eigenständige, tiefgehende **Admin-Modulhandbücher** (inkl. 1-Klick-Umschalter zum korrespondierenden Benutzer-Handbuch unter `/documentation/admin` und direkter Verlinkung in `/admin/settings/platform?tab=modules`) zur Verfügung:
+Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis** sowie für **jedes einzelne der 16 Systemmodule** (`App\Enums\SystemModule`) eigenständige, tiefgehende **Admin-Modulhandbücher** (inkl. 1-Klick-Umschalter zum korrespondierenden Benutzer-Handbuch unter `/documentation/admin` und direkter Verlinkung in `/admin/settings/platform?tab=modules`) zur Verfügung:
 
 | Nr. | Modul / Bereich | SystemModule-Key | Administrative Schwerpunkte (Konfiguration, RBAC & Worker) | Admin-Handbuch |
 | :--- | :--- | :--- | :--- | :--- |
@@ -953,14 +953,16 @@ Tippt ein Anwender einen Störungstitel ein, sucht das System live via Fetch-API
 Unter **Administration → KI & Sprachmodelle** (`/admin/llm`, `LlmController`):
 * **Modul-Steuerung (`SystemModule::AI_ASSISTANT`):** Das KI-Subsystem kann im Modul-Management (`/admin/settings?tab=modules`) global deaktiviert werden. Bei Deaktivierung greift sofort Graceful Degradation (keine Fehlermeldungen, sauberes Ausblenden aller KI-Buttons).
 * **Globale Provider-Basis:** Lokaler Betrieb via **Ollama** (Datensouveränität) oder OpenAI-kompatible APIs. Über die Schaltfläche *„Modelle abrufen“* liest ServiceAnker installierte Modelle live via `GET /api/tags` (`/api/admin/llm/models`) aus und stellt sie im Auswahldropdown bereit.
-* **Aufgabenspezifische Profile (`ai_task_configurations`):** Jede Fachaufgabe kann separat parametrisiert werden:
-  * **Suche & Ticket-Deflection (`smart_search`):** Schnelles Modell (z. B. `llama3.2:1b`), niedrige Temperatur (0.05).
-  * **E-Mail- & Antwortvorschläge (`ticket_reply`):** Sprachgewandtes Modell (z. B. `mistral:7b`), moderate Temperatur (0.35) für empathische Support-Antworten.
+* **Aufgabenspezifische Profile (`ai_task_configurations`, 8 Tasks):** Jede Fachaufgabe kann separat parametrisiert werden (strikter Synchron-Timeout: 1–5 s, Standard: 2–3 s):
+  * **Suche & Ticket-Deflection (`smart_search`):** Schnelles Modell (z. B. `llama3.2`), niedrige Temperatur (`0.05`).
+  * **E-Mail- & Antwortvorschläge (`ticket_reply`):** Sprachgewandtes Modell (z. B. `mistral`), moderate Temperatur (`0.35`) für empathische Support-Antworten.
   * **Ticket-Zusammenfassung (`ticket_summary`):** Strukturierte 3-Punkte-Kompaktansicht für Bearbeiter.
-  * **Triage & Auto-Klassifikation (`ticket_triage`):** Deterministische Klassifikation von Incident vs. Service Request.
-  * **Wissensartikel-Entwurf (`kb_draft`):** Redaktionelle Aufbereitung gelöster Tickets für die Knowledge Base.
+  * **Triage & Auto-Klassifikation (`ticket_triage`):** Deterministische Klassifikation von Störung vs. Service-Anfrage.
+  * **Wissensartikel-Entwurf (`kb_draft`):** Redaktionelle, anonymisierte Aufbereitung gelöster Tickets für die Wissensdatenbank.
   * **Herstellerunterlagen- & Gate-Analyse (`procurement_doc_analysis`):** Strukturierte Extraktion von Sicherheits-, Datenschutz- und Architekturmerkmalen aus PDF-/Textdokumenten für die Anwendungsbeschaffung.
-* **Prompt-Editor mit Variablen (inkl. `{{language}}`):** Klickbare Badges (z. B. `{{ticket_title}}`, `{{customer_name}}`, `{{history}}`, `{{language}}`) fügen Kontextvariablen direkt in den Prompt ein. Die Standard-System-Prompts passen sich automatisch an die aktive Sprache des Benutzers an; bei eigenen Admin-Prompts steuert der Platzhalter `{{language}}` dynamisch die Zielsprache der KI-Ausgabe (z. B. *German* oder *English*). Ein 1-Klick-Reset auf die Werkseinstellungen ist jederzeit möglich.
+  * **Schwachstellen-Advisory-Zusammenfassung (`vulnerability_advisory_summary`):** Kompakte Zusammenfassung technischer Sicherheitsmeldungen für Betrieb & Management.
+  * **Schwachstellen-Triage-Entwurf (`vulnerability_triage_draft`):** Strukturierter Triage-Entwurf (`affected` / `not_affected` / `monitoring`) samt Begründung und Workaround.
+* **Prompt-Editor mit Sprachvariable (`{{language}}`):** Die Standard-System-Prompts passen sich automatisch an die aktive Sprache des Benutzers an; bei eigenen Admin-Prompts steuert der Platzhalter `{{language}}` dynamisch die Zielsprache der KI-Ausgabe (z. B. *German* oder *English*). Unvertrauenswürdige Ticket-, Dokument- und Advisory-Daten werden aus Prompt-Injection-Schutzgründen niemals über Variablen in den System-Prompt interpoliert, sondern vom Backend strikt in XML-Delimitern (`<untrusted_...>`) isoliert. Ein 1-Klick-Reset auf die Werkseinstellungen ist jederzeit möglich.
 * **Inline-Test-Simulator:** Direkter Probelauf eines Prompts mit Beispieltexten zur sofortigen Qualitätskontrolle.
 
 ### 12.4 System-Handbücher im Knowledge-Management (/kb)

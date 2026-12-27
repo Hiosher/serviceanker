@@ -590,7 +590,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <?= svg_icon('refresh') ?> <?= _e('admin_settings.maintenance.refresh_btn') ?>
                 </button>
                 <form method="post" action="/admin/settings/maintenance" id="maint-toggle-form" class="inline-form">
-                    <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                     <input type="hidden" name="action" id="maint-form-action" value="<?= $mActive ? 'disable' : 'enable' ?>">
                     <button type="submit" id="btn-maint-toggle" class="btn <?= $mActive ? 'btn-primary' : 'btn-danger' ?>">
                         <?= $mActive ? svg_icon('unlock') . ' ' . _e('admin_settings.maintenance.disable_btn') : svg_icon('lock') . ' ' . _e('admin_settings.maintenance.enable_btn') ?>
@@ -818,7 +818,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <form method="post" action="/admin/settings/ssl/delete" class="inline-form"
                               data-confirm="<?= _e('admin_settings.ssl.delete_confirm') ?>"
                               data-confirm-title="<?= _e('admin_settings.ssl.delete_confirm_title') ?>">
-                            <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                             <button type="submit" class="btn btn-outline btn-sm text-danger">
                                 <?= svg_icon('trash') ?> <?= _e('admin_settings.ssl.delete_btn') ?>
                             </button>
@@ -833,7 +833,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
 
         <form method="post" action="/admin/settings/https" class="form-stack mb-lg">
-            <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
             <fieldset class="schema-fieldset">
                 <legend><?= svg_icon('shield') ?> <?= _e('admin_settings.ssl.enforcement_legend') ?></legend>
@@ -898,7 +898,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </form>
 
         <form method="post" action="/admin/settings/ssl" enctype="multipart/form-data" class="form-stack">
-            <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
             <fieldset class="schema-fieldset">
                 <legend><?= svg_icon('key') ?> <?= _e('admin_settings.ssl.upload_legend') ?></legend>

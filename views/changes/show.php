@@ -549,7 +549,7 @@ $conflicts = $conflicts ?? [];
                             <tr>
                                 <td><a href="/vulnerabilities/campaigns/<?= (int) $vcamp->id ?>" class="text-mono text-bold"><?= e($vcamp->campaignNumber) ?></a></td>
                                 <td><a href="/vulnerabilities/campaigns/<?= (int) $vcamp->id ?>"><?= e($vcamp->title) ?></a></td>
-                                <td><span class="badge badge-info"><?= (int) $vcamp->resolvedFindings ?> / <?= (int) $vcamp->totalFindings ?> (<?= e(number_format($vcamp->progressPercent(), 0)) ?>%)</span></td>
+                                <td><span class="badge badge-info"><?= (int) $vcamp->resolvedFindings ?> / <?= (int) $vcamp->totalFindings ?> (<?= e(format_number($vcamp->progressPercent(), 0)) ?>%)</span></td>
                                 <td><span class="badge <?= e($vcamp->status->badgeClass()) ?>"><?= e($vcamp->status->label()) ?></span></td>
                             </tr>
                         <?php endforeach; ?>

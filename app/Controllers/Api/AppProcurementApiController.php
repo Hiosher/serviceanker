@@ -166,10 +166,11 @@ final readonly class AppProcurementApiController
                 'error'   => $result->error,
             ], $result->success ? 200 : 422);
         } catch (Throwable $e) {
+            error_log('[AppProcurementApiController::aiPrefillIntake] ' . $e->getMessage());
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => Translator::trans('procurement.messages.ai_intake_error', ['error' => $e->getMessage()]),
+                'error'   => Translator::trans('errors.http.500_message'),
             ], 500);
         }
     }
@@ -253,10 +254,11 @@ final readonly class AppProcurementApiController
                 'error'   => $result->error,
             ], $result->success ? 200 : 422);
         } catch (Throwable $e) {
+            error_log('[AppProcurementApiController::aiPrefillGate] ' . $e->getMessage());
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => Translator::trans('procurement.messages.ai_gate_error', ['error' => $e->getMessage()]),
+                'error'   => Translator::trans('errors.http.500_message'),
             ], 500);
         }
     }

@@ -22,7 +22,7 @@ For maximum clarity and role-specific usability, the ServiceAnker user documenta
 
 ## Module Manuals for Users & Specialists (`docs/en/modules/user/`)
 
-In addition to the four role-based guides, standalone, in-depth user manuals following a consistent 5-chapter structure are available for the **Application Core** and for **each of the 15 system modules** (`App\Enums\SystemModule`) (disabled modules are automatically hidden in the Documentation Center at `/documentation/user`):
+In addition to the four role-based guides, standalone, in-depth user manuals following a consistent 5-chapter structure are available for the **Application Core** and for **each of the 16 system modules** (`App\Enums\SystemModule`) (disabled modules are automatically hidden in the Documentation Center at `/documentation/user`):
 
 | No. | Module / Area | SystemModule Key | Core Topics (Users & Specialists) | User Manual |
 | :--- | :--- | :--- | :--- | :--- |

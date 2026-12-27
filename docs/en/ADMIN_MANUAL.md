@@ -9,7 +9,7 @@
 
 ## Module Manuals for Administration & Operations (`docs/en/modules/admin/`)
 
-In addition to this comprehensive administrative reference, standalone, in-depth **Administrator Module Manuals** are available for the **Application Core** and for **each of the 15 system modules** (`App\Enums\SystemModule`) — including a 1-click toggle to the corresponding User Manual at `/documentation/admin` and direct links in `/admin/settings/platform?tab=modules`:
+In addition to this comprehensive administrative reference, standalone, in-depth **Administrator Module Manuals** are available for the **Application Core** and for **each of the 16 system modules** (`App\Enums\SystemModule`) — including a 1-click toggle to the corresponding User Manual at `/documentation/admin` and direct links in `/admin/settings/platform?tab=modules`:
 
 | No. | Module / Area | SystemModule Key | Administrative Focus (Configuration, RBAC & Workers) | Admin Manual |
 | :--- | :--- | :--- | :--- | :--- |
@@ -957,14 +957,16 @@ As a user types an incident title, ServiceAnker queries matching solution articl
 Under **Automation & AI → AI & Search** (`/admin/llm`, `LlmController`):
 * **Module Control (`SystemModule::AI_ASSISTANT`):** The AI subsystem can be disabled globally in Module Management (`/admin/settings?tab=modules`). Disabling triggers immediate graceful degradation (no error messages; clean hiding of all AI buttons).
 * **Global Provider Base:** Local on-premises operation via **Ollama** (full data sovereignty) or OpenAI-compatible APIs. Clicking *"Fetch Models"* queries installed models live via `GET /api/tags` (`/api/admin/llm/models`) and populates the model dropdown.
-* **Task-Specific Profiles (`ai_task_configurations`):** Each functional task can be tuned independently:
-  * **Search & Ticket Deflection (`smart_search`):** Fast model (e.g., `llama3.2:1b`), low temperature (`0.05`).
-  * **Email & Reply Suggestions (`ticket_reply`):** Articulate model (e.g., `mistral:7b`), moderate temperature (`0.35`) for empathetic support replies.
+* **Task-Specific Profiles (`ai_task_configurations`, 8 tasks):** Each functional task can be tuned independently (strict synchronous timeout: 1–5 s, default: 2–3 s):
+  * **Search & Ticket Deflection (`smart_search`):** Fast model (e.g., `llama3.2`), low temperature (`0.05`).
+  * **Email & Reply Suggestions (`ticket_reply`):** Articulate model (e.g., `mistral`), moderate temperature (`0.35`) for empathetic support replies.
   * **Ticket Summary (`ticket_summary`):** Structured 3-bullet executive summary for agents.
   * **Triage & Auto-Classification (`ticket_triage`):** Deterministic classification of Incident vs. Service Request.
-  * **Knowledge Article Draft (`kb_draft`):** Editorial synthesis of resolved tickets for the Knowledge Base.
+  * **Knowledge Article Draft (`kb_draft`):** Editorial, anonymized synthesis of resolved tickets for the Knowledge Base.
   * **Vendor Document & Gate Analysis (`procurement_doc_analysis`):** Structured extraction of security, data-protection, and architecture attributes from PDF/text documents for Application Procurement.
-* **Prompt Editor with Variables (incl. `{{language}}`):** Clickable badges (e.g., `{{ticket_title}}`, `{{customer_name}}`, `{{history}}`, `{{language}}`) insert context variables directly into the prompt. Built-in default system prompts automatically adapt to the user's active display language; for custom admin prompts, the `{{language}}` placeholder dynamically controls the AI output language (e.g., *English* or *German*). A 1-click reset to factory defaults is always available.
+  * **Vulnerability Advisory Summary (`vulnerability_advisory_summary`):** Concise management and operations summary of technical security advisories.
+  * **Vulnerability Triage Draft (`vulnerability_triage_draft`):** Structured triage draft (`affected` / `not_affected` / `monitoring`) with rationale and workaround.
+* **Prompt Editor with Language Variable (`{{language}}`):** Built-in default system prompts automatically adapt to the user's active display language; for custom admin prompts, the `{{language}}` placeholder dynamically controls the AI output language (e.g., *English* or *German*). To prevent prompt injection, untrusted ticket, document, and advisory payloads are never interpolated into system prompts via variables—the backend strictly isolates them inside XML delimiters (`<untrusted_...>`). A 1-click reset to factory defaults is always available.
 * **Inline Test Simulator:** Dry-run any prompt with sample inputs for instant quality verification.
 
 ### 12.4 System Manuals in Knowledge Management (/kb)

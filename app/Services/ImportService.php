@@ -267,7 +267,7 @@ final class ImportService
             $year = $this->clock->now()->format('Y');
             $archiveDir = $this->storageBasePath . '/archive/' . $year;
             if (!is_dir($archiveDir)) {
-                @mkdir($archiveDir, 0775, true);
+                @mkdir($archiveDir, 0750, true);
             }
             $archiveFilename = bin2hex(random_bytes(8)) . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $originalFilename);
             $archivePath = $archiveDir . '/' . $archiveFilename;

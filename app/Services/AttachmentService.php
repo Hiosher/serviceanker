@@ -85,7 +85,7 @@ class AttachmentService
         $extension = self::ALLOWED_MIME_TYPES[$detectedMime];
         $uuidFilename = $this->generateUuidV4() . '.' . $extension;
 
-        if (!is_dir($this->storageDir) && !mkdir($this->storageDir, 0775, true) && !is_dir($this->storageDir)) {
+        if (!is_dir($this->storageDir) && !mkdir($this->storageDir, 0750, true) && !is_dir($this->storageDir)) {
             throw new RuntimeException('Verzeichnis für Dateianhänge konnte nicht erstellt werden.');
         }
 
@@ -156,7 +156,7 @@ class AttachmentService
         $extension = self::ALLOWED_MIME_TYPES[$detectedMime];
         $uuidFilename = $this->generateUuidV4() . '.' . $extension;
 
-        if (!is_dir($this->storageDir) && !mkdir($this->storageDir, 0775, true) && !is_dir($this->storageDir)) {
+        if (!is_dir($this->storageDir) && !mkdir($this->storageDir, 0750, true) && !is_dir($this->storageDir)) {
             throw new RuntimeException('Verzeichnis für Dateianhänge konnte nicht erstellt werden.');
         }
 
@@ -191,7 +191,26 @@ class AttachmentService
     public function resolveAbsoluteFilePath(TicketAttachment $attachment): string
     {
         $safeUuidFile = basename($attachment->storedUuidFilename);
-        return rtrim($this->storageDir, '/') . '/' . $safeUuidFile;
+        if ($safeUuidFile === '' || $safeUuidFile === '.' || $safeUuidFile === '..' || str_contains($safeUuidFile, "\0")) {
+            throw new RuntimeException('Ungültiger Dateiname für Anhang.');
+        }
+
+        $baseReal = realpath($this->storageDir);
+        $candidate = rtrim($this->storageDir, '/') . '/' . $safeUuidFile;
+        if ($baseReal === false) {
+            return $candidate;
+        }
+
+        $candidateReal = realpath($candidate);
+        if ($candidateReal !== false) {
+            $prefix = rtrim($baseReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+            if (!str_starts_with($candidateReal, $prefix)) {
+                throw new RuntimeException('Dateipfad außerhalb des zulässigen Anhang-Speicherverzeichnisses.');
+            }
+            return $candidateReal;
+        }
+
+        return rtrim($baseReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $safeUuidFile;
     }
 
     public function deletePhysicalFile(string $storedUuidFilename): void

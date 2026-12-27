@@ -228,6 +228,7 @@ final class Response
         }
 
         http_response_code($statusCode);
+        self::sendSecurityHeaders();
         header("Location: {$safeUrl}");
         exit;
     }

@@ -84,6 +84,7 @@ return [
         'intent_incident'      => 'Störung vermutet',
         'intent_request'       => 'Anfrage vermutet',
         'intent_analyzed'      => 'Analysiert',
+        'ai_badge'             => 'KI-Analyse',
         'detected_prefix'      => 'Erkannt:',
         'tags_prefix'          => 'Tags:',
         'kb_heading'           => 'Wissensdatenbank',

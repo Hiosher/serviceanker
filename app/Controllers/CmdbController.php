@@ -1271,6 +1271,7 @@ final readonly class CmdbController
             header('Content-Disposition: inline; filename="asset-label-' . $safeCiNumber . '.svg"');
             header('X-Content-Type-Options: nosniff');
             header('Content-Security-Policy: sandbox');
+            header('Cache-Control: private, no-store, must-revalidate');
             echo $labelSvg;
             exit;
         }

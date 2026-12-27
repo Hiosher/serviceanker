@@ -53,7 +53,8 @@ final readonly class SmartSearchApiController
 
             Response::jsonSuccess($response->toArray());
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('tickets.messages.smart_search_error', ['message' => $e->getMessage()]), 500);
+            error_log('[SmartSearchApiController::search] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 }
