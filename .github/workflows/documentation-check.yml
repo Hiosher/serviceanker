@@ -30,6 +30,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check Shell & JavaScript Syntax
+        run: |
+          bash -n deploy.sh bin/*.sh
+          find public/assets/js -name '*.js' -print0 | xargs -0 -n1 node --check
+
       - name: Run Documentation & Security Verification
         run: php bin/verify_docs.php
 

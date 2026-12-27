@@ -1134,6 +1134,69 @@ if (!str_contains($sbomScriptSrc, 'CURL_PROTO="=https"') || !str_contains($sbomS
     $securityViolations[] = "bin/serviceanker-linux-sbom.sh: HTTPS-Standard (CURL_PROTO=\"=https\" + --proto) fehlt (SA-L07)";
 }
 
+// 12b-5. Nacktes nicht-portables CURRENT_DATE (ohne Klammern) in Repositories/Services sowie JS-/Shell-Syntaxprüfung
+foreach (['app/Repositories', 'app/Services'] as $dateScanDir) {
+    $dateIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootDir . '/' . $dateScanDir));
+    foreach ($dateIt as $f) {
+        if (!$f->isFile() || $f->getExtension() !== 'php') {
+            continue;
+        }
+        $rel = str_replace($rootDir . '/', '', $f->getPathname());
+        $srcNoComments = (string) preg_replace('/\/\/[^\n]*|\/\*.*?\*\//s', '', (string) file_get_contents($f->getPathname()));
+        if (preg_match('/\bCURRENT_DATE\b(?!\s*\()/', $srcNoComments)) {
+            $securityViolations[] = "{$rel}: Nicht-portables nacktes CURRENT_DATE gefunden – parametrisiertes UTC-Datum verwenden (SA-I01)";
+        }
+    }
+}
+
+$hasNode = false;
+$nodeOut = [];
+$nodeExit = 1;
+@exec('node --version 2>&1', $nodeOut, $nodeExit);
+$hasNode = ($nodeExit === 0);
+if ($hasNode && is_dir($rootDir . '/public/assets/js')) {
+    $jsSyntaxIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootDir . '/public/assets/js'));
+    foreach ($jsSyntaxIt as $f) {
+        if (!$f->isFile() || $f->getExtension() !== 'js') {
+            continue;
+        }
+        $rel = str_replace($rootDir . '/', '', $f->getPathname());
+        $chkOut = [];
+        $chkExit = 0;
+        @exec('node --check ' . escapeshellarg($f->getPathname()) . ' 2>&1', $chkOut, $chkExit);
+        if ($chkExit !== 0) {
+            $securityViolations[] = "{$rel}: JavaScript-Syntaxfehler (node --check fehlgeschlagen, SA-M19)";
+        }
+    }
+}
+
+$bashOut = [];
+$bashExit = 1;
+@exec('bash --version 2>&1', $bashOut, $bashExit);
+if ($bashExit === 0) {
+    $shellTargets = array_merge([$rootDir . '/deploy.sh'], glob($rootDir . '/bin/*.sh') ?: []);
+    foreach ($shellTargets as $shPath) {
+        if (!is_file($shPath)) {
+            continue;
+        }
+        $rel = str_replace($rootDir . '/', '', $shPath);
+        $shOut = [];
+        $shExit = 0;
+        @exec('bash -n ' . escapeshellarg($shPath) . ' 2>&1', $shOut, $shExit);
+        if ($shExit !== 0) {
+            $securityViolations[] = "{$rel}: Shell-Syntaxfehler (bash -n fehlgeschlagen)";
+        }
+    }
+}
+
+$deployPs1Path = $rootDir . '/deploy.ps1';
+if (is_file($deployPs1Path)) {
+    $deployPs1Raw = (string) file_get_contents($deployPs1Path);
+    if (!str_starts_with($deployPs1Raw, "\xEF\xBB\xBF")) {
+        $securityViolations[] = "deploy.ps1: UTF-8-BOM (\\xEF\\xBB\\xBF) am Dateianfang fehlt (erforderlich für Windows PowerShell 5.1)";
+    }
+}
+
 // 12c. Strikte CSP ohne 'unsafe-inline' in script-src sowie Apache Header setifempty (Schutz von CSP: sandbox)
 foreach ([
     'app/Core/Response.php',

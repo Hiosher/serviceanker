@@ -10,8 +10,8 @@ echo "==> [Pre-Commit] Überprüfe Dokumentations-Integrität..."
 CHANGED_FILES=$(git diff --cached --name-only)
 MKDOCS_LINKS_CHECKED=0
 
-# Wenn relevante Code-Bereiche geändert wurden, führe die vollständige Integritätsprüfung aus
-if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|bin/|\.env\.example)'; then
+# Wenn relevante Code-, Infrastruktur- oder CI-Bereiche geändert wurden, führe die vollständige Integritätsprüfung aus
+if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|bin/|\.env\.example|\.github/|docker/|docker-compose.*\.yml|Dockerfile|\.dockerignore|deploy\.(sh|ps1))'; then
     echo "==> Relevante Änderungen erkannt. Synchronisiere ggf. FolderTree..."
     
     # Warnung bei ungetrackten, nicht in .gitignore ausgeschlossenen Dateien (können FolderTree.md vs. CI verzerren)
@@ -36,18 +36,32 @@ if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|
         echo ""
         echo "=========================================================================="
         echo " [ABBRUCH] Commit verweigert: Die Dokumentation/Security-Prüfung schlug fehl!"
-        echo " Bitte aktualisieren Sie die Dokumente oder beheben Sie die Verstöße."
+        echo " Bitte aktualisiere die Dokumente oder behebe die Verstöße."
         echo "=========================================================================="
         exit 1
     fi
     MKDOCS_LINKS_CHECKED=1
 
-    # Syntax-Check für alle gestagten PHP-Dateien
+    # Syntax-Check für alle gestagten PHP-, JS- und Shell-Dateien
     while IFS= read -r phpFile; do
         if [ -f "$phpFile" ]; then
             php -l "$phpFile" >/dev/null
         fi
     done < <(echo "$CHANGED_FILES" | grep -E '\.php$' || true)
+
+    if command -v node >/dev/null 2>&1; then
+        while IFS= read -r jsFile; do
+            if [ -f "$jsFile" ]; then
+                node --check "$jsFile"
+            fi
+        done < <(echo "$CHANGED_FILES" | grep -E '^public/assets/js/.*\.js$' || true)
+    fi
+
+    while IFS= read -r shFile; do
+        if [ -f "$shFile" ]; then
+            bash -n "$shFile"
+        fi
+    done < <(echo "$CHANGED_FILES" | grep -E '^(deploy\.sh|bin/.*\.sh)$' || true)
 
     # Changelog-Pflicht bei substantiellen Code-/Schema-/CLI-/Konfigurationsänderungen
     if [ "${SKIP_CHANGELOG_CHECK:-0}" != "1" ] && echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|bin/|\.env\.example)'; then
@@ -64,11 +78,16 @@ if echo "$CHANGED_FILES" | grep -qE '^(app/|database/|cli/|views/|public/|docs/|
     fi
 
     # Schnelle Security-Regressions-Tests bei Code-/Infrastruktur-Änderungen
-    if echo "$CHANGED_FILES" | grep -qE '^(app/|views/|public/|cli/|bin/|docker/|database/)'; then
+    if echo "$CHANGED_FILES" | grep -qE '^(app/|views/|public/|cli/|bin/|docker/|database/|\.github/|docker-compose.*\.yml|Dockerfile|deploy\.(sh|ps1))'; then
         echo "==> Führe schnelle Sicherheits-Regressionstests aus..."
         APP_ENV=testing php tests/Unit/SecurityHardeningTest.php
         APP_ENV=testing php tests/Unit/SecurityAuditRemediationTest.php
         APP_ENV=testing php tests/Unit/SecurityAndPortabilityRegressionTest.php
+        for waveTest in tests/Unit/SecurityAuditPhase4Wave1Test.php tests/Unit/SecurityAuditPhase4Wave2Test.php tests/Unit/SecurityAuditPhase4Wave3Test.php tests/Unit/SecurityAuditPhase4Wave4Test.php; do
+            if [ -f "$waveTest" ]; then
+                APP_ENV=testing php -r "require '${waveTest}'; \$cls = 'Tests\\\\Unit\\\\' . basename('${waveTest}', '.php'); (new \$cls())->runAll();" >/dev/null
+            fi
+        done
     fi
 fi
 

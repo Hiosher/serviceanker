@@ -35,4 +35,4 @@ ServiceAnker wird als Open-Source-Projekt auf Best-Effort-Basis gepflegt. Wir be
 - Verbindliche Produktionshärtung (Docker, Apache, Nginx, IIS, PHP, RDBMS Least-Privilege, SSRF, CSP, TLS): [`docs/hardening.md`](docs/hardening.md)
 - Architektur- & Kryptografie-Vorgaben: [`docs/architecture_decisions.md`](docs/architecture_decisions.md)
 - Verbindliche Code- & Agent-Regeln: [`.agents/rules/security_guidelines.md`](.agents/rules/security_guidelines.md)
-- Automatisierte Verifikation: `php bin/verify_docs.php` (12 Prüfungen inkl. GUI- und Security-Invarianten) und `php bin/test.php` (inkl. `SecurityHardeningTest`, `SecurityAuditRemediationTest` und `SecurityAndPortabilityRegressionTest`)
+- Automatisierte Verifikation: `php bin/verify_docs.php` (15 Prüfungen inkl. GUI-, Security-, i18n-, JS-/Shell-Syntax- und MkDocs-Invarianten) und `php bin/test.php` (inkl. `SecurityHardeningTest`, `SecurityAuditRemediationTest`, `SecurityAndPortabilityRegressionTest`, `SecurityAuditPhase1HardeningTest`–`SecurityAuditPhase3HardeningTest` sowie `SecurityAuditPhase4Wave1Test`–`SecurityAuditPhase4Wave4Test`)
