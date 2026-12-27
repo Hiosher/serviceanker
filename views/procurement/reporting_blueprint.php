@@ -77,11 +77,11 @@ $hasActiveFilters = $filter->dateFrom !== null
 <!-- Chronologische Prüfschritt-Analyse -->
 <div class="card mb-lg">
     <div class="card-header">
-        <h2 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
+        <h2 class="mb-none inline-cluster gap-xs">
             <?= svg_icon('layers') ?>
             <span><?= _e('procurement.reporting_blueprint.heading', ['name' => $detail->blueprintName]) ?></span>
         </h2>
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <div class="inline-cluster gap-sm">
             <span class="badge badge-neutral"><?= _e('procurement.reporting.requests_count_badge', ['count' => $detail->totalRequests]) ?></span>
             <?php if ($detail->targetCompletionDays !== null): ?>
                 <span class="badge badge-info"><?= _e('procurement.reporting_blueprint.target_total_badge', ['days' => $detail->targetCompletionDays]) ?></span>

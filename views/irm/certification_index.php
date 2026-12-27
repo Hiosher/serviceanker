@@ -58,9 +58,9 @@ $canViewPositions = isset($canViewPositions)
         || \App\Core\Session::hasPermission('irm.audit.view')
         || \App\Core\Session::hasPermission('system.settings'));
 
-$preSelectedCiId = isset($_GET['ci_id']) ? (int) $_GET['ci_id'] : 0;
-$preSelectedSnapshotId = isset($_GET['snapshot_id']) ? (int) $_GET['snapshot_id'] : 0;
-$preSelectedType = isset($_GET['type']) ? (string) $_GET['type'] : 'soll_soll';
+$preSelectedCiId = isset($preSelectedCiId) ? (int) $preSelectedCiId : 0;
+$preSelectedSnapshotId = isset($preSelectedSnapshotId) ? (int) $preSelectedSnapshotId : 0;
+$preSelectedType = isset($preSelectedType) ? (string) $preSelectedType : 'soll_soll';
 
 $hasScheduleFilters = $scheduleFilters['q'] !== ''
     || $scheduleFilters['status'] !== ''

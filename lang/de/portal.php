@@ -363,7 +363,7 @@ return [
     ],
 
     'page_titles' => [
-        'dashboard'              => 'Dashboard – ServiceAnker',
+        'dashboard'              => 'Startseite – ServiceAnker',
         'orders'                 => 'Aufträge & Anträge – ServiceAnker',
         'status_page'            => 'Systemstatus & Wartungsfenster – ServiceAnker',
         'profile'                => 'Mein Profil & Kennwort – ServiceAnker',

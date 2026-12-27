@@ -221,6 +221,9 @@ final readonly class CertificationController
             'canViewActualImports'       => Session::hasPermission('irm.target_systems.import') || Session::hasPermission('irm.audit.view'),
             'canViewEntitlements'        => Session::hasPermission('irm.ci.manage_entitlements') || Session::hasPermission('irm.audit.view'),
             'canViewPositions'           => Session::hasPermission('irm.positions.manage') || Session::hasPermission('irm.audit.view') || Session::hasPermission('system.settings'),
+            'preSelectedCiId'            => (int) $request->query('ci_id', 0),
+            'preSelectedSnapshotId'      => (int) $request->query('snapshot_id', 0),
+            'preSelectedType'            => (string) $request->query('type', 'soll_soll'),
             'pageTitle'                  => Translator::trans('irm.page_titles.certification_index'),
         ]);
     }

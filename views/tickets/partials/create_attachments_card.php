@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * Gemeinsame Seitenleisten-Karte „Dateianhänge“ für die Ticket-Erfassung
  * (Störungen & Service-Anfragen, F-115 – konsistent zur Bearbeitungssicht).

@@ -1,3 +1,4 @@
+<?php declare(strict_types=1); ?>
 <section class="auth-card card">
     <div class="auth-header">
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>
@@ -46,7 +47,7 @@
 
     <div class="text-center mt-md">
         <a href="/login" class="auth-link">
-            &larr; <?= _e('auth.reset_password.back_to_login') ?>
+            <?= svg_icon('arrow-left') ?> <?= _e('auth.reset_password.back_to_login') ?>
         </a>
     </div>
 </section>

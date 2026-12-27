@@ -491,7 +491,7 @@ class AppProcurementTestService
             throw new ValidationException('Ungültiger Zuständigkeitstyp für Delegation.', ['assignee_type' => 'Ungültiger Typ']);
         }
         if ($val === '') {
-            throw new ValidationException('Bitte wählen Sie einen gültigen Empfänger für die Delegation aus.', ['assignee_value' => 'Pflichtfeld']);
+            throw new ValidationException('Bitte wähle einen gültigen Empfänger für die Delegation aus.', ['assignee_value' => 'Pflichtfeld']);
         }
 
         // Vier-Augen-Prinzip: Unabhängige Test-Gates dürfen weder vom Antragsteller umdelegiert

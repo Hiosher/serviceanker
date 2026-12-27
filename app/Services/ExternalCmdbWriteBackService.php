@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\ClockInterface;
+use App\Core\SystemClock;
 use App\DTOs\CmdbWriteBackPayloadDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\CmdbSyncMode;
@@ -26,6 +28,8 @@ use Throwable;
  */
 class ExternalCmdbWriteBackService
 {
+    protected ClockInterface $clock;
+
     public function __construct(
         protected PDO $pdo,
         protected CmdbRepository $cmdbRepository,
@@ -35,7 +39,10 @@ class ExternalCmdbWriteBackService
         protected ExternalCmdbAdapterFactory $adapterFactory,
         /** @var (callable(string, string, array<string, string>, array<string, mixed>): array<string, mixed>)|null */
         protected $httpTransport = null,
-    ) {}
+        ?ClockInterface $clock = null,
+    ) {
+        $this->clock = $clock ?? new SystemClock();
+    }
 
     /**
      * Stellt eine Attribut- oder Statusänderung in die Write-Back-Queue ein.
@@ -73,7 +80,7 @@ class ExternalCmdbWriteBackService
             ]
         );
 
-        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $nowUtc = $this->clock->now()->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `configuration_items`
             SET `sync_status` = 'pending_writeback', `updated_at` = :updated_at
@@ -131,7 +138,7 @@ class ExternalCmdbWriteBackService
             if ($success) {
                 $this->queueRepository->markCompleted($queueItemId);
 
-                $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+                $nowUtc = $this->clock->now()->format('Y-m-d H:i:s');
                 $stmt = $this->pdo->prepare("
                     UPDATE `configuration_items`
                     SET `sync_status` = 'synced', `last_synced_at` = :last_synced_at, `updated_at` = :updated_at

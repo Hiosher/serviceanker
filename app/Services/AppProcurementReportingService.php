@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\ClockInterface;
 use App\Core\LocaleContext;
 use App\Core\LocaleFormatter;
+use App\Core\SystemClock;
 use App\Core\Translator;
 use App\DTOs\Procurement\ProcurementBlueprintDetailReportDto;
 use App\DTOs\Procurement\ProcurementKpiSummaryDto;
@@ -31,6 +33,7 @@ use PDO;
 final readonly class AppProcurementReportingService
 {
     private DateTimeZone $utc;
+    private ClockInterface $clock;
 
     public function __construct(
         private PDO $pdo,
@@ -38,8 +41,10 @@ final readonly class AppProcurementReportingService
         private AppProcurementGateRepository $gateRepository,
         private AppProcurementBlueprintRepository $blueprintRepository,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        ?ClockInterface $clock = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
+        $this->clock = $clock ?? new SystemClock();
     }
 
     public function getSummary(ProcurementReportingFilterDto $filter): ProcurementKpiSummaryDto
@@ -131,7 +136,7 @@ final readonly class AppProcurementReportingService
             ];
         }
 
-        $nowUtc = new DateTimeImmutable('now', $this->utc);
+        $nowUtc = $this->clock->now()->setTimezone($this->utc);
         $slaCalculator = new SlaCalculatorService(clock: new \App\Core\SystemClock());
         $defaultProfile = new \App\Models\SlaProfile(
             id: 1,
@@ -484,7 +489,7 @@ final readonly class AppProcurementReportingService
         $this->appendAllowedServiceCentersFilter($where, $params, $filter->allowedServiceCenterIds, 'bp_sc');
         $whereClause = implode(' AND ', $where);
 
-        $nowUtc = new DateTimeImmutable('now', $this->utc);
+        $nowUtc = $this->clock->now()->setTimezone($this->utc);
         $slaCalculator = new SlaCalculatorService(clock: new \App\Core\SystemClock());
         $defaultProfile = new \App\Models\SlaProfile(
             id: 1,
@@ -769,7 +774,7 @@ final readonly class AppProcurementReportingService
             $slaDueAt    = $this->parseUtcDateTime($row['sla_due_at'] ?? null);
             $submittedAt = $this->parseUtcDateTime($row['submitted_at'] ?? null);
             $completedAt = $this->parseUtcDateTime($row['completed_at'] ?? null);
-            $nowUtc = new DateTimeImmutable('now', $this->utc);
+            $nowUtc = $this->clock->now()->setTimezone($this->utc);
             $isBreached = false;
             if ($stEnum === \App\Enums\ProcurementStatus::COMPLETED || $stEnum === \App\Enums\ProcurementStatus::APPROVED) {
                 $isBreached = ($slaDueAt !== null && $completedAt !== null && $completedAt > $slaDueAt);

@@ -39,9 +39,6 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
 </div>
 
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
-    <div class="card-header">
-        <h2><?= _e('vulnerabilities.shadow_it.table_heading') ?></h2>
-    </div>
     <div class="table-responsive">
         <table class="table table-hover mb-none">
             <thead>

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\ClockInterface;
+use App\Core\SystemClock;
 use App\DTOs\CreateCiBaselineDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\CiBaselineStatus;
@@ -28,12 +30,17 @@ use Throwable;
  */
 class CiBaselineService
 {
+    private ClockInterface $clock;
+
     public function __construct(
         private CiBaselineRepository $baselineRepository,
         private CmdbRepository $cmdbRepository,
         private AuditLogRepository $auditLogger,
         private PDO $pdo,
-    ) {}
+        ?ClockInterface $clock = null,
+    ) {
+        $this->clock = $clock ?? new SystemClock();
+    }
 
     public function createBaseline(CreateCiBaselineDto $dto, int $userId): CiBaseline
     {
@@ -88,7 +95,7 @@ class CiBaselineService
                     'asset_tag'     => $ci->assetTag,
                     'attributes'    => $ci->attributes ?? [],
                     'relationships' => $relArray,
-                    'snapshot_at'   => date('Y-m-d H:i:s'),
+                    'snapshot_at'   => $this->clock->now()->format('Y-m-d H:i:s'),
                 ];
 
                 $this->baselineRepository->createItem(
@@ -150,7 +157,7 @@ class CiBaselineService
                 id:          $baselineId,
                 status:      CiBaselineStatus::ACTIVE->value,
                 approvedBy:  $userId,
-                approvedAt:  date('Y-m-d H:i:s'),
+                approvedAt:  $this->clock->now()->format('Y-m-d H:i:s'),
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(

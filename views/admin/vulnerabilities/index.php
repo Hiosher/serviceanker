@@ -179,13 +179,13 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                     </select>
                 </div>
                 <div class="form-group mb-none">
-                    <label for="fd_url">Feed-URL *</label>
+                    <label for="fd_url"><?= _e('vulnerabilities.admin.feed_url_label') ?> *</label>
                     <input type="url" id="fd_url" name="feed_url" class="form-control text-mono" required placeholder="https://wid.cert-bund.de/..." value="<?= e($editFeed?->feedUrl ?? '') ?>">
                 </div>
                 <div class="grid-two-col">
                     <div class="form-group mb-none">
                         <label for="fd_key">
-                            API-Key / Token
+                            <?= _e('vulnerabilities.admin.api_key_token_label') ?>
                             <?php if ($editFeed !== null && $editFeed->hasStoredCredentials()): ?>
                                 <span class="badge badge-success"><?= _e('vulnerabilities.admin.credentials_stored') ?></span>
                             <?php endif; ?>
@@ -353,11 +353,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 </div>
                 <div class="grid-two-col">
                     <div class="form-group mb-none">
-                        <label for="wl_cpe">CPE-Präfix</label>
+                        <label for="wl_cpe"><?= _e('vulnerabilities.admin.cpe_prefix_label') ?></label>
                         <input type="text" id="wl_cpe" name="cpe_prefix" class="form-control text-mono" value="<?= e($editWatchlist?->cpePrefix ?? '') ?>">
                     </div>
                     <div class="form-group mb-none">
-                        <label for="wl_purl">PURL-Präfix</label>
+                        <label for="wl_purl"><?= _e('vulnerabilities.admin.purl_prefix_label') ?></label>
                         <input type="text" id="wl_purl" name="purl_prefix" class="form-control text-mono" placeholder="pkg:maven/org.apache" value="<?= e($editWatchlist?->purlPrefix ?? '') ?>">
                     </div>
                 </div>
@@ -474,7 +474,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                     <div class="text-muted text-sm text-mono"><?= e($conn->baseUrl) ?></div>
                                 <?php endif; ?>
                                 <?php if ($conn->apiKeyPrefix !== null): ?>
-                                    <div class="text-muted text-sm text-mono">Key: <?= e($conn->apiKeyPrefix) ?>...</div>
+                                    <div class="text-muted text-sm text-mono"><?= _e('vulnerabilities.admin.key_prefix_label') ?>: <?= e($conn->apiKeyPrefix) ?>...</div>
                                 <?php endif; ?>
                             </td>
                             <td><span class="badge badge-info"><?= e($conn->providerType->label()) ?></span></td>
@@ -588,7 +588,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 
                 <?php $keepCredPh = ($editScanner !== null && $editScanner->hasStoredCredentials()) ? _e('vulnerabilities.admin.credentials_keep_ph') : ''; ?>
                 <div class="form-group mb-none" data-scanner-auth="bearer">
-                    <label for="sc_token">Bearer Token / API-Key</label>
+                    <label for="sc_token"><?= _e('vulnerabilities.admin.auth_bearer_token') ?></label>
                     <input type="password" id="sc_token" name="auth_bearer_token" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                 </div>
 
@@ -605,26 +605,26 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 
                 <div class="grid-two-col" data-scanner-auth="tenable">
                     <div class="form-group mb-none">
-                        <label for="sc_ak">Tenable Access Key</label>
+                        <label for="sc_ak"><?= _e('vulnerabilities.admin.auth_tenable_access') ?></label>
                         <input type="password" id="sc_ak" name="auth_access_key" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                     </div>
                     <div class="form-group mb-none">
-                        <label for="sc_sk">Tenable Secret Key</label>
+                        <label for="sc_sk"><?= _e('vulnerabilities.admin.auth_tenable_secret') ?></label>
                         <input type="password" id="sc_sk" name="auth_secret_key" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                     </div>
                 </div>
 
                 <div class="grid-two-col" data-scanner-auth="defender">
                     <div class="form-group mb-none">
-                        <label for="sc_tid">Microsoft Tenant-ID</label>
+                        <label for="sc_tid"><?= _e('vulnerabilities.admin.auth_ms_tenant_id') ?></label>
                         <input type="text" id="sc_tid" name="auth_tenant_id" class="form-control text-mono" autocomplete="off" placeholder="<?= $keepCredPh ?>">
                     </div>
                     <div class="form-group mb-none">
-                        <label for="sc_cid">Microsoft Client-ID</label>
+                        <label for="sc_cid"><?= _e('vulnerabilities.admin.auth_ms_client_id') ?></label>
                         <input type="text" id="sc_cid" name="auth_client_id" class="form-control text-mono" autocomplete="off" placeholder="<?= $keepCredPh ?>">
                     </div>
                     <div class="form-group mb-none">
-                        <label for="sc_csec">Microsoft Client-Secret</label>
+                        <label for="sc_csec"><?= _e('vulnerabilities.admin.auth_ms_client_secret') ?></label>
                         <input type="password" id="sc_csec" name="auth_client_secret" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                     </div>
                 </div>

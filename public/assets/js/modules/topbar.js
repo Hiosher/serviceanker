@@ -153,7 +153,7 @@ function initGlobalSearch() {
 
             for (const item of items) {
                 html += `
-                    <a href="${escapeHtml(item.url)}" class="spotlight-result-item" role="option">
+                    <a href="${escapeHtml(sanitizeClientUrl(item.url))}" class="spotlight-result-item" role="option">
                         <div class="result-icon-wrap">${renderIcon(item.icon)}</div>
                         <div class="result-content-wrap">
                             <div class="result-title-line">
@@ -374,7 +374,7 @@ function initQuickLinks() {
         for (const link of links) {
             const isActive = link.url === currentPath;
             html += `
-                <a href="${escapeHtml(link.url)}" class="quick-link-chip${isActive ? ' active' : ''}" title="${escapeHtml(link.title)}">
+                <a href="${escapeHtml(sanitizeClientUrl(link.url))}" class="quick-link-chip${isActive ? ' active' : ''}" title="${escapeHtml(link.title)}">
                     <span class="chip-icon">${renderIcon(link.icon || 'bookmark')}</span>
                     <span class="chip-title">${escapeHtml(link.title)}</span>
                 </a>
@@ -399,8 +399,9 @@ function initQuickLinks() {
 
         let html = '<ul class="ql-items-list">';
         quickLinksCache.forEach((item, index) => {
+            const safeId = Number.isFinite(Number(item.id)) ? String(parseInt(item.id, 10)) : '0';
             html += `
-                <li class="ql-item-row" data-id="${item.id}">
+                <li class="ql-item-row" data-id="${safeId}">
                     <div class="ql-item-left">
                         <span class="ql-item-icon">${renderIcon(item.icon || 'bookmark')}</span>
                         <div class="ql-item-info">
@@ -411,8 +412,8 @@ function initQuickLinks() {
                     <div class="ql-item-actions">
                         <button type="button" class="btn btn-xs btn-outline ql-btn-up" data-index="${index}" title="${moveUpLabel}" aria-label="${moveUpLabel}" ${index === 0 ? 'disabled' : ''}><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg></button>
                         <button type="button" class="btn btn-xs btn-outline ql-btn-down" data-index="${index}" title="${moveDownLabel}" aria-label="${moveDownLabel}" ${index === quickLinksCache.length - 1 ? 'disabled' : ''}><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
-                        <button type="button" class="btn btn-xs btn-secondary ql-btn-edit" data-id="${item.id}">${editLabel}</button>
-                        <button type="button" class="btn btn-xs btn-danger ql-btn-delete" data-id="${item.id}">${deleteLabel}</button>
+                        <button type="button" class="btn btn-xs btn-secondary ql-btn-edit" data-id="${safeId}">${editLabel}</button>
+                        <button type="button" class="btn btn-xs btn-danger ql-btn-delete" data-id="${safeId}">${deleteLabel}</button>
                     </div>
                 </li>
             `;
@@ -509,6 +510,23 @@ function guessIconForUrl(url) {
     if (url.includes('/irm')) return 'shield';
     if (url.includes('/status') || url.includes('/admin/services')) return 'activity';
     return 'bookmark';
+}
+
+function sanitizeClientUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') {
+        return '#';
+    }
+    const url = rawUrl.trim();
+    if (url === '' || /[\x00-\x1F\x7F]/.test(url)) {
+        return '#';
+    }
+    if (url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\') && !/^\/%5c/i.test(url)) {
+        return url;
+    }
+    if (/^https?:\/\//i.test(url)) {
+        return url;
+    }
+    return '#';
 }
 
 function escapeHtml(str) {

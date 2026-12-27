@@ -13,7 +13,7 @@ return [
             'description' => 'Erstellt Incidents und Service Requests im Self-Service-Portal und verfolgt eigene Tickets.',
         ],
         'agent' => [
-            'name'        => 'Service Desk Agent',
+            'name'        => 'Bearbeiter (Service Desk Agent)',
             'description' => 'Bearbeitet Incidents und Service Requests, pflegt Assets (CMDB) und verfasst interne Notizen.',
         ],
         'teamlead' => [
@@ -142,8 +142,8 @@ return [
         'llm_config__manage'                 => 'LLM-Konfiguration für Smart Search und Intent Detection verwalten',
         'llm_config__view'                   => 'LLM-Konfiguration und Test-Status einsehen',
 
-        // Service-Status-Page
-        'service_status__view'               => 'Status-Page, Wartungen und Störungen einsehen',
+        // Service-Statusseite
+        'service_status__view'               => 'Statusseite, Wartungen und Störungen einsehen',
         'service_status__manage'             => 'Wartungsfenster, Status-Services und Broadcasts verwalten',
 
         // Identity & Rights Management (IRM)

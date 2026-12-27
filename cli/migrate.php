@@ -53,6 +53,19 @@ $isStatusOnly = isset($options['status']);
 $forceSyncGrants = isset($options['sync-grants']);
 $driverOverride = $options['driver'] ?? null;
 
+$migrationLock = null;
+if (!$isStatusOnly) {
+    $migrationLock = \App\Core\ProcessLock::acquire('cli_migrate', $baseDir);
+    if ($migrationLock === null) {
+        echo "[SKIP] cli_migrate: Eine andere Migrations-Instanz läuft bereits (Überlappungsschutz aktiv)." . PHP_EOL;
+        exit(0);
+    }
+    register_shutdown_function(static function () use (&$migrationLock): void {
+        $migrationLock?->release();
+        $migrationLock = null;
+    });
+}
+
 $driver = strtolower((string) ($driverOverride ?: \App\Core\Env::get('DB_DRIVER', 'mysql')));
 if ($driver === 'mariadb') {
     $driver = 'mysql';

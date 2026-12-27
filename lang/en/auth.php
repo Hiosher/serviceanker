@@ -106,4 +106,9 @@ return [
         'demo_reset_failed'           => 'Demo reset failed: {message}',
         'rate_limited'                => 'Too many requests from your IP address. Please wait a moment and try again.',
     ],
+
+    'middleware' => [
+        'must_change_password_json'  => 'Please change your initial password in your profile settings first.',
+        'must_change_password_flash' => 'Please change your password before accessing other areas.',
+    ],
 ];

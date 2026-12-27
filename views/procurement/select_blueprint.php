@@ -25,7 +25,7 @@ declare(strict_types=1);
         ?>
         <div class="card proc-blueprint-card">
             <div class="card-body">
-                <div style="display: flex; align-items: flex-start; gap: 0.85rem; margin-bottom: 0.85rem;">
+                <div class="proc-blueprint-head">
                     <div class="proc-blueprint-icon">
                         <?= svg_icon($bp->icon !== '' ? $bp->icon : 'layers') ?>
                     </div>
@@ -44,7 +44,7 @@ declare(strict_types=1);
                     <span class="badge badge-neutral"><?= _e('procurement.select_blueprint.gates_badge', ['count' => $totalGates]) ?></span>
                 </div>
 
-                <a href="/app-procurement/create?blueprint_id=<?= e((string) $bp->id) ?>" class="btn btn-primary" style="width: 100%; justify-content: center;">
+                <a href="/app-procurement/create?blueprint_id=<?= e((string) $bp->id) ?>" class="btn btn-primary btn-full-width">
                     <?= _e('procurement.select_blueprint.btn_start') ?> <?= svg_icon('arrow-right') ?>
                 </a>
             </div>

@@ -12,7 +12,7 @@ $disabledAttr = $canManageSso ? '' : ' disabled';
 ?>
 <div data-admin-users-rbac="true">
     <?php if ($canViewSettings): ?>
-        <div class="adm-sso-toolbar">
+        <div class="page-toolbar">
             <a href="/admin/settings/platform" class="btn btn-sm btn-outline">
                 <?= svg_icon('arrow-left') ?> <?= _e('admin_settings.common.system_settings') ?>
             </a>

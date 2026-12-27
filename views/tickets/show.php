@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 use App\DTOs\SlaMetricsDto;
 use App\DTOs\TicketCustomFieldsViewDto;
 use App\Enums\ApprovalStatus;
@@ -244,7 +245,7 @@ if ($catalogItem !== null) {
                         <?= _e('tickets.show.major_banner_status') ?> <strong><?= e($majorIncident->currentStatus->label()) ?></strong> |
                         <?= _e('tickets.show.major_banner_commander') ?> <strong><?= e($majorIncident->commanderName ?? __('tickets.show.major_banner_user_fallback', ['id' => $majorIncident->commanderUserId])) ?></strong>
                         <?php if ($canAccessMajorWarRoom && !empty($majorIncident->bridgeUrl) && \App\Core\UrlSafetyValidator::isSafeHttpUrl($majorIncident->bridgeUrl)): ?>
-                            | <a href="<?= safe_href($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="major-incident-bridge-link"><?= _e('tickets.show.major_banner_bridge') ?> &rarr;</a>
+                            | <a href="<?= safe_href($majorIncident->bridgeUrl) ?>" target="_blank" rel="noopener noreferrer" class="major-incident-bridge-link"><?= _e('tickets.show.major_banner_bridge') ?> <?= svg_icon('arrow-right') ?></a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -271,7 +272,7 @@ if ($catalogItem !== null) {
                         </div>
                         <h2 style="font-size:1.25rem;"><?= e($ticket->title) ?></h2>
                     </div>
-                    <a href="/tickets" class="btn btn-outline btn-sm">&larr; <?= _e('tickets.common.back') ?></a>
+                    <a href="/tickets" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('tickets.common.back') ?></a>
                 </div>
 
                 <div class="ticket-description-box">
@@ -282,7 +283,7 @@ if ($catalogItem !== null) {
                         <?php endif; ?>
                         <?= _e('tickets.show.reported_on', ['datetime' => format_datetime($ticket->createdAt, true)]) ?>
                         <?php if ($ticket->isCreatedOnBehalf() && $ticket->createdByName !== null): ?>
-                            <span class="badge badge-neutral" style="margin-left:0.35rem;">
+                            <span class="badge badge-neutral ticket-on-behalf-badge">
                                 <?= svg_icon('users') ?>
                                 <?= _e('tickets.co_requesters.created_on_behalf_badge', [
                                     'creator'   => $ticket->createdByName,
@@ -1495,7 +1496,7 @@ if ($catalogItem !== null) {
                                         <li>
                                             <code><?= e($pause->pauseStatus->label()) ?></code>:
                                             <?= e(format_datetime($pause->startedAt)) ?>
-                                            &rarr;
+                                            <?= svg_icon('arrow-right') ?>
                                             <?= $pause->endedAt !== null ? e(format_datetime($pause->endedAt)) . ' (' . e($pause->formattedNetDuration()) . ')' : '<em>' . _e('tickets.show.sla_pause_running') . '</em>' ?>
                                         </li>
                                     <?php endforeach; ?>
@@ -1602,7 +1603,7 @@ if ($catalogItem !== null) {
                         </div>
 
                         <?php if ($coRequesters === []): ?>
-                            <div class="text-muted" style="font-size:0.82rem;"><?= _e('tickets.co_requesters.empty_list') ?></div>
+                            <div class="text-muted text-sm"><?= _e('tickets.co_requesters.empty_list') ?></div>
                         <?php else: ?>
                             <?php foreach ($coRequesters as $coReq): ?>
                                 <?php
@@ -1673,7 +1674,7 @@ if ($catalogItem !== null) {
                         <hr class="co-requester-divider">
                         <form method="post" action="/tickets/<?= e($ticket->id) ?>/co-requesters" class="form-stack">
                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                            <div class="form-group" style="margin:0;">
+                            <div class="form-group m-none">
                                 <label for="add_co_requester_user_id"><?= _e('tickets.co_requesters.add_label') ?></label>
                                 <select id="add_co_requester_user_id" name="target_user_id" class="form-control" data-searchable="true" required>
                                     <option value=""><?= _e('tickets.co_requesters.add_select_placeholder') ?></option>
@@ -1704,7 +1705,7 @@ if ($catalogItem !== null) {
                                 <form method="post" action="/tickets/<?= e($ticket->id) ?>/primary-requester" class="form-stack">
                                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                     <input type="hidden" name="keep_previous_present" value="1">
-                                    <div class="form-group" style="margin:0;">
+                                    <div class="form-group m-none">
                                         <label for="change_primary_requester_user_id"><?= _e('tickets.co_requesters.primary_change_select_label') ?></label>
                                         <select id="change_primary_requester_user_id" name="new_requester_user_id" class="form-control" data-searchable="true" required>
                                             <option value=""><?= _e('tickets.co_requesters.add_select_placeholder') ?></option>
@@ -2474,7 +2475,7 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div class="ticket-drawer-transfer-grid">
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="target_service_center_id" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_transfer_target_label') ?></label>
                                     <select id="target_service_center_id" name="target_service_center_id" class="form-control" data-searchable="true" required>
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
@@ -2489,7 +2490,7 @@ if ($catalogItem !== null) {
                                     </select>
                                 </div>
 
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="transfer_reason" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_transfer_reason_label') ?></label>
                                     <textarea id="transfer_reason" name="transfer_reason" rows="2" class="form-control" required minlength="5"
                                               placeholder="<?= _e('tickets.show.drawer_transfer_reason_ph') ?>"></textarea>
@@ -2501,7 +2502,7 @@ if ($catalogItem !== null) {
                                      class="co-requester-transfer-warning is-hidden"
                                      data-co-requester-count="<?= e(count($coRequesters)) ?>">
                                     <strong><?= svg_icon('alert-triangle') ?> <?= _e('tickets.co_requesters.transfer_warning_heading', ['count' => count($coRequesters)]) ?></strong>
-                                    <p class="text-muted" style="margin:0.3rem 0 0;"><?= _e('tickets.co_requesters.transfer_warning_desc') ?></p>
+                                    <p class="text-muted mt-xs mb-none"><?= _e('tickets.co_requesters.transfer_warning_desc') ?></p>
                                     <div class="co-requester-transfer-options">
                                         <label class="co-requester-transfer-option">
                                             <input type="radio" name="co_requester_transfer_action" value="remove" checked disabled>
@@ -2538,7 +2539,7 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div class="ticket-drawer-transfer-grid">
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="collab-target-type" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_collab_type_label') ?></label>
                                     <select id="collab-target-type" name="target_type" class="form-control" data-collab-target-type="true" required>
                                         <?php foreach (TicketCollaborationTargetType::cases() as $tType): ?>
@@ -2646,12 +2647,12 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div class="ticket-drawer-transfer-grid">
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="adhoc-approval-title" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_title_label') ?></label>
                                     <input type="text" id="adhoc-approval-title" name="title" class="form-control" required maxlength="200" placeholder="<?= _e('tickets.show.drawer_approval_title_ph') ?>">
                                 </div>
 
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="adhoc-approval-source" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_source_label') ?></label>
                                     <select id="adhoc-approval-source" name="approver_source" class="form-control" data-approval-source-select="true" required>
                                         <option value="user"><?= e(WorkflowApproverSource::USER->label()) ?></option>
@@ -2665,7 +2666,7 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;" data-approval-source-group="user">
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="adhoc-approver-user" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_user_label') ?></label>
                                     <select id="adhoc-approver-user" name="approver_user_id" class="form-control" data-searchable="true">
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
@@ -2678,7 +2679,7 @@ if ($catalogItem !== null) {
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="adhoc-deputy-user" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_deputy_label') ?></label>
                                     <select id="adhoc-deputy-user" name="deputy_user_id" class="form-control" data-searchable="true">
                                         <option value=""><?= _e('tickets.show.drawer_approval_deputy_none') ?></option>
@@ -2712,7 +2713,7 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;display:none;" data-approval-source-group="irm_position">
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="adhoc-approval-position" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_position_label') ?></label>
                                     <select id="adhoc-approval-position" name="position_id" class="form-control" data-searchable="true">
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
@@ -2724,7 +2725,7 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;display:none;" data-approval-source-group="custom_group">
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="adhoc-approval-group" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_group_label') ?></label>
                                     <select id="adhoc-approval-group" name="custom_group_id" class="form-control" data-searchable="true">
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
@@ -2736,7 +2737,7 @@ if ($catalogItem !== null) {
                             </div>
 
                             <div class="ticket-drawer-transfer-grid" style="margin-top:0.65rem;display:none;" data-approval-source-group="ldap_group">
-                                <div class="form-group" style="margin:0;">
+                                <div class="form-group m-none">
                                     <label for="adhoc-approval-ldap" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.drawer_approval_ldap_label') ?></label>
                                     <input type="text" id="adhoc-approval-ldap" name="ldap_group_name" class="form-control" list="approval-ldap-groups-list" placeholder="<?= _e('tickets.show.drawer_collab_ldap_ph') ?>">
                                     <datalist id="approval-ldap-groups-list">
@@ -2859,7 +2860,7 @@ if ($catalogItem !== null) {
                                     <option value="<?= e($nextStatus->value) ?>"
                                             data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
                                             data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
-                                        &rarr; <?= e($nextStatus->label()) ?>
+                                        <?= e($nextStatus->label()) ?>
                                         <?= $nextStatus->pausesSla() ? _e('tickets.show.sticky_status_paused_suffix') : '' ?>
                                     </option>
                                 <?php endforeach; ?>
@@ -2937,9 +2938,9 @@ if ($catalogItem !== null) {
             <input type="hidden" name="is_public" value="0">
             <input type="hidden" name="ai_assisted" value="1">
 
-            <div class="alert alert-info" style="font-size:0.82rem;padding:0.5rem 0.75rem;margin-bottom:1rem;">
+            <p class="form-hint mb-md">
                 <strong><?= _e('tickets.show.ai_kb_modal_notice_prefix') ?></strong> <?= _e('tickets.show.ai_kb_modal_notice_before') ?> <strong><?= _e('tickets.show.ai_kb_modal_notice_bold') ?></strong> <?= _e('tickets.show.ai_kb_modal_notice_after') ?>
-            </div>
+            </p>
 
             <div class="form-group mb-md">
                 <label for="kb-draft-title" style="font-weight:600;font-size:0.85rem;"><?= _e('tickets.show.ai_kb_modal_title_label') ?></label>

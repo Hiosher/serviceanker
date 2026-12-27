@@ -1,7 +1,8 @@
+<?php declare(strict_types=1); ?>
 <div class="card mb-lg">
     <div class="card-header flex-between flex-end">
         <a href="/profile" class="btn btn-secondary">
-            &larr; <?= _e('portal.profile_mfa.back_to_profile') ?>
+            <?= svg_icon('arrow-left') ?> <?= _e('portal.profile_mfa.back_to_profile') ?>
         </a>
     </div>
 
@@ -101,10 +102,10 @@
             <?php endif; ?>
 
         <?php else: ?>
-            <div class="alert alert-info mb-lg">
+            <p class="form-hint mb-lg inline-cluster gap-xs">
                 <?= svg_icon('shield') ?>
                 <span><?= _e('portal.profile_mfa.setup_info') ?></span>
-            </div>
+            </p>
 
             <div class="mfa-setup-grid">
                 <div class="mfa-qr-card">

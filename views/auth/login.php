@@ -1,3 +1,4 @@
+<?php declare(strict_types=1); ?>
 <section class="auth-card card<?= !empty($demoModeEnabled) ? ' auth-card-demo' : '' ?>">
     <div class="auth-header">
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>

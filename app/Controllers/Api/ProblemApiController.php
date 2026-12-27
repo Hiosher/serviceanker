@@ -28,6 +28,7 @@ final readonly class ProblemApiController
             'success' => true,
             'count'   => count($results),
             'data'    => $results,
+            'error'   => null,
         ]);
     }
 
@@ -41,6 +42,7 @@ final readonly class ProblemApiController
             'success' => true,
             'count'   => count($results),
             'data'    => $results,
+            'error'   => null,
         ]);
     }
 

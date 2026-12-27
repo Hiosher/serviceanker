@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var \App\Models\User $user
  * @var list<\App\Models\UserDeputy> $myDeputies
@@ -9,7 +10,7 @@
 <div class="card mb-lg">
     <div class="card-header flex-between flex-end">
         <a href="/profile" class="btn btn-secondary">
-            &larr; <?= _e('portal.profile_deputies.back_to_profile') ?>
+            <?= svg_icon('arrow-left') ?> <?= _e('portal.profile_deputies.back_to_profile') ?>
         </a>
     </div>
 

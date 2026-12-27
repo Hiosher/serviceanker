@@ -230,4 +230,21 @@ return [
         'page_of'        => 'Page {page} of {pages}',
         'goto_page_aria' => 'Go to page {page}',
     ],
+
+    'module_disabled' => [
+        'api_error'  => "The module '{module}' is currently disabled in this ServiceAnker instance.",
+        'page_title' => 'Feature Disabled – ServiceAnker',
+    ],
+
+    'quick_links' => [
+        'max_reached'     => 'You can pin a maximum of {max} quick links in the top bar.',
+        'already_pinned'  => 'This view is already pinned as a quick link in your top bar.',
+        'not_found'       => 'The requested quick link was not found.',
+        'update_failed'   => 'Failed to update the quick link.',
+        'name_required'   => 'The quick link name must not be empty.',
+        'name_too_long'   => 'The quick link name must not exceed 60 characters.',
+        'url_required'    => 'The URL must not be empty.',
+        'url_relative'    => 'For security reasons, only relative internal application paths are allowed (e.g. /tickets).',
+        'url_invalid'     => 'The URL contains invalid characters.',
+    ],
 ];

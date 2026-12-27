@@ -20,7 +20,7 @@ foreach ($roles as $r) {
 }
 $userRoleDisplay = $roleNameById[$user->roleId] ?? (string) $user->roleName;
 ?>
-<div class="adm-usr-toolbar">
+<div class="page-toolbar">
     <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.common.back') ?></a>
 </div>
 

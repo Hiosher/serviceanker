@@ -1,3 +1,4 @@
+<?php declare(strict_types=1); ?>
 <section class="auth-card card">
     <div class="auth-header">
         <div class="auth-logo text-primary"><?= svg_icon('shield') ?></div>
@@ -57,7 +58,7 @@
 
     <div class="text-center mt-md">
         <a href="/login" class="auth-link">
-            &larr; <?= _e('auth.mfa.back_to_login') ?>
+            <?= svg_icon('arrow-left') ?> <?= _e('auth.mfa.back_to_login') ?>
         </a>
     </div>
 </section>

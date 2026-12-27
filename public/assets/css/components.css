@@ -1083,7 +1083,7 @@ textarea.input {
     padding-bottom: 1.5rem;
     box-sizing: border-box;
     scrollbar-width: thin;
-    scrollbar-color: var(--border-strong, var(--border-color)) transparent;
+    scrollbar-color: var(--border-input-hover) transparent;
 }
 
 /* Garantiert unteren Scroll-Abstand in Flex-Column-Scrollcontainern über alle Browser (Chromium/Firefox) */
@@ -1112,7 +1112,7 @@ textarea.input {
 }
 
 .ticket-detail-sidebar::-webkit-scrollbar-thumb {
-    background: var(--border-strong, var(--border-color));
+    background: var(--border-input-hover);
     border-radius: 999px;
 }
 
@@ -2579,7 +2579,7 @@ details.card-collapsible[open] .collapse-chevron {
 }
 
 .ticket-drawer-toggle.is-active {
-    background: var(--primary-soft, var(--bg-body));
+    background: var(--primary-subtle);
     border-color: var(--primary);
     color: var(--primary);
 }
@@ -4518,22 +4518,6 @@ body.sa-modal-open {
 /* =========================================================================
    Anwendungsbeschaffung (Procurement) – Semantische Komponenten
    ========================================================================= */
-.proc-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 1.25rem;
-}
-
-.proc-toolbar-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
 .proc-tabs {
     display: inline-flex;
     flex-wrap: wrap;
@@ -7677,13 +7661,13 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 .irm-phase-step-active .irm-phase-step-num {
     background: var(--primary);
     border-color: var(--primary);
-    color: var(--btn-primary-text, var(--bg-surface));
+    color: var(--text-on-primary);
 }
 
 .irm-phase-step-done .irm-phase-step-num {
     background: var(--success);
     border-color: var(--success);
-    color: var(--bg-surface);
+    color: var(--text-on-primary);
 }
 
 .irm-phase-step-body {
@@ -7939,20 +7923,6 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 /* ==========================================================================
    Teilpaket 6A: Benutzer, RBAC, Sicherheit (SSO/MFA), SCIM, DSGVO & LDAP
    ========================================================================== */
-
-/* --- Gemeinsame Kopfzeilen & Toolbars --- */
-.adm-usr-toolbar,
-.adm-rbac-toolbar,
-.adm-sso-toolbar,
-.adm-scim-toolbar,
-.adm-ldap-toolbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    margin-bottom: 1.25rem;
-}
 
 /* --- Benutzerverwaltung & Benutzer-Bearbeitung (.adm-usr-*) --- */
 .adm-usr-filter-grow {
@@ -15926,8 +15896,8 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 
 .irm-blueprint-save-footer {
     padding: var(--space-md) var(--space-lg);
-    border-top: 1px solid var(--border-subtle);
-    background: var(--bg-surface-subtle, var(--bg-surface));
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-surface-elevated);
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
@@ -16497,5 +16467,85 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
         max-width: 200px;
     }
 }
+
+/* =========================================================================
+   Code-Copy-Button (docs.js, GUI-10) & gemeinsame Abschnittstrenner
+   ========================================================================= */
+.docs-code-wrap {
+    position: relative;
+}
+
+.btn-copy-code {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 5;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    padding: 0.2rem 0.55rem;
+    background: rgba(255, 255, 255, 0.15);
+    color: var(--text-sidebar-main);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-copy-code:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.btn-copy-code.is-copied {
+    border-color: var(--success);
+    color: var(--success-light);
+}
+
+.btn-copy-code .icon {
+    width: 12px;
+    height: 12px;
+}
+
+.section-divider-top {
+    border-top: 1px solid var(--border-color);
+}
+
+.cell-nowrap {
+    white-space: nowrap;
+}
+
+.btn-full-width {
+    width: 100%;
+    justify-content: center;
+}
+
+.proc-blueprint-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    margin-bottom: 0.85rem;
+}
+
+.catalog-empty-inner {
+    padding: 3rem 1rem;
+}
+
+.catalog-empty-icon {
+    font-size: 2rem;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+}
+
+.catalog-empty-icon .icon {
+    width: 2.5rem;
+    height: 2.5rem;
+}
+
+.ticket-on-behalf-badge {
+    margin-left: 0.35rem;
+}
+
 
 

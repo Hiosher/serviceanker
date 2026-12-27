@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var \App\Enums\SystemModule $module
  * @var bool $isAdmin

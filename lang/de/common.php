@@ -230,4 +230,21 @@ return [
         'page_of'        => 'Seite {page} von {pages}',
         'goto_page_aria' => 'Zu Seite {page} wechseln',
     ],
+
+    'module_disabled' => [
+        'api_error'  => "Das Modul '{module}' ist in dieser ServiceAnker-Instanz derzeit nicht aktiviert.",
+        'page_title' => 'Funktion nicht aktiviert – ServiceAnker',
+    ],
+
+    'quick_links' => [
+        'max_reached'     => 'Du kannst maximal {max} Schnellzugriffe in der Topbar hinterlegen.',
+        'already_pinned'  => 'Diese Ansicht ist bereits als Schnellzugriff in deiner Topbar angeheftet.',
+        'not_found'       => 'Der angeforderte Schnellzugriff wurde nicht gefunden.',
+        'update_failed'   => 'Fehler beim Aktualisieren des Schnellzugriffs.',
+        'name_required'   => 'Der Name des Schnellzugriffs darf nicht leer sein.',
+        'name_too_long'   => 'Der Name des Schnellzugriffs darf maximal 60 Zeichen lang sein.',
+        'url_required'    => 'Die URL darf nicht leer sein.',
+        'url_relative'    => 'Aus Sicherheitsgründen sind nur relative, anwendungsinterne Pfade zulässig (z. B. /tickets).',
+        'url_invalid'     => 'Die URL enthält ungültige Zeichen.',
+    ],
 ];

@@ -106,4 +106,9 @@ return [
         'demo_reset_failed'           => 'Demo-Reset fehlgeschlagen: {message}',
         'rate_limited'                => 'Zu viele Anfragen von deiner IP-Adresse. Bitte warte einen Moment und versuche es erneut.',
     ],
+
+    'middleware' => [
+        'must_change_password_json'  => 'Bitte ändere zuerst dein Initial-Passwort im Profilbereich.',
+        'must_change_password_flash' => 'Bitte ändere zuerst dein Passwort, bevor du weitere Bereiche nutzt.',
+    ],
 ];

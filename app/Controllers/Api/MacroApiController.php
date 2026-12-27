@@ -106,8 +106,10 @@ final readonly class MacroApiController
         }
 
         Response::json([
-            'status' => 'ok',
-            'data'   => $payload,
+            'success' => true,
+            'status'  => 'ok',
+            'data'    => $payload,
+            'error'   => null,
         ]);
     }
 
@@ -144,8 +146,10 @@ final readonly class MacroApiController
         $macros = $this->macroExecutionService->listActiveForServiceCenter($serviceCenterId);
 
         Response::json([
-            'status' => 'ok',
-            'data'   => array_map(static fn($m): array => $m->toArray(), $macros),
+            'success' => true,
+            'status'  => 'ok',
+            'data'    => array_map(static fn($m): array => $m->toArray(), $macros),
+            'error'   => null,
         ]);
     }
 
@@ -195,6 +199,7 @@ final readonly class MacroApiController
 
             if ($wantsJson) {
                 Response::json([
+                    'success' => true,
                     'status'  => 'ok',
                     'message' => Translator::trans('admin_templates.api.macros.applied_json', [
                         'name'          => $macro->name,
@@ -215,6 +220,7 @@ final readonly class MacroApiController
                         'macro_id'            => $macro->id,
                         'macro_name'          => $macro->name,
                     ],
+                    'error'   => null,
                 ]);
             }
 

@@ -1,10 +1,11 @@
 <?php
+declare(strict_types=1);
 /**
  * @var \App\Models\User $user
  * @var string|null $activeLocale
  * @var array<string, \App\DTOs\LocaleManifestDto>|null $enabledLocaleManifests
  */
-$rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
+$rawTheme = (string) ($currentTheme ?? 'system');
 $currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
 $themeLabels = [
     'system' => __('common.topbar.theme_system_badge'),

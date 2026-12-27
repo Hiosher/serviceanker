@@ -377,28 +377,28 @@ $isRequesterView = $profile === 'requester';
             <div class="card stat-card">
                 <div class="stat-label"><?= _e('portal.dashboard.stat_total_cis') ?></div>
                 <div class="stat-value"><?= (int) $assetStats['total_cis'] ?></div>
-                <div class="stat-meta"><a href="/cmdb"><?= _e('portal.dashboard.stat_show_cmdb') ?> &rarr;</a></div>
+                <div class="stat-meta"><a href="/cmdb"><?= _e('portal.dashboard.stat_show_cmdb') ?> <?= svg_icon('arrow-right') ?></a></div>
             </div>
         <?php endif; ?>
         <?php if (!empty($assetStats['has_drifts'])): ?>
             <div class="card stat-card">
                 <div class="stat-label"><?= _e('portal.dashboard.stat_open_drifts') ?></div>
                 <div class="stat-value<?= (int) $assetStats['open_drifts'] > 0 ? ' text-warning' : '' ?>"><?= (int) $assetStats['open_drifts'] ?></div>
-                <div class="stat-meta"><a href="/cmdb/drifts"><?= _e('portal.dashboard.stat_show_drifts') ?> &rarr;</a></div>
+                <div class="stat-meta"><a href="/cmdb/drifts"><?= _e('portal.dashboard.stat_show_drifts') ?> <?= svg_icon('arrow-right') ?></a></div>
             </div>
         <?php endif; ?>
         <?php if (!empty($assetStats['has_contracts'])): ?>
             <div class="card stat-card">
                 <div class="stat-label"><?= _e('portal.dashboard.stat_expiring_contracts') ?></div>
                 <div class="stat-value<?= (int) $assetStats['expiring_contracts'] > 0 ? ' text-warning' : '' ?>"><?= (int) $assetStats['expiring_contracts'] ?></div>
-                <div class="stat-meta"><a href="/contracts"><?= _e('portal.dashboard.stat_show_contracts') ?> &rarr;</a></div>
+                <div class="stat-meta"><a href="/contracts"><?= _e('portal.dashboard.stat_show_contracts') ?> <?= svg_icon('arrow-right') ?></a></div>
             </div>
         <?php endif; ?>
         <?php if (!empty($assetStats['has_licenses'])): ?>
             <div class="card stat-card">
                 <div class="stat-label"><?= _e('portal.dashboard.stat_license_alerts') ?></div>
                 <div class="stat-value<?= (int) $assetStats['license_alerts'] > 0 ? ' text-danger' : '' ?>"><?= (int) $assetStats['license_alerts'] ?></div>
-                <div class="stat-meta"><a href="/licenses"><?= _e('portal.dashboard.stat_show_licenses') ?> &rarr;</a></div>
+                <div class="stat-meta"><a href="/licenses"><?= _e('portal.dashboard.stat_show_licenses') ?> <?= svg_icon('arrow-right') ?></a></div>
             </div>
         <?php endif; ?>
     <?php endif; ?>
@@ -407,7 +407,7 @@ $isRequesterView = $profile === 'requester';
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_pending_approvals_total') ?></div>
             <div class="stat-value<?= (int) $approvalCounts['total'] > 0 ? ' text-warning' : '' ?>"><?= (int) $approvalCounts['total'] ?></div>
-            <div class="stat-meta"><a href="/orders?tab=approvals"><?= _e('portal.dashboard.stat_open_approval_hub') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/orders?tab=approvals"><?= _e('portal.dashboard.stat_open_approval_hub') ?> <?= svg_icon('arrow-right') ?></a></div>
         </div>
     <?php endif; ?>
 
@@ -415,7 +415,7 @@ $isRequesterView = $profile === 'requester';
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_active_major') ?></div>
             <div class="stat-value text-danger"><?= $activeMajorIncidentsCount ?></div>
-            <div class="stat-meta"><a href="/major-incidents"><?= _e('portal.dashboard.stat_show_major') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/major-incidents"><?= _e('portal.dashboard.stat_show_major') ?> <?= svg_icon('arrow-right') ?></a></div>
         </div>
     <?php endif; ?>
 
@@ -423,19 +423,19 @@ $isRequesterView = $profile === 'requester';
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_open_incidents') ?></div>
             <div class="stat-value"><?= (int) $stats['open_incidents'] ?></div>
-            <div class="stat-meta"><a href="/tickets?type=incident&amp;status=open&amp;activity=&amp;q="><?= _e('portal.dashboard.stat_show_incidents') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/tickets?type=incident&amp;status=open&amp;activity=&amp;q="><?= _e('portal.dashboard.stat_show_incidents') ?> <?= svg_icon('arrow-right') ?></a></div>
         </div>
 
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_open_requests') ?></div>
             <div class="stat-value"><?= (int) $stats['open_requests'] ?></div>
-            <div class="stat-meta"><a href="/tickets?type=service_request&amp;status=open&amp;activity=&amp;q="><?= _e('portal.dashboard.stat_show_requests') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/tickets?type=service_request&amp;status=open&amp;activity=&amp;q="><?= _e('portal.dashboard.stat_show_requests') ?> <?= svg_icon('arrow-right') ?></a></div>
         </div>
 
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_sla_paused') ?></div>
             <div class="stat-value"><?= (int) $stats['pending'] ?></div>
-            <div class="stat-meta"><a href="/tickets?status=pending"><?= _e('portal.dashboard.stat_show_pending') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/tickets?status=pending"><?= _e('portal.dashboard.stat_show_pending') ?> <?= svg_icon('arrow-right') ?></a></div>
         </div>
     <?php endif; ?>
 
@@ -443,7 +443,7 @@ $isRequesterView = $profile === 'requester';
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_open_drifts') ?></div>
             <div class="stat-value<?= (int) $assetStats['open_drifts'] > 0 ? ' text-warning' : '' ?>"><?= (int) $assetStats['open_drifts'] ?></div>
-            <div class="stat-meta"><a href="/cmdb/drifts"><?= _e('portal.dashboard.stat_show_drifts') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/cmdb/drifts"><?= _e('portal.dashboard.stat_show_drifts') ?> <?= svg_icon('arrow-right') ?></a></div>
         </div>
     <?php endif; ?>
 
@@ -451,7 +451,7 @@ $isRequesterView = $profile === 'requester';
         <div class="card stat-card">
             <div class="stat-label"><?= _e('portal.dashboard.stat_active_rights') ?></div>
             <div class="stat-value"><?= (int) ($irmStats['active_entitlements'] ?? 0) ?></div>
-            <div class="stat-meta"><a href="/irm/my-access"><?= _e('portal.dashboard.stat_my_rights') ?> &rarr;</a></div>
+            <div class="stat-meta"><a href="/irm/my-access"><?= _e('portal.dashboard.stat_my_rights') ?> <?= svg_icon('arrow-right') ?></a></div>
         </div>
 
         <div class="card stat-card">
@@ -459,9 +459,9 @@ $isRequesterView = $profile === 'requester';
             <div class="stat-value"><?= (int) ($irmStats['assigned_positions'] ?? 0) ?></div>
             <div class="stat-meta">
                 <?php if ($canViewIrmPositions): ?>
-                    <a href="/irm/positions"><?= _e('portal.dashboard.stat_show_positions') ?> &rarr;</a>
+                    <a href="/irm/positions"><?= _e('portal.dashboard.stat_show_positions') ?> <?= svg_icon('arrow-right') ?></a>
                 <?php else: ?>
-                    <a href="/irm/my-access"><?= _e('portal.dashboard.stat_my_rights') ?> &rarr;</a>
+                    <a href="/irm/my-access"><?= _e('portal.dashboard.stat_my_rights') ?> <?= svg_icon('arrow-right') ?></a>
                 <?php endif; ?>
             </div>
         </div>
@@ -485,7 +485,7 @@ $isRequesterView = $profile === 'requester';
                     'kev'      => (int) ($vulnStats['kev_open'] ?? 0),
                     'breached' => (int) ($vulnStats['sla_breached'] ?? 0),
                 ]) ?>
-                · <a href="/vulnerabilities"><?= _e('portal.dashboard.stat_vuln_cockpit') ?> &rarr;</a>
+                · <a href="/vulnerabilities"><?= _e('portal.dashboard.stat_vuln_cockpit') ?> <?= svg_icon('arrow-right') ?></a>
             </div>
         </div>
 
@@ -493,7 +493,7 @@ $isRequesterView = $profile === 'requester';
             <div class="card stat-card">
                 <div class="stat-label"><?= _e('portal.dashboard.stat_vuln_triage') ?></div>
                 <div class="stat-value"><?= (int) ($vulnStats['pending_triage'] ?? 0) ?></div>
-                <div class="stat-meta"><a href="/vulnerabilities/triage"><?= _e('portal.dashboard.stat_vuln_open_triage') ?> &rarr;</a></div>
+                <div class="stat-meta"><a href="/vulnerabilities/triage"><?= _e('portal.dashboard.stat_vuln_open_triage') ?> <?= svg_icon('arrow-right') ?></a></div>
             </div>
         <?php endif; ?>
     <?php endif; ?>
@@ -503,7 +503,7 @@ $isRequesterView = $profile === 'requester';
 <section class="card mt-lg">
     <div class="card-header flex-between">
         <h2><?= _e('portal.dashboard.recent_audit_title') ?></h2>
-        <a href="/audit" class="btn btn-outline btn-sm"><?= _e('portal.dashboard.show_all') ?> &rarr;</a>
+        <a href="/audit" class="btn btn-outline btn-sm"><?= _e('portal.dashboard.show_all') ?> <?= svg_icon('arrow-right') ?></a>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-none">

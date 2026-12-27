@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string $content
  * @var string|null $pageTitle
@@ -21,8 +22,8 @@ $resolvedRoleLabel = \App\Enums\UserRole::tryFrom($currentRole)?->label()
 $baseDirForFlag = dirname(__DIR__, 2);
 $isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag')
     || file_exists($baseDirForFlag . '/app/storage/maintenance.flag');
-$isSidebarCollapsed = ($_COOKIE['serviceanker_sidebar_collapsed'] ?? '') === 'true';
-$rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
+$isSidebarCollapsed = (bool) ($isSidebarCollapsed ?? false);
+$rawTheme = (string) ($currentTheme ?? 'system');
 $currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
 
 $allowedColorSchemes = ['blue', 'teal', 'emerald', 'indigo', 'amber', 'slate', 'custom'];
@@ -38,7 +39,7 @@ $customSchemeCssPath = $baseDirForFlag . '/storage/appearance/custom-scheme.css'
 $customSchemeCssVersion = (string) ($customSchemeCssVersion ?? (file_exists($customSchemeCssPath) ? filemtime($customSchemeCssPath) : '1'));
 
 $userId = (int) ($currentUser['id'] ?? \App\Core\Session::get('user_id', 0));
-$currentPath = (string) ($currentPath ?? (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
+$currentPath = (string) ($currentPath ?? '/');
 $quickLinks = $quickLinks ?? [];
 $isCurrentPinned = (bool) ($isCurrentPinned ?? false);
 $appSourceUrl = trim((string) \App\Core\Env::get('APP_SOURCE_URL', 'https://github.com/Hiosher/serviceanker'));
@@ -260,7 +261,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 </div>
                 <?php if (\App\Core\Session::hasPermission('system.settings')): ?>
                 <a href="/admin/settings/system?tab=maintenance" class="btn btn-sm btn-maintenance">
-                    <?= _e('common.maintenance_banner.manage_btn') ?> &rarr;
+                    <?= _e('common.maintenance_banner.manage_btn') ?> <?= svg_icon('arrow-right') ?>
                 </a>
                 <?php endif; ?>
             </div>
@@ -318,7 +319,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
             </div>
             <div class="spotlight-footer">
                 <div class="spotlight-keys-guide">
-                    <span><kbd class="mini-kbd">&uarr;</kbd> <kbd class="mini-kbd">&darr;</kbd> <?= _e('common.spotlight.key_navigate') ?></span>
+                    <span><kbd class="mini-kbd"><?= svg_icon('arrow-up') ?></kbd> <kbd class="mini-kbd"><?= svg_icon('arrow-down') ?></kbd> <?= _e('common.spotlight.key_navigate') ?></span>
                     <span><kbd class="mini-kbd">&crarr;</kbd> <?= _e('common.spotlight.key_open') ?></span>
                     <span><kbd class="mini-kbd">Esc</kbd> <?= _e('common.spotlight.key_close') ?></span>
                 </div>

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Translator;
 use App\DTOs\QuickLinkCreateDto;
 use App\DTOs\QuickLinkUpdateDto;
 use App\DTOs\RecordAuditLogDto;
@@ -50,12 +51,12 @@ final readonly class UserQuickLinkService
 
         $currentCount = $this->repository->countByUserId($dto->userId);
         if ($currentCount >= self::MAX_QUICK_LINKS_PER_USER) {
-            throw new ValidationException('Du kannst maximal ' . self::MAX_QUICK_LINKS_PER_USER . ' Schnellzugriffe in der Topbar hinterlegen.');
+            throw new ValidationException(Translator::trans('common.quick_links.max_reached', ['max' => self::MAX_QUICK_LINKS_PER_USER]));
         }
 
         $existing = $this->repository->findByUserAndUrl($dto->userId, $dto->url);
         if ($existing !== null) {
-            throw new ValidationException('Diese Ansicht ist bereits als Schnellzugriff in Ihrer Topbar angeheftet.');
+            throw new ValidationException(Translator::trans('common.quick_links.already_pinned'));
         }
 
         $cleanDto = new QuickLinkCreateDto(
@@ -95,7 +96,7 @@ final readonly class UserQuickLinkService
     {
         $existing = $this->repository->findById($dto->id);
         if ($existing === null || $existing->userId !== $dto->userId) {
-            throw new ValidationException('Der angeforderte Schnellzugriff wurde nicht gefunden.');
+            throw new ValidationException(Translator::trans('common.quick_links.not_found'));
         }
 
         $this->validateData($dto->title, $dto->url, $dto->icon);
@@ -113,7 +114,7 @@ final readonly class UserQuickLinkService
         try {
             $updated = $this->repository->update($cleanDto);
             if ($updated === null) {
-                throw new ValidationException('Fehler beim Aktualisieren des Schnellzugriffs.');
+                throw new ValidationException(Translator::trans('common.quick_links.update_failed'));
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -205,17 +206,17 @@ final readonly class UserQuickLinkService
     {
         $trimmedTitle = trim($title);
         if ($trimmedTitle === '') {
-            throw new ValidationException('Der Name des Schnellzugriffs darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('common.quick_links.name_required'));
         }
 
         $titleLength = function_exists('mb_strlen') ? mb_strlen($trimmedTitle) : strlen($trimmedTitle);
         if ($titleLength > 60) {
-            throw new ValidationException('Der Name des Schnellzugriffs darf maximal 60 Zeichen lang sein.');
+            throw new ValidationException(Translator::trans('common.quick_links.name_too_long'));
         }
 
         $trimmedUrl = trim($url);
         if ($trimmedUrl === '') {
-            throw new ValidationException('Die URL darf nicht leer sein.');
+            throw new ValidationException(Translator::trans('common.quick_links.url_required'));
         }
 
         if (
@@ -225,11 +226,11 @@ final readonly class UserQuickLinkService
             || str_starts_with(strtolower($trimmedUrl), '/%5c')
             || preg_match('/[\x00-\x1F\x7F]/', $trimmedUrl) === 1
         ) {
-            throw new ValidationException('Aus Sicherheitsgründen sind nur relative, anwendungsinterne Pfade zulässig (z. B. /tickets).');
+            throw new ValidationException(Translator::trans('common.quick_links.url_relative'));
         }
 
         if (str_contains($trimmedUrl, '<') || str_contains($trimmedUrl, '>') || str_contains($trimmedUrl, '"')) {
-            throw new ValidationException('Die URL enthält ungültige Zeichen.');
+            throw new ValidationException(Translator::trans('common.quick_links.url_invalid'));
         }
     }
 

@@ -18,7 +18,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 ?>
 
 <?php if ($canViewUsersRoles): ?>
-<div class="adm-ldap-toolbar flex-end">
+<div class="page-toolbar flex-end">
     <div class="action-group">
         <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> <?= _e('admin_settings.ldap.toolbar_users') ?></a>
         <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin_settings.ldap.toolbar_roles') ?></a>

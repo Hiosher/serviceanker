@@ -243,7 +243,8 @@ final class SystemSettingsController
         }
 
         try {
-            $systemHealth = $this->systemHealthService->getSystemHealth();
+            $serverSoftware = is_string($_SERVER['SERVER_SOFTWARE'] ?? null) ? $_SERVER['SERVER_SOFTWARE'] : null;
+            $systemHealth = $this->systemHealthService->getSystemHealth($serverSoftware);
         } catch (Throwable $e) {
             error_log('[SystemSettingsController] Fehler beim Laden des System-Health-Status: ' . $e->getMessage());
             $systemHealth = [];

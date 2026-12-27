@@ -353,8 +353,8 @@ $posJson   = json_encode(array_map(static fn($p) => ['id' => (string) $p->id, 'n
 $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'label' => $c->label()], $documentCategories ?? []), JSON_UNESCAPED_UNICODE);
 ?>
 
-<div class="proc-toolbar">
-    <div class="proc-toolbar-actions">
+<div class="page-toolbar">
+    <div class="action-group">
         <a href="/admin/app-procurement/blueprints" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> <?= _e('procurement.common.back_to_overview') ?>
         </a>
@@ -428,7 +428,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             ?>
             <div class="form-group mb-none">
                 <label><?= _e('procurement.blueprints_form.field_allowed_sc') ?></label>
-                <div class="proc-toolbar-actions adm-bp-sc-actions">
+                <div class="action-group adm-bp-sc-actions">
                     <button type="button" class="btn btn-outline btn-sm" id="btn-sc-select-all"><?= _e('procurement.blueprints_form.btn_sc_select_all') ?></button>
                     <button type="button" class="btn btn-outline btn-sm" id="btn-sc-invert"><?= _e('procurement.blueprints_form.btn_sc_invert') ?></button>
                 </div>
@@ -516,7 +516,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <div id="json-designer-section" class="card mb-lg adm-bp-hidden-init">
         <div class="card-header flex-between">
             <h2 class="mb-none"><?= svg_icon('code') ?> <?= _e('procurement.blueprints_form.json_heading') ?></h2>
-            <div class="proc-toolbar-actions">
+            <div class="action-group">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-json-beautify">
                     <?= svg_icon('sliders') ?> <?= _e('procurement.blueprints_form.btn_json_beautify') ?>
                 </button>
@@ -569,7 +569,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                 </div>
                 <div class="card-body bp-section-body" id="bp-section-2-body">
                     <div id="gov-fields-container"></div>
-                    <div class="proc-toolbar-actions adm-bp-section-actions" id="gov-fields-actions">
+                    <div class="action-group adm-bp-section-actions" id="gov-fields-actions">
                         <button type="button" class="btn btn-outline btn-sm bp-dashed-btn adm-bp-flex-1" id="btn-add-gov-field">
                             <?= svg_icon('plus') ?> <?= _e('procurement.blueprints_form.btn_add_gov_field') ?>
                         </button>
@@ -617,7 +617,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             <div class="card mb-lg bp-section-card" id="bp-section-4">
                 <div class="card-header flex-between">
                     <h2 class="mb-none"><?= _e('procurement.blueprints_form.section_4_title') ?></h2>
-                    <div class="proc-toolbar-actions">
+                    <div class="action-group">
                         <button type="button" class="btn btn-outline btn-sm" id="btn-stages-toggle-all">
                             <?= svg_icon('chevrons-up-down') ?> <span><?= _e('procurement.blueprints_form.btn_collapse_all') ?></span>
                         </button>
@@ -633,7 +633,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                         <button type="button" class="btn btn-outline btn-sm bp-dashed-btn" id="btn-add-stage">
                             <?= svg_icon('plus') ?> <?= _e('procurement.blueprints_form.btn_add_stage') ?>
                         </button>
-                        <div class="proc-toolbar-actions">
+                        <div class="action-group">
                             <button type="button" class="btn btn-outline btn-sm" id="btn-insert-standard-triage-stage" title="<?= _e('procurement.blueprints_form.btn_insert_triage_title') ?>">
                                 <?= svg_icon('shield') ?> <?= _e('procurement.blueprints_form.btn_insert_triage_stage') ?>
                             </button>
@@ -666,7 +666,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                             ?>
                                 <div class="proc-subbox">
                                     <div class="text-bold mb-xs"><?= e($tLabel) ?></div>
-                                    <div class="proc-toolbar-actions">
+                                    <div class="action-group">
                                         <label class="adm-bp-sc-item">
                                             <input type="checkbox" class="bp-trans-default" data-trans-key="<?= e($tKey) ?>" value="1" <?= ($tDef || $tReq) ? 'checked' : '' ?>>
                                             <span><?= _e('procurement.blueprints_form.transition_opt_default') ?></span>
@@ -730,7 +730,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
         </aside>
     </div>
 
-    <div class="proc-toolbar mb-lg">
+    <div class="flex-between flex-wrap-items gap-md mb-lg">
         <a href="/admin/app-procurement/blueprints" class="btn btn-outline"><?= _e('procurement.common.cancel') ?></a>
         <button type="submit" class="btn btn-primary">
             <?= svg_icon('check') ?> <?= _e('procurement.blueprints_form.btn_save_blueprint') ?>
@@ -839,11 +839,11 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             </button>
         </div>
         <div class="sa-modal-body">
-            <div class="proc-toolbar adm-bp-mb-md">
+            <div class="flex-between flex-wrap-items gap-md adm-bp-mb-md">
                 <div class="adm-bp-deps-filter-wrap">
                     <input type="text" id="modal-deps-filter" class="form-control form-control-sm" placeholder="<?= _e('procurement.blueprints_form.deps_filter_ph') ?>" aria-label="<?= _e('procurement.blueprints_form.deps_filter_aria') ?>">
                 </div>
-                <div class="proc-toolbar-actions">
+                <div class="action-group">
                     <button type="button" class="btn btn-outline btn-sm" id="btn-deps-select-prev-stages">
                         <?= _e('procurement.blueprints_form.deps_btn_select_prev') ?>
                     </button>
@@ -856,7 +856,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
         </div>
         <div class="sa-modal-footer adm-bp-modal-footer-between">
             <div class="adm-bp-deps-summary" id="modal-deps-summary"></div>
-            <div class="proc-toolbar-actions">
+            <div class="action-group">
                 <button type="button" class="btn btn-outline btn-sm btn-close-deps-modal"><?= _e('procurement.common.cancel') ?></button>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-save-gate-deps">
                     <?= svg_icon('check') ?> <?= _e('procurement.blueprints_form.deps_btn_apply') ?>

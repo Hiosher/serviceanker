@@ -54,7 +54,7 @@ $moduleLabels = [
 ];
 ?>
 <div data-admin-users-rbac="true">
-    <div class="adm-rbac-toolbar">
+    <div class="page-toolbar">
         <div class="action-group">
             <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.common.back') ?></a>
             <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin.roles.btn_manage_dual_control') ?></a>

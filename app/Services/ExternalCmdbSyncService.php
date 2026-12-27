@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\ClockInterface;
+use App\Core\SystemClock;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
@@ -28,6 +30,8 @@ use Throwable;
  */
 class ExternalCmdbSyncService
 {
+    protected ClockInterface $clock;
+
     public function __construct(
         protected PDO $pdo,
         protected CmdbExternalConnectorRepository $connectorRepository,
@@ -37,7 +41,10 @@ class ExternalCmdbSyncService
         protected ExternalCmdbAdapterFactory $adapterFactory,
         /** @var (callable(string, string, array<string, string>, array<string, mixed>): array<string, mixed>)|null */
         protected $httpTransport = null,
-    ) {}
+        ?ClockInterface $clock = null,
+    ) {
+        $this->clock = $clock ?? new SystemClock();
+    }
 
     /**
      * Führt die Inbound-Synchronisation für einen Connector aus.
@@ -119,7 +126,7 @@ class ExternalCmdbSyncService
         $stmt->execute(['source' => $provider, 'ext_id' => $asset->externalId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        $now = date('Y-m-d H:i:s');
+        $now = $this->clock->now()->format('Y-m-d H:i:s');
 
         if ($row) {
             $ciId = (int) $row['id'];

@@ -134,7 +134,7 @@ $canCommentFinding = !is_revisor();
             <?php if ($advisory !== null && !empty($advisory->description)): ?>
                 <hr class="section-divider">
                 <h4><?= _e('vulnerabilities.show.advisory_context_title') ?></h4>
-                <div class="text-sm" style="white-space:pre-wrap;line-height:1.45;"><?= e($advisory->description) ?></div>
+                <div class="text-sm text-pre-wrap"><?= e($advisory->description) ?></div>
             <?php endif; ?>
         </div>
     </div>

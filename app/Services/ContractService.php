@@ -539,7 +539,7 @@ class ContractService
                 return false;
             }
 
-            $nowStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+            $nowStr = $this->clock->now()->setTimezone($this->utc)->format('Y-m-d H:i:s');
             $stmt = $this->pdo->prepare("
                 INSERT INTO `mail_queue` (
                     `recipient_email`,

@@ -275,7 +275,7 @@ $router->get('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'ed
 $router->post('/admin/cmdb/templates/{type}', [CmdbTemplateController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.manage']);
 
 // F-010 API: Authentifizierte REST-Schnittstelle für externe Scanner (Lansweeper, Intune, OCS)
-$router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest']);
+$router->post('/api/v1/cmdb/ingest', [CmdbDiscoveryApiController::class, 'ingest'], ['module:cmdb']);
 
 // F-015: CMDB Options & Attributes API für dynamische Formulare
 $router->get('/api/cmdb/options', [CmdbController::class, 'options'], [AuthMiddleware::class, 'can:cmdb.view,ticket.create,ticket.work', 'module:cmdb']);
@@ -435,7 +435,7 @@ $router->get('/admin/cmdb/external/conflicts', [ExternalCmdbController::class, '
 $router->post('/admin/cmdb/external/conflicts/{id}/resolve', [ExternalCmdbController::class, 'resolveConflict'], [AuthMiddleware::class, 'can:cmdb.external.resolve_conflicts']);
 
 // F-045 API: Externer CMDB Webhook
-$router->post('/api/cmdb/external/webhook', [ExternalCmdbApiController::class, 'webhook']);
+$router->post('/api/cmdb/external/webhook', [ExternalCmdbApiController::class, 'webhook'], ['module:cmdb']);
 
 // F-002: Multi-Service-Center (ESM) Administration & Agent-Zuweisung
 $router->get('/admin/service-centers', [ServiceCenterController::class, 'index'], [AuthMiddleware::class, 'can:service_center.manage']);
@@ -541,12 +541,12 @@ $router->post('/api/tickets/{id}/ai/apply-triage', [\App\Controllers\Api\TicketA
 $router->post('/api/tickets/{id}/ai/generate-kb-draft', [\App\Controllers\Api\TicketAiApiController::class, 'generateKbDraft'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing', 'module:ai_assistant']);
 
 // F-008: Customer Satisfaction (CSAT) & Service-Feedback-Loop
-$router->get('/feedback/{token}', [FeedbackController::class, 'show']);
-$router->post('/feedback/{token}', [FeedbackController::class, 'submit']);
+$router->get('/feedback/{token}', [FeedbackController::class, 'show'], ['module:reporting_csat']);
+$router->post('/feedback/{token}', [FeedbackController::class, 'submit'], ['module:reporting_csat']);
 
 $router->get('/admin/csat', [CsatController::class, 'index'], [AuthMiddleware::class, 'can:csat.view', 'module:reporting_csat']);
-$router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings', 'module:reporting_csat']);
+$router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings', 'module:reporting_csat']);
 
 // F-014 & F-099: Systemeinstellungen (Plattform & Oberfläche / Systembetrieb & Technik), Ticket-Statusübergänge & Legacy-Weiche
 $router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,system.modules.manage']);
@@ -794,8 +794,8 @@ $router->post('/admin/app-procurement/blueprints/{id}/clone', [\App\Controllers\
 
 // F-046: KI-Dokumenten-Assistent & Live-Dublettenprüfung API
 $router->get('/api/app-procurement/duplicate-check', [\App\Controllers\Api\AppProcurementApiController::class, 'duplicateCheck'], [AuthMiddleware::class, 'module:app_procurement']);
-$router->post('/api/app-procurement/ai/prefill-intake', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillIntake'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement']);
-$router->post('/api/app-procurement/{id}/gates/{gateId}/ai-prefill', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillGate'], [AuthMiddleware::class, 'module:app_procurement']);
+$router->post('/api/app-procurement/ai/prefill-intake', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillIntake'], [AuthMiddleware::class, 'can:procurement.create', 'module:app_procurement', 'module:ai_assistant']);
+$router->post('/api/app-procurement/{id}/gates/{gateId}/ai-prefill', [\App\Controllers\Api\AppProcurementApiController::class, 'aiPrefillGate'], [AuthMiddleware::class, 'module:app_procurement', 'module:ai_assistant']);
 
 // ============================================================================
 // F-081 bis F-084: Enterprise-Schwachstellenmanagement (Vulnerability Management)

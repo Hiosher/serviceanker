@@ -398,7 +398,7 @@ final class DatabaseMigrationService
             return [
                 'active'    => true,
                 'reason'    => 'Datenbank-Wartung aktiv',
-                'timestamp' => date('c'),
+                'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
             ];
         }
 

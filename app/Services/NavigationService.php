@@ -86,11 +86,9 @@ final class NavigationService
      *
      * @return list<NavigationGroupDto>
      */
-    public function buildForCurrentRequest(): array
+    public function buildForCurrentRequest(string $requestUri = '/', string $tab = ''): array
     {
-        $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
-        $path = parse_url($uri, PHP_URL_PATH);
-        $tab = $_GET['tab'] ?? '';
+        $path = parse_url($requestUri, PHP_URL_PATH);
         $roleSlug = (string) Session::get('role_slug', 'requester');
         $isRevisor = Session::isReadOnlyRevisor();
 

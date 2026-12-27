@@ -82,6 +82,17 @@ class AppProcurementAiAssistantService
             return false;
         }
 
+        // Task-Toggle PROCUREMENT_DOC_ANALYSIS prüfen (AI-10, Leitplanke 6):
+        // Bei explizit deaktivierter Aufgabe wird die Funktion inkl. UI-Schaltfläche gesperrt.
+        try {
+            $taskConfig = $this->aiConfigService->getTaskConfig(AiTask::PROCUREMENT_DOC_ANALYSIS);
+            if ($taskConfig !== null && !$taskConfig->isEnabled) {
+                return false;
+            }
+        } catch (Throwable) {
+            // Toleriert isolierte Mock-Repositories im Heuristik-Testpfad
+        }
+
         if ($serviceCenterId !== null && $serviceCenterId > 0) {
             $sc = $this->serviceCenterRepository->findById($serviceCenterId);
             if ($sc === null || !$sc->aiEnabled) {

@@ -9,7 +9,7 @@ declare(strict_types=1);
 use App\Enums\ImportMode;
 use App\Enums\ImportTransactionMode;
 
-$selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
+$selectedTplId = (int) ($selectedTemplateId ?? ($preview?->templateId ?? 0));
 ?>
 <?php $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage'); ?>
 <div class="card">

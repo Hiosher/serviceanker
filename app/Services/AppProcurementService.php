@@ -359,13 +359,13 @@ class AppProcurementService
                 }
             }
             if ($isBoRequired && $dto->businessOwnerValue === '') {
-                throw new ValidationException('Bitte wählen Sie einen Verantwortlichen für die Anwendungsverantwortung (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
+                throw new ValidationException('Bitte wähle einen Verantwortlichen für die Anwendungsverantwortung (Stelle oder Rolle) aus.', ['business_owner' => 'Pflichtfeld']);
             }
             if ($isFaRequired && $dto->functionalAdminValue === '') {
-                throw new ValidationException('Bitte wählen Sie eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
+                throw new ValidationException('Bitte wähle eine fachliche Administration (Stelle oder Rolle) aus.', ['functional_admin' => 'Pflichtfeld']);
             }
             if ($isToRequired && $dto->technicalOwnerValue === '') {
-                throw new ValidationException('Bitte wählen Sie eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
+                throw new ValidationException('Bitte wähle eine technische Administration (Stelle oder Rolle) aus.', ['technical_owner' => 'Pflichtfeld']);
             }
 
             // Pflichtfelder des Blueprint-Intakes validieren
@@ -376,7 +376,7 @@ class AppProcurementService
                 if ($isReq && $fKey !== '') {
                     $val = $dto->intakeData[$fKey] ?? null;
                     if ($val === null || trim((string) $val) === '') {
-                        throw new ValidationException("Bitte füllen Sie das Pflichtfeld „{$fLbl}“ im Intake-Fragebogen aus.", ['intake_' . $fKey => 'Pflichtfeld']);
+                        throw new ValidationException("Bitte fülle das Pflichtfeld „{$fLbl}“ im Intake-Fragebogen aus.", ['intake_' . $fKey => 'Pflichtfeld']);
                     }
                 }
             }
@@ -591,10 +591,10 @@ class AppProcurementService
         $vendorName = trim($dto->vendorName);
 
         if ($appName === '' || strlen($appName) < 2) {
-            throw new ValidationException('Bitte geben Sie den Namen der zu beschaffenden Anwendung an.', ['application_name' => 'Pflichtfeld']);
+            throw new ValidationException('Bitte gib den Namen der zu beschaffenden Anwendung an.', ['application_name' => 'Pflichtfeld']);
         }
         if ($vendorName === '' || strlen($vendorName) < 2) {
-            throw new ValidationException('Bitte geben Sie den Hersteller / Anbieter an.', ['vendor_name' => 'Pflichtfeld']);
+            throw new ValidationException('Bitte gib den Hersteller / Anbieter an.', ['vendor_name' => 'Pflichtfeld']);
         }
         if ($title === '') {
             $title = 'Einführung / Beschaffung: ' . $appName . ' (' . $vendorName . ')';
@@ -607,7 +607,7 @@ class AppProcurementService
 
         if ($dto->submitImmediately) {
             if ($dto->serviceCenterId === null || $dto->serviceCenterId <= 0) {
-                throw new ValidationException('Bitte wählen Sie das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
+                throw new ValidationException('Bitte wähle das federführende Service-Center aus.', ['service_center_id' => 'Pflichtfeld']);
             }
             if (!$blueprint->isServiceCenterAllowed($dto->serviceCenterId)) {
                 throw new ValidationException('Das gewählte Service-Center ist für diesen Beschaffungs-Blueprint nicht zulässig.', ['service_center_id' => 'Nicht zulässiges Service-Center']);
@@ -975,7 +975,7 @@ class AppProcurementService
                 if ($isReq && $fKey !== '') {
                     $val = $dto->formData[$fKey] ?? null;
                     if ($val === null || trim((string) $val) === '') {
-                        throw new ValidationException("Bitte füllen Sie das Prüffeld „{$fLbl}“ im Gate „{$gate->gateTitle}“ aus.", [$fKey => 'Pflichtfeld']);
+                        throw new ValidationException("Bitte fülle das Prüffeld „{$fLbl}“ im Gate „{$gate->gateTitle}“ aus.", [$fKey => 'Pflichtfeld']);
                     }
                 }
             }
@@ -990,7 +990,7 @@ class AppProcurementService
         if (in_array($dto->decisionStatus, [ProcurementGateStatus::REJECTED, ProcurementGateStatus::CLARIFICATION_REQUESTED], true)
             && ($dto->decisionComment === null || trim($dto->decisionComment) === '')
         ) {
-            throw new ValidationException('Bitte geben Sie bei Ablehnung oder Rückfrage eine Begründung an.', ['decision_comment' => 'Begründung erforderlich']);
+            throw new ValidationException('Bitte gib bei Ablehnung oder Rückfrage eine Begründung an.', ['decision_comment' => 'Begründung erforderlich']);
         }
 
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
@@ -1126,7 +1126,7 @@ class AppProcurementService
         // Vier-Augen-Prinzip / Selbstfreigabe-Sperre: Antragsteller darf eigenes Verfahren nicht freigeben,
         // außer wenn das Prüf-Gate explizit dem Antragsteller zugewiesen ist (z. B. Bestätigung, Abnahme oder Klärung).
         if ($dto->voteStatus !== ProcurementGateStatus::REJECTED && $dto->actorUserId === $req->requesterUserId && $gate->assigneeType !== 'requester') {
-            throw new ValidationException('Selbstfreigabe nicht zulässig: Als Antragsteller können Sie keine Freigabestimme für Ihr eigenes Verfahren abgeben.', ['actor_user_id' => 'Selbstfreigabe unzulässig']);
+            throw new ValidationException('Selbstfreigabe nicht zulässig: Als Antragsteller kannst du keine Freigabestimme für dein eigenes Verfahren abgeben.', ['actor_user_id' => 'Selbstfreigabe unzulässig']);
         }
 
         if ($dto->isOverride) {
@@ -1155,7 +1155,7 @@ class AppProcurementService
 
         // Dubletten-Prüfung: Hat der Benutzer (oder sein Vertreter) bereits abgestimmt?
         if ($this->gateRepository->hasUserVotedOnGate($gate->id, $dto->actorUserId)) {
-            throw new ValidationException('Sie haben für dieses Prüf-Gate bereits eine Stimme abgegeben.', ['actor_user_id' => 'Bereits abgestimmt']);
+            throw new ValidationException('Du hast für dieses Prüf-Gate bereits eine Stimme abgegeben.', ['actor_user_id' => 'Bereits abgestimmt']);
         }
 
         if ($dto->voteStatus === ProcurementGateStatus::APPROVED_WITH_CONDITIONS && ($dto->conditionsText === null || trim($dto->conditionsText) === '')) {
@@ -1645,7 +1645,7 @@ class AppProcurementService
 
         $reason = trim($dto->reason);
         if ($reason === '') {
-            throw new ValidationException('Bitte geben Sie eine Begründung für die Wiedereröffnung des Prüf-Gates an.', ['reason' => 'Pflichtfeld']);
+            throw new ValidationException('Bitte gib eine Begründung für die Wiedereröffnung des Prüf-Gates an.', ['reason' => 'Pflichtfeld']);
         }
 
         // F-055: LIFO-Regel (Last-In-First-Out) – Es kann immer nur die zuletzt geschlossene Phase wiedereröffnet werden
@@ -1777,7 +1777,7 @@ class AppProcurementService
             throw new ValidationException('Ungültiger Zuständigkeitstyp.', ['assignee_type' => 'Ungültiger Typ']);
         }
         if ($val === '') {
-            throw new ValidationException('Bitte wählen Sie einen gültigen Zuständigkeitsempfänger aus.', ['assignee_value' => 'Pflichtfeld']);
+            throw new ValidationException('Bitte wähle einen gültigen Zuständigkeitsempfänger aus.', ['assignee_value' => 'Pflichtfeld']);
         }
 
         // Vier-Augen-Prinzip: Ein reguläres Prüf-Gate darf weder vom Antragsteller selbst umdelegiert

@@ -109,7 +109,7 @@ class AppProcurementBlueprintService
         }
 
         if ($dto->defaultServiceCenterId === null || $dto->defaultServiceCenterId <= 0) {
-            throw new ValidationException('Bitte wählen Sie ein federführendes Standard-Service-Center für den Blueprint aus.', ['default_service_center_id' => 'Pflichtfeld']);
+            throw new ValidationException('Bitte wähle ein federführendes Standard-Service-Center für den Blueprint aus.', ['default_service_center_id' => 'Pflichtfeld']);
         }
 
         $allowedScIds = array_values(array_unique(array_filter(array_map('intval', $dto->allowedServiceCenterIds), fn(int $id) => $id > 0)));

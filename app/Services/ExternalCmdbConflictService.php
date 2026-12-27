@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\ClockInterface;
+use App\Core\SystemClock;
 use App\DTOs\CmdbWriteBackPayloadDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\ResolveConflictDto;
@@ -23,13 +25,18 @@ use PDO;
  */
 class ExternalCmdbConflictService
 {
+    protected ClockInterface $clock;
+
     public function __construct(
         protected PDO $pdo,
         protected CmdbSyncConflictRepository $conflictRepository,
         protected CmdbRepository $cmdbRepository,
         protected ExternalCmdbWriteBackService $writeBackService,
         protected AuditLogRepository $auditLogger,
-    ) {}
+        ?ClockInterface $clock = null,
+    ) {
+        $this->clock = $clock ?? new SystemClock();
+    }
 
     /**
      * Löst einen bestehenden Synchronisationskonflikt auf.
@@ -50,7 +57,7 @@ class ExternalCmdbConflictService
             throw new NotFoundException("Zugehöriges Configuration Item #{$conflict->ciId} existiert nicht mehr.");
         }
 
-        $now = date('Y-m-d H:i:s');
+        $now = $this->clock->now()->format('Y-m-d H:i:s');
 
         $this->pdo->beginTransaction();
         try {

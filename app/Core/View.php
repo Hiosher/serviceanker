@@ -134,13 +134,15 @@ final class View
      */
     private static function enrichAppLayoutData(string $viewTemplate, array $viewData): array
     {
-        $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+        $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+        $currentPath = parse_url($requestUri, PHP_URL_PATH) ?: '/';
+        $requestTab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : '';
         $viewData['currentPath'] ??= $currentPath;
 
         if (!array_key_exists('navigationGroups', $viewData)) {
             try {
                 $navService = new \App\Services\NavigationService();
-                $groups = $navService->buildForCurrentRequest();
+                $groups = $navService->buildForCurrentRequest($requestUri, $requestTab);
                 $viewData['navigationGroups'] = $groups;
                 if (in_array($viewTemplate, ['dashboard/index', 'requester/dashboard'], true) && !array_key_exists('navigationTiles', $viewData)) {
                     $viewData['navigationTiles'] = $navService->filterForDashboard($groups);
@@ -190,6 +192,11 @@ final class View
      */
     private static function enrichColorSchemeData(array $viewData): array
     {
+        $rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
+        $viewData['currentTheme'] ??= in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
+        $viewData['isSidebarCollapsed'] ??= (($_COOKIE['serviceanker_sidebar_collapsed'] ?? '') === 'true');
+        $viewData['guestCurrentPath'] ??= (parse_url($_SERVER['REQUEST_URI'] ?? '/login', PHP_URL_PATH) ?: '/login');
+
         if (!array_key_exists('activeColorScheme', $viewData) || !array_key_exists('customSchemeCssVersion', $viewData)) {
             try {
                 $schemeService = new \App\Services\ColorSchemeService();
@@ -463,7 +470,9 @@ namespace {
         function navigation_groups(): array
         {
             try {
-                return (new \App\Services\NavigationService())->buildForCurrentRequest();
+                $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+                $requestTab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : '';
+                return (new \App\Services\NavigationService())->buildForCurrentRequest($requestUri, $requestTab);
             } catch (\Throwable) {
                 return [];
             }
@@ -481,7 +490,9 @@ namespace {
         {
             try {
                 $service = new \App\Services\NavigationService();
-                return $service->filterForDashboard($groups ?? $service->buildForCurrentRequest());
+                $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+                $requestTab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : '';
+                return $service->filterForDashboard($groups ?? $service->buildForCurrentRequest($requestUri, $requestTab));
             } catch (\Throwable) {
                 return [];
             }

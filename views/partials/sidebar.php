@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * Hauptnavigation (Sidebar).
  * Sämtliche Modul- und RBAC-Bedingungen werden zentral vorbereitet (F-054).

@@ -32,7 +32,7 @@ final readonly class MajorIncidentApiController
         $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $userId);
 
         if ((!$hasGlobalView && !$isResponder) || !$this->canAccessMajorIncidentCenter($miId, $userId)) {
-            Response::json(['success' => false, 'error' => Translator::trans('problems.major_incidents.api.access_denied')], 403);
+            Response::jsonError(Translator::trans('problems.major_incidents.api.access_denied'), 403);
             return;
         }
 
@@ -58,6 +58,7 @@ final readonly class MajorIncidentApiController
             'success' => true,
             'count'   => count($data),
             'data'    => $data,
+            'error'   => null,
         ]);
     }
 
@@ -70,7 +71,7 @@ final readonly class MajorIncidentApiController
         $isResponder = $this->majorIncidentService->isUserResponderInIncident($miId, $actorUserId);
 
         if ((!$hasContribute && !$isResponder) || !$this->canAccessMajorIncidentCenter($miId, $actorUserId)) {
-            Response::json(['success' => false, 'error' => Translator::trans('problems.major_incidents.messages.contribute_denied')], 403);
+            Response::jsonError(Translator::trans('problems.major_incidents.messages.contribute_denied'), 403);
             return;
         }
 
@@ -81,10 +82,7 @@ final readonly class MajorIncidentApiController
         $isPinned = $canPin && (bool) $request->input('is_pinned', false);
 
         if ($message === '') {
-            Response::json([
-                'success' => false,
-                'error'   => Translator::trans('problems.major_incidents.api.message_required'),
-            ], 422);
+            Response::jsonError(Translator::trans('problems.major_incidents.api.message_required'), 422);
             return;
         }
 
@@ -117,12 +115,10 @@ final readonly class MajorIncidentApiController
                     'created_at' => \App\Core\LocaleFormatter::formatDateTime($entry->createdAt, true),
                     'time_human' => \App\Core\LocaleFormatter::formatTime($entry->createdAt, true),
                 ],
+                'error'   => null,
             ]);
         } catch (Throwable $e) {
-            Response::json([
-                'success' => false,
-                'error'   => $e->getMessage(),
-            ], 500);
+            Response::jsonError($e->getMessage(), 500);
         }
     }
 

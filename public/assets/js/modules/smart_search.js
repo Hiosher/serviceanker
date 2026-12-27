@@ -163,13 +163,14 @@ export function initSmartSearch(
             const pre = escapeHtml(t('smart_search.no_results_pre', {}, 'Keine passenden Einträge für'));
             const post = escapeHtml(t('smart_search.no_results_post', {}, 'gefunden.'));
             const reportLabel = escapeHtml(t('smart_search.report_incident', {}, 'Störung melden'));
+            const arrowRightSvg = '<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
             dropdown.innerHTML = `
                 <div style="padding:1.5rem;text-align:center;color:var(--text-muted);">
                     <p style="margin:0 0 1rem;font-size:0.95rem;">
                         ${pre} <em>„${escapeHtml(query)}“</em> ${post}
                     </p>
                     <a href="${escapeHtml(safeFallbackUrl)}" class="btn btn-primary btn-sm search-result-item smart-search-fallback-link" data-query="${escapeHtml(query)}" style="text-decoration:none;">
-                        ${reportLabel} &rarr;
+                        ${reportLabel} ${arrowRightSvg}
                     </a>
                 </div>
             `;
@@ -177,6 +178,8 @@ export function initSmartSearch(
             selectedIndex = 0;
             return;
         }
+
+        const arrowRightSvg = '<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
 
         let html = '';
 
@@ -264,7 +267,7 @@ export function initSmartSearch(
                             ${escapeHtml(srv.snippet)}
                         </div>
                         <div style="margin-top:0.4rem;font-size:0.78rem;color:var(--primary);font-weight:500;">
-                            ${selectLabel} &rarr;
+                            ${selectLabel} ${arrowRightSvg}
                         </div>
                     </div>
                 `;
@@ -281,7 +284,7 @@ export function initSmartSearch(
             <div style="background:var(--bg-input);padding:0.85rem 1.25rem;border-top:1px solid var(--border-color);display:flex;justify-content:space-between;align-items:center;font-size:0.88rem;">
                 <span style="color:var(--text-muted);">${escapeHtml(t('smart_search.nothing_found_footer', {}, 'Nichts Passendes dabei?'))}</span>
                 <a href="${escapeHtml(safeFallbackUrl)}" class="btn btn-outline btn-sm search-result-item smart-search-fallback-link" data-query="${escapeHtml(query)}" style="border-color:var(--border-input);font-weight:600;">
-                    ${escapeHtml(t('smart_search.report_incident', {}, 'Störung melden'))} &rarr;
+                    ${escapeHtml(t('smart_search.report_incident', {}, 'Störung melden'))} ${arrowRightSvg}
                 </a>
             </div>
         `;
@@ -400,10 +403,10 @@ function sanitizeClientUrl(rawUrl) {
         return '#';
     }
     const url = rawUrl.trim();
-    if (url === '') {
+    if (url === '' || /[\x00-\x1F\x7F]/.test(url)) {
         return '#';
     }
-    if (url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\')) {
+    if (url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/\\') && !/^\/%5c/i.test(url)) {
         return url;
     }
     if (/^https?:\/\//i.test(url)) {

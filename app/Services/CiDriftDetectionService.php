@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\ClockInterface;
+use App\Core\SystemClock;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\ResolveCiDriftDto;
 use App\Enums\CiBaselineStatus;
@@ -33,13 +35,18 @@ use Throwable;
  */
 class CiDriftDetectionService
 {
+    private ClockInterface $clock;
+
     public function __construct(
         private CiDriftRepository $driftRepository,
         private CiBaselineRepository $baselineRepository,
         private CmdbRepository $cmdbRepository,
         private AuditLogRepository $auditLogger,
         private PDO $pdo,
-    ) {}
+        ?ClockInterface $clock = null,
+    ) {
+        $this->clock = $clock ?? new SystemClock();
+    }
 
     /**
      * Prüft bei Discovery-Ingest oder manueller Änderung, ob eine Abweichung von einer aktiven Baseline vorliegt.
@@ -201,7 +208,7 @@ class CiDriftDetectionService
 
     private function revertCiField(int $ciId, string $fieldName, string $expectedValue): void
     {
-        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $nowUtc = $this->clock->now()->format('Y-m-d H:i:s');
         if (str_starts_with($fieldName, 'attribut:')) {
             $attrKey = substr($fieldName, strlen('attribut:'));
             $ci = $this->cmdbRepository->findById($ciId);

@@ -38,16 +38,20 @@ final readonly class DemoApiController
     {
         if (!DemoMode::isEnabled() || !DemoMode::isResetTokenConfigured()) {
             Response::json([
-                'status' => 'error',
-                'error'  => Translator::trans('auth.controller.demo_reset_disabled'),
+                'success' => false,
+                'status'  => 'error',
+                'data'    => null,
+                'error'   => Translator::trans('auth.controller.demo_reset_disabled'),
             ], 404);
         }
 
         $token = $this->extractToken($request);
         if (!DemoMode::verifyResetToken($token)) {
             Response::json([
-                'status' => 'error',
-                'error'  => Translator::trans('auth.controller.demo_reset_invalid_token'),
+                'success' => false,
+                'status'  => 'error',
+                'data'    => null,
+                'error'   => Translator::trans('auth.controller.demo_reset_invalid_token'),
             ], 403);
         }
 
@@ -68,8 +72,10 @@ final readonly class DemoApiController
         } catch (ValidationException $e) {
             $statusCode = str_contains($e->getMessage(), 'läuft bereits') ? 409 : 400;
             Response::json([
-                'status' => 'error',
-                'error'  => $e->getMessage(),
+                'success' => false,
+                'status'  => 'error',
+                'data'    => null,
+                'error'   => $e->getMessage(),
             ], $statusCode);
         } catch (Throwable $e) {
             error_log(
@@ -77,14 +83,18 @@ final readonly class DemoApiController
                 . ' in ' . $e->getFile() . ':' . $e->getLine()
             );
             Response::json([
-                'status' => 'error',
-                'error'  => Translator::trans('auth.controller.demo_reset_failed', ['message' => $e->getMessage()]),
+                'success' => false,
+                'status'  => 'error',
+                'data'    => null,
+                'error'   => Translator::trans('auth.controller.demo_reset_failed', ['message' => $e->getMessage()]),
             ], 500);
         }
 
         Response::json([
-            'status' => 'ok',
-            'data'   => $result->toArray(),
+            'success' => true,
+            'status'  => 'ok',
+            'data'    => $result->toArray(),
+            'error'   => null,
         ], 200);
     }
 

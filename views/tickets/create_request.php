@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var list<\App\Models\ServiceCatalogItem> $catalogItems
  * @var ?int $selectedCatalogId
@@ -115,7 +116,7 @@ $selectedCategory = $selectedCategory ?? '';
                                 <?= svg_icon('hourglass', ['class' => 'icon']) ?> <?= e($item->defaultUrgency->label()) ?>
                             </span>
                             <a href="/tickets/create-request?catalog_item_id=<?= e($item->id) ?>" class="btn btn-primary btn-sm">
-                                <?= _e('tickets.create_request.btn_select') ?> &rarr;
+                                <?= _e('tickets.create_request.btn_select') ?> <?= svg_icon('arrow-right') ?>
                             </a>
                         </div>
                     </article>
@@ -123,12 +124,12 @@ $selectedCategory = $selectedCategory ?? '';
             </div>
 
             <div id="catalog-empty-state" class="catalog-empty" style="display: none;">
-                <div class="text-center" style="padding: 3rem 1rem;">
-                    <div style="font-size: 2rem; color: var(--text-muted); margin-bottom: 0.5rem;">
-                        <?= svg_icon('search', ['class' => 'icon', 'style' => 'width: 2.5rem; height: 2.5rem;']) ?>
+                <div class="text-center catalog-empty-inner">
+                    <div class="catalog-empty-icon">
+                        <?= svg_icon('search') ?>
                     </div>
-                    <h3 style="margin-bottom: 0.25rem;"><?= _e('tickets.create_request.empty_title') ?></h3>
-                    <p class="text-muted" style="margin-bottom: 1rem;"><?= _e('tickets.create_request.empty_desc') ?></p>
+                    <h3 class="mb-xs"><?= _e('tickets.create_request.empty_title') ?></h3>
+                    <p class="text-muted mb-md"><?= _e('tickets.create_request.empty_desc') ?></p>
                     <button type="button" class="btn btn-outline btn-sm" id="catalog-reset-filters"><?= _e('tickets.create_request.btn_reset_filters') ?></button>
                 </div>
             </div>

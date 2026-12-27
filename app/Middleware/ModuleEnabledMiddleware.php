@@ -6,6 +6,7 @@ namespace App\Middleware;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
 use App\Enums\SystemModule;
 use App\Services\ModuleManagementService;
@@ -39,7 +40,7 @@ final readonly class ModuleEnabledMiddleware implements MiddlewareInterface
         // Modul ist inaktiv -> 403 Forbidden
         if ($request->wantsJson() || str_starts_with($request->uri(), '/api/')) {
             Response::jsonError(
-                "Das Modul '{$enum->label()}' ist in dieser ServiceAnker-Instanz derzeit nicht aktiviert.",
+                Translator::trans('common.module_disabled.api_error', ['module' => $enum->label()]),
                 403,
                 ['module' => $enum->value]
             );
@@ -58,7 +59,7 @@ final readonly class ModuleEnabledMiddleware implements MiddlewareInterface
         View::render('errors/module_disabled', [
             'module'    => $enum,
             'isAdmin'   => $isAdmin,
-            'pageTitle' => 'Funktion nicht aktiviert – ServiceAnker',
+            'pageTitle' => Translator::trans('common.module_disabled.page_title'),
         ], $layout);
 
         exit;

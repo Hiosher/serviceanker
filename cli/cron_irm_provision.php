@@ -17,7 +17,9 @@ use App\Core\Env;
 use App\Core\EventDispatcher;
 use App\Core\ProcessLock;
 use App\Core\SystemClock;
+use App\Enums\SystemModule;
 use App\Services\IrmProvisioningService;
+use App\Services\ModuleManagementService;
 
 require_once __DIR__ . '/bootstrap_cli.php';
 
@@ -47,6 +49,13 @@ try {
         \App\Services\Contracts\LdapClientInterface::class,
         static fn(Container $c): \App\Services\Contracts\LdapClientInterface => $c->get(\App\Services\LdapClientService::class)
     );
+
+    /** @var ModuleManagementService $moduleService */
+    $moduleService = $container->get(ModuleManagementService::class);
+    if (!$moduleService->isEnabled(SystemModule::IRM)) {
+        echo sprintf("[%s UTC] [SKIP] cron_irm_provision: Modul Identitäts- & Berechtigungsmanagement (IRM) ist deaktiviert.%s", gmdate('Y-m-d H:i:s'), PHP_EOL);
+        exit(0);
+    }
 
     /** @var IrmProvisioningService $provService */
     $provService = $container->get(IrmProvisioningService::class);

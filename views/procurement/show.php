@@ -303,7 +303,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 
 <?php if ($procurement->status === \App\Enums\ProcurementStatus::REJECTED): ?>
     <div class="proc-banner proc-banner-danger">
-        <div class="proc-toolbar" style="margin-bottom: 0;">
+        <div class="flex-between flex-wrap-items gap-md">
             <div>
                 <h2 class="mb-xs text-danger" style="display: flex; align-items: center; gap: 0.4rem;">
                     <?= svg_icon('x-circle') ?>
@@ -340,7 +340,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
             <?php foreach ($successors as $succ): ?>
                 <div class="proc-subbox-surface" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
-                    <div class="proc-toolbar-actions">
+                    <div class="action-group">
                         <a href="/app-procurement/<?= e((string) $succ->id) ?>">
                             <code><?= e($succ->requestNumber) ?></code> – <strong><?= e($succ->title) ?></strong>
                         </a>
@@ -380,7 +380,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
 
 <?php if ($procurement->status === \App\Enums\ProcurementStatus::DRAFT): ?>
     <div class="proc-banner proc-banner-info">
-        <div class="proc-toolbar" style="margin-bottom: 0;">
+        <div class="flex-between flex-wrap-items gap-md">
             <div>
                 <h2 class="mb-xs" style="display: flex; align-items: center; gap: 0.4rem;">
                     <?= svg_icon('edit') ?>
@@ -397,7 +397,7 @@ $isTerminalRejected = in_array($procurement->status, [\App\Enums\ProcurementStat
                 || !empty($canManage)
             );
             ?>
-            <div class="proc-toolbar-actions">
+            <div class="action-group">
                 <?php if ($canEditOrSubmitDraft && \App\Core\Session::hasPermission('procurement.create')): ?>
                     <a href="/app-procurement/<?= e((string) $procurement->id) ?>/edit" class="btn btn-outline btn-sm">
                         <?= svg_icon('edit') ?> <?= _e('procurement.show.btn_edit_draft') ?>
@@ -480,7 +480,7 @@ foreach ($clarifications as $clarCheck) {
 <div class="card mb-lg">
     <div class="card-header">
         <div>
-            <div class="proc-toolbar-actions mb-xs">
+            <div class="action-group mb-xs">
                 <code><?= e($procurement->requestNumber) ?></code>
                 <span class="badge <?= e($procurement->status->badgeClass()) ?>">
                     <?= e($procurement->status->label()) ?>
@@ -551,7 +551,7 @@ foreach ($clarifications as $clarCheck) {
                     <?= svg_icon('check-circle') ?>
                     <span><?= _e('procurement.show.transition_done_heading') ?></span>
                 </strong>
-                <div class="proc-toolbar-actions mt-sm">
+                <div class="action-group mt-sm">
                     <?php if ($procurement->linkedCmdbCiId !== null): ?>
                         <?php if (is_module_enabled('cmdb') && (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.manage'))): ?>
                             <a href="/cmdb/<?= e((string) $procurement->linkedCmdbCiId) ?>" class="badge badge-success">
@@ -701,9 +701,9 @@ foreach ($clarifications as $clarCheck) {
                 };
                 ?>
                 <div class="proc-gate-card <?= e($gateCardMod) ?>" id="gate-card-<?= e((string) $gate->id) ?>">
-                    <div class="proc-toolbar" style="margin-bottom: 0.5rem;">
+                    <div class="flex-between flex-wrap-items gap-md mb-sm">
                         <div>
-                            <div class="proc-toolbar-actions mb-xs">
+                            <div class="action-group mb-xs">
                                 <h4 class="mb-none"><?= e($gate->gateTitle) ?></h4>
                                 <span class="badge <?= e($gate->status->badgeClass()) ?>">
                                     <?= e($gate->status->label()) ?>
@@ -737,7 +737,7 @@ foreach ($clarifications as $clarCheck) {
                                 <?php endif; ?>
                             </div>
 
-                            <div class="text-sm text-muted proc-toolbar-actions">
+                            <div class="text-sm text-muted action-group">
                                 <span><?= _e('procurement.show.gate_responsible_label') ?> <strong><?= e($resolveAssigneeLabel($gate)) ?></strong></span>
                                 <?php if ($canReassignThisGate && !$gate->status->isTerminal() && !$procurement->status->isTerminal()): ?>
                                     <button type="button"
@@ -779,7 +779,7 @@ foreach ($clarifications as $clarCheck) {
                                     : ($gateMetrics->ownOverdueMinutes > 0 ? 'proc-banner-danger' : ($gateMetrics->consumedPercentage >= 80 ? 'proc-banner-warning' : ''));
                                 ?>
                                 <div class="proc-banner <?= e($slaBannerMod) ?> mt-sm mb-none text-sm" style="padding: 0.55rem 0.85rem;">
-                                    <div class="proc-toolbar" style="margin-bottom: 0;">
+                                    <div class="flex-between flex-wrap-items gap-md">
                                         <div>
                                             <strong><?= _e('procurement.show.gate_sla_banner_label') ?></strong>
                                             <?= _e('procurement.show.gate_sla_banner_consumed', [
@@ -806,7 +806,7 @@ foreach ($clarifications as $clarCheck) {
                             <?php endif; ?>
                         </div>
 
-                        <div class="proc-toolbar-actions">
+                        <div class="action-group">
                             <button type="button"
                                     class="btn btn-outline btn-sm"
                                     data-dossier-open-tab="intake"
@@ -950,13 +950,13 @@ foreach ($clarifications as $clarCheck) {
                                 </div>
                             </div>
 
-                            <div class="proc-toolbar mt-sm pt-sm" style="border-top: 1px solid var(--border-color); margin-bottom: 0;">
+                            <div class="flex-between flex-wrap-items gap-md mt-sm pt-sm section-divider-top">
                                 <?php
                                 $isTestGate = !empty($testGateMap[$gate->id]);
                                 $testSummary = $isTestGate ? ($testSummariesByGate[$gate->id] ?? null) : null;
                                 $isTestBlocked = $testSummary !== null && !$testSummary->isReadyForApproval;
                                 ?>
-                                <div class="proc-toolbar-actions">
+                                <div class="action-group">
                                     <label class="text-sm mb-none" for="gdec_<?= e((string) $gate->id) ?>"><strong><?= _e('procurement.show.gate_decision_label') ?></strong></label>
                                     <select id="gdec_<?= e((string) $gate->id) ?>"
                                             name="decision_status"
@@ -1299,7 +1299,7 @@ $emailTotalCount     = count($emailsList);
     <div class="card-body">
         <?php if ($openVendorPauses !== []): ?>
             <div class="proc-banner proc-banner-warning mb-md">
-                <div class="proc-toolbar">
+                <div class="page-toolbar">
                     <div>
                         <strong><?= _e('procurement.show.email_vendor_pause_title') ?></strong>
                         <div class="text-sm text-muted">
@@ -1533,7 +1533,7 @@ $emailTotalCount     = count($emailsList);
                 <h3 class="mb-sm"><?= _e('procurement.show.clarifications_heading') ?></h3>
                 <?php foreach ($clarifications as $clar): ?>
                     <div class="proc-subbox-surface mb-md">
-                        <div class="proc-toolbar" style="margin-bottom: 0.4rem;">
+                        <div class="flex-between flex-wrap-items gap-md mb-xs">
                             <strong><?= _e('procurement.show.clarification_requested_by', [
                                 'gate'   => $clar->gateTitle ?? __('procurement.show.gate_fallback', ['id' => $clar->gateInstanceId]),
                                 'author' => $clar->requestedByName ?? __('procurement.common.user_fallback', ['id' => $clar->requestedByUserId]),
@@ -1577,7 +1577,7 @@ $emailTotalCount     = count($emailsList);
             <div class="comment-stream mb-md">
                 <?php foreach ($comments as $c): ?>
                     <div class="comment-card comment-public">
-                        <div class="comment-header proc-toolbar" style="margin-bottom: 0.4rem;">
+                        <div class="comment-header flex-between flex-wrap-items gap-md mb-xs">
                             <strong><?= e($c->authorName ?? __('procurement.common.user_fallback', ['id' => $c->userId])) ?></strong>
                             <span class="text-muted text-mono"><?= e(format_datetime($c->createdAt)) ?></span>
                         </div>
@@ -1706,7 +1706,7 @@ $emailTotalCount     = count($emailsList);
             </div>
 
             <!-- F-055: Antrags- & Fachfragen des Antragstellers (Intake-Stammdaten) -->
-            <div class="proc-toolbar" style="margin-bottom: 0.75rem;">
+            <div class="flex-between flex-wrap-items gap-md mb-md">
                 <h3 class="mb-none" style="display: flex; align-items: center; gap: 0.45rem;">
                     <?= svg_icon('file-text') ?>
                     <span><?= _e('procurement.show.sidebar_intake_heading') ?></span>
@@ -1747,7 +1747,7 @@ $emailTotalCount     = count($emailsList);
 
         <!-- Tab 2: Abgeschlossene Phasen & Freigabeprotokoll -->
         <div class="proc-dossier-pane" data-dossier-pane="stages" role="tabpanel">
-            <div class="proc-toolbar" style="margin-bottom: 0.85rem;">
+            <div class="flex-between flex-wrap-items gap-md mb-md">
                 <h3 class="mb-none" style="display: flex; align-items: center; gap: 0.45rem;">
                     <?= svg_icon('check-circle') ?>
                     <span><?= _e('procurement.show.sidebar_stages_heading') ?></span>
@@ -1781,7 +1781,7 @@ $emailTotalCount     = count($emailsList);
                                         : ($gate->status === \App\Enums\ProcurementGateStatus::APPROVED_WITH_CONDITIONS ? 'is-conditions' : 'is-approved');
                                     ?>
                                     <div class="proc-gate-card <?= e($closedGateMod) ?>">
-                                        <div class="proc-toolbar" style="margin-bottom: 0.5rem;">
+                                        <div class="flex-between flex-wrap-items gap-md mb-sm">
                                             <div>
                                                 <h4 class="mb-xs"><?= e($gate->gateTitle) ?></h4>
                                                 <div class="text-sm text-muted">
@@ -1937,7 +1937,7 @@ $emailTotalCount     = count($emailsList);
                 </div>
             <?php endif; ?>
 
-            <div class="proc-toolbar" style="margin-bottom: 0.75rem;">
+            <div class="flex-between flex-wrap-items gap-md mb-md">
                 <h3 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
                     <?= svg_icon('folder') ?>
                     <span><?= _e('procurement.show.sidebar_attachments_heading') ?></span>
@@ -1949,7 +1949,7 @@ $emailTotalCount     = count($emailsList);
                 <div style="display: flex; flex-direction: column; gap: 0.55rem;" class="mb-md">
                     <?php foreach ($attachments as $att): ?>
                         <div class="proc-subbox-surface">
-                            <div class="proc-toolbar" style="margin-bottom: 0.35rem;">
+                            <div class="flex-between flex-wrap-items gap-md mb-xs">
                                 <span class="badge <?= e($att->documentCategory->badgeClass()) ?>">
                                     <?= e($att->documentCategory->label()) ?>
                                 </span>
@@ -1963,7 +1963,7 @@ $emailTotalCount     = count($emailsList);
                                     <span class="badge badge-neutral"><?= _e('procurement.show.sidebar_badge_binary') ?></span>
                                 <?php endif; ?>
                             </div>
-                            <div class="proc-toolbar" style="margin-bottom: 0;">
+                            <div class="flex-between flex-wrap-items gap-md">
                                 <div class="text-sm" title="SHA-256: <?= e($att->sha256Hash) ?>">
                                     <strong><?= e($att->originalFilename) ?></strong>
                                     <div class="text-muted"><?= _e('procurement.show.sidebar_uploaded_by', ['name' => $att->uploadedByName ?? __('procurement.common.user_fallback', ['id' => $att->uploadedByUserId])]) ?></div>

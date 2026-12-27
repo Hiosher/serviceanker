@@ -17,6 +17,8 @@ use App\Core\Env;
 use App\Core\EventDispatcher;
 use App\Core\ProcessLock;
 use App\Core\SystemClock;
+use App\Enums\SystemModule;
+use App\Services\ModuleManagementService;
 use App\Services\SlaCalculatorService;
 
 require_once __DIR__ . '/bootstrap_cli.php';
@@ -43,6 +45,13 @@ try {
         EventDispatcher::class,
         static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
     );
+
+    /** @var ModuleManagementService $moduleService */
+    $moduleService = $container->get(ModuleManagementService::class);
+    if (!$moduleService->isEnabled(SystemModule::TICKETING)) {
+        echo sprintf("[%s UTC] [SKIP] cron_sla_check: Modul Ticketing ist deaktiviert.%s", gmdate('Y-m-d H:i:s'), PHP_EOL);
+        exit(0);
+    }
 
     /** @var SlaCalculatorService $slaService */
     $slaService = $container->get(SlaCalculatorService::class);

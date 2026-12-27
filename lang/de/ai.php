@@ -115,4 +115,12 @@ return [
             'analysis_summary'         => '{fields_count, plural, =0 {0 Feldangaben} one {# Feldangabe} other {# Feldangaben}} wurden aus {docs_count, plural, one {# Herstellerunterlage} other {# Herstellerunterlagen}} extrahiert und mit Quellenbelegen vorbefüllt.',
         ],
     ],
+
+    'vulnerability' => [
+        'module_disabled'   => 'Das KI-Modul ist in den Systemeinstellungen deaktiviert.',
+        'task_disabled'     => 'Die angeforderte KI-Aufgabe ist nicht aktiviert.',
+        'advisory_not_found'=> 'Advisory nicht gefunden.',
+        'unavailable'       => 'KI-Assistenz derzeit nicht verfügbar: {reason}',
+        'timeout_fallback'  => 'Timeout/Verbindungsfehler',
+    ],
 ];

@@ -46,7 +46,7 @@ final class SystemHealthService
     /**
      * @return array<string, mixed>
      */
-    public function getSystemHealth(): array
+    public function getSystemHealth(?string $serverSoftware = null): array
     {
         $phpInfo        = $this->getPhpRuntimeInfo();
         $extensionsInfo = $this->getExtensionsInfo();
@@ -105,7 +105,9 @@ final class SystemHealthService
             'queues'         => $queuesInfo,
             'webserver'      => $this->isDemoModeEnabled()
                 ? 'Demo-Webserver (verborgen)'
-                : ($_SERVER['SERVER_SOFTWARE'] ?? 'Apache / PHP SAPI (' . PHP_SAPI . ')'),
+                : (($serverSoftware !== null && trim($serverSoftware) !== '')
+                    ? trim($serverSoftware)
+                    : 'Apache / PHP SAPI (' . PHP_SAPI . ')'),
             'checked_at'     => gmdate('d.m.Y H:i:s') . ' UTC',
         ];
     }

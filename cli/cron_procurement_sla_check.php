@@ -17,7 +17,9 @@ use App\Core\Env;
 use App\Core\EventDispatcher;
 use App\Core\ProcessLock;
 use App\Core\SystemClock;
+use App\Enums\SystemModule;
 use App\Services\AppProcurementSlaService;
+use App\Services\ModuleManagementService;
 
 require_once __DIR__ . '/bootstrap_cli.php';
 
@@ -43,6 +45,13 @@ try {
         EventDispatcher::class,
         static fn(Container $c): EventDispatcher => EventDispatcher::createWithDefaultListeners($c)
     );
+
+    /** @var ModuleManagementService $moduleService */
+    $moduleService = $container->get(ModuleManagementService::class);
+    if (!$moduleService->isEnabled(SystemModule::APP_PROCUREMENT)) {
+        echo sprintf("[%s UTC] [SKIP] cron_procurement_sla_check: Modul Anwendungsbeschaffung ist deaktiviert.%s", gmdate('Y-m-d H:i:s'), PHP_EOL);
+        exit(0);
+    }
 
     /** @var AppProcurementSlaService $slaService */
     $slaService = $container->get(AppProcurementSlaService::class);

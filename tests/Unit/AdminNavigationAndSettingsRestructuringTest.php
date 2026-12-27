@@ -145,7 +145,7 @@ final class AdminNavigationAndSettingsRestructuringTest
             $this->assert(Translator::trans('navigation.groups.users_access', [], 'en') === 'Users & Access', 'EN-Label Users & Access korrekt');
             $this->assert(Translator::trans('navigation.groups.administration', [], 'de') === 'System & Betrieb', 'DE-Label System & Betrieb korrekt');
             $this->assert(Translator::trans('navigation.groups.administration', [], 'en') === 'System & Operations', 'EN-Label System & Operations korrekt');
-            $this->assert(Translator::trans('navigation.items.status_maintenance', [], 'de') === 'Status-Page & Meldungen', 'Umbenennung Status-Page & Meldungen vermeidet Kollision mit Wartungsmodus');
+            $this->assert(Translator::trans('navigation.items.status_maintenance', [], 'de') === 'Statusseite & Meldungen', 'Umbenennung Statusseite & Meldungen vermeidet Kollision mit Wartungsmodus');
         } finally {
             unset(
                 $_ENV['MODULE_TICKETING_ENABLED'],

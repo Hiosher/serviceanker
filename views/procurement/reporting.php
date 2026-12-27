@@ -142,7 +142,7 @@ $hasActiveFilters = $filter->dateFrom !== null
 <!-- Aktuell überfällige Beschaffungsanträge -->
 <div class="card mb-lg">
     <div class="card-header">
-        <h2 class="mb-none text-danger" style="display: flex; align-items: center; gap: 0.4rem;">
+        <h2 class="mb-none text-danger inline-cluster gap-xs">
             <?= svg_icon('alert-triangle') ?>
             <span><?= _e('procurement.reporting.overdue_heading') ?></span>
         </h2>
@@ -201,7 +201,7 @@ $hasActiveFilters = $filter->dateFrom !== null
     <!-- Frist-Einhaltung nach Prozessvorlage -->
     <div class="card">
         <div class="card-header">
-            <h2 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
+            <h2 class="mb-none inline-cluster gap-xs">
                 <?= svg_icon('layers') ?>
                 <span><?= _e('procurement.reporting.blueprints_heading') ?></span>
             </h2>
@@ -260,7 +260,7 @@ $hasActiveFilters = $filter->dateFrom !== null
     ?>
     <div class="card">
         <div class="card-header">
-            <h2 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
+            <h2 class="mb-none inline-cluster gap-xs">
                 <?= svg_icon('activity') ?>
                 <span><?= _e('procurement.reporting.bottlenecks_heading') ?></span>
             </h2>

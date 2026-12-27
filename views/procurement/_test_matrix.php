@@ -25,14 +25,14 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
 ?>
 
 <div class="proc-test-matrix" data-test-matrix="1" id="test-matrix-<?= e((string) $gate->id) ?>">
-    <div class="proc-toolbar" style="margin-bottom: 0.85rem;">
+    <div class="flex-between flex-wrap-items gap-md mb-md">
         <div>
             <h5 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
                 <?= svg_icon('check-square') ?>
                 <span><?= _e('procurement.test_matrix.heading') ?></span>
             </h5>
         </div>
-        <div class="proc-toolbar-actions">
+        <div class="action-group">
             <span class="badge badge-neutral"><?= _e('procurement.test_matrix.badge_total', ['count' => $summary->totalCount]) ?></span>
             <span class="badge badge-success"><?= _e('procurement.test_matrix.badge_passed', ['count' => $summary->passedCount]) ?></span>
             <?php if ($summary->passedWithConditionsCount > 0): ?>

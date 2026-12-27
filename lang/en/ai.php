@@ -115,4 +115,12 @@ return [
             'analysis_summary'         => '{fields_count, plural, =0 {0 field entries} one {# field entry} other {# field entries}} extracted from {docs_count, plural, one {# vendor document} other {# vendor documents}} and prefilled with source citations.',
         ],
     ],
+
+    'vulnerability' => [
+        'module_disabled'   => 'The AI module is disabled in system settings.',
+        'task_disabled'     => 'The requested AI task is not enabled.',
+        'advisory_not_found'=> 'Advisory not found.',
+        'unavailable'       => 'AI assistance currently unavailable: {reason}',
+        'timeout_fallback'  => 'Timeout/connection error',
+    ],
 ];

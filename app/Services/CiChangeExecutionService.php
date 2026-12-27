@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\ClockInterface;
+use App\Core\SystemClock;
 use App\DTOs\CreateCiChangeAttributeDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Exceptions\ValidationException;
@@ -22,13 +24,18 @@ use PDO;
  */
 class CiChangeExecutionService
 {
+    private ClockInterface $clock;
+
     public function __construct(
         private CiChangeAttributeRepository $changeAttributeRepository,
         private CmdbRepository $cmdbRepository,
         private AuditLogRepository $auditLogger,
         private PDO $pdo,
         private ?ExternalCmdbWriteBackService $writeBackService = null,
-    ) {}
+        ?ClockInterface $clock = null,
+    ) {
+        $this->clock = $clock ?? new SystemClock();
+    }
 
     public function addPlannedAttribute(CreateCiChangeAttributeDto $dto, int $userId): int
     {
@@ -138,7 +145,7 @@ class CiChangeExecutionService
                 $val = $item->plannedValue;
                 $prev = null;
 
-                $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+                $nowUtc = $this->clock->now()->format('Y-m-d H:i:s');
                 if (str_starts_with($key, 'attribut:')) {
                     $attrKey = substr($key, strlen('attribut:'));
                     $attrs = $ci->attributes ?? [];

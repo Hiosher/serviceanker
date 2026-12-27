@@ -183,7 +183,7 @@ declare(strict_types=1);
                                     <?= e($req->status->label()) ?>
                                 </span>
                             </td>
-                            <td class="text-right" style="white-space: nowrap;">
+                            <td class="text-right cell-nowrap">
                                 <?php
                                 $canEditDraftRow = !is_revisor()
                                     && $req->status === \App\Enums\ProcurementStatus::DRAFT

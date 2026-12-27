@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * Startseiten-Widget „Navigation & Schnellzugriff“ (F-054).
  * Zeigt je Sidebar-Gruppe eine Kachel mit allen für den Benutzer verfügbaren Menüpunkten

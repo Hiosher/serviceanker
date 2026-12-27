@@ -77,7 +77,7 @@ $govSchema = $governanceSchema ?? ($activeBlueprint !== null ? $activeBlueprint-
                     <p class="text-muted text-sm mb-sm">
                         <?= _e('procurement.wizard.ai_desc_create') ?>
                     </p>
-                    <div class="proc-toolbar-actions">
+                    <div class="action-group">
                         <input type="file" id="ai_intake_doc_input" class="form-control form-control-sm" style="max-width: 340px;" accept=".pdf,.txt,.md,.docx,.html,.json,.csv">
                         <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
                             <?= svg_icon('sparkles') ?> <?= _e('procurement.wizard.ai_btn_analyze') ?>
@@ -442,14 +442,14 @@ $govSchema = $governanceSchema ?? ($activeBlueprint !== null ? $activeBlueprint-
             </div>
 
             <!-- Wizard Navigation Buttons -->
-            <div class="proc-toolbar mt-lg pt-md" style="border-top: 1px solid var(--border-color); margin-bottom: 0;">
-                <div class="proc-toolbar-actions">
+            <div class="flex-between flex-wrap-items gap-md mt-lg pt-md section-divider-top">
+                <div class="action-group">
                     <a href="/app-procurement" class="btn btn-outline btn-sm"><?= _e('procurement.common.cancel') ?></a>
                     <button type="button" class="btn btn-outline btn-sm" id="btn-wizard-prev" style="display: none;">
                         <?= svg_icon('arrow-left') ?> <?= _e('procurement.common.back') ?>
                     </button>
                 </div>
-                <div class="proc-toolbar-actions">
+                <div class="action-group">
                     <button type="submit" name="action" value="draft" class="btn btn-outline btn-sm" id="btn-save-draft" formnovalidate>
                         <?= svg_icon('save') ?> <?= _e('procurement.wizard.btn_save_as_draft') ?>
                     </button>

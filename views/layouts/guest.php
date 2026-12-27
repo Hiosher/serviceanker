@@ -1,9 +1,10 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string $content
  * @var string|null $pageTitle
  */
-$rawTheme = (string) ($_COOKIE['serviceanker_theme'] ?? 'system');
+$rawTheme = (string) ($currentTheme ?? 'system');
 $currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
 $guestBaseDir = dirname(__DIR__, 2);
 $allowedColorSchemes = ['blue', 'teal', 'emerald', 'indigo', 'amber', 'slate', 'custom'];
@@ -32,7 +33,7 @@ $i18nAssetVersion = (string) ($i18nAssetVersion ?? \App\Core\LocaleRegistry::jsC
 $enabledLocaleManifests = is_array($enabledLocaleManifests ?? null) && $enabledLocaleManifests !== []
     ? $enabledLocaleManifests
     : [\App\Core\LocaleContext::manifest($activeLocale)];
-$guestCurrentPath = parse_url($_SERVER['REQUEST_URI'] ?? '/login', PHP_URL_PATH) ?: '/login';
+$guestCurrentPath = (string) ($guestCurrentPath ?? '/login');
 ?>
 <!DOCTYPE html>
 <html lang="<?= e($activeLocale) ?>" dir="<?= e($activeTextDirection) ?>" data-theme="<?= e($currentTheme) ?>" data-color-scheme="<?= e($activeColorScheme) ?>">

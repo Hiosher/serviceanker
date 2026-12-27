@@ -140,7 +140,7 @@ $pdfSettings = is_array($procurementPdfSettings ?? null) ? $procurementPdfSettin
                                     <div class="text-muted adm-bp-desc"><?= e((string) $bp->description) ?></div>
                                 <?php endif; ?>
                                 <?php if ($gateNames !== []): ?>
-                                    <div class="proc-toolbar-actions adm-bp-gates">
+                                    <div class="action-group adm-bp-gates">
                                         <?php foreach ($gateNames as $gName): ?>
                                             <span class="badge badge-neutral"><?= e((string) $gName) ?></span>
                                         <?php endforeach; ?>

@@ -335,11 +335,12 @@ final class MailAccountService
             throw new ValidationException('Ungültige Empfänger-E-Mail-Adresse.');
         }
 
-        $subject  = '[ServiceAnker Test-E-Mail] Postfach-Diagnose ' . date('Y-m-d H:i:s');
+        $nowUtc   = $this->clock->now()->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $subject  = '[ServiceAnker Test-E-Mail] Postfach-Diagnose ' . $nowUtc . ' UTC';
         $bodyText = "Hallo,\n\ndies ist eine automatische Diagnose-Nachricht von ServiceAnker.\n"
             . "Postfach: {$account->name} ({$account->emailAddress})\n"
             . "Provider: {$account->providerType->label()}\n"
-            . "Zeitpunkt: " . gmdate('Y-m-d H:i:s') . " UTC\n\n"
+            . "Zeitpunkt: " . $nowUtc . " UTC\n\n"
             . "Wenn du diese E-Mail erhältst, ist der ausgehende Versand über dieses Postfach betriebsbereit.";
 
         if ($account->providerType === MailProviderType::MS_GRAPH) {

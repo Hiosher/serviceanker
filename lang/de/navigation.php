@@ -107,7 +107,7 @@ return [
         'sso_mfa'                  => 'SSO & MFA',
         'scim_provisioning'        => 'SCIM 2.0 Provisioning',
         'email'                    => 'E-Mail',
-        'status_maintenance'       => 'Status-Page & Meldungen',
+        'status_maintenance'       => 'Statusseite & Meldungen',
         'privacy_gdpr'             => 'Datenschutz & Bereinigung',
         'platform_settings'        => 'Plattform & Oberfläche',
         'system_operations'        => 'Systembetrieb & Technik',

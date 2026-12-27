@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var string|null $pageTitle
  * @var list<\App\Models\KbArticle> $articles

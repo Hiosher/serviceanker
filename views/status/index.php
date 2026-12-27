@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var list<\App\Models\MonitoredService> $services
  * @var list<\App\Models\ServiceIncidentBroadcast> $activeBroadcasts

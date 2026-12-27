@@ -239,10 +239,11 @@ final readonly class DataManagementController
         );
 
         View::render('data/import_wizard', [
-            'pageTitle' => Translator::trans('admin_templates.page_titles.data_import_wizard'),
-            'templates' => $templates,
-            'activeTab' => 'import_wizard',
-            'preview'   => null,
+            'pageTitle'          => Translator::trans('admin_templates.page_titles.data_import_wizard'),
+            'templates'          => $templates,
+            'activeTab'          => 'import_wizard',
+            'preview'            => null,
+            'selectedTemplateId' => (int) $request->query('template_id', 0),
         ]);
     }
 
@@ -288,10 +289,11 @@ final readonly class DataManagementController
             );
 
             View::render('data/import_wizard', [
-                'pageTitle' => Translator::trans('admin_templates.page_titles.data_import_wizard'),
-                'templates' => $templates,
-                'activeTab' => 'import_wizard',
-                'preview'   => $previewResult,
+                'pageTitle'          => Translator::trans('admin_templates.page_titles.data_import_wizard'),
+                'templates'          => $templates,
+                'activeTab'          => 'import_wizard',
+                'preview'            => $previewResult,
+                'selectedTemplateId' => $previewResult->templateId,
             ]);
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('admin_templates.data.messages.preview_error', ['message' => $e->getMessage()]));

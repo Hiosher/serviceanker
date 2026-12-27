@@ -58,7 +58,7 @@ foreach ($groupedPermissions as $perms) {
 }
 ?>
 <div data-admin-users-rbac="true">
-    <div class="adm-rbac-toolbar">
+    <div class="page-toolbar">
         <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.roles.dual_control.back_to_roles') ?></a>
         <div class="badge-list">
             <span class="badge badge-revisor" id="total-dual-control-badge">

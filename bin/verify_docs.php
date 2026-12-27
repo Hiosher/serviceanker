@@ -564,47 +564,7 @@ $standaloneH1Allowed = array_flip([
     'views/maintenance.php',
 ]);
 
-// Legacy-Ratchets (Zero-New-Violations): Bestehende Altlasten sind gedeckelt; neue Verstöße schlagen sofort fehl (DOC-07)
-$legacyProcToolbarAllowed = array_flip([
-    'views/admin/procurement_blueprints/form.php',
-    'views/admin/procurement_blueprints/index.php',
-    'views/procurement/_test_matrix.php',
-    'views/procurement/create.php',
-    'views/procurement/edit.php',
-    'views/procurement/show.php',
-]);
-
-$legacyMissingStrictTypesViews = array_flip([
-    'views/auth/forgot_password.php',
-    'views/auth/login.php',
-    'views/auth/mfa.php',
-    'views/auth/reset_invalid.php',
-    'views/auth/reset_password.php',
-    'views/dashboard/partials/navigation_tiles.php',
-    'views/errors/http_error.php',
-    'views/errors/module_disabled.php',
-    'views/feedback/invalid.php',
-    'views/feedback/success.php',
-    'views/kb/index.php',
-    'views/kb/show.php',
-    'views/layouts/app.php',
-    'views/layouts/guest.php',
-    'views/maintenance.php',
-    'views/partials/broadcast_banner.php',
-    'views/partials/sidebar.php',
-    'views/partials/status_badge.php',
-    'views/profile/deputies.php',
-    'views/profile/index.php',
-    'views/profile/mfa.php',
-    'views/requester/dashboard.php',
-    'views/status/index.php',
-    'views/tickets/create_incident.php',
-    'views/tickets/create_request.php',
-    'views/tickets/index.php',
-    'views/tickets/partials/create_attachments_card.php',
-    'views/tickets/show.php',
-]);
-
+// Legacy-Ratchets (Zero-New-Violations): Bestehende Inline-Style-Altlasten sind gedeckelt; neue Verstöße schlagen sofort fehl (DOC-07, GUI-07)
 $legacyInlineStyleCaps = [
     'views/cmdb/topology.php' => 2,
     'views/contracts/show.php' => 1,
@@ -617,17 +577,13 @@ $legacyInlineStyleCaps = [
     'views/problems/create.php' => 16,
     'views/problems/index.php' => 20,
     'views/problems/show.php' => 109,
-    'views/procurement/_test_matrix.php' => 13,
-    'views/procurement/create.php' => 10,
-    'views/procurement/edit.php' => 13,
-    'views/procurement/index.php' => 2,
-    'views/procurement/reporting.php' => 3,
-    'views/procurement/reporting_blueprint.php' => 2,
-    'views/procurement/select_blueprint.php' => 2,
-    'views/procurement/show.php' => 68,
-    'views/tickets/create_request.php' => 7,
-    'views/tickets/show.php' => 282,
-    'views/vulnerabilities/show.php' => 1,
+    'views/procurement/_test_matrix.php' => 12,
+    'views/procurement/create.php' => 9,
+    'views/procurement/edit.php' => 12,
+    'views/procurement/index.php' => 1,
+    'views/procurement/show.php' => 55,
+    'views/tickets/create_request.php' => 3,
+    'views/tickets/show.php' => 266,
 ];
 
 $viewIter = new RecursiveIteratorIterator(
@@ -658,16 +614,33 @@ $utilityNamespacePattern = '/(?<![a-zA-Z0-9_-])((?:m|p)[trblxyse]?-[a-z0-9-]+|ga
 $cssFiles = glob($rootDir . '/public/assets/css/*.css') ?: [];
 sort($cssFiles);
 $definedCssClasses = [];
+$definedCssVars = [];
+$cleanCssByFile = [];
 foreach ($cssFiles as $cssPath) {
     $relCss = str_replace('\\', '/', substr($cssPath, strlen($rootDir) + 1));
     $cleanCss = (string) preg_replace('/\/\*.*?\*\//s', '', (string) file_get_contents($cssPath));
     $cleanCss = (string) preg_replace('/url\([^)]*\)|"[^"]*"|\'[^\']*\'/', '', $cleanCss);
+    $cleanCssByFile[$relCss] = $cleanCss;
     if (preg_match($bootstrapCssSelectorPattern, $cleanCss, $mCssBs)) {
         $guiViolations[] = "$relCss: Verbotener Bootstrap-Utility-/Alt-Selektor '.{$mCssBs[1]}' gefunden (§ 4.3, GUI-08)";
     }
     if (preg_match_all('/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/', $cleanCss, $mCssDef)) {
         foreach ($mCssDef[1] as $definedClass) {
             $definedCssClasses[$definedClass] = true;
+        }
+    }
+    if (preg_match_all('/(--[a-zA-Z0-9_-]+)\s*:/', $cleanCss, $mVarDef)) {
+        foreach ($mVarDef[1] as $definedVar) {
+            $definedCssVars[$definedVar] = true;
+        }
+    }
+}
+foreach ($cleanCssByFile as $relCss => $cleanCss) {
+    if (preg_match_all('/var\(\s*(--[a-zA-Z0-9_-]+)\s*\)/', $cleanCss, $mVarUse)) {
+        foreach (array_unique($mVarUse[1]) as $usedVar) {
+            if (!isset($definedCssVars[$usedVar])) {
+                $guiViolations[] = "$relCss: Undefinierte CSS-Variable '$usedVar' ohne Fallback gefunden (§ 2.1, GUI-02)";
+            }
         }
     }
 }
@@ -713,13 +686,17 @@ foreach ($viewFiles as $viewPath) {
         $guiViolations[] = "$relView: Doppeltes Escaping e(safe_href(...)) gefunden – safe_href() escaped bereits HTML-sicher (§ 7.2, GUI-01)";
     }
 
-    if (!isset($legacyProcToolbarAllowed[$relView]) && preg_match('/\bproc-toolbar(?:-actions)?\b/', $viewContent, $mProcTb)) {
-        $guiViolations[] = "$relView: Verbotene modul-spezifische Toolbar-Klasse '{$mProcTb[0]}' gefunden – bitte .page-toolbar / .action-group verwenden (§ 4.6, DOC-07)";
+    if (preg_match('/\bproc-toolbar(?:-actions)?\b/', $viewContent, $mProcTb)) {
+        $guiViolations[] = "$relView: Verbotene modul-spezifische Toolbar-Klasse '{$mProcTb[0]}' gefunden – bitte .page-toolbar / .action-group verwenden (§ 4.6, GUI-05)";
     }
 
     $viewHead = implode("\n", array_slice(explode("\n", $viewContent), 0, 5));
-    if (!isset($legacyMissingStrictTypesViews[$relView]) && !str_contains($viewHead, 'declare(strict_types=1);')) {
-        $guiViolations[] = "$relView: Fehlende declare(strict_types=1);-Deklaration im View-Kopf (ADR § 1, DOC-07)";
+    if (!str_contains($viewHead, 'declare(strict_types=1);')) {
+        $guiViolations[] = "$relView: Fehlende declare(strict_types=1);-Deklaration im View-Kopf (ADR § 1, ARCH-12)";
+    }
+
+    if (preg_match('/\$_(?:GET|POST|SERVER|COOKIE|SESSION|REQUEST)\b/', $viewContent, $mSuper)) {
+        $guiViolations[] = "$relView: Direkter Superglobal-Zugriff '{$mSuper[0]}' in View gefunden – Daten über Controller/View-Adapter übergeben (ADR § 1, ARCH-15)";
     }
 
     $inlineStyleCount = preg_match_all('/\bstyle\s*=\s*["\']/', $viewContent);
@@ -730,6 +707,10 @@ foreach ($viewFiles as $viewPath) {
 
     if (preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2190}-\x{21FF}]/u', $viewContent)) {
         $guiViolations[] = "$relView: Emoji oder Unicode-Pfeil/Symbol gefunden (§ 5.7)";
+    }
+
+    if (preg_match('/&(?:r|l|u|d)arr;/', $viewContent, $mArr)) {
+        $guiViolations[] = "$relView: HTML-Pfeil-Entität '{$mArr[0]}' gefunden – bitte svg_icon('arrow-*') verwenden (§ 5.7, GUI-09)";
     }
 
     if (preg_match_all("/svg_icon\(\s*'([^']+)'/", $viewContent, $iconCalls)) {
@@ -744,7 +725,7 @@ foreach ($viewFiles as $viewPath) {
         $guiViolations[] = "$relView: Nicht-standardisierte Badge-/Button-Klasse '{$mBadge[0]}' gefunden (§ 5.3 / § 5.5)";
     }
 
-    if (preg_match('/\b(adm-cr-header|adm-macro-header|adm-int-toolbar|adm-scim-toolbar|adm-mail-page-header|adm-mail-hub-header|adm-cr-filter-bar|adm-cat-filter-bar|adm-mail-filter-form|adm-macro-filter-form|data-filter-bar|irm-page-toolbar|content-header)\b/', $viewContent, $mLayout)) {
+    if (preg_match('/\b(adm-cr-header|adm-macro-header|adm-int-toolbar|adm-scim-toolbar|adm-ldap-toolbar|adm-usr-toolbar|adm-rbac-toolbar|adm-sso-toolbar|adm-mail-page-header|adm-mail-hub-header|adm-cr-filter-bar|adm-cat-filter-bar|adm-mail-filter-form|adm-macro-filter-form|data-filter-bar|irm-page-toolbar|content-header)\b/', $viewContent, $mLayout)) {
         $guiViolations[] = "$relView: Veraltete modul-spezifische Toolbar-/Filter-Klasse '{$mLayout[1]}' gefunden – bitte .page-toolbar / .filter-card / .filter-bar verwenden (§ 4.6 / § 5.3.1, F-069)";
     }
 
@@ -826,14 +807,7 @@ foreach ($viewFiles as $viewPath) {
     }
 }
 
-// 11b. Verbindliches Toast-System & Du-Tonalität über Controller/App & Frontend-JS-Module prüfen (F-111, DOC-07)
-$legacyFormalToneServices = array_flip([
-    'app/Services/AppProcurementService.php',
-    'app/Services/AppProcurementBlueprintService.php',
-    'app/Services/AppProcurementTestService.php',
-    'app/Services/UserQuickLinkService.php',
-]);
-
+// 11b. Verbindliches Toast-System, Du-Tonalität & Superglobal-Verbot über App & Frontend-JS-Module prüfen (F-111, GUI-04, ARCH-15)
 $appToastIter = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($rootDir . '/app', FilesystemIterator::SKIP_DOTS)
 );
@@ -849,14 +823,17 @@ foreach ($appToastIter as $appFile) {
     if ($relApp !== 'app/Core/Session.php' && preg_match("/Session::getFlash\(\s*['\"](?:success|error|danger|warning|info)['\"]/", $appContent)) {
         $guiViolations[] = "$relApp: Manuelles Session::getFlash() für Standard-Meldungen umgeht das einheitliche Toast-System (§ 5.9.2, F-111)";
     }
-    if (str_starts_with($relApp, 'app/Services/') && !isset($legacyFormalToneServices[$relApp])) {
+    if (str_starts_with($relApp, 'app/Services/')) {
+        if (preg_match('/\$_(?:GET|POST|SERVER|COOKIE|SESSION|REQUEST)\b/', $appContent, $mSvcSuper)) {
+            $guiViolations[] = "$relApp: Direkter Superglobal-Zugriff '{$mSvcSuper[0]}' in Service gefunden (ADR § 1, ARCH-15)";
+        }
         foreach (explode("\n", $appContent) as $svcLine) {
             $trimmedSvc = ltrim($svcLine);
             if (str_starts_with($trimmedSvc, '//') || str_starts_with($trimmedSvc, '*') || str_starts_with($trimmedSvc, '/*')) {
                 continue;
             }
             if (preg_match('/[\'\"][^\'\"]*\b(Sie|Ihnen|Ihre|Ihrer|Ihren|Ihrem|Ihr)\b[^\'\"]*[\'\"]/u', $svcLine, $mSvcSie)) {
-                $guiViolations[] = "$relApp: Formelle Anrede '{$mSvcSie[1]}' in Service-String gefunden – bitte informelles 'Du' verwenden (§ 6, DOC-07)";
+                $guiViolations[] = "$relApp: Formelle Anrede '{$mSvcSie[1]}' in Service-String gefunden – bitte informelles 'Du' verwenden (§ 6, GUI-04)";
                 break;
             }
         }
@@ -874,6 +851,9 @@ foreach ($jsToastIter as $jsFile) {
     $jsContent = (string) file_get_contents($jsFile->getPathname());
     if ($relJs !== 'public/assets/js/modules/modal.js' && preg_match('/\bsa-toast-container\b|className\s*=\s*[\'"`][^\'"`]*\bsa-toast\b/', $jsContent)) {
         $guiViolations[] = "$relJs: Manuelle .sa-toast-DOM-Erzeugung außerhalb von modal.js gefunden – bitte ServiceAnker.toast / toast() verwenden (§ 5.9.2, F-111)";
+    }
+    if (preg_match('/&(?:r|l|u|d)arr;/', $jsContent, $mJsArr)) {
+        $guiViolations[] = "$relJs: HTML-Pfeil-Entität '{$mJsArr[0]}' in JS-Modul gefunden – bitte SVG-Icon verwenden (§ 5.7, GUI-09)";
     }
 
     if (preg_match_all('/(?:querySelector(?:All)?|closest|matches)\s*\(\s*[\'"`]([^\'"`]+)[\'"`]/', $jsContent, $mJsSel)) {

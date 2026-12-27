@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Crypto;
+use App\Core\Session;
 use App\DTOs\RecordAuditLogDto;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
@@ -296,7 +297,7 @@ final class TotpService
 
             $this->pdo->commit();
             if (session_status() === PHP_SESSION_ACTIVE) {
-                $_SESSION['totp_last_step_' . $userId] = $matchedStep;
+                Session::set('totp_last_step_' . $userId, $matchedStep);
             }
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -564,7 +565,7 @@ final class TotpService
                 }
 
                 if (session_status() === PHP_SESSION_ACTIVE) {
-                    $_SESSION['totp_last_step_' . $user->id] = $matchedStep;
+                    Session::set('totp_last_step_' . $user->id, $matchedStep);
                 }
                 return true;
             }
@@ -657,8 +658,11 @@ final class TotpService
 
     private function getLastVerifiedTimeStep(int $userId): ?int
     {
-        $sessionStep = (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['totp_last_step_' . $userId]))
-            ? (int) $_SESSION['totp_last_step_' . $userId]
+        $rawSessionStep = session_status() === PHP_SESSION_ACTIVE
+            ? Session::get('totp_last_step_' . $userId)
+            : null;
+        $sessionStep = is_int($rawSessionStep) || is_numeric($rawSessionStep)
+            ? (int) $rawSessionStep
             : null;
 
         try {

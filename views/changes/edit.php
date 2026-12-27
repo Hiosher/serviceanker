@@ -213,20 +213,20 @@ $isDraft    = $change->changePhase === ChangePhase::DRAFT;
                 </div>
             </div>
 
-            <div class="action-group mt-md">
+            <div class="form-actions-end mt-md">
+                <a href="/changes/<?= e($change->id) ?>" class="btn btn-ghost"><?= _e('changes.create.btn_cancel') ?></a>
                 <?php if ($isDraft): ?>
-                    <button type="submit" name="submit_action" value="submit" class="btn btn-primary">
-                        <?= svg_icon('check') ?> <?= _e('changes.edit.btn_save_and_submit') ?>
-                    </button>
                     <button type="submit" name="submit_action" value="save" class="btn btn-secondary">
                         <?= svg_icon('save') ?> <?= _e('changes.edit.btn_save_draft') ?>
+                    </button>
+                    <button type="submit" name="submit_action" value="submit" class="btn btn-primary">
+                        <?= svg_icon('check') ?> <?= _e('changes.edit.btn_save_and_submit') ?>
                     </button>
                 <?php else: ?>
                     <button type="submit" name="submit_action" value="save" class="btn btn-primary">
                         <?= svg_icon('check') ?> <?= _e('changes.edit.btn_save') ?>
                     </button>
                 <?php endif; ?>
-                <a href="/changes/<?= e($change->id) ?>" class="btn btn-ghost"><?= _e('changes.create.btn_cancel') ?></a>
             </div>
         </div>
     </div>

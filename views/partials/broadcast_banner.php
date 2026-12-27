@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * Wiederverwendbares Störungs- & Wartungs-Banner für Ticket-Deflection.
  *
@@ -28,7 +29,7 @@ $banners = $activeBanners ?? [];
                         <?php if ($banner->pauseSla): ?>
                             &bull; <?= svg_icon('pause') ?> <em><?= _e('portal.broadcast.sla_paused_notice') ?></em>
                         <?php endif; ?>
-                        &bull; <a href="/status"><?= _e('portal.broadcast.open_status_page') ?> &rarr;</a>
+                        &bull; <a href="/status"><?= _e('portal.broadcast.open_status_page') ?> <?= svg_icon('arrow-right') ?></a>
                     </div>
                 </div>
 

@@ -394,10 +394,10 @@ return [
             'interval_30m'                  => '30 Minuten',
             'interval_60m'                  => '60 Minuten',
             'interval_120m'                 => '2 Stunden',
-            'broadcast_sync_status_page'    => 'Status-Page Banner schalten',
-            'confidential_status_page_blocked' => 'Status-Page-Synchronisation ist für vertrauliche Service-Center gesperrt.',
+            'broadcast_sync_status_page'    => 'Statusseite-Banner schalten',
+            'confidential_status_page_blocked' => 'Statusseite-Synchronisation ist für vertrauliche Service-Center gesperrt.',
             'broadcast_webhook'             => 'Krisen-Channel (Teams/Slack) alarmieren',
-            'broadcast_confirm_msg'         => 'Möchtest du diesen Stakeholder-Broadcast jetzt über die ausgewählten Kanäle (Status-Page / Ticket / Webhooks) versenden?',
+            'broadcast_confirm_msg'         => 'Möchtest du diesen Stakeholder-Broadcast jetzt über die ausgewählten Kanäle (Statusseite / Ticket / Webhooks) versenden?',
             'btn_broadcast_submit'          => 'Broadcast versenden',
 
             'swarm_title'                   => 'Swarm-Krisenteam',

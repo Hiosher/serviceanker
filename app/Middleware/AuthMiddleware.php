@@ -115,9 +115,9 @@ final class AuthMiddleware implements MiddlewareInterface
             $path = $request->path();
             if (!in_array($path, self::MUST_CHANGE_PASSWORD_ALLOWED_PATHS, true)) {
                 if ($request->wantsJson()) {
-                    Response::abort($request, 403, 'Bitte ändere zuerst dein Initial-Passwort im Profilbereich.');
+                    Response::abort($request, 403, Translator::trans('auth.middleware.must_change_password_json'));
                 }
-                Session::flash('warning', 'Bitte ändere zuerst dein Passwort, bevor du weitere Bereiche nutzt.');
+                Session::flash('warning', Translator::trans('auth.middleware.must_change_password_flash'));
                 Response::redirect('/profile');
             }
         }
@@ -129,7 +129,8 @@ final class AuthMiddleware implements MiddlewareInterface
     {
         return preg_match('#^/api/tickets/\d+/heartbeat$#', $path) === 1
             || str_starts_with($path, '/api/notifications/')
-            || $path === '/api/status/active';
+            || $path === '/api/status/active'
+            || $path === '/api/broadcasts/active';
     }
 
     /**

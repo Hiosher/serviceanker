@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /**
  * @var list<\App\Models\Ticket> $tickets
  * @var array{total: int, open_incidents: int, open_requests: int, pending: int} $stats
