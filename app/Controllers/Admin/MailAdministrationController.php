@@ -306,6 +306,14 @@ final readonly class MailAdministrationController
             Response::abort($request, 404, Translator::trans('emails.admin.messages.service_center_not_found'));
         }
 
+        // SA-L04: Einheitliches SC-Lead-/Admin-Scoping auch für Center-Profile
+        $userId = (int) (Session::get('user_id') ?? 0);
+        $userRole = (string) (Session::get('role_slug') ?? 'requester');
+        if (!$this->canEditTemplateScope($userId, $userRole, $centerId) && !Session::hasPermission('service_center.view_all')) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+
         $profile  = $this->mailAdminService->getCenterProfile($centerId);
         $accounts = $this->mailAccountRepository->findAll();
 
@@ -327,6 +335,12 @@ final readonly class MailAdministrationController
         }
 
         $userId    = (int) (Session::get('user_id') ?? 0);
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
+        // SA-L04: Einheitliches SC-Lead-/Admin-Scoping beim Speichern von Center-Profilen
+        if (!$this->canEditTemplateScope($userId, $userRole, $centerId) && !Session::hasPermission('service_center.view_all')) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -371,6 +385,12 @@ final readonly class MailAdministrationController
     public function saveSettings(Request $request): void
     {
         $userId    = (int) (Session::get('user_id') ?? 0);
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
+        // SA-L04: Globale Mail-Einstellungen nur für Administratoren (oder service_center.view_all + mail.manage)
+        if (!$this->canEditTemplateScope($userId, $userRole, null) && !Session::hasPermission('service_center.view_all')) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 

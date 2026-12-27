@@ -439,17 +439,22 @@ class IrmTargetSystemService
             ];
         }
 
-        // 2. Zusätzlich direkt prüfen, ob jemand laut aktiver Stelle Anrecht hat (falls noch nicht in irm_user_entitlements synchronisiert)
+        // 2. Zusätzlich direkt prüfen, ob jemand laut aktiver Stelle Anrecht hat (SA-I01: portables :today statt CURRENT_DATE)
+        $todayStr = $this->clock->now()->format('Y-m-d');
         $stmt = $this->pdo->prepare("
             SELECT DISTINCT up.user_id, pe.entitlement_id
             FROM user_positions up
             JOIN irm_position_entitlements pe ON up.position_id = pe.position_id
             JOIN irm_entitlements e ON pe.entitlement_id = e.id
             WHERE e.ci_id = :ci_id
-              AND (up.valid_until IS NULL OR up.valid_until >= CURRENT_DATE)
-              AND up.valid_from <= CURRENT_DATE
+              AND (up.valid_until IS NULL OR up.valid_until >= :today_until)
+              AND up.valid_from <= :today_from
         ");
-        $stmt->execute([':ci_id' => $ciId]);
+        $stmt->execute([
+            ':ci_id'       => $ciId,
+            ':today_until' => $todayStr,
+            ':today_from'  => $todayStr,
+        ]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         foreach ($rows as $r) {
@@ -593,5 +598,51 @@ class IrmTargetSystemService
         }
 
         return $reconciled;
+    }
+
+    /**
+     * Löscht einen Stichtags-Snapshot revisionssicher (SA-M05): blockiert das Löschen, sobald der
+     * Snapshot von mindestens einer Rezertifizierungs-Kampagne referenziert wird, und schreibt Audit-Log.
+     */
+    public function deleteSnapshot(
+        int $snapshotId,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/App',
+    ): void {
+        $snapshot = $this->targetSystemRepo->findSnapshotById($snapshotId);
+        if ($snapshot === null) {
+            throw new NotFoundException("Snapshot #{$snapshotId} nicht gefunden.");
+        }
+
+        if ($this->targetSystemRepo->countCampaignsReferencingSnapshot($snapshotId) > 0) {
+            throw new ValidationException('Dieser Stichtags-Snapshot wird als Revisionsnachweis von mindestens einer Rezertifizierungs-Kampagne referenziert und darf nicht gelöscht werden.');
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->targetSystemRepo->deleteSnapshot($snapshotId);
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_target_system_snapshot',
+                entityId:    $snapshotId,
+                action:      'irm_target_snapshot_deleted',
+                oldValues:   [
+                    'ci_id'         => $snapshot->ciId,
+                    'name'          => $snapshot->name,
+                    'snapshot_date' => $snapshot->snapshotDate,
+                    'total_records' => $snapshot->totalRecords,
+                ],
+                newValues:   null,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 }

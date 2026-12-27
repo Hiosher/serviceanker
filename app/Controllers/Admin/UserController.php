@@ -325,10 +325,12 @@ final readonly class UserController
         $userId = (int) $id;
 
         $dto = new ResetFailedLoginAttemptsDto(
-            userId:      $userId,
-            actorUserId: (int) Session::get('user_id', 0),
-            ipAddress:   $request->ip(),
-            userAgent:   $request->userAgent(),
+            userId:           $userId,
+            actorUserId:      (int) Session::get('user_id', 0),
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+            actorBaseRole:    $this->resolveActorBaseRole(),
+            actorPermissions: $this->resolveActorPermissions(),
         );
 
         try {
@@ -337,6 +339,8 @@ final readonly class UserController
                 'success',
                 Translator::trans('admin.users.flash.failed_logins_reset', ['username' => $updated->username])
             );
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         }

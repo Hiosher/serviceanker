@@ -71,12 +71,12 @@ final readonly class AppProcurementApiController
             return;
         }
 
+        $userId = (int) Session::get('user_id', 0);
         $allowedCenterIds = null;
         $roleSlug = (string) Session::get('role_slug', 'requester');
         $hasGlobalView = $roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all');
         if (!$hasGlobalView && $this->serviceCenterRepository !== null) {
             try {
-                $userId = (int) Session::get('user_id', 0);
                 $allowedCenterIds = [];
                 foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
                     if (!$sc->isConfidential || ($userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId))) {
@@ -88,7 +88,27 @@ final readonly class AppProcurementApiController
             }
         }
 
-        $matches = $this->procurementRepository->findSimilarApplications($q, $allowedCenterIds);
+        // SA-M12: CMDB-Treffer nur bei aktiviertem CMDB-Modul und cmdb.view; fremde Entwürfe nur für Manager/Revisor/Admin
+        $canSearchCmdb = false;
+        try {
+            $modSvc = new \App\Services\ModuleManagementService();
+            $canSearchCmdb = $modSvc->isEnabled(\App\Enums\SystemModule::CMDB)
+                && ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('cmdb.view'));
+        } catch (Throwable) {
+            $canSearchCmdb = false;
+        }
+        $canViewAllDrafts = $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor()
+            || Session::hasPermission('procurement.manage')
+            || Session::hasPermission('procurement.view_all');
+
+        $matches = $this->procurementRepository->findSimilarApplications(
+            query:                   $q,
+            allowedServiceCenterIds: $allowedCenterIds,
+            includeCmdb:             $canSearchCmdb,
+            viewerUserId:            $userId > 0 ? $userId : null,
+            canViewAllDrafts:        $canViewAllDrafts,
+        );
         Response::json([
             'success' => true,
             'data'    => $matches,
@@ -113,9 +133,31 @@ final readonly class AppProcurementApiController
 
             $file = $request->file('vendor_document');
             if ($file !== null && $file->isValidUpload() && is_file($file->tmpPath)) {
-                $docName = $file->originalName !== '' ? $file->originalName : $docName;
+                // SA-M18: Vorab-Größen-, Endungs- & MIME-Prüfung vor Text-Extraktion
+                $maxVendorDocBytes = 10 * 1024 * 1024;
+                $size = (int) (@filesize($file->tmpPath) ?: 0);
+                if ($size <= 0 || $size > $maxVendorDocBytes) {
+                    throw new ValidationException('Die hochgeladene Herstellerunterlage ist leer oder überschreitet das Limit von 10 MB.');
+                }
+                $docName = $file->originalName !== '' ? basename($file->originalName) : $docName;
+                $ext = strtolower(pathinfo($docName, PATHINFO_EXTENSION));
+                $allowedExts = ['pdf', 'txt', 'csv', 'md', 'json', 'xml', 'docx', 'xlsx', 'pptx', 'odt'];
+                if ($ext !== '' && !in_array($ext, $allowedExts, true)) {
+                    throw new ValidationException('Nicht unterstütztes Dateiformat für die KI-Dokumentenanalyse.');
+                }
                 $finfo = new \finfo(FILEINFO_MIME_TYPE);
                 $detectedMime = (string) ($finfo->file($file->tmpPath) ?: 'application/octet-stream');
+                $allowedMimes = [
+                    'application/pdf', 'text/plain', 'text/csv', 'text/markdown', 'text/xml', 'application/xml',
+                    'application/json', 'application/zip',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                    'application/vnd.oasis.opendocument.text',
+                ];
+                if (!in_array($detectedMime, $allowedMimes, true)) {
+                    throw new ValidationException('Nicht unterstützter MIME-Typ für die KI-Dokumentenanalyse.');
+                }
                 $extracted = $this->extractorService->extractFromFile(
                     $file->tmpPath,
                     $detectedMime,

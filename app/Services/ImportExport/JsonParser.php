@@ -13,6 +13,10 @@ use RuntimeException;
  */
 final class JsonParser
 {
+    public const MAX_FILE_BYTES = 10_485_760; // 10 MB (SA-M18)
+    public const MAX_JSON_DEPTH = 16;
+    public const MAX_ROWS       = 25_000;
+
     /**
      * @return array{headers: list<string>, rows: list<array<string, mixed>>}
      */
@@ -22,23 +26,32 @@ final class JsonParser
             throw new RuntimeException("JSON-Datei nicht lesbar: {$filePath}");
         }
 
-        $content = file_get_contents($filePath);
-        if ($content === false) {
-            throw new RuntimeException("Konnte JSON-Datei nicht lesen: {$filePath}");
+        $fileSize = @filesize($filePath);
+        if ($fileSize === false || $fileSize <= 0 || $fileSize > self::MAX_FILE_BYTES) {
+            throw new RuntimeException('JSON-Importdatei ist leer oder überschreitet das Sicherheitslimit von 10 MB.');
+        }
+
+        $content = file_get_contents($filePath, false, null, 0, self::MAX_FILE_BYTES + 1);
+        if ($content === false || strlen($content) > self::MAX_FILE_BYTES) {
+            throw new RuntimeException('JSON-Importdatei konnte nicht gelesen werden oder überschreitet 10 MB.');
         }
 
         // BOM entfernen
         $content = preg_replace('/^\xEF\xBB\xBF/', '', trim($content)) ?? trim($content);
 
-        $decoded = json_decode($content, true);
+        $decoded = json_decode($content, true, self::MAX_JSON_DEPTH);
         if (!is_array($decoded)) {
-            throw new RuntimeException("Ungültiges JSON-Format oder leere Datei.");
+            throw new RuntimeException("Ungültiges JSON-Format, Verschachtelungstiefe überschritten (max. " . self::MAX_JSON_DEPTH . ") oder leere Datei.");
         }
 
         // Unterstützt [ {...}, {...} ] oder { "data": [ {...}, ... ] }
         $list = $decoded;
         if (isset($decoded['data']) && is_array($decoded['data'])) {
             $list = $decoded['data'];
+        }
+
+        if (count($list) > self::MAX_ROWS) {
+            throw new RuntimeException('JSON-Importdatei überschreitet das Zeilenlimit von ' . self::MAX_ROWS . ' Datensätzen.');
         }
 
         $headersMap = [];

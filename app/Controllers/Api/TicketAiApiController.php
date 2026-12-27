@@ -133,6 +133,10 @@ final readonly class TicketAiApiController
         $category = $request->input('category') !== null ? trim((string) $request->input('category')) : null;
 
         $type = !empty($typeRaw) ? TicketType::tryFrom((string) $typeRaw) : null;
+        if ($type !== null && !in_array($type, [TicketType::INCIDENT, TicketType::SERVICE_REQUEST], true)) {
+            Response::jsonError('Über die KI-Triage sind ausschließlich die Ticket-Typen Incident und Service Request zulässig.', 422);
+            return;
+        }
         $priority = !empty($priorityRaw) ? Priority::tryFrom((string) $priorityRaw) : null;
 
         if ($priority !== null) {

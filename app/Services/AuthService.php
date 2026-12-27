@@ -142,7 +142,29 @@ final readonly class AuthService
                         'mfa_required' => true,
                     ];
                 }
-                $this->userRepository->recordSuccessfulLogin($ldapResult['user']->id, $now);
+                $this->pdo->beginTransaction();
+                try {
+                    $this->userRepository->recordSuccessfulLogin($ldapResult['user']->id, $now);
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: $ldapResult['user']->id,
+                        entityType:  'auth',
+                        entityId:    $ldapResult['user']->id,
+                        action:      'login_succeeded',
+                        oldValues:   null,
+                        newValues:   [
+                            'auth_source' => 'ldap',
+                            'username'    => $ldapResult['user']->username,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ));
+                    $this->pdo->commit();
+                } catch (Throwable $e) {
+                    if ($this->pdo->inTransaction()) {
+                        $this->pdo->rollBack();
+                    }
+                    throw $e;
+                }
                 return $ldapResult;
             }
         } else {
@@ -150,18 +172,20 @@ final readonly class AuthService
         }
 
         if (!$passwordValid) {
-            $attempts    = $user->failedLoginAttempts + 1;
-            $lockedUntil = null;
-            $action      = 'login_failed';
-
-            if ($attempts >= self::MAX_FAILED_ATTEMPTS) {
-                $lockedUntil = $now->modify('+' . self::LOCKOUT_MINUTES . ' minutes');
-                $action      = 'account_locked';
-            }
+            $lockoutTarget = $now->modify('+' . self::LOCKOUT_MINUTES . ' minutes');
 
             $this->pdo->beginTransaction();
             try {
-                $this->userRepository->updateFailedLoginState($user->id, $attempts, $lockedUntil);
+                $inc = $this->userRepository->incrementFailedLoginAttempt(
+                    userId:                  $user->id,
+                    maxAttempts:             self::MAX_FAILED_ATTEMPTS,
+                    lockoutUntilUtc:         $lockoutTarget,
+                    fallbackCurrentAttempts: $user->failedLoginAttempts,
+                );
+                $attempts    = $inc['attempts'];
+                $lockedUntil = $inc['locked_until'];
+                $action      = $inc['locked'] ? 'account_locked' : 'login_failed';
+
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: $user->id,
                     entityType:  'auth',
@@ -170,7 +194,7 @@ final readonly class AuthService
                     oldValues:   ['failed_login_attempts' => $user->failedLoginAttempts],
                     newValues:   [
                         'failed_login_attempts' => $attempts,
-                        'locked_until'          => $lockedUntil?->format('Y-m-d H:i:s'),
+                        'locked_until'          => $lockedUntil,
                     ],
                     ipAddress:   $dto->ipAddress,
                     userAgent:   $dto->userAgent,
@@ -284,14 +308,14 @@ final readonly class AuthService
             throw new RuntimeException("Rolle nicht in der Datenbank gefunden.");
         }
 
-        // 4-Augen-Prinzip auch bei Neuanlage durch bestehende Administratoren erzwingen
+        // 4-Augen-Prinzip & Berechtigungs-Teilmengen-Parität bei Neuanlage erzwingen (SA-H01)
         $intendedRoleId = $roleId;
         $requiresDualControl = false;
         if ($dto->actorUserId > 0) {
+            $targetPerms = $this->userRepository->findPermissionSlugsByRoleId($intendedRoleId);
             if ($dto->role === UserRole::ADMIN || $dto->role === UserRole::REVISOR) {
                 $requiresDualControl = true;
             } else {
-                $targetPerms = $this->userRepository->findPermissionSlugsByRoleId($intendedRoleId);
                 $dualControlSlugs = [];
                 try {
                     $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
@@ -309,17 +333,41 @@ final readonly class AuthService
                 }
             }
 
-            $actorIsSystemAdmin = ($dto->actorBaseRole === null || $dto->actorBaseRole === UserRole::ADMIN);
-            if ($dto->actorBaseRole === UserRole::ADMIN && $dto->actorUserId > 0) {
-                $actorUser = $this->userRepository->findById($dto->actorUserId);
-                if ($actorUser !== null && $actorUser->id === $dto->actorUserId && !$actorUser->isSystemAdmin()) {
-                    $actorIsSystemAdmin = false;
+            $actorUser = null;
+            try {
+                $loadedActor = $this->userRepository->findById($dto->actorUserId);
+                if ($loadedActor !== null && $loadedActor->id === $dto->actorUserId) {
+                    $actorUser = $loadedActor;
                 }
+            } catch (Throwable) {
+                $actorUser = null;
             }
+
+            // Fail-Closed: nur echter aktiver Systemadministrator (`role_slug === 'admin'`) oder explizite Admin-Rolle
+            $actorIsSystemAdmin = $actorUser !== null
+                ? ($actorUser->isActive && !$actorUser->isAnonymized && $actorUser->isSystemAdmin())
+                : ($dto->actorBaseRole === UserRole::ADMIN);
+
             if (!$actorIsSystemAdmin && $requiresDualControl) {
                 throw new AuthorizationException(
-                    'Zugriff verweigert: Nur Administratoren dürfen Benutzer mit privilegierten Zielrollen anlegen.'
+                    'Zugriff verweigert: Nur Administratoren dürfen Benutzer mit privilegierten Zielrollen anlegen.',
+                    403
                 );
+            }
+
+            if (!$actorIsSystemAdmin) {
+                $actorPerms = $actorUser !== null
+                    ? $this->userRepository->findPermissionSlugsByRoleId($actorUser->roleId)
+                    : array_values(array_map('strval', $dto->actorPermissions ?? []));
+                $actorPermSet = array_flip($actorPerms);
+                foreach ($targetPerms as $perm) {
+                    if (!isset($actorPermSet[$perm])) {
+                        throw new AuthorizationException(
+                            'Zugriff verweigert: Du darfst keinen Benutzer mit einer Rolle anlegen, die Berechtigungen außerhalb deines eigenen Berechtigungsumfangs enthält.',
+                            403
+                        );
+                    }
+                }
             }
 
             if ($requiresDualControl) {

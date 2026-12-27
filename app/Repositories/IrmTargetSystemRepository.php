@@ -281,6 +281,17 @@ class IrmTargetSystemRepository
         return array_map(static fn(array $r) => IrmTargetSystemSnapshotItem::fromDatabaseRow($r), $rows);
     }
 
+    public function countCampaignsReferencingSnapshot(int $snapshotId): int
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM irm_certification_campaigns
+            WHERE target_snapshot_id = :snapshot_id
+        ");
+        $stmt->execute([':snapshot_id' => $snapshotId]);
+        return (int) $stmt->fetchColumn();
+    }
+
     public function deleteSnapshot(int $id): void
     {
         $stmt = $this->pdo->prepare("DELETE FROM irm_target_system_snapshots WHERE id = :id");

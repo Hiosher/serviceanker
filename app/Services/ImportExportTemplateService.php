@@ -18,7 +18,8 @@ final class ImportExportTemplateService
 {
     public function __construct(
         private ImportExportTemplateRepository $templateRepository,
-        private ImportExportRegistry $registry
+        private ImportExportRegistry $registry,
+        private ?\App\Repositories\AuditLogRepository $auditLogRepository = null,
     ) {}
 
     public function getTemplate(int $id): ?ImportExportTemplate
@@ -44,17 +45,68 @@ final class ImportExportTemplateService
             throw new InvalidArgumentException("Mindestens eine Feldzuordnung muss definiert sein.");
         }
 
-        if ($dto->id !== null) {
-            $this->templateRepository->update($dto);
-            return $dto->id;
+        // SA-L03: Entitätstyp und Zielfelder gegen den Domänen-Handler validieren
+        $handler = $this->registry->getHandler($dto->domain);
+        $supportedEntities = $handler->getSupportedEntities();
+        if (!array_key_exists($dto->entityType, $supportedEntities)) {
+            throw new InvalidArgumentException("Ungültiger Entitätstyp '{$dto->entityType}' für Domäne '{$dto->domain->value}'.");
+        }
+        $availableFields = $handler->getAvailableFields($dto->entityType);
+        foreach ($dto->fieldMappings as $mapping) {
+            if (!array_key_exists($mapping->targetField, $availableFields)) {
+                throw new InvalidArgumentException("Ungültiges Zielfeld '{$mapping->targetField}' für Entität '{$dto->entityType}'.");
+            }
         }
 
-        return $this->templateRepository->insert($dto);
+        $isUpdate = $dto->id !== null;
+        if ($isUpdate) {
+            $this->templateRepository->update($dto);
+            $templateId = $dto->id;
+        } else {
+            $templateId = $this->templateRepository->insert($dto);
+        }
+
+        if ($this->auditLogRepository !== null) {
+            try {
+                $this->auditLogRepository->insert(new \App\DTOs\RecordAuditLogDto(
+                    actorUserId: $dto->createdBy,
+                    entityType:  'import_export_template',
+                    entityId:    $templateId,
+                    action:      $isUpdate ? 'template_updated' : 'template_created',
+                    oldValues:   null,
+                    newValues:   [
+                        'name'        => $dto->name,
+                        'type'        => $dto->type->value,
+                        'domain'      => $dto->domain->value,
+                        'entity_type' => $dto->entityType,
+                        'format'      => $dto->format->value,
+                    ],
+                ));
+            } catch (\Throwable) {
+            }
+        }
+
+        return $templateId;
     }
 
-    public function deleteTemplate(int $id): bool
+    public function deleteTemplate(int $id, int $actorUserId = 0): bool
     {
-        return $this->templateRepository->delete($id);
+        $existing = $this->templateRepository->findById($id);
+        $deleted = $this->templateRepository->delete($id);
+        if ($deleted && $this->auditLogRepository !== null) {
+            try {
+                $this->auditLogRepository->insert(new \App\DTOs\RecordAuditLogDto(
+                    actorUserId: $actorUserId > 0 ? $actorUserId : null,
+                    entityType:  'import_export_template',
+                    entityId:    $id,
+                    action:      'template_deleted',
+                    oldValues:   $existing !== null ? ['name' => $existing->name, 'domain' => $existing->domain->value] : null,
+                    newValues:   null,
+                ));
+            } catch (\Throwable) {
+            }
+        }
+        return $deleted;
     }
 
     /**

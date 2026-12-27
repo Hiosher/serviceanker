@@ -198,14 +198,41 @@ final readonly class SmartSearchService
             );
         }
 
-        // 3. Parallele SQL-Suche im Service-Katalog
-        $serviceResults = $this->catalogRepository->searchWithKeywords(
-            query:           $query,
-            keywords:        $extractedKeywords,
-            serviceCenterId: $dto->serviceCenterId,
-            limit:           $dto->limitServices,
-            onlyPublic:      true
-        );
+        // 3. Parallele SQL-Suche im Service-Katalog (SA-M13: Vertrauliche Center ohne Zuweisung ausfiltern)
+        $allowedCatalogCenterIds = null;
+        $effectiveCatalogScId = $dto->serviceCenterId;
+        if ($this->serviceCenterRepository !== null) {
+            try {
+                $roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
+                $hasGlobal = $roleSlug === 'admin'
+                    || \App\Core\Session::isReadOnlyRevisor()
+                    || \App\Core\Session::hasPermission('service_center.view_all');
+                if (!$hasGlobal) {
+                    $allowedCatalogCenterIds = [];
+                    foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
+                        if (!$sc->isConfidential || ($dto->userId !== null && $dto->userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $dto->userId))) {
+                            $allowedCatalogCenterIds[] = $sc->id;
+                        }
+                    }
+                    if ($effectiveCatalogScId !== null && !in_array($effectiveCatalogScId, $allowedCatalogCenterIds, true)) {
+                        $effectiveCatalogScId = -1; // Fail-Closed für nicht autorisiertes vertrauliches Center
+                    }
+                }
+            } catch (\Throwable) {
+                $allowedCatalogCenterIds = [];
+            }
+        }
+
+        $serviceResults = $effectiveCatalogScId === -1
+            ? []
+            : $this->catalogRepository->searchWithKeywords(
+                query:                   $query,
+                keywords:                $extractedKeywords,
+                serviceCenterId:         $effectiveCatalogScId,
+                limit:                   $dto->limitServices,
+                onlyPublic:              true,
+                allowedServiceCenterIds: $allowedCatalogCenterIds,
+            );
 
         $serviceSuggestions = [];
         foreach ($serviceResults as $r) {

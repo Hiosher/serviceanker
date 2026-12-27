@@ -831,7 +831,7 @@ final readonly class AppProcurementReportingService
             return;
         }
         if ($allowedServiceCenterIds === []) {
-            $where[] = 'r.service_center_id IS NULL';
+            $where[] = '1 = 0';
             return;
         }
         $placeholders = [];

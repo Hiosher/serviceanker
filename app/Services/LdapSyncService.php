@@ -46,7 +46,7 @@ class LdapSyncService
         private ?RoleRepository $roleRepository = null,
     ) {}
 
-    public function saveConfig(SaveLdapConfigDto $dto, ?int $existingId = null, ?int $actorUserId = null): LdapConfig
+    public function saveConfig(SaveLdapConfigDto $dto, ?int $existingId = null, ?int $actorUserId = null, string $ipAddress = '127.0.0.1', string $userAgent = 'CLI/App'): LdapConfig
     {
         UrlSafetyValidator::assertSafeHost($dto->host, allowPrivate: true, contextLabel: 'LDAP-Host');
         $this->assertNonPrivilegedRoleId($dto->defaultRoleId, 'LDAP-Standardrolle');
@@ -102,6 +102,8 @@ class LdapSyncService
                     'sync_on_login'            => $config->syncOnLogin,
                     'deactivate_missing_users' => $config->deactivateMissingUsers,
                 ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             $this->pdo->commit();
@@ -114,7 +116,7 @@ class LdapSyncService
         }
     }
 
-    public function saveMapping(SaveLdapGroupMappingDto $dto, ?int $existingId = null, ?int $actorUserId = null): LdapGroupMapping
+    public function saveMapping(SaveLdapGroupMappingDto $dto, ?int $existingId = null, ?int $actorUserId = null, string $ipAddress = '127.0.0.1', string $userAgent = 'CLI/App'): LdapGroupMapping
     {
         $this->assertNonPrivilegedRoleId($dto->targetRoleId, 'LDAP-Gruppen-Mapping');
 
@@ -167,6 +169,8 @@ class LdapSyncService
                     'target_member_role'       => $mapping->targetMemberRole->value,
                     'priority'                 => $mapping->priority,
                 ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             $this->pdo->commit();
@@ -179,7 +183,7 @@ class LdapSyncService
         }
     }
 
-    public function deleteMapping(int $mappingId, ?int $actorUserId = null): bool
+    public function deleteMapping(int $mappingId, ?int $actorUserId = null, string $ipAddress = '127.0.0.1', string $userAgent = 'CLI/App'): bool
     {
         $existing = $this->groupMappingRepository->findById($mappingId);
         if ($existing === null) {
@@ -201,6 +205,8 @@ class LdapSyncService
                     'target_role_id' => $existing->targetRoleId,
                 ],
                 newValues:   null,
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             $this->pdo->commit();
@@ -213,7 +219,7 @@ class LdapSyncService
         }
     }
 
-    public function sync(?int $actorUserId = null): LdapSyncResultDto
+    public function sync(?int $actorUserId = null, string $ipAddress = '127.0.0.1', string $userAgent = 'CLI/Cron'): LdapSyncResultDto
     {
         $startTime = microtime(true);
         $now = $this->clock->now();
@@ -342,6 +348,8 @@ class LdapSyncService
                             'email'       => $record->email,
                             'role_id'     => $targetRoleId,
                         ],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
                     ));
 
                     if (!$record->isActive) {
@@ -424,6 +432,8 @@ class LdapSyncService
                             'email'     => $record->email,
                             'is_active' => $record->isActive,
                         ],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
                     ));
 
                     $this->pdo->commit();
@@ -474,6 +484,8 @@ class LdapSyncService
                                 action:      'deactivated',
                                 oldValues:   ['is_active' => 1],
                                 newValues:   ['is_active' => 0, 'reason' => 'missing_in_ldap'],
+                                ipAddress:   $ipAddress,
+                                userAgent:   $userAgent,
                             ));
                             $this->pdo->commit();
                             $deactivated++;
@@ -525,6 +537,8 @@ class LdapSyncService
                     'skipped'     => $skipped,
                     'duration_s'  => $duration,
                 ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
             $this->pdo->commit();
         } catch (Throwable) {
@@ -619,6 +633,8 @@ class LdapSyncService
         $userGroupsLower = array_map('strtolower', array_map('trim', $record->groups));
         /** @var array<int, ServiceCenterMemberRole> $desiredCenterRoles */
         $desiredCenterRoles = [];
+        /** @var array<int, true> $managedCenters */
+        $managedCenters = [];
         /** @var array<int, true> $managedLeadCenters */
         $managedLeadCenters = [];
 
@@ -627,6 +643,7 @@ class LdapSyncService
                 continue;
             }
             $scId = $mapping->targetServiceCenterId;
+            $managedCenters[$scId] = true;
             if ($mapping->targetMemberRole === ServiceCenterMemberRole::LEAD) {
                 $managedLeadCenters[$scId] = true;
             }
@@ -644,8 +661,11 @@ class LdapSyncService
         try {
             $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
             foreach ($desiredCenterRoles as $scId => $memberRole) {
-                $scRepo->upsertUserMembership($scId, $userId, $memberRole, false);
+                $scRepo->upsertUserMembership($scId, $userId, $memberRole, false, 'ldap');
             }
+
+            // SA-C01: Fail-Closed-Entzug nicht mehr zugewiesener LDAP-verwalteter Service-Center
+            $scRepo->revokeManagedMembershipsNotIn($userId, 'ldap', array_keys($desiredCenterRoles), array_keys($managedCenters));
 
             // Fail-Closed-Rückstufung bei Gruppenentzug für LDAP-verwaltete Lead-Center
             foreach (array_keys($managedLeadCenters) as $managedScId) {

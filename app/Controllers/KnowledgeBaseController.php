@@ -79,27 +79,23 @@ final readonly class KnowledgeBaseController
     public function show(Request $request, string $id): void
     {
         $slugOrId = $id;
-        $roleSlug = (string) Session::get('role_slug', 'requester');
 
+        // SA-L09: Erst ohne view_count-Inkrement laden, Autorisierung prüfen und einheitlich 'not_found' melden (kein Oracle)
         $article = is_numeric($slugOrId)
-            ? $this->kbService->getArticleById((int) $slugOrId)
-            : $this->kbService->getArticleBySlug((string) $slugOrId);
-
-        if ($article === null) {
-            Session::flash('error', Translator::trans('kb.messages.not_found'));
-            Response::redirect('/kb');
-            return;
-        }
+            ? $this->kbService->getArticleById((int) $slugOrId, false)
+            : $this->kbService->getArticleBySlug((string) $slugOrId, false);
 
         $canViewInternal = Session::isReadOnlyRevisor()
             || Session::hasPermission('ticket.work')
             || Session::hasPermission('kb.manage')
             || Session::hasPermission('system.settings');
-        if (!$article->isPublic && !$canViewInternal) {
-            Session::flash('error', Translator::trans('kb.messages.internal_only'));
+        if ($article === null || (!$article->isPublic && !$canViewInternal)) {
+            Session::flash('error', Translator::trans('kb.messages.not_found'));
             Response::redirect('/kb');
             return;
         }
+
+        $article = $this->kbService->getArticleById($article->id, true) ?? $article;
 
         View::render('kb/show', [
             'pageTitle'   => Translator::trans('kb.show_page_title', ['title' => $article->title]),

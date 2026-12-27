@@ -7,6 +7,9 @@ use App\Enums\IrmSollCaptureProvisionMode;
 
 final readonly class CaptureSollEntitlementDto
 {
+    /**
+     * @param list<string> $actorPermissions
+     */
     public function __construct(
         public int $campaignId,
         public int $reviewerId,
@@ -19,5 +22,7 @@ final readonly class CaptureSollEntitlementDto
         public string $justification = '',
         public string $ipAddress = '127.0.0.1',
         public string $userAgent = 'CLI/Web',
+        public array $actorPermissions = [],
+        public string $actorRoleSlug = '',
     ) {}
 }

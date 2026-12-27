@@ -259,11 +259,10 @@ final class UrlSafetyValidator
     }
 
     /**
-     * Wendet optional den konfigurierten Corporate-HTTP(S)-Proxy (`OUTBOUND_HTTP_PROXY`) an,
-     * sofern der Zielhost nicht in `OUTBOUND_PROXY_NO_PROXY` ausgeschlossen ist (F-082).
-     * Validiert die Proxy-URL selbst strikt gegen Cloud-Metadaten und Header-Injection.
+     * Ermittelt, ob ein ausgehender Request an `$targetHost` tatsächlich über den Corporate-Proxy
+     * (`OUTBOUND_HTTP_PROXY`) geroutet wird und nicht durch `OUTBOUND_PROXY_NO_PROXY` direkt läuft (SA-H14).
      */
-    public static function applyOptionalCorporateProxy(\CurlHandle $ch, string $targetHost, bool $useCorporateProxy = true): bool
+    public static function willUseCorporateProxy(string $targetHost, bool $useCorporateProxy = true): bool
     {
         if (!$useCorporateProxy) {
             return false;
@@ -275,9 +274,21 @@ final class UrlSafetyValidator
         }
 
         $noProxy = trim((string) Env::get('OUTBOUND_PROXY_NO_PROXY', 'localhost,127.0.0.1,::1'));
-        if (self::hostMatchesNoProxy($targetHost, $noProxy)) {
+        return !self::hostMatchesNoProxy($targetHost, $noProxy);
+    }
+
+    /**
+     * Wendet optional den konfigurierten Corporate-HTTP(S)-Proxy (`OUTBOUND_HTTP_PROXY`) an,
+     * sofern der Zielhost nicht in `OUTBOUND_PROXY_NO_PROXY` ausgeschlossen ist (F-082).
+     * Validiert die Proxy-URL selbst strikt gegen Cloud-Metadaten und Header-Injection.
+     */
+    public static function applyOptionalCorporateProxy(\CurlHandle $ch, string $targetHost, bool $useCorporateProxy = true): bool
+    {
+        if (!self::willUseCorporateProxy($targetHost, $useCorporateProxy)) {
             return false;
         }
+
+        $proxyUrl = trim((string) Env::get('OUTBOUND_HTTP_PROXY', ''));
 
         if (strpbrk($proxyUrl, "\r\n\0") !== false) {
             throw new ValidationException('Ungültige OUTBOUND_HTTP_PROXY-Konfiguration.');

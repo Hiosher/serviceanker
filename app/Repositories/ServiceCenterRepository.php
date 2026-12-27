@@ -113,6 +113,8 @@ class ServiceCenterRepository
      */
     public function findCentersForUser(int $userId): array
     {
+        // SA-C01: Mitgliedschaften ausschließlich aus expliziten service_center_users-Einträgen
+        // (inkl. synchronisierter LDAP-/SCIM-Zuweisungen) und custom_group_members ableiten.
         $stmt = $this->pdo->prepare("
             SELECT DISTINCT sc.*,
                    (SELECT COUNT(*) FROM `service_center_users` scu2 WHERE scu2.`service_center_id` = sc.`id`) AS `assigned_count`,
@@ -121,21 +123,16 @@ class ServiceCenterRepository
             LEFT JOIN `service_center_users` scu ON scu.`service_center_id` = sc.`id` AND scu.`user_id` = :uid1
             LEFT JOIN `service_center_groups` scg_c ON scg_c.`service_center_id` = sc.`id` AND scg_c.`group_type` = 'custom'
             LEFT JOIN `custom_group_members` cgm ON cgm.`group_id` = scg_c.`custom_group_id` AND cgm.`user_id` = :uid2
-            LEFT JOIN `service_center_groups` scg_l ON scg_l.`service_center_id` = sc.`id` AND scg_l.`group_type` = 'ldap'
-            LEFT JOIN `ldap_group_mappings` lgm ON (lgm.`target_service_center_id` = sc.`id` OR lgm.`group_name` = scg_l.`ldap_group_name`)
-            LEFT JOIN `users` u ON u.`id` = :uid3 AND (u.`role_id` = lgm.`target_role_id` OR (u.`auth_source` = 'ldap' AND lgm.`id` IS NOT NULL))
             WHERE sc.`is_active` = 1
               AND (
                   scu.`user_id` IS NOT NULL
                   OR cgm.`user_id` IS NOT NULL
-                  OR (u.`id` IS NOT NULL AND lgm.`target_service_center_id` = sc.`id`)
               )
             ORDER BY sc.`name` ASC
         ");
         $stmt->execute([
             ':uid1' => $userId,
             ':uid2' => $userId,
-            ':uid3' => $userId,
         ]);
 
         $centers = [];
@@ -148,11 +145,11 @@ class ServiceCenterRepository
 
     /**
      * Prüft, ob ein Benutzer einem bestimmten Service-Center zugeordnet ist
-     * (direkt, über benutzerdefinierte Gruppe oder über LDAP-Gruppe).
+     * (direkt/IdP-synchronisiert über service_center_users oder über benutzerdefinierte Gruppe).
      */
     public function isUserAssignedToCenter(int $centerId, int $userId): bool
     {
-        // 1. Direkte Zuweisung in service_center_users
+        // 1. Direkte (inkl. LDAP-/SCIM-synchronisierte) Zuweisung in service_center_users
         $stmt1 = $this->pdo->prepare("
             SELECT COUNT(*)
             FROM `service_center_users`
@@ -180,29 +177,13 @@ class ServiceCenterRepository
             ':center_id' => $centerId,
             ':user_id'   => $userId,
         ]);
-        if ((int) $stmt2->fetchColumn() > 0) {
-            return true;
-        }
 
-        // 3. LDAP-Gruppen-Zuweisung über ldap_group_mappings oder service_center_groups
-        $stmt3 = $this->pdo->prepare("
-            SELECT COUNT(*)
-            FROM `ldap_group_mappings` lgm
-            INNER JOIN `users` u ON u.`id` = :user_id
-            WHERE lgm.`target_service_center_id` = :center_id
-              AND (u.`role_id` = lgm.`target_role_id` OR u.`auth_source` = 'ldap')
-        ");
-        $stmt3->execute([
-            ':center_id' => $centerId,
-            ':user_id'   => $userId,
-        ]);
-
-        return (int) $stmt3->fetchColumn() > 0;
+        return (int) $stmt2->fetchColumn() > 0;
     }
 
     /**
      * Liefert alle aktiven Service-Center, in denen der Benutzer explizit als Teamleitung (`lead`)
-     * geführt ist (direkt, über eine Lead-Custom-Gruppe oder über ein Lead-LDAP-Mapping, F-095).
+     * geführt ist (direkt/IdP-synchronisiert oder über eine Lead-Custom-Gruppe, F-095 / SA-C01).
      *
      * @return list<ServiceCenter>
      */
@@ -229,25 +210,16 @@ class ServiceCenterRepository
             LEFT JOIN `custom_group_members` cgm
                 ON cgm.`group_id` = scg_c.`custom_group_id`
                AND cgm.`user_id` = :uid2
-            LEFT JOIN `ldap_group_mappings` lgm
-                ON lgm.`target_service_center_id` = sc.`id`
-               AND lgm.`target_member_role` = 'lead'
-            LEFT JOIN `users` u
-                ON u.`id` = :uid3
-               AND u.`role_id` = lgm.`target_role_id`
-               AND u.`auth_source` = 'ldap'
             WHERE sc.`is_active` = 1
               AND (
                   scu.`user_id` IS NOT NULL
                   OR cgm.`user_id` IS NOT NULL
-                  OR (u.`id` IS NOT NULL AND lgm.`id` IS NOT NULL)
               )
             ORDER BY sc.`name` ASC
         ");
         $stmt->execute([
             ':uid1' => $userId,
             ':uid2' => $userId,
-            ':uid3' => $userId,
         ]);
 
         $centers = [];
@@ -260,7 +232,7 @@ class ServiceCenterRepository
 
     /**
      * Prüft, ob ein Benutzer in einem konkreten Service-Center als Teamleitung (`lead`)
-     * eingetragen ist (direkt, über eine Lead-Custom-Gruppe oder über ein Lead-LDAP-Mapping, F-095).
+     * eingetragen ist (direkt/IdP-synchronisiert oder über eine Lead-Custom-Gruppe, F-095 / SA-C01).
      */
     public function isUserLeadOfCenter(int $centerId, int $userId): bool
     {
@@ -268,7 +240,7 @@ class ServiceCenterRepository
             return false;
         }
 
-        // 1. Direkte Lead-Zuweisung in service_center_users
+        // 1. Direkte (inkl. IdP-synchronisierte) Lead-Zuweisung in service_center_users
         $stmt1 = $this->pdo->prepare("
             SELECT COUNT(*)
             FROM `service_center_users`
@@ -298,26 +270,8 @@ class ServiceCenterRepository
             ':center_id' => $centerId,
             ':user_id'   => $userId,
         ]);
-        if ((int) $stmt2->fetchColumn() > 0) {
-            return true;
-        }
 
-        // 3. LDAP-Gruppen-Mapping mit Ziel-SC und target_member_role = 'lead'
-        $stmt3 = $this->pdo->prepare("
-            SELECT COUNT(*)
-            FROM `ldap_group_mappings` lgm
-            INNER JOIN `users` u ON u.`id` = :user_id
-            WHERE lgm.`target_service_center_id` = :center_id
-              AND lgm.`target_member_role` = 'lead'
-              AND u.`role_id` = lgm.`target_role_id`
-              AND u.`auth_source` = 'ldap'
-        ");
-        $stmt3->execute([
-            ':center_id' => $centerId,
-            ':user_id'   => $userId,
-        ]);
-
-        return (int) $stmt3->fetchColumn() > 0;
+        return (int) $stmt2->fetchColumn() > 0;
     }
 
     /**
@@ -383,38 +337,24 @@ class ServiceCenterRepository
         $stmtGroup->execute([':center_id' => $centerId]);
         $groupIds = array_map('intval', $stmtGroup->fetchAll(PDO::FETCH_COLUMN));
 
-        $ldapIds = [];
-        try {
-            $stmtLdap = $this->pdo->prepare("
-                SELECT DISTINCT u.`id`
-                FROM `ldap_group_mappings` lgm
-                INNER JOIN `users` u ON u.`role_id` = lgm.`target_role_id`
-                WHERE lgm.`target_service_center_id` = :center_id
-                  AND lgm.`target_member_role` = 'lead'
-                  AND u.`auth_source` = 'ldap'
-                  AND u.`is_active` = 1
-            ");
-            $stmtLdap->execute([':center_id' => $centerId]);
-            $ldapIds = array_map('intval', $stmtLdap->fetchAll(PDO::FETCH_COLUMN));
-        } catch (\Throwable) {
-            // Isolierte Umgebungen ohne ldap_group_mappings-Tabelle
-        }
-
-        return array_values(array_unique(array_merge($directIds, $groupIds, $ldapIds)));
+        return array_values(array_unique(array_merge($directIds, $groupIds)));
     }
 
     /**
-     * Legt eine Benutzer-Mitgliedschaft im Service-Center an oder aktualisiert ihre `member_role` (F-095).
+     * Legt eine Benutzer-Mitgliedschaft im Service-Center an oder aktualisiert ihre `member_role` (F-095 / SA-C01).
+     * Manuelle Zuweisungen (`source = 'manual'`) behalten ihre Herkunft auch bei späteren IdP-Syncs.
      */
     public function upsertUserMembership(
         int $centerId,
         int $userId,
         ServiceCenterMemberRole $memberRole,
         bool $isPrimary = false,
+        string $source = 'manual',
     ): void {
         if ($centerId <= 0 || $userId <= 0) {
             return;
         }
+        $cleanSource = in_array($source, ['manual', 'ldap', 'scim'], true) ? $source : 'manual';
 
         $check = $this->pdo->prepare("
             SELECT `member_role`
@@ -445,16 +385,88 @@ class ServiceCenterRepository
             return;
         }
 
-        $ins = $this->pdo->prepare("
-            INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
-            VALUES (:center_id, :user_id, :is_primary, :member_role)
-        ");
-        $ins->execute([
-            ':center_id'   => $centerId,
-            ':user_id'     => $userId,
-            ':is_primary'  => $isPrimary ? 1 : 0,
-            ':member_role' => $memberRole->value,
-        ]);
+        try {
+            $ins = $this->pdo->prepare("
+                INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`, `source`)
+                VALUES (:center_id, :user_id, :is_primary, :member_role, :source)
+            ");
+            $ins->execute([
+                ':center_id'   => $centerId,
+                ':user_id'     => $userId,
+                ':is_primary'  => $isPrimary ? 1 : 0,
+                ':member_role' => $memberRole->value,
+                ':source'      => $cleanSource,
+            ]);
+        } catch (\Throwable) {
+            // Abwärtskompatibler Fallback für isolierte Test-Schemas ohne Migration 098 (`source`)
+            $ins = $this->pdo->prepare("
+                INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
+                VALUES (:center_id, :user_id, :is_primary, :member_role)
+            ");
+            $ins->execute([
+                ':center_id'   => $centerId,
+                ':user_id'     => $userId,
+                ':is_primary'  => $isPrimary ? 1 : 0,
+                ':member_role' => $memberRole->value,
+            ]);
+        }
+    }
+
+    /**
+     * Entzieht IdP-verwaltete (`ldap` / `scim`) Service-Center-Mitgliedschaften für einen Benutzer,
+     * sobald dieser nicht mehr Mitglied der zugehörigen Verzeichnisgruppe ist (SA-C01).
+     * Manuelle Zuweisungen (`source = 'manual'`) bleiben unberührt.
+     *
+     * @param list<int> $keepCenterIds Aktuell weiterhin gültige Service-Center-IDs
+     * @param list<int> $managedCenterIds Optionaler Filter auf konfigurierte Ziel-Center des IdP (leer = alle dieser Quelle)
+     */
+    public function revokeManagedMembershipsNotIn(
+        int $userId,
+        string $source,
+        array $keepCenterIds,
+        array $managedCenterIds = [],
+    ): int {
+        if ($userId <= 0 || !in_array($source, ['ldap', 'scim'], true)) {
+            return 0;
+        }
+
+        $cleanKeep = array_values(array_unique(array_filter(array_map('intval', $keepCenterIds), static fn(int $id): bool => $id > 0)));
+        $cleanManaged = array_values(array_unique(array_filter(array_map('intval', $managedCenterIds), static fn(int $id): bool => $id > 0)));
+
+        $sql = "DELETE FROM `service_center_users` WHERE `user_id` = :user_id AND `source` = :source";
+        $params = [
+            ':user_id' => $userId,
+            ':source'  => $source,
+        ];
+
+        if ($cleanManaged !== []) {
+            $mPh = [];
+            foreach ($cleanManaged as $idx => $scId) {
+                $k = ':m_sc_' . $idx;
+                $mPh[] = $k;
+                $params[$k] = $scId;
+            }
+            $sql .= ' AND `service_center_id` IN (' . implode(', ', $mPh) . ')';
+        }
+
+        if ($cleanKeep !== []) {
+            $kPh = [];
+            foreach ($cleanKeep as $idx => $scId) {
+                $k = ':k_sc_' . $idx;
+                $kPh[] = $k;
+                $params[$k] = $scId;
+            }
+            $sql .= ' AND `service_center_id` NOT IN (' . implode(', ', $kPh) . ')';
+        }
+
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->rowCount();
+        } catch (\Throwable) {
+            // In älteren/isolierten Test-Schemas ohne Spalte `source` nicht fehlschlagen
+            return 0;
+        }
     }
 
     /**

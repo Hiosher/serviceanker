@@ -7,8 +7,11 @@ use App\DTOs\UploadedFileDto;
 
 final class Request
 {
+    private const MAX_JSON_BODY_BYTES = 5_242_880; // 5 MB (SA-M18)
+
     private array $jsonPayload = [];
     private array $routeParams = [];
+    private ?string $rawBodyCache = null;
 
     /**
      * @var array<string, mixed>
@@ -21,14 +24,30 @@ final class Request
 
         $contentType = strtolower($_SERVER['CONTENT_TYPE'] ?? '');
         if (str_contains($contentType, 'application/json') || str_contains($contentType, 'application/scim+json')) {
-            $raw = file_get_contents('php://input');
-            if ($raw !== false && $raw !== '') {
-                $decoded = json_decode($raw, true);
+            $raw = $this->rawBody(self::MAX_JSON_BODY_BYTES);
+            if ($raw !== '' && strlen($raw) <= self::MAX_JSON_BODY_BYTES) {
+                $decoded = json_decode($raw, true, 64);
                 if (is_array($decoded)) {
                     $this->jsonPayload = $decoded;
                 }
             }
         }
+    }
+
+    /**
+     * Liest den HTTP-Request-Body größenbegrenzt ein (SA-M18: Schutz vor RAM-DoS bei übergroßen Payloads).
+     */
+    public function rawBody(int $maxBytes = self::MAX_JSON_BODY_BYTES): string
+    {
+        if ($this->rawBodyCache !== null) {
+            return strlen($this->rawBodyCache) > $maxBytes
+                ? substr($this->rawBodyCache, 0, $maxBytes + 1)
+                : $this->rawBodyCache;
+        }
+        $limit = max(1, $maxBytes);
+        $raw = file_get_contents('php://input', false, null, 0, $limit + 1);
+        $this->rawBodyCache = is_string($raw) ? $raw : '';
+        return $this->rawBodyCache;
     }
 
     public static function capture(): self

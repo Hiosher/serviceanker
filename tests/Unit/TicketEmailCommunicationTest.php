@@ -513,9 +513,10 @@ final class TicketEmailCommunicationTest
         $this->assertSame('ticket.email_sent', $queued[0]->eventName, 'Queue eventName correct');
         $this->assertSame($persisted->messageId, $queued[0]->messageIdHeader, 'Queue messageIdHeader correct');
 
-        // Event
-        $this->assertSame(1, count($dispatchedEvents), 'TicketEmailSentEvent dispatched');
-        $this->assertTrue($dispatchedEvents[0] instanceof TicketEmailSentEvent, 'Dispatched event instance');
+        // Events (TicketEmailSentEvent + TicketStatusChangedEvent bei Statuswechsel, SA-H19)
+        $this->assertSame(2, count($dispatchedEvents), 'TicketEmailSentEvent und TicketStatusChangedEvent dispatched');
+        $this->assertTrue($dispatchedEvents[0] instanceof TicketEmailSentEvent, 'First dispatched event is TicketEmailSentEvent');
+        $this->assertTrue($dispatchedEvents[1] instanceof \App\Events\TicketStatusChangedEvent, 'Second dispatched event is TicketStatusChangedEvent');
     }
 
     public function testOutboundEmailToThirdPartyWithPendingVendor(): void

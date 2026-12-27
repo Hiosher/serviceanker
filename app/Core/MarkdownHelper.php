@@ -261,9 +261,20 @@ final class MarkdownHelper
         // kryptografisch geschützten Code-/Mermaid-SVG-Platzhalter ($codeBlocks).
         $text = self::sanitizeRenderedHtml($text, $docBasePath, $currentDoc);
 
-        // 16. Code-Blöcke & Mermaid wieder einsetzen
-        foreach ($codeBlocks as $key => $html) {
-            $text = str_replace($key, $html, $text);
+        // 16. Code-Blöcke & Mermaid wieder einsetzen (SA-L05: niemals innerhalb von HTML-Tag-Attributen expandieren)
+        if ($codeBlocks !== []) {
+            $segments = preg_split('/(<[^>]+>)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+            if (is_array($segments)) {
+                foreach ($segments as $idx => $seg) {
+                    if ($seg !== '' && $seg[0] === '<') {
+                        continue; // Tag/Attribut-Segment unangetastet lassen
+                    }
+                    $segments[$idx] = strtr($seg, $codeBlocks);
+                }
+                $text = implode('', $segments);
+            } else {
+                $text = strtr($text, $codeBlocks);
+            }
         }
 
         return $text;
@@ -622,7 +633,7 @@ final class MarkdownHelper
             if ($attrName === 'href' || $attrName === 'src') {
                 $sanitizedUrl = self::sanitizeUrlAttribute($rawVal);
                 if ($attrName === 'href' && $docBasePath !== null && $sanitizedUrl !== '#') {
-                    $out[$attrName] = self::normalizeDocLink($sanitizedUrl, $docBasePath, $currentDoc);
+                    $out[$attrName] = self::sanitizeUrlAttribute(self::normalizeDocLink($sanitizedUrl, $docBasePath, $currentDoc));
                 } else {
                     $out[$attrName] = $sanitizedUrl;
                 }
@@ -630,9 +641,6 @@ final class MarkdownHelper
                 $cleanTarget = strtolower(trim($rawVal));
                 if (in_array($cleanTarget, ['_blank', '_self'], true)) {
                     $out['target'] = $cleanTarget;
-                    if ($cleanTarget === '_blank') {
-                        $out['rel'] = 'noopener noreferrer';
-                    }
                 }
             } elseif ($attrName === 'style') {
                 $safeStyle = self::sanitizeInlineStyle($rawVal);
@@ -646,6 +654,11 @@ final class MarkdownHelper
             } else {
                 $out[$attrName] = $rawVal;
             }
+        }
+
+        // SA-L05: rel="noopener noreferrer" NACH der Attribut-Schleife erzwingen, damit ein späteres rel="opener" es nicht überschreibt
+        if (($out['target'] ?? null) === '_blank') {
+            $out['rel'] = 'noopener noreferrer';
         }
 
         return $out;
@@ -697,7 +710,9 @@ final class MarkdownHelper
             preg_match('/^(?:javascript|vbscript|data|file):/i', $schemeCheck) === 1
             || str_starts_with($decoded, '//')
             || str_starts_with($decoded, '/\\')
+            || str_starts_with($decoded, '\\\\')
             || str_starts_with(strtolower($decoded), '/%5c')
+            || str_starts_with(strtolower($decoded), '%5c%5c')
             // Unquoted HTML5-Attribute wie <img/src=x/onerror=alert(1)> binden '/on*=' in den URL-Wert ein:
             // unabhängig vom Parser (Dom\HTMLDocument vs. State-Machine) strikt verwerfen.
             || preg_match('#(?:^|/)on[a-z]+\s*=#i', $decoded) === 1
@@ -825,9 +840,18 @@ final class MarkdownHelper
             return $docBasePath . '?doc=' . $clean . $hash;
         }
 
-        // Schema-Prüfung zwingend ERST NACH Entfernung aller Pfad-/Host-Präfixe (/admin/, localhost:8080 etc.) wiederholen
-        $finalSchemeCheck = preg_replace('/[\x00-\x20]+/', '', strtolower(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'))) ?? '';
-        if (preg_match('/^(?:javascript|vbscript|data|file):/i', $finalSchemeCheck) === 1 || str_starts_with($url, '//')) {
+        // Schema-Prüfung zwingend ERST NACH Entfernung aller Pfad-/Host-Präfixe (/admin/, localhost:8080 etc.) wiederholen (SA-L05 inkl. \\ / %5c)
+        $finalDecoded = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $finalSchemeCheck = preg_replace('/[\x00-\x20]+/', '', strtolower($finalDecoded)) ?? '';
+        if (
+            preg_match('/^(?:javascript|vbscript|data|file):/i', $finalSchemeCheck) === 1
+            || str_starts_with($finalDecoded, '//')
+            || str_starts_with($finalDecoded, '/\\')
+            || str_starts_with($finalDecoded, '\\\\')
+            || str_starts_with(strtolower($finalDecoded), '/%5c')
+            || str_starts_with(strtolower($finalDecoded), '%5c%5c')
+            || preg_match('#^/+[\\\\]#', $finalDecoded) === 1
+        ) {
             return '#';
         }
 

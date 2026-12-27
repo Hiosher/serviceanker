@@ -554,6 +554,67 @@ class UserRepository
         ]);
     }
 
+    /**
+     * Inkrementiert `failed_login_attempts` atomar in SQL und setzt bei Erreichen von `$maxAttempts`
+     * portabel über alle DBMS `locked_until` (SA-M03: Schutz vor parallelen Brute-Force-Race-Conditions).
+     *
+     * @return array{attempts: int, locked: bool, locked_until: ?string}
+     */
+    public function incrementFailedLoginAttempt(
+        int $userId,
+        int $maxAttempts,
+        DateTimeImmutable $lockoutUntilUtc,
+        int $fallbackCurrentAttempts = 0,
+    ): array {
+        $lockStr = $lockoutUntilUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+        $incStmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `failed_login_attempts` = `failed_login_attempts` + 1
+            WHERE `id` = :id
+        ");
+        $incStmt->execute([':id' => $userId]);
+
+        $lockStmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `locked_until` = :locked_until
+            WHERE `id` = :id
+              AND `failed_login_attempts` >= :max_attempts
+        ");
+        $lockStmt->execute([
+            ':locked_until' => $lockStr,
+            ':id'           => $userId,
+            ':max_attempts' => $maxAttempts,
+        ]);
+
+        $selStmt = $this->pdo->prepare("
+            SELECT `failed_login_attempts`, `locked_until`
+            FROM `users`
+            WHERE `id` = :id
+            LIMIT 1
+        ");
+        $selStmt->execute([':id' => $userId]);
+        $row = $selStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (is_array($row) && isset($row['failed_login_attempts'])) {
+            $attempts = (int) $row['failed_login_attempts'];
+            $lockedUntil = isset($row['locked_until']) && $row['locked_until'] !== '' ? (string) $row['locked_until'] : null;
+            return [
+                'attempts'     => $attempts,
+                'locked'       => $attempts >= $maxAttempts || $lockedUntil !== null,
+                'locked_until' => $lockedUntil,
+            ];
+        }
+
+        $attempts = $fallbackCurrentAttempts + 1;
+        $locked = $attempts >= $maxAttempts;
+        return [
+            'attempts'     => $attempts,
+            'locked'       => $locked,
+            'locked_until' => $locked ? $lockStr : null,
+        ];
+    }
+
     public function resetFailedLoginAttempts(int $userId, DateTimeImmutable $nowUtc): void
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
@@ -646,6 +707,29 @@ class UserRepository
             LIMIT 1
         ");
         $stmt->execute([':username' => $username]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return is_array($row) ? $this->hydrate($row) : null;
+    }
+
+    public function findByEmail(string $email): ?User
+    {
+        $clean = strtolower(trim($email));
+        if ($clean === '') {
+            return null;
+        }
+        $stmt = $this->pdo->prepare("
+            SELECT
+                u.*,
+                r.`slug` AS `role_slug`,
+                r.`name` AS `role_name`,
+                r.`base_role`,
+                r.`is_system`
+            FROM `users` u
+            INNER JOIN `roles` r ON r.`id` = u.`role_id`
+            WHERE LOWER(u.`email`) = :email
+            LIMIT 1
+        ");
+        $stmt->execute([':email' => $clean]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return is_array($row) ? $this->hydrate($row) : null;
     }

@@ -488,6 +488,87 @@ final readonly class IrmProvisioningService
         ];
     }
 
+    /**
+     * Stellt ausschließlich einen fehlgeschlagenen Provisionierungsauftrag atomar und revisionssicher erneut in die Queue (SA-H06).
+     * Verhindert das Replay abgeschlossener Jobs und prüft den korrespondierenden Status der Benutzerberechtigung.
+     */
+    public function retryFailedJob(
+        int $queueId,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): void {
+        $item = $this->irmRepository->findQueueItemById($queueId);
+        if ($item === null) {
+            throw new \App\Exceptions\NotFoundException("Provisionierungsauftrag #{$queueId} wurde nicht gefunden.");
+        }
+
+        if ($item->status !== IrmQueueStatus::FAILED) {
+            throw new \App\Exceptions\ValidationException(
+                'Nur fehlgeschlagene Provisionierungsaufträge dürfen erneut gestartet werden.'
+            );
+        }
+
+        $userEntitlement = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
+        if ($userEntitlement === null) {
+            throw new \App\Exceptions\ValidationException(
+                'Die zugehörige Benutzerberechtigung existiert nicht mehr; ein erneuter Versuch ist nicht zulässig.'
+            );
+        }
+
+        $expectedEntStatus = $item->action === IrmQueueAction::GRANT
+            ? IrmEntitlementStatus::PENDING_PROVISIONING
+            : IrmEntitlementStatus::PENDING_REVOCATION;
+        if ($userEntitlement->status !== $expectedEntStatus) {
+            throw new \App\Exceptions\ValidationException(
+                'Der Status der zugehörigen Berechtigung erlaubt keinen erneuten Provisionierungsversuch mehr.'
+            );
+        }
+
+        $now = $this->clock->now();
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $affected = $this->irmRepository->retryQueueItem($queueId, $now);
+            if ($affected !== 1) {
+                throw new \App\Exceptions\ValidationException(
+                    'Der Provisionierungsauftrag wurde zwischenzeitlich bereits geändert oder neu gestartet.'
+                );
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId > 0 ? $actorUserId : null,
+                entityType:  'irm_provisioning_queue',
+                entityId:    $queueId,
+                action:      'irm_provisioning_retried',
+                oldValues:   [
+                    'status'        => IrmQueueStatus::FAILED->value,
+                    'error_message' => $item->errorMessage,
+                ],
+                newValues:   [
+                    'status'              => IrmQueueStatus::PENDING->value,
+                    'action'              => $item->action->value,
+                    'user_entitlement_id' => $item->userEntitlementId,
+                    'user_id'             => $item->userId,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     private function resolveAccessManagerUserId(IrmProvisioningQueueItem $item): ?int
     {
         if ($item->accessManagerId !== null && $item->accessManagerId > 0) {

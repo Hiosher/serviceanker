@@ -255,8 +255,8 @@ final class SecurityAndPortabilityRegressionTest
         );
 
         $this->assertTrue(
-            str_contains($sql, "IDENTIFIED BY 'Pass\\\\With\\'Quote\\\\'"),
-            'MySQL Grant-Generator escapet Backslashes und Hochkommata sicher'
+            str_contains($sql, "IDENTIFIED BY 'Pass\\\\With''Quote\\\\'"),
+            'MySQL Grant-Generator escapet Backslashes und Hochkommata per Standard-SQL-Verdopplung (\'\') sicher (SA-L01)'
         );
 
         $envSnippet = $svc->generateEnvSnippet('c', 'sa_app', null, 'sa_mig', null, 'sa_aud', null);

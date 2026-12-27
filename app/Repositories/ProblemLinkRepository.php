@@ -72,9 +72,33 @@ class ProblemLinkRepository
         ]);
     }
 
-    public function resolveLinkedIncidents(int $problemId, string $resolution, DateTimeImmutable $now): int
+    /**
+     * @param list<int>|null $onlyTicketIds Optional explizite Allowlist freigegebener Ticket-IDs (SA-M14)
+     */
+    public function resolveLinkedIncidents(int $problemId, string $resolution, DateTimeImmutable $now, ?array $onlyTicketIds = null): int
     {
         $nowStr = $now->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $params = [
+            ':res'        => $resolution,
+            ':res_at'     => $nowStr,
+            ':up_at'      => $nowStr,
+            ':problem_id' => $problemId,
+        ];
+        $extraFilter = '';
+        if ($onlyTicketIds !== null) {
+            $cleanIds = array_values(array_unique(array_filter(array_map('intval', $onlyTicketIds), static fn(int $id): bool => $id > 0)));
+            if ($cleanIds === []) {
+                return 0;
+            }
+            $ph = [];
+            foreach ($cleanIds as $idx => $tid) {
+                $k = ':tid_' . $idx;
+                $ph[] = $k;
+                $params[$k] = $tid;
+            }
+            $extraFilter = ' AND `id` IN (' . implode(', ', $ph) . ')';
+        }
+
         $stmt = $this->pdo->prepare("
             UPDATE `tickets`
             SET `status` = 'resolved',
@@ -84,15 +108,10 @@ class ProblemLinkRepository
                 `updated_at` = :up_at
             WHERE `id` IN (
                 SELECT `incident_id` FROM `problem_incident_links` WHERE `problem_id` = :problem_id
-            ) AND `status` NOT IN ('resolved', 'closed')
+            ) AND `status` NOT IN ('resolved', 'closed'){$extraFilter}
         ");
 
-        $stmt->execute([
-            ':res'        => $resolution,
-            ':res_at'     => $nowStr,
-            ':up_at'      => $nowStr,
-            ':problem_id' => $problemId,
-        ]);
+        $stmt->execute($params);
 
         return $stmt->rowCount();
     }
@@ -109,10 +128,27 @@ class ProblemLinkRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<ProblemIncidentLink>
      */
-    public function getLinkedIncidents(int $problemId): array
+    public function getLinkedIncidents(int $problemId, ?array $allowedServiceCenterIds = null): array
     {
+        $params = [':problem_id' => $problemId];
+        $scFilter = '';
+        if ($allowedServiceCenterIds !== null) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
+            if ($ids === []) {
+                return [];
+            }
+            $ph = [];
+            foreach ($ids as $idx => $cid) {
+                $k = ':lsc_' . $idx;
+                $ph[] = $k;
+                $params[$k] = $cid;
+            }
+            $scFilter = ' AND (t.service_center_id IS NULL OR t.service_center_id IN (' . implode(', ', $ph) . '))';
+        }
+
         $stmt = $this->pdo->prepare("
             SELECT pil.*,
                    t.ticket_number,
@@ -125,11 +161,11 @@ class ProblemLinkRepository
             INNER JOIN `tickets` t ON t.id = pil.incident_id
             LEFT JOIN `users` u_req ON u_req.id = t.requester_id
             LEFT JOIN `users` u_link ON u_link.id = pil.linked_by_user_id
-            WHERE pil.`problem_id` = :problem_id
+            WHERE pil.`problem_id` = :problem_id{$scFilter}
             ORDER BY pil.`id` DESC
         ");
 
-        $stmt->execute([':problem_id' => $problemId]);
+        $stmt->execute($params);
         $links = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $links[] = ProblemIncidentLink::fromDatabaseRow($row);
@@ -253,6 +289,7 @@ class ProblemLinkRepository
             $ids = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
             $scCondition = $ids === [] ? ' AND 1 = 0 ' : ' AND `service_center_id` IN (' . implode(',', $ids) . ') ';
         }
+        $safeLimit = max(1, min(500, $limit));
         $stmt = $this->pdo->prepare("
             SELECT id, ticket_number, title, status, priority
             FROM `tickets`
@@ -260,7 +297,7 @@ class ProblemLinkRepository
               {$scCondition}
               AND (`ticket_number` LIKE :s1 ESCAPE '!' OR `title` LIKE :s2 ESCAPE '!')
             ORDER BY id DESC
-            LIMIT " . (int) $limit);
+            LIMIT {$safeLimit}");
 
         $stmt->execute([':s1' => $search, ':s2' => $search]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -279,13 +316,14 @@ class ProblemLinkRepository
             $ids = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
             $scCondition = $ids === [] ? ' AND 1 = 0 ' : ' AND `service_center_id` IN (' . implode(',', $ids) . ') ';
         }
+        $safeLimit = max(1, min(500, $limit));
         $stmt = $this->pdo->prepare("
             SELECT id, problem_number, title, status, priority
             FROM `problems`
             WHERE (`problem_number` LIKE :s1 ESCAPE '!' OR `title` LIKE :s2 ESCAPE '!')
               {$scCondition}
             ORDER BY id DESC
-            LIMIT " . (int) $limit);
+            LIMIT {$safeLimit}");
 
         $stmt->execute([':s1' => $search, ':s2' => $search]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];

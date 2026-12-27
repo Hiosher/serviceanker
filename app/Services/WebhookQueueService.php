@@ -53,11 +53,17 @@ final readonly class WebhookQueueService
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<WebhookSubscription>
      */
-    public function getAllSubscriptions(?int $serviceCenterId = null): array
+    public function getAllSubscriptions(?int $serviceCenterId = null, ?array $allowedServiceCenterIds = null): array
     {
-        return $this->webhookRepository->findAllSubscriptions($serviceCenterId);
+        return $this->webhookRepository->findAllSubscriptions($serviceCenterId, $allowedServiceCenterIds);
+    }
+
+    public function getQueueItemById(int $queueId): ?WebhookQueueItem
+    {
+        return $this->webhookRepository->findQueueItemById($queueId);
     }
 
     public function createSubscription(CreateWebhookSubscriptionDto $dto, int $actorUserId = 0): int
@@ -143,16 +149,24 @@ final readonly class WebhookQueueService
         $preservedSecret = null;
         if ($dto->secretToken !== null && $dto->secretToken !== '') {
             $preservedSecret = $dto->secretToken;
-        } elseif ($sub->secretToken !== null && $sub->secretToken !== '') {
+        } elseif ($sub->hasStoredSecret()) {
+            // SA-M10: Anti-Credential-Rebinding inkl. URL-Pfad (relevant für Multi-Tenant-Webhooks wie Slack/Teams)
             $oldUrl = parse_url($sub->targetUrl);
             $newUrl = parse_url($url);
+            $oldScheme = strtolower((string) ($oldUrl['scheme'] ?? ''));
+            $newScheme = strtolower((string) ($newUrl['scheme'] ?? ''));
+            $oldPort = (int) ($oldUrl['port'] ?? ($oldScheme === 'https' ? 443 : 80));
+            $newPort = (int) ($newUrl['port'] ?? ($newScheme === 'https' ? 443 : 80));
+            $oldPath = rtrim((string) ($oldUrl['path'] ?? ''), '/');
+            $newPath = rtrim((string) ($newUrl['path'] ?? ''), '/');
             $sameEndpoint = strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
-                && (int) ($oldUrl['port'] ?? 0) === (int) ($newUrl['port'] ?? 0)
-                && !(strtolower((string) ($oldUrl['scheme'] ?? '')) === 'https' && strtolower((string) ($newUrl['scheme'] ?? '')) !== 'https');
+                && $oldPort === $newPort
+                && $oldPath === $newPath
+                && !($oldScheme === 'https' && $newScheme !== 'https');
             if (!$sameEndpoint) {
-                throw new ValidationException('Bei Änderung der Ziel-URL (Host/Port/Protokoll) muss das Webhook-Secret aus Sicherheitsgründen neu eingegeben werden.');
+                throw new ValidationException('Bei Änderung der Ziel-URL (Host/Port/Pfad/Protokoll) muss das Webhook-Secret aus Sicherheitsgründen neu eingegeben werden.');
             }
-            $preservedSecret = $sub->secretToken;
+            $preservedSecret = $sub->resolveSecretTokenOrFail();
         }
 
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
@@ -515,13 +529,14 @@ final readonly class WebhookQueueService
             }
 
             $processed++;
-            $targetUrl   = $item->targetUrl ?? '';
-            $secretToken = $item->secretToken;
+            $targetUrl = $item->targetUrl ?? '';
 
             try {
                 if ($targetUrl === '') {
                     throw new RuntimeException('Keine gültige Ziel-URL hinterlegt.');
                 }
+                // SA-M10: Fail-Closed-Entschlüsselung unmittelbar vor Signierung/Versand
+                $secretToken = $item->resolveSecretTokenOrFail();
 
                 $res = $this->sendPayload(
                     url:             $targetUrl,
@@ -598,11 +613,12 @@ final readonly class WebhookQueueService
         $payloadJson = $this->formatPayload($sub, 'ticket.created', $testEventData);
 
         try {
+            $secretToken = $sub->resolveSecretTokenOrFail();
             $res = $this->sendPayload(
                 url:             $sub->targetUrl,
                 method:          $sub->httpMethod,
                 payloadJson:     $payloadJson,
-                secretToken:     $sub->secretToken,
+                secretToken:     $secretToken,
                 eventName:       'test.ping',
                 customTransport: $customTransport,
             );
@@ -671,11 +687,12 @@ final readonly class WebhookQueueService
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<WebhookQueueItem>
      */
-    public function getRecentQueueItems(int $limit = 50, ?string $statusFilter = null): array
+    public function getRecentQueueItems(int $limit = 50, ?string $statusFilter = null, ?array $allowedServiceCenterIds = null): array
     {
-        return $this->webhookRepository->findRecentQueueItems($limit, $statusFilter);
+        return $this->webhookRepository->findRecentQueueItems($limit, $statusFilter, $allowedServiceCenterIds);
     }
 
     /**

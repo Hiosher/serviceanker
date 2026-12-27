@@ -356,16 +356,18 @@ final readonly class MailMonitorService
 
         if ($serviceCenterId !== null) {
             $this->checkCenterScope($serviceCenterId, $actingUserId, $userRole);
-        } elseif ($userRole === 'teamlead' && ($this->scopeService !== null || $this->serviceCenterRepository !== null)) {
-            $leadCenters = $this->scopeService !== null
-                ? $this->scopeService->resolveLeadCenters($actingUserId, $userRole, false)
-                : $this->serviceCenterRepository->findLeadCentersForUser($actingUserId);
-            if ($leadCenters === []) {
-                throw new ValidationException('Zugriff verweigert: Dir ist kein Service-Center als Teamleitung für den Stapel-Retry zugeordnet.');
-            }
-            $serviceCenterId = $leadCenters[0]->id;
         } elseif ($userRole !== 'admin' && $userRole !== null && !\App\Core\Session::hasPermission('service_center.view_all')) {
-            throw new ValidationException('Zugriff verweigert: Ein globaler Stapel-Retry ohne Service-Center-Filter ist nur für Administratoren zulässig.');
+            if ($this->scopeService !== null || $this->serviceCenterRepository !== null) {
+                $leadCenters = $this->scopeService !== null
+                    ? $this->scopeService->resolveLeadCenters($actingUserId, $userRole, false)
+                    : $this->serviceCenterRepository->findLeadCentersForUser($actingUserId);
+                if ($leadCenters === []) {
+                    throw new ValidationException('Zugriff verweigert: Dir ist kein Service-Center als Teamleitung für den Stapel-Retry zugeordnet.');
+                }
+                $serviceCenterId = $leadCenters[0]->id;
+            } else {
+                throw new ValidationException('Zugriff verweigert: Ein globaler Stapel-Retry ohne Service-Center-Filter ist nur für Administratoren zulässig.');
+            }
         }
 
         $nowUtc = $this->clock->now();
@@ -500,7 +502,14 @@ final readonly class MailMonitorService
             }
         }
 
-        $targetCenter = $targetServiceCenterId ?? $log->serviceCenterId ?? 1;
+        $targetCenter = $targetServiceCenterId ?? $log->serviceCenterId;
+        if ($targetCenter === null || $targetCenter <= 0) {
+            throw new ValidationException('Für die Nachverarbeitung muss ein gültiges Ziel-Service-Center angegeben werden.');
+        }
+        // SA-M08: Ziel-Service-Center bei Reprozessierung ebenfalls gegen SC-Lead-/Vertraulichkeits-Scope prüfen
+        if ($targetCenter !== $log->serviceCenterId) {
+            $this->checkCenterScope($targetCenter, $actingUserId, $userRole);
+        }
 
         // Wenn Ingest-Log bereits mit einem offenen Ticket assoziiert ist -> Kommentar anhängen
         $existingTicket = null;
@@ -602,39 +611,24 @@ final readonly class MailMonitorService
             return;
         }
 
-        if ($userRole === 'teamlead') {
-            if ($serviceCenterId === null) {
-                throw new ValidationException(
-                    'Zugriff verweigert: Systemweite E-Mails ohne Service-Center-Zuordnung können nur durch Administratoren bearbeitet werden.'
-                );
-            }
-            $isLead = $this->scopeService !== null
-                ? $this->scopeService->canLeadCenter($actingUserId, $userRole, $serviceCenterId, false)
-                : ($this->serviceCenterRepository !== null && $this->serviceCenterRepository->isUserLeadOfCenter($serviceCenterId, $actingUserId));
-            if (($this->scopeService !== null || $this->serviceCenterRepository !== null) && !$isLead) {
-                throw new ValidationException(
-                    "Zugriff verweigert: Du bist nicht als Teamleitung für das Service-Center (ID {$serviceCenterId}) autorisiert."
-                );
-            }
+        if (\App\Core\Session::hasPermission('service_center.view_all')) {
             return;
         }
 
+        // SA-M08: Einheitliches F-095-SC-Lead-Mandat für ALLE Nicht-Admins ohne service_center.view_all
         if ($serviceCenterId === null) {
-            if (!\App\Core\Session::hasPermission('service_center.view_all')) {
-                throw new ValidationException(
-                    'Zugriff verweigert: Systemweite E-Mails ohne Service-Center-Zuordnung können nur durch Administratoren bearbeitet werden.'
-                );
-            }
-            return;
+            throw new ValidationException(
+                'Zugriff verweigert: Systemweite E-Mails ohne Service-Center-Zuordnung können nur durch Administratoren bearbeitet werden.'
+            );
         }
 
-        if ($this->serviceCenterRepository !== null && !\App\Core\Session::hasPermission('service_center.view_all')) {
-            $center = $this->serviceCenterRepository->findById($serviceCenterId);
-            if ($center !== null && $center->isConfidential && !$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $actingUserId)) {
-                throw new ValidationException(
-                    "Zugriff verweigert: Das vertrauliche Service-Center (ID {$serviceCenterId}) ist nicht für dich freigegeben."
-                );
-            }
+        $isLead = $this->scopeService !== null
+            ? $this->scopeService->canLeadCenter($actingUserId, $userRole, $serviceCenterId, false)
+            : ($this->serviceCenterRepository !== null && $this->serviceCenterRepository->isUserLeadOfCenter($serviceCenterId, $actingUserId));
+        if (($this->scopeService !== null || $this->serviceCenterRepository !== null) && !$isLead) {
+            throw new ValidationException(
+                "Zugriff verweigert: Du bist nicht als Teamleitung für das Service-Center (ID {$serviceCenterId}) autorisiert."
+            );
         }
     }
 }

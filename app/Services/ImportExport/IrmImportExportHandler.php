@@ -22,11 +22,22 @@ use PDO;
  */
 final class IrmImportExportHandler implements DomainImportExportHandlerInterface
 {
+    private bool $canManageTechnicalProvisioning = true;
+
     public function __construct(
         private PDO $pdo,
         private AuditLogRepository $auditLogRepository,
         private ClockInterface $clock
     ) {}
+
+    /**
+     * Steuert, ob der ausführende Benutzer technische Bereitstellungswege (`ldap_group`, `script`, `webhook`)
+     * und `provisioning_target` importieren oder ändern darf (SA-H08).
+     */
+    public function setCanManageTechnicalProvisioning(bool $allowed): void
+    {
+        $this->canManageTechnicalProvisioning = $allowed;
+    }
 
     // =========================================================================
     // 1. METADATEN, FELDSCHEMATA & IDENTIFIKATOR-AUFLÖSUNG
@@ -143,13 +154,14 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         ];
     }
 
-    public function findExistingIdentifier(string $entityType, string $matchingKey, mixed $value): ?int
+    public function findExistingIdentifier(string $entityType, string $matchingKey, mixed $value, ?int $ciId = null): ?int
     {
         if ($value === null || trim((string) $value) === '') {
             return null;
         }
 
         $cleanVal = trim((string) $value);
+        $params = [':val' => $cleanVal];
 
         if ($entityType === 'org_position') {
             if ($matchingKey === 'code') {
@@ -160,17 +172,22 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
                 return null;
             }
         } else {
-            // irm_entitlement
+            // irm_entitlement: bei bekannter ci_id zwingend auf dieselbe Anwendung scopen (SA-H08)
+            $ciClause = '';
+            if ($ciId !== null && $ciId > 0) {
+                $ciClause = ' AND `ci_id` = :ci_id';
+                $params[':ci_id'] = $ciId;
+            }
             if ($matchingKey === 'identifier') {
-                $stmt = $this->pdo->prepare("SELECT id FROM `irm_entitlements` WHERE `identifier` = :val LIMIT 1");
+                $stmt = $this->pdo->prepare("SELECT id FROM `irm_entitlements` WHERE `identifier` = :val{$ciClause} LIMIT 1");
             } elseif ($matchingKey === 'name') {
-                $stmt = $this->pdo->prepare("SELECT id FROM `irm_entitlements` WHERE `name` = :val LIMIT 1");
+                $stmt = $this->pdo->prepare("SELECT id FROM `irm_entitlements` WHERE `name` = :val{$ciClause} LIMIT 1");
             } else {
                 return null;
             }
         }
 
-        $stmt->execute([':val' => $cleanVal]);
+        $stmt->execute($params);
         $id = $stmt->fetchColumn();
 
         return $id !== false ? (int) $id : null;
@@ -220,28 +237,56 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
             $errors[] = "Pflichtfeld 'name' fehlt.";
         }
 
-        $normalized['code'] = $code;
-        $normalized['name'] = $name;
-        $normalized['department'] = !empty($data['department']) ? trim((string) $data['department']) : null;
-        $normalized['description'] = !empty($data['description']) ? trim((string) $data['description']) : null;
-
-        // Vorgesetzten-Stelle auflösen
-        $supCode = trim((string) ($data['supervisor_position_code'] ?? ''));
-        if ($supCode !== '') {
-            $stmt = $this->pdo->prepare("SELECT id FROM `org_positions` WHERE `code` = :code LIMIT 1");
-            $stmt->execute([':code' => $supCode]);
-            $supId = $stmt->fetchColumn();
-            if ($supId === false) {
-                $errors[] = "Vorgesetzten-Stelle mit Kürzel '{$supCode}' wurde nicht gefunden.";
-            } else {
-                $normalized['supervisor_position_id'] = (int) $supId;
-            }
+        if ($existingId === null) {
+            $normalized['code'] = $code;
+            $normalized['name'] = $name;
+            $normalized['department'] = !empty($data['department']) ? trim((string) $data['department']) : null;
+            $normalized['description'] = !empty($data['description']) ? trim((string) $data['description']) : null;
+            $rawActive = $data['is_active'] ?? '1';
+            $normalized['is_active'] = in_array(strtolower((string) $rawActive), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
         } else {
-            $normalized['supervisor_position_id'] = null;
+            if ($code !== '') {
+                $normalized['code'] = $code;
+            }
+            if ($name !== '') {
+                $normalized['name'] = $name;
+            }
+            if (array_key_exists('department', $data)) {
+                $normalized['department'] = trim((string) $data['department']) !== '' ? trim((string) $data['department']) : null;
+            }
+            if (array_key_exists('description', $data)) {
+                $normalized['description'] = trim((string) $data['description']) !== '' ? trim((string) $data['description']) : null;
+            }
+            if (array_key_exists('is_active', $data) && trim((string) $data['is_active']) !== '') {
+                $normalized['is_active'] = in_array(strtolower(trim((string) $data['is_active'])), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
+            }
         }
 
-        $rawActive = $data['is_active'] ?? '1';
-        $normalized['is_active'] = in_array(strtolower((string) $rawActive), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
+        // Vorgesetzten-Stelle auflösen inkl. Selbstreferenz- und Zyklenprüfung (SA-H08)
+        if (array_key_exists('supervisor_position_code', $data)) {
+            $supCode = trim((string) ($data['supervisor_position_code'] ?? ''));
+            if ($supCode !== '') {
+                $stmt = $this->pdo->prepare("SELECT id FROM `org_positions` WHERE `code` = :code LIMIT 1");
+                $stmt->execute([':code' => $supCode]);
+                $supId = $stmt->fetchColumn();
+                if ($supId === false) {
+                    $errors[] = "Vorgesetzten-Stelle mit Kürzel '{$supCode}' wurde nicht gefunden.";
+                } else {
+                    $supInt = (int) $supId;
+                    if ($existingId !== null && $supInt === $existingId) {
+                        $errors[] = 'Eine Stelle darf nicht sich selbst als Vorgesetzten-Stelle referenzieren.';
+                    } elseif ($existingId !== null && $this->wouldCreateSupervisorCycle($existingId, $supInt)) {
+                        $errors[] = "Zyklische Vorgesetzten-Beziehung für Stelle '{$supCode}' erkannt.";
+                    } else {
+                        $normalized['supervisor_position_id'] = $supInt;
+                    }
+                }
+            } else {
+                $normalized['supervisor_position_id'] = null;
+            }
+        } elseif ($existingId === null) {
+            $normalized['supervisor_position_id'] = null;
+        }
 
         if (!empty($errors)) {
             return ValidationResultDto::error($errors, $normalized, $existingId);
@@ -249,6 +294,27 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
 
         $action = $existingId !== null ? 'update' : 'insert';
         return ValidationResultDto::success($action, $normalized, $existingId);
+    }
+
+    private function wouldCreateSupervisorCycle(int $positionId, int $proposedSupervisorId): bool
+    {
+        $visited = [$positionId => true];
+        $current = $proposedSupervisorId;
+        for ($depth = 0; $depth < 50 && $current > 0; $depth++) {
+            if (isset($visited[$current])) {
+                return true;
+            }
+            $visited[$current] = true;
+            $stmt = $this->pdo->prepare("SELECT `supervisor_position_id` FROM `org_positions` WHERE `id` = :id LIMIT 1");
+            $stmt->execute([':id' => $current]);
+            $next = $stmt->fetchColumn();
+            if ($next === false || $next === null || (int) $next <= 0) {
+                return false;
+            }
+            $current = (int) $next;
+        }
+
+        return false;
     }
 
     private function validateEntitlementRow(array $data, ?string $matchingKey, ImportMode $mode): ValidationResultDto
@@ -259,9 +325,23 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         $identifier = trim((string) ($data['identifier'] ?? ''));
         $name = trim((string) ($data['name'] ?? ''));
 
+        // CI zuerst auflösen, um bestehende Berechtigungen strikt innerhalb derselben Anwendung zu matchen (SA-H08)
+        $resolvedCiId = null;
+        $ciRef = trim((string) ($data['ci_name'] ?? ''));
+        if ($ciRef !== '') {
+            $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `name` = :ci_name OR `ci_number` = :ci_num LIMIT 1");
+            $stmt->execute([':ci_name' => $ciRef, ':ci_num' => $ciRef]);
+            $ciId = $stmt->fetchColumn();
+            if ($ciId === false) {
+                $errors[] = "Zugehöriges CI/Anwendung '{$ciRef}' wurde nicht in der CMDB gefunden.";
+            } else {
+                $resolvedCiId = (int) $ciId;
+            }
+        }
+
         $existingId = null;
         if ($matchingKey !== null && isset($data[$matchingKey]) && trim((string) $data[$matchingKey]) !== '') {
-            $existingId = $this->findExistingIdentifier('irm_entitlement', $matchingKey, trim((string) $data[$matchingKey]));
+            $existingId = $this->findExistingIdentifier('irm_entitlement', $matchingKey, trim((string) $data[$matchingKey]), $resolvedCiId);
         }
 
         if ($mode === ImportMode::INSERT_ONLY && $existingId !== null) {
@@ -274,51 +354,83 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
             return ValidationResultDto::error($errors, $data, null);
         }
 
-        if ($existingId === null && $identifier === '') {
-            $errors[] = "Pflichtfeld 'identifier' fehlt.";
-        }
-        if ($existingId === null && $name === '') {
-            $errors[] = "Pflichtfeld 'name' fehlt.";
+        if ($existingId === null) {
+            if ($identifier === '') {
+                $errors[] = "Pflichtfeld 'identifier' fehlt.";
+            }
+            if ($name === '') {
+                $errors[] = "Pflichtfeld 'name' fehlt.";
+            }
+            if ($ciRef === '') {
+                $errors[] = "Pflichtfeld 'ci_name' (Zugehörige Anwendung in CMDB) fehlt.";
+            } elseif ($resolvedCiId !== null) {
+                $normalized['ci_id'] = $resolvedCiId;
+            }
+        } elseif ($resolvedCiId !== null) {
+            // SA-H08: Umhängen von ci_id bestehender Berechtigungen verhindern
+            $stmtCiCheck = $this->pdo->prepare("SELECT `ci_id` FROM `irm_entitlements` WHERE `id` = :id LIMIT 1");
+            $stmtCiCheck->execute([':id' => $existingId]);
+            $existingCiId = $stmtCiCheck->fetchColumn();
+            if ($existingCiId !== false && (int) $existingCiId !== $resolvedCiId) {
+                $errors[] = 'Die CI-Zuordnung einer bestehenden Berechtigung darf per Import nicht geändert werden.';
+            }
         }
 
-        // CI auflösen
-        $ciRef = trim((string) ($data['ci_name'] ?? ''));
-        if ($ciRef !== '') {
-            $stmt = $this->pdo->prepare("SELECT id FROM `configuration_items` WHERE `name` = :ci_name OR `ci_number` = :ci_num LIMIT 1");
-            $stmt->execute([':ci_name' => $ciRef, ':ci_num' => $ciRef]);
-            $ciId = $stmt->fetchColumn();
-            if ($ciId === false) {
-                $errors[] = "Zugehöriges CI/Anwendung '{$ciRef}' wurde nicht in der CMDB gefunden.";
+        // Risikostufe: bei Update ungemappte Spalten niemals still auf 'low' zurücksetzen (SA-H08)
+        if ($existingId === null || (array_key_exists('risk_level', $data) && trim((string) $data['risk_level']) !== '')) {
+            $rawRisk = strtolower(trim((string) ($data['risk_level'] ?? 'low')));
+            $riskEnum = IrmRiskLevel::tryFrom($rawRisk);
+            if ($riskEnum === null) {
+                $errors[] = "Ungültige Risikostufe '{$rawRisk}'. Erlaubt: low, medium, high, critical.";
             } else {
-                $normalized['ci_id'] = (int) $ciId;
+                $normalized['risk_level'] = $riskEnum->value;
+            }
+        }
+
+        // Bereitstellungsweg & Provisionierungsziel: technische Ziele nur mit irm.entitlements.manage / irm.admin (SA-H08)
+        if ($existingId === null || (array_key_exists('provisioning_type', $data) && trim((string) $data['provisioning_type']) !== '')) {
+            $rawProv = strtolower(trim((string) ($data['provisioning_type'] ?? 'manual_ticket')));
+            $provEnum = IrmProvisioningType::tryFrom($rawProv);
+            if ($provEnum === null) {
+                $errors[] = "Ungültiger Bereitstellungsweg '{$rawProv}'. Erlaubt: manual_ticket, ldap_group, script, webhook.";
+            } elseif ($provEnum !== IrmProvisioningType::MANUAL_TICKET && !$this->canManageTechnicalProvisioning) {
+                $errors[] = "Für den technischen Bereitstellungsweg '{$provEnum->value}' fehlt die Berechtigung irm.entitlements.manage oder irm.admin.";
+            } else {
+                $normalized['provisioning_type'] = $provEnum->value;
+            }
+        }
+
+        if (array_key_exists('provisioning_target', $data)) {
+            $provTarget = trim((string) ($data['provisioning_target'] ?? ''));
+            if ($provTarget !== '' && !$this->canManageTechnicalProvisioning) {
+                $errors[] = 'Für das Setzen oder Ändern von provisioning_target fehlt die Berechtigung irm.entitlements.manage oder irm.admin.';
+            } else {
+                $normalized['provisioning_target'] = $provTarget !== '' ? $provTarget : null;
             }
         } elseif ($existingId === null) {
-            $errors[] = "Pflichtfeld 'ci_name' (Zugehörige Anwendung in CMDB) fehlt.";
+            $normalized['provisioning_target'] = null;
         }
 
-        $rawRisk = strtolower(trim((string) ($data['risk_level'] ?? 'low')));
-        $riskEnum = IrmRiskLevel::tryFrom($rawRisk);
-        if ($riskEnum === null) {
-            $errors[] = "Ungültige Risikostufe '{$rawRisk}'. Erlaubt: low, medium, high, critical.";
+        if ($existingId === null) {
+            $normalized['identifier'] = $identifier;
+            $normalized['name'] = $name;
+            $normalized['description'] = !empty($data['description']) ? trim((string) $data['description']) : null;
+            $rawActive = $data['is_active'] ?? '1';
+            $normalized['is_active'] = in_array(strtolower((string) $rawActive), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
         } else {
-            $normalized['risk_level'] = $riskEnum->value;
+            if ($identifier !== '') {
+                $normalized['identifier'] = $identifier;
+            }
+            if ($name !== '') {
+                $normalized['name'] = $name;
+            }
+            if (array_key_exists('description', $data)) {
+                $normalized['description'] = trim((string) $data['description']) !== '' ? trim((string) $data['description']) : null;
+            }
+            if (array_key_exists('is_active', $data) && trim((string) $data['is_active']) !== '') {
+                $normalized['is_active'] = in_array(strtolower(trim((string) $data['is_active'])), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
+            }
         }
-
-        $rawProv = strtolower(trim((string) ($data['provisioning_type'] ?? 'manual_ticket')));
-        $provEnum = IrmProvisioningType::tryFrom($rawProv);
-        if ($provEnum === null) {
-            $errors[] = "Ungültiger Bereitstellungsweg '{$rawProv}'. Erlaubt: manual_ticket, ldap_group, script, webhook.";
-        } else {
-            $normalized['provisioning_type'] = $provEnum->value;
-        }
-
-        $normalized['identifier'] = $identifier;
-        $normalized['name'] = $name;
-        $normalized['description'] = !empty($data['description']) ? trim((string) $data['description']) : null;
-        $normalized['provisioning_target'] = !empty($data['provisioning_target']) ? trim((string) $data['provisioning_target']) : null;
-
-        $rawActive = $data['is_active'] ?? '1';
-        $normalized['is_active'] = in_array(strtolower((string) $rawActive), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
 
         if (!empty($errors)) {
             return ValidationResultDto::error($errors, $normalized, $existingId);
@@ -469,11 +581,16 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         $fields = [];
         $params = [':id' => $id];
 
-        foreach (['name', 'identifier', 'description', 'risk_level', 'provisioning_type', 'provisioning_target', 'is_active', 'ci_id'] as $col) {
+        // SA-H08: ci_id ist beim Update unveränderlich; is_auto_provisionable wird synchron mitgeführt
+        foreach (['name', 'identifier', 'description', 'risk_level', 'provisioning_type', 'provisioning_target', 'is_active'] as $col) {
             if (array_key_exists($col, $data)) {
                 $fields[] = "`{$col}` = :{$col}";
                 $params[":{$col}"] = $data[$col];
             }
+        }
+        if (array_key_exists('provisioning_type', $data)) {
+            $fields[] = "`is_auto_provisionable` = :is_auto_provisionable";
+            $params[':is_auto_provisionable'] = ($data['provisioning_type'] !== IrmProvisioningType::MANUAL_TICKET->value) ? 1 : 0;
         }
 
         $fields[] = "`updated_at` = :updated_at";

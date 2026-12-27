@@ -316,13 +316,13 @@ final readonly class AiConfigurationService
         );
 
         $effectiveApiKey = ($dto->apiKey !== null && trim($dto->apiKey) !== '') ? trim($dto->apiKey) : null;
-        if ($effectiveApiKey === null && $existing !== null && $existing->apiKey !== null && $existing->apiKey !== '') {
+        if ($effectiveApiKey === null && $existing !== null && $existing->hasStoredApiKey()) {
             $sameEndpoint = $existing->provider === $dto->provider
                 && self::isSameEndpoint($existing->apiUrl, trim($dto->apiUrl));
             if (!$sameEndpoint) {
                 throw new ValidationException(Translator::trans('ai.validation.api_key_reentry_required'));
             }
-            $effectiveApiKey = $existing->apiKey;
+            $effectiveApiKey = $existing->resolveApiKeyOrFail();
         }
         $saveDto = new UpdateLlmConfigDto(
             isEnabled:      $dto->isEnabled,

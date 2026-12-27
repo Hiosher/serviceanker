@@ -932,7 +932,7 @@ final class DatabaseMigrationService
             $key = trim($key);
 
             if (array_key_exists($key, $updates)) {
-                $val = $updates[$key];
+                $val = $this->formatEnvValue($updates[$key]);
                 $newLines[] = "{$key}={$val}";
                 $appliedKeys[] = $key;
             } elseif ($key === 'COMPOSE_PROFILES' && $isExternal) {
@@ -949,7 +949,8 @@ final class DatabaseMigrationService
         // Fehlende Schlüssel am Ende anhängen
         foreach ($updates as $key => $val) {
             if (!in_array($key, $appliedKeys, true)) {
-                $newLines[] = "{$key}={$val}";
+                $formattedVal = $this->formatEnvValue($val);
+                $newLines[] = "{$key}={$formattedVal}";
             }
         }
 
@@ -991,5 +992,17 @@ final class DatabaseMigrationService
 
         Database::resetInstance();
         return true;
+    }
+
+    /**
+     * Formatiert einen .env-Wert sicher mit Quoting bei Sonderzeichen (SA-L01).
+     */
+    private function formatEnvValue(string $value): string
+    {
+        $sanitized = str_replace(["\0", "\r", "\n"], '', $value);
+        if ($sanitized !== '' && preg_match('/[\s#"\'$=\\\\]/', $sanitized) !== 1) {
+            return $sanitized;
+        }
+        return '"' . strtr($sanitized, ['\\' => '\\\\', '"' => '\\"', '$' => '\\$']) . '"';
     }
 }

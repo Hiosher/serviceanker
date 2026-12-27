@@ -476,7 +476,8 @@ final class MajorIncidentManagementTest
             ticketRepository: $ticketRepo,
             statusPageService: $statusPageService,
             webhookQueueService: $webhookService,
-            clock: $this->clock
+            clock: $this->clock,
+            serviceCenterRepository: $this->createMockServiceCenterRepo($pdo)
         );
 
         // Validation error on short impact
@@ -689,7 +690,8 @@ final class MajorIncidentManagementTest
             ticketRepository: $this->createMockTicketRepo($pdo, $tickets, $comments),
             statusPageService: $this->createMockStatusPageService($pdo, $broadcasts),
             webhookQueueService: $this->createMockWebhookService($pdo, $webhooks),
-            clock: $this->clock
+            clock: $this->clock,
+            serviceCenterRepository: $this->createMockServiceCenterRepo($pdo)
         );
 
         $entry = $service->broadcastStatus(new BroadcastStatusUpdateDto(
@@ -1416,5 +1418,29 @@ final class MajorIncidentManagementTest
             auditLogger: $auditLogger,
             pdo: $pdo
         );
+    }
+
+    private function createMockServiceCenterRepo(PDO $pdo, bool $confidential = false): \App\Repositories\ServiceCenterRepository
+    {
+        $now = $this->now;
+        return new class($pdo, $confidential, $now) extends \App\Repositories\ServiceCenterRepository {
+            public function __construct(PDO $pdo, private bool $confidential, private DateTimeImmutable $now) {
+                parent::__construct($pdo);
+            }
+
+            public function findById(int $id): ?\App\Models\ServiceCenter {
+                return new \App\Models\ServiceCenter(
+                    id: $id,
+                    slug: 'std',
+                    codePrefix: 'STD',
+                    name: 'Standard-Center',
+                    description: null,
+                    isConfidential: $this->confidential,
+                    isActive: true,
+                    createdAt: $this->now,
+                    updatedAt: $this->now,
+                );
+            }
+        };
     }
 }

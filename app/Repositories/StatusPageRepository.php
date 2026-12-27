@@ -208,9 +208,9 @@ class StatusPageRepository
     /**
      * @return list<ServiceIncidentBroadcast>
      */
-    public function findActivePortalBanners(): array
+    public function findActivePortalBanners(bool $publicOnly = false): array
     {
-        $stmt = $this->pdo->query("
+        $sql = "
             SELECT sib.*,
                    ms.name AS service_name,
                    COALESCE(ms.is_visible_public, 1) AS service_is_public,
@@ -222,8 +222,13 @@ class StatusPageRepository
             LEFT JOIN users u ON sib.created_by_user_id = u.id
             WHERE sib.show_banner_in_portal = 1
               AND sib.status != 'resolved'
-            ORDER BY sib.severity = 'critical' DESC, sib.start_time DESC
-        ");
+        ";
+        if ($publicOnly) {
+            $sql .= " AND (sib.service_id IS NULL OR ms.is_visible_public = 1)";
+        }
+        $sql .= " ORDER BY sib.severity = 'critical' DESC, sib.start_time DESC";
+
+        $stmt = $this->pdo->query($sql);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map($this->mapBroadcast(...), $rows);

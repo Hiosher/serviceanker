@@ -81,15 +81,16 @@ final readonly class CannedResponseService
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<CannedResponse>
      */
-    public function listActiveForServiceCenter(?int $serviceCenterId = null, ?string $searchQuery = null): array
+    public function listActiveForServiceCenter(?int $serviceCenterId = null, ?string $searchQuery = null, ?array $allowedServiceCenterIds = null): array
     {
         if (!$this->isModuleEnabled()) {
             return [];
         }
 
-        return $this->cannedResponseRepository->findActiveForServiceCenter($serviceCenterId, $searchQuery);
+        return $this->cannedResponseRepository->findActiveForServiceCenter($serviceCenterId, $searchQuery, $allowedServiceCenterIds);
     }
 
     /**

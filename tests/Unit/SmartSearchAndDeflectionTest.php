@@ -703,7 +703,7 @@ final class SmartSearchAndDeflectionTest
             /** @param list<ServiceCatalogItem> $items */
             public function __construct(private array $items) {}
 
-            public function searchWithKeywords(string $query, array $keywords = [], ?int $serviceCenterId = null, int $limit = 5, bool $onlyPublic = true): array
+            public function searchWithKeywords(string $query, array $keywords = [], ?int $serviceCenterId = null, int $limit = 5, bool $onlyPublic = true, ?array $allowedServiceCenterIds = null): array
             {
                 $cleanQuery = strtolower(trim($query));
                 $allWords = array_filter(explode(' ', $cleanQuery), fn($w) => strlen($w) >= 3);

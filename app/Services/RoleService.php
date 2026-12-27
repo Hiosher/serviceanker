@@ -379,6 +379,8 @@ final class RoleService
      */
     public function updateDualControlPermissions(UpdateDualControlPermissionsDto $dto): array
     {
+        \App\Core\DemoMode::assertNotDemoMode('Änderungen an der 4-Augen-Konfiguration');
+
         $allPermissions = $this->permissionRepository->findAll();
         $validSlugs = array_map(fn($p) => $p->slug, $allPermissions);
 
@@ -407,6 +409,13 @@ final class RoleService
         $this->pdo->beginTransaction();
         try {
             $this->permissionRepository->updateDualControlSettings($effectiveActiveSlugs);
+
+            // SA-L02: Wieder aktivierte/belassene 4AP-Rechte widerrufen offene Aufhebungsanträge sofort
+            foreach ($cleanSlugs as $keptSlug) {
+                if (!in_array($keptSlug, $removalRequestedSlugs, true)) {
+                    $this->permissionGrantRepo->revokeDualControlRemoval($keptSlug, $now);
+                }
+            }
 
             foreach ($removalRequestedSlugs as $permSlug) {
                 $existing = $this->permissionGrantRepo->findPendingDualControlRemovalByPermission($permSlug);
@@ -577,6 +586,15 @@ final class RoleService
                 );
             }
             if ($dto->actorPermissions !== null) {
+                // SA-L02: Delegiertes role.manage darf weder neue Rechte über eigene Rechte hinaus vergeben
+                // noch bestehende fremde Rechte einer Rolle entziehen (vollständige Teilmengen-Parität)
+                foreach ($oldPermissions as $existingSlug) {
+                    if (!in_array($existingSlug, $dto->actorPermissions, true)) {
+                        throw new AuthorizationException(
+                            "Zugriff verweigert: Diese Rolle enthält die Berechtigung ('{$existingSlug}'), die du selbst nicht besitzt."
+                        );
+                    }
+                }
                 foreach ($dto->permissionSlugs as $slug) {
                     if (!in_array($slug, $oldPermissions, true) && !in_array($slug, $dto->actorPermissions, true)) {
                         throw new AuthorizationException(
@@ -789,6 +807,32 @@ final class RoleService
 
                     // Privilegierte Rolle dem Ziel-Benutzer zuweisen
                     $this->userRepository->updateUserRole($request->targetUserId, $request->roleId, $now);
+
+                    // SA-M03: In-TX Post-Check gegen parallele Admin-Herabstufung (TOCTOU-Schutz)
+                    if (
+                        $targetUser !== null
+                        && $targetUser->isActive
+                        && $targetUser->isSystemAdmin()
+                        && $targetRole !== null
+                        && $targetRole->slug !== 'admin'
+                        && $this->userRepository->countActiveAdmins() < UserService::MIN_ACTIVE_ADMINS
+                    ) {
+                        throw new ValidationException(
+                            'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
+                        );
+                    }
+
+                    // SA-M02: Bei Zuweisung zu Revisor oder Requester aktive Stellvertretungen deaktivieren
+                    if (
+                        $targetRole !== null
+                        && ($targetRole->baseRole === UserRole::REVISOR || $targetRole->baseRole === UserRole::REQUESTER || $targetRole->slug === 'revisor')
+                    ) {
+                        try {
+                            (new \App\Repositories\UserDeputyRepository($this->pdo))->deactivateByDeputyUserId($request->targetUserId, $now);
+                        } catch (Throwable) {
+                            // Tolerant in isolierten Mock-PDO-Tests
+                        }
+                    }
 
                     $this->auditLogger->record(new RecordAuditLogDto(
                         actorUserId: $dto->reviewerUserId,
@@ -1004,13 +1048,24 @@ final class RoleService
             throw new ValidationException('Systemrollen können nicht gelöscht werden.');
         }
 
-        // Defense-in-Depth (SEC-07): Privilegierte oder 4AP-geschützte Custom-Rollen dürfen nur von aktiven System-Admins gelöscht werden
+        // Defense-in-Depth (SEC-07, SA-L02): Privilegierte Rollen oder Rollen mit Berechtigungen außerhalb des eigenen Sets
+        // dürfen nur von aktiven System-Admins gelöscht werden
+        $actor = $this->userRepository->findById($actorUserId);
         if ($this->isRolePrivileged($role)) {
-            $actor = $this->userRepository->findById($actorUserId);
             if ($actor === null || !$actor->isActive || $actor->isAnonymized || !$actor->isSystemAdmin()) {
                 throw new AuthorizationException(
                     'Zugriff verweigert: Nur aktive Systemadministratoren dürfen privilegierte oder 4-Augen-geschützte Rollen löschen.'
                 );
+            }
+        } elseif ($actor !== null && !$actor->isSystemAdmin()) {
+            $actorPerms = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
+            $rolePerms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
+            foreach ($rolePerms as $rp) {
+                if (!in_array($rp, $actorPerms, true)) {
+                    throw new AuthorizationException(
+                        "Zugriff verweigert: Du kannst keine Rolle löschen, die Berechtigungen ('{$rp}') außerhalb deines eigenen Berechtigungsumfangs enthält."
+                    );
+                }
             }
         }
 

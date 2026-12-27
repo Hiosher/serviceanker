@@ -116,7 +116,7 @@ final readonly class ScimApiController
             $baseUrl = $this->getBaseUrl($request);
             $payload = $this->getRequestPayload($request);
 
-            $data = $this->scimService->createUser($payload, $baseUrl, $token->createdByUserId);
+            $data = $this->scimService->createUser($payload, $baseUrl, $token->createdByUserId, $request->ip(), $request->userAgent());
             $location = $data['meta']['location'] ?? "{$baseUrl}/api/scim/v2/Users/{$data['id']}";
 
             Response::scim($data, 201, ['Location' => (string) $location]);
@@ -132,7 +132,7 @@ final readonly class ScimApiController
             $baseUrl = $this->getBaseUrl($request);
             $payload = $this->getRequestPayload($request);
 
-            $data = $this->scimService->updateUser((int) $id, $payload, $baseUrl, $token->createdByUserId);
+            $data = $this->scimService->updateUser((int) $id, $payload, $baseUrl, $token->createdByUserId, $request->ip(), $request->userAgent());
             Response::scim($data, 200);
         } catch (Throwable $e) {
             $this->handleException($e);
@@ -146,7 +146,7 @@ final readonly class ScimApiController
             $baseUrl = $this->getBaseUrl($request);
             $payload = $this->getRequestPayload($request);
 
-            $data = $this->scimService->patchUser((int) $id, $payload, $baseUrl, $token->createdByUserId);
+            $data = $this->scimService->patchUser((int) $id, $payload, $baseUrl, $token->createdByUserId, $request->ip(), $request->userAgent());
             Response::scim($data, 200);
         } catch (Throwable $e) {
             $this->handleException($e);
@@ -157,7 +157,7 @@ final readonly class ScimApiController
     {
         try {
             $token = $this->authenticate($request);
-            $this->scimService->deleteUser((int) $id, $token->createdByUserId);
+            $this->scimService->deleteUser((int) $id, $token->createdByUserId, $request->ip(), $request->userAgent());
             Response::noContent();
         } catch (Throwable $e) {
             $this->handleException($e);

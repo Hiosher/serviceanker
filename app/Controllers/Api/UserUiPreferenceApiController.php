@@ -96,10 +96,9 @@ final readonly class UserUiPreferenceApiController
         }
 
         $roleSlug = (string) Session::get('role_slug', '');
-        $baseRole = (string) Session::get('base_role', '');
         $hasGlobalCenterView = Session::hasPermission('service_center.view_all')
-            || in_array($baseRole, ['admin', 'revisor'], true)
-            || in_array($roleSlug, ['admin', 'revisor'], true);
+            || $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor();
 
         $userCenters = $hasGlobalCenterView
             ? $this->serviceCenterService->listActiveCenters()

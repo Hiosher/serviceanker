@@ -83,8 +83,41 @@ final readonly class MajorIncidentController
         $pagination = $paged['pagination'];
         $totalCount = $pagination->totalItems;
 
-        $statusCounts = $this->majorIncidentService->getStatusCounts();
-        $avgMttr = $this->majorIncidentService->getAverageMttrMinutes();
+        // SA-M14: Status-Zähler & MTTR strikt aus den für diesen Benutzer sichtbaren Major Incidents berechnen (kein Leak vertraulicher Center)
+        $statusCounts = [
+            'all'         => 0,
+            'active'      => 0,
+            'mitigated'   => 0,
+            'monitoring'  => 0,
+            'resolved'    => 0,
+            'closed'      => 0,
+            'active_open' => 0,
+        ];
+        $mttrValues = [];
+        $allVisibleForCounts = array_values(array_filter(
+            $this->majorIncidentService->listMajorIncidents('all', 500, 0),
+            function (MajorIncident $mi) use ($hasGlobalView, $userId): bool {
+                if (!$hasGlobalView && $this->majorIncidentRepository->findResponder($mi->id, $userId) === null) {
+                    return false;
+                }
+                return $this->canAccessTicketCenter($mi->ticketId, $userId);
+            }
+        ));
+        foreach ($allVisibleForCounts as $vmi) {
+            $st = $vmi->currentStatus->value;
+            if (isset($statusCounts[$st])) {
+                $statusCounts[$st]++;
+            }
+            $statusCounts['all']++;
+            if ($vmi->currentStatus->isActive()) {
+                $statusCounts['active_open']++;
+            }
+            $mttr = $vmi->getMttrMinutes();
+            if ($mttr !== null && $mttr >= 0) {
+                $mttrValues[] = $mttr;
+            }
+        }
+        $avgMttr = $mttrValues !== [] ? (int) round(array_sum($mttrValues) / count($mttrValues)) : null;
 
         View::render('major_incidents/index', [
             'pageTitle'    => Translator::trans('problems.major_incidents.page_titles.index'),

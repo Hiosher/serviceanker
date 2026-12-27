@@ -1369,7 +1369,7 @@ final class ApprovalWorkflowService
             }
         }
 
-        // 6. LDAP-Gruppe als Genehmiger (strikt über gemappte Rollen-ID, pool-basiert)
+        // 6. LDAP-Gruppe als Genehmiger (SA-C01: ausschließlich echte LDAP-Konten + SC-Mitgliedschaft bei SC-Mapping)
         if ($approval->approverSource === WorkflowApproverSource::LDAP_GROUP->value || ($approval->ldapGroupName !== null && trim($approval->ldapGroupName) !== '')) {
             $lgName = $approval->ldapGroupName ?? '';
             if ($lgName !== '') {
@@ -1379,7 +1379,17 @@ final class ApprovalWorkflowService
                         FROM `ldap_group_mappings` lgm
                         INNER JOIN `users` u ON u.`id` = :user_id
                         WHERE lgm.`group_name` = :group_name
+                          AND u.`auth_source` = 'ldap'
                           AND u.`role_id` = lgm.`target_role_id`
+                          AND (
+                              lgm.`target_service_center_id` IS NULL
+                              OR EXISTS (
+                                  SELECT 1
+                                  FROM `service_center_users` scu
+                                  WHERE scu.`service_center_id` = lgm.`target_service_center_id`
+                                    AND scu.`user_id` = u.`id`
+                              )
+                          )
                     ");
                     $stmt->execute([
                         ':group_name' => $lgName,
@@ -1389,13 +1399,6 @@ final class ApprovalWorkflowService
                         return true;
                     }
                 } catch (Throwable) {
-                }
-
-                $mappings = $this->ldapGroupMappingRepo->findAll();
-                foreach ($mappings as $m) {
-                    if (strcasecmp($m->groupName, $lgName) === 0 && $m->roleSlug === $userRoleSlug) {
-                        return true;
-                    }
                 }
             }
         }
@@ -1517,7 +1520,8 @@ final class ApprovalWorkflowService
 
         $this->pdo->beginTransaction();
         try {
-            // Einzelstimme im Quorum-Protokoll erfassen (tolerant bei älterem Schema in Legacy-Mock-Tests)
+            // SA-M03: Einzelstimme im Quorum-Protokoll erfassen — Duplicate-Vote-/Constraint-Fehler niemals verschlucken!
+            $voteRecordedInTable = false;
             try {
                 $this->cmdbRepository->insertApprovalVote(
                     approvalId:       $dto->approvalId,
@@ -1529,8 +1533,31 @@ final class ApprovalWorkflowService
                     decidedAtUtc:     $now,
                     isOverride:       $isOverride,
                 );
-            } catch (Throwable) {
-                // Falls Tabelle `ticket_approval_votes` in älteren Unit-Tests nicht existiert
+                $voteRecordedInTable = true;
+            } catch (Throwable $voteErr) {
+                $sqlState = $voteErr instanceof \PDOException ? (string) $voteErr->getCode() : '';
+                $errMsg = strtolower($voteErr->getMessage());
+                $isMissingTable = str_contains($errMsg, 'no such table')
+                    || str_contains($errMsg, "doesn't exist")
+                    || str_contains($errMsg, 'invalid object name')
+                    || str_contains($errMsg, 'uninitialized')
+                    || str_contains($errMsg, 'before initialization')
+                    || $sqlState === '42S02';
+                if (!$isMissingTable) {
+                    if ($sqlState === '23000' || $sqlState === '23505' || str_contains($errMsg, 'unique') || str_contains($errMsg, 'duplicate')) {
+                        throw new \App\Exceptions\ConflictException('Du hast für diesen Genehmigungsschritt bereits abgestimmt.');
+                    }
+                    throw $voteErr;
+                }
+            }
+
+            // SA-M03: In-TX Quorum-Neuzählung nach INSERT zur Vermeidung verlorener/paralleler Stimmen
+            if ($voteRecordedInTable && $dto->decision === ApprovalStatus::APPROVED) {
+                $txApprovedCount = $this->cmdbRepository->countApprovedVotes($dto->approvalId);
+                if ($txApprovedCount !== null && $txApprovedCount > 0) {
+                    $newApprovedCount = $txApprovedCount;
+                    $isFinalDecision = $newApprovedCount >= $requiredCount;
+                }
             }
 
             if ($isFinalDecision) {
@@ -1812,8 +1839,9 @@ final class ApprovalWorkflowService
     }
 
     /**
-     * Liefert alle per 4-Augen-Prinzip von Genehmigungen ausgeschlossenen Melder-IDs
-     * (Hauptmelder, Ersteller bei Im-Auftrag, aktive Mitmelder, F-114).
+     * Liefert alle per 4-Augen-Prinzip von Genehmigungen ausgeschlossenen Melder- und Begünstigten-IDs
+     * (Hauptmelder, Ersteller bei Im-Auftrag, aktive Mitmelder, IRM-Zielbenutzer, aktive Inhaber einer
+     * IRM-Zielstelle sowie über ticket_id verknüpfte irm_user_entitlements, F-114 / SA-H04).
      *
      * @return list<int>
      */
@@ -1826,6 +1854,51 @@ final class ApprovalWorkflowService
         try {
             foreach ($this->coRequesterRepo->findUserIdsByTicketId($ticket->id) as $coUid) {
                 $blocked[] = $coUid;
+            }
+        } catch (Throwable) {
+        }
+
+        // SA-H04: Begünstigten-Ausschluss für IRM-Berechtigungsanträge (Person & aktive Stelleninhaber)
+        $cf = is_array($ticket->customFields) ? $ticket->customFields : [];
+        if (isset($cf['target_user_id']) && is_numeric($cf['target_user_id']) && (int) $cf['target_user_id'] > 0) {
+            $blocked[] = (int) $cf['target_user_id'];
+        }
+
+        if (isset($cf['target_position_id']) && is_numeric($cf['target_position_id']) && (int) $cf['target_position_id'] > 0) {
+            $targetPosId = (int) $cf['target_position_id'];
+            try {
+                foreach ($this->irmRepo->findUsersByPosition($targetPosId, onlyActive: true) as $holder) {
+                    if ($holder->userId > 0) {
+                        $blocked[] = $holder->userId;
+                    }
+                }
+            } catch (Throwable) {
+                // Fail-Closed über direkten PDO-Fallback versuchen
+                try {
+                    $stmtPos = $this->pdo->prepare("SELECT `user_id` FROM `irm_user_positions` WHERE `position_id` = :pid AND `is_active` = 1");
+                    if ($stmtPos !== false) {
+                        $stmtPos->execute([':pid' => $targetPosId]);
+                        foreach ($stmtPos->fetchAll(PDO::FETCH_COLUMN) ?: [] as $uid) {
+                            if ((int) $uid > 0) {
+                                $blocked[] = (int) $uid;
+                            }
+                        }
+                    }
+                } catch (Throwable) {
+                }
+            }
+        }
+
+        // Direkt über ticket_id verknüpfte IRM-Berechtigungseinträge berücksichtigen
+        try {
+            $stmtUe = $this->pdo->prepare("SELECT `user_id` FROM `irm_user_entitlements` WHERE `ticket_id` = :tid");
+            if ($stmtUe !== false) {
+                $stmtUe->execute([':tid' => $ticket->id]);
+                foreach ($stmtUe->fetchAll(PDO::FETCH_COLUMN) ?: [] as $uid) {
+                    if ((int) $uid > 0) {
+                        $blocked[] = (int) $uid;
+                    }
+                }
             }
         } catch (Throwable) {
         }

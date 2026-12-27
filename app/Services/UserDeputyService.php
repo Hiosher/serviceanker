@@ -163,6 +163,22 @@ final readonly class UserDeputyService
         $now = $this->clock->now();
         $newActive = !$deputy->isActive;
 
+        // SA-M02: Bei Reaktivierung einer Stellvertretung Rollen- und Aktivstatus erneut gegen aktuelle DB prüfen
+        if ($newActive) {
+            $principal = $this->userRepository->findById($deputy->userId);
+            $deputyUser = $this->userRepository->findById($deputy->deputyUserId);
+            if ($principal === null || $deputyUser === null || !$deputyUser->isActive || $deputyUser->isAnonymized) {
+                throw new ValidationException('Ein inaktiver oder anonymisierter Benutzer kann nicht als Stellvertreter aktiviert werden.');
+            }
+            if (
+                $deputyUser->role === \App\Enums\UserRole::REVISOR
+                || $deputyUser->roleSlug === 'revisor'
+                || ($deputyUser->role === \App\Enums\UserRole::REQUESTER && $principal->role !== \App\Enums\UserRole::REQUESTER)
+            ) {
+                throw new ValidationException('Ein Benutzer mit der Rolle „Requester“ oder „Revisor“ kann keinen berechtigten Bearbeiter oder Freigeber vertreten.');
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->deputyRepository->setActive($id, $userId, $newActive, $now);

@@ -101,15 +101,16 @@ final readonly class MacroExecutionService
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<TicketMacro>
      */
-    public function listActiveForServiceCenter(?int $serviceCenterId = null): array
+    public function listActiveForServiceCenter(?int $serviceCenterId = null, ?array $allowedServiceCenterIds = null): array
     {
         if (!$this->isModuleEnabled()) {
             return [];
         }
 
-        return $this->macroRepository->findActiveForServiceCenter($serviceCenterId);
+        return $this->macroRepository->findActiveForServiceCenter($serviceCenterId, $allowedServiceCenterIds);
     }
 
     public function findById(int $id): ?TicketMacro
@@ -413,11 +414,15 @@ final readonly class MacroExecutionService
 
         if ($this->serviceCenterRepository !== null && $ticket->serviceCenterId > 0) {
             $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-            if ($center !== null && $center->isConfidential) {
-                $hasGlobalView = ($actorUser !== null && ($actorUser->isSystemAdmin() || $actorUser->roleSlug === 'revisor'))
+            if ($center !== null) {
+                $hasGlobalView = ($actorUser !== null && $actorUser->isSystemAdmin())
                     || in_array('service_center.view_all', $actorPerms, true);
                 if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->actorUserId)) {
-                    throw new AuthorizationException('Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.');
+                    throw new AuthorizationException(
+                        $center->isConfidential
+                            ? 'Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.'
+                            : 'Du besitzt keine Bearbeiter-Zuweisung für das Service-Center dieses Tickets.'
+                    );
                 }
             }
         }
@@ -661,6 +666,12 @@ final readonly class MacroExecutionService
                         break;
 
                     case MacroActionType::SET_PRIORITY:
+                        // SA-H19 / F-095: Prioritäts-/SLA-Override per Makro erfordert Teamleitungs-Hoheit im Service-Center
+                        if (!$this->canLeadTicketCenter($dto->actorUserId, $actorUser, $dto->actorRole, $currentTicket->serviceCenterId)) {
+                            throw new AuthorizationException(
+                                'Für die Prioritäts-/SLA-Änderung im Makro ist eine Teamleitungs-Zuordnung (Lead) für das Service-Center des Tickets erforderlich.'
+                            );
+                        }
                         [$impact, $urgency] = $this->resolveImpactAndUrgency($action->actionValue, $currentTicket);
 
                         if ($currentTicket->isSlaExempt) {
@@ -728,10 +739,20 @@ final readonly class MacroExecutionService
                             throw new ValidationException('Ungültiges Ziel-Service-Center in Makro-Aktion.');
                         }
 
+                        $targetCenter = null;
                         if ($this->serviceCenterRepository !== null) {
                             $targetCenter = $this->serviceCenterRepository->findById($targetScId);
                             if ($targetCenter === null || !$targetCenter->isActive) {
                                 throw new ValidationException("Das Ziel-Service-Center #{$targetScId} existiert nicht oder ist inaktiv.");
+                            }
+                            // SA-H19 / F-114: Beim Transfer in ein vertrauliches Center via Makro unbestätigte Mitmelder schützen
+                            if ($targetCenter->isConfidential && $targetScId !== $currentTicket->serviceCenterId) {
+                                $coReqCount = $this->countTicketCoRequesters($currentTicket->id);
+                                if ($coReqCount > 0) {
+                                    throw new ValidationException(
+                                        'Dieses Ticket enthält Mitmelder und darf nicht automatisiert per Makro in ein vertrauliches Service-Center übertragen werden. Bitte nutze den regulären Service-Center-Transfer.'
+                                    );
+                                }
                             }
                         }
 
@@ -1196,6 +1217,41 @@ final readonly class MacroExecutionService
                     "Du besitzt nicht die erforderliche Berechtigung '{$requiredPerm}', um den Makro-Schritt '{$action->actionType->value}' auszuführen."
                 );
             }
+        }
+    }
+
+    private function canLeadTicketCenter(int $actorUserId, ?User $actorUser, UserRole $actorRole, int $serviceCenterId): bool
+    {
+        if ($actorUser !== null && $actorUser->isSystemAdmin()) {
+            return true;
+        }
+        if ($actorUser === null && $actorRole === UserRole::ADMIN) {
+            return true;
+        }
+        if ($this->serviceCenterRepository === null || $serviceCenterId <= 0) {
+            return true;
+        }
+        $center = $this->serviceCenterRepository->findById($serviceCenterId);
+        if ($center === null) {
+            return true;
+        }
+        if ($this->scopeService !== null) {
+            return $this->scopeService->canLeadCenter($actorUserId, $actorUser?->roleSlug ?? $actorRole->value, $serviceCenterId);
+        }
+        return $this->serviceCenterRepository->isUserLeadOfCenter($serviceCenterId, $actorUserId);
+    }
+
+    private function countTicketCoRequesters(int $ticketId): int
+    {
+        try {
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM `ticket_co_requesters` WHERE `ticket_id` = :ticket_id");
+            if ($stmt === false) {
+                return 0;
+            }
+            $stmt->execute([':ticket_id' => $ticketId]);
+            return (int) $stmt->fetchColumn();
+        } catch (Throwable) {
+            return 0;
         }
     }
 

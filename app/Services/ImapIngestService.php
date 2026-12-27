@@ -1017,7 +1017,7 @@ final readonly class ImapIngestService
                 $te = $this->ticketEmailRepository->findByMessageId($cleanInReplyTo);
                 if ($te !== null) {
                     $t = $this->ticketRepository->findById($te->ticketId);
-                    if ($t !== null) {
+                    if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
                         return $t;
                     }
                 }
@@ -1031,7 +1031,7 @@ final readonly class ImapIngestService
                         $te = $this->ticketEmailRepository->findByMessageId($refId);
                         if ($te !== null) {
                             $t = $this->ticketRepository->findById($te->ticketId);
-                            if ($t !== null) {
+                            if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
                                 return $t;
                             }
                         }
@@ -1045,7 +1045,7 @@ final readonly class ImapIngestService
             $ticketId = $this->slaRepository->findTicketIdByMessageReference($email->inReplyTo);
             if ($ticketId !== null) {
                 $t = $this->ticketRepository->findById($ticketId);
-                if ($t !== null) {
+                if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
                     return $t;
                 }
             }
@@ -1057,7 +1057,7 @@ final readonly class ImapIngestService
                     $ticketId = $this->slaRepository->findTicketIdByMessageReference($refId);
                     if ($ticketId !== null) {
                         $t = $this->ticketRepository->findById($ticketId);
-                        if ($t !== null) {
+                        if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
                             return $t;
                         }
                     }
@@ -1069,29 +1069,63 @@ final readonly class ImapIngestService
         $ticketNumber = $this->extractTicketNumberFromSubject($email->subject);
         if ($ticketNumber !== null) {
             $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
-            if ($ticket !== null) {
-                if ($this->serviceCenterRepository !== null && $ticket->serviceCenterId > 0) {
-                    try {
-                        $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-                        if ($sc !== null && $sc->isConfidential) {
-                            $reqUser = $this->userRepository->findById($ticket->requesterId);
-                            $isPrimaryEmail = ($reqUser !== null && strtolower(trim($email->fromEmail)) === strtolower(trim($reqUser->email)));
-                            $isCoReqEmail = !$isPrimaryEmail
-                                && $this->coRequesterRepository !== null
-                                && $this->coRequesterRepository->isEmailCoRequesterOnTicket($ticket->id, $email->fromEmail);
-                            if (!$isPrimaryEmail && !$isCoReqEmail) {
-                                return null;
-                            }
-                        }
-                    } catch (Throwable) {
-                        // In Minimaltests ohne service_centers-Tabelle fortfahren
-                    }
-                }
+            if ($ticket !== null && $this->isInboundSenderAuthorizedForTicket($ticket, $email)) {
                 return $ticket;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Erzwingt für alle Thread-Matching-Pfade (In-Reply-To, References, Betreff-Tag), dass unbeteiligte
+     * Absender keine Kommentare in Tickets vertraulicher Service-Center einschleusen können (SA-H11, Fail-Closed).
+     */
+    private function isInboundSenderAuthorizedForTicket(Ticket $ticket, InboundEmailDto $email): bool
+    {
+        if ($this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
+            return true;
+        }
+
+        try {
+            $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+            if ($sc === null || !$sc->isConfidential) {
+                return true;
+            }
+
+            $fromLower = strtolower(trim($email->fromEmail));
+            if ($fromLower === '') {
+                return false;
+            }
+
+            $reqUser = $this->userRepository->findById($ticket->requesterId);
+            if ($reqUser !== null && $fromLower === strtolower(trim($reqUser->email))) {
+                return true;
+            }
+
+            if (
+                $this->coRequesterRepository !== null
+                && $this->coRequesterRepository->isEmailCoRequesterOnTicket($ticket->id, $email->fromEmail)
+            ) {
+                return true;
+            }
+
+            // Aktive System-Admins oder explizit diesem vertraulichen Service-Center zugeordnete Bearbeiter zulassen
+            $senderUser = $this->userRepository->findByIdentifier($fromLower);
+            if ($senderUser !== null && $senderUser->isActive && !$senderUser->isAnonymized) {
+                if (
+                    $senderUser->isSystemAdmin()
+                    || $this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $senderUser->id)
+                ) {
+                    return true;
+                }
+            }
+
+            return false;
+        } catch (Throwable) {
+            // Fail-Closed bei fehlgeschlagener Vertraulichkeits- oder Zugehörigkeitsprüfung
+            return false;
+        }
     }
 
     private function resolveSenderUser(string $fromEmail): User

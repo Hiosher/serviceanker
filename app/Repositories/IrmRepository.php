@@ -1182,16 +1182,27 @@ class IrmRepository
         ]);
     }
 
-    public function retryQueueItem(int $id): void
+    public function retryQueueItem(int $id, ?DateTimeImmutable $nowUtc = null): int
     {
+        $ts = ($nowUtc ?? new DateTimeImmutable('now', new \DateTimeZone('UTC')))
+            ->setTimezone(new \DateTimeZone('UTC'))
+            ->format('Y-m-d H:i:s');
+
+        // SA-H06: Atomarer Zustandsübergang ausschließlich aus status = 'failed' (kein Replay abgeschlossener Jobs)
         $stmt = $this->pdo->prepare("
             UPDATE irm_provisioning_queue
             SET status = 'pending',
-                scheduled_at = CURRENT_TIMESTAMP,
+                scheduled_at = :now_utc,
                 error_message = NULL
             WHERE id = :id
+              AND status = 'failed'
         ");
-        $stmt->execute([':id' => $id]);
+        $stmt->execute([
+            ':id'      => $id,
+            ':now_utc' => $ts,
+        ]);
+
+        return $stmt->rowCount();
     }
 
     // =========================================================================

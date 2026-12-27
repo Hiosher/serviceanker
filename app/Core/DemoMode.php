@@ -70,6 +70,7 @@ final class DemoMode
     private const BLOCKED_WRITE_PREFIXES = [
         '/api/ldap',
         '/api/scim',
+        '/api/security/sso/test',
         '/api/cmdb/external',
         '/api/v1/cmdb/ingest',
         '/api/v1/cmdb/sbom/ingest',

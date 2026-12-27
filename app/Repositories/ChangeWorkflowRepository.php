@@ -286,7 +286,7 @@ class ChangeWorkflowRepository
             ]);
         }
         if ($stmt->rowCount() === 0) {
-            throw new \App\Exceptions\ValidationException('Diese Genehmigung wurde bereits entschieden.');
+            throw new \App\Exceptions\ConflictException('Diese Genehmigung wurde bereits entschieden.');
         }
     }
 

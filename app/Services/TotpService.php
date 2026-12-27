@@ -448,20 +448,22 @@ final class TotpService
     public function recordFailedMfaAttempt(User $user, string $ipAddress, string $userAgent): bool
     {
         $now = $this->clock->now();
-        $attempts = $user->failedLoginAttempts + 1;
-        $lockedUntil = null;
-        $action = 'mfa_failed';
+        $lockoutTarget = $now->modify('+15 minutes');
         $locked = false;
-
-        if ($attempts >= 5) {
-            $lockedUntil = $now->modify('+15 minutes');
-            $action = 'account_locked';
-            $locked = true;
-        }
 
         $this->pdo->beginTransaction();
         try {
-            $this->userRepository->updateFailedLoginState($user->id, $attempts, $lockedUntil);
+            $inc = $this->userRepository->incrementFailedLoginAttempt(
+                userId:                  $user->id,
+                maxAttempts:             5,
+                lockoutUntilUtc:         $lockoutTarget,
+                fallbackCurrentAttempts: $user->failedLoginAttempts,
+            );
+            $attempts = $inc['attempts'];
+            $lockedUntil = $inc['locked_until'];
+            $locked = $inc['locked'];
+            $action = $locked ? 'account_locked' : 'mfa_failed';
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $user->id,
                 entityType:  'auth',
@@ -470,7 +472,7 @@ final class TotpService
                 oldValues:   ['failed_login_attempts' => $user->failedLoginAttempts],
                 newValues:   [
                     'failed_login_attempts' => $attempts,
-                    'locked_until'          => $lockedUntil?->format('Y-m-d H:i:s'),
+                    'locked_until'          => $lockedUntil,
                     'stage'                 => 'mfa_challenge',
                 ],
                 ipAddress:   $ipAddress,

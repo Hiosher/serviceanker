@@ -41,20 +41,36 @@ class WebhookRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<WebhookSubscription>
      */
-    public function findAllSubscriptions(?int $serviceCenterId = null): array
+    public function findAllSubscriptions(?int $serviceCenterId = null, ?array $allowedServiceCenterIds = null): array
     {
         $sql = "
             SELECT ws.*, sc.name AS service_center_name
             FROM `webhook_subscriptions` ws
             LEFT JOIN `service_centers` sc ON sc.id = ws.filter_service_center_id
+            WHERE 1=1
         ";
         $params = [];
 
         if ($serviceCenterId !== null) {
-            $sql .= " WHERE (ws.filter_service_center_id IS NULL OR ws.filter_service_center_id = :sc_id) ";
+            $sql .= " AND (ws.filter_service_center_id IS NULL OR ws.filter_service_center_id = :sc_id) ";
             $params[':sc_id'] = $serviceCenterId;
+        }
+
+        if ($allowedServiceCenterIds !== null) {
+            if ($allowedServiceCenterIds === []) {
+                $sql .= " AND ws.filter_service_center_id IS NULL ";
+            } else {
+                $ph = [];
+                foreach (array_values(array_unique($allowedServiceCenterIds)) as $idx => $scId) {
+                    $k = ':asc_' . $idx;
+                    $ph[] = $k;
+                    $params[$k] = $scId;
+                }
+                $sql .= " AND (ws.filter_service_center_id IS NULL OR ws.filter_service_center_id IN (" . implode(', ', $ph) . ")) ";
+            }
         }
 
         $sql .= " ORDER BY ws.id ASC ";
@@ -72,6 +88,8 @@ class WebhookRepository
 
     /**
      * Ermittelt alle aktiven Webhook-Abonnements, die auf das gegebene Event lauschen.
+     * Schließt globale Abonnements (`filter_service_center_id IS NULL`) strikt aus, sobald
+     * das auslösende Service-Center als vertraulich markiert ist (SA-H10).
      *
      * @return list<WebhookSubscription>
      */
@@ -86,8 +104,22 @@ class WebhookRepository
         $params = [];
 
         if ($serviceCenterId !== null) {
-            $sql .= " AND (ws.filter_service_center_id IS NULL OR ws.filter_service_center_id = :sc_id) ";
+            $sql .= "
+                AND (
+                    ws.filter_service_center_id = :sc_id
+                    OR (
+                        ws.filter_service_center_id IS NULL
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM `service_centers` sc_evt
+                            WHERE sc_evt.`id` = :sc_id_conf
+                              AND sc_evt.`is_confidential` = 1
+                        )
+                    )
+                )
+            ";
             $params[':sc_id'] = $serviceCenterId;
+            $params[':sc_id_conf'] = $serviceCenterId;
         }
 
         $sql .= " ORDER BY ws.id ASC ";
@@ -300,6 +332,7 @@ class WebhookRepository
     public function findPendingQueueBatch(DateTimeImmutable $nowUtc, int $limit = 25): array
     {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $safeLimit = max(1, min(500, $limit));
 
         $stmt = $this->pdo->prepare("
             SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token, ws.http_method
@@ -309,7 +342,7 @@ class WebhookRepository
               AND wq.scheduled_at <= :now
               AND ws.is_active = 1
             ORDER BY wq.scheduled_at ASC, wq.id ASC
-            LIMIT {$limit}
+            LIMIT {$safeLimit}
         ");
         $stmt->execute([':now' => $timestamp]);
 
@@ -322,23 +355,40 @@ class WebhookRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<WebhookQueueItem>
      */
-    public function findRecentQueueItems(int $limit = 50, ?string $statusFilter = null): array
+    public function findRecentQueueItems(int $limit = 50, ?string $statusFilter = null, ?array $allowedServiceCenterIds = null): array
     {
+        $safeLimit = max(1, min(500, $limit));
         $sql = "
             SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token, ws.http_method
             FROM `webhook_queue` wq
             INNER JOIN `webhook_subscriptions` ws ON ws.id = wq.subscription_id
+            WHERE 1=1
         ";
         $params = [];
 
         if ($statusFilter !== null && $statusFilter !== '') {
-            $sql .= " WHERE wq.status = :status ";
+            $sql .= " AND wq.status = :status ";
             $params[':status'] = $statusFilter;
         }
 
-        $sql .= " ORDER BY wq.id DESC LIMIT {$limit}";
+        if ($allowedServiceCenterIds !== null) {
+            if ($allowedServiceCenterIds === []) {
+                $sql .= " AND ws.filter_service_center_id IS NULL ";
+            } else {
+                $ph = [];
+                foreach (array_values(array_unique($allowedServiceCenterIds)) as $idx => $scId) {
+                    $k = ':qsc_' . $idx;
+                    $ph[] = $k;
+                    $params[$k] = $scId;
+                }
+                $sql .= " AND (ws.filter_service_center_id IS NULL OR ws.filter_service_center_id IN (" . implode(', ', $ph) . ")) ";
+            }
+        }
+
+        $sql .= " ORDER BY wq.id DESC LIMIT {$safeLimit}";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);

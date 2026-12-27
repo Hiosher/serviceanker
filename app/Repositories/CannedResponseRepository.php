@@ -122,6 +122,7 @@ class CannedResponseRepository
         ?string $searchQuery = null,
         bool $onlyActive = false,
         bool $includeGlobalWhenFiltered = true,
+        ?array $allowedServiceCenterIds = null,
     ): array {
         $sql = "
             SELECT cr.*,
@@ -146,6 +147,18 @@ class CannedResponseRepository
                 $sql .= " AND cr.`service_center_id` = :sc_id";
             }
             $params[':sc_id'] = $serviceCenterId;
+        } elseif ($allowedServiceCenterIds !== null) {
+            if ($allowedServiceCenterIds === []) {
+                $sql .= " AND cr.`service_center_id` IS NULL";
+            } else {
+                $ph = [];
+                foreach (array_values(array_unique($allowedServiceCenterIds)) as $idx => $ascId) {
+                    $k = ':cr_asc_' . $idx;
+                    $ph[] = $k;
+                    $params[$k] = $ascId;
+                }
+                $sql .= " AND (cr.`service_center_id` IS NULL OR cr.`service_center_id` IN (" . implode(', ', $ph) . "))";
+            }
         }
 
         if ($category !== null && trim($category) !== '') {
@@ -179,9 +192,10 @@ class CannedResponseRepository
     /**
      * Liefert alle aktiven Textbausteine, die für ein konkretes Service-Center (inkl. globaler Vorlagen) verfügbar sind.
      *
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<CannedResponse>
      */
-    public function findActiveForServiceCenter(?int $serviceCenterId = null, ?string $searchQuery = null): array
+    public function findActiveForServiceCenter(?int $serviceCenterId = null, ?string $searchQuery = null, ?array $allowedServiceCenterIds = null): array
     {
         return $this->findAll(
             serviceCenterId:           $serviceCenterId,
@@ -189,6 +203,7 @@ class CannedResponseRepository
             searchQuery:               $searchQuery,
             onlyActive:                true,
             includeGlobalWhenFiltered: true,
+            allowedServiceCenterIds:   $allowedServiceCenterIds,
         );
     }
 

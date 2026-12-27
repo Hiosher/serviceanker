@@ -259,15 +259,14 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 chmod 600 "$ENV_FILE" 2>/dev/null || true
 
-# Hilfsfunktion: Wert in .env sicher & atomar setzen ohne sed-Sonderzeichen-Interpolation (MED-16)
+# Hilfsfunktion: Wert in .env sicher & atomar setzen ohne sed-Sonderzeichen-Interpolation (MED-16, SA-M21)
 set_env_var() {
     local key="$1"
     local value="$2"
     local tmp_file
-    tmp_file="${ENV_FILE}.tmp.$$"
+    tmp_file="$(umask 077 && mktemp "${ENV_FILE}.tmp.XXXXXX")"
     (
         umask 077
-        : > "$tmp_file"
         chmod 600 "$tmp_file" 2>/dev/null || true
         local found=false
         while IFS= read -r line || [ -n "$line" ]; do
@@ -281,8 +280,8 @@ set_env_var() {
         if [ "$found" != "true" ]; then
             printf '%s=%s\n' "$key" "$value" >> "$tmp_file"
         fi
-    )
-    mv "$tmp_file" "$ENV_FILE"
+    ) || { rm -f "$tmp_file"; return 1; }
+    mv -f "$tmp_file" "$ENV_FILE"
     chmod 600 "$ENV_FILE" 2>/dev/null || true
 }
 
@@ -849,7 +848,7 @@ wait_for_db_ready() {
 find_working_root_password() {
     local candidate
     for candidate in "$@"; do
-        if [ -n "$candidate" ] && docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$candidate" db mysql -u root -e "SELECT 1;" >/dev/null 2>&1; then
+        if [ -n "$candidate" ] && MYSQL_PWD="$candidate" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u root -e "SELECT 1;" >/dev/null 2>&1; then
             printf '%s' "$candidate"
             return 0
         fi
@@ -864,11 +863,11 @@ apply_mysql_least_privilege_grants() {
     if [ "$mode" = "exec" ]; then
         docker compose "${COMPOSE_ARGS[@]}" exec -T app php \
             cli/generate_db_grants.php --driver=mysql --env=docker-local "$@" \
-            | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$root_pw" db mysql -u root >/dev/null
+            | MYSQL_PWD="$root_pw" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u root >/dev/null
     else
         docker compose "${COMPOSE_ARGS[@]}" run --rm -T --no-deps --entrypoint php app \
             cli/generate_db_grants.php --driver=mysql --env=docker-local "$@" \
-            | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$root_pw" db mysql -u root >/dev/null
+            | MYSQL_PWD="$root_pw" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u root >/dev/null
     fi
 }
 
@@ -1039,7 +1038,7 @@ if [ "${db_choice:-1}" = "1" ]; then
     NEED_DB_SYNC=false
     if [ "$PASSWORD_CHANGED" = "true" ]; then
         NEED_DB_SYNC=true
-    elif ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_PASS" db mysql -u "$DB_USER" -e "SELECT 1;" >/dev/null 2>&1; then
+    elif ! MYSQL_PWD="$DB_PASS" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u "$DB_USER" -e "SELECT 1;" >/dev/null 2>&1; then
         NEED_DB_SYNC=true
     fi
 
@@ -1057,7 +1056,7 @@ if [ "${db_choice:-1}" = "1" ]; then
                 SYNC_SQL="${SYNC_SQL} GRANT ALL PRIVILEGES ON \`${SAFE_SQL_DB}\`.* TO '${SAFE_SQL_USER}'@'%';"
             fi
             SYNC_SQL="${SYNC_SQL} ALTER USER 'root'@'%' IDENTIFIED BY '${SAFE_SQL_ROOT_PW}'; ALTER USER 'root'@'localhost' IDENTIFIED BY '${SAFE_SQL_ROOT_PW}'; FLUSH PRIVILEGES;"
-            if printf '%s\n' "$SYNC_SQL" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$ACTIVE_ROOT_PW" db mysql -u root >/dev/null 2>&1; then
+            if printf '%s\n' "$SYNC_SQL" | MYSQL_PWD="$ACTIVE_ROOT_PW" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u root >/dev/null 2>&1; then
                 ACTIVE_ROOT_PW="$DB_ROOT_PASS"
                 t_echo \
                     "✅ Datenbank-Passwörter im MySQL-Volumen erfolgreich synchronisiert." \
@@ -1106,7 +1105,7 @@ if [ "${db_choice:-1}" = "1" ]; then
                     "❌ Error: Creating least-privilege users via cli/generate_db_grants.php failed."
                 exit 1
             fi
-            if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_MIG_PASS" db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
+            if ! MYSQL_PWD="$DB_MIG_PASS" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
                 t_err \
                     "❌ Fehler: Anmeldung des Migrations-Users '${DB_MIG_USER}' nach Provisionierung fehlgeschlagen." \
                     "❌ Error: Login of migration user '${DB_MIG_USER}' failed after provisioning."
@@ -1116,7 +1115,7 @@ if [ "${db_choice:-1}" = "1" ]; then
             t_echo \
                 "✅ Least-Privilege-Datenbankbenutzer erfolgreich angelegt." \
                 "✅ Least-privilege database users created successfully."
-        elif docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_MIG_PASS" db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
+        elif MYSQL_PWD="$DB_MIG_PASS" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u "$DB_MIG_USER" -e "SELECT 1;" >/dev/null 2>&1; then
             t_echo \
                 "ℹ️  Migrations-User '${DB_MIG_USER}' ist bereits aktiv (ohne Root-Abgleich)." \
                 "ℹ️  Migration user '${DB_MIG_USER}' is already active (without root reconciliation)."
@@ -1151,7 +1150,7 @@ if [ "$LP_APPLIED" = "true" ] && [ -n "$ACTIVE_ROOT_PW" ]; then
         exit 1
     fi
     if [ "$HAS_LP_AUDITOR" = "true" ]; then
-        if ! docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$DB_AUD_PASS" db mysql -u "$DB_AUD_USER" "$DB_NAME" -e "SELECT COUNT(*) FROM audit_logs;" >/dev/null 2>&1; then
+        if ! MYSQL_PWD="$DB_AUD_PASS" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u "$DB_AUD_USER" "$DB_NAME" -e "SELECT COUNT(*) FROM audit_logs;" >/dev/null 2>&1; then
             t_err \
                 "⚠️  Hinweis: Revisor-Lesezugriff für '${DB_AUD_USER}' auf audit_logs konnte nicht bestätigt werden." \
                 "⚠️  Notice: Read-only auditor access for '${DB_AUD_USER}' on audit_logs could not be verified."
@@ -1168,7 +1167,7 @@ elif [ "${db_choice:-1}" = "1" ] && [ "$HAS_LP_AUDITOR" = "true" ] && [ -n "$ACT
     SAFE_SQL_AUD_USER=$(sql_escape_literal "$DB_AUD_USER")
     SAFE_SQL_AUD_PW=$(sql_escape_literal "$DB_AUD_PASS")
     AUD_SQL="CREATE USER IF NOT EXISTS '${SAFE_SQL_AUD_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_AUD_PW}'; ALTER USER '${SAFE_SQL_AUD_USER}'@'%' IDENTIFIED BY '${SAFE_SQL_AUD_PW}'; REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${SAFE_SQL_AUD_USER}'@'%'; GRANT SELECT ON \`${SAFE_SQL_DB}\`.\`audit_logs\` TO '${SAFE_SQL_AUD_USER}'@'%'; FLUSH PRIVILEGES;"
-    if printf '%s\n' "$AUD_SQL" | docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD="$ACTIVE_ROOT_PW" db mysql -u root >/dev/null 2>&1; then
+    if printf '%s\n' "$AUD_SQL" | MYSQL_PWD="$ACTIVE_ROOT_PW" docker compose "${COMPOSE_ARGS[@]}" exec -T -e MYSQL_PWD db mysql -u root >/dev/null 2>&1; then
         t_echo \
             "✅ Revisor-User '${DB_AUD_USER}' erfolgreich eingerichtet." \
             "✅ Auditor user '${DB_AUD_USER}' provisioned successfully."

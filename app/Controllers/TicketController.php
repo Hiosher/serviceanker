@@ -408,6 +408,11 @@ final readonly class TicketController
         $assignedAgentId = null;
         $targetStatus = null;
         if ($action === 'assign') {
+            // SA-H19: Massen-Zuweisung erfordert explizit die Berechtigung ticket.assign (analog zur Einzelzuweisung)
+            if ((string) Session::get('role_slug', 'requester') !== 'admin' && !Session::hasPermission('ticket.assign')) {
+                Response::abort($request, 403, Translator::trans('tickets.messages.bulk_forbidden'));
+                return;
+            }
             $rawAgentId = trim((string) $request->input('assigned_agent_id', ''));
             $assignedAgentId = ($rawAgentId !== '' && ctype_digit($rawAgentId) && (int) $rawAgentId > 0)
                 ? (int) $rawAgentId
@@ -524,15 +529,6 @@ final readonly class TicketController
             ? $this->statusPageService->getActivePortalBanners()
             : [];
 
-        $selectedCi = null;
-        $ciIdParam = $request->input('ci_id');
-        $assetTagParam = $request->input('asset_tag');
-        if ($ciIdParam !== null && is_numeric($ciIdParam)) {
-            $selectedCi = $this->cmdbService->getCiById((int) $ciIdParam);
-        } elseif ($assetTagParam !== null && trim((string) $assetTagParam) !== '') {
-            $selectedCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
-        }
-
         $currentUserId = (int) Session::get('user_id', 0);
         $activeUsers = [];
         if (!Session::isReadOnlyRevisor() && $this->userRepository !== null) {
@@ -545,10 +541,27 @@ final readonly class TicketController
         $availableCis = [];
         $modService = new \App\Services\ModuleManagementService();
         $isCmdbModuleEnabled = $modService->isEnabled(\App\Enums\SystemModule::CMDB);
-        if ($isCmdbModuleEnabled && ($isStaff || Session::hasPermission('cmdb.view'))) {
+        $canViewCmdb = $isCmdbModuleEnabled && ($isStaff || Session::hasPermission('cmdb.view') || $roleSlug === 'admin' || Session::isReadOnlyRevisor());
+        if ($canViewCmdb) {
             try {
                 $availableCis = $this->cmdbService->getAllCis();
             } catch (Throwable) {}
+        }
+
+        // SA-M12: CI-Vorbelegung nur bei aktivem CMDB-Modul und cmdb.view (oder eigenem Asset) zulassen
+        $selectedCi = null;
+        if ($isCmdbModuleEnabled) {
+            $ciIdParam = $request->input('ci_id');
+            $assetTagParam = $request->input('asset_tag');
+            $candidateCi = null;
+            if ($ciIdParam !== null && is_numeric($ciIdParam)) {
+                $candidateCi = $this->cmdbService->getCiById((int) $ciIdParam);
+            } elseif ($assetTagParam !== null && trim((string) $assetTagParam) !== '') {
+                $candidateCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
+            }
+            if ($candidateCi !== null && ($canViewCmdb || ($currentUserId > 0 && $candidateCi->ownerId === $currentUserId))) {
+                $selectedCi = $candidateCi;
+            }
         }
 
         View::render('tickets/create_incident', [

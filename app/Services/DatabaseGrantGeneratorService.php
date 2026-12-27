@@ -453,8 +453,9 @@ final class DatabaseGrantGeneratorService
 
     private function escapeMysqlString(string $value): string
     {
+        // SA-L01: Standard-SQL-Verdopplung (' -> '') plus Backslash-Escaping (\ -> \\), damit weder Standard-MySQL noch NO_BACKSLASH_ESCAPES aus dem Literal ausbrechen können
         $sanitized = str_replace(["\0", "\r", "\n"], '', $value);
-        return strtr($sanitized, ['\\' => '\\\\', "'" => "\\'"]);
+        return str_replace(['\\', "'"], ['\\\\', "''"], $sanitized);
     }
 
     private function escapeMysqlIdent(string $ident): string

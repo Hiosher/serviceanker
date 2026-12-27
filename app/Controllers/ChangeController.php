@@ -279,14 +279,27 @@ final readonly class ChangeController
             ));
         }
 
+        // SA-M12: CMDB-Assets in /changes/create nur bei cmdb.view (oder eigene Assets) ausgeben
+        $canViewCmdbAssets = $this->moduleService->isEnabled(SystemModule::CMDB)
+            && ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('cmdb.view') || !$isRequesterOnly);
+        $visibleAssets = [];
+        if ($canViewCmdbAssets) {
+            $visibleAssets = $this->cmdbRepository->findAll();
+        } elseif ($this->moduleService->isEnabled(SystemModule::CMDB) && $userId > 0) {
+            $visibleAssets = array_values(array_filter(
+                $this->cmdbRepository->findAll(),
+                static fn($a): bool => $a->ownerId === $userId
+            ));
+        }
+
         View::render('changes/create', [
             'pageTitle'          => Translator::trans('changes.page_titles.create'),
             'isRequesterOnly'    => $isRequesterOnly,
             'changeTemplates'    => $changeTemplates,
             'selectedTemplate'   => $selectedTemplate,
             'deploymentTypes'    => $this->changeService->listDeploymentTypes(onlyActive: true),
-            'assets'             => $this->moduleService->isEnabled(SystemModule::CMDB) ? $this->cmdbRepository->findAll() : [],
-            'services'           => $this->moduleService->isEnabled(SystemModule::STATUS_PAGE) ? ($this->statusPageRepository?->findAllServices(publicOnly: false) ?? []) : [],
+            'assets'             => $visibleAssets,
+            'services'           => $this->moduleService->isEnabled(SystemModule::STATUS_PAGE) ? ($this->statusPageRepository?->findAllServices(publicOnly: $isRequesterOnly) ?? []) : [],
             'problems'           => $problems,
             'prefilledProblemId' => $prefilledProblem !== null ? $prefilledProblem->id : 0,
             'prefilledProblem'   => $prefilledProblem,
@@ -347,10 +360,10 @@ final readonly class ChangeController
             $canPublishMaintenance = $isSystemAdmin
                 || Session::hasPermission('change.manage')
                 || Session::hasPermission('service_status.manage');
+            // SA-H18: Emergency Fast-Track (CAB-Umgehung) erfordert explizit change.approve_emergency, change.manage oder Admin (niemals nur change.edit)
             $canEmergencyFastTrack = $isSystemAdmin
                 || Session::hasPermission('change.approve_emergency')
-                || Session::hasPermission('change.manage')
-                || Session::hasPermission('change.edit');
+                || Session::hasPermission('change.manage');
 
             if ($scId > 0 && !$this->canAccessChangeServiceCenter($scId, $userId)) {
                 throw new AuthorizationException(Translator::trans('changes.messages.confidential_center_denied'));
@@ -594,8 +607,8 @@ final readonly class ChangeController
             }
         }
 
-        $canEdit = !$isRequesterOnly && !Session::isReadOnlyRevisor() && (Session::hasPermission('change.edit') || Session::hasPermission('change.manage') || in_array($roleSlug, ['admin', 'teamlead'], true));
-        $canImplement = !$isRequesterOnly && !Session::isReadOnlyRevisor() && (Session::hasPermission('change.implement') || Session::hasPermission('change.manage') || in_array($roleSlug, ['admin', 'teamlead'], true));
+        $canEdit = !$isRequesterOnly && !Session::isReadOnlyRevisor() && (Session::hasPermission('change.edit') || Session::hasPermission('change.manage') || $roleSlug === 'admin');
+        $canImplement = !$isRequesterOnly && !Session::isReadOnlyRevisor() && (Session::hasPermission('change.implement') || Session::hasPermission('change.manage') || $roleSlug === 'admin');
         $canEditChange = !Session::isReadOnlyRevisor()
             && !$change->isTerminal()
             && ($canEdit || ($change->changePhase === ChangePhase::DRAFT && $change->requesterId === $userId));
@@ -956,7 +969,7 @@ final readonly class ChangeController
     {
         $changeId = (int) $id;
         $userId   = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        $roleSlug = (string) Session::get('role_slug', 'requester');
         $file     = $request->file('attachment');
 
         try {
@@ -985,7 +998,7 @@ final readonly class ChangeController
         $changeId     = (int) $id;
         $attachmentId = (int) $attachmentId;
         $userId       = (int) Session::get('user_id', 0);
-        $roleSlug     = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        $roleSlug     = (string) Session::get('role_slug', 'requester');
 
         try {
             $change = $this->changeService->getById($changeId);
@@ -1154,6 +1167,8 @@ final readonly class ChangeController
         try {
             $this->assertCanAccessChange($changeId, $userId);
             if ($ticketId > 0) {
+                // SA-M14: Vertraulichkeit der verknüpften Ticket-Seite auch beim Entknüpfen prüfen
+                $this->assertCanReadTicket($ticketId, $userId);
                 $this->changeService->unlinkTicket($changeId, $ticketId, $userId);
                 Session::flash('success', Translator::trans('changes.messages.ticket_unlinked'));
             }
@@ -1257,7 +1272,7 @@ final readonly class ChangeController
             return false;
         }
         $isStaffEditor = !$this->isRequesterOnly($roleSlug)
-            && (Session::hasPermission('change.edit') || Session::hasPermission('change.manage') || in_array($roleSlug, ['admin', 'teamlead'], true));
+            && (Session::hasPermission('change.edit') || Session::hasPermission('change.manage') || $roleSlug === 'admin');
         if ($isStaffEditor && $this->canAccessChangeServiceCenter($change->serviceCenterId, $userId)) {
             return true;
         }

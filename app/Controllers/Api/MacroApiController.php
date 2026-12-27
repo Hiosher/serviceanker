@@ -91,10 +91,12 @@ final readonly class MacroApiController
         }
 
         $agent = $userId > 0 ? $this->userRepository->findById($userId) : null;
+        $allowedScIds = $serviceCenterId === null ? $this->resolveAllowedServiceCenterIdsForSession($userId) : null;
 
         $items = $this->cannedResponseService->listActiveForServiceCenter(
-            serviceCenterId: $serviceCenterId,
-            searchQuery:     $searchQuery !== '' ? $searchQuery : null,
+            serviceCenterId:         $serviceCenterId,
+            searchQuery:             $searchQuery !== '' ? $searchQuery : null,
+            allowedServiceCenterIds: $allowedScIds,
         );
 
         $payload = [];
@@ -143,7 +145,8 @@ final readonly class MacroApiController
             return;
         }
 
-        $macros = $this->macroExecutionService->listActiveForServiceCenter($serviceCenterId);
+        $allowedScIds = $serviceCenterId === null ? $this->resolveAllowedServiceCenterIdsForSession($userId) : null;
+        $macros = $this->macroExecutionService->listActiveForServiceCenter($serviceCenterId, $allowedScIds);
 
         Response::json([
             'success' => true,
@@ -151,6 +154,44 @@ final readonly class MacroApiController
             'data'    => array_map(static fn($m): array => $m->toArray(), $macros),
             'error'   => null,
         ]);
+    }
+
+    /**
+     * Löst die erlaubten Service-Center-IDs für den aktuellen Session-Benutzer auf,
+     * wenn `/api/canned-responses` oder `/api/macros` ohne `service_center_id` aufgerufen wird (SA-H16).
+     *
+     * @return list<int>|null `null` = alle Center sichtbar (System-Admin / Revisor / service_center.view_all)
+     */
+    private function resolveAllowedServiceCenterIdsForSession(int $userId): ?array
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if (
+            $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor()
+            || Session::hasPermission('service_center.view_all')
+        ) {
+            return null;
+        }
+
+        if ($userId <= 0) {
+            return [];
+        }
+
+        try {
+            $scopeService = \App\Core\Container::getInstance()->get(\App\Services\ServiceCenterScopeService::class);
+            if ($scopeService instanceof \App\Services\ServiceCenterScopeService) {
+                $allowed = $scopeService->resolveVisibleServiceCenterIdsForUser(
+                    userId:      $userId,
+                    roleSlug:    $roleSlug,
+                    permissions: array_values(array_map('strval', (array) Session::get('permissions', []))),
+                );
+                return $allowed;
+            }
+        } catch (Throwable) {
+            // Fail-Closed: nur globale Einträge ohne Center-Zuordnung zeigen
+        }
+
+        return [];
     }
 
     /**

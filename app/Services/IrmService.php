@@ -32,6 +32,7 @@ use App\Enums\IrmCampaignType;
 use App\Enums\IrmDecision;
 use App\Enums\IrmDeltaStatus;
 use App\Enums\IrmEntitlementStatus;
+use App\Enums\IrmProvisioningType;
 use App\Enums\IrmQueueAction;
 use App\Enums\IrmQueueStatus;
 use App\Enums\IrmSollCaptureProvisionMode;
@@ -1053,6 +1054,18 @@ final readonly class IrmService
             $accountDeactivated = false;
             if ($dto->deactivateAccount && $user->isActive) {
                 $this->userRepository->deactivateUser($dto->userId, $this->clock->now());
+                // SA-M03: In-TX Post-Check gegen parallele Admin-Deaktivierung (TOCTOU-Schutz)
+                if ($user->isSystemAdmin() && $this->userRepository->countActiveAdmins() < UserService::MIN_ACTIVE_ADMINS) {
+                    throw new ValidationException(
+                        'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
+                    );
+                }
+                // SA-M02: Aktive Stellvertretungen bei Konto-Deaktivierung entziehen
+                try {
+                    (new \App\Repositories\UserDeputyRepository($this->pdo))->deactivateByDeputyUserId($dto->userId, $this->clock->now());
+                } catch (Throwable) {
+                    // Tolerant in isolierten Mock-PDO-Tests
+                }
                 $accountDeactivated = true;
             }
 
@@ -1297,6 +1310,9 @@ final readonly class IrmService
         if ($entitlement === null || $entitlement->ciId !== $dto->ciId) {
             throw new NotFoundException("Die Berechtigung #{$dto->entitlementId} gehört nicht zur gewählten Anwendung.");
         }
+        if (!$entitlement->isActive) {
+            throw new ValidationException('Inaktive Berechtigungen können nicht mehr beantragt werden.');
+        }
 
         $justification = trim($dto->justification);
         if (strlen($justification) < 5) {
@@ -1305,10 +1321,15 @@ final readonly class IrmService
 
         $validUntil = null;
         if ($dto->validityType === 'temporary') {
-            if (empty($dto->validUntil)) {
+            $rawValidUntil = trim((string) ($dto->validUntil ?? ''));
+            if ($rawValidUntil === '') {
                 throw new ValidationException('Bei befristeten Berechtigungen muss ein Ablaufdatum angegeben werden.');
             }
-            $validUntil = $dto->validUntil;
+            $parsedDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $rawValidUntil);
+            if ($parsedDate === false || $parsedDate->format('Y-m-d') !== $rawValidUntil) {
+                throw new ValidationException('Das Ablaufdatum muss im gültigen ISO-Format JJJJ-MM-TT angegeben werden.');
+            }
+            $validUntil = $rawValidUntil;
         }
 
         $isPositionRecipient = ($dto->recipientType === 'position' || ($dto->targetPositionId !== null && $dto->targetPositionId > 0 && $dto->targetUserId === null));
@@ -1334,6 +1355,9 @@ final readonly class IrmService
         $position = $this->irmRepository->findPositionById($dto->targetPositionId);
         if ($position === null) {
             throw new NotFoundException("Die gewählte organisatorische Stelle #{$dto->targetPositionId} existiert nicht.");
+        }
+        if (!$position->isActive) {
+            throw new ValidationException('Für eine deaktivierte organisatorische Stelle können keine Berechtigungen beantragt werden.');
         }
 
         // Prüfen, ob Berechtigung bereits im Sollkonzept der Stelle hinterlegt ist oder bereits beantragt wurde (F-104)
@@ -1514,6 +1538,9 @@ final readonly class IrmService
         $targetUser = $this->userRepository->findById($dto->targetUserId);
         if ($targetUser === null) {
             throw new NotFoundException("Der gewählte Benutzer #{$dto->targetUserId} existiert nicht.");
+        }
+        if (!$targetUser->isActive || $targetUser->isAnonymized) {
+            throw new ValidationException('Für deaktivierte oder anonymisierte Benutzerkonten können keine Berechtigungen beantragt werden.');
         }
 
         $exceptionJustification = $dto->exceptionJustification !== null ? trim($dto->exceptionJustification) : null;
@@ -2320,6 +2347,14 @@ final readonly class IrmService
 
         $this->assertItemPhaseMutable($campaign, $item);
 
+        // SA-M05: Regularisierung darf ausschließlich für noch offene UNAUTHORIZED-Delta-Funde erfolgen
+        if ($item->deltaStatus !== IrmDeltaStatus::UNAUTHORIZED) {
+            throw new ValidationException('Nur als unberechtigt (Ist ohne Soll) erkannte Einträge können nachträglich legitimiert werden.');
+        }
+        if ($item->decision !== IrmDecision::PENDING) {
+            throw new ValidationException('Dieser Rezertifizierungs-Eintrag wurde bereits entschieden und kann nicht erneut legitimiert werden.');
+        }
+
         $isOverride = $this->assertCanActAsReviewer($campaign, $dto->reviewerId, $item->userId);
 
         if ($item->userId === null) {
@@ -2335,12 +2370,21 @@ final readonly class IrmService
             throw new ValidationException('Bitte eine Begründung für die nachträgliche Legitimierung (Ausnahme) angeben.');
         }
 
+        // SA-M05: Strikte Datumsprüfung (Y-m-d) für optionale Befristung
+        $validUntil = ($dto->validUntil !== null && trim($dto->validUntil) !== '') ? trim($dto->validUntil) : null;
+        if ($validUntil !== null) {
+            $parsedUntil = DateTimeImmutable::createFromFormat('!Y-m-d', $validUntil);
+            if ($parsedUntil === false || $parsedUntil->format('Y-m-d') !== $validUntil) {
+                throw new ValidationException('Ungültiges Ablaufdatum (erwartetes Format: YYYY-MM-DD).');
+            }
+        }
+
         $decisionMode = $isOverride ? 'override' : ($campaign->reviewerId !== $dto->reviewerId ? 'deputy' : 'regular');
         $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
         try {
-            // Direktzuweisung (direct_exception) in irm_user_entitlements anlegen
+            // Direktzuweisung (direct_exception) in irm_user_entitlements anlegen (SA-I01: portables :valid_from statt CURRENT_DATE)
             $stmt = $this->pdo->prepare("
                 INSERT INTO irm_user_entitlements (
                     user_id, entitlement_id, assignment_type,
@@ -2350,14 +2394,15 @@ final readonly class IrmService
                 ) VALUES (
                     :user_id, :entitlement_id, 'direct_exception',
                     NULL, NULL, 'active',
-                    CURRENT_DATE, :valid_until, :last_certified_at,
+                    :valid_from, :valid_until, :last_certified_at,
                     :last_certified_by, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
                 )
             ");
             $stmt->execute([
                 ':user_id'           => $item->userId,
                 ':entitlement_id'    => $item->entitlementId,
-                ':valid_until'       => $dto->validUntil,
+                ':valid_from'        => $now->format('Y-m-d'),
+                ':valid_until'       => $validUntil,
                 ':last_certified_at' => $now->format('Y-m-d H:i:s'),
                 ':last_certified_by' => $dto->reviewerId,
             ]);
@@ -2507,6 +2552,41 @@ final readonly class IrmService
         }
 
         $isOverride = $this->assertCanActAsReviewer($campaign, $dto->reviewerId);
+
+        // SA-C02: Effektive Berechtigungen des Akteurs auflösen (fail-closed)
+        $effectiveRoleSlug = strtolower(trim($dto->actorRoleSlug));
+        $effectivePerms = array_values(array_map('strval', $dto->actorPermissions));
+        if ($effectiveRoleSlug === '' && $effectivePerms === []) {
+            $actorUser = $this->userRepository->findById($dto->reviewerId);
+            if ($actorUser !== null && $actorUser->isActive && !$actorUser->isAnonymized) {
+                $effectiveRoleSlug = strtolower(trim($actorUser->roleSlug));
+                try {
+                    $effectivePerms = $this->userRepository->findPermissionSlugsByRoleId($actorUser->roleId);
+                } catch (Throwable) {
+                    $effectivePerms = [];
+                }
+            }
+        }
+        $isSystemAdmin = ($effectiveRoleSlug === 'admin');
+        $canDirectProvision = $isSystemAdmin
+            || in_array('irm.admin', $effectivePerms, true)
+            || in_array('irm.entitlements.manage', $effectivePerms, true);
+        $canManagePositions = $isSystemAdmin
+            || in_array('irm.admin', $effectivePerms, true)
+            || in_array('irm.positions.manage', $effectivePerms, true);
+
+        if ($dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION && !$canDirectProvision) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Direkte Provisionierung aus einer Rezertifizierungs-Kampagne erfordert die Berechtigung irm.entitlements.manage oder irm.admin.',
+                403
+            );
+        }
+        if ($dto->recipientType !== 'user' && !$canManagePositions) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Das Ändern von Stellen-Sollkonzepten aus einer Rezertifizierungs-Kampagne erfordert die Berechtigung irm.positions.manage oder irm.admin.',
+                403
+            );
+        }
 
         $justification = trim($dto->justification);
         $justLen = function_exists('mb_strlen') ? mb_strlen($justification, 'UTF-8') : strlen($justification);
@@ -2771,16 +2851,30 @@ final readonly class IrmService
 
         $this->assertCanActAsReviewer($campaign, $reviewerId);
 
+        // SA-C02: Aus Phase-1-Kampagnen dürfen ausschließlich manuelle Katalog-Berechtigungen angelegt werden
+        // (keine automatisierten LDAP-Gruppen- oder Webhook-Provisionierungsziele ohne irm.entitlements.manage).
+        if (
+            $dto->provisioningType !== IrmProvisioningType::MANUAL_TICKET
+            || $dto->isAutoProvisionable
+            || ($dto->provisioningTarget !== null && trim($dto->provisioningTarget) !== '')
+            || $dto->provisioningConnectorId !== null
+        ) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Automatisierte Provisionierungsziele (LDAP-Gruppe / Webhook) dürfen nicht aus einer Rezertifizierungs-Kampagne heraus angelegt werden.',
+                403
+            );
+        }
+
         $scopedDto = new CreateIrmEntitlementDto(
             ciId:                    $campaign->ciId,
             name:                    $dto->name,
             identifier:              $dto->identifier,
             description:             $dto->description,
             riskLevel:               $dto->riskLevel,
-            isAutoProvisionable:     $dto->isAutoProvisionable,
-            provisioningType:        $dto->provisioningType,
-            provisioningTarget:      $dto->provisioningTarget,
-            provisioningConnectorId: $dto->provisioningConnectorId,
+            isAutoProvisionable:     false,
+            provisioningType:        IrmProvisioningType::MANUAL_TICKET,
+            provisioningTarget:      null,
+            provisioningConnectorId: null,
         );
 
         return $this->createEntitlement($scopedDto, $reviewerId, $ipAddress, $userAgent);

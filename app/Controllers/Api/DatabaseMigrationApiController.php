@@ -245,9 +245,14 @@ final class DatabaseMigrationApiController
             Response::jsonError(Translator::trans('admin_settings.database.api.unsupported_driver'), 400);
         }
 
+        $host = trim((string) ($src['host'] ?? ''));
+        if ($host === '') {
+            Response::jsonError('Datenbank-Host darf nicht leer sein.', 400);
+        }
+
         return [
             'driver'                   => $driver,
-            'host'                     => (string) ($src['host'] ?? '127.0.0.1'),
+            'host'                     => $host,
             'port'                     => !empty($src['port']) ? (int) $src['port'] : null,
             'database'                 => (string) ($src['database'] ?? 'serviceanker'),
             'username'                 => (string) ($src['username'] ?? ''),

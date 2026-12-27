@@ -776,7 +776,7 @@ final readonly class TicketAutoCloseService
 
         $ticketUrl     = $this->buildTicketDeepLink($ticket->id);
         $remainingDays = max(1, (int) ceil(max(1, $scheduledCloseAt->getTimestamp() - $now->getTimestamp()) / 86400));
-        $inReplyTo     = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $inReplyTo     = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
         $enqueuedAny   = false;
 
         foreach ($recipients as $requester) {
@@ -806,9 +806,10 @@ final readonly class TicketAutoCloseService
                 continue;
             }
 
-            $messageId = $requester->id === $ticket->requesterId
-                ? sprintf('<ticket-%d-auto-close-warning-%s@serviceanker.local>', $ticket->id, $now->format('U'))
-                : sprintf('<ticket-%d-auto-close-warning-u%d-%s@serviceanker.local>', $ticket->id, $requester->id, $now->format('U'));
+            $seed = $requester->id === $ticket->requesterId
+                ? sprintf('ticket-%d-auto-close-warning-%s', $ticket->id, $now->format('U'))
+                : sprintf('ticket-%d-auto-close-warning-u%d-%s', $ticket->id, $requester->id, $now->format('U'));
+            $messageId = $this->buildOpaqueMessageId($seed);
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -846,7 +847,7 @@ final readonly class TicketAutoCloseService
         $resolutionText = ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '')
             ? trim($ticket->resolutionSummary)
             : '';
-        $inReplyTo      = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $inReplyTo      = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
         $enqueuedAny    = false;
 
         foreach ($recipients as $requester) {
@@ -875,9 +876,10 @@ final readonly class TicketAutoCloseService
                 continue;
             }
 
-            $messageId = $requester->id === $ticket->requesterId
-                ? sprintf('<ticket-%d-auto-closed-%d@serviceanker.local>', $ticket->id, $ticket->version)
-                : sprintf('<ticket-%d-auto-closed-%d-u%d@serviceanker.local>', $ticket->id, $ticket->version, $requester->id);
+            $seed = $requester->id === $ticket->requesterId
+                ? sprintf('ticket-%d-auto-closed-%d', $ticket->id, $ticket->version)
+                : sprintf('ticket-%d-auto-closed-%d-u%d', $ticket->id, $ticket->version, $requester->id);
+            $messageId = $this->buildOpaqueMessageId($seed);
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -895,6 +897,20 @@ final readonly class TicketAutoCloseService
         }
 
         return $enqueuedAny;
+    }
+
+    /**
+     * Erzeugt deterministische, ohne APP_KEY nicht erratbare Message-IDs (SA-H11).
+     */
+    private function buildOpaqueMessageId(string $semanticKey): string
+    {
+        try {
+            $tag = substr(\App\Core\Crypto::signHmac($semanticKey, 'mail-message-id'), 0, 16);
+        } catch (Throwable) {
+            $tag = bin2hex(random_bytes(8));
+        }
+
+        return sprintf('<%s-%s@serviceanker.local>', $semanticKey, $tag);
     }
 
     /**

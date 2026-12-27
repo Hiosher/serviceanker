@@ -283,11 +283,24 @@ Beyond container and web server hardening, ServiceAnker enforces the following p
 | **Outbound Transport & SSRF** | Outbound HTTP clients exclusively use cURL with mandatory DNS resolution (`requireDnsResolution: true`), IP pinning (`CURLOPT_RESOLVE`), disabled redirects, and response-size caps (`UrlSafetyValidator::execCurlBounded()`). `ImapIngestService` enforces `/validate-cert` plus a strict flag allowlist; `SmtpClient` explicitly requires TLS 1.2+/1.3 with peer verification; `Database::buildDsnAndOptions()` strictly validates `ssl_mode`, `host`, and `database`. |
 | **Dual Control, Roles & Confidential Centers** | `User::$roleSlug` strictly separates built-in system admins (`roles.slug === 'admin'`) from `base_role`; SCIM/LDAP/OIDC cannot automatically assign dual-control roles; dual-control transitions execute atomically (`WHERE status = 'pending'`). Confidential service centers (`is_confidential = 1`) are isolated fail-closed across tickets, changes, problems, procurement, CMDB, status broadcasts, mail monitor, AI summaries, and KPI reporting. |
 
+### 9.1 Deep Hardening (Security Audit Phase 4)
+
+Following the comprehensive full-stack security audit, additional defense-in-depth invariants are enforced across all layers:
+
+| Domain | Production Security Invariant |
+|---|---|
+| **Directory Sync & Service Center Provenance** | `service_center_users.source` (migration `098`) explicitly separates `manual`, `ldap`, and `scim` memberships. LDAP and SCIM synchronizations prune only their own managed entries, never auto-assign confidential service centers (`is_confidential = 1`), and preserve manual memberships. |
+| **CAB Integrity & Tenant Boundaries** | Risk-relevant Change fields (`risk_level`, `impact_analysis`, `implementation_plan`, `backout_plan`, `service_center_id`, `category`, `change_type`) are write-protected after CAB approval (`SCHEDULED`/`IMPLEMENTING`/`PIR_REVIEW`; edits require returning to `ASSESSMENT`). Cross-entity endpoints (CMDB graph, mail monitor, VEX/CSV/PDF reports, webhook tokens, problem bulk resolve, internal procurement comments, IRM campaigns) consistently enforce `allowedServiceCenterIds` and `role_slug === 'admin'`. |
+| **Atomic Lockout & Fail-Closed Crypto** | Failed login and MFA attempts increment atomically in the database (`UserRepository::incrementFailedLoginAttempt()`). Webhooks (`WebhookQueueItem`, `WebhookSubscription`) and LLM configurations (`LlmConfiguration`) keep encrypted ciphertext in memory and enforce strict fail-closed decryption (`resolveSecretTokenOrFail()`, `resolveApiKeyOrFail()`). |
+| **Outbound Transport, Uploads & Parsers** | CSAF feed discovery and Defender TVM pagination restrict follow-up requests to same-origin (stripping auth headers on origin change) and cap request counts. ZIP imports use streaming extraction (`getStreamIndex`), PDF extraction enforces a cumulative 10 MB / 100-stream budget, `JsonParser` bounds size/depth/rows, and `Request::rawBody()` caps JSON payloads at 5 MB. `MarkdownHelper` enforces `rel="noopener noreferrer"` after the attribute loop, blocks `/\`/`/%5c`, and never expands code-block placeholders inside HTML tags. |
+| **CI/CD, Web Servers, Containers & CLI** | All GitHub Actions workflows pin actions to verified 40-character commit SHAs with top-level `permissions: {}`. Apache and IIS use case-insensitive dotfile blocks with `(?!well-known(?:/|$))` and `Header always setifempty` including error-page CSP. `docker-compose.yml` binds the web port to `127.0.0.1` by default (`APP_BIND_IP`), `bin/serviceanker-linux-sbom.sh` defaults to `--proto '=https'`, and `cli/generate_db_grants.php` protects output files against symlinks (`is_link` + `xb` + `rename()`). |
+
 ---
 
 ## 10. Open Items & Roadmap
 
-- [x] **Elimination of Inline JS & Strict Script CSP:** Fully completed across all PHP views (`0` `<script>`, `0` `<style>`, `0` `on*=` handlers; verified automatically by Checks 11 & 12 in `bin/verify_docs.php`). Remaining legacy `style="..."` attributes are being phased out incrementally so `style-src 'unsafe-inline'` can also be removed.
+- [x] **Elimination of Inline JS & Strict Script CSP:** Fully completed across all PHP views (`0` `<script>`, `0` `<style>`, `0` `on*=` handlers; verified automatically by Checks 11 & 12 in `bin/verify_docs.php`).
+- [ ] **Legacy CSP Ratchet `style-src 'unsafe-inline'`:** Remaining inline `style="..."` attributes in legacy views and dynamic chart/progress bars are being phased out incrementally so `style-src 'unsafe-inline'` can eventually be removed. All non-sensitive UI state cookies (`theme.js`, `table_viewport.js`, `sidebar.js`) conditionally set the `; Secure` flag over HTTPS.
 - **Web Application Firewall (WAF):** ModSecurity / OWASP Core Rule Set or Coraza WAF should be deployed at the **reverse proxy** (Caddy/Nginx) to keep the application container lean.
-- [x] **Run Container as Non-Root:** Fully implemented (`USER www-data`, Apache `Listen 8080`, `cap_drop: ALL`).
+- [x] **Run Container as Non-Root:** Fully implemented (`USER www-data`, Apache `Listen 8080`, `cap_drop: ALL`, default loopback bind `APP_BIND_IP=127.0.0.1`).
 - [x] **Pin Mailpit Image to a Fixed Version:** Implemented (`axllent/mailpit:v1.22.3`).

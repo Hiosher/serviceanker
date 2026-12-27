@@ -398,6 +398,7 @@ final class LdapIntegrationTest
             public function __construct(PDO $pdo, public array &$created) { parent::__construct($pdo); }
             public function findByLdapGuid(string $guid): ?User { return null; }
             public function findByUsername(string $username): ?User { return null; }
+            public function findByEmail(string $email): ?User { return null; }
             public function findByIdentifier(string $identifier): ?User { return null; }
             public function createLdapUser(
                 string $username,

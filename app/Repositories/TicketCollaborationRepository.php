@@ -276,15 +276,26 @@ class TicketCollaborationRepository
         } catch (Throwable) {
         }
 
-        // 3. LDAP-Gruppe (strikt über gemappte Rollen-ID, analog F-039)
+        // 3. LDAP-Gruppe (SA-C01: nur echte LDAP-Konten inkl. SC-Mitgliedschaft bei SC-Mapping)
         try {
             $stmt = $this->pdo->prepare("
                 SELECT DISTINCT tc.`ticket_id`
                 FROM `ticket_collaborations` tc
                 INNER JOIN `ldap_group_mappings` lgm ON lgm.`group_name` = tc.`target_ldap_group_name`
-                INNER JOIN `users` u ON u.`id` = :user_id AND u.`role_id` = lgm.`target_role_id`
+                INNER JOIN `users` u ON u.`id` = :user_id
+                    AND u.`auth_source` = 'ldap'
+                    AND u.`role_id` = lgm.`target_role_id`
                 WHERE {$statusClause}
                   AND tc.`target_type` = 'ldap_group'
+                  AND (
+                      lgm.`target_service_center_id` IS NULL
+                      OR EXISTS (
+                          SELECT 1
+                          FROM `service_center_users` scu
+                          WHERE scu.`service_center_id` = lgm.`target_service_center_id`
+                            AND scu.`user_id` = u.`id`
+                      )
+                  )
             ");
             $stmt->execute([':user_id' => $userId]);
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $tid) {
@@ -343,22 +354,6 @@ class TicketCollaborationRepository
                 WHERE {$statusClause}
                   AND tc.`target_type` = 'service_center'
                   AND cgm.`user_id` = :user_id
-            ");
-            $stmt->execute([':user_id' => $userId]);
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $tid) {
-                $ticketIds[(int) $tid] = true;
-            }
-        } catch (Throwable) {
-        }
-
-        try {
-            $stmt = $this->pdo->prepare("
-                SELECT DISTINCT tc.`ticket_id`
-                FROM `ticket_collaborations` tc
-                INNER JOIN `ldap_group_mappings` lgm ON lgm.`target_service_center_id` = tc.`target_service_center_id`
-                INNER JOIN `users` u ON u.`id` = :user_id AND u.`role_id` = lgm.`target_role_id`
-                WHERE {$statusClause}
-                  AND tc.`target_type` = 'service_center'
             ");
             $stmt->execute([':user_id' => $userId]);
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $tid) {

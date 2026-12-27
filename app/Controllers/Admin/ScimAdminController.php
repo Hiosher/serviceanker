@@ -68,7 +68,7 @@ final readonly class ScimAdminController
                 name:        $name,
                 expiresAt:   $expiresAt,
                 actorUserId: $actorUserId
-            ));
+            ), $request->ip(), $request->userAgent());
 
             Session::flash('success', Translator::trans('admin_settings.scim.flash.token_created', ['name' => $name]));
             Session::flash('new_scim_token', $result['plainTextToken']);
@@ -86,7 +86,7 @@ final readonly class ScimAdminController
         $actorUserId = (int) Session::get('user_id', 0);
 
         try {
-            $this->scimService->revokeToken((int) $id, $actorUserId);
+            $this->scimService->revokeToken((int) $id, $actorUserId, $request->ip(), $request->userAgent());
             Session::flash('success', Translator::trans('admin_settings.scim.flash.token_revoked'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
@@ -110,7 +110,7 @@ final readonly class ScimAdminController
                 scimGroupName:         $groupName,
                 targetRoleId:          $roleId,
                 targetServiceCenterId: $scId
-            ), $actorUserId);
+            ), $actorUserId, $request->ip(), $request->userAgent());
 
             Session::flash('success', Translator::trans('admin_settings.scim.flash.mapping_created', ['group' => $groupName]));
         } catch (ValidationException $e) {
@@ -127,7 +127,7 @@ final readonly class ScimAdminController
         $actorUserId = (int) Session::get('user_id', 0);
 
         try {
-            $this->scimService->deleteGroupMapping((int) $id, $actorUserId);
+            $this->scimService->deleteGroupMapping((int) $id, $actorUserId, $request->ip(), $request->userAgent());
             Session::flash('success', Translator::trans('admin_settings.scim.flash.mapping_deleted'));
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());

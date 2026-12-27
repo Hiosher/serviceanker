@@ -122,6 +122,9 @@ final readonly class IrmProvisioningConnectorService
         if ($dto->authType->requiresSecret() && $rawSecret === '') {
             throw new ValidationException(Translator::trans('irm.connectors.validation_secret_required'));
         }
+        if ($rawSecret !== '' && strpbrk($rawSecret, "\r\n\0") !== false) {
+            throw new ValidationException(Translator::trans('irm.connectors.secret_invalid_chars', ['name' => $name]));
+        }
 
         $encryptedSecret = ($dto->authType->requiresSecret() && $rawSecret !== '')
             ? Crypto::encrypt($rawSecret)
@@ -210,18 +213,26 @@ final readonly class IrmProvisioningConnectorService
             }
         }
 
-        // Anti-Credential-Rebinding: Bei geänderter Ziel-URL darf ein zuvor gespeichertes Secret
-        // niemals stillschweigend auf den neuen Endpunkt übertragen werden.
+        // Anti-Credential-Rebinding (SA-M06): Bei geänderter Ziel-URL, Auth-Typ-Wechsel (z. B. hmac_sha256 -> bearer)
+        // oder geänderten Auth-Header-Namen darf ein gespeichertes Secret niemals stillschweigend weiterverwendet werden.
         $targetChanged = $this->normalizeUrlForComparison($existing->targetUrl) !== $this->normalizeUrlForComparison($targetUrl);
+        $authTypeChanged = $existing->authType !== $dto->authType;
+        $headerNameChanged = $dto->authType === IrmConnectorAuthType::API_KEY_HEADER
+            && strcasecmp((string) ($existing->authHeaderName ?? ''), (string) ($headerName ?? '')) !== 0;
+        $rebindBlocked = $targetChanged || $authTypeChanged || $headerNameChanged;
         $submittedSecret = $dto->authSecret !== null ? trim($dto->authSecret) : '';
+
+        if ($submittedSecret !== '' && strpbrk($submittedSecret, "\r\n\0") !== false) {
+            throw new ValidationException(Translator::trans('irm.connectors.secret_invalid_chars', ['name' => $name]));
+        }
 
         if (!$dto->authType->requiresSecret()) {
             $encryptedSecret = null;
         } elseif ($submittedSecret !== '') {
             $encryptedSecret = Crypto::encrypt($submittedSecret);
-        } elseif ($dto->clearSecret || $targetChanged) {
+        } elseif ($dto->clearSecret || $rebindBlocked) {
             throw new ValidationException(
-                $targetChanged
+                $rebindBlocked
                     ? Translator::trans('irm.connectors.validation_secret_reenter_url_changed')
                     : Translator::trans('irm.connectors.validation_secret_required')
             );
@@ -621,6 +632,36 @@ final readonly class IrmProvisioningConnectorService
 
         $clean = trim((string) $headerName);
         if ($clean === '' || preg_match('/^[A-Za-z0-9\-]{1,100}$/', $clean) !== 1) {
+            throw new ValidationException(Translator::trans('irm.connectors.validation_invalid_header'));
+        }
+
+        // SA-M06: Hop-by-Hop-, HTTP-Framing- und interne System-Header blockieren
+        $lower = strtolower($clean);
+        $denied = [
+            'host',
+            'cookie',
+            'set-cookie',
+            'content-length',
+            'content-type',
+            'transfer-encoding',
+            'connection',
+            'keep-alive',
+            'proxy-authorization',
+            'proxy-authenticate',
+            'proxy-connection',
+            'te',
+            'trailer',
+            'upgrade',
+            'origin',
+            'referer',
+            'accept',
+            'user-agent',
+            'forwarded',
+            'x-forwarded-for',
+            'x-forwarded-host',
+            'x-forwarded-proto',
+        ];
+        if (in_array($lower, $denied, true) || str_starts_with($lower, 'x-serviceanker-')) {
             throw new ValidationException(Translator::trans('irm.connectors.validation_invalid_header'));
         }
 

@@ -327,7 +327,7 @@ final readonly class AppProcurementController
             $isScRequired = $isScConfigured && !empty($scField['required']);
 
             if (!$isScConfigured && $scId <= 0) {
-                $scId = $blueprint->defaultServiceCenterId ?? 1;
+                $scId = (int) ($blueprint->defaultServiceCenterId ?? 0);
             }
 
             if ($submitImmediately) {
@@ -483,8 +483,8 @@ final readonly class AppProcurementController
         try {
             $proc = $this->procurementService->getRequestById((int) $id);
             $actorId = (int) Session::get('user_id', 0);
-            $roleSlug = (string) Session::get('role_slug', 'requester');
-            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
+            $ctx = $this->accessService->buildContextFromSession();
+            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && !$this->accessService->canManageProcurement($proc, $ctx))) {
                 Response::abort($request, 403, Translator::trans('procurement.messages.edit_draft_forbidden'));
             }
             if ($proc->status !== ProcurementStatus::DRAFT) {
@@ -574,8 +574,8 @@ final readonly class AppProcurementController
 
             $proc = $this->procurementService->getRequestById($procId);
             $actorId = (int) Session::get('user_id', 0);
-            $roleSlug = (string) Session::get('role_slug', 'requester');
-            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
+            $ctx = $this->accessService->buildContextFromSession();
+            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && !$this->accessService->canManageProcurement($proc, $ctx))) {
                 Response::abort($request, 403, Translator::trans('procurement.messages.update_draft_forbidden'));
             }
             $blueprint = $this->blueprintService->getBlueprintById($proc->blueprintId);
@@ -612,7 +612,7 @@ final readonly class AppProcurementController
             $isScRequired = $isScConfigured && !empty($scField['required']);
 
             if (!$isScConfigured && $scId <= 0) {
-                $scId = $proc->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? 1;
+                $scId = (int) ($proc->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? 0);
             }
 
             if ($submitImmediately) {
@@ -752,7 +752,7 @@ final readonly class AppProcurementController
                 Response::abort($request, 403, Translator::trans('procurement.messages.view_forbidden'));
             }
 
-            $comments = $this->procurementService->getCommentsForRequest($proc->id);
+            $allComments = $this->procurementService->getCommentsForRequest($proc->id);
             $attachments = $this->procurementService->getAttachmentsForRequest($proc->id);
             $votes = $this->procurementService->getVotesForRequest($proc->id);
             $clarifications = $this->procurementService->getClarificationsForRequest($proc->id);
@@ -785,6 +785,17 @@ final readonly class AppProcurementController
                     $myActiveGates[] = $g;
                 }
             }
+
+            // SA-M15: Interne Beschaffungskommentare (is_internal = 1) vor reinen Antragstellern verbergen
+            $canSeeInternalComments = $accessCtx->isAdmin
+                || $accessCtx->isRevisor
+                || $accessCtx->hasManagePermission
+                || $accessCtx->hasViewAllPermission
+                || $isCenterLead
+                || in_array(true, $gateAuthMap, true);
+            $comments = $canSeeInternalComments
+                ? $allComments
+                : array_values(array_filter($allComments, static fn($c): bool => !$c->isInternal));
 
             $serviceCenters = $this->serviceCenterRepository->findAllActive();
             $positions = $this->irmRepository->findAllPositions(true);
@@ -944,11 +955,11 @@ final readonly class AppProcurementController
             $procId = (int) $id;
             $actorId = (int) Session::get('user_id', 0);
             $proc = $this->procurementService->getRequestById($procId);
-
-            $roleSlug = (string) Session::get('role_slug', 'requester');
-            $canSubmit = $roleSlug === 'admin'
-                || $proc->requesterUserId === $actorId
-                || Session::hasPermission('procurement.manage');
+            $ctx = $this->accessService->buildContextFromSession();
+            $canSubmit = $actorId > 0 && (
+                $proc->requesterUserId === $actorId
+                || $this->accessService->canManageProcurement($proc, $ctx)
+            );
 
             if (!$canSubmit) {
                 throw new ValidationException(Translator::trans('procurement.messages.submit_draft_forbidden'));
@@ -977,12 +988,10 @@ final readonly class AppProcurementController
             $procId  = (int) $id;
             $actorId = (int) Session::get('user_id', 0);
             $proc    = $this->procurementService->getRequestById($procId);
-
-            $roleSlug   = (string) Session::get('role_slug', 'requester');
-            $canRestart = ($proc->status === ProcurementStatus::REJECTED) && (
-                $roleSlug === 'admin'
-                || $proc->requesterUserId === $actorId
-                || Session::hasPermission('procurement.manage')
+            $ctx     = $this->accessService->buildContextFromSession();
+            $canRestart = ($proc->status === ProcurementStatus::REJECTED) && $actorId > 0 && (
+                $proc->requesterUserId === $actorId
+                || $this->accessService->canManageProcurement($proc, $ctx)
             );
 
             if (!$canRestart) {
@@ -1195,7 +1204,8 @@ final readonly class AppProcurementController
             $actorId  = (int) Session::get('user_id', 0);
             $roleSlug = (string) Session::get('role_slug', 'requester');
             $proc     = $this->procurementService->getRequestById($procId);
-            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && $roleSlug !== 'admin' && !Session::hasPermission('procurement.manage'))) {
+            $ctx      = $this->accessService->buildContextFromSession();
+            if ($actorId <= 0 || ($proc->requesterUserId !== $actorId && !$this->accessService->canManageProcurement($proc, $ctx))) {
                 throw new ValidationException(Translator::trans('procurement.messages.clarify_answer_forbidden'));
             }
             $clarOwned = false;
@@ -1327,13 +1337,19 @@ final readonly class AppProcurementController
     {
         try {
             $procId    = (int) $id;
+            $actorId   = (int) Session::get('user_id', 0);
+            $proc      = $this->procurementService->getRequestById($procId);
+            $ctx       = $this->accessService->buildContextFromSession();
+            if ($actorId <= 0 || !$this->accessService->canManageOrLeadProcurement($proc, $ctx, requireLead: true)) {
+                Response::abort($request, 403, Translator::trans('procurement.messages.access_denied'));
+                return;
+            }
             $title     = trim((string) $request->input('gate_title', ''));
             $stageKey  = trim((string) $request->input('stage_key', 'stage_adhoc'));
             $afterKey  = trim((string) $request->input('insert_after_gate_key', '')) ?: null;
             $assignType= trim((string) $request->input('assignee_type', 'role'));
             $assignVal = trim((string) $request->input('assignee_value', 'agent'));
             if ($assignType === 'requester') {
-                $proc = $this->procurementService->getRequestById($procId);
                 $assignVal = (string) $proc->requesterUserId;
             }
             $quorum    = (int) $request->input('required_approvals_count', 1);
@@ -1515,9 +1531,25 @@ final readonly class AppProcurementController
             if (!$this->canViewProcurement($proc, $gates, $actorId, $roleSlug)) {
                 throw new ValidationException(Translator::trans('procurement.messages.comment_forbidden'));
             }
+            $accessCtx = $this->accessService->buildContextFromSession();
+            $isCenterLead = $this->accessService->canLeadProcurementCenter($proc, $accessCtx);
+            $isGateReviewer = false;
+            foreach ($gates as $g) {
+                if ($this->accessService->isAuthorizedForGate($g, $proc, $accessCtx)) {
+                    $isGateReviewer = true;
+                    break;
+                }
+            }
+            $canPostInternal = $accessCtx->isAdmin
+                || $accessCtx->hasManagePermission
+                || $accessCtx->hasViewAllPermission
+                || $isCenterLead
+                || $isGateReviewer;
+
             $body   = trim((string) $request->input('body', ''));
             $type   = (string) $request->input('comment_type', 'note');
-            $internal = ((string) $request->input('is_internal', '0')) === '1';
+            // SA-M15: Nur berechtigte Prüfer/Bearbeiter dürfen interne Kommentare erstellen
+            $internal = $canPostInternal && (((string) $request->input('is_internal', '0')) === '1');
 
             $this->procurementService->addComment(
                 new AddProcurementCommentDto(
@@ -1648,6 +1680,13 @@ final readonly class AppProcurementController
     {
         try {
             $procId = (int) $id;
+            $actorId = (int) Session::get('user_id', 0);
+            $proc = $this->procurementService->getRequestById($procId);
+            $ctx = $this->accessService->buildContextFromSession();
+            if ($actorId <= 0 || !$this->accessService->canManageOrLeadProcurement($proc, $ctx, requireLead: true)) {
+                Response::abort($request, 403, Translator::trans('procurement.messages.access_denied'));
+                return;
+            }
             $rawCiType = trim((string) $request->input('cmdb_ci_type', ''));
             $dto = new ExecuteProcurementTransitionDto(
                 procurementId:            $procId,
@@ -1969,10 +2008,13 @@ final readonly class AppProcurementController
                 throw new NotFoundException(Translator::trans('procurement.messages.gate_not_found_full'));
             }
 
-            $canAssign = $roleSlug === 'admin'
-                || Session::hasPermission('procurement.gate.assign')
-                || Session::hasPermission('procurement.manage')
-                || $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug);
+            $ctx = $this->accessService->buildContextFromSession();
+            $isConfidentialBlocked = $this->accessService->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx)
+                && !in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true);
+            $canAssign = !$isConfidentialBlocked && (
+                $this->accessService->canManageOrLeadProcurement($proc, $ctx, requireLead: true)
+                || $this->isUserAuthorizedForGate($targetGate, $proc, $actorId, $roleSlug)
+            );
             if ($actorId <= 0 || !$canAssign) {
                 throw new ValidationException(Translator::trans('procurement.messages.test_gate_delegate_forbidden'));
             }

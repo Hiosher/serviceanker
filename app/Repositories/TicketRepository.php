@@ -1617,16 +1617,24 @@ class TicketRepository
         ]);
     }
 
-    public function findOpenByExternalAlarmId(string $externalAlarmId): ?Ticket
+    public function findOpenByExternalAlarmId(string $externalAlarmId, ?int $serviceCenterId = null): ?Ticket
     {
-        $stmt = $this->pdo->prepare($this->baseTicketSelectSql() . "
+        $sql = $this->baseTicketSelectSql() . "
             WHERE t.`external_alarm_id` = :alarm_id
               AND t.`type` IN (" . $this->validTicketTypesSql() . ")
               AND t.`status` NOT IN ('resolved', 'closed')
+        ";
+        $params = [':alarm_id' => $externalAlarmId];
+        if ($serviceCenterId !== null && $serviceCenterId > 0) {
+            $sql .= " AND t.`service_center_id` = :service_center_id";
+            $params[':service_center_id'] = $serviceCenterId;
+        }
+        $sql .= "
             ORDER BY t.`id` DESC
             LIMIT 1
-        ");
-        $stmt->execute([':alarm_id' => $externalAlarmId]);
+        ";
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return is_array($row) ? $this->tryHydrateTicket($row) : null;

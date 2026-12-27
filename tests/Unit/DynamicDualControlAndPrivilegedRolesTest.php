@@ -43,6 +43,16 @@ if (!class_exists(DynamicDualControlMockPdo::class)) {
         public function commit(): bool { return true; }
         public function rollBack(): bool { return true; }
         public function inTransaction(): bool { return false; }
+        public function prepare(string $query, array $options = []): \PDOStatement|false
+        {
+            return new class extends \PDOStatement {
+                public function __construct() {}
+                public function execute(?array $params = null): bool { return true; }
+                public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed { return false; }
+                public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array { return []; }
+                public function rowCount(): int { return 0; }
+            };
+        }
     }
 }
 
@@ -498,6 +508,7 @@ final class DynamicDualControlAndPrivilegedRolesTest
             actorUserId: 1,
             ipAddress: '127.0.0.1',
             userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN,
         ));
 
         $this->assertTrue($result['dual_control_requested'], '4-Augen-Freigabe muss angefordert werden');
@@ -613,6 +624,7 @@ final class DynamicDualControlAndPrivilegedRolesTest
             actorUserId: 1,
             ipAddress: '127.0.0.1',
             userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN,
         ));
 
         // Der Benutzer darf NICHT sofort die Rolle 5 erhalten

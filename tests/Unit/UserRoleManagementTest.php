@@ -310,7 +310,8 @@ final class UserRoleManagementTest
             mustChangePassword: true,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'PHPUnit'
+            userAgent: 'PHPUnit',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $updated = $service->updateUser($dto);
@@ -382,7 +383,8 @@ final class UserRoleManagementTest
             mustChangePassword: false,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $caught = false;
@@ -454,7 +456,8 @@ final class UserRoleManagementTest
             mustChangePassword: false,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $caught = false;
@@ -541,7 +544,8 @@ final class UserRoleManagementTest
             mustChangePassword: false,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $updated = $service->updateUser($dto);
@@ -591,7 +595,8 @@ final class UserRoleManagementTest
             reassignTicketsToUserId: null,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $caught = false;
@@ -665,7 +670,8 @@ final class UserRoleManagementTest
             reassignTicketsToUserId: 99, // Neuer Agent
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $service->toggleUserActive($dto);
@@ -727,7 +733,8 @@ final class UserRoleManagementTest
             reassignTicketsToUserId: null, // Freigeben in Pool
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $service->toggleUserActive($dto);
@@ -781,7 +788,8 @@ final class UserRoleManagementTest
             reassignTicketsToUserId: null,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $service->toggleUserActive($dto);
@@ -863,7 +871,8 @@ final class UserRoleManagementTest
             userId: 21,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $updated = $service->resetFailedLoginAttempts($dto);
@@ -923,7 +932,8 @@ final class UserRoleManagementTest
             userId: 22,
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $result = $service->resetFailedLoginAttempts($dto);
@@ -1008,7 +1018,8 @@ final class UserRoleManagementTest
             permissionSlugs: ['ticket.view.all', 'ticket.work'],
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $role = $service->createRole($dto);
@@ -1128,7 +1139,19 @@ final class UserRoleManagementTest
         $permRepo = new class($this->pdo) extends PermissionRepository {
             public function findDualControlSlugs(): array { return []; }
         };
-        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+        $adminUserRepo = new class($this->pdo, $now) extends UserRepository {
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?User {
+                return new User(
+                    id: 1, roleId: 1, role: UserRole::ADMIN, roleName: 'Administrator', username: 'admin',
+                    email: 'admin@local', passwordHash: 'hash', firstName: 'Sys', lastName: 'Admin',
+                    department: null, phone: null, isActive: true, isAnonymized: false, anonymizedAt: null,
+                    failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: null,
+                    createdAt: $this->now, updatedAt: $this->now, roleSlug: 'admin'
+                );
+            }
+        };
+        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, null, $adminUserRepo);
 
         $caught = false;
         try {
@@ -1163,7 +1186,19 @@ final class UserRoleManagementTest
         $permRepo = new class($this->pdo) extends PermissionRepository {
             public function findDualControlSlugs(): array { return []; }
         };
-        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+        $adminUserRepo = new class($this->pdo, $now) extends UserRepository {
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?User {
+                return new User(
+                    id: 1, roleId: 1, role: UserRole::ADMIN, roleName: 'Administrator', username: 'admin',
+                    email: 'admin@local', passwordHash: 'hash', firstName: 'Sys', lastName: 'Admin',
+                    department: null, phone: null, isActive: true, isAnonymized: false, anonymizedAt: null,
+                    failedLoginAttempts: 0, lockedUntil: null, lastLoginAt: null,
+                    createdAt: $this->now, updatedAt: $this->now, roleSlug: 'admin'
+                );
+            }
+        };
+        $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, null, $adminUserRepo);
 
         $service->deleteRole(15, 1, '127.0.0.1', 'Test');
 
@@ -1193,7 +1228,8 @@ final class UserRoleManagementTest
             permissionSlugs: ['ticket.create', 'ticket.view.all'], // Fehlen user.manage, role.manage, system.settings
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $caught = false;
@@ -1240,7 +1276,8 @@ final class UserRoleManagementTest
             permissionSlugs: ['ticket.create', 'ticket.view.own', 'ticket.work'],
             actorUserId: 1,
             ipAddress: '127.0.0.1',
-            userAgent: 'Test'
+            userAgent: 'Test',
+            actorBaseRole: UserRole::ADMIN
         );
 
         $service->updatePermissions($dto);

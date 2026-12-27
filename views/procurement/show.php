@@ -1576,7 +1576,7 @@ $emailTotalCount     = count($emailsList);
         <?php if ($comments !== []): ?>
             <div class="comment-stream mb-md">
                 <?php foreach ($comments as $c): ?>
-                    <div class="comment-card comment-public">
+                    <div class="comment-card <?= $c->isInternal ? 'comment-internal' : 'comment-public' ?>">
                         <div class="comment-header flex-between flex-wrap-items gap-md mb-xs">
                             <strong><?= e($c->authorName ?? __('procurement.common.user_fallback', ['id' => $c->userId])) ?></strong>
                             <span class="text-muted text-mono"><?= e(format_datetime($c->createdAt)) ?></span>

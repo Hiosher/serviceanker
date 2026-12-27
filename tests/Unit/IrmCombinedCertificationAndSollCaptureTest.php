@@ -1010,6 +1010,7 @@ final class IrmCombinedCertificationAndSollCaptureTest
                 campaignId: $camp->id, reviewerId: 2, recipientType: 'position',
                 entitlementId: $newEnt->id, provisionMode: IrmSollCaptureProvisionMode::DOCUMENT_ONLY,
                 justification: 'Versuch für eigene Stelle', targetPositionId: 10,
+                actorPermissions: ['irm.positions.manage'], actorRoleSlug: 'teamlead',
             ));
         } catch (AuthorizationException) {
             $selfPosBlocked = true;
@@ -1045,6 +1046,7 @@ final class IrmCombinedCertificationAndSollCaptureTest
             campaignId: $camp->id, reviewerId: 2, recipientType: 'position',
             entitlementId: $newEnt->id, provisionMode: IrmSollCaptureProvisionMode::PROVISION,
             justification: 'Stellen-Sollkonzept Buchhaltung ergänzt', targetPositionId: 20,
+            actorPermissions: ['irm.positions.manage', 'irm.entitlements.manage'], actorRoleSlug: 'teamlead',
         ));
         $this->assertTrue($resPosProv['added_position_blueprint'], 'Position blueprint entry added');
         $this->assertEquals(1, $resPosProv['created_items'], '1 new user item created for Bob (Alice already had it)');

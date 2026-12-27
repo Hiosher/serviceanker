@@ -526,8 +526,9 @@ final class IrmRequestRecipientFirstFilteringTest
             $this->assertSame(403, $resUnauth['status'], 'Ohne Login liefert JSON-Endpunkt HTTP 403');
             $this->assertSame(false, $resUnauth['payload']['success'] ?? null, 'Envelope success=false bei 403');
 
-            // 2. Ungültige Parameter -> HTTP 400
+            // 2. Ungültige Parameter -> HTTP 400 (berechtigter IRM-Admin / Administrator)
             $_SESSION['user_id'] = 1;
+            $_SESSION['role_slug'] = 'admin';
             $resBadParam = $runEndpoint(['recipient_type' => 'invalid', 'recipient_id' => '10']);
             $this->assertSame(400, $resBadParam['status'], 'Ungültiger recipient_type liefert HTTP 400');
 

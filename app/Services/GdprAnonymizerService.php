@@ -125,8 +125,8 @@ final readonly class GdprAnonymizerService
                     'attachments_deleted' => $attachmentsCount,
                     'retention_days'      => $dto->retentionDays,
                 ],
-                ipAddress:   '127.0.0.1',
-                userAgent:   'CLI/Cron',
+                ipAddress:   $dto->ipAddress,
+                userAgent:   $dto->userAgent,
             ));
 
             $this->pdo->commit();

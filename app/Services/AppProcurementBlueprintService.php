@@ -378,6 +378,20 @@ class AppProcurementBlueprintService
                     throw new ValidationException("Ungültiger Zuständigkeitstyp '{$aType}' bei Gate '{$gKey}'.");
                 }
 
+                // SA-M19: Strikte numerische Validierung für required_approvals_count und sla_target_minutes
+                if (array_key_exists('required_approvals_count', $gate) && $gate['required_approvals_count'] !== null && $gate['required_approvals_count'] !== '') {
+                    $rawQuorum = $gate['required_approvals_count'];
+                    if (is_bool($rawQuorum) || !is_numeric($rawQuorum) || (int) $rawQuorum < 1 || (int) $rawQuorum > 20 || (string) (int) $rawQuorum !== trim((string) $rawQuorum)) {
+                        throw new ValidationException("Ungültiges Quorum (required_approvals_count) bei Gate '{$gKey}'. Erwartet wird eine Ganzzahl zwischen 1 und 20.");
+                    }
+                }
+                if (array_key_exists('sla_target_minutes', $gate) && $gate['sla_target_minutes'] !== null && $gate['sla_target_minutes'] !== '') {
+                    $rawSla = $gate['sla_target_minutes'];
+                    if (is_bool($rawSla) || !is_numeric($rawSla) || (int) $rawSla < 0 || (int) $rawSla > 525600 || (string) (int) $rawSla !== trim((string) $rawSla)) {
+                        throw new ValidationException("Ungültige Bearbeitungsfrist (sla_target_minutes) bei Gate '{$gKey}'. Erwartet wird eine Ganzzahl in Minuten.");
+                    }
+                }
+
                 if (!empty($gate['condition']) && is_array($gate['condition'])) {
                     $this->validateConditionStructure($gate['condition'], $gKey);
                 }

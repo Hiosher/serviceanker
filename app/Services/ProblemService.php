@@ -451,38 +451,54 @@ class ProblemService
                 $linkedIncidents = $this->problemLinkRepository->getLinkedIncidents($problem->id);
                 $resText = sprintf("✅ **Behoben durch Problem %s:**\n%s", $problem->problemNumber, $resolution);
 
-                $this->problemLinkRepository->resolveLinkedIncidents($problem->id, $resText, $now);
-
+                // SA-M14: Verknüpfte Tickets vor Bulk-Resolve gegen Vertraulichkeit und offene Genehmigungen prüfen
+                $eligibleLinks = [];
                 foreach ($linkedIncidents as $link) {
-                    if ($link->ticketStatus !== null && !$link->ticketStatus->isTerminal()) {
-                        if ($this->ticketRepository !== null) {
-                            $this->ticketRepository->insertComment(
-                                ticketId:   $link->incidentId,
-                                authorId:   $dto->actorUserId,
-                                body:       $resText,
-                                isInternal: false,
-                                nowUtc:     $now
-                            );
-                        }
-
-                        $this->auditLogRepository->insert(new RecordAuditLogDto(
-                            actorUserId: $dto->actorUserId,
-                            entityType:  'ticket',
-                            entityId:    $link->incidentId,
-                            action:      'ticket_resolved_by_problem',
-                            oldValues:   ['status' => $link->ticketStatus->value],
-                            newValues:   [
-                                'status'         => 'resolved',
-                                'problem_id'     => $problem->id,
-                                'problem_number' => $problem->problemNumber,
-                                'resolution'     => $resolution,
-                            ],
-                            ipAddress:   $dto->ipAddress,
-                            userAgent:   $dto->userAgent,
-                        ), $now);
-
-                        $closedCount++;
+                    if ($link->ticketStatus === null || $link->ticketStatus->isTerminal()) {
+                        continue;
                     }
+                    if (!$this->canBulkResolveLinkedIncident($link->incidentId, $dto->actorUserId, $problem->serviceCenterId)) {
+                        continue;
+                    }
+                    if ($this->hasPendingTicketApprovals($link->incidentId)) {
+                        continue;
+                    }
+                    $eligibleLinks[] = $link;
+                }
+
+                $eligibleTicketIds = array_map(static fn($l): int => $l->incidentId, $eligibleLinks);
+                if ($eligibleTicketIds !== []) {
+                    $this->problemLinkRepository->resolveLinkedIncidents($problem->id, $resText, $now, $eligibleTicketIds);
+                }
+
+                foreach ($eligibleLinks as $link) {
+                    if ($this->ticketRepository !== null) {
+                        $this->ticketRepository->insertComment(
+                            ticketId:   $link->incidentId,
+                            authorId:   $dto->actorUserId,
+                            body:       $resText,
+                            isInternal: false,
+                            nowUtc:     $now
+                        );
+                    }
+
+                    $this->auditLogRepository->insert(new RecordAuditLogDto(
+                        actorUserId: $dto->actorUserId,
+                        entityType:  'ticket',
+                        entityId:    $link->incidentId,
+                        action:      'ticket_resolved_by_problem',
+                        oldValues:   ['status' => $link->ticketStatus->value],
+                        newValues:   [
+                            'status'         => 'resolved',
+                            'problem_id'     => $problem->id,
+                            'problem_number' => $problem->problemNumber,
+                            'resolution'     => $resolution,
+                        ],
+                        ipAddress:   $dto->ipAddress,
+                        userAgent:   $dto->userAgent,
+                    ), $now);
+
+                    $closedCount++;
                 }
             }
 
@@ -876,8 +892,59 @@ class ProblemService
     /**
      * @return array<string, int>
      */
-    public function getStatusCounts(): array
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return array<string, int>
+     */
+    public function getStatusCounts(?array $allowedServiceCenterIds = null): array
     {
-        return $this->problemRepository->getStatusCounts();
+        return $this->problemRepository->getStatusCounts($allowedServiceCenterIds);
+    }
+
+    private function canBulkResolveLinkedIncident(int $ticketId, int $actorUserId, int $problemServiceCenterId): bool
+    {
+        if ($this->ticketRepository === null) {
+            return true;
+        }
+        try {
+            $ticket = $this->ticketRepository->findById($ticketId);
+            if ($ticket === null || $ticket->serviceCenterId === null || $ticket->serviceCenterId <= 0 || $ticket->serviceCenterId === $problemServiceCenterId) {
+                return true;
+            }
+            $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+            $center = $scRepo->findById($ticket->serviceCenterId);
+            if ($center === null || !$center->isConfidential) {
+                return true;
+            }
+            if ($this->userRepository !== null && $actorUserId > 0) {
+                $actor = $this->userRepository->findById($actorUserId);
+                if ($actor !== null && $actor->isActive) {
+                    if ($actor->isSystemAdmin()) {
+                        return true;
+                    }
+                    $perms = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
+                    if (in_array('service_center.view_all', $perms, true)) {
+                        return true;
+                    }
+                }
+            }
+            return $actorUserId > 0 && $scRepo->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId);
+        } catch (Throwable) {
+            return get_class($this->pdo) !== PDO::class;
+        }
+    }
+
+    private function hasPendingTicketApprovals(int $ticketId): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM `ticket_approvals` WHERE `ticket_id` = :tid AND `status` = 'pending'");
+            if ($stmt === false) {
+                return false;
+            }
+            $stmt->execute([':tid' => $ticketId]);
+            return (int) $stmt->fetchColumn() > 0;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

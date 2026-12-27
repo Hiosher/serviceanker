@@ -252,17 +252,23 @@ final readonly class ChangeManagementService
     {
         $this->validateCreateDto($dto);
 
+        $isRequesterOnly = $this->isRequesterOnlyCreator($dto->requesterId, $dto->requesterRoleSlug);
         $template = null;
         if ($dto->templateId !== null && $dto->templateId > 0 && $this->templateRepository !== null) {
             $template = $this->templateRepository->findById($dto->templateId);
             if ($template === null || !$template->isActive) {
                 throw new ValidationException('Die gewählte Change-Vorlage ist nicht verfügbar.', ['template_id' => 'Ungültige Vorlage']);
             }
-            if ($dto->requesterRoleSlug === 'requester' && !$template->isPublic) {
+            if ($isRequesterOnly && !$template->isPublic) {
                 throw new AuthorizationException('Diese Change-Vorlage ist nicht für Endanwender freigegeben.');
             }
-        } elseif ($dto->requesterRoleSlug === 'requester') {
+        } elseif ($isRequesterOnly) {
             throw new AuthorizationException('Endanwender dürfen Änderungsanforderungen ausschließlich über freigegebene Change-Vorlagen einreichen.');
+        }
+
+        // SA-H18: Service-Layer-Schutz für Notfall-Fast-Track (CAB-Umgehung)
+        if ($dto->isEmergencyFastTrack && !$this->canUseEmergencyFastTrack($dto->requesterId, $dto->requesterRoleSlug)) {
+            throw new AuthorizationException('Für den Notfall-Fast-Track ist die Berechtigung change.approve_emergency oder change.manage erforderlich.');
         }
 
         $deploymentType = null;
@@ -422,6 +428,31 @@ final readonly class ChangeManagementService
             throw new ValidationException('Ungültige Change-Angaben.', $errors);
         }
 
+        // SA-H18: Nach CAB-Freigabe (SCHEDULED / IMPLEMENTING / PIR_REVIEW) sind risikorelevante Felder schreibgeschützt
+        if (in_array($existing->changePhase, [ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING, ChangePhase::PIR_REVIEW], true)) {
+            $existingCiIds = $this->changeRepository->findLinkedAssetIds($existing->id);
+            sort($existingCiIds);
+            $newCiIds = $dto->targetType === ChangeTargetType::CMDB_ASSETS
+                ? array_values(array_unique(array_map('intval', $dto->affectedCiIds)))
+                : [];
+            sort($newCiIds);
+
+            $riskFieldsMutated = $dto->riskLevel !== $existing->riskLevel
+                || $dto->targetType !== $existing->targetType
+                || ($dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE && $dto->deploymentTypeId !== $existing->deploymentTypeId)
+                || $newCiIds !== $existingCiIds
+                || trim($dto->implementationPlan) !== trim($existing->implementationPlan)
+                || trim($dto->rollbackPlan) !== trim($existing->rollbackPlan)
+                || $dto->plannedStartAt->setTimezone($this->utc)->format('Y-m-d H:i:s') !== $existing->plannedStartAt->setTimezone($this->utc)->format('Y-m-d H:i:s')
+                || $dto->plannedEndAt->setTimezone($this->utc)->format('Y-m-d H:i:s') !== $existing->plannedEndAt->setTimezone($this->utc)->format('Y-m-d H:i:s');
+
+            if ($riskFieldsMutated) {
+                throw new ValidationException(
+                    'Nach erfolgter CAB-Freigabe (Geplant / In Umsetzung / PIR) dürfen Risikostufe, betroffene CIs, Umsetzungs-/Rollback-Pläne sowie Wartungsfenster nicht mehr geändert werden.'
+                );
+            }
+        }
+
         $priority = $this->priorityMatrix->calculatePriority($dto->impact, $dto->urgency);
         $now = $this->clock->now()->setTimezone($this->utc);
 
@@ -508,6 +539,112 @@ final readonly class ChangeManagementService
         }
 
         return $this->getById($existing->id);
+    }
+
+    /**
+     * Ermittelt anhand von Live-DB-Basisrolle/Berechtigungen statt hartcodiertem Rollen-Slug,
+     * ob der Ersteller ein reiner Endanwender (Vorlagenzwang) ist (SA-H18).
+     */
+    private function isRequesterOnlyCreator(int $userId, string $roleSlug): bool
+    {
+        if ($roleSlug === 'admin') {
+            return false;
+        }
+        if ($roleSlug === 'requester') {
+            return true;
+        }
+
+        if ($userId > 0) {
+            try {
+                $stmt = $this->pdo->prepare("
+                    SELECT r.`base_role`, r.`slug`, u.`role_id`
+                    FROM `users` u
+                    INNER JOIN `roles` r ON r.`id` = u.`role_id`
+                    WHERE u.`id` = :uid
+                    LIMIT 1
+                ");
+                if ($stmt !== false) {
+                    $stmt->execute([':uid' => $userId]);
+                    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                    if (is_array($row) && array_key_exists('role_id', $row)) {
+                        if ((string) ($row['slug'] ?? '') === 'admin') {
+                            return false;
+                        }
+                        $permStmt = $this->pdo->prepare("
+                            SELECT COUNT(*)
+                            FROM `role_permissions` rp
+                            INNER JOIN `permissions` p ON p.`id` = rp.`permission_id`
+                            WHERE rp.`role_id` = :rid
+                              AND p.`slug` IN ('change.edit', 'change.manage', 'change.approve_cab', 'change.approve_emergency')
+                        ");
+                        if ($permStmt !== false) {
+                            $permStmt->execute([':rid' => (int) $row['role_id']]);
+                            if (((int) $permStmt->fetchColumn()) > 0) {
+                                return false;
+                            }
+                        }
+                        return ((string) ($row['base_role'] ?? '')) === 'requester';
+                    }
+                }
+            } catch (Throwable) {
+                // Isolierte Unit-Tests ohne users/roles-Tabellen
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Prüft im Service-Layer, ob der Ersteller den CAB-umgehenden Notfall-Fast-Track auslösen darf (SA-H18).
+     */
+    private function canUseEmergencyFastTrack(int $userId, string $roleSlug): bool
+    {
+        if ($roleSlug === 'admin') {
+            return true;
+        }
+        if ($roleSlug === 'requester' || $roleSlug === 'revisor') {
+            return false;
+        }
+
+        if ($userId > 0) {
+            try {
+                $stmt = $this->pdo->prepare("
+                    SELECT r.`slug`, u.`role_id`, u.`is_active`, u.`is_anonymized`
+                    FROM `users` u
+                    INNER JOIN `roles` r ON r.`id` = u.`role_id`
+                    WHERE u.`id` = :uid
+                    LIMIT 1
+                ");
+                if ($stmt !== false) {
+                    $stmt->execute([':uid' => $userId]);
+                    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                    if (is_array($row) && array_key_exists('role_id', $row)) {
+                        if (!(bool) ($row['is_active'] ?? false) || (bool) ($row['is_anonymized'] ?? false)) {
+                            return false;
+                        }
+                        if ((string) ($row['slug'] ?? '') === 'admin') {
+                            return true;
+                        }
+                        $permStmt = $this->pdo->prepare("
+                            SELECT COUNT(*)
+                            FROM `role_permissions` rp
+                            INNER JOIN `permissions` p ON p.`id` = rp.`permission_id`
+                            WHERE rp.`role_id` = :rid
+                              AND p.`slug` IN ('change.approve_emergency', 'change.manage')
+                        ");
+                        if ($permStmt !== false) {
+                            $permStmt->execute([':rid' => (int) $row['role_id']]);
+                            return ((int) $permStmt->fetchColumn()) > 0;
+                        }
+                        return false;
+                    }
+                }
+            } catch (Throwable) {
+                // Isolierte Mock-PDO-Tests ohne users-Tabelle
+            }
+        }
+
+        return in_array($roleSlug, ['teamlead', 'change_manager'], true);
     }
 
     public function assignChange(int $changeId, ?int $assignedUserId, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): ChangeRequest

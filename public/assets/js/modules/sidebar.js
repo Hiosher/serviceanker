@@ -139,7 +139,8 @@ export function initSidebar() {
         try {
             localStorage.setItem(collapsedKey, val);
         } catch (e) {}
-        document.cookie = `${collapsedKey}=${val}; path=/; max-age=31536000; SameSite=Lax`;
+        const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `${collapsedKey}=${val}; path=/; max-age=31536000; SameSite=Lax${secureAttr}`;
     };
 
     const toggleSidebar = () => {

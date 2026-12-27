@@ -233,24 +233,20 @@ class ReportingRepository
             return [];
         }
         try {
+            // SA-C01: Mitgliedschaften ausschließlich aus service_center_users & custom_group_members ableiten
             $stmt = $this->pdo->prepare("
                 SELECT DISTINCT sc.`id`
                 FROM `service_centers` sc
                 LEFT JOIN `service_center_users` scu ON scu.`service_center_id` = sc.`id` AND scu.`user_id` = :uid1
                 LEFT JOIN `service_center_groups` scg_c ON scg_c.`service_center_id` = sc.`id` AND scg_c.`group_type` = 'custom'
                 LEFT JOIN `custom_group_members` cgm ON cgm.`group_id` = scg_c.`custom_group_id` AND cgm.`user_id` = :uid2
-                LEFT JOIN `service_center_groups` scg_l ON scg_l.`service_center_id` = sc.`id` AND scg_l.`group_type` = 'ldap'
-                LEFT JOIN `ldap_group_mappings` lgm ON (lgm.`target_service_center_id` = sc.`id` OR lgm.`group_name` = scg_l.`ldap_group_name`)
-                LEFT JOIN `users` u ON u.`id` = :uid3 AND (u.`role_id` = lgm.`target_role_id` OR (u.`auth_source` = 'ldap' AND lgm.`id` IS NOT NULL))
                 WHERE sc.`is_confidential` = 0
                    OR scu.`user_id` IS NOT NULL
                    OR cgm.`user_id` IS NOT NULL
-                   OR (u.`id` IS NOT NULL AND lgm.`target_service_center_id` = sc.`id`)
             ");
             $stmt->execute([
                 ':uid1' => $userId,
                 ':uid2' => $userId,
-                ':uid3' => $userId,
             ]);
             $ids = $stmt->fetchAll(PDO::FETCH_COLUMN);
             return is_array($ids) ? array_values(array_map('intval', $ids)) : [];
@@ -279,7 +275,7 @@ class ReportingRepository
         $scopeSql = '';
         $scopeParams = [];
         if ($allowedCenterIds === []) {
-            $scopeSql = ' AND t.`service_center_id` IS NULL';
+            $scopeSql = ' AND 1 = 0';
         } else {
             $placeholders = [];
             foreach (array_values($allowedCenterIds) as $idx => $scId) {

@@ -1711,6 +1711,31 @@ class CmdbRepository
         }
     }
 
+    /**
+     * Zählt bereits abgegebene APPROVED-Stimmen innerhalb der laufenden Transaktion (SA-M03).
+     * Gibt `null` zurück, falls `ticket_approval_votes` in älteren Mock-Schemas fehlt.
+     */
+    public function countApprovedVotes(int $approvalId): ?int
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM `ticket_approval_votes`
+                WHERE `approval_id` = :approval_id
+                  AND `decision` = :decision
+            ");
+            $stmt->execute([
+                ':approval_id' => $approvalId,
+                ':decision'    => ApprovalStatus::APPROVED->value,
+            ]);
+
+            $val = $stmt->fetchColumn();
+            return $val === false ? null : (int) $val;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     public function updateApprovalDecision(
         int $approvalId,
         ApprovalStatus $status,

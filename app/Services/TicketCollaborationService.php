@@ -287,8 +287,10 @@ final readonly class TicketCollaborationService
             throw new AuthorizationException(Translator::trans('tickets.collaboration.errors.unauthorized'));
         }
 
-        $isMatchingTarget = $this->doesUserMatchCollaboration($collab, $actor->id) && $actor->id !== $ticket->requesterId;
-        $canManageAsStaff = $this->hasStaffCollaborationPermission($ticket, $actor, allowTicketWork: true);
+        $isBlockedRequester = $actor->id === $ticket->requesterId
+            || ($this->coRequesterRepository !== null && $this->coRequesterRepository->isActiveCoRequester($ticket->id, $actor->id));
+        $isMatchingTarget = !$isBlockedRequester && $this->doesUserMatchCollaboration($collab, $actor->id);
+        $canManageAsStaff = !$isBlockedRequester && $this->hasStaffCollaborationPermission($ticket, $actor, allowTicketWork: true);
         if (!$isMatchingTarget && !$canManageAsStaff) {
             throw new AuthorizationException(Translator::trans('tickets.collaboration.errors.cannot_complete'));
         }

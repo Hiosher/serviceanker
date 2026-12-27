@@ -86,7 +86,7 @@ final readonly class LlmConfigurationService
         $effectiveApiKey = null;
         if ($dto->apiKey !== null && trim($dto->apiKey) !== '') {
             $effectiveApiKey = trim($dto->apiKey);
-        } elseif ($existing !== null && $existing->apiKey !== null && $existing->apiKey !== '') {
+        } elseif ($existing !== null && $existing->hasStoredApiKey()) {
             $oldUrl = parse_url($existing->apiUrl);
             $newUrl = parse_url(trim($dto->apiUrl));
             $oldScheme = strtolower((string) ($oldUrl['scheme'] ?? ''));
@@ -100,7 +100,7 @@ final readonly class LlmConfigurationService
             if (!$sameEndpoint) {
                 throw new ValidationException(\App\Core\Translator::trans('ai.validation.api_key_reentry_required'));
             }
-            $effectiveApiKey = $existing->apiKey;
+            $effectiveApiKey = $existing->resolveApiKeyOrFail();
         }
 
         $effectiveDto = new UpdateLlmConfigDto(

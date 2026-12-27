@@ -190,7 +190,7 @@ final readonly class LdapApiController
     public function syncNow(Request $request): void
     {
         $actorUserId = Session::userId();
-        $result = $this->syncService->sync($actorUserId);
+        $result = $this->syncService->sync($actorUserId, $request->ip(), $request->userAgent());
 
         Response::jsonSuccess([
             'status'           => $result->status->value,

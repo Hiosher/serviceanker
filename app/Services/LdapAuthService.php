@@ -73,21 +73,16 @@ final readonly class LdapAuthService
             }
         }
 
-        // Find existing local user by GUID, username, or email
+        // Bestehendes Benutzerkonto primär per LDAP-GUID, sonst per Benutzername oder E-Mail suchen (kein E-Mail-gegen-Username Cross-Match, SA-H02)
         $user = $this->userRepository->findByLdapGuid($ldapUser->guid)
             ?? $this->userRepository->findByUsername($ldapUser->username)
-            ?? $this->userRepository->findByIdentifier($ldapUser->email);
+            ?? $this->userRepository->findByEmail($ldapUser->email);
 
         if ($user !== null) {
-            if (
-                $user->authSource !== 'ldap'
-                && (
-                    in_array($user->role->value, ['admin', 'revisor'], true)
-                    || in_array($user->roleSlug, ['admin', 'revisor'], true)
-                    || $this->isPrivilegedRoleId($user->roleId)
-                )
-            ) {
-                throw new ValidationException('Lokale Administrator-, Prüfer- oder 4AP-Konten können nicht durch LDAP-Logins übernommen werden.');
+            if ($user->authSource !== 'ldap') {
+                throw new ValidationException(
+                    'Ein bestehendes lokales oder anderweitig verwaltetes Benutzerkonto kann nicht automatisch durch einen LDAP-Login übernommen werden.'
+                );
             }
             if ($user->isLocked($now)) {
                 throw new ValidationException('Dieses Benutzerkonto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
@@ -140,7 +135,7 @@ final readonly class LdapAuthService
                     actorUserId: $newUserId,
                     entityType:  'auth',
                     entityId:    $newUserId,
-                    action:      'login_succeeded',
+                    action:      $deferLoginRecord ? 'ldap_primary_auth_mfa_pending' : 'login_succeeded',
                     oldValues:   null,
                     newValues:   [
                         'auth_source' => 'ldap',
@@ -199,7 +194,7 @@ final readonly class LdapAuthService
                     actorUserId: $user->id,
                     entityType:  'auth',
                     entityId:    $user->id,
-                    action:      'login_succeeded',
+                    action:      $deferLoginRecord ? 'ldap_primary_auth_mfa_pending' : 'login_succeeded',
                     oldValues:   null,
                     newValues:   [
                         'auth_source' => 'ldap',
@@ -300,6 +295,8 @@ final readonly class LdapAuthService
         $userGroupsLower = array_map('strtolower', array_map('trim', $userRecord->groups));
         /** @var array<int, \App\Enums\ServiceCenterMemberRole> $desiredCenterRoles */
         $desiredCenterRoles = [];
+        /** @var array<int, true> $managedCenters */
+        $managedCenters = [];
         /** @var array<int, true> $managedLeadCenters */
         $managedLeadCenters = [];
 
@@ -308,6 +305,7 @@ final readonly class LdapAuthService
                 continue;
             }
             $scId = $mapping->targetServiceCenterId;
+            $managedCenters[$scId] = true;
             if ($mapping->targetMemberRole === \App\Enums\ServiceCenterMemberRole::LEAD) {
                 $managedLeadCenters[$scId] = true;
             }
@@ -343,8 +341,9 @@ final readonly class LdapAuthService
         try {
             $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
             foreach ($desiredCenterRoles as $scId => $memberRole) {
-                $scRepo->upsertUserMembership($scId, $userId, $memberRole, false);
+                $scRepo->upsertUserMembership($scId, $userId, $memberRole, false, 'ldap');
             }
+            $scRepo->revokeManagedMembershipsNotIn($userId, 'ldap', array_keys($desiredCenterRoles), array_keys($managedCenters));
             foreach (array_keys($managedLeadCenters) as $managedScId) {
                 if (($desiredCenterRoles[$managedScId] ?? null) !== \App\Enums\ServiceCenterMemberRole::LEAD) {
                     $stmt = $this->pdo->prepare("

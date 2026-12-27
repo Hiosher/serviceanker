@@ -599,7 +599,7 @@ final class ModularAiCoreAndTaskConfigurationTest
 
         $catalogRepo = new class extends ServiceCatalogRepository {
             public function __construct() {}
-            public function searchWithKeywords(string $query, array $keywords = [], ?int $serviceCenterId = null, int $limit = 5, bool $onlyPublic = true): array {
+            public function searchWithKeywords(string $query, array $keywords = [], ?int $serviceCenterId = null, int $limit = 5, bool $onlyPublic = true, ?array $allowedServiceCenterIds = null): array {
                 return [];
             }
         };

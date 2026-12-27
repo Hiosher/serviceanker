@@ -229,25 +229,13 @@ class AppProcurementAiAssistantService
             $apiUrl   = $endpoint['apiUrl'];
             $provider = $endpoint['provider'];
 
-            // Vertrauliche Service-Center (sowie unbestimmter SC-Kontext ohne öffentliches KI-Center, AI-03)
-            // dürfen keine Hersteller-/AVV-/TOM-Dokumente an externe Cloud-LLMs senden (HIGH-06)
+            // SA-M16: Vertrauliche Service-Center sowie fehlender/unbekannter SC-Kontext dürfen niemals
+            // Hersteller-/AVV-/TOM-Dokumente an externe Cloud-LLMs senden (strikter Fail-Closed-Guard)
             if ($provider !== LlmProvider::OLLAMA) {
                 $cloudAllowed = false;
                 if ($serviceCenterId !== null && $serviceCenterId > 0) {
                     $scObj = $this->serviceCenterRepository->findById($serviceCenterId);
                     $cloudAllowed = ($scObj !== null && $scObj->aiEnabled && !$scObj->isConfidential);
-                } else {
-                    try {
-                        $activeCenters = $this->serviceCenterRepository->findAllActive();
-                        foreach ($activeCenters as $activeCenter) {
-                            if ($activeCenter->aiEnabled && !$activeCenter->isConfidential) {
-                                $cloudAllowed = true;
-                                break;
-                            }
-                        }
-                    } catch (Throwable) {
-                        $cloudAllowed = false;
-                    }
                 }
                 if (!$cloudAllowed) {
                     return new ProcurementAiPrefillResultDto(

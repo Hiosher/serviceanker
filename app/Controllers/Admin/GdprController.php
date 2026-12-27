@@ -43,6 +43,8 @@ final readonly class GdprController
                 retentionDays:     $retentionDays,
                 dryRun:            $dryRun,
                 triggeredByUserId: $userId,
+                ipAddress:         $request->ip(),
+                userAgent:         $request->userAgent(),
             );
 
             $result = $this->gdprService->runCleanup($dto);

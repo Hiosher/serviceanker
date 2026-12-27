@@ -183,17 +183,20 @@ final readonly class TicketEmailService
             throw new NotFoundException("Ticket mit ID {$dto->ticketId} nicht gefunden.");
         }
 
-        if ($this->serviceCenterRepository !== null) {
+        if ($this->serviceCenterRepository !== null && $ticket->serviceCenterId > 0) {
             $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-            if ($center !== null && $center->isConfidential) {
+            if ($center !== null) {
                 $authorUser = $this->userRepository->findById($dto->authorId);
                 $hasGlobalView = $authorUser !== null
                     ? ($authorUser->isSystemAdmin()
-                        || $authorUser->role === UserRole::REVISOR
                         || in_array('service_center.view_all', $this->userRepository->findPermissionSlugsByRoleId($authorUser->roleId), true))
-                    : false;
+                    : ($dto->authorRole === UserRole::ADMIN);
                 if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->authorId)) {
-                    throw new AuthorizationException('Du besitzt keine Berechtigung zum Versenden von E-Mails für vertrauliche Service-Center-Tickets.');
+                    throw new AuthorizationException(
+                        $center->isConfidential
+                            ? 'Du besitzt keine Berechtigung zum Versenden von E-Mails für vertrauliche Service-Center-Tickets.'
+                            : 'Du besitzt keine Bearbeiter-Zuweisung für das Service-Center dieses Tickets.'
+                    );
                 }
             }
         }
@@ -310,8 +313,17 @@ final readonly class TicketEmailService
                 );
             }
 
-            // e) Optionaler Statuswechsel (z. B. pending_customer oder pending_vendor)
+            // e) Optionaler Statuswechsel (z. B. pending_customer oder pending_vendor) — inkl. 4AP-Genehmigungssperre (SA-H19)
+            $didTransitionStatus = false;
+            $previousStatus = $ticket->status;
             if ($dto->transitionStatus !== null && $dto->transitionStatus !== $ticket->status) {
+                if (
+                    in_array($dto->transitionStatus, [\App\Enums\TicketStatus::RESOLVED, \App\Enums\TicketStatus::CLOSED], true)
+                    && $this->hasPendingTicketApprovals($ticket->id)
+                ) {
+                    throw new ValidationException(\App\Core\Translator::trans('tickets.adhoc_approval.errors.closure_blocked_pending'));
+                }
+
                 $this->ticketStateMachine->assertTransitionAllowed(
                     from:                      $ticket->status,
                     to:                        $dto->transitionStatus,
@@ -321,12 +333,21 @@ final readonly class TicketEmailService
                     existingResolutionSummary: $ticket->resolutionSummary,
                 );
 
+                $resolvedAt = $ticket->resolvedAt;
+                $closedAt   = $ticket->closedAt;
+                if ($dto->transitionStatus === \App\Enums\TicketStatus::RESOLVED) {
+                    $resolvedAt = $nowUtc;
+                } elseif ($dto->transitionStatus === \App\Enums\TicketStatus::CLOSED) {
+                    $resolvedAt ??= $nowUtc;
+                    $closedAt = $nowUtc;
+                }
+
                 $updated = $this->ticketRepository->updateStatusWithOptimisticLock(
                     ticketId:          $ticket->id,
                     newStatus:         $dto->transitionStatus,
                     resolutionSummary: $ticket->resolutionSummary,
-                    resolvedAtUtc:     $ticket->resolvedAt,
-                    closedAtUtc:       $ticket->closedAt,
+                    resolvedAtUtc:     $resolvedAt,
+                    closedAtUtc:       $closedAt,
                     expectedVersion:   $ticket->version,
                     nowUtc:            $nowUtc,
                 );
@@ -336,6 +357,7 @@ final readonly class TicketEmailService
                         'Optimistic Locking Konflikt: Das Ticket wurde zwischenzeitlich aktualisiert. Bitte Seite neu laden.'
                     );
                 }
+                $didTransitionStatus = true;
             }
 
             // f) Revisionssicheres Audit-Log (ticket_email_sent)
@@ -431,21 +453,54 @@ final readonly class TicketEmailService
             throw new \RuntimeException('TicketEmail konnte nach Speichern nicht geladen werden.');
         }
 
-        // Domain-Event feuern
+        // Domain-Events feuern
         if ($this->eventDispatcher !== null) {
             $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
             $lastComment = !empty($comments) ? end($comments) : null;
+            $freshTicket = $didTransitionStatus ? ($this->ticketRepository->findById($ticket->id) ?? $ticket) : $ticket;
 
             $this->eventDispatcher->dispatch(new TicketEmailSentEvent(
-                ticket:      $ticket,
+                ticket:      $freshTicket,
                 email:       $persistedEmail,
                 comment:     $lastComment,
                 actorUserId: $dto->authorId,
                 occurredAt:  $nowUtc,
             ));
+
+            if ($didTransitionStatus && $dto->transitionStatus !== null) {
+                $this->eventDispatcher->dispatch(new \App\Events\TicketStatusChangedEvent(
+                    ticket:         $freshTicket,
+                    previousStatus: $previousStatus,
+                    newStatus:      $dto->transitionStatus,
+                    actorUserId:    $dto->authorId,
+                    comment:        "Statuswechsel durch E-Mail-Versand an {$recipientEmail}",
+                    occurredAt:     $nowUtc,
+                    ipAddress:      $dto->ipAddress,
+                    userAgent:      $dto->userAgent,
+                ));
+            }
         }
 
         return $persistedEmail;
+    }
+
+    private function hasPendingTicketApprovals(int $ticketId): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM `ticket_approvals`
+                WHERE `ticket_id` = :ticket_id
+                  AND `status` = 'pending'
+            ");
+            if ($stmt === false) {
+                return false;
+            }
+            $stmt->execute([':ticket_id' => $ticketId]);
+            return ((int) $stmt->fetchColumn()) > 0;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**

@@ -506,8 +506,9 @@ final class OllamaClient
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
                 $headers = ['Content-Type: application/json', 'Accept: application/json'];
-                if ($config->apiKey !== null && $config->apiKey !== '') {
-                    $headers[] = 'Authorization: Bearer ' . $config->apiKey;
+                $resolvedApiKey = $config->resolveApiKeyOrFail();
+                if ($resolvedApiKey !== null && $resolvedApiKey !== '') {
+                    $headers[] = 'Authorization: Bearer ' . $resolvedApiKey;
                 }
 
                 $res = $this->sendRequest('POST', $url, $headers, $payload, max(1, $config->timeoutSeconds), true);
@@ -537,8 +538,9 @@ final class OllamaClient
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
             $headers = ['Content-Type: application/json', 'Accept: application/json'];
-            if ($config->apiKey !== null && $config->apiKey !== '') {
-                $headers[] = 'Authorization: Bearer ' . $config->apiKey;
+            $resolvedApiKey = $config->resolveApiKeyOrFail();
+            if ($resolvedApiKey !== null && $resolvedApiKey !== '') {
+                $headers[] = 'Authorization: Bearer ' . $resolvedApiKey;
             }
 
             $res = $this->sendRequest('POST', $url, $headers, $payload, max(1, $config->timeoutSeconds), $config->provider === LlmProvider::OLLAMA);

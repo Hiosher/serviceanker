@@ -93,26 +93,46 @@ class ProcurementDocumentExtractorService
     }
 
     /**
-     * Extrahiert Text aus PDF-Content-Streams (inkl. FlateDecode-Kompression).
+     * Extrahiert Text aus PDF-Content-Streams (inkl. FlateDecode-Kompression mit kumulativem Dekompressionsbudget, SA-M18).
      */
     public function extractFromPdfBytes(string $pdfBytes): string
     {
         $chunks = [];
+        $maxStreams = 100;
+        $maxTotalDecompressedBytes = 10 * 1024 * 1024; // 10 MB kumulatives Gesamtbudget
+        $maxSingleStreamBytes = 2 * 1024 * 1024;       // 2 MB pro Einzelstream
+        $decompressedTotal = 0;
+        $processedStreams = 0;
 
         // Extrahiere alle stream ... endstream Blöcke
         if (preg_match_all('/stream[\r\n]+(.*?)[\r\n]+endstream/s', $pdfBytes, $matches)) {
             foreach ($matches[1] as $streamData) {
+                if ($processedStreams >= $maxStreams || $decompressedTotal >= $maxTotalDecompressedBytes) {
+                    break;
+                }
+                $processedStreams++;
+                $remainingBudget = min($maxSingleStreamBytes, $maxTotalDecompressedBytes - $decompressedTotal);
+                if ($remainingBudget <= 0) {
+                    break;
+                }
+
                 $decoded = $streamData;
                 if (function_exists('gzuncompress')) {
-                    $inflated = @gzuncompress($streamData, 10485760);
+                    $inflated = @gzuncompress($streamData, $remainingBudget);
                     if (is_string($inflated) && $inflated !== '') {
                         $decoded = $inflated;
+                        $decompressedTotal += strlen($inflated);
                     } else {
-                        $inflatedRaw = @gzinflate($streamData, 10485760);
+                        $inflatedRaw = @gzinflate($streamData, $remainingBudget);
                         if (is_string($inflatedRaw) && $inflatedRaw !== '') {
                             $decoded = $inflatedRaw;
+                            $decompressedTotal += strlen($inflatedRaw);
+                        } else {
+                            $decompressedTotal += strlen($streamData);
                         }
                     }
+                } else {
+                    $decompressedTotal += strlen($streamData);
                 }
 
                 // Suche nach PDF Text-Operatoren (...) Tj und [...] TJ

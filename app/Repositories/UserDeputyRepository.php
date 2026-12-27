@@ -84,10 +84,17 @@ class UserDeputyRepository
                 FROM user_deputies ud
                 LEFT JOIN users u ON u.id = ud.user_id
                 LEFT JOIN users dep ON dep.id = ud.deputy_user_id
+                LEFT JOIN roles r_prin ON r_prin.id = u.role_id
+                LEFT JOIN roles r_dep ON r_dep.id = dep.role_id
                 WHERE ud.user_id = :user_id
             ";
             if ($onlyActive) {
-                $sql .= " AND ud.is_active = 1";
+                $sql .= " AND ud.is_active = 1
+                          AND dep.is_active = 1
+                          AND dep.is_anonymized = 0
+                          AND r_dep.base_role <> 'revisor'
+                          AND r_dep.slug <> 'revisor'
+                          AND (r_dep.base_role <> 'requester' OR r_prin.base_role = 'requester')";
             }
             $sql .= " ORDER BY ud.is_active DESC, dep.last_name ASC, dep.first_name ASC";
 
@@ -121,10 +128,17 @@ class UserDeputyRepository
                 FROM user_deputies ud
                 LEFT JOIN users u ON u.id = ud.user_id
                 LEFT JOIN users dep ON dep.id = ud.deputy_user_id
+                LEFT JOIN roles r_prin ON r_prin.id = u.role_id
+                LEFT JOIN roles r_dep ON r_dep.id = dep.role_id
                 WHERE ud.deputy_user_id = :deputy_user_id
             ";
             if ($onlyActive) {
-                $sql .= " AND ud.is_active = 1";
+                $sql .= " AND ud.is_active = 1
+                          AND dep.is_active = 1
+                          AND dep.is_anonymized = 0
+                          AND r_dep.base_role <> 'revisor'
+                          AND r_dep.slug <> 'revisor'
+                          AND (r_dep.base_role <> 'requester' OR r_prin.base_role = 'requester')";
             }
             $sql .= " ORDER BY ud.is_active DESC, u.last_name ASC, u.first_name ASC";
 
@@ -232,6 +246,28 @@ class UserDeputyRepository
         ]);
 
         return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Deaktiviert alle aktiven Stellvertretungen, bei denen der angegebene Benutzer als Stellvertreter
+     * eingetragen ist (SA-M02: bei Konto-Deaktivierung oder Abstufung auf Revisor/Requester).
+     */
+    public function deactivateByDeputyUserId(int $deputyUserId, DateTimeImmutable $nowUtc): int
+    {
+        $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            UPDATE user_deputies
+            SET is_active = 0,
+                updated_at = :updated_at
+            WHERE deputy_user_id = :deputy_user_id
+              AND is_active = 1
+        ");
+        $stmt->execute([
+            ':deputy_user_id' => $deputyUserId,
+            ':updated_at'     => $nowStr,
+        ]);
+
+        return $stmt->rowCount();
     }
 
     public function delete(int $id, ?int $userId = null): bool

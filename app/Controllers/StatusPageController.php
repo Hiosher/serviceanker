@@ -45,6 +45,14 @@ final readonly class StatusPageController
             return;
         }
 
+        // SA-M17: Rate-Limiting gegen E-Mail-Subscription-Spam & Broadcast-ID-Enumeration
+        $rl = \App\Core\RateLimiter::attempt('status_subscribe', $request->ip(), 10, 300);
+        if (!$rl['allowed']) {
+            Session::flash('error', 'Zu viele Abo-Anfragen. Bitte warte einen Moment und versuche es erneut.');
+            Response::redirect('/status');
+            return;
+        }
+
         $broadcastId = (int) $request->input('broadcast_id', 0);
         $email = trim((string) $request->input('email', ''));
         $userId = Session::has('user_id') ? (int) Session::get('user_id') : null;

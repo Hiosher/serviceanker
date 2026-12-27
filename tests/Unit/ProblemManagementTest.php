@@ -474,12 +474,12 @@ final class ProblemManagementTest
                 return true;
             }
 
-            public function resolveLinkedIncidents(int $problemId, string $resolution, DateTimeImmutable $now): int
+            public function resolveLinkedIncidents(int $problemId, string $resolution, DateTimeImmutable $now, ?array $onlyTicketIds = null): int
             {
                 return count($this->linksRef[$problemId] ?? []);
             }
 
-            public function getLinkedIncidents(int $problemId): array
+            public function getLinkedIncidents(int $problemId, ?array $allowedServiceCenterIds = null): array
             {
                 $incIds = $this->linksRef[$problemId] ?? [];
                 $res = [];

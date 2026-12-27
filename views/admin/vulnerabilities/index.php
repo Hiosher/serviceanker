@@ -206,8 +206,6 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                     <label class="checkbox-label"><input type="checkbox" name="is_enabled" value="1" <?= ($editFeed === null || $editFeed->isEnabled) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.enabled') ?></label>
                     <input type="hidden" name="use_corporate_proxy" value="0">
                     <label class="checkbox-label"><input type="checkbox" name="use_corporate_proxy" value="1" <?= ($editFeed !== null && $editFeed->useCorporateProxy) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.use_proxy') ?></label>
-                    <input type="hidden" name="verify_tls" value="0">
-                    <label class="checkbox-label"><input type="checkbox" name="verify_tls" value="1" <?= ($editFeed === null || $editFeed->verifyTls) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.verify_tls') ?></label>
                 </div>
                 <div class="action-group">
                     <button type="submit" class="btn btn-primary btn-sm"><?= _e('vulnerabilities.common.save') ?></button>
@@ -681,8 +679,6 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 <label class="checkbox-label"><input type="checkbox" name="auto_create_ci" value="1" <?= ($editScanner !== null && $editScanner->autoCreateCi) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.auto_create_ci') ?></label>
                 <input type="hidden" name="use_corporate_proxy" value="0">
                 <label class="checkbox-label"><input type="checkbox" name="use_corporate_proxy" value="1" <?= ($editScanner !== null && $editScanner->useCorporateProxy) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.use_proxy') ?></label>
-                <input type="hidden" name="verify_tls" value="0">
-                <label class="checkbox-label"><input type="checkbox" name="verify_tls" value="1" <?= ($editScanner === null || $editScanner->verifyTls) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.verify_tls') ?></label>
                 <input type="hidden" name="is_active" value="0">
                 <label class="checkbox-label"><input type="checkbox" name="is_active" value="1" <?= ($editScanner === null || $editScanner->isActive) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.enabled') ?></label>
             </div>

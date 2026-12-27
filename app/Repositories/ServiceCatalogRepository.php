@@ -385,7 +385,8 @@ class ServiceCatalogRepository
         array $keywords = [],
         ?int $serviceCenterId = null,
         int $limit = 5,
-        bool $onlyPublic = true
+        bool $onlyPublic = true,
+        ?array $allowedServiceCenterIds = null,
     ): array {
         $cleanQuery = trim($query);
         $tokens = [];
@@ -425,6 +426,21 @@ class ServiceCatalogRepository
         if ($serviceCenterId !== null) {
             $sql .= " AND (`default_service_center_id` = :sc_id OR `default_service_center_id` IS NULL)";
             $params[':sc_id'] = $serviceCenterId;
+        }
+
+        if ($allowedServiceCenterIds !== null) {
+            $cleanIds = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
+            if ($cleanIds === []) {
+                $sql .= " AND `default_service_center_id` IS NULL";
+            } else {
+                $ph = [];
+                foreach ($cleanIds as $idx => $cid) {
+                    $k = ':asc_' . $idx;
+                    $ph[] = $k;
+                    $params[$k] = $cid;
+                }
+                $sql .= " AND (`default_service_center_id` IS NULL OR `default_service_center_id` IN (" . implode(', ', $ph) . "))";
+            }
         }
 
         $stmt = $this->pdo->prepare($sql);

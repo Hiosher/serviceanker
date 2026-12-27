@@ -121,7 +121,7 @@ final readonly class GlobalSearchService
 
         // 8. Service-Katalog (im Modul Ticketing)
         if ($ticketingActive && $this->hasServiceCatalogAccess($roleSlug, $userPermissions)) {
-            $catalogItems = $this->searchServiceCatalog($cleanQuery, $roleSlug, $userPermissions);
+            $catalogItems = $this->searchServiceCatalog($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($catalogItems)) {
                 $resultsByCategory[Translator::trans('portal.global_search.cat_catalog')] = $catalogItems;
                 $totalCount += count($catalogItems);
@@ -168,7 +168,7 @@ final readonly class GlobalSearchService
 
         // 13. Systemstatus (Überwachte Services)
         if ($this->isModuleActive(SystemModule::STATUS_PAGE)) {
-            $statusItems = $this->searchStatusServices($cleanQuery, $roleSlug, $userPermissions);
+            $statusItems = $this->searchStatusServices($cleanQuery, $userId, $roleSlug, $userPermissions);
             if (!empty($statusItems)) {
                 $resultsByCategory[Translator::trans('portal.global_search.cat_status')] = $statusItems;
                 $totalCount += count($statusItems);
@@ -844,7 +844,7 @@ final readonly class GlobalSearchService
         return $results;
     }
 
-    private function searchServiceCatalog(string $query, string $roleSlug, array $userPermissions): array
+    private function searchServiceCatalog(string $query, int $userId, string $roleSlug, array $userPermissions): array
     {
         $stripped = trim(ltrim($query, '#'));
         if ($stripped === '') {
@@ -871,20 +871,28 @@ final readonly class GlobalSearchService
             $whereParts[] = 'sci.is_public = 1';
         }
 
-        $sql = 'SELECT sci.id, sci.name, sci.category, sci.description '
-            . 'FROM service_catalog_items sci '
-            . 'WHERE ' . implode(' AND ', $whereParts) . ' '
-            . 'ORDER BY sci.name ASC '
-            . 'LIMIT 5';
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
+        $params = [
             ':sci_q1' => $like,
             ':sci_q2' => $like,
             ':sci_q3' => $like,
             ':sci_q4' => $like,
             ':sci_q5' => $like,
-        ]);
+        ];
+
+        $hasGlobalCenterView = ($roleSlug === 'admin') || in_array('service_center.view_all', $userPermissions, true);
+        if (!$hasGlobalCenterView) {
+            $this->appendConfidentialCenterCondition($whereParts, $params, 'sci.default_service_center_id', $userId, 'sci_sc');
+        }
+
+        $sql = 'SELECT sci.id, sci.name, sci.category, sci.description '
+            . 'FROM service_catalog_items sci '
+            . 'LEFT JOIN service_centers sc ON sc.id = sci.default_service_center_id '
+            . 'WHERE ' . implode(' AND ', $whereParts) . ' '
+            . 'ORDER BY sci.name ASC '
+            . 'LIMIT 5';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $results = [];
@@ -945,13 +953,20 @@ final readonly class GlobalSearchService
             $whereParts[] = '(r.requester_user_id = :proc_own_uid OR ' . $gateOverride . ')';
             $params[':proc_own_uid'] = $userId;
             $params = array_merge($params, $gateClause['params']);
-        } elseif (!$this->canViewAllServiceCenters($roleSlug, $userPermissions)) {
-            $gateClause   = $this->buildProcurementGateSearchClause($userId, $roleSlug, $userPermissions);
-            $gateOverride = "(r.status <> 'draft' AND " . $gateClause['sql'] . ')';
+        } else {
+            // SA-H17: Private fremde Entwürfe nur für Antragsteller, Admin oder procurement.manage sichtbar
+            if ($roleSlug !== 'admin' && !in_array('procurement.manage', $userPermissions, true)) {
+                $whereParts[] = "(r.status <> 'draft' OR r.requester_user_id = :proc_draft_uid)";
+                $params[':proc_draft_uid'] = $userId;
+            }
+            if (!$this->canViewAllServiceCenters($roleSlug, $userPermissions)) {
+                $gateClause   = $this->buildProcurementGateSearchClause($userId, $roleSlug, $userPermissions);
+                $gateOverride = "(r.status <> 'draft' AND " . $gateClause['sql'] . ')';
 
-            $params[':proc_self_uid'] = $userId;
-            $params = array_merge($params, $gateClause['params']);
-            $this->appendConfidentialCenterCondition($whereParts, $params, 'r.service_center_id', $userId, 'proc_sc', ['r.requester_user_id = :proc_self_uid', $gateOverride]);
+                $params[':proc_self_uid'] = $userId;
+                $params = array_merge($params, $gateClause['params']);
+                $this->appendConfidentialCenterCondition($whereParts, $params, 'r.service_center_id', $userId, 'proc_sc', ['r.requester_user_id = :proc_self_uid', $gateOverride]);
+            }
         }
 
         $sql = 'SELECT r.id, r.request_number, r.title, r.application_name, r.vendor_name, r.deployment_model, r.status '
@@ -1281,7 +1296,7 @@ final readonly class GlobalSearchService
         return array_slice($results, 0, 5);
     }
 
-    private function searchStatusServices(string $query, string $roleSlug, array $userPermissions): array
+    private function searchStatusServices(string $query, int $userId, string $roleSlug, array $userPermissions): array
     {
         $stripped = trim(ltrim($query, '#'));
         if ($stripped === '') {
@@ -1304,18 +1319,26 @@ final readonly class GlobalSearchService
             $whereParts[] = 'ms.is_visible_public = 1';
         }
 
+        $params = [
+            ':sts_q1' => $like,
+            ':sts_q2' => $like,
+            ':sts_q3' => $like,
+        ];
+
+        $hasGlobalCenterView = ($roleSlug === 'admin') || in_array('service_center.view_all', $userPermissions, true);
+        if (!$hasGlobalCenterView) {
+            $this->appendConfidentialCenterCondition($whereParts, $params, 'ms.service_center_id', $userId, 'sts_sc');
+        }
+
         $sql = 'SELECT ms.id, ms.name, ms.description, ms.current_status, ms.is_visible_public '
             . 'FROM monitored_services ms '
+            . 'LEFT JOIN service_centers sc ON sc.id = ms.service_center_id '
             . 'WHERE ' . implode(' AND ', $whereParts) . ' '
             . 'ORDER BY ms.name ASC '
             . 'LIMIT 5';
 
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute([
-            ':sts_q1' => $like,
-            ':sts_q2' => $like,
-            ':sts_q3' => $like,
-        ]);
+        $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $results = [];
@@ -1357,13 +1380,13 @@ final readonly class GlobalSearchService
     {
         return $roleSlug === 'admin'
             || in_array('procurement.view.all', $userPermissions, true)
-            || in_array('procurement.manage', $userPermissions, true)
-            || in_array('procurement.gate.decide', $userPermissions, true);
+            || in_array('procurement.manage', $userPermissions, true);
     }
 
     private function hasProcurementAccess(string $roleSlug, array $userPermissions): bool
     {
         return $this->canViewAllProcurement($roleSlug, $userPermissions)
+            || in_array('procurement.gate.decide', $userPermissions, true)
             || in_array('procurement.create', $userPermissions, true)
             || in_array('procurement.pdf.export', $userPermissions, true)
             || in_array('procurement.reporting', $userPermissions, true)

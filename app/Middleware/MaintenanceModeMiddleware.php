@@ -60,6 +60,14 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             return true;
         }
 
+        // MFA-Verifikation für laufenden Admin-Login sowie OIDC-Login-Flow während Wartung zulassen (SA-M04)
+        if ($path === '/auth/mfa' && Session::has('mfa_pending_user_id')) {
+            return true;
+        }
+        if ($path === '/auth/oidc/redirect' || $path === '/auth/oidc/callback') {
+            return true;
+        }
+
         // Im öffentlichen Demo-Modus muss der Token-geschützte Demo-Reset auch bei gesetztem Flag erreichbar bleiben (Self-Healing)
         if ($path === '/api/demo/reset' && \App\Core\DemoMode::isEnabled()) {
             return true;

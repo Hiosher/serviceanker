@@ -1213,9 +1213,15 @@ final readonly class SlaCalculatorService
             });
 
             if ($rendered['shouldSend']) {
-                $messageId = count($recipients) === 1
-                    ? sprintf('<sla-%s-ticket-%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id)
-                    : sprintf('<sla-%s-ticket-%d-r%d@serviceanker.local>', $isBreach ? 'breach' : 'warn', $ticket->id, $recipientIdx);
+                $seed = count($recipients) === 1
+                    ? sprintf('sla-%s-ticket-%d', $isBreach ? 'breach' : 'warn', $ticket->id)
+                    : sprintf('sla-%s-ticket-%d-r%d', $isBreach ? 'breach' : 'warn', $ticket->id, $recipientIdx);
+                try {
+                    $tag = substr(\App\Core\Crypto::signHmac($seed, 'mail-message-id'), 0, 16);
+                } catch (Throwable) {
+                    $tag = bin2hex(random_bytes(8));
+                }
+                $messageId = sprintf('<%s-%s@serviceanker.local>', $seed, $tag);
 
                 $this->slaRepository->enqueueMail(new EnqueueMailDto(
                     ticketId:        $ticket->id,

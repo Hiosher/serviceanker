@@ -84,7 +84,8 @@ RUN cat <<'EOF' > /usr/local/bin/serviceanker-entrypoint.sh
 set -e
 
 if [ ! -f /var/www/html/.env ] && [ -f /var/www/html/.env.example ]; then
-    cp /var/www/html/.env.example /var/www/html/.env 2>/dev/null || true
+    (umask 077 && cp /var/www/html/.env.example /var/www/html/.env) 2>/dev/null || true
+    chmod 600 /var/www/html/.env 2>/dev/null || true
 fi
 
 # Fail-Closed außerhalb expliziter Dev-/Test-Umgebungen (local|dev|development|testing)
@@ -107,11 +108,14 @@ EFFECTIVE_APP_KEY="${APP_KEY:-}"
 if [ -z "$EFFECTIVE_APP_KEY" ] && [ -f /var/www/html/.env ]; then
     CURRENT_KEY=$(grep -E '^APP_KEY=' /var/www/html/.env | cut -d '=' -f2- | tr -d '"'\'' ' || true)
     if [ -z "$CURRENT_KEY" ]; then
-        php -r '$f = "/var/www/html/.env"; $c = @file_get_contents($f); if ($c !== false) { $k = bin2hex(random_bytes(32)); $c = preg_match("/^APP_KEY=/m", $c) ? (string) preg_replace("/^APP_KEY=.*/m", "APP_KEY=" . $k, $c, 1) : rtrim($c) . "\nAPP_KEY=" . $k . "\n"; @file_put_contents($f, $c); }' 2>/dev/null || true
+        (umask 077 && php -r '$f = "/var/www/html/.env"; $c = @file_get_contents($f); if ($c !== false) { $k = bin2hex(random_bytes(32)); $c = preg_match("/^APP_KEY=/m", $c) ? (string) preg_replace("/^APP_KEY=.*/m", "APP_KEY=" . $k, $c, 1) : rtrim($c) . "\nAPP_KEY=" . $k . "\n"; @file_put_contents($f, $c); @chmod($f, 0600); }') 2>/dev/null || true
         EFFECTIVE_APP_KEY=$(grep -E '^APP_KEY=' /var/www/html/.env | cut -d '=' -f2- | tr -d '"'\'' ' || true)
     else
         EFFECTIVE_APP_KEY="$CURRENT_KEY"
     fi
+fi
+if [ -f /var/www/html/.env ]; then
+    chmod 600 /var/www/html/.env 2>/dev/null || true
 fi
 if [ "$IS_DEV_ENV" != "true" ] && [ -z "$EFFECTIVE_APP_KEY" ]; then
     echo "❌ [SICHERHEIT] APP_KEY fehlt außerhalb von Dev-/Test-Umgebungen und konnte nicht in .env generiert werden!" >&2

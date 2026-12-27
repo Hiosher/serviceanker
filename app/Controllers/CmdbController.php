@@ -535,7 +535,16 @@ final readonly class CmdbController
             if ($ext !== 'json') {
                 throw new ValidationException(Translator::trans('cmdb.messages.sbom_json_only'));
             }
-            $raw = (string) file_get_contents($file->tmpPath);
+            // SA-M18: Pre-Read-Größenprüfung (max. 20 MB) vor vollständigem Einlesen in den RAM
+            $maxSbomBytes = 20 * 1024 * 1024;
+            $fileSize = (int) (@filesize($file->tmpPath) ?: 0);
+            if ($fileSize <= 0 || $fileSize > $maxSbomBytes) {
+                throw new ValidationException('Die SBOM-Datei ist leer oder überschreitet das Limit von 20 MB.');
+            }
+            $raw = (string) file_get_contents($file->tmpPath, false, null, 0, $maxSbomBytes + 1);
+            if (strlen($raw) > $maxSbomBytes) {
+                throw new ValidationException('Die SBOM-Datei überschreitet das Limit von 20 MB.');
+            }
             $syncOs = $request->input('sync_os_metadata', '0') === '1';
             $res = Session::withUnlockedSession(
                 fn() => $this->createSbomService()->importSbomJson($ciId, $raw, $filename, $actorId, true, $syncOs)

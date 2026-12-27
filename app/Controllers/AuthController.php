@@ -68,6 +68,7 @@ final readonly class AuthController
 
     public function login(Request $request): void
     {
+        $this->clearMfaPendingState();
         $limit = RateLimiter::attempt('auth_login', $request->ip(), maxAttempts: 20, windowSeconds: 300);
         if (!$limit['allowed']) {
             if (!headers_sent()) {
@@ -89,8 +90,7 @@ final readonly class AuthController
             $user   = $result['user'];
 
             if (!empty($result['mfa_required'])) {
-                Session::regenerate();
-                Session::set('mfa_pending_user_id', $user->id);
+                $this->startMfaPendingState($user);
                 Response::redirect('/auth/mfa');
             }
 
@@ -113,19 +113,32 @@ final readonly class AuthController
     }
 
     private const OIDC_TX_COOKIE = 'SERVICEANKER_OIDC_TX';
+    private const MFA_PENDING_TTL_SECONDS = 300;
 
     public function showMfaChallenge(Request $request): void
     {
+        // Bereits angemeldete Sitzungen dürfen niemals eine fremde/alte MFA-Pending-Session fortsetzen (SA-H03)
+        if (Session::has('user_id')) {
+            $this->clearMfaPendingState();
+            Response::redirect('/');
+        }
+
         $userId = (int) Session::get('mfa_pending_user_id', 0);
         if ($userId <= 0 || $this->userRepository === null) {
+            $this->clearMfaPendingState();
             Response::redirect('/login');
         }
 
         $user = $this->userRepository->findById($userId);
         $nowUtc = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        if ($user === null || !$user->isActive || $user->isAnonymized || $user->isLocked($nowUtc)) {
-            Session::remove('mfa_pending_user_id');
-            Session::remove('temp_mfa_secret');
+        if (
+            $user === null
+            || !$user->isActive
+            || $user->isAnonymized
+            || $user->isLocked($nowUtc)
+            || !$this->isMfaPendingStateValid($user)
+        ) {
+            $this->clearMfaPendingState();
             if ($user !== null && $user->isLocked($nowUtc)) {
                 Session::flash('error', Translator::trans('auth.controller.account_locked'));
             }
@@ -165,6 +178,11 @@ final readonly class AuthController
 
     public function verifyMfaChallenge(Request $request): void
     {
+        if (Session::has('user_id')) {
+            $this->clearMfaPendingState();
+            Response::redirect('/');
+        }
+
         $limit = RateLimiter::attempt('auth_mfa', $request->ip(), maxAttempts: 15, windowSeconds: 300);
         if (!$limit['allowed']) {
             if (!headers_sent()) {
@@ -176,14 +194,20 @@ final readonly class AuthController
 
         $userId = (int) Session::get('mfa_pending_user_id', 0);
         if ($userId <= 0 || $this->userRepository === null || $this->totpService === null) {
+            $this->clearMfaPendingState();
             Response::redirect('/login');
         }
 
         $user = $this->userRepository->findById($userId);
         $nowUtc = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        if ($user === null || !$user->isActive || $user->isAnonymized || $user->isLocked($nowUtc)) {
-            Session::remove('mfa_pending_user_id');
-            Session::remove('temp_mfa_secret');
+        if (
+            $user === null
+            || !$user->isActive
+            || $user->isAnonymized
+            || $user->isLocked($nowUtc)
+            || !$this->isMfaPendingStateValid($user)
+        ) {
+            $this->clearMfaPendingState();
             if ($user !== null && $user->isLocked($nowUtc)) {
                 Session::flash('error', Translator::trans('auth.controller.account_locked_retry'));
             }
@@ -197,7 +221,7 @@ final readonly class AuthController
             if (!$valid) {
                 $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
                 if ($locked) {
-                    Session::remove('mfa_pending_user_id');
+                    $this->clearMfaPendingState();
                     Session::flash('error', Translator::trans('auth.controller.mfa_too_many_attempts'));
                     Response::redirect('/login');
                 }
@@ -206,7 +230,7 @@ final readonly class AuthController
             }
 
             $this->userRepository->recordSuccessfulLogin($user->id, $nowUtc);
-            Session::remove('mfa_pending_user_id');
+            $this->clearMfaPendingState();
             $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
             $this->establishAuthenticatedSession($user, $permissions);
 
@@ -236,8 +260,7 @@ final readonly class AuthController
             );
 
             $this->userRepository->recordSuccessfulLogin($user->id, $nowUtc);
-            Session::remove('mfa_pending_user_id');
-            Session::remove('temp_mfa_secret');
+            $this->clearMfaPendingState();
             $permissions = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
             $this->establishAuthenticatedSession($user, $permissions);
             Session::set('new_recovery_codes', $recoveryCodes);
@@ -246,8 +269,7 @@ final readonly class AuthController
         } catch (ValidationException $e) {
             $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
             if ($locked) {
-                Session::remove('mfa_pending_user_id');
-                Session::remove('temp_mfa_secret');
+                $this->clearMfaPendingState();
                 Session::flash('error', Translator::trans('auth.controller.mfa_too_many_attempts'));
                 Response::redirect('/login');
             }
@@ -258,6 +280,7 @@ final readonly class AuthController
 
     public function oidcRedirect(Request $request): void
     {
+        $this->clearMfaPendingState();
         $config = $this->oidcConfigRepository?->get();
         if ($config === null || !$config->isEnabled || $this->oidcAuthService === null) {
             Session::flash('error', Translator::trans('auth.controller.oidc_disabled'));
@@ -291,6 +314,7 @@ final readonly class AuthController
 
     public function oidcCallback(Request $request): void
     {
+        $this->clearMfaPendingState();
         $config = $this->oidcConfigRepository?->get();
         if ($config === null || !$config->isEnabled || $this->oidcAuthService === null) {
             Session::flash('error', Translator::trans('auth.controller.oidc_disabled'));
@@ -358,8 +382,7 @@ final readonly class AuthController
                 || in_array($user->roleSlug, $config->enforceMfaRoles, true);
 
             if ($mfaRequired) {
-                Session::regenerate();
-                Session::set('mfa_pending_user_id', $user->id);
+                $this->startMfaPendingState($user);
                 Response::redirect('/auth/mfa');
             }
 
@@ -484,6 +507,7 @@ final readonly class AuthController
      */
     public function demoLogin(Request $request): void
     {
+        $this->clearMfaPendingState();
         if (!DemoMode::isEnabled() || $this->demoModeService === null) {
             Response::abort($request, 404, Translator::trans('auth.controller.demo_disabled'));
         }
@@ -514,6 +538,7 @@ final readonly class AuthController
      */
     public function switchDemoRole(Request $request): void
     {
+        $this->clearMfaPendingState();
         if (!DemoMode::isEnabled() || $this->demoModeService === null) {
             Response::abort($request, 404, Translator::trans('auth.controller.demo_disabled'));
         }
@@ -542,10 +567,47 @@ final readonly class AuthController
         }
     }
 
+    private function startMfaPendingState(User $user): void
+    {
+        $this->clearMfaPendingState();
+        Session::regenerate();
+        Session::set('mfa_pending_user_id', $user->id);
+        Session::set('mfa_pending_created_at', time());
+        Session::set('mfa_pending_password_sig', hash('sha256', $user->passwordHash));
+    }
+
+    private function clearMfaPendingState(): void
+    {
+        Session::remove('mfa_pending_user_id');
+        Session::remove('mfa_pending_created_at');
+        Session::remove('mfa_pending_password_sig');
+        Session::remove('temp_mfa_secret');
+    }
+
+    private function isMfaPendingStateValid(User $user): bool
+    {
+        $createdAt = Session::get('mfa_pending_created_at');
+        if (!is_int($createdAt) || $createdAt <= 0) {
+            return false;
+        }
+        $age = time() - $createdAt;
+        if ($age < -5 || $age > self::MFA_PENDING_TTL_SECONDS) {
+            return false;
+        }
+
+        $storedSig = Session::get('mfa_pending_password_sig');
+        if (!is_string($storedSig) || $storedSig === '') {
+            return false;
+        }
+
+        return hash_equals($storedSig, hash('sha256', $user->passwordHash));
+    }
+
     private function establishAuthenticatedSession(User $user, array $permissions): void
     {
         $effectivePermissions = DemoMode::filterRuntimePermissions($permissions);
 
+        $this->clearMfaPendingState();
         Session::regenerate();
         Session::markAuthenticated();
         Session::set('user_id', $user->id);

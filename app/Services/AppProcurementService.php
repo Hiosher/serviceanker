@@ -35,6 +35,7 @@ use App\Events\ProcurementClarificationRequestedEvent;
 use App\Events\ProcurementCompletedEvent;
 use App\Events\ProcurementGateAssignedEvent;
 use App\Events\ProcurementRejectedEvent;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\AppProcurementAttachment;
@@ -495,6 +496,57 @@ class AppProcurementService
         }
     }
 
+    /**
+     * Service-Layer-Schutz für vertrauliche Service-Center bei kritischen Beschaffungs-Aktionen (SA-C03).
+     * Fail-Closed, sobald ein vertrauliches Service-Center in der DB identifiziert wurde.
+     */
+    private function assertActorAllowedForConfidentialCenter(AppProcurementRequest $req, int $actorUserId): void
+    {
+        if ($req->serviceCenterId === null || $req->serviceCenterId <= 0) {
+            return;
+        }
+
+        $isConfidential = false;
+        try {
+            $stmt = $this->pdo->prepare('SELECT is_confidential FROM service_centers WHERE id = :id LIMIT 1');
+            if ($stmt !== false) {
+                $stmt->execute([':id' => $req->serviceCenterId]);
+                $val = $stmt->fetchColumn();
+                $isConfidential = ($val !== false && (int) $val === 1);
+            }
+        } catch (Throwable) {
+            return;
+        }
+
+        if (!$isConfidential) {
+            return;
+        }
+
+        if ($actorUserId <= 0) {
+            throw new AuthorizationException('Kein Zugriff auf diese vertrauliche Beschaffungsakte.', 403);
+        }
+
+        try {
+            $userRepo = new UserRepository($this->pdo);
+            $actor = $userRepo->findById($actorUserId);
+            if ($actor === null || !$actor->isActive || $actor->isAnonymized) {
+                throw new AuthorizationException('Kein Zugriff auf diese vertrauliche Beschaffungsakte.', 403);
+            }
+            if ($actor->isSystemAdmin()) {
+                return;
+            }
+            $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+            if (!$scRepo->isUserAssignedToCenter($req->serviceCenterId, $actorUserId)) {
+                throw new AuthorizationException('Kein Zugriff auf diese vertrauliche Beschaffungsakte (vertrauliches Service-Center).', 403);
+            }
+        } catch (AuthorizationException $e) {
+            throw $e;
+        } catch (Throwable) {
+            // Fail-Closed: vertrauliches Service-Center wurde bestätigt, Prüfung darf nicht still umgangen werden
+            throw new AuthorizationException('Kein Zugriff auf diese vertrauliche Beschaffungsakte.', 403);
+        }
+    }
+
     public function getRequestById(int $id): AppProcurementRequest
     {
         $req = $this->procurementRepository->findById($id);
@@ -635,7 +687,24 @@ class AppProcurementService
 
         $firstStageKey = (string) ($effectiveStages[0]['stage_key'] ?? 'stage_0_triage');
         $initialStatus = $dto->submitImmediately ? ProcurementStatus::IN_REVIEW : ProcurementStatus::DRAFT;
-        $serviceCenterId = $dto->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? 1;
+        // SA-L09: Kein blinder SC-1-Fallback; bei fehlendem SC das erste aktive nicht-vertrauliche SC auflösen
+        $serviceCenterId = $dto->serviceCenterId ?? $blueprint->defaultServiceCenterId;
+        if ($serviceCenterId === null || $serviceCenterId <= 0) {
+            $resolvedSc = null;
+            try {
+                foreach ($this->serviceCenterRepository->findAllActive() as $scCandidate) {
+                    if (!$scCandidate->isConfidential) {
+                        $resolvedSc = $scCandidate->id;
+                        break;
+                    }
+                }
+            } catch (Throwable) {
+            }
+            if ($resolvedSc === null) {
+                throw new ValidationException('Für den Beschaffungsantrag muss ein gültiges Service-Center angegeben werden.');
+            }
+            $serviceCenterId = $resolvedSc;
+        }
         $targetCiType = $dto->targetCiType !== '' ? $dto->targetCiType : ($blueprint->defaultCiType ?? ($dto->deploymentModel->value === 'saas' ? 'cloud_service' : 'software'));
 
         $boType = $dto->businessOwnerType !== '' ? $dto->businessOwnerType : ($dto->businessOwnerUserId ? 'user' : 'role');
@@ -1893,6 +1962,7 @@ class AppProcurementService
         ?string $ua = null
     ): AppProcurementRequest {
         $req = $this->getRequestById($dto->procurementId);
+        $this->assertActorAllowedForConfidentialCenter($req, $dto->actorUserId);
         $title = trim($dto->gateTitle);
         if ($title === '') {
             throw new ValidationException('Der Titel des Ad-hoc Prüf-Gates darf nicht leer sein.', ['gate_title' => 'Pflichtfeld']);
@@ -2380,6 +2450,7 @@ class AppProcurementService
         ?string $ua = null
     ): AppProcurementRequest {
         $req = $this->getRequestById($dto->procurementId);
+        $this->assertActorAllowedForConfidentialCenter($req, $dto->actorUserId);
         if (!$req->status->allowsTransition()) {
             throw new ValidationException('Die Go-Live-Transition ist erst möglich, wenn alle erforderlichen Prüf-Gates freigegeben wurden.');
         }
@@ -2617,9 +2688,12 @@ class AppProcurementService
                          :pstart, :pend, :impl, :rb, :test,
                          :created, :updated)'
                 );
+                if ($req->serviceCenterId === null || $req->serviceCenterId <= 0) {
+                    throw new ValidationException('Für die Erstellung des Rollout-Changes muss dem Beschaffungsantrag ein gültiges Service-Center zugeordnet sein.');
+                }
                 $stmtChg->execute([
                     ':cnum'      => $chgNum,
-                    ':sc_id'     => $req->serviceCenterId ?? 1,
+                    ':sc_id'     => $req->serviceCenterId,
                     ':req_uid'   => $req->requesterUserId,
                     ':agent_uid' => $req->technicalOwnerUserId ?? $dto->actorUserId,
                     ':title'     => 'Rollout & Inbetriebnahme: ' . $req->applicationName . ' (' . $req->requestNumber . ')',

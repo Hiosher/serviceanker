@@ -193,6 +193,17 @@ final readonly class TicketAiAssistantService
     {
         $effectiveLocale = $locale ?? LocaleContext::current();
 
+        // SA-M16: Autorisierung strikt VOR AI-Status-Prüfung (verhindert Existenz-/ai_enabled-Oracle für vertrauliche Tickets)
+        $ticket = $this->ticketRepository->findById($dto->ticketId);
+        if ($ticket === null) {
+            return new AiReplySuggestionResponseDto(
+                success:       false,
+                suggestedText: '',
+                error:         Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
+            );
+        }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
+
         if (!$this->isAiAllowedForTicket($dto->ticketId)) {
             return new AiReplySuggestionResponseDto(
                 success:       false,
@@ -209,16 +220,6 @@ final readonly class TicketAiAssistantService
                 error:         Translator::trans('ai.errors.reply_task_inactive', [], $effectiveLocale)
             );
         }
-
-        $ticket = $this->ticketRepository->findById($dto->ticketId);
-        if ($ticket === null) {
-            return new AiReplySuggestionResponseDto(
-                success:       false,
-                suggestedText: '',
-                error:         Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
-            );
-        }
-        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         $global = $this->aiConfigService->getGlobalConfig();
         $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
@@ -351,14 +352,7 @@ final readonly class TicketAiAssistantService
     {
         $effectiveLocale = $locale ?? LocaleContext::current();
 
-        if (!$this->isAiAllowedForTicket($ticketId)) {
-            return new AiSummaryResponseDto(
-                success:  false,
-                summary:  '',
-                error:    Translator::trans('ai.errors.ticket_ai_disabled', [], $effectiveLocale)
-            );
-        }
-
+        // SA-M16: Autorisierung strikt VOR AI-Status-Prüfung
         $ticket = $this->ticketRepository->findById($ticketId);
         if ($ticket === null) {
             return new AiSummaryResponseDto(
@@ -369,6 +363,14 @@ final readonly class TicketAiAssistantService
         }
         // Zusammenfassung liest interne Bearbeiternotizen ein -> erfordert Staff-Rolle + Center-Mitgliedschaft bei vertraulichen Centern
         $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
+
+        if (!$this->isAiAllowedForTicket($ticketId)) {
+            return new AiSummaryResponseDto(
+                success:  false,
+                summary:  '',
+                error:    Translator::trans('ai.errors.ticket_ai_disabled', [], $effectiveLocale)
+            );
+        }
 
         // Caching-Prüfung (sofern nicht explizit neu angefordert und Cache keinen defekten Prompt-Echo-Eintrag enthält)
         $isOutdated = false;
@@ -522,6 +524,16 @@ final readonly class TicketAiAssistantService
     {
         $effectiveLocale = $locale ?? LocaleContext::current();
 
+        // SA-M16: Autorisierung strikt VOR AI-Status-Prüfung
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null) {
+            return new AiTriageResponseDto(
+                success: false,
+                error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
+            );
+        }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
+
         if (!$this->isAiAllowedForTicket($ticketId)) {
             return new AiTriageResponseDto(
                 success: false,
@@ -536,15 +548,6 @@ final readonly class TicketAiAssistantService
                 error:   Translator::trans('ai.errors.triage_task_inactive', [], $effectiveLocale)
             );
         }
-
-        $ticket = $this->ticketRepository->findById($ticketId);
-        if ($ticket === null) {
-            return new AiTriageResponseDto(
-                success: false,
-                error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
-            );
-        }
-        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         $global = $this->aiConfigService->getGlobalConfig();
         $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
@@ -657,6 +660,11 @@ final readonly class TicketAiAssistantService
         }
         $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
+        // SA-M16: Typwechsel über KI-Triage strikt auf incident/service_request beschränken (keine problem-/change-Eskalation)
+        if ($type !== null && !in_array($type, [TicketType::INCIDENT, TicketType::SERVICE_REQUEST], true)) {
+            throw new ValidationException('Über die KI-Triage sind ausschließlich die Ticket-Typen Incident und Service Request zulässig.');
+        }
+
         $now = $this->clock->now();
 
         $this->pdo->beginTransaction();
@@ -712,6 +720,16 @@ final readonly class TicketAiAssistantService
     {
         $effectiveLocale = $locale ?? LocaleContext::current();
 
+        // SA-M16: Autorisierung strikt VOR AI-Status-Prüfung
+        $ticket = $this->ticketRepository->findById($ticketId);
+        if ($ticket === null) {
+            return new AiKbDraftResponseDto(
+                success: false,
+                error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
+            );
+        }
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
+
         if (!$this->isAiAllowedForTicket($ticketId)) {
             return new AiKbDraftResponseDto(
                 success: false,
@@ -726,15 +744,6 @@ final readonly class TicketAiAssistantService
                 error:   Translator::trans('ai.errors.kb_draft_task_inactive', [], $effectiveLocale)
             );
         }
-
-        $ticket = $this->ticketRepository->findById($ticketId);
-        if ($ticket === null) {
-            return new AiKbDraftResponseDto(
-                success: false,
-                error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
-            );
-        }
-        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         $resolution = $ticket->resolutionSummary;
         if ($resolution === null || trim($resolution) === '') {

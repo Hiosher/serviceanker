@@ -144,7 +144,7 @@ class ScimProvisioningService
      *
      * @return array{token: ScimApiToken, plainTextToken: string}
      */
-    public function createToken(CreateScimTokenDto $dto): array
+    public function createToken(CreateScimTokenDto $dto, ?string $ipAddress = null, ?string $userAgent = null): array
     {
         if (trim($dto->name) === '') {
             throw new ValidationException('Der Name für das SCIM-Token darf nicht leer sein.');
@@ -172,7 +172,9 @@ class ScimProvisioningService
                     'name'         => $token->name,
                     'token_prefix' => $tokenPrefix,
                     'expires_at'   => $token->expiresAt?->format('Y-m-d H:i:s'),
-                ]
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             if ($startedTx && $this->pdo->inTransaction()) {
@@ -194,7 +196,7 @@ class ScimProvisioningService
     /**
      * Widerruft ein SCIM-Token.
      */
-    public function revokeToken(int $tokenId, int $actorUserId): void
+    public function revokeToken(int $tokenId, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): void
     {
         $token = $this->scimTokenRepository->findById($tokenId);
         if ($token === null) {
@@ -215,7 +217,9 @@ class ScimProvisioningService
                 entityId:    $tokenId,
                 action:      'scim_token_revoked',
                 oldValues:   ['is_active' => $token->isActive],
-                newValues:   ['is_active' => false]
+                newValues:   ['is_active' => false],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             if ($startedTx && $this->pdo->inTransaction()) {
@@ -245,7 +249,7 @@ class ScimProvisioningService
         return $this->scimMappingRepository->findAll();
     }
 
-    public function createGroupMapping(CreateScimGroupMappingDto $dto, int $actorUserId): ScimGroupMapping
+    public function createGroupMapping(CreateScimGroupMappingDto $dto, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): ScimGroupMapping
     {
         $groupName = trim($dto->scimGroupName);
         if ($groupName === '') {
@@ -278,13 +282,15 @@ class ScimProvisioningService
                 'scim_group_name'          => $mapping->scimGroupName,
                 'target_role_id'           => $mapping->targetRoleId,
                 'target_service_center_id' => $mapping->targetServiceCenterId,
-            ]
+            ],
+            ipAddress:   $ipAddress,
+            userAgent:   $userAgent,
         ));
 
         return $mapping;
     }
 
-    public function deleteGroupMapping(int $mappingId, int $actorUserId): void
+    public function deleteGroupMapping(int $mappingId, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): void
     {
         $mapping = $this->scimMappingRepository->findById($mappingId);
         if ($mapping === null) {
@@ -302,7 +308,9 @@ class ScimProvisioningService
                 'scim_group_name' => $mapping->scimGroupName,
                 'target_role_id'  => $mapping->targetRoleId,
             ],
-            newValues:   null
+            newValues:   null,
+            ipAddress:   $ipAddress,
+            userAgent:   $userAgent,
         ));
     }
 
@@ -511,7 +519,7 @@ class ScimProvisioningService
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function createUser(array $payload, string $baseUrl, int $actorUserId): array
+    public function createUser(array $payload, string $baseUrl, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): array
     {
         $this->checkModuleEnabled();
 
@@ -600,7 +608,9 @@ class ScimProvisioningService
                     'scim_external_id' => $externalId,
                     'role_id'          => $roleId,
                     'is_active'        => $active,
-                ]
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             $this->pdo?->commit();
@@ -625,7 +635,7 @@ class ScimProvisioningService
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function updateUser(int $id, array $payload, string $baseUrl, int $actorUserId): array
+    public function updateUser(int $id, array $payload, string $baseUrl, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): array
     {
         $this->checkModuleEnabled();
 
@@ -691,7 +701,9 @@ class ScimProvisioningService
                     entityId:    $user->id,
                     action:      'scim_user_disabled',
                     oldValues:   ['is_active' => true],
-                    newValues:   ['is_active' => false]
+                    newValues:   ['is_active' => false],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
                 ));
             } elseif (!$user->isActive && $targetActive) {
                 $this->userRepository->setUserActiveStatus($user->id, true, $actorUserId, $now);
@@ -702,7 +714,9 @@ class ScimProvisioningService
                     entityId:    $user->id,
                     action:      'scim_user_enabled',
                     oldValues:   ['is_active' => false],
-                    newValues:   ['is_active' => true]
+                    newValues:   ['is_active' => true],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
                 ));
             }
 
@@ -718,8 +732,14 @@ class ScimProvisioningService
                 nowUtc:         $now
             );
 
-            if ($targetScId !== null && $this->pdo !== null) {
-                $this->assignUserServiceCenter($user->id, $targetScId);
+            if ($this->pdo !== null) {
+                $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+                if ($targetScId !== null) {
+                    $this->assignUserServiceCenter($user->id, $targetScId);
+                    $scRepo->revokeManagedMembershipsNotIn($user->id, 'scim', [$targetScId]);
+                } elseif (array_key_exists('groups', $payload)) {
+                    $scRepo->revokeManagedMembershipsNotIn($user->id, 'scim', []);
+                }
             }
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -742,7 +762,9 @@ class ScimProvisioningService
                     'department'       => $department,
                     'scim_external_id' => $externalId,
                     'role_id'          => $targetRoleId,
-                ]
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             $this->pdo?->commit();
@@ -763,7 +785,7 @@ class ScimProvisioningService
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
-    public function patchUser(int $id, array $payload, string $baseUrl, int $actorUserId): array
+    public function patchUser(int $id, array $payload, string $baseUrl, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): array
     {
         $this->checkModuleEnabled();
 
@@ -912,7 +934,9 @@ class ScimProvisioningService
                         entityId:    $user->id,
                         action:      'scim_user_disabled',
                         oldValues:   ['is_active' => true],
-                        newValues:   ['is_active' => false]
+                        newValues:   ['is_active' => false],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
                     ));
                 } elseif (!$user->isActive && $newActive) {
                     $this->userRepository->setUserActiveStatus($user->id, true, $actorUserId, $now);
@@ -923,7 +947,9 @@ class ScimProvisioningService
                         entityId:    $user->id,
                         action:      'scim_user_enabled',
                         oldValues:   ['is_active' => false],
-                        newValues:   ['is_active' => true]
+                        newValues:   ['is_active' => true],
+                        ipAddress:   $ipAddress,
+                        userAgent:   $userAgent,
                     ));
                 }
             }
@@ -962,7 +988,9 @@ class ScimProvisioningService
                         'last_name'  => $newLastName ?? $user->lastName,
                         'email'      => $newEmail ?? $user->email,
                         'department' => $effectiveDept,
-                    ]
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
                 ));
             }
 
@@ -981,7 +1009,7 @@ class ScimProvisioningService
     /**
      * Soft-Deaktivierung (DELETE) via SCIM 2.0 (RFC 7644 Section 3.6).
      */
-    public function deleteUser(int $id, int $actorUserId): void
+    public function deleteUser(int $id, int $actorUserId, ?string $ipAddress = null, ?string $userAgent = null): void
     {
         $this->checkModuleEnabled();
 
@@ -1007,7 +1035,9 @@ class ScimProvisioningService
                 entityId:    $user->id,
                 action:      'scim_user_disabled',
                 oldValues:   ['is_active' => $user->isActive],
-                newValues:   ['is_active' => false]
+                newValues:   ['is_active' => false],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
             ));
 
             $this->pdo?->commit();
@@ -1351,8 +1381,8 @@ class ScimProvisioningService
 
         try {
             $stmt = $this->pdo->prepare("
-                INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
-                VALUES (:sc_id, :user_id, 1, :member_role)
+                INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`, `source`)
+                VALUES (:sc_id, :user_id, 1, :member_role, 'scim')
             ");
             $stmt->execute([
                 ':sc_id'       => $serviceCenterId,
@@ -1360,15 +1390,28 @@ class ScimProvisioningService
                 ':member_role' => $effectiveRole->value,
             ]);
         } catch (Throwable) {
-            // Fallback für ältere Test-Schemas ohne Spalte member_role
-            $stmt = $this->pdo->prepare("
-                INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
-                VALUES (:sc_id, :user_id, 1)
-            ");
-            $stmt->execute([
-                ':sc_id'   => $serviceCenterId,
-                ':user_id' => $userId,
-            ]);
+            try {
+                // Fallback für ältere Test-Schemas ohne Spalte source
+                $stmt = $this->pdo->prepare("
+                    INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`, `member_role`)
+                    VALUES (:sc_id, :user_id, 1, :member_role)
+                ");
+                $stmt->execute([
+                    ':sc_id'       => $serviceCenterId,
+                    ':user_id'     => $userId,
+                    ':member_role' => $effectiveRole->value,
+                ]);
+            } catch (Throwable) {
+                // Fallback für ältere Test-Schemas ohne Spalte member_role
+                $stmt = $this->pdo->prepare("
+                    INSERT INTO `service_center_users` (`service_center_id`, `user_id`, `is_primary`)
+                    VALUES (:sc_id, :user_id, 1)
+                ");
+                $stmt->execute([
+                    ':sc_id'   => $serviceCenterId,
+                    ':user_id' => $userId,
+                ]);
+            }
         }
     }
 

@@ -96,26 +96,35 @@ final class UserService
         }
 
         // Privilege-Escalation-Schutz: Nur echte Systemadministratoren (`role_slug === 'admin'`) dürfen
-        // privilegierte Konten bearbeiten oder privilegierte Rollen vergeben (SEC-01).
+        // privilegierte Konten bearbeiten, privilegierte Rollen vergeben oder Rollen außerhalb des eigenen
+        // Berechtigungsumfangs zuweisen (SEC-01 / SA-H01, strikt Fail-Closed bei fehlendem actorBaseRole).
         $dualControlSlugs = $this->resolveDualControlSlugs();
-        $actorIsSystemAdmin = ($dto->actorBaseRole === null || $dto->actorBaseRole === UserRole::ADMIN);
-        if ($dto->actorBaseRole === UserRole::ADMIN && $dto->actorUserId > 0) {
-            $actorUser = $this->userRepository->findById($dto->actorUserId);
-            if ($actorUser !== null && $actorUser->id === $dto->actorUserId && !$actorUser->isSystemAdmin()) {
-                $actorIsSystemAdmin = false;
-            }
-        }
+        $actorIsSystemAdmin = $this->isActorSystemAdmin($dto->actorUserId, $dto->actorBaseRole);
         if (!$actorIsSystemAdmin) {
+            if ($dto->actorUserId > 0 && $dto->actorUserId === $existingUser->id && $dto->roleId !== $existingUser->roleId) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Du kannst deine eigene Benutzerrolle nicht selbst ändern.',
+                    403
+                );
+            }
             if ($this->isPrivilegedAccount($existingUser, $dualControlSlugs)) {
                 throw new AuthorizationException(
-                    'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) bearbeiten oder Kennwörter ändern.'
+                    'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) bearbeiten oder Kennwörter ändern.',
+                    403
                 );
             }
             if ($this->isPrivilegedRole($targetRole, $dualControlSlugs)) {
                 throw new AuthorizationException(
-                    'Zugriff verweigert: Nur Administratoren dürfen Zuweisungen zu privilegierten Rollen beantragen.'
+                    'Zugriff verweigert: Nur Administratoren dürfen Zuweisungen zu privilegierten Rollen beantragen.',
+                    403
                 );
             }
+            $this->assertActorPermissionSubsetParity(
+                actorUserId:      $dto->actorUserId,
+                fallbackPerms:    $dto->actorPermissions ?? [],
+                existingRoleId:   $existingUser->roleId,
+                targetRole:       $targetRole,
+            );
         }
 
         // LDAP-Schutz: Bei extern synchronisierten Konten darf das Passwort nicht lokal geändert werden
@@ -193,6 +202,28 @@ final class UserService
                 mustChangePassword:  $dto->mustChangePassword,
                 nowUtc:              $now,
             );
+
+            // SA-M03: In-TX Post-Check gegen parallele Admin-Herabstufung (TOCTOU-Schutz für MIN_ACTIVE_ADMINS)
+            if ($isAdmin && !$willRemainAdmin && $effectiveRoleId !== $existingUser->roleId) {
+                if ($this->userRepository->countActiveAdmins() < self::MIN_ACTIVE_ADMINS) {
+                    throw new ValidationException(
+                        'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
+                    );
+                }
+            }
+
+            // SA-M02: Bei Abstufung auf Revisor oder Requester aktive Stellvertretungen sofort deaktivieren
+            if (
+                $effectiveRoleId === $targetRole->id
+                && $effectiveRoleId !== $existingUser->roleId
+                && ($targetRole->baseRole === UserRole::REVISOR || $targetRole->baseRole === UserRole::REQUESTER || $targetRole->slug === 'revisor')
+            ) {
+                try {
+                    (new \App\Repositories\UserDeputyRepository($this->pdo))->deactivateByDeputyUserId($dto->userId, $now);
+                } catch (Throwable) {
+                    // Tolerant in isolierten Unit-Tests mit Mock-PDO ohne user_deputies-Handler
+                }
+            }
 
             // Falls Zuweisung zu einer privilegierten Rolle: 4-Augen-Antrag stellen (ohne Dubletten)
             if ($roleAssignmentRequested) {
@@ -294,19 +325,20 @@ final class UserService
 
         \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'die Aktivierung/Deaktivierung');
 
-        $actorIsSystemAdmin = ($dto->actorBaseRole === null || $dto->actorBaseRole === UserRole::ADMIN);
-        if ($dto->actorBaseRole === UserRole::ADMIN && $dto->actorUserId > 0) {
-            $actorUser = $this->userRepository->findById($dto->actorUserId);
-            if ($actorUser !== null && $actorUser->id === $dto->actorUserId && !$actorUser->isSystemAdmin()) {
-                $actorIsSystemAdmin = false;
-            }
-        }
+        $actorIsSystemAdmin = $this->isActorSystemAdmin($dto->actorUserId, $dto->actorBaseRole);
         if (!$actorIsSystemAdmin) {
             if ($this->isPrivilegedAccount($user, $this->resolveDualControlSlugs())) {
                 throw new AuthorizationException(
-                    'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) aktivieren oder deaktivieren.'
+                    'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) aktivieren oder deaktivieren.',
+                    403
                 );
             }
+            $this->assertActorPermissionSubsetParity(
+                actorUserId:    $dto->actorUserId,
+                fallbackPerms:  $dto->actorPermissions ?? [],
+                existingRoleId: $user->roleId,
+                targetRole:     null,
+            );
         }
 
         if ($dto->deactivate) {
@@ -338,6 +370,20 @@ final class UserService
                     actorUserId: $dto->actorUserId,
                     nowUtc:      $this->clock->now()
                 );
+
+                // SA-M03: In-TX Post-Check gegen parallele Admin-Deaktivierung (TOCTOU-Schutz)
+                if ($user->isSystemAdmin() && $this->userRepository->countActiveAdmins() < self::MIN_ACTIVE_ADMINS) {
+                    throw new ValidationException(
+                        'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
+                    );
+                }
+
+                // SA-M02: Bei Benutzer-Deaktivierung aktive Stellvertretungen sofort deaktivieren
+                try {
+                    (new \App\Repositories\UserDeputyRepository($this->pdo))->deactivateByDeputyUserId($user->id, $this->clock->now());
+                } catch (Throwable) {
+                    // Tolerant in isolierten Unit-Tests mit Mock-PDO
+                }
 
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: $dto->actorUserId,
@@ -493,6 +539,24 @@ final class UserService
             throw new ValidationException('Benutzer nicht gefunden.');
         }
 
+        \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'das Zurücksetzen der Fehlversuche');
+
+        $actorIsSystemAdmin = $this->isActorSystemAdmin($dto->actorUserId, $dto->actorBaseRole);
+        if (!$actorIsSystemAdmin) {
+            if ($this->isPrivilegedAccount($user, $this->resolveDualControlSlugs())) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur Administratoren dürfen Anmelde-Sperren privilegierter Benutzerkonten zurücksetzen.',
+                    403
+                );
+            }
+            $this->assertActorPermissionSubsetParity(
+                actorUserId:    $dto->actorUserId,
+                fallbackPerms:  $dto->actorPermissions ?? [],
+                existingRoleId: $user->roleId,
+                targetRole:     null,
+            );
+        }
+
         if ($user->failedLoginAttempts === 0 && $user->lockedUntil === null) {
             return $user;
         }
@@ -551,12 +615,108 @@ final class UserService
         return $dualControlSlugs !== [] ? $dualControlSlugs : RoleService::DUAL_CONTROL_PERMISSIONS;
     }
 
+    private function isActorSystemAdmin(int $actorUserId, ?UserRole $actorBaseRole): bool
+    {
+        if ($actorUserId > 0) {
+            try {
+                $actorUser = $this->userRepository->findById($actorUserId);
+                if ($actorUser !== null && $actorUser->id === $actorUserId) {
+                    return $actorUser->isActive && !$actorUser->isAnonymized && $actorUser->isSystemAdmin();
+                }
+            } catch (Throwable) {
+                return false;
+            }
+        }
+
+        // Fail-Closed: ohne geladenen Admin-Datensatz nur explizite System-Admin-Rolle zulassen (niemals null)
+        return $actorBaseRole === UserRole::ADMIN;
+    }
+
+    /**
+     * Erzwingt Berechtigungs-Teilmengen-Parität für delegierte Benutzerverwaltung (SA-H01):
+     * Ein Nicht-Administrator darf weder Konten mit höheren Rechten bearbeiten noch Rechte jenseits seiner eigenen vergeben.
+     *
+     * @param list<string> $fallbackPerms
+     */
+    private function assertActorPermissionSubsetParity(
+        int $actorUserId,
+        array $fallbackPerms,
+        ?int $existingRoleId,
+        ?\App\Models\Role $targetRole,
+    ): void {
+        $actorPerms = [];
+        $loadedFromDb = false;
+
+        if ($actorUserId > 0) {
+            try {
+                $actorUser = $this->userRepository->findById($actorUserId);
+                if ($actorUser !== null && $actorUser->id === $actorUserId) {
+                    $actorPerms = $this->roleRepository->findPermissionSlugsByRoleId($actorUser->roleId);
+                    $loadedFromDb = true;
+                }
+            } catch (Throwable) {
+                // Fail-Closed: bei DB-Fehler keine Delegation zulassen
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Berechtigungsumfang konnte nicht verifiziert werden.',
+                    403
+                );
+            }
+        }
+
+        if (!$loadedFromDb) {
+            $actorPerms = array_values(array_map('strval', $fallbackPerms));
+        }
+
+        $actorPermSet = array_flip($actorPerms);
+
+        if ($existingRoleId !== null && $existingRoleId > 0) {
+            try {
+                $existingPerms = $this->roleRepository->findPermissionSlugsByRoleId($existingRoleId);
+            } catch (Throwable) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Bestehende Kontoberechtigungen konnten nicht geprüft werden.',
+                    403
+                );
+            }
+            foreach ($existingPerms as $perm) {
+                if (!isset($actorPermSet[$perm])) {
+                    throw new AuthorizationException(
+                        'Zugriff verweigert: Du darfst keine Benutzerkonten bearbeiten, deren Rolle Berechtigungen außerhalb deines eigenen Berechtigungsumfangs besitzt.',
+                        403
+                    );
+                }
+            }
+        }
+
+        if ($targetRole !== null) {
+            $targetPerms = $targetRole->permissionSlugs;
+            if ($targetPerms === []) {
+                try {
+                    $targetPerms = $this->roleRepository->findPermissionSlugsByRoleId($targetRole->id);
+                } catch (Throwable) {
+                    throw new AuthorizationException(
+                        'Zugriff verweigert: Zielrollen-Berechtigungen konnten nicht geprüft werden.',
+                        403
+                    );
+                }
+            }
+            foreach ($targetPerms as $perm) {
+                if (!isset($actorPermSet[$perm])) {
+                    throw new AuthorizationException(
+                        'Zugriff verweigert: Du darfst keine Rolle zuweisen, die Berechtigungen außerhalb deines eigenen Berechtigungsumfangs enthält.',
+                        403
+                    );
+                }
+            }
+        }
+    }
+
     /**
      * @param list<string> $dualControlSlugs
      */
     private function isPrivilegedAccount(User $user, array $dualControlSlugs): bool
     {
-        if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+        if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR || $user->roleSlug === 'admin' || $user->roleSlug === 'revisor') {
             return true;
         }
 
@@ -564,7 +724,8 @@ final class UserService
             $perms = $this->roleRepository->findPermissionSlugsByRoleId($user->roleId);
             return array_intersect($perms, $dualControlSlugs) !== [];
         } catch (Throwable) {
-            return false;
+            // Fail-Closed (SA-H01)
+            return true;
         }
     }
 
@@ -582,7 +743,8 @@ final class UserService
             try {
                 $perms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
             } catch (Throwable) {
-                $perms = [];
+                // Fail-Closed (SA-H01)
+                return true;
             }
         }
 

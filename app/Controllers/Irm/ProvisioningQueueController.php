@@ -59,7 +59,12 @@ final readonly class ProvisioningQueueController
         $queueId = (int) $id;
 
         try {
-            $this->irmRepository->retryQueueItem($queueId);
+            $this->provisioningService->retryFailedJob(
+                queueId:     $queueId,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
             Session::flash('success', Translator::trans('irm.messages.queue_retry_success', ['id' => $queueId]));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());

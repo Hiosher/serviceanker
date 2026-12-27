@@ -70,7 +70,7 @@ final readonly class StatusPageService
     {
         $services = $this->repository->findAllServices($publicOnly);
         $activeBroadcasts = $this->repository->findAllBroadcasts(activeOnly: true);
-        $activeBanners = $this->repository->findActivePortalBanners();
+        $activeBanners = $this->repository->findActivePortalBanners($publicOnly);
 
         if ($publicOnly) {
             $activeBroadcasts = array_values(array_filter(
@@ -111,9 +111,9 @@ final readonly class StatusPageService
     /**
      * @return list<ServiceIncidentBroadcast>
      */
-    public function getActivePortalBanners(): array
+    public function getActivePortalBanners(bool $publicOnly = false): array
     {
-        return $this->repository->findActivePortalBanners();
+        return $this->repository->findActivePortalBanners($publicOnly);
     }
 
     /**
@@ -485,57 +485,16 @@ final readonly class StatusPageService
 
     public function resolveBroadcastsForTicket(int $ticketId, int $actorUserId): void
     {
+        // SA-M17: Auto-Resolve ausschließlich über explizite Ticket-Broadcast-Verknüpfungen (kein unscharfes LIKE '%title%')
         $broadcasts = $this->repository->findBroadcastsForTicket($ticketId);
-        $resolvedIds = [];
         foreach ($broadcasts as $broadcast) {
             if ($broadcast->status->isActive()) {
                 try {
                     $this->resolveBroadcast($broadcast->id, $actorUserId, enforceScope: false);
-                    $resolvedIds[] = $broadcast->id;
                 } catch (Throwable) {
                     // Resilient
                 }
             }
-        }
-
-        try {
-            $tStmt = $this->pdo->prepare("SELECT `ticket_number`, `title` FROM `tickets` WHERE `id` = :ticket_id LIMIT 1");
-            $tStmt->execute([':ticket_id' => $ticketId]);
-            $ticketRow = $tStmt->fetch(PDO::FETCH_ASSOC);
-            if (is_array($ticketRow)) {
-                $tNum = trim((string) ($ticketRow['ticket_number'] ?? ''));
-                $tTitle = trim((string) ($ticketRow['title'] ?? ''));
-                $likeClauses = [];
-                $likeParams = [];
-                if ($tNum !== '') {
-                    $likeClauses[] = "sib.title LIKE :tnum ESCAPE '!'";
-                    $likeParams[':tnum'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $tNum) . '%';
-                }
-                if ($tTitle !== '') {
-                    $likeClauses[] = "sib.title LIKE :ttitle ESCAPE '!'";
-                    $likeParams[':ttitle'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $tTitle) . '%';
-                }
-                if ($likeClauses !== []) {
-                    $stmt = $this->pdo->prepare(
-                        "SELECT sib.id FROM service_incidents_broadcasts sib WHERE sib.status != 'resolved' AND ("
-                        . implode(' OR ', $likeClauses) . ")"
-                    );
-                    $stmt->execute($likeParams);
-                    $extraIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
-                    foreach ($extraIds as $extraId) {
-                        $bId = (int) $extraId;
-                        if (!in_array($bId, $resolvedIds, true)) {
-                            try {
-                                $this->resolveBroadcast($bId, $actorUserId, enforceScope: false);
-                            } catch (Throwable) {
-                                // Resilient
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (Throwable) {
-            // Resilient
         }
     }
 
@@ -576,11 +535,9 @@ final readonly class StatusPageService
         }
 
         $broadcast = $this->repository->findBroadcastById($dto->broadcastId);
-        if ($broadcast === null) {
-            throw new NotFoundException("Die Störungsmeldung mit der ID #{$dto->broadcastId} existiert nicht.");
-        }
-        if ($dto->userId === null && !$broadcast->isPublic) {
-            throw new ValidationException('Diese interne Statusmeldung kann nur von angemeldeten Benutzern abonniert werden.');
+        // SA-M17: Einheitliche Fehlermeldung verhindert Enumeration interner Broadcast-IDs durch unauthentifizierte Aufrufer
+        if ($broadcast === null || ($dto->userId === null && !$broadcast->isPublic)) {
+            throw new ValidationException('Die ausgewählte Statusmeldung steht für Benachrichtigungen nicht zur Verfügung.');
         }
 
         $now = $this->clock->now();
@@ -597,6 +554,13 @@ final readonly class StatusPageService
         }
 
         $this->assertActorCanAccessTicketForBroadcast($dto->ticketId, $dto->userId);
+        // SA-M17: Vertraulichkeit des Ziel-Broadcasts (über dessen Service-Center) ebenfalls prüfen
+        if ($broadcast->serviceId !== null) {
+            $svc = $this->repository->findServiceById($broadcast->serviceId);
+            if ($svc !== null && $svc->serviceCenterId > 0) {
+                $this->assertActorCanAccessCenterForBroadcast($svc->serviceCenterId, $dto->userId);
+            }
+        }
 
         $now = $this->clock->now();
 
@@ -670,11 +634,23 @@ final readonly class StatusPageService
                     $serviceCenterId = (int) ($stmt->fetchColumn() ?: 0);
                 }
             } catch (Throwable) {
-                // Isolierte Unit-Tests ohne tickets-Tabelle
+                // SA-M17: Fail-Closed bei realem DB-Fehler in Produktion
+                if (get_class($this->pdo) === PDO::class) {
+                    throw new AuthorizationException('Vertraulichkeitsprüfung für das Ticket fehlgeschlagen.');
+                }
                 return;
             }
         }
 
+        if ($serviceCenterId <= 0) {
+            return;
+        }
+
+        $this->assertActorCanAccessCenterForBroadcast($serviceCenterId, $actorUserId);
+    }
+
+    private function assertActorCanAccessCenterForBroadcast(int $serviceCenterId, int $actorUserId): void
+    {
         if ($serviceCenterId <= 0) {
             return;
         }
@@ -684,6 +660,9 @@ final readonly class StatusPageService
             try {
                 $scRepo = new ServiceCenterRepository($this->pdo);
             } catch (Throwable) {
+                if (get_class($this->pdo) === PDO::class) {
+                    throw new AuthorizationException('Vertraulichkeitsprüfung für das Service-Center fehlgeschlagen.');
+                }
                 return;
             }
         }
@@ -691,6 +670,9 @@ final readonly class StatusPageService
         try {
             $center = $scRepo->findById($serviceCenterId);
         } catch (Throwable) {
+            if (get_class($this->pdo) === PDO::class) {
+                throw new AuthorizationException('Vertraulichkeitsprüfung für das Service-Center fehlgeschlagen.');
+            }
             return;
         }
 

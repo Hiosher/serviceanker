@@ -203,6 +203,7 @@ final readonly class DataManagementController
         );
 
         try {
+            $this->assertDomainModuleEnabled($request, $domain);
             $this->templateService->saveTemplate($dto);
             Session::flash('success', Translator::trans('admin_templates.data.messages.template_saved', ['name' => $name]));
             Response::redirect($type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
@@ -220,7 +221,8 @@ final readonly class DataManagementController
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $template = $this->templateService->getTemplate($id);
         if ($template !== null) {
-            $this->templateService->deleteTemplate($id);
+            $this->assertDomainModuleEnabled($request, $template->domain);
+            $this->templateService->deleteTemplate($id, (int) Session::get('user_id', 0));
             Session::flash('success', Translator::trans('admin_templates.data.messages.template_deleted', ['name' => $template->name]));
             Response::redirect($template->type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
         }
@@ -397,9 +399,16 @@ final readonly class DataManagementController
      */
     public function history(Request $request): void
     {
+        $allowedDomains = $this->resolveAllowedDomainsForCurrentUser();
         $domainStr = trim((string) $request->input('domain', ''));
         $domainFilter = $domainStr !== '' ? $domainStr : null;
-        $totalJobs = $this->jobRepository->countAll($domainFilter);
+        if ($domainFilter !== null && !in_array($domainFilter, $allowedDomains, true)) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_domain_permission', [
+                'permission' => $domainFilter === ImportExportDomain::IRM->value ? 'data.irm.*' : 'data.cmdb.*',
+            ]));
+        }
+
+        $totalJobs = $this->jobRepository->countAll($domainFilter, $allowedDomains);
         $pagination = PaginationDto::fromRequest(
             request:         $request,
             totalItems:      $totalJobs,
@@ -408,7 +417,11 @@ final readonly class DataManagementController
             autoModeEnabled: true,
             viewportKey:     'data_history',
         );
-        $jobs = $this->jobRepository->findAll($domainFilter, $pagination->limit(), $pagination->offset());
+        $jobs = $this->jobRepository->findAll($domainFilter, $pagination->limit(), $pagination->offset(), $allowedDomains);
+        $visibleDomains = array_values(array_filter(
+            ImportExportDomain::cases(),
+            static fn(ImportExportDomain $d): bool => in_array($d->value, $allowedDomains, true)
+        ));
 
         View::render('data/history', [
             'pageTitle'      => Translator::trans('admin_templates.page_titles.data_history'),
@@ -416,7 +429,7 @@ final readonly class DataManagementController
             'totalJobs'      => $totalJobs,
             'pagination'     => $pagination,
             'selectedDomain' => $domainStr,
-            'domains'        => ImportExportDomain::cases(),
+            'domains'        => $visibleDomains,
             'activeTab'      => 'history',
         ]);
     }
@@ -431,6 +444,7 @@ final readonly class DataManagementController
         if ($job === null) {
             Response::abort($request, 404, Translator::trans('admin_templates.data.messages.job_not_found', ['id' => $id]));
         }
+        $this->assertCanAccessHistoryDomain($request, $job->domain);
 
         $basePath = dirname(__DIR__, 2) . '/storage/imports';
         $baseReal = realpath($basePath);
@@ -453,6 +467,7 @@ final readonly class DataManagementController
         if ($job === null || $job->errorFilepath === null) {
             Response::abort($request, 404, Translator::trans('admin_templates.data.messages.error_file_not_found', ['id' => $id]));
         }
+        $this->assertCanAccessHistoryDomain($request, $job->domain);
 
         $basePath = dirname(__DIR__, 2) . '/storage/imports';
         $baseReal = realpath($basePath);
@@ -487,8 +502,67 @@ final readonly class DataManagementController
         ));
     }
 
+    /**
+     * Ermittelt die erlaubten Datenverwaltungs-Domänen des aktuellen Benutzers (SA-H07, Fail-Closed).
+     *
+     * @return list<string>
+     */
+    private function resolveAllowedDomainsForCurrentUser(): array
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('data.templates.manage')) {
+            return array_map(static fn(ImportExportDomain $d): string => $d->value, ImportExportDomain::cases());
+        }
+
+        $allowed = [];
+        if (
+            Session::hasPermission('data.cmdb.import')
+            || Session::hasPermission('data.cmdb.export')
+            || Session::hasPermission('cmdb.view')
+        ) {
+            $allowed[] = ImportExportDomain::CMDB->value;
+        }
+        if (
+            Session::hasPermission('data.irm.import')
+            || Session::hasPermission('data.irm.export')
+            || Session::hasPermission('irm.audit.view')
+            || Session::hasPermission('irm.admin')
+        ) {
+            $allowed[] = ImportExportDomain::IRM->value;
+        }
+
+        return $allowed;
+    }
+
+    private function assertCanAccessHistoryDomain(Request $request, ImportExportDomain $domain): void
+    {
+        $allowedDomains = $this->resolveAllowedDomainsForCurrentUser();
+        if (!in_array($domain->value, $allowedDomains, true)) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_domain_permission', [
+                'permission' => $domain === ImportExportDomain::IRM ? 'data.irm.*' : 'data.cmdb.*',
+            ]));
+        }
+    }
+
+    private function assertDomainModuleEnabled(Request $request, ImportExportDomain $domain): void
+    {
+        // SA-L03: Datenverwaltungs-Operationen für deaktivierte Fachmodule (CMDB/IRM) blockieren
+        $requiredModule = match ($domain) {
+            ImportExportDomain::IRM => \App\Enums\SystemModule::IRM,
+            default                 => \App\Enums\SystemModule::CMDB,
+        };
+        try {
+            $modService = new \App\Services\ModuleManagementService();
+            if (!$modService->isEnabled($requiredModule)) {
+                Response::abort($request, 403, 'Das zugehörige Fachmodul ist derzeit deaktiviert.');
+            }
+        } catch (Throwable) {
+        }
+    }
+
     private function assertDomainPermission(Request $request, ImportExportDomain $domain, string $action): void
     {
+        $this->assertDomainModuleEnabled($request, $domain);
         $roleSlug = (string) Session::get('role_slug', 'requester');
         if ($roleSlug === 'admin') {
             return;

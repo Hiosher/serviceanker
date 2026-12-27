@@ -1088,6 +1088,52 @@ if (str_contains($bareMetalContent, 'value="SAMEORIGIN"') || str_contains($bareM
     $securityViolations[] = "app/Services/BareMetalSetupService.php: Fallback-IIS-web.config nutzt veraltetes SAMEORIGIN/frame-ancestors 'self' statt DENY/'none' (SEC-13)";
 }
 
+// 12b-4. Security-Audit Phase-4-Guardrails (Wellen 1-4)
+foreach (['app/Controllers/ChangeController.php', 'app/Controllers/Api/UserUiPreferenceApiController.php'] as $roleSlugCtrl) {
+    $ctrlSrc = (string) file_get_contents($rootDir . '/' . $roleSlugCtrl);
+    if (preg_match("/Session::get\s*\(\s*['\"]base_role['\"]/", $ctrlSrc)) {
+        $securityViolations[] = "{$roleSlugCtrl}: Verbotene Admin-/Rollenprüfung auf Session::get('base_role') statt role_slug (SA-M01)";
+    }
+}
+
+$vulnAdminView = (string) file_get_contents($rootDir . '/views/admin/vulnerabilities/index.php');
+if (str_contains($vulnAdminView, 'name="verify_tls"')) {
+    $securityViolations[] = "views/admin/vulnerabilities/index.php: Unwirksamer verify_tls-Toggle darf nicht wieder eingeführt werden (SA-L04)";
+}
+
+foreach (['docker/apache-security.conf', 'public/.htaccess'] as $apacheCfgRel) {
+    $apacheCfg = (string) file_get_contents($rootDir . '/' . $apacheCfgRel);
+    if (!str_contains($apacheCfg, '(?!well-known(?:/|$))') || !str_contains($apacheCfg, '(?i)')) {
+        $securityViolations[] = "{$apacheCfgRel}: Case-insensitive (?i) oder präziser (?!well-known(?:/|\$))-Guard fehlt (SA-M20)";
+    }
+}
+
+foreach (glob($rootDir . '/.github/workflows/*.yml') ?: [] as $wfPath) {
+    $wfRel = str_replace($rootDir . '/', '', $wfPath);
+    $wfSrc = (string) file_get_contents($wfPath);
+    if (!preg_match('/^permissions:\s*\{\}\s*$/m', $wfSrc)) {
+        $securityViolations[] = "{$wfRel}: Top-Level 'permissions: {}' fehlt im GitHub-Actions-Workflow (SA-M21)";
+    }
+    if (preg_match('/^\s*uses:\s*[^#\n]+@v[0-9]+/m', $wfSrc)) {
+        $securityViolations[] = "{$wfRel}: Ungepinnte GitHub-Action (@vN statt 40-stelligem Commit-SHA) gefunden (SA-M21)";
+    }
+}
+
+$grantCliSrc = (string) file_get_contents($rootDir . '/cli/generate_db_grants.php');
+if (!str_contains($grantCliSrc, 'is_link(')) {
+    $securityViolations[] = "cli/generate_db_grants.php: Symlink-Schutz is_link() vor Ausgabedatei-Schreibzugriff fehlt (SA-I02)";
+}
+
+$composeYmlSrc = (string) file_get_contents($rootDir . '/docker-compose.yml');
+if (!str_contains($composeYmlSrc, '${APP_BIND_IP:-127.0.0.1}')) {
+    $securityViolations[] = "docker-compose.yml: Web-Port muss standardmäßig auf Loopback (\${APP_BIND_IP:-127.0.0.1}) gebunden sein (SA-L06)";
+}
+
+$sbomScriptSrc = (string) file_get_contents($rootDir . '/bin/serviceanker-linux-sbom.sh');
+if (!str_contains($sbomScriptSrc, 'CURL_PROTO="=https"') || !str_contains($sbomScriptSrc, '--proto "$CURL_PROTO"')) {
+    $securityViolations[] = "bin/serviceanker-linux-sbom.sh: HTTPS-Standard (CURL_PROTO=\"=https\" + --proto) fehlt (SA-L07)";
+}
+
 // 12c. Strikte CSP ohne 'unsafe-inline' in script-src sowie Apache Header setifempty (Schutz von CSP: sandbox)
 foreach ([
     'app/Core/Response.php',

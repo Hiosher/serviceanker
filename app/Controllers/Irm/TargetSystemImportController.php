@@ -299,9 +299,15 @@ final readonly class TargetSystemImportController
     public function deleteSnapshot(Request $request, string $id): void
     {
         $snapshotId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
 
         try {
-            $this->targetSystemRepo->deleteSnapshot($snapshotId);
+            $this->targetSystemService->deleteSnapshot(
+                snapshotId:  $snapshotId,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
             Session::flash('success', Translator::trans('irm.messages.snapshot_deleted'));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());

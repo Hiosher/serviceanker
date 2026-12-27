@@ -24,6 +24,14 @@ final readonly class StatusApiController
 
     public function subscribe(Request $request): void
     {
+        // SA-M17: Rate-Limiting gegen E-Mail-Subscription-Spam & Broadcast-ID-Enumeration
+        $rl = \App\Core\RateLimiter::attempt('status_subscribe', $request->ip(), 10, 300);
+        if (!$rl['allowed']) {
+            header('Retry-After: ' . (string) max(1, $rl['retry_after']));
+            Response::jsonError('Zu viele Abo-Anfragen. Bitte warte einen Moment und versuche es erneut.', 429);
+            return;
+        }
+
         $broadcastId = (int) $request->param('id');
         $email = trim((string) $request->input('email', ''));
         $userId = Session::has('user_id') ? (int) Session::get('user_id') : null;
@@ -54,7 +62,8 @@ final readonly class StatusApiController
     public function activeBanners(Request $request): void
     {
         try {
-            $banners = $this->statusPageService->getActivePortalBanners();
+            $publicOnly = !Session::has('user_id');
+            $banners = $this->statusPageService->getActivePortalBanners($publicOnly);
 
             $data = array_map(function ($b) {
                 return [

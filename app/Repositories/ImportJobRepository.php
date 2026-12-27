@@ -31,9 +31,10 @@ final class ImportJobRepository
     }
 
     /**
+     * @param list<string>|null $allowedDomains
      * @return list<ImportJob>
      */
-    public function findAll(?string $domain = null, int $limit = 50, int $offset = 0): array
+    public function findAll(?string $domain = null, int $limit = 50, int $offset = 0, ?array $allowedDomains = null): array
     {
         $sql = "
             SELECT j.*, 
@@ -45,6 +46,20 @@ final class ImportJobRepository
             WHERE 1=1
         ";
         $params = [];
+
+        if ($allowedDomains !== null) {
+            if ($allowedDomains === []) {
+                $sql .= " AND 1 = 0";
+            } else {
+                $placeholders = [];
+                foreach (array_values($allowedDomains) as $idx => $d) {
+                    $key = ':ad_' . $idx;
+                    $placeholders[] = $key;
+                    $params[$key] = $d;
+                }
+                $sql .= " AND j.domain IN (" . implode(', ', $placeholders) . ")";
+            }
+        }
 
         if ($domain !== null && $domain !== '') {
             $sql .= " AND j.domain = :domain";
@@ -66,10 +81,27 @@ final class ImportJobRepository
         return $jobs;
     }
 
-    public function countAll(?string $domain = null): int
+    /**
+     * @param list<string>|null $allowedDomains
+     */
+    public function countAll(?string $domain = null, ?array $allowedDomains = null): int
     {
         $sql = "SELECT COUNT(*) FROM `import_jobs` WHERE 1=1";
         $params = [];
+
+        if ($allowedDomains !== null) {
+            if ($allowedDomains === []) {
+                $sql .= " AND 1 = 0";
+            } else {
+                $placeholders = [];
+                foreach (array_values($allowedDomains) as $idx => $d) {
+                    $key = ':ad_' . $idx;
+                    $placeholders[] = $key;
+                    $params[$key] = $d;
+                }
+                $sql .= " AND domain IN (" . implode(', ', $placeholders) . ")";
+            }
+        }
 
         if ($domain !== null && $domain !== '') {
             $sql .= " AND domain = :domain";

@@ -242,7 +242,8 @@ final class BareMetalSetupServiceTest
         $this->assertStringContains('# ServiceAnker – Installationsbericht', $md, 'Markdown Titel');
         $this->assertStringContains('BARE-METAL', $md, 'Markdown Deployment Type');
         $this->assertStringContains('PostgreSQL 16.1', $md, 'Markdown DB Version');
-        $this->assertStringContains('012345...cdef', $md, 'Markdown APP_KEY maskiert');
+        $this->assertStringContains('[configured]', $md, 'Markdown APP_KEY als [configured] ausgewiesen');
+        $this->assertFalse(str_contains($md, '012345'), 'Markdown APP_KEY leakt keine Klartext-Zeichen (SA-M21)');
 
         // Dateiausgabe prüfen
         $written = $service->writeInstallationReport($report);

@@ -718,9 +718,31 @@ final readonly class CertificationController
             : null;
 
         $actorUserId = (int) Session::get('user_id', 0);
-        if ($actorUserId <= 0) {
+        if ($actorUserId <= 0 || Session::isReadOnlyRevisor()) {
             Response::abort($request, 403, Translator::trans('irm.messages.missing_login'));
             return;
+        }
+
+        // SA-C02: Nicht-IRM-Admins dürfen manuelle Kampagnen nur für CIs starten, für die sie verantwortlich sind
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $permissions = $this->resolveCurrentPermissions();
+        $ci = $ciId > 0 ? $this->cmdbRepository->findById($ciId) : null;
+        if ($ci !== null) {
+            $canManageCi = ($roleSlug === 'admin')
+                || in_array('irm.admin', $permissions, true)
+                || in_array('irm.entitlements.manage', $permissions, true);
+            if (!$canManageCi) {
+                $schedSvc = $this->scheduleService;
+                if ($schedSvc !== null) {
+                    $canManageCi = $schedSvc->canManageScheduleForCi($ci, $actorUserId, $roleSlug, $permissions, false);
+                } else {
+                    $canManageCi = ($ci->ownerId === $actorUserId || $ci->businessOwnerId === $actorUserId);
+                }
+            }
+            if (!$canManageCi) {
+                Response::abort($request, 403, Translator::trans('irm.messages.campaign_forbidden'));
+                return;
+            }
         }
 
         $dto = new CreateCertificationCampaignDto(
@@ -865,6 +887,8 @@ final readonly class CertificationController
             validUntil:       $validUntilRaw !== '' ? $validUntilRaw : null,
             ipAddress:        $request->ip(),
             userAgent:        $request->userAgent(),
+            actorPermissions: $this->resolveCurrentPermissions(),
+            actorRoleSlug:    (string) Session::get('role_slug', 'requester'),
         );
 
         try {
@@ -908,15 +932,21 @@ final readonly class CertificationController
             ?? IrmProvisioningType::MANUAL_TICKET;
         $provTargetRaw = trim((string) $request->input('provisioning_target', ''));
 
+        // SA-C02: Aus Phase 1 sind ausschließlich manuelle Katalog-Berechtigungen zulässig
+        if ($provType !== IrmProvisioningType::MANUAL_TICKET || $provTargetRaw !== '') {
+            Response::abort($request, 403, 'Automatisierte Provisionierungsziele (LDAP-Gruppe / Webhook) dürfen nicht aus einer Rezertifizierungs-Kampagne angelegt werden.');
+            return;
+        }
+
         $dto = new CreateIrmEntitlementDto(
             ciId:                0, // wird im Service strikt aus der Kampagne gesetzt
             name:                $name,
             identifier:          $identifier,
             description:         $descriptionRaw !== '' ? $descriptionRaw : null,
             riskLevel:           $riskLevel,
-            isAutoProvisionable: $provType !== IrmProvisioningType::MANUAL_TICKET,
-            provisioningType:    $provType,
-            provisioningTarget:  $provTargetRaw !== '' ? $provTargetRaw : null,
+            isAutoProvisionable: false,
+            provisioningType:    IrmProvisioningType::MANUAL_TICKET,
+            provisioningTarget:  null,
         );
 
         try {

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Translator;
@@ -24,6 +25,14 @@ final readonly class CmdbDiscoveryApiController
 
     public function ingest(Request $request): void
     {
+        // SA-M11: Rate-Limiting gegen API-Key-Brute-Force und Ingest-DoS
+        $rl = RateLimiter::attempt('cmdb_discovery_ingest', $request->ip(), 60, 60);
+        if (!$rl['allowed']) {
+            header('Retry-After: ' . (string) max(1, $rl['retry_after']));
+            Response::jsonError('Zu viele Discovery-Anfragen. Bitte warte einen Moment und versuche es erneut.', 429);
+            return;
+        }
+
         // API-Schlüssel ausschließlich über HTTP-Header akzeptieren (kein URL-Query-Leak in Access-Logs, MED-14)
         $rawKey = $request->header('X-API-Key')
             ?? $request->header('Authorization')

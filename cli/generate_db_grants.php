@@ -183,26 +183,39 @@ $renderCliGuide = static function (array $res) use ($targetEnv): string {
 };
 
 if ($output !== null && $output !== '') {
-    // Datei mit 0600-Rechten anlegen BEVOR Klartext-Passwörter geschrieben werden (LOW-10)
+    // SA-M21: Symlink-Ziel ablehnen und atomar über exklusive Temp-Datei (xb, 0600) + rename() schreiben
+    if (is_link($output)) {
+        fwrite(STDERR, "❌ Fehler: Ausgabepfad '{$output}' darf kein Symlink sein." . PHP_EOL);
+        exit(1);
+    }
+    $targetDir = dirname($output);
+    if (!is_dir($targetDir) || is_link($targetDir)) {
+        fwrite(STDERR, "❌ Fehler: Zielverzeichnis '{$targetDir}' ist ungültig." . PHP_EOL);
+        exit(1);
+    }
+    $tmpPath = $targetDir . DIRECTORY_SEPARATOR . '.' . basename($output) . '.' . bin2hex(random_bytes(8)) . '.tmp';
+
     $oldUmask = umask(0077);
+    $written = false;
     try {
-        $fp = @fopen($output, 'wb');
+        $fp = @fopen($tmpPath, 'xb');
         if ($fp === false) {
-            fwrite(STDERR, "❌ Fehler: Konnte SQL-Skript nicht in Datei '{$output}' schreiben." . PHP_EOL);
+            fwrite(STDERR, "❌ Fehler: Konnte temporäre Ausgabedatei in '{$targetDir}' nicht exklusiv anlegen." . PHP_EOL);
             exit(1);
         }
-        @chmod($output, 0600);
+        @chmod($tmpPath, 0600);
         $written = fwrite($fp, $sql);
         fflush($fp);
         fclose($fp);
+        if ($written === false || is_link($output) || !@rename($tmpPath, $output)) {
+            @unlink($tmpPath);
+            fwrite(STDERR, "❌ Fehler: Konnte SQL-Skript nicht atomar in Datei '{$output}' schreiben." . PHP_EOL);
+            exit(1);
+        }
+        @chmod($output, 0600);
     } finally {
         umask($oldUmask);
     }
-    if ($written === false) {
-        fwrite(STDERR, "❌ Fehler: Konnte SQL-Skript nicht in Datei '{$output}' schreiben." . PHP_EOL);
-        exit(1);
-    }
-    @chmod($output, 0600);
     echo "✅ SQL-Berechtigungsskript erfolgreich (0600) in '{$output}' gespeichert (" . number_format($written, 0, ',', '.') . " Bytes)." . PHP_EOL . PHP_EOL;
     echo "--- .env-Konfiguration ---" . PHP_EOL;
     echo $result['env_snippet'] . PHP_EOL;

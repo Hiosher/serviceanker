@@ -3,6 +3,9 @@
 .gitignore
 .gitattributes
 .dockerignore
+.github/
+deploy.sh
+deploy.ps1
 
 # Website, MkDocs-Builds & interne KI-/Entwickler-Richtlinien
 # Hinweis: docs/ bleibt bewusst im Build-Kontext (read-only unter /var/www/html/docs),
@@ -57,6 +60,9 @@ storage/ssl/*
 storage/uploads/*
 !storage/uploads/.gitkeep
 storage/*.lock
+storage/maintenance.flag
+storage/*.json
+var/run/*
 
 # Editor & OS Artefakte
 .idea/

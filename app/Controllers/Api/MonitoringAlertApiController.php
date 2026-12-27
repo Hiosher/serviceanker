@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Translator;
@@ -25,6 +26,15 @@ final readonly class MonitoringAlertApiController
 
     public function handle(Request $request): void
     {
+        $rate = RateLimiter::attempt('monitoring_alert_ingest', $request->ip(), maxAttempts: 60, windowSeconds: 60);
+        if (!$rate['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . (string) $rate['retry_after']);
+            }
+            Response::jsonError(Translator::trans('auth.controller.rate_limit_exceeded'), 429);
+            return;
+        }
+
         // API-Schlüssel ausschließlich über HTTP-Header akzeptieren (kein URL-Query-Leak in Access-Logs, MED-14)
         $rawKey = $request->header('X-API-Key')
             ?? $request->header('Authorization')

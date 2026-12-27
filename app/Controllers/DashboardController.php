@@ -150,7 +150,29 @@ final readonly class DashboardController
         ) {
             try {
                 $pdo = Database::getConnection();
-                $activeMajorIncidentsCount = count((new MajorIncidentRepository($pdo))->findActiveIncidents());
+                $miRepo = new MajorIncidentRepository($pdo);
+                $activeMis = $miRepo->findActiveIncidents();
+                $hasGlobalMimSc = $roleSlug === 'admin'
+                    || Session::isReadOnlyRevisor()
+                    || Session::hasPermission('service_center.view_all');
+                if ($hasGlobalMimSc) {
+                    $activeMajorIncidentsCount = count($activeMis);
+                } else {
+                    $scRepo = new \App\Repositories\ServiceCenterRepository($pdo);
+                    $tRepo = new \App\Repositories\TicketRepository($pdo);
+                    $visibleCount = 0;
+                    foreach ($activeMis as $mi) {
+                        $t = $tRepo->findById($mi->ticketId);
+                        if ($t === null) {
+                            continue;
+                        }
+                        $sc = $t->serviceCenterId > 0 ? $scRepo->findById($t->serviceCenterId) : null;
+                        if ($sc === null || !$sc->isConfidential || $scRepo->isUserAssignedToCenter($sc->id, $userId) || $miRepo->findResponder($mi->id, $userId) !== null) {
+                            $visibleCount++;
+                        }
+                    }
+                    $activeMajorIncidentsCount = $visibleCount;
+                }
             } catch (Throwable) {
                 $activeMajorIncidentsCount = 0;
             }

@@ -28,6 +28,7 @@ INCLUDE_CONTAINERS=0
 SYNC_OS=1
 USE_GZIP=0
 CACERT_FILE=""
+INSECURE_HTTP=0
 DRY_RUN=0
 
 usage() {
@@ -45,6 +46,7 @@ Output / Push Options:
   --doc-name NAME            SBOM document name for per-document pruning (default: linux-os-sbom.cdx.json)
   --gzip                     Compress HTTP push body with gzip (Content-Encoding: gzip)
   --cacert FILE              Custom CA certificate PEM file for TLS verification
+  --insecure-http            Allow plaintext HTTP for --push-url (not recommended; HTTPS is default)
   --no-sync-os               Do not update CI OS/Kernel attributes on import (X-SBOM-Sync-Os: 0)
   --dry-run                  Print collected summary to stderr without pushing
 
@@ -100,6 +102,8 @@ while [ $# -gt 0 ]; do
         --cacert)
             [ $# -ge 2 ] || { echo "Error: --cacert requires an argument." >&2; exit 2; }
             CACERT_FILE="$2"; shift 2 ;;
+        --insecure-http)
+            INSECURE_HTTP=1; shift ;;
         --dry-run)
             DRY_RUN=1; shift ;;
         -h|--help)
@@ -486,9 +490,11 @@ PYEOF
 
 if [ -n "$SCAN_PATHS" ]; then
     OLD_IFS="$IFS"
+    set -f
     IFS=','
     for _dir in $SCAN_PATHS; do
         IFS="$OLD_IFS"
+        set +f
         _dir=$(printf '%s' "$_dir" | awk '{gsub(/^[ \t]+|[ \t]+$/, ""); print}')
         if [ -d "$_dir" ] && [ -r "$_dir" ]; then
             find "$_dir" -maxdepth 6 \
@@ -502,8 +508,10 @@ if [ -n "$SCAN_PATHS" ]; then
                 esac
             done
         fi
+        set -f
         IFS=','
     done
+    set +f
     IFS="$OLD_IFS"
 fi
 
@@ -710,7 +718,7 @@ if [ -n "$PUSH_URL" ] && [ "$DRY_RUN" -eq 0 ]; then
             echo "Error: API key file '$API_KEY_FILE' is not readable." >&2
             exit 1
         fi
-        _perms=$(ls -ld "$API_KEY_FILE" 2>/dev/null | awk '{print $1}')
+        _perms=$(ls -Ld "$API_KEY_FILE" 2>/dev/null | awk '{print $1}')
         case "$_perms" in
             ????------) ;;
             *) echo "Warning: API key file '$API_KEY_FILE' should have chmod 0600 permissions." >&2 ;;
@@ -752,9 +760,14 @@ if [ -n "$PUSH_URL" ] && [ "$DRY_RUN" -eq 0 ]; then
         [ -n "$CACERT_FILE" ] && printf 'cacert = "%s"\n' "$(curl_esc "$CACERT_FILE")"
     } > "$CURL_CFG"
 
+    CURL_PROTO="=https"
+    if [ "$INSECURE_HTTP" -eq 1 ]; then
+        CURL_PROTO="=https,http"
+    fi
+
     RESP_FILE="$TMP_DIR/response.json"
     HTTP_CODE=$(curl -sS -o "$RESP_FILE" -w '%{http_code}' \
-        --proto '=https,http' \
+        --proto "$CURL_PROTO" \
         --max-time 60 \
         --config "$CURL_CFG" \
         -X POST \

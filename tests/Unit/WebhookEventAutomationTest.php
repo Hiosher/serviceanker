@@ -946,10 +946,11 @@ final class WebhookEventAutomationTest
                 }
             }
 
-            public function findOpenByExternalAlarmId(string $externalAlarmId): ?Ticket {
+            public function findOpenByExternalAlarmId(string $externalAlarmId, ?int $serviceCenterId = null): ?Ticket {
                 foreach ($this->tickets as $row) {
                     if (($row['external_alarm_id'] ?? null) === $externalAlarmId
-                        && !in_array($row['status'], ['resolved', 'closed'], true)) {
+                        && !in_array($row['status'], ['resolved', 'closed'], true)
+                        && ($serviceCenterId === null || (int) ($row['service_center_id'] ?? 0) === $serviceCenterId)) {
                         return $this->hydrateRow($row);
                     }
                 }

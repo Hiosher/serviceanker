@@ -130,7 +130,7 @@ final readonly class LdapController
         $actorUserId = Session::userId();
 
         try {
-            $this->syncService->saveConfig($dto, $existing?->id, $actorUserId);
+            $this->syncService->saveConfig($dto, $existing?->id, $actorUserId, $request->ip(), $request->userAgent());
             Session::flash('success', Translator::trans('admin_settings.ldap.flash.config_saved'));
         } catch (\Throwable $e) {
             Session::flash('error', Translator::trans('admin_settings.ldap.flash.save_error', ['message' => $e->getMessage()]));
@@ -189,7 +189,7 @@ final readonly class LdapController
         $actorUserId = Session::userId();
 
         try {
-            $this->syncService->saveMapping($dto, $mappingId, $actorUserId);
+            $this->syncService->saveMapping($dto, $mappingId, $actorUserId, $request->ip(), $request->userAgent());
             Session::flash('success', Translator::trans('admin_settings.ldap.flash.mapping_saved'));
         } catch (\Throwable $e) {
             Session::flash('error', Translator::trans('admin_settings.ldap.flash.mapping_save_error', ['message' => $e->getMessage()]));
@@ -205,7 +205,7 @@ final readonly class LdapController
 
         if ($id > 0) {
             try {
-                $this->syncService->deleteMapping($id, $actorUserId);
+                $this->syncService->deleteMapping($id, $actorUserId, $request->ip(), $request->userAgent());
                 Session::flash('success', Translator::trans('admin_settings.ldap.flash.mapping_deleted'));
             } catch (\Throwable $e) {
                 Session::flash('error', Translator::trans('admin_settings.ldap.flash.delete_error', ['message' => $e->getMessage()]));

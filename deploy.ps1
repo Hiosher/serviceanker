@@ -1,4 +1,4 @@
-﻿# ServiceAnker - Zero-Touch Deployment & Setup (Windows / PowerShell)
+# ServiceAnker - Zero-Touch Deployment & Setup (Windows / PowerShell)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -201,15 +201,45 @@ if ($archChoice -eq "2") {
     Invoke-NativeWindowsIisSetup @()
 }
 
+function Protect-EnvFileAcl([string]$Path) {
+    if (-not (Test-Path $Path)) { return }
+    # Locale-unabhängige Windows-Well-Known-SIDs (SYSTEM & Builtin Administrators, SA-H21)
+    & icacls.exe $Path /inheritance:r /grant:r "*S-1-5-18:(F)" "*S-1-5-32-544:(F)" /C /Q 2>&1 | Out-Null
+}
+
+function Invoke-DockerMysql([string[]]$ComposeArgs, [string]$Password, [string[]]$MysqlArgs, [string]$StdInPayload = $null) {
+    # Passwort ausschließlich über Prozess-Environment weiterreichen, niemals als Wert in argv (SA-H20)
+    $prevPwd = $env:MYSQL_PWD
+    try {
+        $env:MYSQL_PWD = $Password
+        $ErrorActionPreference = "Continue"
+        if ($null -ne $StdInPayload) {
+            $StdInPayload | docker compose @ComposeArgs exec -T -e MYSQL_PWD db mysql @MysqlArgs 2>&1 | Out-Null
+        } else {
+            docker compose @ComposeArgs exec -T -e MYSQL_PWD db mysql @MysqlArgs 2>&1 | Out-Null
+        }
+        return ($LASTEXITCODE -eq 0)
+    } finally {
+        if ($null -eq $prevPwd) {
+            Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
+        } else {
+            $env:MYSQL_PWD = $prevPwd
+        }
+    }
+}
+
 # 1. Sicherstellen, dass .env existiert
 if (-not (Test-Path $EnvFile)) {
     if (Test-Path $EnvExample) {
         Write-Host (T "[INFO] Erstelle .env aus .env.example..." "[INFO] Creating .env from .env.example...") -ForegroundColor Yellow
         Copy-Item $EnvExample $EnvFile
+        Protect-EnvFileAcl $EnvFile
     } else {
         Write-Error (T "Weder .env noch .env.example gefunden!" "Neither .env nor .env.example was found!")
         exit 1
     }
+} else {
+    Protect-EnvFileAcl $EnvFile
 }
 
 # Gewählte Sprache direkt in .env sichern
@@ -440,7 +470,11 @@ if ($dbChoice -eq "2") {
     $extUser = Read-Host (T "Benutzername" "Username")
     $extPass = Read-Host (T "Passwort" "Password") -AsSecureString
     $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($extPass)
-    $extPassPlain = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+    try {
+        $extPassPlain = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+    } finally {
+        [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
 
     Set-EnvVar "DB_HOST" $extHost
     Set-EnvVar "DB_PORT" $extPort
@@ -596,12 +630,7 @@ function Wait-ForDbReady {
 function Find-WorkingRootPassword([string[]]$ComposeArgs, [string[]]$Candidates) {
     foreach ($cand in $Candidates) {
         if (-not [string]::IsNullOrWhiteSpace($cand)) {
-            $ok = & {
-                $ErrorActionPreference = "Continue"
-                docker compose @ComposeArgs exec -T -e "MYSQL_PWD=$cand" db mysql -u root -e "SELECT 1;" 2>&1 | Out-Null
-                return ($LASTEXITCODE -eq 0)
-            }
-            if ($ok) {
+            if (Invoke-DockerMysql $ComposeArgs $cand @("-u", "root", "-e", "SELECT 1;")) {
                 return $cand
             }
         }
@@ -622,12 +651,7 @@ function Invoke-ApplyMysqlLeastPrivilegeGrants([string[]]$ComposeArgs, [string]$
         return $false
     }
     $sqlPayload = ($genOutput -join "`n") + "`n"
-    $applied = & {
-        $ErrorActionPreference = "Continue"
-        $sqlPayload | docker compose @ComposeArgs exec -T -e "MYSQL_PWD=$RootPw" db mysql -u root 2>&1 | Out-Null
-        return ($LASTEXITCODE -eq 0)
-    }
-    return $applied
+    return (Invoke-DockerMysql $ComposeArgs $RootPw @("-u", "root") $sqlPayload)
 }
 
 function Wait-ForAppReady([string[]]$ComposeArgs) {
@@ -784,11 +808,7 @@ if ($dbChoice -eq "1") {
     # Zugangsdaten gegen das MySQL-Volumen prüfen & bei Bedarf synchronisieren
     $needDbSync = $script:PasswordChanged
     if (-not $needDbSync) {
-        $loginOk = & {
-            $ErrorActionPreference = "Continue"
-            docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbPass" db mysql -u $dbUser -e "SELECT 1;" 2>&1 | Out-Null
-            return ($LASTEXITCODE -eq 0)
-        }
+        $loginOk = Invoke-DockerMysql $composeFileArgs $dbPass @("-u", $dbUser, "-e", "SELECT 1;")
         if (-not $loginOk) { $needDbSync = $true }
     }
 
@@ -804,11 +824,7 @@ if ($dbChoice -eq "1") {
                 $syncSql += " GRANT ALL PRIVILEGES ON ``$safeDb``.* TO '$safeUser'@'%';"
             }
             $syncSql += " ALTER USER 'root'@'%' IDENTIFIED BY '$safeRootPw'; ALTER USER 'root'@'localhost' IDENTIFIED BY '$safeRootPw'; FLUSH PRIVILEGES;"
-            $syncOk = & {
-                $ErrorActionPreference = "Continue"
-                $syncSql | docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$activeRootPw" db mysql -u root 2>&1 | Out-Null
-                return ($LASTEXITCODE -eq 0)
-            }
+            $syncOk = Invoke-DockerMysql $composeFileArgs $activeRootPw @("-u", "root") $syncSql
             if ($syncOk) {
                 $activeRootPw = $dbRootPass
                 Write-Host (T "[OK] Datenbank-Passwörter im MySQL-Volumen erfolgreich synchronisiert." "[OK] Database passwords successfully synchronized in MySQL volume.") -ForegroundColor Green
@@ -837,11 +853,7 @@ if ($dbChoice -eq "1") {
                 Write-Host (T "[FEHLER] Anlegen der Least-Privilege-Benutzer über cli/generate_db_grants.php fehlgeschlagen." "[ERROR] Creating least-privilege users via cli/generate_db_grants.php failed.") -ForegroundColor Red
                 exit 1
             }
-            $migOk = & {
-                $ErrorActionPreference = "Continue"
-                docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbMigPass" db mysql -u $dbMigUser -e "SELECT 1;" 2>&1 | Out-Null
-                return ($LASTEXITCODE -eq 0)
-            }
+            $migOk = Invoke-DockerMysql $composeFileArgs $dbMigPass @("-u", $dbMigUser, "-e", "SELECT 1;")
             if (-not $migOk) {
                 Write-Host (T "[FEHLER] Anmeldung des Migrations-Users '$dbMigUser' nach Provisionierung fehlgeschlagen." "[ERROR] Login of migration user '$dbMigUser' failed after provisioning.") -ForegroundColor Red
                 exit 1
@@ -849,11 +861,7 @@ if ($dbChoice -eq "1") {
             $lpApplied = $true
             Write-Host (T "[OK] Least-Privilege-Datenbankbenutzer erfolgreich angelegt." "[OK] Least-privilege database users created successfully.") -ForegroundColor Green
         } else {
-            $migAlreadyOk = & {
-                $ErrorActionPreference = "Continue"
-                docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbMigPass" db mysql -u $dbMigUser -e "SELECT 1;" 2>&1 | Out-Null
-                return ($LASTEXITCODE -eq 0)
-            }
+            $migAlreadyOk = Invoke-DockerMysql $composeFileArgs $dbMigPass @("-u", $dbMigUser, "-e", "SELECT 1;")
             if ($migAlreadyOk) {
                 Write-Host (T "[INFO] Migrations-User '$dbMigUser' ist bereits aktiv (ohne Root-Abgleich)." "[INFO] Migration user '$dbMigUser' is already active (without root reconciliation).") -ForegroundColor Yellow
             } else {
@@ -899,11 +907,7 @@ if ($lpApplied -and (-not [string]::IsNullOrWhiteSpace($activeRootPw))) {
         exit 1
     }
     if ($hasLpAuditor) {
-        $audOk = & {
-            $ErrorActionPreference = "Continue"
-            docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$dbAudPass" db mysql -u $dbAudUser $dbName -e "SELECT COUNT(*) FROM audit_logs;" 2>&1 | Out-Null
-            return ($LASTEXITCODE -eq 0)
-        }
+        $audOk = Invoke-DockerMysql $composeFileArgs $dbAudPass @("-u", $dbAudUser, $dbName, "-e", "SELECT COUNT(*) FROM audit_logs;")
         if (-not $audOk) {
             Write-Host (T "[WARN] Revisor-Lesezugriff für '$dbAudUser' auf audit_logs konnte nicht bestätigt werden." "[WARN] Read-only auditor access for '$dbAudUser' on audit_logs could not be verified.") -ForegroundColor Yellow
         }
@@ -915,11 +919,7 @@ if ($lpApplied -and (-not [string]::IsNullOrWhiteSpace($activeRootPw))) {
     $safeAudUser = ConvertTo-MysqlLiteral $dbAudUser
     $safeAudPw = ConvertTo-MysqlLiteral $dbAudPass
     $audSql = "CREATE USER IF NOT EXISTS '$safeAudUser'@'%' IDENTIFIED BY '$safeAudPw'; ALTER USER '$safeAudUser'@'%' IDENTIFIED BY '$safeAudPw'; REVOKE ALL PRIVILEGES, GRANT OPTION FROM '$safeAudUser'@'%'; GRANT SELECT ON ``$safeDb``.``audit_logs`` TO '$safeAudUser'@'%'; FLUSH PRIVILEGES;"
-    $audCreated = & {
-        $ErrorActionPreference = "Continue"
-        $audSql | docker compose @composeFileArgs exec -T -e "MYSQL_PWD=$activeRootPw" db mysql -u root 2>&1 | Out-Null
-        return ($LASTEXITCODE -eq 0)
-    }
+    $audCreated = Invoke-DockerMysql $composeFileArgs $activeRootPw @("-u", "root") $audSql
     if ($audCreated) {
         Write-Host (T "[OK] Revisor-User '$dbAudUser' erfolgreich eingerichtet." "[OK] Auditor user '$dbAudUser' provisioned successfully.") -ForegroundColor Green
     } else {

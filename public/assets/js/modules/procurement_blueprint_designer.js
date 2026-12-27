@@ -409,7 +409,7 @@ export function initProcurementBlueprintDesigner() {
 
         if (hasOptions && !isListOp) {
             let optsHtml =
-                '<select class="form-control form-control-sm ' + safeContext '-cond-val-select" ' +
+                '<select class="form-control form-control-sm ' + safeContext + '-cond-val-select" ' +
                 dataAttr +
                 '><option value="">' +
                 esc(t('blueprint_designer.cond_select_value', {}, '– Wert auswählen –')) +
@@ -427,7 +427,7 @@ export function initProcurementBlueprintDesigner() {
             ? t('blueprint_designer.cond_ph_list', {}, 'z. B. saas|hybrid')
             : t('blueprint_designer.cond_ph_value', {}, 'z. B. yes, saas, 100');
         return (
-            '<input type="text" class="form-control form-control-sm ' + safeContext '-cond-val-text" ' +
+            '<input type="text" class="form-control form-control-sm ' + safeContext + '-cond-val-text" ' +
             dataAttr +
             ' placeholder="' +
             esc(placeholder) +
@@ -1151,7 +1151,7 @@ export function initProcurementBlueprintDesigner() {
             const optSrc = f.options_source || 'custom';
 
             html +=
-                '<div class="bp-field-card' + (!isAct ? ' is-inactive' : '')">' +
+                '<div class="bp-field-card' + (!isAct ? ' is-inactive' : '') + '">' +
                 '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;align-items:end;">' +
                 '<div>' +
                 '<div class="flex-between mb-xs">' +
@@ -2204,7 +2204,7 @@ export function initProcurementBlueprintDesigner() {
                     (st.title || '').trim() || t('blueprint_designer.stage_fallback', { num: sIdx + 1 }, 'Phase ' + (sIdx + 1));
 
                 html +=
-                    '<button type="button" class="bp-outline-stage ' + accentClass" data-jump-target="bp-stage-' +
+                    '<button type="button" class="bp-outline-stage ' + accentClass + '" data-jump-target="bp-stage-' +
                     sIdx +
                     '" data-outline-sidx="' +
                     sIdx +
@@ -2228,7 +2228,7 @@ export function initProcurementBlueprintDesigner() {
                         t('blueprint_designer.gate_fallback', { num: gIdx + 1 }, 'Gate ' + (gIdx + 1));
 
                     html +=
-                        '<button type="button" class="bp-outline-gate ' + accentClass gateParity" data-jump-target="bp-gate-' +
+                        '<button type="button" class="bp-outline-gate ' + accentClass + ' ' + gateParity + '" data-jump-target="bp-gate-' +
                         sIdx +
                         '-' +
                         gIdx +
@@ -2286,7 +2286,7 @@ export function initProcurementBlueprintDesigner() {
                     : t('blueprint_designer.count_gate_other', { count: gates.length }, `${gates.length} Gates`);
 
             html +=
-                '<div class="bp-stage-card ' + stageAccentClass (isStageCollapsed ? is-collapsed' : '')" id="bp-stage-' +
+                '<div class="bp-stage-card ' + stageAccentClass + (isStageCollapsed ? ' is-collapsed' : '') + '" id="bp-stage-' +
                 sIdx +
                 '" data-sidx="' +
                 sIdx +
@@ -2447,7 +2447,7 @@ export function initProcurementBlueprintDesigner() {
                             : t('blueprint_designer.gate_check_q_other', { count: gFields.length }, `${gFields.length} Prüffragen`);
 
                     html +=
-                        '<div class="bp-field-card bp-gate-card ' + gateParityClass (isGateCollapsed ? is-collapsed' : '') mt-sm" id="bp-gate-' +
+                        '<div class="bp-field-card bp-gate-card ' + gateParityClass + (isGateCollapsed ? ' is-collapsed' : '') + ' mt-sm" id="bp-gate-' +
                         sIdx +
                         '-' +
                         gIdx +
@@ -2631,7 +2631,7 @@ export function initProcurementBlueprintDesigner() {
                         '" data-gidx="' +
                         gIdx +
                         '" value="' +
-                        (g.required_approvals_count || 1) +
+                        esc(String(Math.max(1, Math.min(20, parseInt(String(g.required_approvals_count ?? 1), 10) || 1)))) +
                         '"></div>' +
                         '<div><label class="text-sm text-muted">' +
                         esc(t('blueprint_designer.gate_label_sla', {}, 'Bearbeitungsfrist (Minuten)')) +
@@ -2643,7 +2643,7 @@ export function initProcurementBlueprintDesigner() {
                         '" placeholder="' +
                         esc(t('blueprint_designer.gate_ph_sla', {}, 'z. B. 1440')) +
                         '" value="' +
-                        (g.sla_target_minutes || '') +
+                        esc(g.sla_target_minutes !== null && g.sla_target_minutes !== undefined && g.sla_target_minutes !== '' && !Number.isNaN(parseInt(String(g.sla_target_minutes), 10)) ? String(Math.max(0, parseInt(String(g.sla_target_minutes), 10))) : '') +
                         '"></div>' +
                         '<div><label class="text-sm text-muted">' +
                         esc(t('blueprint_designer.gate_label_ai_docs', {}, 'KI-Dokumentfokus (Kategorien)')) +

@@ -34,7 +34,13 @@ final readonly class AccessRequestController
             return;
         }
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: true);
-        $allPositions = $this->irmRepository->findAllPositions(onlyActive: true);
+        $allowedPositionIds = $this->resolveAllowedPositionIds($currentUserId, $userPositions);
+        $allowedUserIds = $this->resolveAllowedUserIds($currentUserId, $userPositions);
+
+        $allPositions = array_values(array_filter(
+            $this->irmRepository->findAllPositions(onlyActive: true),
+            static fn(\App\Models\OrgPosition $pos): bool => $allowedPositionIds === null || in_array($pos->id, $allowedPositionIds, true)
+        ));
         $allEntitlements = $this->irmRepository->findAllEntitlements(onlyActive: true);
 
         // Nur CIs anbieten, denen mindestens eine aktive Berechtigung zugeordnet ist (F-100)
@@ -47,7 +53,13 @@ final readonly class AccessRequestController
             static fn(\App\Models\ConfigurationItem $ci): bool => isset($ciIdsWithEntitlements[$ci->id])
         ));
 
-        $allUsers = $this->userRepository->findAll();
+        // SA-H05: Nur aktive, nicht anonymisierte Benutzer innerhalb des erlaubten Scopes laden
+        $allUsers = array_values(array_filter(
+            $this->userRepository->findAll(),
+            static fn(\App\Models\User $u): bool => $u->isActive
+                && !$u->isAnonymized
+                && ($allowedUserIds === null || in_array($u->id, $allowedUserIds, true))
+        ));
         $selectedCiId = (int) $request->input('ci_id', 0);
         if ($selectedCiId > 0 && !isset($ciIdsWithEntitlements[$selectedCiId])) {
             $selectedCiId = 0;
@@ -82,6 +94,12 @@ final readonly class AccessRequestController
 
         if (!in_array($recipientType, ['position', 'user'], true) || $recipientId <= 0) {
             Response::jsonError(Translator::trans('irm.messages.request_invalid_recipient'), 400);
+            return;
+        }
+
+        // SA-H05: IDOR-Schutz — Empfänger muss innerhalb des autorisierten Scopes des aktuellen Benutzers liegen
+        if (!$this->canAccessRecipient($currentUserId, $recipientType, $recipientId)) {
+            Response::jsonError(Translator::trans('irm.messages.not_authenticated'), 403);
             return;
         }
 
@@ -135,12 +153,20 @@ final readonly class AccessRequestController
                 Response::redirect('/irm/request');
                 return;
             }
+            if (!$this->canAccessRecipient($currentUserId, 'user', $targetUserId)) {
+                Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+                return;
+            }
         } else {
             $recipientType = 'position';
             $targetPositionId = (int) $request->input('target_position_id', 0);
             if ($targetPositionId <= 0) {
                 Session::flash('error', Translator::trans('irm.messages.request_select_position'));
                 Response::redirect('/irm/request');
+                return;
+            }
+            if (!$this->canAccessRecipient($currentUserId, 'position', $targetPositionId)) {
+                Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
                 return;
             }
         }
@@ -266,5 +292,134 @@ final readonly class AccessRequestController
             'teamMembers' => $teamMembers,
             'pageTitle'   => Translator::trans('irm.page_titles.team_access'),
         ]);
+    }
+
+    private function hasGlobalIrmRecipientScope(): bool
+    {
+        return (string) Session::get('role_slug', 'requester') === 'admin'
+            || Session::hasPermission('irm.admin')
+            || Session::hasPermission('irm.audit.view')
+            || Session::hasPermission('irm.positions.manage');
+    }
+
+    private function hasSupervisorTeamScope(): bool
+    {
+        return Session::hasPermission('irm.team.view_rights')
+            || Session::hasPermission('irm.requests.approve_supervisor');
+    }
+
+    /**
+     * Ermittelt die erlaubten Stellen-IDs für die Antrags- und Empfängerabfrage (`null` = unbeschränkt, SA-H05).
+     *
+     * @param list<\App\Models\UserPosition> $userPositions
+     * @return list<int>|null
+     */
+    private function resolveAllowedPositionIds(int $currentUserId, array $userPositions): ?array
+    {
+        if ($this->hasGlobalIrmRecipientScope()) {
+            return null;
+        }
+
+        $allowed = [];
+        foreach ($userPositions as $up) {
+            if ($up->positionId > 0) {
+                $allowed[$up->positionId] = true;
+            }
+        }
+
+        if ($this->hasSupervisorTeamScope() && $allowed !== []) {
+            foreach ($this->findTransitiveSubordinatePositionIds(array_keys($allowed)) as $subPosId) {
+                $allowed[$subPosId] = true;
+            }
+        }
+
+        return array_values(array_map('intval', array_keys($allowed)));
+    }
+
+    /**
+     * Ermittelt die erlaubten Benutzer-IDs für die Antrags- und Empfängerabfrage (`null` = unbeschränkt, SA-H05).
+     *
+     * @param list<\App\Models\UserPosition> $userPositions
+     * @return list<int>|null
+     */
+    private function resolveAllowedUserIds(int $currentUserId, array $userPositions): ?array
+    {
+        if ($this->hasGlobalIrmRecipientScope()) {
+            return null;
+        }
+
+        $allowed = [$currentUserId => true];
+
+        if ($this->hasSupervisorTeamScope()) {
+            $myPosIds = array_values(array_filter(
+                array_map(static fn($p): int => (int) $p->positionId, $userPositions),
+                static fn(int $id): bool => $id > 0
+            ));
+            foreach ($this->findTransitiveSubordinatePositionIds($myPosIds) as $subPosId) {
+                foreach ($this->irmRepository->findUsersByPosition($subPosId, onlyActive: true) as $member) {
+                    if ($member->userId > 0) {
+                        $allowed[$member->userId] = true;
+                    }
+                }
+            }
+        }
+
+        return array_values(array_map('intval', array_keys($allowed)));
+    }
+
+    /**
+     * @param list<int> $rootPositionIds
+     * @return list<int>
+     */
+    private function findTransitiveSubordinatePositionIds(array $rootPositionIds): array
+    {
+        if ($rootPositionIds === []) {
+            return [];
+        }
+
+        $positions = $this->irmRepository->findAllPositions(onlyActive: true);
+        $childrenBySupervisor = [];
+        foreach ($positions as $pos) {
+            if ($pos->supervisorPositionId !== null && $pos->supervisorPositionId > 0) {
+                $childrenBySupervisor[$pos->supervisorPositionId][] = $pos->id;
+            }
+        }
+
+        $visited = array_fill_keys($rootPositionIds, true);
+        $queue = $rootPositionIds;
+        $subordinates = [];
+
+        while ($queue !== []) {
+            $current = array_shift($queue);
+            foreach ($childrenBySupervisor[$current] ?? [] as $childId) {
+                if (!isset($visited[$childId])) {
+                    $visited[$childId] = true;
+                    $subordinates[] = $childId;
+                    $queue[] = $childId;
+                }
+            }
+        }
+
+        return $subordinates;
+    }
+
+    private function canAccessRecipient(int $currentUserId, string $recipientType, int $recipientId): bool
+    {
+        if ($this->hasGlobalIrmRecipientScope()) {
+            return true;
+        }
+
+        $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: true);
+        if ($recipientType === 'user') {
+            $allowedUsers = $this->resolveAllowedUserIds($currentUserId, $userPositions);
+            return $allowedUsers === null || in_array($recipientId, $allowedUsers, true);
+        }
+
+        if ($recipientType === 'position') {
+            $allowedPositions = $this->resolveAllowedPositionIds($currentUserId, $userPositions);
+            return $allowedPositions === null || in_array($recipientId, $allowedPositions, true);
+        }
+
+        return false;
     }
 }

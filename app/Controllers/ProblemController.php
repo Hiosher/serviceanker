@@ -88,7 +88,10 @@ final readonly class ProblemController
         );
 
         $problems = $this->problemService->listProblems($filters, $pagination->limit(), $pagination->offset());
-        $statusCounts = $this->problemService->getStatusCounts();
+        $allowedScIdsForCounts = isset($filters['allowed_service_center_ids']) && is_array($filters['allowed_service_center_ids'])
+            ? $filters['allowed_service_center_ids']
+            : null;
+        $statusCounts = $this->problemService->getStatusCounts($allowedScIdsForCounts);
 
         $serviceCenters = $visibleCenters;
 
@@ -214,7 +217,11 @@ final readonly class ProblemController
             $activeTab = 'rca';
         }
 
-        $linkedIncidents = $this->problemLinkRepository->getLinkedIncidents($problem->id);
+        $serviceCenters = $this->filterAccessibleServiceCenters($this->serviceCenterRepository?->findAllActive() ?? []);
+        $allowedScIds = $this->hasGlobalConfidentialAccess()
+            ? null
+            : array_map(static fn(\App\Models\ServiceCenter $sc): int => $sc->id, $serviceCenters);
+        $linkedIncidents = $this->problemLinkRepository->getLinkedIncidents($problem->id, $allowedScIds);
         $linkedAssets = $this->problemLinkRepository->getLinkedAssets($problem->id);
 
         $auditLogs = [];
@@ -226,7 +233,6 @@ final readonly class ProblemController
             ));
         }
 
-        $serviceCenters = $this->filterAccessibleServiceCenters($this->serviceCenterRepository?->findAllActive() ?? []);
         $assignableStaff = $this->userRepository?->findAssignableStaff() ?? [];
         $allAssets = $this->cmdbRepository?->findAll() ?? [];
         $knownError = ($problem->kedbArticleId !== null && $problem->kedbArticleId > 0 && $this->cmdbRepository !== null)
@@ -476,6 +482,15 @@ final readonly class ProblemController
         $this->assertCanAccessProblemById($request, $problemId);
         $incId = (int) $incidentId;
         $userId = (int) Session::get('user_id', 0);
+
+        // SA-M14: Vertraulichkeit der verknüpften Ticket-Seite auch beim Entknüpfen prüfen
+        if ($this->ticketRepository !== null && $incId > 0) {
+            $linkedTicket = $this->ticketRepository->findById($incId);
+            if ($linkedTicket !== null && !$this->canAccessServiceCenterId((int) $linkedTicket->serviceCenterId)) {
+                Response::abort($request, 403, Translator::trans('problems.messages.confidential_problem_denied'));
+                return;
+            }
+        }
 
         try {
             $this->problemService->unlinkIncident(new UnlinkIncidentDto($problemId, $incId, $userId), $request->ip(), $request->userAgent());

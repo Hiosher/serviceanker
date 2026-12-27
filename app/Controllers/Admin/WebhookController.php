@@ -33,7 +33,21 @@ final readonly class WebhookController
     public function index(Request $request): void
     {
         $statusFilter = (string) $request->input('queue_status', '');
-        $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $allowedScIds = $this->resolveAllowedServiceCenterIds();
+        $allServiceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
+        $serviceCenters = $allowedScIds === null
+            ? $allServiceCenters
+            : array_values(array_filter(
+                $allServiceCenters,
+                static fn($sc): bool => in_array($sc->id, $allowedScIds, true)
+            ));
+        $allTokens = $this->monitoringService->getAllTokens();
+        $tokens = $allowedScIds === null
+            ? $allTokens
+            : array_values(array_filter(
+                $allTokens,
+                static fn($tok): bool => $tok->defaultServiceCenterId === null || in_array($tok->defaultServiceCenterId, $allowedScIds, true)
+            ));
         $modService = $this->moduleService ?? new ModuleManagementService();
         $isIrmModuleActive = $modService->isEnabled(SystemModule::IRM);
         $canViewIrmConnectors = $isIrmModuleActive && (
@@ -46,9 +60,9 @@ final readonly class WebhookController
 
         View::render('admin/webhooks', [
             'pageTitle'            => Translator::trans('admin_settings.webhooks.page_title'),
-            'subscriptions'        => $this->webhookService->getAllSubscriptions(),
-            'tokens'               => $this->monitoringService->getAllTokens(),
-            'queueItems'           => $this->webhookService->getRecentQueueItems(50, $statusFilter !== '' ? $statusFilter : null),
+            'subscriptions'        => $this->webhookService->getAllSubscriptions(null, $allowedScIds),
+            'tokens'               => $tokens,
+            'queueItems'           => $this->webhookService->getRecentQueueItems(50, $statusFilter !== '' ? $statusFilter : null, $allowedScIds),
             'serviceCenters'       => $serviceCenters,
             'queueFilter'          => $statusFilter,
             'canViewIrmConnectors' => $canViewIrmConnectors,
@@ -69,6 +83,8 @@ final readonly class WebhookController
         $centerId = !empty($centerIdRaw) ? (int) $centerIdRaw : null;
         $eventsRaw = $request->input('subscribed_events', []);
         $events = is_array($eventsRaw) && !empty($eventsRaw) ? array_map('strval', $eventsRaw) : ['*'];
+
+        $this->assertCanManageServiceCenter($request, $centerId);
 
         try {
             $this->webhookService->createSubscription(
@@ -111,6 +127,12 @@ final readonly class WebhookController
         $eventsRaw = $request->input('subscribed_events', []);
         $events = is_array($eventsRaw) && !empty($eventsRaw) ? array_map('strval', $eventsRaw) : ['*'];
 
+        $existingSub = $this->webhookService->getSubscriptionById($id);
+        if ($existingSub !== null) {
+            $this->assertCanManageServiceCenter($request, $existingSub->filterServiceCenterId);
+        }
+        $this->assertCanManageServiceCenter($request, $centerId);
+
         try {
             $this->webhookService->updateSubscription(
                 new UpdateWebhookSubscriptionDto(
@@ -141,6 +163,10 @@ final readonly class WebhookController
     {
         $id = (int) $id;
         $userId = (int) Session::get('user_id', 0);
+        $existingSub = $this->webhookService->getSubscriptionById($id);
+        if ($existingSub !== null) {
+            $this->assertCanManageServiceCenter($request, $existingSub->filterServiceCenterId);
+        }
 
         try {
             $this->webhookService->toggleSubscription($id, $userId);
@@ -156,6 +182,10 @@ final readonly class WebhookController
     {
         $id = (int) $id;
         $userId = (int) Session::get('user_id', 0);
+        $existingSub = $this->webhookService->getSubscriptionById($id);
+        if ($existingSub !== null) {
+            $this->assertCanManageServiceCenter($request, $existingSub->filterServiceCenterId);
+        }
 
         try {
             $this->webhookService->deleteSubscription($id, $userId);
@@ -171,6 +201,10 @@ final readonly class WebhookController
     {
         $id = (int) $id;
         $userId = (int) Session::get('user_id', 0);
+        $existingSub = $this->webhookService->getSubscriptionById($id);
+        if ($existingSub !== null) {
+            $this->assertCanManageServiceCenter($request, $existingSub->filterServiceCenterId);
+        }
 
         try {
             $result = $this->webhookService->testSubscription($id, actorUserId: $userId);
@@ -214,6 +248,8 @@ final readonly class WebhookController
         $centerIdRaw = $request->input('default_service_center_id');
         $centerId = !empty($centerIdRaw) ? (int) $centerIdRaw : null;
 
+        $this->assertCanManageServiceCenter($request, $centerId);
+
         try {
             $result = $this->monitoringService->createToken(
                 new CreateMonitoringTokenDto(
@@ -239,6 +275,10 @@ final readonly class WebhookController
     {
         $id = (int) $id;
         $userId = (int) Session::get('user_id', 0);
+        $existingToken = $this->monitoringService->getTokenById($id);
+        if ($existingToken !== null) {
+            $this->assertCanManageServiceCenter($request, $existingToken->defaultServiceCenterId);
+        }
 
         try {
             $this->monitoringService->toggleToken($id, $userId);
@@ -254,6 +294,10 @@ final readonly class WebhookController
     {
         $id = (int) $id;
         $userId = (int) Session::get('user_id', 0);
+        $existingToken = $this->monitoringService->getTokenById($id);
+        if ($existingToken !== null) {
+            $this->assertCanManageServiceCenter($request, $existingToken->defaultServiceCenterId);
+        }
 
         try {
             $this->monitoringService->deleteToken($id, $userId);
@@ -269,6 +313,13 @@ final readonly class WebhookController
     {
         $id = (int) $id;
         $userId = (int) Session::get('user_id', 0);
+        $queueItem = $this->webhookService->getQueueItemById($id);
+        if ($queueItem !== null) {
+            $sub = $this->webhookService->getSubscriptionById($queueItem->subscriptionId);
+            if ($sub !== null) {
+                $this->assertCanManageServiceCenter($request, $sub->filterServiceCenterId);
+            }
+        }
 
         try {
             $this->webhookService->retryQueueItem($id, $userId);
@@ -278,5 +329,55 @@ final readonly class WebhookController
         }
 
         Response::redirect('/admin/webhooks?queue_status=queued');
+    }
+
+    /**
+     * Ermittelt die erlaubten Service-Center-IDs für Webhook- und Token-Verwaltung (SA-H10).
+     *
+     * @return list<int>|null `null` = alle Center erlaubt (System-Admin / service_center.view_all)
+     */
+    private function resolveAllowedServiceCenterIds(): ?array
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin' || Session::hasPermission('service_center.view_all')) {
+            return null;
+        }
+
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0 || $this->serviceCenterRepository === null) {
+            return [];
+        }
+
+        try {
+            $scopeService = \App\Core\Container::getInstance()->get(\App\Services\ServiceCenterScopeService::class);
+            if ($scopeService instanceof \App\Services\ServiceCenterScopeService) {
+                return $scopeService->resolveVisibleServiceCenterIdsForUser(
+                    userId:      $userId,
+                    roleSlug:    $roleSlug,
+                    permissions: array_values(array_map('strval', (array) Session::get('permissions', []))),
+                );
+            }
+        } catch (Throwable) {
+        }
+
+        // Fallback: alle nicht-vertraulichen sowie direkt zugewiesene Service-Center
+        $allowed = [];
+        foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
+            if (!$sc->isConfidential || $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId)) {
+                $allowed[] = $sc->id;
+            }
+        }
+        return $allowed;
+    }
+
+    private function assertCanManageServiceCenter(Request $request, ?int $serviceCenterId): void
+    {
+        if ($serviceCenterId === null || $serviceCenterId <= 0) {
+            return;
+        }
+        $allowed = $this->resolveAllowedServiceCenterIds();
+        if ($allowed !== null && !in_array($serviceCenterId, $allowed, true)) {
+            Response::abort($request, 403, 'Du besitzt keine Berechtigung, Webhooks oder Monitoring-Tokens für dieses vertrauliche Service-Center zu verwalten.');
+        }
     }
 }

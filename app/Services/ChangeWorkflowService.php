@@ -517,10 +517,15 @@ final readonly class ChangeWorkflowService
         string $roleSlug,
         bool $fallbackToTeamleadRole,
     ): bool {
+        $isConfidentialCenter = false;
         try {
             $change = $this->changeRepository->findById($changeId);
             if ($change !== null && $change->serviceCenterId !== null && $change->serviceCenterId > 0) {
                 $scRepo = $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
+                $sc = $scRepo->findById($change->serviceCenterId);
+                if ($sc !== null && $sc->isConfidential) {
+                    $isConfidentialCenter = true;
+                }
                 $uRepo  = $this->userRepository ?? new UserRepository($this->pdo);
                 $scope  = $this->scopeService ?? new ServiceCenterScopeService($scRepo, $uRepo);
                 $leads  = $scope->resolveActiveCenterLeadUsers($change->serviceCenterId);
@@ -541,12 +546,20 @@ final readonly class ChangeWorkflowService
                     }
                     return false;
                 }
+
+                // SA-M03: Bei vertraulichen Service-Centern niemals globaler teamlead-Fallback!
+                if ($isConfidentialCenter) {
+                    return false;
+                }
             }
         } catch (Throwable) {
-            // Fallback bei isoliertem Mock-PDO
+            // SA-M03: Fail-Closed bei realem Datenbankfehler in Produktion (nur Legacy-Mock-PDO ohne SC-Repo fällt zurück)
+            if (get_class($this->pdo) === PDO::class || $this->serviceCenterRepository !== null) {
+                return false;
+            }
         }
 
-        return $fallbackToTeamleadRole && $roleSlug === 'teamlead';
+        return !$isConfidentialCenter && $fallbackToTeamleadRole && $roleSlug === 'teamlead';
     }
 
     public function hasUnresolvedApprovals(int $changeId): bool

@@ -29,6 +29,18 @@ final readonly class FeedbackController
 
     public function show(Request $request, string $token): void
     {
+        // SA-L09: Rate-Limiting auf öffentlichem Feedback-Endpunkt
+        $rl = \App\Core\RateLimiter::attempt('csat_feedback', $request->ip(), 20, 300);
+        if (!$rl['allowed']) {
+            http_response_code(429);
+            View::render('feedback/invalid', [
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_error'),
+                'title'     => Translator::trans('portal.messages.feedback_error_title'),
+                'message'   => Translator::trans('auth.controller.rate_limited'),
+            ], 'layouts/guest');
+            return;
+        }
+
         $token = trim($token);
         $feedback = $this->csatService->getFeedbackByToken($token);
 
@@ -78,6 +90,18 @@ final readonly class FeedbackController
 
     public function submit(Request $request, string $token): void
     {
+        // SA-L09: Rate-Limiting auf öffentlichem Feedback-Submit
+        $rl = \App\Core\RateLimiter::attempt('csat_feedback_submit', $request->ip(), 15, 300);
+        if (!$rl['allowed']) {
+            http_response_code(429);
+            View::render('feedback/invalid', [
+                'pageTitle' => Translator::trans('portal.page_titles.feedback_error'),
+                'title'     => Translator::trans('portal.messages.feedback_error_title'),
+                'message'   => Translator::trans('auth.controller.rate_limited'),
+            ], 'layouts/guest');
+            return;
+        }
+
         $token = trim($token);
         $rating = (int) $request->input('rating', 0);
         $comment = $request->input('comment');
@@ -113,10 +137,11 @@ final readonly class FeedbackController
                 'message'   => $e->getMessage(),
             ], 'layouts/guest');
         } catch (Throwable $e) {
+            error_log('[FeedbackController::submit] ' . $e->getMessage());
             View::render('feedback/invalid', [
                 'pageTitle' => Translator::trans('portal.page_titles.feedback_error'),
                 'title'     => Translator::trans('portal.messages.feedback_error_title'),
-                'message'   => Translator::trans('portal.messages.feedback_error_msg', ['message' => $e->getMessage()]),
+                'message'   => Translator::trans('errors.http.500_message'),
             ], 'layouts/guest');
         }
     }

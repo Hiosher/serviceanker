@@ -276,7 +276,11 @@ class ProblemRepository
     /**
      * @return array<string, int>
      */
-    public function getStatusCounts(): array
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return array<string, int>
+     */
+    public function getStatusCounts(?array $allowedServiceCenterIds = null): array
     {
         $counts = [
             'all'                  => 0,
@@ -290,12 +294,28 @@ class ProblemRepository
         ];
 
         try {
-            $stmt = $this->pdo->query("
+            $whereSql = '';
+            $params = [];
+            if ($allowedServiceCenterIds !== null) {
+                $ids = array_values(array_unique(array_filter(array_map('intval', $allowedServiceCenterIds), static fn(int $id): bool => $id > 0)));
+                if ($ids === []) {
+                    return $counts;
+                }
+                $ph = [];
+                foreach ($ids as $idx => $cid) {
+                    $k = ':psc_' . $idx;
+                    $ph[] = $k;
+                    $params[$k] = $cid;
+                }
+                $whereSql = ' WHERE `service_center_id` IN (' . implode(', ', $ph) . ')';
+            }
+
+            $stmt = $this->pdo->prepare("
                 SELECT `status`, COUNT(*) as cnt
-                FROM `problems`
+                FROM `problems`{$whereSql}
                 GROUP BY `status`
             ");
-            if ($stmt !== false) {
+            if ($stmt !== false && $stmt->execute($params)) {
                 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                     $st = (string) $row['status'];
                     $c = (int) $row['cnt'];

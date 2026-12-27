@@ -30,7 +30,7 @@ final readonly class KpiController
                 'mttr_minutes'                          => $kpis->mttrMinutes,
                 'first_contact_resolution_rate_percent' => $kpis->firstContactResolutionRatePercent,
                 'total_open_backlog'                    => $kpis->totalOpenBacklog,
-                'total_resolved'                        => $kpis->totalResolved,
+                'total_resolved'                        => $kpis->totalResolvedTickets,
                 'backlog_by_priority'                   => $kpis->backlogByPriority,
                 'volume_by_type'                        => $kpis->volumeByType,
             ]);

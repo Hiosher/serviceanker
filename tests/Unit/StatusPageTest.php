@@ -268,12 +268,15 @@ final class InMemoryStatusPageRepository extends StatusPageRepository
         return $res;
     }
 
-    public function findActivePortalBanners(): array
+    public function findActivePortalBanners(bool $publicOnly = false): array
     {
         $res = [];
         foreach ($this->broadcasts as $id => $b) {
             if ($b->showBannerInPortal && $b->status->isActive()) {
-                $res[] = $this->findBroadcastById($id);
+                $full = $this->findBroadcastById($id);
+                if ($full !== null && (!$publicOnly || $full->isPublic)) {
+                    $res[] = $full;
+                }
             }
         }
         return $res;

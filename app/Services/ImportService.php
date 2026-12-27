@@ -82,6 +82,10 @@ final class ImportService
         if ($template === null) {
             throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
         }
+        // SA-L03: Vorlagentyp strikt auf IMPORT prüfen
+        if ($template->type !== \App\Enums\ImportExportType::IMPORT) {
+            throw new InvalidArgumentException('Die gewählte Vorlage ist keine Import-Vorlage.');
+        }
 
         if (!file_exists($dto->uploadedTmpPath) || !is_readable($dto->uploadedTmpPath)) {
             throw new RuntimeException("Die hochgeladene Datei konnte nicht gelesen werden.");
@@ -125,8 +129,14 @@ final class ImportService
         ], JSON_THROW_ON_ERROR));
         @chmod($metaFile, 0640);
 
-        // Datei parsen
-        $parsed = $this->parseFile($stagingFile, $template->format);
+        // Datei parsen (SA-M18: bei Parse-/Validierungsfehler Staging-Artefakte sofort aufräumen)
+        try {
+            $parsed = $this->parseFile($stagingFile, $template->format);
+        } catch (Throwable $e) {
+            @unlink($stagingFile);
+            @unlink($metaFile);
+            throw $e;
+        }
         $headers = $parsed['headers'];
         $rawRows = $parsed['rows'];
         if (count($rawRows) > 25000) {
@@ -136,6 +146,7 @@ final class ImportService
         }
 
         $handler = $this->registry->getHandler($template->domain);
+        $this->configureHandlerActorContext($handler, $dto->userId);
 
         $samplePreviews = [];
         $insertCount = 0;
@@ -229,29 +240,33 @@ final class ImportService
         }
 
         $metaFile = $this->storageBasePath . '/staging/' . $dto->stagingToken . '.meta.json';
-        if (!file_exists($metaFile)) {
-            throw new RuntimeException("Ungültiger oder abgelaufener Import-Token.");
+        $metaLockFile = $metaFile . '.lock';
+        // SA-M18: Atomares rename() auf .lock verhindert paralleles Replay desselben staging_token
+        if (!file_exists($metaFile) || !@rename($metaFile, $metaLockFile)) {
+            throw new RuntimeException("Ungültiger, bereits verwendeter oder abgelaufener Import-Token.");
         }
 
-        $meta = json_decode((string) file_get_contents($metaFile), true);
+        $meta = json_decode((string) file_get_contents($metaLockFile), true);
         if (!is_array($meta)) {
-            @unlink($metaFile);
+            @unlink($metaLockFile);
             throw new RuntimeException("Ungültige Metadaten für Import-Token.");
         }
         if ((int) ($meta['user_id'] ?? 0) !== $dto->userId || (int) ($meta['template_id'] ?? 0) !== $dto->templateId) {
+            // Unberechtigter Fremdzugriff darf Token des Besitzers nicht zerstören -> Lock zurückbenennen
+            @rename($metaLockFile, $metaFile);
             throw new RuntimeException("Dieser Import-Token ist nicht für deinen Benutzer oder diese Vorlage autorisiert.");
         }
 
         $ext = strtolower((string) ($meta['extension'] ?? 'csv'));
         if (!in_array($ext, ['csv', 'json'], true)) {
-            @unlink($metaFile);
+            @unlink($metaLockFile);
             throw new RuntimeException("Ungültige Dateierweiterung im Import-Token.");
         }
         $originalFilename = (string) ($meta['original_filename'] ?? 'import.' . $ext);
 
         $stagingFile = $this->storageBasePath . '/staging/' . $dto->stagingToken . '.' . $ext;
         if (!file_exists($stagingFile)) {
-            @unlink($metaFile);
+            @unlink($metaLockFile);
             throw new RuntimeException("Quelldatei für Token nicht mehr vorhanden.");
         }
 
@@ -260,26 +275,34 @@ final class ImportService
             if ($template === null) {
                 throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
             }
+            // SA-L03: Vorlagentyp strikt auf IMPORT prüfen
+            if ($template->type !== \App\Enums\ImportExportType::IMPORT) {
+                throw new InvalidArgumentException('Die gewählte Vorlage ist keine Import-Vorlage.');
+            }
 
             $fileHash = hash_file('sha256', $stagingFile);
 
-            // Dauerhaftes Archivverzeichnis
+            // Dauerhaftes Archivverzeichnis (SA-M18: strikt .csv/.json-Endung + 0640)
             $year = $this->clock->now()->format('Y');
             $archiveDir = $this->storageBasePath . '/archive/' . $year;
             if (!is_dir($archiveDir)) {
                 @mkdir($archiveDir, 0750, true);
             }
-            $archiveFilename = bin2hex(random_bytes(8)) . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $originalFilename);
+            $baseNameClean = preg_replace('/[^a-zA-Z0-9_-]/', '_', pathinfo($originalFilename, PATHINFO_FILENAME)) ?: 'import';
+            $baseNameClean = substr($baseNameClean, 0, 80);
+            $archiveFilename = bin2hex(random_bytes(8)) . '_' . $baseNameClean . '.' . $ext;
             $archivePath = $archiveDir . '/' . $archiveFilename;
             $relativeArchive = 'archive/' . $year . '/' . $archiveFilename;
 
             copy($stagingFile, $archivePath);
+            @chmod($archivePath, 0640);
 
             $parsed = $this->parseFile($stagingFile, $template->format);
             $rawRows = $parsed['rows'];
             $totalRows = count($rawRows);
 
             $handler = $this->registry->getHandler($template->domain);
+            $this->configureHandlerActorContext($handler, $dto->userId);
 
             // Job initial in DB registrieren
             $jobId = $this->jobRepository->insert([
@@ -309,8 +332,69 @@ final class ImportService
 
             return $this->executeBestEffort($jobId, $template, $handler, $rawRows, $dto, $originalFilename, $fileHash);
         } finally {
+            @unlink($metaLockFile);
             @unlink($metaFile);
             @unlink($stagingFile);
+        }
+    }
+
+    /**
+     * Überträgt die fachliche Berechtigungsprüfung des ausführenden Benutzers an den IRM-Handler (SA-H08).
+     */
+    private function configureHandlerActorContext(DomainImportExportHandlerInterface $handler, int $actorUserId): void
+    {
+        if (!($handler instanceof \App\Services\ImportExport\IrmImportExportHandler)) {
+            return;
+        }
+
+        $handler->setCanManageTechnicalProvisioning($this->canUserManageIrmTechnicalProvisioning($actorUserId));
+    }
+
+    private function canUserManageIrmTechnicalProvisioning(int $actorUserId): bool
+    {
+        if ($actorUserId <= 0) {
+            return false;
+        }
+
+        if (\App\Core\Session::has('user_id') && (int) \App\Core\Session::get('user_id', 0) === $actorUserId) {
+            return (string) \App\Core\Session::get('role_slug', 'requester') === 'admin'
+                || \App\Core\Session::hasPermission('irm.admin')
+                || \App\Core\Session::hasPermission('irm.entitlements.manage');
+        }
+
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT u.`is_active`, u.`is_anonymized`, u.`role_id`, r.`slug` AS `role_slug`
+                FROM `users` u
+                INNER JOIN `roles` r ON r.`id` = u.`role_id`
+                WHERE u.`id` = :uid
+                LIMIT 1
+            ");
+            if ($stmt === false) {
+                return false;
+            }
+            $stmt->execute([':uid' => $actorUserId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row) || !(bool) ($row['is_active'] ?? false) || (bool) ($row['is_anonymized'] ?? false)) {
+                return false;
+            }
+            if ((string) ($row['role_slug'] ?? '') === 'admin') {
+                return true;
+            }
+            $permStmt = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM `role_permissions` rp
+                INNER JOIN `permissions` p ON p.`id` = rp.`permission_id`
+                WHERE rp.`role_id` = :rid
+                  AND p.`slug` IN ('irm.admin', 'irm.entitlements.manage')
+            ");
+            if ($permStmt === false) {
+                return false;
+            }
+            $permStmt->execute([':rid' => (int) $row['role_id']]);
+            return ((int) $permStmt->fetchColumn()) > 0;
+        } catch (Throwable) {
+            return false;
         }
     }
 

@@ -138,6 +138,11 @@ final readonly class MonitoringIngestService
         return $this->tokenRepository->findAll();
     }
 
+    public function getTokenById(int $id): ?MonitoringApiToken
+    {
+        return $this->tokenRepository->findById($id);
+    }
+
     public function toggleToken(int $id, int $actorUserId = 0): void
     {
         $token = $this->tokenRepository->findById($id);
@@ -221,8 +226,11 @@ final readonly class MonitoringIngestService
 
         $now = $this->clock->now();
 
-        // 1. Alarm-Deduplizierung: Prüfen, ob bereits ein offener Incident für diesen Alarm existiert
-        $existingTicket = $this->ticketRepository->findOpenByExternalAlarmId($alertId);
+        // 0. Service-Center-Scope verbindlich vor Deduplizierung & Anlage auflösen (SA-H15)
+        $serviceCenterId = $this->resolveTargetServiceCenterId($dto, $token);
+
+        // 1. Alarm-Deduplizierung strikt innerhalb des aufgelösten Service-Centers
+        $existingTicket = $this->ticketRepository->findOpenByExternalAlarmId($alertId, $serviceCenterId);
 
         if ($existingTicket !== null) {
             // Bereits offenes Ticket vorhanden!
@@ -345,12 +353,8 @@ final readonly class MonitoringIngestService
         // 3. Priorisierung & Einstufung
         [$priority, $urgency, $impact] = $this->mapSeverityToPriority($dto->severity);
 
-        // 4. Service-Center & Requester ermitteln
-        $serviceCenterId = $dto->serviceCenterId
-            ?? $token?->defaultServiceCenterId
-            ?? 1;
-
-        $requesterId = $actorUserId > 0 ? $actorUserId : 1; // Fallback auf Admin/System User
+        // 4. Requester ohne blinden `user_id = 1`-Fallback auflösen (SA-H15)
+        $requesterId = $this->resolveIngestRequesterId($actorUserId, $token !== null);
 
         $ticketTitle = "[Monitoring] " . $title;
         $ticketDescription = $dto->description;
@@ -446,6 +450,129 @@ final readonly class MonitoringIngestService
             'ci_id'         => $matchedCi?->id,
             'message'       => "Incident {$ticketNumber} erfolgreich angelegt.",
         ];
+    }
+
+    /**
+     * Bindet eingehende Monitoring-Alerts strikt an das Service-Center des API-Tokens (SA-H15).
+     * Ungebundene Tokens dürfen niemals in vertrauliche Service-Center schreiben.
+     */
+    private function resolveTargetServiceCenterId(MonitoringAlertDto $dto, ?MonitoringApiToken $token): int
+    {
+        if ($token !== null) {
+            if ($token->defaultServiceCenterId !== null && $token->defaultServiceCenterId > 0) {
+                if ($dto->serviceCenterId !== null && $dto->serviceCenterId !== $token->defaultServiceCenterId) {
+                    throw new AuthorizationException(
+                        'Der verwendete Monitoring-API-Token ist an ein festes Service-Center gebunden und darf nicht für ein anderes Service-Center verwendet werden.',
+                        403
+                    );
+                }
+                return $token->defaultServiceCenterId;
+            }
+
+            $requestedScId = $dto->serviceCenterId;
+            if ($requestedScId !== null && $requestedScId > 0) {
+                if ($this->isServiceCenterConfidential($requestedScId)) {
+                    throw new AuthorizationException(
+                        'Ungebundene Monitoring-API-Tokens dürfen keine Incidents in vertraulichen Service-Centern anlegen.',
+                        403
+                    );
+                }
+                return $requestedScId;
+            }
+
+            $defaultPublicScId = $this->findFirstNonConfidentialServiceCenterId();
+            if ($defaultPublicScId !== null) {
+                return $defaultPublicScId;
+            }
+
+            throw new ValidationException('Es konnte kein zulässiges Ziel-Service-Center für den Monitoring-Ingest ermittelt werden.');
+        }
+
+        if ($dto->serviceCenterId !== null && $dto->serviceCenterId > 0) {
+            return $dto->serviceCenterId;
+        }
+
+        return $this->findFirstNonConfidentialServiceCenterId() ?? 1;
+    }
+
+    private function isServiceCenterConfidential(int $serviceCenterId): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare('SELECT `is_confidential` FROM `service_centers` WHERE `id` = :id LIMIT 1');
+            if ($stmt === false) {
+                return true;
+            }
+            $stmt->execute([':id' => $serviceCenterId]);
+            $val = $stmt->fetchColumn();
+            if ($val === false) {
+                // Fail-Closed für unbekannte Service-Center-IDs
+                return true;
+            }
+            return (int) $val === 1;
+        } catch (Throwable) {
+            // Fail-Closed bei fehlgeschlagener Vertraulichkeitsprüfung
+            return true;
+        }
+    }
+
+    private function findFirstNonConfidentialServiceCenterId(): ?int
+    {
+        try {
+            $stmt = $this->pdo->query(
+                'SELECT `id` FROM `service_centers` WHERE `is_active` = 1 AND `is_confidential` = 0 ORDER BY `id` ASC LIMIT 1'
+            );
+            if ($stmt !== false) {
+                $val = $stmt->fetchColumn();
+                if ($val !== false && (int) $val > 0) {
+                    return (int) $val;
+                }
+            }
+        } catch (Throwable) {
+            // In isolierten Mock-PDO-Tests ohne service_centers-Tabelle null zurückgeben
+        }
+
+        return null;
+    }
+
+    private function resolveIngestRequesterId(int $actorUserId, bool $failClosedOnMissingUser): int
+    {
+        if ($actorUserId > 0) {
+            return $actorUserId;
+        }
+
+        if ($this->userRepository !== null) {
+            $req = $this->userRepository->findByIdentifier('requester');
+            if ($req !== null && $req->isActive && !$req->isAnonymized) {
+                return $req->id;
+            }
+            foreach ($this->userRepository->findAll() as $candidate) {
+                if ($candidate->isActive && !$candidate->isAnonymized) {
+                    return $candidate->id;
+                }
+            }
+            throw new ValidationException('Kein aktiver Benutzer für den Monitoring-Ingest verfügbar.');
+        }
+
+        try {
+            $stmt = $this->pdo->query(
+                'SELECT `id` FROM `users` WHERE `is_active` = 1 AND `is_anonymized` = 0 ORDER BY `id` ASC LIMIT 1'
+            );
+            if ($stmt !== false) {
+                $id = $stmt->fetchColumn();
+                if ($id !== false && (int) $id > 0) {
+                    return (int) $id;
+                }
+                throw new ValidationException('Kein aktiver Benutzer für den Monitoring-Ingest verfügbar.');
+            }
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable) {
+            if ($failClosedOnMissingUser) {
+                throw new ValidationException('Benutzerauflösung für den Monitoring-Ingest fehlgeschlagen.');
+            }
+        }
+
+        return 1;
     }
 
     /**

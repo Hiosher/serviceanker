@@ -846,9 +846,27 @@ final class ConfigurableImportExportModuleTest
         $registry = new ImportExportRegistry([$cmdbHandler, $irmHandler]);
         $exportService = new ExportService($tplRepo, $registry, $auditRepo, $this->clock);
 
-        // 1. Export CSV
+        // 1. Export CSV Template erstellen (SA-L03: ExportService akzeptiert nur EXPORT-Vorlagen)
+        $csvExportDto = new SaveImportExportTemplateDto(
+            id: null,
+            name: 'CMDB CSV Export',
+            type: ImportExportType::EXPORT,
+            domain: ImportExportDomain::CMDB,
+            entityType: 'configuration_item',
+            format: ExportFormat::CSV,
+            matchingKey: null,
+            fieldMappings: [
+                new FieldMappingItemDto('Name', 'name'),
+                new FieldMappingItemDto('Typ', 'type'),
+            ],
+            filterCriteria: null,
+            description: 'CSV Export',
+            createdBy: 1
+        );
+        $csvTplId = $tplRepo->insert($csvExportDto);
+
         $exportReqCsv = new ExportExecutionRequestDto(
-            templateId: 4, // CMDB template
+            templateId: $csvTplId,
             filters: null,
             userId: 1
         );

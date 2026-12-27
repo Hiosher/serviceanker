@@ -717,14 +717,14 @@ final class SecurityAuditPhase2HardeningTest
         $this->assert($modRaceCaught, 'MED-07: ModuleRepository::updateRequestDecision wirft bei rowCount=0');
         $this->assert(str_contains($pdo->executed[0]['sql'] ?? '', "status` = 'pending'"), 'MED-07: ModuleRepository::updateRequestDecision filtert auf status=pending');
 
-        // 6. ChangeWorkflowRepository::decideApproval() prüft WHERE status = 'pending' und rowCount() === 0 -> ValidationException
+        // 6. ChangeWorkflowRepository::decideApproval() prüft WHERE status = 'pending' und rowCount() === 0 -> ConflictException
         $pdo->executed = [];
         $pdo->nextAffectedRows = 0;
         $cwRepo = new ChangeWorkflowRepository($pdo);
         $cwRaceCaught = false;
         try {
             $cwRepo->decideApproval(88, ApprovalStatus::APPROVED, 'ok', 2, $this->now);
-        } catch (ValidationException) {
+        } catch (\App\Exceptions\ConflictException) {
             $cwRaceCaught = true;
         }
         $this->assert($cwRaceCaught, 'MED-07: ChangeWorkflowRepository::decideApproval wirft bei rowCount=0');

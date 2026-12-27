@@ -42,6 +42,10 @@ final class ExportService
         if ($template === null) {
             throw new InvalidArgumentException(Translator::trans('pdf.export.template_not_found', ['id' => $dto->templateId]));
         }
+        // SA-L03: Vorlagentyp strikt auf EXPORT prüfen
+        if ($template->type !== \App\Enums\ImportExportType::EXPORT) {
+            throw new InvalidArgumentException('Die gewählte Vorlage ist keine Export-Vorlage.');
+        }
 
         $handler = $this->registry->getHandler($template->domain);
         $rawRows = $handler->getExportData($template->entityType, $dto->filters);

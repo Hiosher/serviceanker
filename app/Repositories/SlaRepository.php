@@ -1022,12 +1022,13 @@ class SlaRepository
             return (int) $tId;
         }
 
-        // 2. Suche in mail_queue.message_id_header (Antwort auf ausgehende System-Mail)
+        // 2. Suche in mail_queue.message_id_header (Antwort auf ausgehende System-Mail; interne SLA-Eskalationen ausschließen, SA-H11)
         $stmtQueue = $this->pdo->prepare("
             SELECT `ticket_id`
             FROM `mail_queue`
             WHERE `message_id_header` = :msg_id
               AND `ticket_id` IS NOT NULL
+              AND (`event_name` IS NULL OR `event_name` NOT LIKE 'sla.%')
             LIMIT 1
         ");
         $stmtQueue->execute([':msg_id' => $cleanRef]);

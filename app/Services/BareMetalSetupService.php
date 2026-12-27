@@ -174,16 +174,7 @@ final class BareMetalSetupService
         foreach ($directoriesToCheck as $relDir) {
             $absDir = $this->basePath . '/' . $relDir;
             if (!is_dir($absDir)) {
-                $dirMode = match ($relDir) {
-                    'storage/ssl' => 0700,
-                    'storage/attachments',
-                    'storage/cache/rate_limits',
-                    'storage/contract_attachments',
-                    'storage/imports',
-                    'storage/procurement_attachments',
-                    'storage/uploads' => 0750,
-                    default => 0775,
-                };
+                $dirMode = ($relDir === 'storage/ssl') ? 0700 : 0750;
                 @mkdir($absDir, $dirMode, true);
             }
 
@@ -273,35 +264,36 @@ final class BareMetalSetupService
     </Directory>
 
     # Schutz sensibler Systempfade & verdeckter Dateien
-    <Directory "{$basePath}/storage">
+    <Directory "{$unixBasePath}/storage">
         Require all denied
     </Directory>
-    <Directory "{$basePath}/app">
+    <Directory "{$unixBasePath}/app">
         Require all denied
     </Directory>
-    <Directory "{$basePath}/database">
+    <Directory "{$unixBasePath}/database">
         Require all denied
     </Directory>
-    <Directory "{$basePath}/cli">
+    <Directory "{$unixBasePath}/cli">
         Require all denied
     </Directory>
 
-    <FilesMatch "^\.(?!well-known)|\.(env|sql|bak|old|orig|swp|log|lock|md|dist|ini|yml|yaml|sh|ps1|bat|key|pem|crt|p12|pfx|sqlite|db)$">
+    <FilesMatch "(?i)^\.(?!well-known(?:/|$))|\.(env|sql|bak|old|orig|swp|log|lock|md|dist|ini|yml|yaml|sh|ps1|bat|key|pem|crt|p12|pfx|sqlite|db)$">
         Require all denied
     </FilesMatch>
 
-    # Gehärtete Security-Header (harmonisiert mit Response.php; setifempty schützt PHP-CSP: sandbox)
+    # Gehärtete Security-Header (harmonisiert mit Response.php; setifempty schützt PHP-CSP: sandbox, SA-M20)
     Header always unset X-Powered-By
-    Header setifempty X-Content-Type-Options "nosniff"
-    Header setifempty X-Frame-Options "DENY"
-    Header setifempty Referrer-Policy "strict-origin-when-cross-origin"
-    Header setifempty Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
-    Header setifempty Cross-Origin-Opener-Policy "same-origin"
-    Header setifempty Cross-Origin-Resource-Policy "same-origin"
+    Header always setifempty X-Content-Type-Options "nosniff"
+    Header always setifempty X-Frame-Options "DENY"
+    Header always setifempty Referrer-Policy "strict-origin-when-cross-origin"
+    Header always setifempty Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=()"
+    Header always setifempty Cross-Origin-Opener-Policy "same-origin"
+    Header always setifempty Cross-Origin-Resource-Policy "same-origin"
     Header setifempty Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Header always setifempty Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" "expr=%{REQUEST_STATUS} >= 400"
 
-    ErrorLog "{$basePath}/storage/logs/apache_error.log"
-    CustomLog "{$basePath}/storage/logs/apache_access.log" combined
+    ErrorLog "{$unixBasePath}/storage/logs/apache_error.log"
+    CustomLog "{$unixBasePath}/storage/logs/apache_access.log" combined
 </VirtualHost>
 APACHE;
 
@@ -342,8 +334,8 @@ server {
         fastcgi_buffer_size 32k;
     }
 
-    # Zugriff auf versteckte und sensible Dateien verweigern
-    location ~ /\.(?!well-known) {
+    # Zugriff auf versteckte und sensible Dateien verweigern (SA-M20: Segment-Endanker)
+    location ~ /\.(?!well-known(?:/|$)) {
         deny all;
         access_log off;
         log_not_found off;
@@ -403,9 +395,9 @@ SYSTEMD;
 30 2 * * * {$unixUser} /usr/bin/php {$unixBasePath}/bin/worker.php gdpr:cleanup >> {$unixBasePath}/storage/logs/cron.log 2>&1
 CRON;
 
-        // 5. Logrotate Konfiguration (mit maxsize & copytruncate gegen Überlauf bei laufenden File-Handles, F-096)
+        // 5. Logrotate Konfiguration (mit maxsize & copytruncate gegen Überlauf bei laufenden File-Handles, F-096, SA-L07)
         $logrotate = <<<LOGROTATE
-{$basePath}/storage/logs/*.log {
+{$unixBasePath}/storage/logs/*.log {
     weekly
     maxsize 25M
     missingok
@@ -414,7 +406,7 @@ CRON;
     delaycompress
     notifempty
     copytruncate
-    create 0640 {$user} {$user}
+    create 0640 {$unixUser} {$unixUser}
 }
 LOGROTATE;
 
@@ -630,10 +622,17 @@ New-Item -ItemType Directory -Path (Join-Path \$BasePath "storage\\logs") -Force
 # Schreib-/Änderungsrechte ausschließlich auf storage\\ und var\\run\\ (inkl. storage\\locks\\ fuer Web- & Worker-Locks)
 & icacls.exe "\$BasePath\\storage" /grant "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
 if (Test-Path "\$BasePath\\.env") {
-    & icacls.exe "\$BasePath\\.env" /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" "\${AclIdentity}:(R)" /C /Q | Out-Null
+    # Locale-unabhängige Windows-Well-Known-SIDs (*S-1-5-18 = SYSTEM, *S-1-5-32-544 = Administrators, SA-H21)
+    & icacls.exe "\$BasePath\\.env" /inheritance:r /grant:r "*S-1-5-18:(F)" "*S-1-5-32-544:(F)" "\${AclIdentity}:(R)" /C /Q | Out-Null
+    if (\$LASTEXITCODE -ne 0) {
+        Write-Warning "icacls.exe konnte ACL auf .env nicht vollständig setzen (Exit-Code: \$LASTEXITCODE)."
+    }
 }
 if (Test-Path "\$BasePath\\storage\\ssl") {
-    & icacls.exe "\$BasePath\\storage\\ssl" /inheritance:r /grant:r "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F" "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
+    & icacls.exe "\$BasePath\\storage\\ssl" /inheritance:r /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
+    if (\$LASTEXITCODE -ne 0) {
+        Write-Warning "icacls.exe konnte ACL auf storage\\ssl nicht vollständig setzen (Exit-Code: \$LASTEXITCODE)."
+    }
 }
 if (Test-Path "\$BasePath\\var\\run") {
     & icacls.exe "\$BasePath\\var\\run" /grant "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
@@ -1085,7 +1084,8 @@ INI;
         }
 
         $appKeySet = !empty($keyToMask);
-        $maskedKey = $appKeySet ? (substr($keyToMask, 0, 6) . '...' . substr($keyToMask, -4)) : null;
+        // SA-M21: Keine Klartext-Hex-Fragmente des APP_KEY im Installationsbericht preisgeben
+        $maskedKey = $appKeySet ? '[configured]' : null;
 
         $securityCheck = [
             'app_key_set'    => $appKeySet,
@@ -1153,30 +1153,39 @@ INI;
         $logsDir    = $this->basePath . '/storage/logs';
 
         if (!is_dir($installDir)) {
-            @mkdir($installDir, 0775, true);
+            @mkdir($installDir, 0750, true);
         }
         if (!is_dir($logsDir)) {
-            @mkdir($logsDir, 0775, true);
+            @mkdir($logsDir, 0750, true);
         }
 
         $jsonContent = json_encode($report->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL;
         $mdContent   = $report->toMarkdown();
 
-        // 1. Primäre Ausgabedateien in storage/install/
+        // 1. Primäre Ausgabedateien in storage/install/ (SA-M21: restriktive 0640-Rechte)
         $jsonPath = $installDir . '/installation_report.json';
         $mdPath   = $installDir . '/installation_report.md';
-        if (is_dir($installDir) && is_writable($installDir)) {
-            @file_put_contents($jsonPath, $jsonContent);
-            @file_put_contents($mdPath, $mdContent);
-        }
+        $oldUmask = umask(0027);
+        try {
+            if (is_dir($installDir) && is_writable($installDir)) {
+                @file_put_contents($jsonPath, $jsonContent);
+                @chmod($jsonPath, 0640);
+                @file_put_contents($mdPath, $mdContent);
+                @chmod($mdPath, 0640);
+            }
 
-        // 2. Historisiertes Archiv in storage/logs/
-        $ts = gmdate('Ymd_His');
-        $archJsonPath = $logsDir . "/installation_report_{$ts}.json";
-        $archMdPath   = $logsDir . "/installation_report_{$ts}.md";
-        if (is_dir($logsDir) && is_writable($logsDir)) {
-            @file_put_contents($archJsonPath, $jsonContent);
-            @file_put_contents($archMdPath, $mdContent);
+            // 2. Historisiertes Archiv in storage/logs/
+            $ts = gmdate('Ymd_His');
+            $archJsonPath = $logsDir . "/installation_report_{$ts}.json";
+            $archMdPath   = $logsDir . "/installation_report_{$ts}.md";
+            if (is_dir($logsDir) && is_writable($logsDir)) {
+                @file_put_contents($archJsonPath, $jsonContent);
+                @chmod($archJsonPath, 0640);
+                @file_put_contents($archMdPath, $mdContent);
+                @chmod($archMdPath, 0640);
+            }
+        } finally {
+            umask($oldUmask);
         }
 
         return [
@@ -1284,7 +1293,7 @@ INI;
             if (!str_contains($clean, "'")) {
                 return "'" . $clean . "'";
             }
-            return '"' . str_replace('"', '', $clean) . '"';
+            return '"' . str_replace(['\\', '"', '$'], ['\\\\', '\\"', '\\$'], $clean) . '"';
         }
         return $clean;
     }

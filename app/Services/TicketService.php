@@ -405,8 +405,10 @@ final readonly class TicketService
             $this->assertConfidentialAccess($ticket, $viewerUserId);
         }
 
+        // SA-H19: Interne Notizen & Anhänge nur für Beteiligte, berechtigte Center-Mitarbeiter oder Revisoren (niemals für Melder mit fremder Agentenrolle)
         $canSeeInternal = $hasInvolvementAccess
-            || ($this->hasConfidentialStaffAccess($ticket, $viewerUserId) && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR));
+            || $hasStaffCenterAccess
+            || ($viewerRole === UserRole::REVISOR && $this->hasConfidentialStaffAccess($ticket, $viewerUserId));
 
         if ($hasStaffCenterAccess) {
             $effectiveRole = $viewerRole;
@@ -677,6 +679,11 @@ final readonly class TicketService
             : $dto->requesterId;
         $isOnBehalf = ($effectiveCreatorId !== $dto->requesterId);
         $isStaffCreator = $this->isStaffCreatorUser($effectiveCreatorId);
+
+        // SA-M13: Interne Katalogvorlagen (is_public = 0) dürfen nicht von reinen Endanwendern instanziiert werden
+        if (!$catalogItem->isPublic && !$isStaffCreator) {
+            throw new AuthorizationException('Diese interne Service-Katalogvorlage steht nur für berechtigte Bearbeiter zur Verfügung.', 403);
+        }
 
         if ($isOnBehalf) {
             $targetPrimary = $this->userRepository->findById($dto->requesterId);
@@ -1163,7 +1170,7 @@ final readonly class TicketService
         }
 
         $ticket  = $this->requireTicketById($ticketId);
-        $this->assertConfidentialAccess($ticket, $actorUserId, true);
+        $this->assertStaffCenterWriteAccess($ticket, $actorUserId, $actorRole);
         $subtask = $this->slaRepository->findSubtaskById($subtaskId);
         if ($subtask === null || $subtask->ticketId !== $ticket->id) {
             throw new NotFoundException('Die angeforderte Teilaufgabe existiert nicht.');
@@ -1226,7 +1233,7 @@ final readonly class TicketService
         }
 
         $ticket = $this->requireTicketById($dto->ticketId);
-        $this->assertConfidentialAccess($ticket, $dto->actorUserId, true);
+        $this->assertStaffCenterWriteAccess($ticket, $dto->actorUserId, $dto->actorRole);
 
         $targetAgentName = null;
         if ($dto->assignedAgentId !== null) {
@@ -1562,6 +1569,8 @@ final readonly class TicketService
         $roleSlug = $viewerRoleSlug ?? $viewerRole->value;
 
         $isAnyRequester = $this->isUserRequesterOrCoRequester($ticket, $viewerUserId);
+        $hasStaffCenterAccess = $this->hasConfidentialStaffAccess($ticket, $viewerUserId)
+            && $this->hasRegularStaffCenterMembership($ticket, $viewerUserId, $viewerRole);
         $isActiveCollaborator = !$isAnyRequester
             && $this->collaborationService !== null
             && $this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $viewerUserId, $ticket->requesterId);
@@ -1583,7 +1592,8 @@ final readonly class TicketService
         }
 
         $canSeeInternal = $hasInvolvementAccess
-            || ($this->hasConfidentialStaffAccess($ticket, $viewerUserId) && ($viewerRole->isStaff() || $viewerRole === UserRole::REVISOR));
+            || $hasStaffCenterAccess
+            || ($viewerRole === UserRole::REVISOR && $this->hasConfidentialStaffAccess($ticket, $viewerUserId));
         if ($attachment->isInternal && !$canSeeInternal) {
             throw new AuthorizationException('Zugriff verweigert: Dieser Dateianhang gehört zu einer internen Agenten-Notiz.');
         }
@@ -1747,8 +1757,8 @@ final readonly class TicketService
 
         $childTicket  = $this->requireTicketById($dto->childTicketId);
         $masterTicket = $this->requireTicketById($dto->masterTicketId);
-        $this->assertConfidentialAccess($childTicket, $dto->userId, true);
-        $this->assertConfidentialAccess($masterTicket, $dto->userId, true);
+        $this->assertStaffCenterWriteAccess($childTicket, $dto->userId, $actor->role);
+        $this->assertStaffCenterWriteAccess($masterTicket, $dto->userId, $actor->role);
 
         if ($childTicket->id === $masterTicket->id) {
             throw new ValidationException('Ein Ticket kann nicht an sich selbst gekoppelt werden.');
@@ -1799,7 +1809,7 @@ final readonly class TicketService
         }
 
         $ticket = $this->requireTicketById($dto->ticketId);
-        $this->assertConfidentialAccess($ticket, $dto->agentId, true);
+        $this->assertStaffCenterWriteAccess($ticket, $dto->agentId, $actor->role);
 
         $body = sprintf(
             "[KEDB Workaround angewendet aus %s]:\n%s",
@@ -1909,6 +1919,14 @@ final readonly class TicketService
             return in_array('ticket.work', $perms, true);
         } catch (Throwable) {
             return false;
+        }
+    }
+
+    private function assertStaffCenterWriteAccess(Ticket $ticket, int $actorUserId, UserRole $actorRole): void
+    {
+        $this->assertConfidentialAccess($ticket, $actorUserId, true);
+        if (!$this->hasRegularStaffCenterMembership($ticket, $actorUserId, $actorRole)) {
+            throw new AuthorizationException('Du besitzt keine Bearbeiter-Zuweisung für das Service-Center dieses Tickets.');
         }
     }
 

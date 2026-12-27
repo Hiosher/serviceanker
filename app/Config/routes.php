@@ -519,7 +519,7 @@ $router->post('/admin/webhooks/tokens/{id}/delete', [\App\Controllers\Admin\Webh
 $router->post('/admin/webhooks/queue/{id}/retry', [\App\Controllers\Admin\WebhookController::class, 'retryQueue'], [AuthMiddleware::class, 'can:webhook.manage']);
 
 // F-011 API: Inbound Monitoring Alert REST-Trigger (Zabbix, Checkmk, Prometheus, Grafana)
-$router->post('/api/v1/inbound/monitoring-alert', [\App\Controllers\Api\MonitoringAlertApiController::class, 'handle']);
+$router->post('/api/v1/inbound/monitoring-alert', [\App\Controllers\Api\MonitoringAlertApiController::class, 'handle'], ['module:ticketing']);
 
 // F-012 & F-027: Intelligenter Melder-Einstieg, Ticket-Deflection & Modularer KI-Core
 $router->get('/admin/llm', [\App\Controllers\Admin\LlmController::class, 'index'], [AuthMiddleware::class, 'can:llm_config.view,llm_config.manage,system.settings']);
@@ -563,8 +563,8 @@ $router->post('/admin/settings/ssl', [SystemSettingsController::class, 'saveCert
 $router->post('/admin/settings/ssl/delete', [SystemSettingsController::class, 'deleteCertificate'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/https', [SystemSettingsController::class, 'saveHttpsEnforcement'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/maintenance', [SystemSettingsController::class, 'toggleMaintenance'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/settings/modules/request', [SystemSettingsController::class, 'requestModuleChange'], [AuthMiddleware::class, 'can:system.settings']);
-$router->post('/admin/settings/modules/review', [SystemSettingsController::class, 'reviewModuleChange'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/admin/settings/modules/request', [SystemSettingsController::class, 'requestModuleChange'], [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
+$router->post('/admin/settings/modules/review', [SystemSettingsController::class, 'reviewModuleChange'], [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
 $router->post('/admin/settings/dashboard', [SystemSettingsController::class, 'saveDashboardWidgets'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/documentation/visibility', [SystemSettingsController::class, 'saveDocumentationVisibility'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/transitions', [SystemSettingsController::class, 'saveTransitions'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);

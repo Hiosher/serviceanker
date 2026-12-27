@@ -748,24 +748,31 @@ class AppProcurementRepository
      * @param list<int>|null $allowedServiceCenterIds
      * @return array{cmdb_matches: list<array<string, mixed>>, procurement_matches: list<array<string, mixed>>}
      */
-    public function findSimilarApplications(string $query, ?array $allowedServiceCenterIds = null): array
-    {
+    public function findSimilarApplications(
+        string $query,
+        ?array $allowedServiceCenterIds = null,
+        bool $includeCmdb = true,
+        ?int $viewerUserId = null,
+        bool $canViewAllDrafts = true,
+    ): array {
         $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($query));
         $q = '%' . $escaped . '%';
         $cmdbMatches = [];
-        try {
-            $stmtCi = $this->pdo->prepare(
-                "SELECT id, ci_number, name, type AS ci_type, status
-                 FROM configuration_items
-                 WHERE name LIKE :q ESCAPE '!'
-                 ORDER BY name ASC LIMIT 5"
-            );
-            $stmtCi->execute([':q' => $q]);
-            while ($r = $stmtCi->fetch(PDO::FETCH_ASSOC)) {
-                $cmdbMatches[] = $r;
+        if ($includeCmdb) {
+            try {
+                $stmtCi = $this->pdo->prepare(
+                    "SELECT id, ci_number, name, type AS ci_type, status
+                     FROM configuration_items
+                     WHERE name LIKE :q ESCAPE '!'
+                     ORDER BY name ASC LIMIT 5"
+                );
+                $stmtCi->execute([':q' => $q]);
+                while ($r = $stmtCi->fetch(PDO::FETCH_ASSOC)) {
+                    $cmdbMatches[] = $r;
+                }
+            } catch (\Throwable) {
+                // Ignoriere falls Tabelle im Test nicht existiert
             }
-        } catch (\Throwable) {
-            // Ignoriere falls Tabelle im Test nicht existiert
         }
 
         $procMatches = [];
@@ -776,13 +783,23 @@ class AppProcurementRepository
                 ? ' AND 1 = 0'
                 : ' AND (service_center_id IS NULL OR service_center_id IN (' . implode(',', $ids) . '))';
         }
+        $draftClause = '';
+        $procParams = [':q1' => $q, ':q2' => $q];
+        if (!$canViewAllDrafts) {
+            if ($viewerUserId !== null && $viewerUserId > 0) {
+                $draftClause = " AND (status <> 'draft' OR requester_user_id = :viewer_uid)";
+                $procParams[':viewer_uid'] = $viewerUserId;
+            } else {
+                $draftClause = " AND status <> 'draft'";
+            }
+        }
         $stmtProc = $this->pdo->prepare(
             "SELECT id, request_number, application_name, vendor_name, status, deployment_model
              FROM app_procurement_requests
-             WHERE (application_name LIKE :q1 ESCAPE '!' OR title LIKE :q2 ESCAPE '!')" . $scClause . "
+             WHERE (application_name LIKE :q1 ESCAPE '!' OR title LIKE :q2 ESCAPE '!')" . $scClause . $draftClause . "
              ORDER BY id DESC LIMIT 5"
         );
-        $stmtProc->execute([':q1' => $q, ':q2' => $q]);
+        $stmtProc->execute($procParams);
         while ($r = $stmtProc->fetch(PDO::FETCH_ASSOC)) {
             $procMatches[] = $r;
         }

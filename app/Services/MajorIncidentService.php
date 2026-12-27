@@ -410,6 +410,14 @@ class MajorIncidentService
         ?string $ip = null,
         ?string $ua = null
     ): void {
+        $mi = $this->majorIncidentRepository->findById($majorIncidentId);
+        if ($mi === null) {
+            throw new NotFoundException("Major Incident #{$majorIncidentId} nicht gefunden.");
+        }
+
+        // SA-M14: SC-Lead-Mandat auch beim Anpinnen/Entpinnen von War-Room-Einträgen erzwingen
+        $this->assertCanLeadMajorIncidentByTicketId($actorUserId, $mi->ticketId, 'major_incident.update');
+
         $entry = $this->timelineRepository->findEntryById($entryId);
         if ($entry === null || $entry->majorIncidentId !== $majorIncidentId) {
             throw new NotFoundException("Timeline-Eintrag #{$entryId} nicht gefunden.");
@@ -554,9 +562,10 @@ class MajorIncidentService
             }
         }
 
-        // Webhook Alarm
+        // Webhook Alarm (strikt mit Service-Center-Kontext des Major-Incident-Tickets, SA-H10)
         if ($dto->broadcastWebhook && $this->webhookQueueService !== null) {
             try {
+                $ticketForWebhook = $this->ticketRepository->findById($mi->ticketId);
                 $this->webhookQueueService->enqueueEvent('major_incident.broadcast', [
                     'major_incident_id' => $dto->majorIncidentId,
                     'ticket_id'         => $mi->ticketId,
@@ -565,7 +574,7 @@ class MajorIncidentService
                     'message'           => $msg,
                     'broadcast_at'      => $now->format('Y-m-d H:i:s'),
                     'next_broadcast_at' => $nextDue?->format('Y-m-d H:i:s'),
-                ]);
+                ], $ticketForWebhook?->serviceCenterId);
             } catch (Throwable) {
                 // Resilient
             }
@@ -654,6 +663,7 @@ class MajorIncidentService
 
         if ($this->webhookQueueService !== null) {
             try {
+                $ticketForWebhook = $this->ticketRepository->findById($mi->ticketId);
                 $this->webhookQueueService->enqueueEvent('major_incident.status_changed', [
                     'major_incident_id' => $dto->majorIncidentId,
                     'ticket_id'         => $mi->ticketId,
@@ -661,7 +671,7 @@ class MajorIncidentService
                     'old_status'        => $mi->currentStatus->value,
                     'new_status'        => $dto->newStatus->value,
                     'changed_at'        => $now->format('Y-m-d H:i:s'),
-                ]);
+                ], $ticketForWebhook?->serviceCenterId);
             } catch (Throwable) {
                 // Resilient
             }
@@ -879,13 +889,14 @@ class MajorIncidentService
 
         if ($this->webhookQueueService !== null) {
             try {
+                $ticketForWebhook = $this->ticketRepository->findById($mi->ticketId);
                 $this->webhookQueueService->enqueueEvent('major_incident.closed', [
                     'major_incident_id' => $dto->majorIncidentId,
                     'ticket_id'         => $mi->ticketId,
                     'ticket_number'     => $mi->ticketNumber,
                     'closed_at'         => $now->format('Y-m-d H:i:s'),
                     'mttr_minutes'      => $mi->getMttrMinutes() ?? 0,
-                ]);
+                ], $ticketForWebhook?->serviceCenterId);
             } catch (Throwable) {
                 // Resilient
             }
@@ -904,7 +915,8 @@ class MajorIncidentService
             $center = $this->serviceCenterRepository->findById($serviceCenterId);
             return $center !== null && $center->isConfidential;
         } catch (Throwable) {
-            return false;
+            // Fail-Closed bei fehlgeschlagener Vertraulichkeitsprüfung (SA-H10)
+            return true;
         }
     }
 

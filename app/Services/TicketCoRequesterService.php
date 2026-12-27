@@ -685,7 +685,7 @@ final readonly class TicketCoRequesterService
 
     private function assertTargetNotConflictingWithInternalOrApprover(Ticket $ticket, User $targetUser): void
     {
-        // Anti-Leak: Ein aktiver interner Zuarbeiter (F-077) darf nicht gleichzeitig Melder sein
+        // Anti-Leak: Ein aktiver interner Zuarbeiter (F-077) darf nicht gleichzeitig Melder sein (SA-M17: Fail-Closed)
         if ($this->collaborationService !== null) {
             try {
                 if ($this->collaborationService->isUserActiveCollaboratorOnTicket($ticket->id, $targetUser->id, null)) {
@@ -693,11 +693,15 @@ final readonly class TicketCoRequesterService
                 }
             } catch (ValidationException $e) {
                 throw $e;
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                $msg = strtolower($e->getMessage());
+                if (!str_contains($msg, 'uninitialized') && !str_contains($msg, 'no such table')) {
+                    throw new ValidationException('Konfliktprüfung gegen interne Zuarbeiten fehlgeschlagen. Vorgang aus Sicherheitsgründen abgebrochen.');
+                }
             }
         }
 
-        // 4AP: Ein aktiver oder bereits entschiedener Genehmiger am selben Ticket darf nicht Melder werden
+        // 4AP: Ein aktiver oder bereits entschiedener Genehmiger am selben Ticket darf nicht Melder werden (SA-M17: Fail-Closed)
         if ($this->approvalWorkflowService !== null) {
             try {
                 if ($this->approvalWorkflowService->isUserAuthorizedApproverForTicket($ticket->id, $targetUser->id, $targetUser->roleSlug)) {
@@ -705,7 +709,11 @@ final readonly class TicketCoRequesterService
                 }
             } catch (ValidationException $e) {
                 throw $e;
-            } catch (Throwable) {
+            } catch (Throwable $e) {
+                $msg = strtolower($e->getMessage());
+                if (!str_contains($msg, 'uninitialized') && !str_contains($msg, 'no such table')) {
+                    throw new ValidationException('Konfliktprüfung gegen aktive Genehmiger fehlgeschlagen. Vorgang aus Sicherheitsgründen abgebrochen.');
+                }
             }
         }
     }

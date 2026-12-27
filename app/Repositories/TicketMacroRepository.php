@@ -57,6 +57,7 @@ class TicketMacroRepository
         ?int $serviceCenterId = null,
         bool $onlyActive = false,
         bool $includeGlobalWhenFiltered = true,
+        ?array $allowedServiceCenterIds = null,
     ): array {
         $sql = "
             SELECT m.*,
@@ -81,6 +82,18 @@ class TicketMacroRepository
                 $sql .= " AND m.`service_center_id` = :sc_id";
             }
             $params[':sc_id'] = $serviceCenterId;
+        } elseif ($allowedServiceCenterIds !== null) {
+            if ($allowedServiceCenterIds === []) {
+                $sql .= " AND m.`service_center_id` IS NULL";
+            } else {
+                $ph = [];
+                foreach (array_values(array_unique($allowedServiceCenterIds)) as $idx => $ascId) {
+                    $k = ':tm_asc_' . $idx;
+                    $ph[] = $k;
+                    $params[$k] = $ascId;
+                }
+                $sql .= " AND (m.`service_center_id` IS NULL OR m.`service_center_id` IN (" . implode(', ', $ph) . "))";
+            }
         }
 
         $sql .= " ORDER BY m.`name` ASC";
@@ -106,14 +119,16 @@ class TicketMacroRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<TicketMacro>
      */
-    public function findActiveForServiceCenter(?int $serviceCenterId = null): array
+    public function findActiveForServiceCenter(?int $serviceCenterId = null, ?array $allowedServiceCenterIds = null): array
     {
         return $this->findAll(
             serviceCenterId:           $serviceCenterId,
             onlyActive:                true,
             includeGlobalWhenFiltered: true,
+            allowedServiceCenterIds:   $allowedServiceCenterIds,
         );
     }
 

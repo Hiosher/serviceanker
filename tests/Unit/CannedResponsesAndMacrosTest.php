@@ -1038,11 +1038,15 @@ final class CannedResponsesAndMacrosTest
                 }
                 return null;
             }
-            public function findActiveForServiceCenter(?int $serviceCenterId = null, ?string $searchQuery = null): array
+            public function findActiveForServiceCenter(?int $serviceCenterId = null, ?string $searchQuery = null, ?array $allowedServiceCenterIds = null): array
             {
                 return array_values(array_filter(
                     $this->items,
-                    static fn(CannedResponse $cr): bool => $cr->isActive && ($cr->serviceCenterId === null || $cr->serviceCenterId === $serviceCenterId)
+                    static fn(CannedResponse $cr): bool => $cr->isActive && (
+                        $serviceCenterId !== null
+                            ? ($cr->serviceCenterId === null || $cr->serviceCenterId === $serviceCenterId)
+                            : ($allowedServiceCenterIds === null || $cr->serviceCenterId === null || in_array($cr->serviceCenterId, $allowedServiceCenterIds, true))
+                    )
                 ));
             }
             public function insert(?int $serviceCenterId, string $category, string $title, ?string $shortcut, string $content, bool $isActive, ?int $createdByUserId, DateTimeImmutable $nowUtc): int
@@ -1120,11 +1124,15 @@ final class CannedResponsesAndMacrosTest
             {
                 return $this->macros[$id] ?? null;
             }
-            public function findActiveForServiceCenter(?int $serviceCenterId = null): array
+            public function findActiveForServiceCenter(?int $serviceCenterId = null, ?array $allowedServiceCenterIds = null): array
             {
                 return array_values(array_filter(
                     $this->macros,
-                    static fn(TicketMacro $m): bool => $m->isActive && ($m->serviceCenterId === null || $m->serviceCenterId === $serviceCenterId)
+                    static fn(TicketMacro $m): bool => $m->isActive && (
+                        $serviceCenterId !== null
+                            ? ($m->serviceCenterId === null || $m->serviceCenterId === $serviceCenterId)
+                            : ($allowedServiceCenterIds === null || $m->serviceCenterId === null || in_array($m->serviceCenterId, $allowedServiceCenterIds, true))
+                    )
                 ));
             }
             public function insertMacro(?int $serviceCenterId, string $name, ?string $description, bool $isActive, ?int $createdByUserId, DateTimeImmutable $nowUtc): int

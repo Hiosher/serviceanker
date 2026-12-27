@@ -884,7 +884,7 @@ final class SecurityAuditPhase3HardeningTest
         };
         $catRepo = new class($pdo) extends ServiceCatalogRepository {
             public function __construct(PDO $p) { parent::__construct($p); }
-            public function searchWithKeywords(string $query, array $keywords = [], ?int $serviceCenterId = null, int $limit = 5, bool $onlyPublic = true): array { return []; }
+            public function searchWithKeywords(string $query, array $keywords = [], ?int $serviceCenterId = null, int $limit = 5, bool $onlyPublic = true, ?array $allowedServiceCenterIds = null): array { return []; }
         };
         $smartCalled = false;
         $smartClient = new OllamaClient(static function () use (&$smartCalled): array {

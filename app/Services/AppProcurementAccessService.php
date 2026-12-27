@@ -399,7 +399,59 @@ class AppProcurementAccessService
         return true;
     }
 
-    private function isConfidentialCenterRestrictedForContext(?int $serviceCenterId, ProcurementAccessContextDto $ctx): bool
+    /**
+     * Prüft, ob ein Benutzer eine Beschaffungsakte verwalten darf (ohne Vertraulichkeits-Umgehung, SA-C03).
+     */
+    public function canManageProcurement(
+        AppProcurementRequest $proc,
+        ProcurementAccessContextDto $ctx,
+    ): bool {
+        if ($ctx->userId <= 0 || in_array('revisor', $ctx->matchedRoleSlugs, true)) {
+            return false;
+        }
+        if ($ctx->isAdmin) {
+            return true;
+        }
+        if (!$ctx->hasManagePermission) {
+            return false;
+        }
+
+        $isConfidentialRestricted = $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx);
+        if ($isConfidentialRestricted && !in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Erzwingt Vertraulichkeits-Isolation sowie optional Teamleitungs-Hoheit für Verwaltungs- & Transitions-Aktionen (SA-C03).
+     */
+    public function canManageOrLeadProcurement(
+        AppProcurementRequest $proc,
+        ProcurementAccessContextDto $ctx,
+        bool $requireLead = false,
+    ): bool {
+        if ($ctx->userId <= 0 || in_array('revisor', $ctx->matchedRoleSlugs, true)) {
+            return false;
+        }
+        if ($ctx->isAdmin) {
+            return true;
+        }
+
+        $isConfidentialRestricted = $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx);
+        if ($isConfidentialRestricted && !in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true)) {
+            return false;
+        }
+
+        if ($requireLead) {
+            return $this->canLeadProcurementCenter($proc, $ctx);
+        }
+
+        return $this->canManageProcurement($proc, $ctx);
+    }
+
+    public function isConfidentialCenterRestrictedForContext(?int $serviceCenterId, ProcurementAccessContextDto $ctx): bool
     {
         if ($serviceCenterId === null || $serviceCenterId <= 0) {
             return false;

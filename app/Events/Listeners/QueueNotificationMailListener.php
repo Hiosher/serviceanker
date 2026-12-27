@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Events\Listeners;
 
+use App\Core\Crypto;
 use App\Core\Env;
 use App\Core\LocaleContext;
 use App\Core\LocaleRegistry;
@@ -144,8 +145,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $messageId = sprintf('<ticket-%d-assigned-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
-        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-assigned-%s', $ticket->id, $event->occurredAt->format('U')));
+        $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
         $this->slaRepository->enqueueMail(new EnqueueMailDto(
             ticketId:        $ticket->id,
@@ -194,7 +195,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 });
 
                 if ($rendered['shouldSend']) {
-                    $messageId = sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+                    $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
                     $this->slaRepository->enqueueMail(new EnqueueMailDto(
                         ticketId:        $ticket->id,
@@ -253,7 +254,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                     continue;
                 }
 
-                $messageId = sprintf('<ticket-%d-created-u%d@serviceanker.local>', $ticket->id, $coUser->id);
+                $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-created-u%d', $ticket->id, $coUser->id));
                 $this->slaRepository->enqueueMail(new EnqueueMailDto(
                     ticketId:        $ticket->id,
                     recipientEmail:  $coUser->email,
@@ -292,8 +293,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = sprintf('<ticket-%d-coreq-init-u%d-%s@serviceanker.local>', $ticket->id, $coUser->id, $event->occurredAt->format('U'));
-            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-coreq-init-u%d-%s', $ticket->id, $coUser->id, $event->occurredAt->format('U')));
+            $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -326,7 +327,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         $resolutionText = ($ticket->resolutionSummary !== null && trim($ticket->resolutionSummary) !== '' && !$event->newStatus->isOpen())
             ? trim($ticket->resolutionSummary)
             : '';
-        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
         foreach ($recipients as $requester) {
             if ($this->notificationPreferenceService !== null
@@ -354,9 +355,9 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = $requester->id === $ticket->requesterId
-                ? sprintf('<ticket-%d-status-%s-%d@serviceanker.local>', $ticket->id, $event->newStatus->value, $ticket->version)
-                : sprintf('<ticket-%d-status-%s-%d-u%d@serviceanker.local>', $ticket->id, $event->newStatus->value, $ticket->version, $requester->id);
+            $messageId = $this->buildOpaqueMessageId($requester->id === $ticket->requesterId
+                ? sprintf('ticket-%d-status-%s-%d', $ticket->id, $event->newStatus->value, $ticket->version)
+                : sprintf('ticket-%d-status-%s-%d-u%d', $ticket->id, $event->newStatus->value, $ticket->version, $requester->id));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -401,7 +402,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
         if ($mode === TransferNotificationMode::DISTRIBUTION_EMAIL) {
             $recipientEmail = $distributionEmail !== null ? trim($distributionEmail) : '';
@@ -429,7 +430,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 return;
             }
 
-            $messageId = sprintf('<ticket-%d-transferred-%s@serviceanker.local>', $ticket->id, $event->occurredAt->format('U'));
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-transferred-%s', $ticket->id, $event->occurredAt->format('U')));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -485,7 +486,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = sprintf('<ticket-%d-transferred-u%d-%s@serviceanker.local>', $ticket->id, $recipient->id, $event->occurredAt->format('U'));
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-transferred-u%d-%s', $ticket->id, $recipient->id, $event->occurredAt->format('U')));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -538,8 +539,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = sprintf('<ticket-%d-collab-%d-u%d-%s@serviceanker.local>', $ticket->id, $collab->id, $recipient->id, $event->occurredAt->format('U'));
-            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-collab-%d-u%d-%s', $ticket->id, $collab->id, $recipient->id, $event->occurredAt->format('U')));
+            $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -598,8 +599,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = sprintf('<ticket-%d-collab-done-%d-u%d-%s@serviceanker.local>', $ticket->id, $collab->id, $recipient->id, $event->occurredAt->format('U'));
-            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-collab-done-%d-u%d-%s', $ticket->id, $collab->id, $recipient->id, $event->occurredAt->format('U')));
+            $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -663,8 +664,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = sprintf('<ticket-%d-appr-%d-u%d-%s@serviceanker.local>', $ticket->id, $approval->id, $recipient->id, $event->occurredAt->format('U'));
-            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-appr-%d-u%d-%s', $ticket->id, $approval->id, $recipient->id, $event->occurredAt->format('U')));
+            $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -733,8 +734,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = sprintf('<ticket-%d-appr-decided-%d-u%d-%s@serviceanker.local>', $ticket->id, $approval->id, $recipient->id, $event->occurredAt->format('U'));
-            $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-appr-decided-%d-u%d-%s', $ticket->id, $approval->id, $recipient->id, $event->occurredAt->format('U')));
+            $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -783,8 +784,8 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
             return;
         }
 
-        $messageId = sprintf('<ticket-%d-coreq-u%d-%s@serviceanker.local>', $ticket->id, $recipient->id, $event->occurredAt->format('U'));
-        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-coreq-u%d-%s', $ticket->id, $recipient->id, $event->occurredAt->format('U')));
+        $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
         $this->slaRepository->enqueueMail(new EnqueueMailDto(
             ticketId:        $ticket->id,
@@ -812,7 +813,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
         }
 
         $ticketUrl = $this->buildTicketDeepLink($ticket->id);
-        $inReplyTo = $ticket->externalMessageId ?? sprintf('<ticket-%d-created@serviceanker.local>', $ticket->id);
+        $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
 
         foreach ($recipients as $recipient) {
             if ($event->authorUserId !== null && $recipient->id === $event->authorUserId) {
@@ -843,7 +844,7 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 continue;
             }
 
-            $messageId = sprintf('<ticket-%d-comment-%d-u%d@serviceanker.local>', $ticket->id, $event->comment->id, $recipient->id);
+            $messageId = $this->buildOpaqueMessageId(sprintf('ticket-%d-comment-%d-u%d', $ticket->id, $event->comment->id, $recipient->id));
 
             $this->slaRepository->enqueueMail(new EnqueueMailDto(
                 ticketId:        $ticket->id,
@@ -857,6 +858,20 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 serviceCenterId: $ticket->serviceCenterId,
             ), $event->occurredAt);
         }
+    }
+
+    /**
+     * Erzeugt deterministische, aber ohne APP_KEY nicht erratbare Message-IDs (SA-H11).
+     */
+    private function buildOpaqueMessageId(string $semanticKey): string
+    {
+        try {
+            $tag = substr(Crypto::signHmac($semanticKey, 'mail-message-id'), 0, 16);
+        } catch (Throwable) {
+            $tag = bin2hex(random_bytes(8));
+        }
+
+        return sprintf('<%s-%s@serviceanker.local>', $semanticKey, $tag);
     }
 
     /**
