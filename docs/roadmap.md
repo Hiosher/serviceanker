@@ -26,7 +26,7 @@ Jede geplante Erweiterung wird vor der Implementierung in einem eigenen Spezifik
 
 | ID | Feature / Erweiterung | ITIL v4 / Fachbereich | Spezifikation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| – | *Aktuell befinden sich keine offenen Erweiterungen im Backlog. Alle bisherigen Erweiterungen (`F-001` bis `F-116`) sind vollständig umgesetzt.* | – | – | – |
+| **F-117** | **Ticket-Umklassifizierung (Anfrage ↔ Störung) mit Nummern-Alias & geführtem Eskalations-Einstieg**<br>Revisionssichere In-Place-Umklassifizierung zwischen Service-Anfrage (`SRQ#`) und Störung (`INC#`) mit neuer typkonformer Vorgangsnummer und dauerhafter Alias-Weiterleitung (`ticket_number_aliases`, Migration `099`) für E-Mail-Threading, globale Suche, Ticket-Filter und Direktaufrufe (`/tickets/ref/{number}`), automatischer SLA-Aktivierung bei fristfreien Vorlagen, Erhalt ursprünglicher Katalog-Zusatzfelder (`custom_fields`), Integritäts-Sperren (IRM, Katalog-DAG-Workflows, Major Incident, Problem, Schwachstellen), granularem Recht `ticket.reclassify` unter Wahrung von `sla.override`/`F-095`, Vereinheitlichung mit der KI-Triage, lokalisierter Melder-Benachrichtigung sowie geführtem Eskalations-Einstieg in der Seitenleiste (1-Klick *„Umwandeln & Großstörung ausrufen“*, *„Umwandeln & Problem anlegen/verknüpfen“* sowie Change-RfC-Direkteinstieg). | Incident Management, Service Request Management, Problem Management, Major Incident Management, Change Enablement, Service Desk | [`117-ticket-reclassification-and-escalation-entry.md`](features/117-ticket-reclassification-and-escalation-entry.md) | 📝 Konzeption / Geplant |
 
 ---
 
