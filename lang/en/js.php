@@ -109,10 +109,14 @@ return [
     ],
 
     'tickets' => [
-        'screenshot_preview_alt'  => 'Preview',
-        'screenshot_pasted_kb'    => '{kb} KB (pasted from clipboard)',
-        'screenshot_remove_title' => 'Remove screenshot',
-        'screenshot_remove_btn'   => 'Remove',
+        'screenshot_preview_alt'   => 'Preview',
+        'screenshot_pasted_kb'     => '{kb} KB (pasted from clipboard)',
+        'screenshot_remove_title'  => 'Remove screenshot',
+        'screenshot_remove_btn'    => 'Remove',
+        'attachment_selected_size' => '{size} (selected)',
+        'attachment_pasted_size'   => '{size} (pasted from clipboard)',
+        'attachment_remove_title'  => 'Remove attachment',
+        'attachment_remove_btn'    => 'Remove',
         'select_placeholder'      => '– Please select –',
         'cmdb_load_error'         => 'Error loading devices / systems (CMDB)',
         'conflict_range'          => '{number} ({title}): {start} to {end} – {reason}',

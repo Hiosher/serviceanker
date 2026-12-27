@@ -12,72 +12,121 @@ export function initTicketCoRequesters() {
 }
 
 function initCreateFormCoRequesterPickers() {
-    const pickers = document.querySelectorAll('[data-co-requester-picker="true"]');
-    pickers.forEach((picker) => {
-        if (picker.dataset.coReqInit === '1') {
+    const sections = document.querySelectorAll('[data-co-requester-section="true"]');
+    sections.forEach((sectionWrap) => {
+        if (sectionWrap.dataset.coReqSectionInit === '1') {
             return;
         }
-        picker.dataset.coReqInit = '1';
+        sectionWrap.dataset.coReqSectionInit = '1';
 
-        const select = picker.querySelector('[data-co-requester-select]');
-        const addBtn = picker.querySelector('[data-co-requester-add]');
-        const chipsWrap = picker.querySelector('[data-co-requester-chips]');
-        const maxCount = parseInt(picker.getAttribute('data-max-co-requesters') || '20', 10) || 20;
-        const currentUserId = parseInt(picker.getAttribute('data-current-user-id') || '0', 10) || 0;
-        const isStaff = picker.getAttribute('data-is-staff') === '1';
+        const picker = sectionWrap.querySelector('[data-co-requester-picker="true"]');
+        const select = picker ? picker.querySelector('[data-co-requester-select]') : null;
+        const addBtn = picker ? picker.querySelector('[data-co-requester-add]') : null;
+        const chipsWrap = picker ? picker.querySelector('[data-co-requester-chips]') : null;
+        const maxCount = picker ? (parseInt(picker.getAttribute('data-max-co-requesters') || '20', 10) || 20) : 20;
+        const currentUserId = picker ? (parseInt(picker.getAttribute('data-current-user-id') || '0', 10) || 0) : 0;
+        const isStaff = sectionWrap.getAttribute('data-is-staff') === '1'
+            || (picker ? picker.getAttribute('data-is-staff') === '1' : false);
 
-        const form = picker.closest('form');
-        const onBehalfSelect = form ? form.querySelector('select[name="on_behalf_of_user_id"]') : null;
+        const form = sectionWrap.closest('form');
+        const onBehalfSelect = sectionWrap.querySelector('select[name="on_behalf_of_user_id"]')
+            || (form ? form.querySelector('select[name="on_behalf_of_user_id"]') : null);
         const serviceCenterSelect = form ? form.querySelector('select[name="service_center_id"]') : null;
-        const sectionWrap = picker.closest('[data-co-requester-section]') || picker;
-        const restrictedHint = form ? form.querySelector('[data-co-requester-restricted-hint]') : null;
+        const controlsWrap = sectionWrap.querySelector('[data-co-requester-controls="true"]') || sectionWrap;
+        const restrictedHint = sectionWrap.querySelector('[data-co-requester-restricted-hint]')
+            || (form ? form.querySelector('[data-co-requester-restricted-hint]') : null);
+        const countBadge = sectionWrap.querySelector('[data-co-requester-count-badge="true"]');
+        const primaryCard = sectionWrap.querySelector('[data-primary-requester-card="true"]');
+        const primaryNameEl = primaryCard ? primaryCard.querySelector('[data-primary-requester-name="true"]') : null;
+        const primaryMetaEl = primaryCard ? primaryCard.querySelector('[data-primary-requester-meta="true"]') : null;
 
         /** @type {Map<number, string>} */
         const selectedUsers = new Map();
 
-        function getEffectivePrimaryId() {
-            if (onBehalfSelect instanceof HTMLSelectElement) {
+        function getOnBehalfId() {
+            if (onBehalfSelect instanceof HTMLSelectElement && !onBehalfSelect.disabled) {
                 const v = parseInt(onBehalfSelect.value || '0', 10);
                 if (v > 0) {
                     return v;
                 }
             }
-            return currentUserId;
+            return 0;
+        }
+
+        function getEffectivePrimaryId() {
+            const onBehalfId = getOnBehalfId();
+            return onBehalfId > 0 ? onBehalfId : currentUserId;
+        }
+
+        function syncPrimaryRequesterCard() {
+            if (!(primaryCard instanceof HTMLElement) || !(primaryNameEl instanceof HTMLElement)) {
+                return;
+            }
+            let displayName = primaryCard.getAttribute('data-self-name') || '';
+            let displayDept = primaryCard.getAttribute('data-self-department') || '';
+            let displayEmail = primaryCard.getAttribute('data-self-email') || '';
+
+            if (onBehalfSelect instanceof HTMLSelectElement && !onBehalfSelect.disabled && onBehalfSelect.value !== '') {
+                const opt = onBehalfSelect.options[onBehalfSelect.selectedIndex];
+                if (opt) {
+                    displayName = opt.getAttribute('data-user-name') || (opt.textContent || '').trim() || displayName;
+                    displayDept = opt.getAttribute('data-user-department') || '';
+                    displayEmail = opt.getAttribute('data-user-email') || '';
+                }
+            }
+
+            primaryNameEl.textContent = displayName;
+            if (primaryMetaEl instanceof HTMLElement) {
+                const parts = [displayDept, displayEmail].filter((v) => v && v.trim() !== '');
+                primaryMetaEl.textContent = parts.join(' \u00b7 ');
+                primaryMetaEl.classList.toggle('d-none', parts.length === 0);
+            }
+        }
+
+        function syncCountBadge() {
+            if (!(countBadge instanceof HTMLElement)) {
+                return;
+            }
+            const autoSelfCoReq = !isStaff && getOnBehalfId() > 0 ? 1 : 0;
+            const total = 1 + selectedUsers.size + autoSelfCoReq;
+            countBadge.textContent = String(total);
+            countBadge.classList.toggle('badge-info', total > 1);
+            countBadge.classList.toggle('badge-neutral', total <= 1);
         }
 
         function renderChips() {
-            if (!(chipsWrap instanceof HTMLElement)) {
-                return;
-            }
-            chipsWrap.innerHTML = '';
-            selectedUsers.forEach((label, uid) => {
-                const chip = document.createElement('span');
-                chip.className = 'co-requester-chip';
+            if (chipsWrap instanceof HTMLElement) {
+                chipsWrap.innerHTML = '';
+                selectedUsers.forEach((label, uid) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'co-requester-chip';
 
-                const textSpan = document.createElement('span');
-                textSpan.textContent = label;
-                chip.appendChild(textSpan);
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = label;
+                    chip.appendChild(textSpan);
 
-                const hidden = document.createElement('input');
-                hidden.type = 'hidden';
-                hidden.name = 'co_requester_user_ids[]';
-                hidden.value = String(uid);
-                chip.appendChild(hidden);
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'co_requester_user_ids[]';
+                    hidden.value = String(uid);
+                    chip.appendChild(hidden);
 
-                const removeBtn = document.createElement('button');
-                removeBtn.type = 'button';
-                removeBtn.className = 'co-requester-chip-remove';
-                removeBtn.setAttribute('aria-label', t('co_requesters.remove_chip_aria', { name: label }));
-                removeBtn.textContent = '\u00d7';
-                removeBtn.addEventListener('click', () => {
-                    selectedUsers.delete(uid);
-                    renderChips();
+                    const removeBtn = document.createElement('button');
+                    removeBtn.type = 'button';
+                    removeBtn.className = 'co-requester-chip-remove';
+                    removeBtn.setAttribute('aria-label', t('co_requesters.remove_chip_aria', { name: label }));
+                    removeBtn.textContent = '\u00d7';
+                    removeBtn.addEventListener('click', () => {
+                        selectedUsers.delete(uid);
+                        renderChips();
+                    });
+                    chip.appendChild(removeBtn);
+
+                    chipsWrap.appendChild(chip);
                 });
-                chip.appendChild(removeBtn);
-
-                chipsWrap.appendChild(chip);
-            });
-            chipsWrap.classList.toggle('d-none', selectedUsers.size === 0);
+                chipsWrap.classList.toggle('d-none', selectedUsers.size === 0);
+            }
+            syncCountBadge();
         }
 
         function addSelectedUser() {
@@ -131,7 +180,10 @@ function initCreateFormCoRequesterPickers() {
                 if (selectedUsers.has(newPrimary)) {
                     selectedUsers.delete(newPrimary);
                     renderChips();
+                } else {
+                    syncCountBadge();
                 }
+                syncPrimaryRequesterCard();
             });
         }
 
@@ -159,10 +211,15 @@ function initCreateFormCoRequesterPickers() {
                     selectedUsers.clear();
                     renderChips();
                 }
-                sectionWrap.classList.add('is-disabled');
+                controlsWrap.classList.add('is-disabled');
                 if (restrictedHint instanceof HTMLElement) {
                     restrictedHint.classList.remove('d-none');
                 }
+                if (sectionWrap instanceof HTMLDetailsElement) {
+                    sectionWrap.open = false;
+                }
+                syncPrimaryRequesterCard();
+                syncCountBadge();
             } else {
                 if (onBehalfSelect instanceof HTMLSelectElement) {
                     onBehalfSelect.disabled = false;
@@ -173,16 +230,21 @@ function initCreateFormCoRequesterPickers() {
                 if (addBtn instanceof HTMLButtonElement) {
                     addBtn.disabled = false;
                 }
-                sectionWrap.classList.remove('is-disabled');
+                controlsWrap.classList.remove('is-disabled');
                 if (restrictedHint instanceof HTMLElement) {
                     restrictedHint.classList.add('d-none');
                 }
+                syncPrimaryRequesterCard();
+                syncCountBadge();
             }
         }
 
         if (serviceCenterSelect instanceof HTMLSelectElement && !isStaff) {
             serviceCenterSelect.addEventListener('change', syncCenterRestriction);
             syncCenterRestriction();
+        } else {
+            syncPrimaryRequesterCard();
+            syncCountBadge();
         }
     });
 }

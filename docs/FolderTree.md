@@ -1699,6 +1699,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 112-automatic-ticket-closure-from-resolved.md
 │   │   ├── 113-configurable-cmdb-health-policies.md
 │   │   ├── 114-ticket-co-requesters-and-on-behalf-of.md
+│   │   ├── 115-unified-ticket-create-layout.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2015,6 +2016,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketNumberingSchemeTest.php
 │       ├── TopbarQuickAccessAndGlobalSearchTest.php
 │       ├── UnifiedTablePaginationTest.php
+│       ├── UnifiedTicketCreateLayoutTest.php
 │       ├── UnifiedToastAndScrollPreservationTest.php
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
@@ -2220,6 +2222,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── create_incident.php
 │   │   ├── create_request.php
 │   │   ├── index.php
+│   │   ├── partials/
+│   │   │   └── create_attachments_card.php
 │   │   └── show.php
 │   └── vulnerabilities/
 │       ├── advisory_show.php

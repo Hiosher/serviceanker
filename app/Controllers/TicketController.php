@@ -534,16 +534,19 @@ final readonly class TicketController
             $selectedCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
         }
 
+        $currentUserId = (int) Session::get('user_id', 0);
         $activeUsers = [];
         if (!Session::isReadOnlyRevisor() && $this->userRepository !== null) {
             try {
                 $activeUsers = $this->userRepository->findAllActive();
             } catch (Throwable) {}
         }
+        $currentUser = $this->resolveCurrentUserForView($currentUserId, $activeUsers);
 
         $availableCis = [];
         $modService = new \App\Services\ModuleManagementService();
-        if ($modService->isEnabled(\App\Enums\SystemModule::CMDB) && ($isStaff || Session::hasPermission('cmdb.view'))) {
+        $isCmdbModuleEnabled = $modService->isEnabled(\App\Enums\SystemModule::CMDB);
+        if ($isCmdbModuleEnabled && ($isStaff || Session::hasPermission('cmdb.view'))) {
             try {
                 $availableCis = $this->cmdbService->getAllCis();
             } catch (Throwable) {}
@@ -561,8 +564,10 @@ final readonly class TicketController
             'selectedCi'           => $selectedCi,
             'activeUsers'          => $activeUsers,
             'availableCis'         => $availableCis,
+            'isCmdbModuleEnabled'  => $isCmdbModuleEnabled,
             'isStaff'              => $isStaff,
-            'currentUserId'        => (int) Session::get('user_id', 0),
+            'currentUserId'        => $currentUserId,
+            'currentUser'          => $currentUser,
             'initialTitle'         => (string) ($request->query('title') ?? $request->input('title', '')),
             'initialDescription'   => (string) ($request->query('description') ?? $request->input('description', '')),
         ]);
@@ -692,12 +697,14 @@ final readonly class TicketController
         $searchQuery = trim((string) $request->input('q', ''));
         $selectedCategory = trim((string) $request->input('category', ''));
 
+        $currentUserId = (int) Session::get('user_id', 0);
         $activeUsers = [];
         if (!Session::isReadOnlyRevisor() && $this->userRepository !== null) {
             try {
                 $activeUsers = $this->userRepository->findAllActive();
             } catch (Throwable) {}
         }
+        $currentUser = $this->resolveCurrentUserForView($currentUserId, $activeUsers);
 
         $allowOnBehalfForEndUser = $isStaff;
         $allowCoRequestersForEndUser = $isStaff;
@@ -730,7 +737,8 @@ final readonly class TicketController
             'isStaff'                     => $isStaff,
             'allowOnBehalfForEndUser'     => $allowOnBehalfForEndUser,
             'allowCoRequestersForEndUser' => $allowCoRequestersForEndUser,
-            'currentUserId'               => (int) Session::get('user_id', 0),
+            'currentUserId'               => $currentUserId,
+            'currentUser'                 => $currentUser,
         ]);
     }
 
@@ -2238,6 +2246,31 @@ final readonly class TicketController
         } catch (Throwable) {
             return false;
         }
+    }
+
+    /**
+     * Löst das aktuelle Benutzer-Model für die Hauptmelder-Anzeige in den Ticket-Erfassungsmasken auf (F-115).
+     *
+     * @param list<\App\Models\User> $activeUsers
+     */
+    private function resolveCurrentUserForView(int $currentUserId, array $activeUsers): ?\App\Models\User
+    {
+        if ($currentUserId <= 0) {
+            return null;
+        }
+        foreach ($activeUsers as $candidate) {
+            if ($candidate->id === $currentUserId) {
+                return $candidate;
+            }
+        }
+        if ($this->userRepository !== null) {
+            try {
+                return $this->userRepository->findById($currentUserId);
+            } catch (Throwable) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private function currentUserRole(): UserRole

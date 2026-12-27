@@ -109,10 +109,14 @@ return [
     ],
 
     'tickets' => [
-        'screenshot_preview_alt'  => 'Vorschau',
-        'screenshot_pasted_kb'    => '{kb} KB (aus Zwischenablage eingefügt)',
-        'screenshot_remove_title' => 'Screenshot entfernen',
-        'screenshot_remove_btn'   => 'Entfernen',
+        'screenshot_preview_alt'   => 'Vorschau',
+        'screenshot_pasted_kb'     => '{kb} KB (aus Zwischenablage eingefügt)',
+        'screenshot_remove_title'  => 'Screenshot entfernen',
+        'screenshot_remove_btn'    => 'Entfernen',
+        'attachment_selected_size' => '{size} (ausgewählt)',
+        'attachment_pasted_size'   => '{size} (aus Zwischenablage eingefügt)',
+        'attachment_remove_title'  => 'Anhang entfernen',
+        'attachment_remove_btn'    => 'Entfernen',
         'select_placeholder'      => '– Bitte wählen –',
         'cmdb_load_error'         => 'Fehler beim Laden der Geräte / Systeme (CMDB)',
         'conflict_range'          => '{number} ({title}): {start} bis {end} – {reason}',

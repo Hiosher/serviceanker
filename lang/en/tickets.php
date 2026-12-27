@@ -207,6 +207,10 @@ return [
         'pagination_page_of'                   => 'Page {page} of {pages}',
     ],
 
+    'create_common' => [
+        'attachment_paste_hint' => 'Select files up to 10 MB or paste screenshots into the description using Ctrl+V.',
+    ],
+
     'create_incident' => [
         'linked_ci_label'        => 'Linked Device / System (CI):',
         'select_ci_label'        => 'Affected Device / System (CMDB, optional)',
@@ -240,8 +244,9 @@ return [
         'empty_desc'              => 'No matching services were found for your search query or filter.',
         'btn_reset_filters'       => 'Reset filters',
 
-        'btn_back_to_catalog'     => 'Back to Catalog',
-        'btn_other_service'       => 'Other Service',
+        'btn_back_to_catalog'           => 'Back to Catalog',
+        'btn_other_service'             => 'Other Service',
+        'classification_approval_label' => 'Approval',
         'title_placeholder'       => 'Short title',
         'custom_fields_legend'    => 'Additional Information',
         'cmdb_loading_option'     => '– Loading CMDB items... –',
@@ -876,6 +881,8 @@ return [
     'co_requesters' => [
         'card_heading'                  => 'Requester & Co-Requesters',
         'primary_label'                 => 'Primary Requester',
+        'primary_self_fallback'         => 'Yourself',
+        'disabled_for_request_hint'     => '"On behalf of" and co-requesters are disabled for end users for this service or service center.',
         'created_on_behalf_badge'       => 'Created by {creator} on behalf of {requester}',
         'co_requesters_subheading'      => 'Additional Requesters (Co-Requesters)',
         'empty_list'                    => 'No additional requesters added.',

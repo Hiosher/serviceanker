@@ -6,17 +6,19 @@
  * @var list<\App\Enums\Urgency> $urgencies
  * @var list<\App\Models\ServiceCenter> $serviceCenters
  * @var list<string> $categories
+ * @var \App\Models\User|null $currentUser
  * @var string $searchQuery
  * @var string $selectedCategory
  */
+use App\Enums\TicketType;
 use App\Enums\Urgency;
 
-$catalogItems ??= [];
-$activeItem ??= null;
-$urgencies ??= [];
-$serviceCenters ??= [];
-$categories ??= [];
-$searchQuery = $searchQuery ?? '';
+$catalogItems     ??= [];
+$activeItem       ??= null;
+$urgencies        ??= [];
+$serviceCenters   ??= [];
+$categories       ??= [];
+$searchQuery      = $searchQuery ?? '';
 $selectedCategory = $selectedCategory ?? '';
 ?>
 
@@ -134,108 +136,107 @@ $selectedCategory = $selectedCategory ?? '';
     </section>
 
 <?php else: ?>
-    <!-- Erfassungsmaske für die gewählte Leistung -->
-    <div class="grid-admin-users">
-        <section class="card">
-            <div class="card-header flex-between justify-content-end">
-                <a href="/tickets/create-request" class="btn btn-outline btn-sm">&larr; <?= _e('tickets.create_request.btn_back_to_catalog') ?></a>
-            </div>
+    <?php
+    $activeUsers                 = $activeUsers ?? [];
+    $isStaff                     = !empty($isStaff);
+    $allowOnBehalfForEndUser     = isset($allowOnBehalfForEndUser) ? (bool) $allowOnBehalfForEndUser : $isStaff;
+    $allowCoRequestersForEndUser = isset($allowCoRequestersForEndUser) ? (bool) $allowCoRequestersForEndUser : $isStaff;
+    $showOnBehalfField           = !empty($activeUsers) && ($isStaff || $allowOnBehalfForEndUser);
+    $showCoReqField              = !empty($activeUsers) && ($isStaff || $allowCoRequestersForEndUser);
+    $hasEditableCoReqFields      = $showOnBehalfField || $showCoReqField;
+    $currentUserId               = $currentUserId ?? (int) \App\Core\Session::get('user_id', 0);
+    $currentUser                 = ($currentUser ?? null) instanceof \App\Models\User ? $currentUser : null;
 
-            <div class="catalog-info-box mb-lg flex-between">
-                <div>
-                    <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-                        <strong><?= e($activeItem->name) ?></strong>
-                        <span class="badge badge-neutral"><?= e($activeItem->category) ?></span>
-                        <?php if ($activeItem->requiresApproval): ?>
-                            <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_full') ?></span>
-                        <?php endif; ?>
-                    </div>
-                    <p style="margin:0.4rem 0 0;font-size:0.88rem;color:var(--text-muted);">
-                        <?= e($activeItem->description) ?>
-                    </p>
-                </div>
-                <a href="/tickets/create-request" class="btn btn-outline btn-sm" style="white-space:nowrap;margin-left:1rem;">
-                    <?= _e('tickets.create_request.btn_other_service') ?>
-                </a>
-            </div>
+    $primaryName = $currentUser !== null
+        ? $currentUser->fullName()
+        : trim((string) \App\Core\Session::get('user_name', ''));
+    if ($primaryName === '') {
+        $primaryName = __('tickets.co_requesters.primary_self_fallback');
+    }
+    $primaryDepartment = $currentUser?->department ?? '';
+    $primaryEmail      = $currentUser !== null
+        ? $currentUser->email
+        : trim((string) \App\Core\Session::get('user_email', ''));
+    $primaryMetaParts = array_values(array_filter(
+        [$primaryDepartment, $primaryEmail],
+        static fn(string $v): bool => $v !== ''
+    ));
 
-            <form method="post" action="/tickets/request" enctype="multipart/form-data" class="form-stack">
-                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                <input type="hidden" name="catalog_item_id" value="<?= e($activeItem->id) ?>">
+    $initialSelectedSc = null;
+    foreach ($serviceCenters as $scCandidate) {
+        if ($activeItem->defaultServiceCenterId !== null && $scCandidate->id === $activeItem->defaultServiceCenterId) {
+            $initialSelectedSc = $scCandidate;
+            break;
+        }
+        if ($activeItem->defaultServiceCenterId === null && $scCandidate->slug === 'it') {
+            $initialSelectedSc = $scCandidate;
+            break;
+        }
+    }
+    if ($initialSelectedSc === null && $serviceCenters !== []) {
+        $initialSelectedSc = $serviceCenters[0];
+    }
+    $initialCenterAllowsCoReq = $isStaff || $initialSelectedSc === null || $initialSelectedSc->allowRequesterCoRequesters;
+    $coReqCardOpen            = $isStaff || ($hasEditableCoReqFields && $initialCenterAllowsCoReq);
 
-                <?php
-                $activeUsers = $activeUsers ?? [];
-                $isStaff = !empty($isStaff);
-                $allowOnBehalfForEndUser = isset($allowOnBehalfForEndUser) ? (bool) $allowOnBehalfForEndUser : $isStaff;
-                $allowCoRequestersForEndUser = isset($allowCoRequestersForEndUser) ? (bool) $allowCoRequestersForEndUser : $isStaff;
-                $showOnBehalfField = !empty($activeUsers) && ($isStaff || $allowOnBehalfForEndUser);
-                $showCoReqField = !empty($activeUsers) && ($isStaff || $allowCoRequestersForEndUser);
-                $currentUserId = $currentUserId ?? (int) \App\Core\Session::get('user_id', 0);
-                ?>
-                <?php if ($showOnBehalfField || $showCoReqField): ?>
-                    <div class="co-requester-section" data-co-requester-section="true">
-                        <div class="grid-two-col">
-                            <?php if ($showOnBehalfField): ?>
-                                <div class="form-group">
-                                    <label for="req_on_behalf_of_user_id"><?= _e('tickets.common.on_behalf_of_label') ?></label>
-                                    <select id="req_on_behalf_of_user_id" name="on_behalf_of_user_id" class="form-control" data-searchable="true">
-                                        <option value=""><?= _e('tickets.common.on_behalf_of_self') ?></option>
-                                        <?php foreach ($activeUsers as $uOpt): ?>
-                                            <?php if ($uOpt->id === $currentUserId) continue; ?>
-                                            <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?></option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                    <?php if (!$isStaff): ?>
-                                        <small class="text-muted"><?= _e('tickets.co_requesters.on_behalf_end_user_hint') ?></small>
-                                    <?php endif; ?>
-                                </div>
-                            <?php endif; ?>
-                            <?php if ($showCoReqField): ?>
-                                <div class="form-group"
-                                     data-co-requester-picker="true"
-                                     data-max-co-requesters="20"
-                                     data-current-user-id="<?= (int) $currentUserId ?>"
-                                     data-is-staff="<?= $isStaff ? '1' : '0' ?>">
-                                    <label for="req_co_requester_select"><?= _e('tickets.co_requesters.form_create_label') ?></label>
-                                    <div class="co-requester-picker-row">
-                                        <select id="req_co_requester_select" class="form-control" data-searchable="true" data-co-requester-select="true">
-                                            <option value=""><?= _e('tickets.co_requesters.form_create_placeholder') ?></option>
-                                            <?php foreach ($activeUsers as $uOpt): ?>
-                                                <?php if ($uOpt->id === $currentUserId) continue; ?>
-                                                <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?></option>
-                                            <?php endforeach; ?>
-                                        </select>
-                                        <button type="button" class="btn btn-outline btn-sm" data-co-requester-add="true">
-                                            <?= svg_icon('plus') ?> <?= _e('tickets.co_requesters.form_create_btn_add') ?>
-                                        </button>
-                                    </div>
-                                    <div class="co-requester-chips d-none" data-co-requester-chips="true"></div>
-                                    <small class="text-muted"><?= _e('tickets.co_requesters.form_create_hint') ?></small>
-                                </div>
-                            <?php endif; ?>
+    $urgencyBadgeMap = [
+        Urgency::CRITICAL->value => 'badge-danger',
+        Urgency::HIGH->value     => 'badge-warning',
+        Urgency::MEDIUM->value   => 'badge-info',
+        Urgency::LOW->value      => 'badge-neutral',
+    ];
+    $urgencyMeta = [];
+    foreach (Urgency::cases() as $uCase) {
+        $urgencyMeta[$uCase->value] = [
+            'label'      => $uCase->label(),
+            'badgeClass' => $urgencyBadgeMap[$uCase->value] ?? 'badge-neutral',
+        ];
+    }
+    $initialUrgencyBadgeClass = $urgencyBadgeMap[$activeItem->defaultUrgency->value] ?? 'badge-neutral';
+    $urgencyMetaJson = json_encode(
+        $urgencyMeta,
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE
+    );
+    ?>
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <a href="/tickets/create-request" class="btn btn-outline btn-sm">
+                <?= svg_icon('arrow-left') ?> <?= _e('tickets.create_request.btn_back_to_catalog') ?>
+            </a>
+        </div>
+    </div>
+
+    <!-- Erfassungsmaske für die gewählte Leistung (2-Spalten-Layout analog Bearbeitungssicht, F-115) -->
+    <form method="post" action="/tickets/request"
+          enctype="multipart/form-data"
+          class="ticket-create-form"
+          data-ticket-create-form="request"
+          data-urgency-meta="<?= e($urgencyMetaJson ?: '{}') ?>">
+        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+        <input type="hidden" name="catalog_item_id" value="<?= e($activeItem->id) ?>">
+
+        <div class="grid-ticket-detail">
+            <!-- Linke Hauptspalte: Leistungs-Kopf, Betreff, Begründung & separate Karte Zusatzangaben -->
+            <div class="form-stack">
+                <section class="card form-stack">
+                    <div class="catalog-info-box flex-between">
+                        <div class="ticket-create-catalog-info">
+                            <div class="ticket-create-catalog-badges">
+                                <strong><?= e($activeItem->name) ?></strong>
+                                <span class="badge badge-neutral"><?= e($activeItem->category) ?></span>
+                                <?php if ($activeItem->requiresApproval): ?>
+                                    <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_full') ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <p class="text-muted ticket-create-catalog-desc">
+                                <?= e($activeItem->description) ?>
+                            </p>
                         </div>
-                        <?php if (!$isStaff): ?>
-                            <p class="text-muted d-none" data-co-requester-restricted-hint="true"><?= _e('js.co_requesters.center_restricted_hint') ?></p>
-                        <?php endif; ?>
+                        <a href="/tickets/create-request" class="btn btn-outline btn-sm ticket-create-switch-btn">
+                            <?= _e('tickets.create_request.btn_other_service') ?>
+                        </a>
                     </div>
-                <?php endif; ?>
 
-                <?php if (!empty($serviceCenters)): ?>
-                    <div class="form-group">
-                        <label for="service_center_id"><?= _e('tickets.common.service_center') ?></label>
-                        <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
-                            <?php foreach ($serviceCenters as $sc): ?>
-                                <option value="<?= e($sc->id) ?>"
-                                        data-allow-co-requesters="<?= $sc->allowRequesterCoRequesters ? '1' : '0' ?>"
-                                        <?= ($activeItem->defaultServiceCenterId !== null && $sc->id === $activeItem->defaultServiceCenterId) || ($activeItem->defaultServiceCenterId === null && $sc->slug === 'it') ? 'selected' : '' ?>>
-                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                <?php endif; ?>
-
-                <div class="grid-two-col">
                     <div class="form-group">
                         <label for="title"><?= _e('tickets.common.title_required') ?></label>
                         <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
@@ -244,20 +245,21 @@ $selectedCategory = $selectedCategory ?? '';
                     </div>
 
                     <div class="form-group">
-                        <label for="urgency"><?= _e('tickets.common.urgency_required') ?></label>
-                        <select id="urgency" name="urgency" class="form-control" required>
-                            <?php foreach ($urgencies as $urgency): ?>
-                                <option value="<?= e($urgency->value) ?>" <?= $urgency === $activeItem->defaultUrgency ? 'selected' : '' ?>>
-                                    <?= e($urgency->label()) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                        <label for="description"><?= _e('tickets.create_request.justification_label') ?></label>
+                        <textarea id="description" name="description" rows="6" class="form-control" required minlength="10"
+                                  placeholder="<?= _e('tickets.create_request.justification_placeholder') ?>"><?= e($activeItem->defaultDescriptionTemplate ?? '') ?></textarea>
+                        <small class="text-muted ticket-create-field-hint">
+                            <?= svg_icon('camera', ['class' => 'icon']) ?>
+                            <span><?= _e('tickets.common.screenshot_tip_prefix') ?> <kbd><?= _e('tickets.common.screenshot_tip_key_mod') ?></kbd>+<kbd><?= _e('tickets.common.screenshot_tip_key_v') ?></kbd> <?= _e('tickets.common.screenshot_tip_suffix') ?></span>
+                        </small>
                     </div>
-                </div>
+                </section>
 
                 <?php if ($activeItem->formSchema !== []): ?>
-                    <fieldset class="schema-fieldset">
-                        <legend><?= _e('tickets.create_request.custom_fields_legend') ?></legend>
+                    <section class="card" id="ticket-create-custom-fields-card">
+                        <div class="card-header">
+                            <h2><?= _e('tickets.create_request.custom_fields_legend') ?></h2>
+                        </div>
                         <div class="grid-two-col">
                             <?php foreach ($activeItem->formSchema as $field):
                                 $fName        = (string) ($field['name'] ?? $field['key'] ?? '');
@@ -358,47 +360,192 @@ $selectedCategory = $selectedCategory ?? '';
                                 </div>
                             <?php endforeach; ?>
                         </div>
-                    </fieldset>
+                    </section>
                 <?php endif; ?>
-
-                <div class="form-group">
-                    <label for="description"><?= _e('tickets.create_request.justification_label') ?></label>
-                    <textarea id="description" name="description" rows="4" class="form-control" required minlength="10"
-                              placeholder="<?= _e('tickets.create_request.justification_placeholder') ?>"><?= e($activeItem->defaultDescriptionTemplate ?? '') ?></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label for="attachment"><?= _e('tickets.common.attachment_label') ?></label>
-                    <input type="file" id="attachment" name="attachment" class="form-control"
-                           accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
-                </div>
-
-                <div class="filter-actions">
-                    <button type="submit" class="btn btn-primary"><?= _e('tickets.create_request.btn_submit') ?></button>
-                    <a href="/tickets/create-request" class="btn btn-outline"><?= _e('tickets.common.cancel') ?></a>
-                </div>
-            </form>
-        </section>
-
-        <aside class="card">
-            <div class="card-header">
-                <h2><?= _e('tickets.create_request.sidebar_other_services') ?></h2>
             </div>
-            <div class="mb-md">
-                <a href="/tickets/create-request" class="btn btn-outline btn-sm" style="display:block;text-align:center;">
-                    <?= svg_icon('search', ['class' => 'icon']) ?> <?= _e('tickets.create_request.sidebar_show_all') ?>
-                </a>
+
+            <!-- Rechte Seitenleiste: Identische Reihenfolge zur Bearbeitungssicht (F-115) -->
+            <aside class="form-stack ticket-detail-sidebar">
+                <!-- 1. Melder & Mitmelder -->
+                <details class="card card-collapsible"
+                         id="ticket-co-requesters-card"
+                         data-co-requester-section="true"
+                         data-is-staff="<?= $isStaff ? '1' : '0' ?>"
+                         <?= $coReqCardOpen ? 'open' : '' ?>>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong><?= _e('tickets.co_requesters.card_heading') ?></strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <span class="badge badge-neutral" data-co-requester-count-badge="true">1</span>
+                        </div>
+                    </summary>
+
+                    <div class="card-collapsible-content form-stack">
+                        <div class="co-requester-list">
+                            <div class="co-requester-item co-requester-item-primary"
+                                 data-primary-requester-card="true"
+                                 data-self-name="<?= e($primaryName) ?>"
+                                 data-self-department="<?= e($primaryDepartment) ?>"
+                                 data-self-email="<?= e($primaryEmail) ?>">
+                                <div class="co-requester-item-info">
+                                    <div class="co-requester-item-name">
+                                        <span data-primary-requester-name="true"><?= e($primaryName) ?></span>
+                                        <span class="badge badge-info"><?= _e('tickets.co_requesters.primary_label') ?></span>
+                                    </div>
+                                    <div class="co-requester-item-meta<?= $primaryMetaParts === [] ? ' d-none' : '' ?>" data-primary-requester-meta="true">
+                                        <?= e(implode(' · ', $primaryMetaParts)) ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <?php if ($hasEditableCoReqFields): ?>
+                            <div class="form-stack" data-co-requester-controls="true">
+                                <?php if ($showOnBehalfField): ?>
+                                    <div class="form-group">
+                                        <label for="req_on_behalf_of_user_id"><?= _e('tickets.common.on_behalf_of_label') ?></label>
+                                        <select id="req_on_behalf_of_user_id" name="on_behalf_of_user_id" class="form-control" data-searchable="true">
+                                            <option value=""><?= _e('tickets.common.on_behalf_of_self') ?></option>
+                                            <?php foreach ($activeUsers as $uOpt): ?>
+                                                <?php if ($uOpt->id === $currentUserId) continue; ?>
+                                                <option value="<?= (int) $uOpt->id ?>"
+                                                        data-user-name="<?= e($uOpt->fullName()) ?>"
+                                                        data-user-department="<?= e($uOpt->department ?? '') ?>"
+                                                        data-user-email="<?= e($uOpt->email) ?>">
+                                                    <?= e($uOpt->fullName()) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <?php if (!$isStaff): ?>
+                                            <small class="text-muted"><?= _e('tickets.co_requesters.on_behalf_end_user_hint') ?></small>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endif; ?>
+
+                                <?php if ($showCoReqField): ?>
+                                    <div class="form-group"
+                                         data-co-requester-picker="true"
+                                         data-max-co-requesters="20"
+                                         data-current-user-id="<?= (int) $currentUserId ?>"
+                                         data-is-staff="<?= $isStaff ? '1' : '0' ?>">
+                                        <label for="req_co_requester_select"><?= _e('tickets.co_requesters.form_create_label') ?></label>
+                                        <div class="co-requester-picker-row">
+                                            <select id="req_co_requester_select" class="form-control" data-searchable="true" data-co-requester-select="true">
+                                                <option value=""><?= _e('tickets.co_requesters.form_create_placeholder') ?></option>
+                                                <?php foreach ($activeUsers as $uOpt): ?>
+                                                    <?php if ($uOpt->id === $currentUserId) continue; ?>
+                                                    <option value="<?= (int) $uOpt->id ?>"><?= e($uOpt->fullName()) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="button" class="btn btn-outline btn-sm" data-co-requester-add="true">
+                                                <?= svg_icon('plus') ?> <?= _e('tickets.co_requesters.form_create_btn_add') ?>
+                                            </button>
+                                        </div>
+                                        <div class="co-requester-chips d-none" data-co-requester-chips="true"></div>
+                                        <small class="text-muted"><?= _e('tickets.co_requesters.form_create_hint') ?></small>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <?php if (!$isStaff): ?>
+                                <p class="text-muted ticket-create-sidebar-hint<?= $initialCenterAllowsCoReq ? ' d-none' : '' ?>" data-co-requester-restricted-hint="true">
+                                    <?= svg_icon('lock', ['class' => 'icon']) ?>
+                                    <span><?= _e('js.co_requesters.center_restricted_hint') ?></span>
+                                </p>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <p class="text-muted ticket-create-sidebar-hint">
+                                <?= svg_icon($isStaff ? 'info' : 'lock', ['class' => 'icon']) ?>
+                                <span><?= !$isStaff && !empty($activeUsers) ? _e('tickets.co_requesters.disabled_for_request_hint') : _e('tickets.co_requesters.empty_list') ?></span>
+                            </p>
+                        <?php endif; ?>
+                    </div>
+                </details>
+
+                <!-- 2. Klassifizierung -->
+                <details class="card card-collapsible" id="ticket-create-classification-card" open>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong><?= _e('tickets.show.classification_heading') ?></strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <span class="badge <?= e($initialUrgencyBadgeClass) ?>" data-live-urgency-badge="true"><?= e($activeItem->defaultUrgency->label()) ?></span>
+                        </div>
+                    </summary>
+
+                    <div class="card-collapsible-content form-stack">
+                        <?php if (!empty($serviceCenters)): ?>
+                            <div class="form-group">
+                                <label for="service_center_id"><?= _e('tickets.common.service_center') ?></label>
+                                <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
+                                    <?php foreach ($serviceCenters as $sc): ?>
+                                        <option value="<?= e($sc->id) ?>"
+                                                data-allow-co-requesters="<?= $sc->allowRequesterCoRequesters ? '1' : '0' ?>"
+                                                <?= ($initialSelectedSc !== null && $sc->id === $initialSelectedSc->id) ? 'selected' : '' ?>>
+                                            <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif; ?>
+
+                        <dl class="meta-list ticket-create-meta-list">
+                            <dt><?= _e('tickets.show.meta_category') ?></dt>
+                            <dd><span class="badge badge-neutral"><?= e($activeItem->category) ?></span></dd>
+
+                            <?php if ($activeItem->requiresApproval): ?>
+                                <dt><?= _e('tickets.create_request.classification_approval_label') ?></dt>
+                                <dd>
+                                    <span class="badge badge-warning">
+                                        <?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_short') ?>
+                                    </span>
+                                </dd>
+                            <?php endif; ?>
+                        </dl>
+
+                        <div class="form-group">
+                            <label for="urgency"><?= _e('tickets.common.urgency_required') ?></label>
+                            <select id="urgency" name="urgency" class="form-control" required>
+                                <?php foreach ($urgencies as $urgency): ?>
+                                    <option value="<?= e($urgency->value) ?>" <?= $urgency === $activeItem->defaultUrgency ? 'selected' : '' ?>>
+                                        <?= e($urgency->label()) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                </details>
+
+                <!-- 3. Dateianhänge -->
+                <?php
+                $attachmentInputId   = 'attachment';
+                $attachmentPreviewId = 'request-screenshot-preview';
+                $attachmentCardId    = 'ticket-create-attachments-card';
+                require __DIR__ . '/partials/create_attachments_card.php';
+                ?>
+            </aside>
+        </div>
+
+        <!-- Schlanke Sticky-Aktionsleiste analog zur Bearbeitungssicht -->
+        <div class="ticket-sticky-footer-wrap" id="ticket-create-action-bar-wrap">
+            <div class="ticket-sticky-footer">
+                <div class="ticket-sticky-bar">
+                    <div class="ticket-sticky-bar-primary ticket-create-sticky-context">
+                        <span class="badge <?= e(TicketType::SERVICE_REQUEST->badgeClass()) ?>"><?= e(TicketType::SERVICE_REQUEST->shortLabel()) ?></span>
+                        <strong class="ticket-create-sticky-service-name"><?= e($activeItem->name) ?></strong>
+                        <?php if ($activeItem->requiresApproval): ?>
+                            <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_short') ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="ticket-sticky-bar-secondary">
+                        <a href="/tickets/create-request" class="btn btn-outline btn-sm"><?= _e('tickets.common.cancel') ?></a>
+                        <button type="submit" class="btn btn-primary btn-sm"><?= _e('tickets.create_request.btn_submit') ?></button>
+                    </div>
+                </div>
             </div>
-            <div class="form-stack">
-                <?php foreach ($catalogItems as $item): ?>
-                    <a href="/tickets/create-request?catalog_item_id=<?= e($item->id) ?>"
-                       class="catalog-side-link <?= ($item->id === $activeItem->id) ? 'active' : '' ?>">
-                        <div><strong><?= e($item->name) ?></strong></div>
-                        <small class="text-muted"><?= e($item->category) ?></small>
-                    </a>
-                <?php endforeach; ?>
-            </div>
-        </aside>
-    </div>
+        </div>
+    </form>
 <?php endif; ?>
-

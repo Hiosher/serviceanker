@@ -1071,19 +1071,28 @@ textarea.input {
     flex-wrap: wrap;
 }
 
-/* F-078: Mitlaufende (Sticky) rechte Seitenleiste mit eigenem Überhöhen-Scrollbereich */
+/* F-078 / F-115: Mitlaufende (Sticky) rechte Seitenleiste mit eigenem Überhöhen-Scrollbereich */
 .ticket-detail-sidebar {
     position: sticky;
     top: 1rem;
     gap: 0.75rem;
-    max-height: calc(100vh - 148px);
+    min-height: 0;
+    max-height: var(--ticket-sidebar-max-height, calc(100vh - 180px));
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: auto;
     padding-right: 4px;
-    padding-bottom: 1.25rem;
+    padding-bottom: 1.5rem;
     box-sizing: border-box;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong, var(--border-color)) transparent;
+}
+
+/* Garantiert unteren Scroll-Abstand in Flex-Column-Scrollcontainern über alle Browser (Chromium/Firefox) */
+.ticket-detail-sidebar::after {
+    content: '';
+    display: block;
+    flex-shrink: 0;
+    height: 0.75rem;
 }
 
 /* Verhindert, dass zugeklappte <details>-Karten im Flex-Column-Container bei Überhöhe gestaucht oder überdeckt werden */
@@ -16350,4 +16359,156 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 .co-requester-primary-swap-body {
     margin-top: 0.6rem;
 }
+
+/* =========================================================================
+   Einheitliches 2-Spalten-Layout Ticket-Erfassung (F-115)
+   ========================================================================= */
+.ticket-create-form {
+    display: flex;
+    flex-direction: column;
+}
+
+.ticket-create-form .ticket-detail-sidebar {
+    max-height: var(--ticket-sidebar-max-height, calc(100vh - 220px));
+}
+
+.ticket-create-form .ticket-sticky-footer-wrap {
+    margin-top: 1.25rem;
+}
+
+.ticket-deflection-slot {
+    display: none;
+}
+
+.ticket-create-field-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.8rem;
+    margin-top: 0.3rem;
+}
+
+.ticket-create-field-hint .icon {
+    flex-shrink: 0;
+}
+
+.ticket-create-priority-help {
+    display: block;
+    font-size: 0.8rem;
+    margin-top: 0.25rem;
+}
+
+.ticket-create-sidebar-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    margin: 0;
+    line-height: 1.4;
+}
+
+.ticket-create-sidebar-hint .icon {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+}
+
+.ticket-create-form [data-co-requester-controls="true"].is-disabled {
+    opacity: 0.6;
+}
+
+.ticket-create-catalog-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.ticket-create-catalog-badges {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.ticket-create-catalog-desc {
+    margin: 0.4rem 0 0;
+    font-size: 0.88rem;
+}
+
+.ticket-create-switch-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: 1rem;
+}
+
+.ticket-create-meta-list {
+    margin: 0;
+}
+
+.ticket-create-ci-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.ticket-create-attachment-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.7rem;
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+}
+
+.ticket-create-attachment-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.ticket-create-attachment-meta {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.82rem;
+}
+
+.ticket-create-attachment-name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ticket-create-attachment-size {
+    font-size: 0.75rem;
+}
+
+.ticket-create-sticky-context {
+    min-width: 0;
+}
+
+.ticket-create-sticky-service-name {
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 380px;
+}
+
+@media (max-width: 768px) {
+    .ticket-create-switch-btn {
+        margin-left: 0;
+        margin-top: 0.5rem;
+    }
+
+    .ticket-create-sticky-service-name {
+        max-width: 200px;
+    }
+}
+
 

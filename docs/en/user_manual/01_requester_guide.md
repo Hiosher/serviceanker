@@ -112,19 +112,18 @@ If classic helpdesk ticketing is disabled in your ServiceAnker instance or switc
 An **Incident** occurs when an existing IT service is interrupted or not working properly (e.g., monitor stays black, print job fails, VPN disconnects).
 
 ### 3.1 Step-by-Step Instructions
-1. In the main navigation, click **Tickets → Report Incident** (`/tickets/create-incident`).
-2. Select the responsible **Service Center** (e.g., *IT Service Desk*). The selectable **Categories** adjust dynamically to match the selected Service Center.
-3. Enter a descriptive **Title** (e.g., *"2nd floor printer produces streaks"*).
-4. **Smart-Search Ticket Deflection (Live Solution Search):**
+1. In the main navigation, click **Tickets → Report Incident** (`/tickets/create-incident`). The creation form mirrors the ticket detail view's two-column layout: on the left you enter the optional template, title, Service Center, Category, and description, while the sticky right sidebar consistently holds the collapsible cards **Requester & Co-Requesters**, **Classification**, **Linked Devices / Systems (CMDB)** (when available or preselected), and **Attachments**.
+2. On the left, enter a descriptive **Title** (e.g., *"2nd floor printer produces streaks"*) and select the responsible **Service Center** (e.g., *IT Service Desk*) right below — the selectable **Categories** adjust dynamically to match the selected Service Center.
+3. **Smart-Search Ticket Deflection (Live Solution Search):**
    * As you type, the system searches the Knowledge Base in the background for matching articles.
    * If a relevant suggestion appears, click it to view the instructions immediately.
    * Did the guide solve your issue? Click **"Problem solved (no ticket needed)"** — you save waiting time and take load off the support desk!
-5. If no immediate solution was found:
-   * Describe the symptoms in the **Description** text box as precisely as possible.
-   * Select **Impact** (*Affects only me* up to *Entire department*) and **Urgency**.
-   * **Optional — Report on Behalf Of & Co-Requesters:** When permitted by the selected Service Center, you can submit the incident under **On Behalf Of** for another person (automatically staying attached as a co-requester) and add up to 20 active users as **Additional Requesters (Co-Requesters)**. Co-requesters receive all public updates and can reply to follow-ups or leave anytime via **"Leave Ticket"**; internal staff notes remain strictly hidden.
-   * Attach screenshots or error messages (see [Chapter 7](#7-uploading--downloading-file-attachments)).
-6. Click **"Submit Incident"**. You will immediately receive a confirmation with your ticket number.
+4. If no immediate solution was found:
+   * Describe the symptoms in the **Description** text box on the left as precisely as possible (you can paste screenshots directly via `Ctrl+V` — the **Attachments** card on the right automatically expands with a preview).
+   * Under **Classification** on the right, choose your urgency assessment or (for staff) **Impact** and **Urgency** — the live badge immediately shows the resulting priority.
+   * **Optional — Requester & Co-Requesters:** When permitted by the selected Service Center, use the **Requester & Co-Requesters** card on the right to submit **On Behalf Of** another person (automatically staying attached as a co-requester) and add up to 20 active users as **Additional Requesters / Co-Requesters**. Co-requesters receive all public updates and can reply to follow-ups or leave anytime via **"Leave Ticket"**; internal staff notes remain strictly hidden.
+   * Attach additional files inside the **Attachments** card if needed (see [Chapter 7](#7-uploading--downloading-file-attachments)).
+5. Click **"Report Incident"** in the sticky footer bar at the bottom right. You will immediately receive a confirmation with your ticket number.
 
 ### 3.2 Standardized Ticket Number Format
 In ServiceAnker, record numbers follow a standardized scheme:
@@ -141,8 +140,8 @@ A **Service Request** is used when you want to order, expand, or request somethi
 
 1. Click **Tickets → Service Catalog** (`/tickets/create-request`).
 2. Select the desired service from the **Service Catalog** categories.
-3. Fill out the form-specific required fields (e.g., business justification, cost center, delivery location). When permitted by the Service Center and template, you may optionally submit the request **on behalf of** another user and add **co-requesters** (co-requested tickets also appear under **Tickets** and via the **"Co-Requested"** quick filter).
-4. Click **"Submit Request"**.
+3. In the two-column form, fill out **Subject**, **Justification** (including direct `Ctrl+V` screenshot paste), and—if defined by the service—the dedicated **Additional Information** card directly below on the left (e.g., cost center, delivery location). In the sticky right sidebar you manage **Requester & Co-Requesters** (optional *On Behalf Of* and co-requesters when permitted by the Service Center and template), **Classification** (Service Center, category, approval notice, and urgency), and **Attachments** in the exact same positions as in incident creation and the ticket detail view.
+4. Click **"Submit Request"** in the sticky footer bar at the bottom right.
 5. *Automated approval workflow:* If the service requires approval (e.g., budget exceeding €50), the request is automatically routed to your line manager or cost center owner for approval. You will be notified by email as soon as approval is granted.
 
 ### 4.1 Requesting New Software or a Cloud Solution (`AppProcurementController`, `/app-procurement/create`)

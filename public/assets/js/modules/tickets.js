@@ -35,46 +35,119 @@ function parseJsonAttribute(el, attrName, fallback) {
     }
 }
 
+function formatAttachmentSize(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 0) return '0 KB';
+    if (bytes >= 1024 * 1024) {
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 export function enableScreenshotPaste(textareaId, fileInputId, previewContainerId) {
     const textarea = document.getElementById(textareaId);
     const fileInput = document.getElementById(fileInputId);
     const previewContainer = document.getElementById(previewContainerId);
     if (!textarea || !fileInput) return;
 
-    function renderPreview(file) {
-        if (!previewContainer) return;
-        if (!file || !file.type.startsWith('image/')) {
-            previewContainer.style.display = 'none';
+    const attachmentCard = fileInput.closest('[data-attachment-card="true"]');
+    const countBadge = attachmentCard ? attachmentCard.querySelector('[data-attachment-count-badge="true"]') : null;
+    const emptyHint = attachmentCard ? attachmentCard.querySelector('[data-attachment-empty-hint="true"]') : null;
+    const isSidebarAttachmentCard = Boolean(attachmentCard);
+
+    function syncAttachmentCardState(hasFile, autoOpen = false) {
+        if (!isSidebarAttachmentCard) return;
+        if (countBadge) {
+            countBadge.textContent = hasFile ? '1' : '0';
+            countBadge.classList.toggle('badge-info', hasFile);
+            countBadge.classList.toggle('badge-neutral', !hasFile);
+        }
+        if (emptyHint) {
+            emptyHint.classList.toggle('d-none', hasFile);
+        }
+        if (hasFile && autoOpen && attachmentCard instanceof HTMLDetailsElement) {
+            attachmentCard.open = true;
+        }
+    }
+
+    function clearPreview() {
+        if (previewContainer) {
             previewContainer.innerHTML = '';
+            if (isSidebarAttachmentCard) {
+                previewContainer.classList.add('d-none');
+            } else {
+                previewContainer.style.display = 'none';
+            }
+        }
+        syncAttachmentCardState(false, false);
+    }
+
+    function bindRemoveButton() {
+        if (!previewContainer) return;
+        const removeBtn = previewContainer.querySelector('[data-attachment-remove-btn="true"]');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', () => {
+                fileInput.value = '';
+                clearPreview();
+            });
+        }
+    }
+
+    function renderPreview(file, source = 'selected') {
+        if (!file) {
+            clearPreview();
             return;
         }
 
-        const reader = new FileReader();
-        reader.addEventListener('load', (e) => {
-            const sizeKb = Math.round(file.size / 1024);
-            previewContainer.className = 'screenshot-preview-box';
-            previewContainer.style.display = 'flex';
+        const isImage = Boolean(file.type && file.type.startsWith('image/'));
+        if (!isSidebarAttachmentCard && !isImage) {
+            clearPreview();
+            return;
+        }
+
+        syncAttachmentCardState(true, true);
+        if (!previewContainer) return;
+
+        const sizeLabel = formatAttachmentSize(file.size);
+        const sizeMetaText = source === 'pasted'
+            ? t('tickets.attachment_pasted_size', { size: sizeLabel }, `${sizeLabel} (aus Zwischenablage eingefügt)`)
+            : t('tickets.attachment_selected_size', { size: sizeLabel }, `${sizeLabel} (ausgewählt)`);
+        const removeTitle = isImage
+            ? t('tickets.screenshot_remove_title', {}, 'Screenshot entfernen')
+            : t('tickets.attachment_remove_title', {}, 'Anhang entfernen');
+        const removeLabel = t('tickets.attachment_remove_btn', {}, 'Entfernen');
+
+        const renderMarkup = (thumbHtml) => {
+            if (isSidebarAttachmentCard) {
+                previewContainer.className = 'ticket-create-attachment-preview';
+                previewContainer.classList.remove('d-none');
+            } else {
+                previewContainer.className = 'screenshot-preview-box';
+                previewContainer.style.display = 'flex';
+            }
             previewContainer.innerHTML = `
-                <img src="${escapeHtml(e.target.result)}" alt="${escapeHtml(t('tickets.screenshot_preview_alt', {}, 'Vorschau'))}" class="screenshot-preview-img">
-                <div style="flex:1;min-width:0;font-size:0.82rem;">
-                    <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(file.name)}</div>
-                    <div class="text-muted" style="font-size:0.75rem;">${escapeHtml(t('tickets.screenshot_pasted_kb', { kb: sizeKb }, `${sizeKb} KB (aus Zwischenablage eingefügt)`))}</div>
+                ${thumbHtml}
+                <div class="ticket-create-attachment-meta">
+                    <div class="ticket-create-attachment-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
+                    <div class="text-muted ticket-create-attachment-size">${escapeHtml(sizeMetaText)}</div>
                 </div>
-                <button type="button" class="btn btn-sm btn-outline screenshot-remove-btn" title="${escapeHtml(t('tickets.screenshot_remove_title', {}, 'Screenshot entfernen'))}">
-                    &times; ${escapeHtml(t('tickets.screenshot_remove_btn', {}, 'Entfernen'))}
+                <button type="button" class="btn btn-sm btn-outline screenshot-remove-btn" data-attachment-remove-btn="true" title="${escapeHtml(removeTitle)}">
+                    &times; ${escapeHtml(removeLabel)}
                 </button>
             `;
+            bindRemoveButton();
+        };
 
-            const removeBtn = previewContainer.querySelector('button');
-            if (removeBtn) {
-                removeBtn.addEventListener('click', () => {
-                    fileInput.value = '';
-                    previewContainer.style.display = 'none';
-                    previewContainer.innerHTML = '';
-                });
-            }
-        });
-        reader.readAsDataURL(file);
+        if (isImage) {
+            const reader = new FileReader();
+            reader.addEventListener('load', (e) => {
+                const thumb = `<img src="${escapeHtml(e.target.result)}" alt="${escapeHtml(t('tickets.screenshot_preview_alt', {}, 'Vorschau'))}" class="screenshot-preview-img">`;
+                renderMarkup(thumb);
+            });
+            reader.readAsDataURL(file);
+        } else {
+            const iconHtml = '<span class="ticket-create-attachment-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></span>';
+            renderMarkup(iconHtml);
+        }
     }
 
     textarea.addEventListener('paste', (e) => {
@@ -102,7 +175,7 @@ export function enableScreenshotPaste(textareaId, fileInputId, previewContainerI
                     // DataTransfer nicht unterstützt
                 }
 
-                renderPreview(file);
+                renderPreview(file, 'pasted');
                 break;
             }
         }
@@ -110,11 +183,119 @@ export function enableScreenshotPaste(textareaId, fileInputId, previewContainerI
 
     fileInput.addEventListener('change', () => {
         if (fileInput.files && fileInput.files[0]) {
-            renderPreview(fileInput.files[0]);
+            renderPreview(fileInput.files[0], 'selected');
         } else {
             renderPreview(null);
         }
     });
+
+    if (fileInput.files && fileInput.files[0]) {
+        renderPreview(fileInput.files[0], 'selected');
+    } else {
+        syncAttachmentCardState(false, false);
+    }
+}
+
+/**
+ * Berechnet die nutzbare Höhe der rechten Ticket-Seitenleiste dynamisch anhand von
+ * .app-scroll-area, oberer Position (Toolbar/Banner) und .ticket-sticky-footer,
+ * damit aufgeklappte Karten beim Scrollen vollständig oberhalb der Sticky-Fußzeile erreichbar bleiben (F-115).
+ */
+function initTicketSidebarViewportBounds() {
+    const sidebar = document.querySelector('.ticket-detail-sidebar');
+    if (!(sidebar instanceof HTMLElement)) return;
+    if (sidebar.dataset.sidebarBoundsInit === '1') return;
+    sidebar.dataset.sidebarBoundsInit = '1';
+
+    const scrollArea = document.querySelector('.app-scroll-area');
+    const stickyFooterBar = document.querySelector('.ticket-sticky-footer');
+
+    const updateMaxHeight = () => {
+        if (window.innerWidth <= 1080) {
+            sidebar.style.removeProperty('--ticket-sidebar-max-height');
+            return;
+        }
+
+        const scrollRect = scrollArea instanceof HTMLElement
+            ? scrollArea.getBoundingClientRect()
+            : { top: 0, bottom: window.innerHeight, height: window.innerHeight };
+        const stickyBarHeight = stickyFooterBar instanceof HTMLElement ? stickyFooterBar.offsetHeight : 0;
+
+        // Effektiver Abstand der Seitenleiste ab Oberkante der .app-scroll-area (mindestens Sticky-Offset 16px)
+        const visibleTopOffset = Math.max(
+            16,
+            Math.round(sidebar.getBoundingClientRect().top - scrollRect.top)
+        );
+        const bottomClearance = stickyBarHeight + 20;
+        const maxPinnedHeight = Math.floor(scrollRect.height - 16 - bottomClearance);
+        const availableHeight = Math.floor(scrollRect.height - visibleTopOffset - bottomClearance);
+        const minUsableHeight = Math.min(300, Math.max(200, maxPinnedHeight));
+        const finalHeight = Math.max(minUsableHeight, Math.min(availableHeight, maxPinnedHeight));
+
+        if (Number.isFinite(finalHeight) && finalHeight > 0) {
+            sidebar.style.setProperty('--ticket-sidebar-max-height', `${finalHeight}px`);
+        }
+    };
+
+    let rafId = 0;
+    const scheduleUpdate = () => {
+        if (rafId) return;
+        rafId = window.requestAnimationFrame(() => {
+            rafId = 0;
+            updateMaxHeight();
+        });
+    };
+
+    updateMaxHeight();
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
+    if (scrollArea instanceof HTMLElement) {
+        scrollArea.addEventListener('scroll', scheduleUpdate, { passive: true });
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(scheduleUpdate);
+        if (scrollArea instanceof HTMLElement) ro.observe(scrollArea);
+        if (stickyFooterBar instanceof HTMLElement) ro.observe(stickyFooterBar);
+    }
+    document.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-dismiss-alert]')) {
+            scheduleUpdate();
+        }
+    });
+}
+
+/**
+ * Öffnet bei HTML5-Validierungsfehlern automatisch zugeklappte <details.card-collapsible>-Karten,
+ * damit Pflichtfelder fokussierbar bleiben und Fehlermeldungen sichtbar angezeigt werden (F-115).
+ */
+function initCollapsibleFormValidation(form) {
+    if (!form || form.dataset.collapsibleValidationInit === '1') return;
+    form.dataset.collapsibleValidationInit = '1';
+
+    const openCardsForInvalidFields = () => {
+        const closedCards = form.querySelectorAll('details.card-collapsible:not([open])');
+        closedCards.forEach((card) => {
+            if (card instanceof HTMLDetailsElement && card.querySelector(':invalid')) {
+                card.open = true;
+            }
+        });
+    };
+
+    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((btn) => {
+        btn.addEventListener('click', openCardsForInvalidFields);
+    });
+
+    form.addEventListener(
+        'invalid',
+        (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) return;
+            const enclosingCard = target.closest('details.card-collapsible');
+            if (enclosingCard instanceof HTMLDetailsElement && !enclosingCard.open) {
+                enclosingCard.open = true;
+            }
+        },
+        true
+    );
 }
 
 function initTicketList() {
@@ -679,31 +860,77 @@ function initCreateIncident() {
     const form = document.querySelector('form[action="/tickets/incident"]');
     if (!form) return;
 
+    initCollapsibleFormValidation(form);
+
     const incidentTemplates = parseJsonAttribute(form, 'data-incident-templates', []);
+    const priorityMeta = parseJsonAttribute(form, 'data-priority-meta', {});
+    const priorityBadges = form.querySelectorAll('[data-live-priority-badge="true"]');
+    const priorityBadgeClasses = ['badge-priority-p1', 'badge-priority-p2', 'badge-priority-p3', 'badge-priority-p4', 'badge-neutral'];
+    const levelWeights = { low: 1, medium: 2, high: 3, critical: 4 };
+
+    function computePriorityKey() {
+        const userPrioSelect = document.getElementById('user_priority');
+        if (userPrioSelect instanceof HTMLSelectElement) {
+            switch (userPrioSelect.value) {
+                case 'critical':
+                    return 'p1_critical';
+                case 'high':
+                    return 'p2_high';
+                case 'medium':
+                    return 'p3_medium';
+                case 'low':
+                default:
+                    return 'p4_low';
+            }
+        }
+
+        const impactEl = document.getElementById('impact');
+        const urgencyEl = document.getElementById('urgency');
+        const score = (levelWeights[impactEl?.value] || 1) + (levelWeights[urgencyEl?.value] || 1);
+        if (score >= 7) return 'p1_critical';
+        if (score >= 5) return 'p2_high';
+        if (score >= 3) return 'p3_medium';
+        return 'p4_low';
+    }
+
+    function syncIncidentPriorityBadge() {
+        if (priorityBadges.length === 0) return;
+        const key = computePriorityKey();
+        const meta = priorityMeta[key];
+        if (!meta) return;
+
+        priorityBadges.forEach((badge) => {
+            badge.textContent = meta.label;
+            priorityBadgeClasses.forEach((cls) => badge.classList.remove(cls));
+            badge.classList.add(meta.badgeClass || 'badge-neutral');
+        });
+    }
 
     function onUserPriorityChange(val) {
         const impactEl = document.getElementById('impact');
         const urgencyEl = document.getElementById('urgency');
-        if (!impactEl || !urgencyEl) return;
-        switch (val) {
-            case 'critical':
-                impactEl.value = 'critical';
-                urgencyEl.value = 'critical';
-                break;
-            case 'high':
-                impactEl.value = 'medium';
-                urgencyEl.value = 'high';
-                break;
-            case 'medium':
-                impactEl.value = 'medium';
-                urgencyEl.value = 'medium';
-                break;
-            case 'low':
-            default:
-                impactEl.value = 'low';
-                urgencyEl.value = 'low';
-                break;
+        if (impactEl && urgencyEl) {
+            switch (val) {
+                case 'critical':
+                    impactEl.value = 'critical';
+                    urgencyEl.value = 'critical';
+                    break;
+                case 'high':
+                    impactEl.value = 'medium';
+                    urgencyEl.value = 'high';
+                    break;
+                case 'medium':
+                    impactEl.value = 'medium';
+                    urgencyEl.value = 'medium';
+                    break;
+                case 'low':
+                default:
+                    impactEl.value = 'low';
+                    urgencyEl.value = 'low';
+                    break;
+            }
         }
+        syncIncidentPriorityBadge();
     }
 
     function applyTemplateData(data) {
@@ -712,6 +939,13 @@ function initCreateIncident() {
             if (titleEl) {
                 titleEl.value = data.default_title_prefix;
                 titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+        if (data.default_service_center_id) {
+            const scSelect = document.getElementById('service_center_id');
+            if (scSelect) {
+                scSelect.value = String(data.default_service_center_id);
+                scSelect.dispatchEvent(new Event('change', { bubbles: true }));
             }
         }
         if (data.category) {
@@ -729,6 +963,7 @@ function initCreateIncident() {
                     const opt = new Option(data.category, data.category, true, true);
                     catSelect.add(opt);
                 }
+                catSelect.dispatchEvent(new Event('change', { bubbles: true }));
             }
         }
         if (data.default_impact) {
@@ -750,13 +985,7 @@ function initCreateIncident() {
             const descEl = document.getElementById('description');
             if (descEl) descEl.value = data.default_description_template;
         }
-        if (data.default_service_center_id) {
-            const scSelect = document.getElementById('service_center_id');
-            if (scSelect) {
-                scSelect.value = String(data.default_service_center_id);
-                filterIncidentCategories();
-            }
-        }
+        syncIncidentPriorityBadge();
     }
 
     function filterIncidentCategories() {
@@ -822,18 +1051,66 @@ function initCreateIncident() {
         userPrio.addEventListener('change', () => onUserPriorityChange(userPrio.value));
     }
 
+    const impactSelect = document.getElementById('impact');
+    const urgencySelect = document.getElementById('urgency');
+    if (impactSelect instanceof HTMLSelectElement) {
+        impactSelect.addEventListener('change', syncIncidentPriorityBadge);
+    }
+    if (urgencySelect instanceof HTMLSelectElement) {
+        urgencySelect.addEventListener('change', syncIncidentPriorityBadge);
+    }
+
     const scSelect = document.getElementById('service_center_id');
     if (scSelect) {
         scSelect.addEventListener('change', filterIncidentCategories);
     }
 
+    const cmdbSelect = form.querySelector('[data-cmdb-ci-select="true"]');
+    const cmdbCountBadge = form.querySelector('[data-cmdb-count-badge="true"]');
+    if (cmdbSelect instanceof HTMLSelectElement && cmdbCountBadge) {
+        const syncCmdbBadge = () => {
+            const hasCi = cmdbSelect.value !== '';
+            cmdbCountBadge.textContent = hasCi ? '1' : '0';
+            cmdbCountBadge.classList.toggle('badge-info', hasCi);
+            cmdbCountBadge.classList.toggle('badge-neutral', !hasCi);
+        };
+        cmdbSelect.addEventListener('change', syncCmdbBadge);
+        syncCmdbBadge();
+    }
+
     filterIncidentCategories();
+    syncIncidentPriorityBadge();
     enableScreenshotPaste('description', 'attachment', 'description-screenshot-preview');
 }
 
 function initCreateRequest() {
     const form = document.querySelector('form[action="/tickets/request"]');
     if (!form) return;
+
+    initCollapsibleFormValidation(form);
+
+    const urgencyMeta = parseJsonAttribute(form, 'data-urgency-meta', {});
+    const urgencyBadges = form.querySelectorAll('[data-live-urgency-badge="true"]');
+    const urgencySelect = document.getElementById('urgency');
+    const urgencyBadgeClasses = ['badge-danger', 'badge-warning', 'badge-info', 'badge-neutral'];
+
+    function syncRequestUrgencyBadge() {
+        if (!(urgencySelect instanceof HTMLSelectElement) || urgencyBadges.length === 0) return;
+        const meta = urgencyMeta[urgencySelect.value];
+        if (!meta) return;
+        urgencyBadges.forEach((badge) => {
+            badge.textContent = meta.label;
+            urgencyBadgeClasses.forEach((cls) => badge.classList.remove(cls));
+            badge.classList.add(meta.badgeClass || 'badge-neutral');
+        });
+    }
+
+    if (urgencySelect instanceof HTMLSelectElement) {
+        urgencySelect.addEventListener('change', syncRequestUrgencyBadge);
+        syncRequestUrgencyBadge();
+    }
+
+    enableScreenshotPaste('description', 'attachment', 'request-screenshot-preview');
 
     const dynamicGroups = document.querySelectorAll('.custom-field-group[data-depends-field]');
     const cmdbCiSelects = document.querySelectorAll('.cmdb-ci-select');
@@ -1827,4 +2104,5 @@ export function initTickets() {
     initCreateRequest();
     initCreateChange();
     initTicketDetail();
+    initTicketSidebarViewportBounds();
 }

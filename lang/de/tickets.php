@@ -207,6 +207,10 @@ return [
         'pagination_page_of'                   => 'Seite {page} von {pages}',
     ],
 
+    'create_common' => [
+        'attachment_paste_hint' => 'Dateien bis 10 MB auswählen oder Screenshots per Strg+V in die Beschreibung einfügen.',
+    ],
+
     'create_incident' => [
         'linked_ci_label'        => 'Verknüpftes Gerät / System (CI):',
         'select_ci_label'        => 'Betroffenes Gerät / System (CMDB, optional)',
@@ -240,8 +244,9 @@ return [
         'empty_desc'              => 'Für deinen Suchbegriff bzw. Filter wurden keine passenden Leistungen gefunden.',
         'btn_reset_filters'       => 'Filter zurücksetzen',
 
-        'btn_back_to_catalog'     => 'Zurück zum Katalog',
-        'btn_other_service'       => 'Andere Leistung',
+        'btn_back_to_catalog'           => 'Zurück zum Katalog',
+        'btn_other_service'             => 'Andere Leistung',
+        'classification_approval_label' => 'Genehmigung',
         'title_placeholder'       => 'Kurzer Titel',
         'custom_fields_legend'    => 'Zusatzangaben',
         'cmdb_loading_option'     => '– CMDB-Objekt laden... –',
@@ -876,6 +881,8 @@ return [
     'co_requesters' => [
         'card_heading'                  => 'Melder & Mitmelder',
         'primary_label'                 => 'Hauptmelder',
+        'primary_self_fallback'         => 'Du selbst',
+        'disabled_for_request_hint'     => 'Für diese Leistung bzw. dieses Service-Center sind „Im Auftrag“ und Mitmelder für Endanwender deaktiviert.',
         'created_on_behalf_badge'       => 'Erstellt von {creator} im Auftrag von {requester}',
         'co_requesters_subheading'      => 'Weitere Melder (Mitmelder)',
         'empty_list'                    => 'Keine weiteren Melder eingetragen.',

@@ -112,19 +112,18 @@ Wenn in deiner ServiceAnker-Instanz das klassische Helpdesk-Ticketing deaktivier
 Eine Störung (Incident) liegt vor, wenn ein bestehender IT-Dienst unterbrochen ist oder fehlerhaft arbeitet (z. B. Monitor bleibt schwarz, Druckauftrag schlägt fehl, VPN bricht ab).
 
 ### 3.1 Schritt-für-Schritt-Anleitung
-1. Klicke in der Hauptnavigation auf **Tickets → Störung melden** (`/tickets/create-incident`).
-2. Wähle das zuständige **Service-Center** (z. B. *IT Service Desk*). Die auswählbaren **Kategorien** passen sich automatisch dynamisch an den gewählten Bereich an.
-3. Gib einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*).
-4. **Smart-Search Ticket Deflection (Live-Lösungssuche):**
+1. Klicke in der Hauptnavigation auf **Tickets → Störung melden** (`/tickets/create-incident`). Das Erfassungsformular entspricht im Aufbau der späteren Ticket-Bearbeitungssicht: links gibst du Vorlage, Titel, Service-Center, Kategorie und Beschreibung ein, rechts findest du in der mitlaufenden Seitenleiste die einklappbaren Karten **Melder & Mitmelder**, **Klassifizierung**, **Verknüpfte Geräte / Systeme (CMDB)** (sofern verfügbar bzw. vorausgewählt) und **Dateianhänge**.
+2. Gib links einen aussagekräftigen **Titel** ein (z. B. *„Drucker im 2. OG druckt streifig“*) und wähle darunter das zuständige **Service-Center** (z. B. *IT Service Desk*). Die auswählbaren **Kategorien** passen sich automatisch dynamisch an den gewählten Bereich an.
+3. **Smart-Search Ticket Deflection (Live-Lösungssuche):**
    * Bereits während des Tippens durchsucht das System im Hintergrund die Wissensdatenbank nach passenden Artikeln.
    * Erscheint ein treffender Vorschlag, klicke darauf, um die Anleitung sofort einzusehen.
    * Hat die Anleitung geholfen? Klicke auf **„Problem gelöst (kein Ticket nötig)“** – Du sparst Wartezeit und entlastest den Support!
-5. Falls keine Sofortlösung gefunden wurde:
-   * Beschreibe das Fehlerbild im Textfeld **Beschreibung** so präzise wie möglich.
-   * Wähle **Auswirkung** (*Betrifft nur mich* bis *Ganze Abteilung*) und **Dringlichkeit**.
-   * **Optional – Im Auftrag melden & weitere Melder (Mitmelder):** Sofern im gewählten Service-Center freigegeben, kannst du die Störung über **Im Auftrag von** für eine andere Person melden (du bleibst dabei automatisch als Mitmelder beteiligt) sowie bis zu 20 aktive Benutzer als **Weitere Melder (Mitmelder)** hinzufügen. Mitmelder erhalten alle öffentlichen Updates und können auf Rückfragen antworten oder sich später über **„Ticket verlassen“** selbst austragen; interne Bearbeiter-Notizen bleiben stets verborgen.
-   * Hänge Screenshots oder Fehlermeldungen an (siehe [Kapitel 7](#7-dateianhänge-hochladen--herunterladen)).
-6. Klicke auf **„Störung absenden“**. Du erhältst umgehend eine Bestätigung mit deiner Ticketnummer.
+4. Falls keine Sofortlösung gefunden wurde:
+   * Beschreibe das Fehlerbild links im Textfeld **Beschreibung** so präzise wie möglich (Screenshots kannst du direkt per `Strg+V` einfügen – die Karte **Dateianhänge** rechts klappt dann automatisch mit Vorschau auf).
+   * Wähle rechts unter **Klassifizierung** deine Dringlichkeits-Einschätzung bzw. (als Bearbeiter) **Auswirkung** und **Dringlichkeit** (das Live-Badge zeigt sofort die resultierende Priorität).
+   * **Optional – Melder & Mitmelder:** Sofern im gewählten Service-Center freigegeben, kannst du die Störung rechts in der Karte **Melder & Mitmelder** über **Im Namen von (Melder)** für eine andere Person melden (du bleibst dabei automatisch als Mitmelder beteiligt) sowie bis zu 20 aktive Benutzer als **Weitere Melder / Mitmelder** hinzufügen. Mitmelder erhalten alle öffentlichen Updates und können auf Rückfragen antworten oder sich später über **„Ticket verlassen“** selbst austragen; interne Bearbeiter-Notizen bleiben stets verborgen.
+   * Hänge bei Bedarf weitere Dateien in der Karte **Dateianhänge** an (siehe [Kapitel 7](#7-dateianhänge-hochladen--herunterladen)).
+5. Klicke in der fixen Fußzeile unten rechts auf **„Störung melden“**. Du erhältst umgehend eine Bestätigung mit deiner Ticketnummer.
 
 ### 3.2 Einheitliches Ticketnummern-Format
 In ServiceAnker werden Vorgangsnummern nach einem einheitlichen Schema geführt:
@@ -141,8 +140,8 @@ Eine Serviceanfrage liegt vor, wenn du etwas Neues bestellen, erweitern oder anf
 
 1. Klicke auf **Tickets → Serviceanfrage stellen** (`/tickets/create-request`).
 2. Wähle die gewünschte Leistung aus den Kategorien des **Servicekatalogs**.
-3. Fülle die formularspezifischen Pflichtfelder aus (z. B. Begründung, Kostenstelle, Lieferort). Sofern Service-Center und Vorlage es erlauben, kannst du die Anfrage optional **im Auftrag** einer anderen Person stellen und zusätzliche **Mitmelder** eintragen (diese erscheinen ebenso wie eigene Tickets unter **Tickets** bzw. im Schnellfilter **„Mitgemeldet“**).
-4. Klicke auf **„Anfrage einreichen“**.
+3. Fülle im 2-Spalten-Formular links **Betreff**, **Begründung** (inkl. Screenshot-Einfügen per `Strg+V`) und – sofern vorhanden – die separate Karte **Zusatzangaben** direkt darunter aus (z. B. Kostenstelle, Lieferort). Rechts in der mitlaufenden Seitenleiste steuerst du an derselben Stelle wie bei Störungen und in der Bearbeitungssicht **Melder & Mitmelder** (optional *Im Namen von* und Mitmelder, sofern Service-Center und Vorlage es erlauben), **Klassifizierung** (Service-Center, Kategorie, Genehmigungshinweis und Dringlichkeit) sowie **Dateianhänge**.
+4. Klicke in der fixen Fußzeile unten rechts auf **„Anfrage einreichen“**.
 5. *Automatischer Genehmigungsprozess:* Ist für die Leistung eine Freigabe erforderlich (z. B. Budget über 50 €), wird der Antrag automatisch deinem disziplinarischen Vorgesetzten bzw. dem Kostenstellenleiter zur Genehmigung vorgelegt. Du wirst per E-Mail informiert, sobald die Freigabe erfolgt ist.
 
 ### 4.1 Neue Software oder Cloud-Lösung beantragen (`AppProcurementController`, `/app-procurement/create`)

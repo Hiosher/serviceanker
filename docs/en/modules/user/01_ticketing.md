@@ -60,12 +60,11 @@ stateDiagram-v2
 
 ### 3.1 For End Users (Requesters): Reporting Incidents & Ordering Services
 1. **Report an Incident (`/tickets/create-incident`):**
-   * Select the responsible **Service Center** and **Category**.
-   * Enter a **Title**. Review the automatically displayed Knowledge Base suggestions (*Smart-Search Ticket Deflection*). If an article solves your issue, click **"Problem solved (no ticket needed)"**.
-   * Otherwise, add a description, choose *Impact* and *Urgency*, optionally specify another user under **On Behalf Of** or up to 20 active **Additional Requesters (Co-Requesters)** (when permitted by the Service Center), optionally attach files, and click **Submit Incident**.
+   * The creation form follows the same **two-column layout** as the ticket detail view: on the left are template selection, **Subject** (with *Smart-Search Ticket Deflection*), **Service Center**, **Category**, and **Description** (supporting `Ctrl+V` screenshot paste); in the sticky right sidebar are the collapsible cards **Requester & Co-Requesters**, **Classification**, **Linked Devices / Systems (CMDB)** (when enabled or preselected), and **Attachments**.
+   * If a suggested Knowledge Base article solves your issue, click **"Problem solved (no ticket needed)"**. Otherwise, select Service Center and Category and complete the description on the left, set Urgency/Priority (with live badge) in **Classification**, optionally specify another user (*On Behalf Of*) or up to 20 **Co-Requesters** in **Requester & Co-Requesters** (when permitted by the Service Center), attach files under **Attachments**, and click **Report Incident** in the sticky footer bar.
 2. **Submit a Service Request (`/tickets/create-request`):**
    * Choose the desired offering from the Service Catalog.
-   * Complete the dynamic custom fields (including any CMDB asset selection, conditionally required fields, and optional **On Behalf Of** / **Co-Requesters** when permitted by the Service Center and template) and submit the request.
+   * In the matching two-column form, fill out **Subject**, **Justification** (also supporting `Ctrl+V` screenshot paste), and—when defined—the separate **Additional Information** card directly below on the left (including any CMDB asset selection and conditionally required fields). On the right, manage **Requester & Co-Requesters** (when permitted by the Service Center and template), **Classification**, and **Attachments** in the exact same positions, then submit via the sticky footer bar.
 3. **Answer Follow-Up Questions, Manage Co-Requesters & Confirm Resolution (`/tickets/{id}`):**
    * If your ticket is in *Waiting for Reply* status, both primary requesters and active co-requesters can post a comment or reply directly via email — automatically transitioning the ticket back to *In Progress*.
    * In the ticket list, co-requested tickets appear in **"My Tickets"** (with *Co-Requester* / *On Behalf Of* badges) and under the **"Co-Requested"** quick filter. Primary requesters manage co-requesters on open tickets in the **"Requesters & Co-Requesters"** sidebar card; co-requesters can remove themselves anytime via **"Leave Ticket"**.
