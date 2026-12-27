@@ -14,7 +14,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
 <?php $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage'); ?>
 <div class="card">
     <?php if ($canManageImportTemplates): ?>
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <div class="action-group">
             <a href="/data/templates/import" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.import_wizard.btn_manage_templates') ?></a>
         </div>
@@ -52,7 +52,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="mode"><?= _e('admin_templates.data.import_wizard.step3_mode') ?></label>
                         <select id="mode" name="mode" class="form-control">
                             <?php foreach (ImportMode::cases() as $m): ?>
@@ -64,7 +64,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
                         <small class="text-muted"><?= _e('admin_templates.data.import_wizard.step3_hint') ?></small>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="transaction_mode"><?= _e('admin_templates.data.import_wizard.step4_tx_mode') ?></label>
                         <select id="transaction_mode" name="transaction_mode" class="form-control">
                             <?php foreach (ImportTransactionMode::cases() as $tm): ?>
@@ -90,7 +90,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
             <div>
                 <div class="flex-between mb-lg">
                     <div>
-                        <h3 class="mt-0 mb-0"><?= _e('admin_templates.data.import_wizard.report_heading', ['filename' => $preview->filename]) ?></h3>
+                        <h3 class="mt-none mb-none"><?= _e('admin_templates.data.import_wizard.report_heading', ['filename' => $preview->filename]) ?></h3>
                         <small class="text-muted">
                             <?= _e('admin_templates.data.import_wizard.meta_template') ?> <strong><?= e($preview->templateName) ?></strong> (<?= e($preview->domain) ?> / <?= e($preview->entityType) ?>) |
                             <?= _e('admin_templates.data.import_wizard.meta_strategy') ?> <strong><?= e($preview->mode->label()) ?></strong> |
@@ -133,7 +133,7 @@ $selectedTplId = (int) ($_GET['template_id'] ?? ($preview?->templateId ?? 0));
 
                 <h4><?= _e('admin_templates.data.import_wizard.sample_heading', ['count' => count($preview->sampleRows)]) ?></h4>
                 <div class="import-preview-scroll">
-                    <table class="table table-hover table-sm mb-0">
+                    <table class="table table-hover table-sm mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_templates.data.import_wizard.th_row') ?></th>

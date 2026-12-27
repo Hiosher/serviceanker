@@ -26,7 +26,7 @@ declare(strict_types=1);
         <h2><?= _e('vulnerabilities.campaigns.table_heading') ?></h2>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.col.number') ?></th>
@@ -43,11 +43,11 @@ declare(strict_types=1);
                 <?php else: ?>
                     <?php foreach ($campaigns as $camp): ?>
                         <tr>
-                            <td class="text-mono fw-bold"><a href="/vulnerabilities/campaigns/<?= (int) $camp->id ?>"><?= e($camp->campaignNumber) ?></a></td>
-                            <td><a href="/vulnerabilities/campaigns/<?= (int) $camp->id ?>" class="fw-bold"><?= e($camp->title) ?></a></td>
+                            <td class="text-mono text-bold"><a href="/vulnerabilities/campaigns/<?= (int) $camp->id ?>"><?= e($camp->campaignNumber) ?></a></td>
+                            <td><a href="/vulnerabilities/campaigns/<?= (int) $camp->id ?>" class="text-bold"><?= e($camp->title) ?></a></td>
                             <td><?= e($camp->serviceCenterName ?? ('SC #' . $camp->serviceCenterId)) ?></td>
                             <td>
-                                <span class="text-mono small"><?= (int) $camp->resolvedFindings ?> / <?= (int) $camp->totalFindings ?> (<?= e(format_number($camp->progressPercent(), 0)) ?>%)</span>
+                                <span class="text-mono text-sm"><?= (int) $camp->resolvedFindings ?> / <?= (int) $camp->totalFindings ?> (<?= e(format_number($camp->progressPercent(), 0)) ?>%)</span>
                             </td>
                             <td><span class="badge <?= e($camp->status->badgeClass()) ?>"><?= e($camp->status->label()) ?></span></td>
                             <td><?= $camp->targetDueAt !== null ? e(format_date($camp->targetDueAt)) : '–' ?></td>
@@ -64,17 +64,17 @@ declare(strict_types=1);
 <div id="modal-create-campaign" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.campaigns.modal_create_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('vulnerabilities.campaigns.modal_create_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-campaign" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/vulnerabilities/campaigns" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="camp_title"><?= _e('vulnerabilities.form.title') ?> *</label>
                     <input type="text" id="camp_title" name="title" class="form-control" required>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="camp_sc"><?= _e('vulnerabilities.filter.service_center') ?> *</label>
                     <select id="camp_sc" name="service_center_id" class="form-control" required>
                         <?php foreach ($serviceCenters as $sc): ?>
@@ -83,15 +83,15 @@ declare(strict_types=1);
                     </select>
                 </div>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="camp_due"><?= _e('vulnerabilities.campaigns.col_due') ?></label>
                 <input type="date" id="camp_due" name="target_due_at" class="form-control">
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="camp_desc"><?= _e('vulnerabilities.form.description') ?></label>
                 <textarea id="camp_desc" name="description" class="form-control" rows="2"></textarea>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="camp_findings"><?= _e('vulnerabilities.campaigns.select_findings') ?></label>
                 <select id="camp_findings" name="finding_ids[]" class="form-control" multiple size="6">
                     <?php foreach ($openFindings as $f): ?>

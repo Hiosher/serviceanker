@@ -67,7 +67,7 @@ function slugifyUnderscore(text) {
 
 function setVisible(el, visible) {
     if (!el) return;
-    el.classList.toggle('d-none', !visible);
+    el.classList.toggle('is-hidden', !visible);
 }
 
 export function initAdminTemplates() {

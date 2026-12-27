@@ -38,10 +38,10 @@ declare(strict_types=1);
         <div class="grid-two-col">
             <dl class="meta-list">
                 <dt><?= _e('cmdb.label.meta_ci_number') ?></dt>
-                <dd class="text-mono fw-bold"><code><?= e($ci->ciNumber) ?></code></dd>
+                <dd class="text-mono text-bold"><code><?= e($ci->ciNumber) ?></code></dd>
 
                 <dt><?= _e('cmdb.label.meta_asset_tag') ?></dt>
-                <dd class="text-mono fw-bold"><?= e($ci->assetTag ?? '–') ?></dd>
+                <dd class="text-mono text-bold"><?= e($ci->assetTag ?? '–') ?></dd>
 
                 <dt><?= _e('cmdb.label.meta_barcode') ?></dt>
                 <dd class="text-mono"><?= e($barcodeVal) ?></dd>

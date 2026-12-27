@@ -84,7 +84,7 @@ $csrfToken = Session::getCsrfToken();
 <div class="card">
     <div class="card-body">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th class="adm-tpl-th-sort"><?= _e('admin_templates.common.sort_short') ?></th>

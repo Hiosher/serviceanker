@@ -47,7 +47,7 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
     <div class="card-body">
 
         <?php if (empty($templates)): ?>
-            <p class="text-muted mb-0"><?= _e('admin_templates.data.templates_import.empty') ?></p>
+            <p class="text-muted mb-none"><?= _e('admin_templates.data.templates_import.empty') ?></p>
         <?php else: ?>
             <div class="table-responsive">
                 <table class="table table-hover">

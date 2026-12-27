@@ -80,7 +80,7 @@ $disabledAttr = $canManageSso ? '' : ' disabled';
                                 </button>
                             <?php endif; ?>
                         </div>
-                        <div id="test-connection-result" class="d-none"></div>
+                        <div id="test-connection-result" class="is-hidden"></div>
                     </div>
 
                     <div class="adm-sso-redirect-box">
@@ -123,7 +123,7 @@ $disabledAttr = $canManageSso ? '' : ' disabled';
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="scopes"><?= _e('admin_settings.sso.scopes_label') ?></label>
                         <input
                             type="text"

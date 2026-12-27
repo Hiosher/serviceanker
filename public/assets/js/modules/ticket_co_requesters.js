@@ -79,7 +79,7 @@ function initCreateFormCoRequesterPickers() {
             if (primaryMetaEl instanceof HTMLElement) {
                 const parts = [displayDept, displayEmail].filter((v) => v && v.trim() !== '');
                 primaryMetaEl.textContent = parts.join(' \u00b7 ');
-                primaryMetaEl.classList.toggle('d-none', parts.length === 0);
+                primaryMetaEl.classList.toggle('is-hidden', parts.length === 0);
             }
         }
 
@@ -124,7 +124,7 @@ function initCreateFormCoRequesterPickers() {
 
                     chipsWrap.appendChild(chip);
                 });
-                chipsWrap.classList.toggle('d-none', selectedUsers.size === 0);
+                chipsWrap.classList.toggle('is-hidden', selectedUsers.size === 0);
             }
             syncCountBadge();
         }
@@ -213,7 +213,7 @@ function initCreateFormCoRequesterPickers() {
                 }
                 controlsWrap.classList.add('is-disabled');
                 if (restrictedHint instanceof HTMLElement) {
-                    restrictedHint.classList.remove('d-none');
+                    restrictedHint.classList.remove('is-hidden');
                 }
                 if (sectionWrap instanceof HTMLDetailsElement) {
                     sectionWrap.open = false;
@@ -232,7 +232,7 @@ function initCreateFormCoRequesterPickers() {
                 }
                 controlsWrap.classList.remove('is-disabled');
                 if (restrictedHint instanceof HTMLElement) {
-                    restrictedHint.classList.add('d-none');
+                    restrictedHint.classList.add('is-hidden');
                 }
                 syncPrimaryRequesterCard();
                 syncCountBadge();
@@ -299,7 +299,7 @@ function initTransferConfidentialCoRequesterWarning() {
     function syncWarning() {
         const opt = targetSelect.options[targetSelect.selectedIndex];
         const restricts = Boolean(opt && opt.getAttribute('data-restricts-co-requesters') === '1');
-        warningBox.classList.toggle('d-none', !restricts);
+        warningBox.classList.toggle('is-hidden', !restricts);
         actionRadios.forEach((r) => {
             if (r instanceof HTMLInputElement) {
                 r.disabled = !restricts;

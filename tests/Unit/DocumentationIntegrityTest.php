@@ -735,6 +735,36 @@ final class DocumentationIntegrityTest
             'views/vulnerabilities/show.php' => 1,
         ];
 
+        // Verbindliches ServiceAnker-Utility-System (GUI-08):
+        // (1) Hartes Verbot von Bootstrap-Utility- & Alt-Klassen in CSS, Views und JS
+        // (2) Harte Existenzprüfung aller genutzten ServiceAnker-Utility-Namensräume gegen main.css & components.css
+        $bootstrapUtilityCore = 'd-(?:none|flex|inline-flex|block|inline|inline-block|grid)'
+            . '|flex-wrap|align-items-[a-z-]+|justify-content-[a-z-]+|gap-[0-5]|(?:m|p)[trblxyse]?-[0-5]'
+            . '|fw-[a-z-]+|font-weight-bold|fs-[1-6]|small|h[1-6]|row'
+            . '|col(?:-(?:auto|[0-9]+|(?:xs|sm|md|lg|xl|xxl)(?:-(?:auto|[0-9]+))?))?'
+            . '|badge-secondary|btn-(?:warning|info|success)';
+        $bootstrapTokenPattern = '/(?<![a-zA-Z0-9_-])(' . $bootstrapUtilityCore . ')(?![a-zA-Z0-9_-])/';
+        $bootstrapCssSelectorPattern = '/\.(' . $bootstrapUtilityCore . ')(?![a-zA-Z0-9_-])/';
+        $utilityNamespacePattern = '/(?<![a-zA-Z0-9_-])((?:m|p)[trblxyse]?-[a-z0-9-]+|gap-[a-z0-9-]+|flex-[a-z0-9-]+|items-[a-z0-9-]+|is-[a-z0-9-]+|text-[a-z0-9-]+|inline-cluster|form-hint)(?![a-zA-Z0-9_-])/';
+
+        $cssFiles = glob($this->rootDir . '/public/assets/css/*.css') ?: [];
+        sort($cssFiles);
+        $definedCssClasses = [];
+        foreach ($cssFiles as $cssPath) {
+            $relCss = str_replace('\\', '/', substr($cssPath, strlen($this->rootDir) + 1));
+            $cleanCss = (string) preg_replace('/\/\*.*?\*\//s', '', (string) file_get_contents($cssPath));
+            $cleanCss = (string) preg_replace('/url\([^)]*\)|"[^"]*"|\'[^\']*\'/', '', $cleanCss);
+            if (preg_match($bootstrapCssSelectorPattern, $cleanCss, $mCssBs)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relCss': Verbotener Bootstrap-Utility-/Alt-Selektor '.{$mCssBs[1]}'.");
+            }
+            if (preg_match_all('/\.([a-zA-Z_-][a-zA-Z0-9_-]*)/', $cleanCss, $mCssDef)) {
+                foreach ($mCssDef[1] as $definedClass) {
+                    $definedCssClasses[$definedClass] = true;
+                }
+            }
+            $this->assertions++;
+        }
+
         $viewIter = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($this->rootDir . '/views', \FilesystemIterator::SKIP_DOTS)
         );
@@ -833,6 +863,39 @@ final class DocumentationIntegrityTest
                     throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.1) in '$relView': Direkter Service-/Repository-Aufruf '{$mSvc[1]}'.");
                 }
             }
+
+            $viewClassChunks = [];
+            foreach ([
+                '/\sclass\s*=\s*"((?:[^"\\\\]|\\\\.|<\?.*?\?>)*)"/s',
+                "/\sclass\s*=\s*'((?:[^'\\\\]|\\\\.|<\?.*?\?>)*)'/s",
+            ] as $classAttrRegex) {
+                if (preg_match_all($classAttrRegex, $viewContent, $mClassAttr)) {
+                    foreach ($mClassAttr[1] as $rawClassAttr) {
+                        $viewClassChunks[] = (string) preg_replace('/<\?.*?\?>/s', ' ', $rawClassAttr);
+                        if (preg_match_all('/<\?.*?\?>/s', $rawClassAttr, $mPhpInClass)) {
+                            foreach ($mPhpInClass[0] as $phpExpr) {
+                                if (preg_match_all('/(?:[\?:]|=>|\?\?|\becho\b|\breturn\b|<\?=)\s*[\'"]([a-zA-Z0-9_ -]+)[\'"]/', $phpExpr, $mPhpLit)) {
+                                    foreach ($mPhpLit[1] as $litVal) {
+                                        $viewClassChunks[] = $litVal;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            foreach ($viewClassChunks as $classChunk) {
+                if (preg_match($bootstrapTokenPattern, $classChunk, $mViewBs)) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relView': Verbotene Bootstrap-Utility-Klasse '{$mViewBs[1]}'.");
+                }
+                if (preg_match_all($utilityNamespacePattern, $classChunk, $mViewUtil)) {
+                    foreach ($mViewUtil[1] as $utilTok) {
+                        if (!isset($definedCssClasses[$utilTok])) {
+                            throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relView': Undefinierte Utility-Klasse '$utilTok' (nicht in main.css/components.css definiert).");
+                        }
+                    }
+                }
+            }
             $this->assertions++;
         }
 
@@ -881,12 +944,74 @@ final class DocumentationIntegrityTest
                 continue;
             }
             $relJs = str_replace('\\', '/', substr($jsFile->getPathname(), strlen($this->rootDir) + 1));
-            if ($relJs === 'public/assets/js/modules/modal.js') {
-                continue;
-            }
             $jsContent = (string) file_get_contents($jsFile->getPathname());
-            if (preg_match('/\bsa-toast-container\b|className\s*=\s*[\'"`][^\'"`]*\bsa-toast\b/', $jsContent)) {
+            if ($relJs !== 'public/assets/js/modules/modal.js' && preg_match('/\bsa-toast-container\b|className\s*=\s*[\'"`][^\'"`]*\bsa-toast\b/', $jsContent)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relJs': Manuelle .sa-toast-DOM-Erzeugung außerhalb von modal.js.");
+            }
+            if (preg_match_all('/(?:querySelector(?:All)?|closest|matches)\s*\(\s*[\'"`]([^\'"`]+)[\'"`]/', $jsContent, $mJsSel)) {
+                foreach ($mJsSel[1] as $selStr) {
+                    if (preg_match($bootstrapCssSelectorPattern, $selStr, $mJsSelBs)) {
+                        throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relJs': Verbotener Bootstrap-Utility-Selektor '.{$mJsSelBs[1]}' in DOM-Abfrage.");
+                    }
+                }
+            }
+            if (preg_match('/(?<=[\'"`\s,>+~])\.(' . $bootstrapUtilityCore . ')(?![a-zA-Z0-9_-])/', $jsContent, $mJsDotBs)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relJs': Verbotener Bootstrap-Utility-Selektor '.{$mJsDotBs[1]}'.");
+            }
+            $jsClassChunks = [];
+            if (preg_match_all('/\bclass\s*=\s*"([^"]+)"/', $jsContent, $mJsClassDq)) {
+                foreach ($mJsClassDq[1] as $rawJsAttr) {
+                    $jsClassChunks[] = (string) preg_replace('/\$\{[^}]+\}/', ' ', $rawJsAttr);
+                    if (preg_match_all('/\$\{([^}]+)\}/', $rawJsAttr, $mJsInterp)) {
+                        foreach ($mJsInterp[1] as $interpExpr) {
+                            if (preg_match_all('/(?:[\?:]|\?\?|\|\|)\s*[\'"]([a-zA-Z0-9_ -]+)[\'"]/', $interpExpr, $mJsLit)) {
+                                foreach ($mJsLit[1] as $litVal) {
+                                    $jsClassChunks[] = $litVal;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (preg_match_all("/\bclass\s*=\s*'([^']+)'/", $jsContent, $mJsClassSq)) {
+                foreach ($mJsClassSq[1] as $rawJsAttr) {
+                    $jsClassChunks[] = $rawJsAttr;
+                }
+            }
+            if (preg_match_all('/classList\.(?:add|remove|toggle|contains)\s*\(([^)]+)\)/', $jsContent, $mJsCl)) {
+                foreach ($mJsCl[1] as $clArgs) {
+                    if (preg_match_all('/[\'"]([a-zA-Z0-9_ -]+)[\'"]/', $clArgs, $mJsClArg)) {
+                        foreach ($mJsClArg[1] as $litVal) {
+                            $jsClassChunks[] = $litVal;
+                        }
+                    }
+                }
+            }
+            if (preg_match_all('/\.className\s*\+?=\s*[\'"`]([^\'"`]+)[\'"`]/', $jsContent, $mJsCn)) {
+                foreach ($mJsCn[1] as $rawJsCn) {
+                    $jsClassChunks[] = (string) preg_replace('/\$\{[^}]+\}/', ' ', $rawJsCn);
+                    if (preg_match_all('/\$\{([^}]+)\}/', $rawJsCn, $mJsInterp)) {
+                        foreach ($mJsInterp[1] as $interpExpr) {
+                            if (preg_match_all('/(?:[\?:]|\?\?|\|\|)\s*[\'"]([a-zA-Z0-9_ -]+)[\'"]/', $interpExpr, $mJsLit)) {
+                                foreach ($mJsLit[1] as $litVal) {
+                                    $jsClassChunks[] = $litVal;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            foreach ($jsClassChunks as $jsChunk) {
+                if (preg_match($bootstrapTokenPattern, $jsChunk, $mJsBs)) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relJs': Verbotene Bootstrap-Utility-Klasse '{$mJsBs[1]}'.");
+                }
+                if (preg_match_all($utilityNamespacePattern, $jsChunk, $mJsUtil)) {
+                    foreach ($mJsUtil[1] as $utilTok) {
+                        if (!isset($definedCssClasses[$utilTok])) {
+                            throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relJs': Undefinierte Utility-Klasse '$utilTok' (nicht in main.css/components.css definiert).");
+                        }
+                    }
+                }
             }
             $this->assertions++;
         }

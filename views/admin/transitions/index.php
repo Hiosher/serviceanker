@@ -133,9 +133,9 @@ $ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
                 </span>
             </div>
 
-            <div class="card-body p-0">
+            <div class="card-body p-none">
                 <div class="table-responsive">
-                    <table class="table adm-set-matrix-table mb-0">
+                    <table class="table adm-set-matrix-table mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_settings.transitions.matrix_from') ?> <?= svg_icon('arrow-down') ?> / <?= _e('admin_settings.transitions.matrix_to') ?> <?= svg_icon('arrow-right') ?></th>
@@ -196,9 +196,9 @@ $ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
                 <h2 class="adm-set-card-title"><?= _e('admin_settings.transitions.requester_matrix_heading') ?></h2>
             </div>
 
-            <div class="card-body p-0">
+            <div class="card-body p-none">
                 <div class="table-responsive">
-                    <table class="table adm-set-matrix-table mb-0">
+                    <table class="table adm-set-matrix-table mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_settings.transitions.matrix_from') ?> <?= svg_icon('arrow-down') ?> / <?= _e('admin_settings.transitions.matrix_to') ?> <?= svg_icon('arrow-right') ?></th>

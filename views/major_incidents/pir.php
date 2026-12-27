@@ -196,7 +196,7 @@ $hasCloseForm = $canClose && !$mi->isClosed();
                             <span class="badge <?= e($pinEntry->eventType->badgeClass()) ?>"><?= e($pinEntry->eventType->label()) ?></span>
                             <strong><?= e($pinEntry->userName ?? __('problems.common.system')) ?></strong>
                         </div>
-                        <span class="text-mono text-muted small"><?= e(format_datetime($pinEntry->createdAt, true)) ?></span>
+                        <span class="text-mono text-muted text-sm"><?= e(format_datetime($pinEntry->createdAt, true)) ?></span>
                     </div>
                     <div style="white-space:pre-wrap;line-height:1.45;"><?= e($pinEntry->message) ?></div>
                 </div>

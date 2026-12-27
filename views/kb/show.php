@@ -41,7 +41,7 @@ $canManageKb = isset($canManageKb)
 <div class="card mb-lg">
     <div class="card-header flex-between">
         <div>
-            <div class="text-muted small">
+            <div class="text-muted text-sm">
                 <?= _e('kb.show.meta_by_on', [
                     'author' => $article->authorName ?? __('kb.index.author_fallback'),
                     'date'   => format_date($article->createdAt),

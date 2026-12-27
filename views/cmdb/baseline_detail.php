@@ -56,7 +56,7 @@ declare(strict_types=1);
             </dl>
             <div>
                 <strong><?= _e('cmdb.baseline_detail.description_label') ?></strong>
-                <p class="text-muted mb-0"><?= $baseline->description ? nl2br(e($baseline->description)) : _e('cmdb.baseline_detail.description_empty') ?></p>
+                <p class="text-muted mb-none"><?= $baseline->description ? nl2br(e($baseline->description)) : _e('cmdb.baseline_detail.description_empty') ?></p>
             </div>
         </div>
     </div>
@@ -79,7 +79,7 @@ declare(strict_types=1);
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.baseline_detail.col_ci_number') ?></th>
@@ -106,7 +106,7 @@ declare(strict_types=1);
                     ?>
                     <tr>
                         <td>
-                            <a href="/cmdb/<?= (int) $item->ciId ?>" class="text-mono fw-bold">
+                            <a href="/cmdb/<?= (int) $item->ciId ?>" class="text-mono text-bold">
                                 <?= e($item->ciNumber) ?>
                             </a>
                         </td>

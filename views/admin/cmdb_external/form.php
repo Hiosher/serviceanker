@@ -17,7 +17,7 @@ $csrfToken = Session::getCsrfToken();
 ?>
 
 <div class="card adm-cmdb-form-card">
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <a href="/admin/cmdb/external" class="btn btn-secondary btn-sm">
             <?= svg_icon('arrow-left') ?> <?= _e('cmdb.external.form.btn_back') ?>
         </a>
@@ -27,7 +27,7 @@ $csrfToken = Session::getCsrfToken();
         <form method="post" action="<?= $isEdit ? '/admin/cmdb/external/' . (int) $connector->id : '/admin/cmdb/external' ?>" class="form-stack">
             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="name"><?= _e('cmdb.external.form.field_name') ?></label>
                 <input type="text" id="name" name="name" class="form-control" required
                        placeholder="<?= _e('cmdb.external.form.field_name_ph') ?>"
@@ -35,7 +35,7 @@ $csrfToken = Session::getCsrfToken();
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="provider"><?= _e('cmdb.external.form.field_provider') ?></label>
                     <select id="provider" name="provider" class="form-control" required>
                         <?php foreach ($providers as $p): ?>
@@ -46,7 +46,7 @@ $csrfToken = Session::getCsrfToken();
                     </select>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sync_mode"><?= _e('cmdb.external.form.field_sync_mode') ?></label>
                     <select id="sync_mode" name="sync_mode" class="form-control" required>
                         <?php foreach ($syncModes as $m): ?>
@@ -58,14 +58,14 @@ $csrfToken = Session::getCsrfToken();
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="api_url"><?= _e('cmdb.external.form.field_api_url') ?></label>
                 <input type="url" id="api_url" name="api_url" class="form-control text-mono" required
                        placeholder="<?= _e('cmdb.external.form.field_api_url_ph') ?>"
                        value="<?= e($connector->apiUrl ?? '') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="api_key"><?= $isEdit ? _e('cmdb.external.form.field_api_key_edit') : _e('cmdb.external.form.field_api_key_create') ?></label>
                 <input type="password" id="api_key" name="api_key" class="form-control"
                        autocomplete="new-password"
@@ -73,7 +73,7 @@ $csrfToken = Session::getCsrfToken();
                        <?= $isEdit ? '' : 'required' ?>>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="webhook_secret"><?= ($isEdit && $connector->hasWebhookSecret()) ? _e('cmdb.external.form.field_webhook_set') : _e('cmdb.external.form.field_webhook_optional') ?></label>
                 <input type="password" id="webhook_secret" name="webhook_secret" class="form-control"
                        autocomplete="new-password"
@@ -82,7 +82,7 @@ $csrfToken = Session::getCsrfToken();
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sync_interval_minutes"><?= _e('cmdb.external.form.field_interval') ?></label>
                     <input type="number" id="sync_interval_minutes" name="sync_interval_minutes" class="form-control"
                            min="5" max="1440" step="5"
@@ -90,7 +90,7 @@ $csrfToken = Session::getCsrfToken();
                     <small class="form-hint text-muted"><?= _e('cmdb.external.form.field_interval_hint') ?></small>
                 </div>
 
-                <div class="form-group mb-0 adm-cmdb-checkbox-align">
+                <div class="form-group mb-none adm-cmdb-checkbox-align">
                     <label class="radio-inline-label">
                         <input type="checkbox" name="is_active" value="1" <?= (!$connector || $connector->isActive) ? 'checked' : '' ?>>
                         <span><?= _e('cmdb.external.form.field_is_active') ?></span>

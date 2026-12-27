@@ -15,7 +15,7 @@
         <?= e($message) ?>
     </p>
 
-    <div class="d-flex gap-xs justify-center flex-wrap">
+    <div class="flex-row gap-xs justify-center flex-wrap-items">
         <a href="/password-reset" class="btn btn-primary btn-sm">
             <?= _e('auth.reset_password.request_new_link') ?>
         </a>

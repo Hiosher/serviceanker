@@ -202,7 +202,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
         <?= \App\Core\Csrf::tokenField() ?>
         <input type="hidden" name="bulk_action" value="status">
         <div class="card-body filter-bar is-hidden" id="vuln-findings-bulk-bar">
-            <div class="form-group filter-field mb-0">
+            <div class="form-group filter-field mb-none">
                 <label for="bulk-finding-status" class="sr-only"><?= _e('vulnerabilities.bulk.quick_status_label') ?></label>
                 <select id="bulk-finding-status" name="target_status" class="form-control form-control-sm">
                     <option value=""><?= _e('vulnerabilities.bulk.select_status_ph') ?></option>
@@ -228,7 +228,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
         </div>
     <?php endif; ?>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <?php if ($canManage): ?>
@@ -256,12 +256,12 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                                     <input type="checkbox" name="finding_ids[]" value="<?= (int) $f->id ?>" data-bulk-finding-checkbox="true" aria-label="<?= e($f->findingNumber) ?>">
                                 </td>
                             <?php endif; ?>
-                            <td class="text-mono fw-bold">
+                            <td class="text-mono text-bold">
                                 <a href="/vulnerabilities/findings/<?= (int) $f->id ?>"><?= e($f->findingNumber) ?></a>
                             </td>
                             <td>
-                                <a href="/vulnerabilities/findings/<?= (int) $f->id ?>" class="fw-bold"><?= e($f->title) ?></a>
-                                <div class="text-muted small text-mono">
+                                <a href="/vulnerabilities/findings/<?= (int) $f->id ?>" class="text-bold"><?= e($f->title) ?></a>
+                                <div class="text-muted text-sm text-mono">
                                     <?= e($f->cveId ?? $f->advisoryKey ?? '–') ?>
                                     <?php if ($f->isKev): ?>
                                         <span class="badge badge-danger">KEV</span>
@@ -276,7 +276,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                                         <span><?= e($f->ciName ?? ('CI #' . $f->ciId)) ?></span>
                                     <?php endif; ?>
                                     <?php if ($f->ciNumber !== null): ?>
-                                        <div class="text-muted small text-mono"><?= e($f->ciNumber) ?></div>
+                                        <div class="text-muted text-sm text-mono"><?= e($f->ciNumber) ?></div>
                                     <?php endif; ?>
                                 <?php else: ?>
                                     <span class="text-mono"><?= e($f->hostIdentifier ?? '–') ?></span>
@@ -284,13 +284,13 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                             </td>
                             <td>
                                 <span class="badge <?= e($f->effectiveRisk->badgeClass()) ?>"><?= e($f->effectiveRisk->label()) ?></span>
-                                <span class="text-muted small text-mono"><?= e(format_number($f->riskScore, 1)) ?></span>
+                                <span class="text-muted text-sm text-mono"><?= e(format_number($f->riskScore, 1)) ?></span>
                             </td>
                             <td><span class="badge <?= e($f->status->badgeClass()) ?>"><?= e($f->status->label()) ?></span></td>
                             <td>
                                 <span class="badge <?= e($f->slaStatus->badgeClass()) ?>"><?= e($f->slaStatus->label()) ?></span>
                                 <?php if ($f->slaDueAt !== null): ?>
-                                    <div class="text-muted small"><?= e(format_datetime($f->slaDueAt)) ?></div>
+                                    <div class="text-muted text-sm"><?= e(format_datetime($f->slaDueAt)) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td><?= e($f->serviceCenterName ?? ('SC #' . $f->serviceCenterId)) ?></td>
@@ -311,17 +311,17 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
 <div id="modal-create-finding" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.index.modal_create_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('vulnerabilities.index.modal_create_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-finding" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/vulnerabilities/findings" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_title"><?= _e('vulnerabilities.form.title') ?> *</label>
                     <input type="text" id="cf_title" name="title" class="form-control" required>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_sc"><?= _e('vulnerabilities.filter.service_center') ?> *</label>
                     <select id="cf_sc" name="service_center_id" class="form-control" required>
                         <?php foreach ($serviceCenters as $sc): ?>
@@ -331,7 +331,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                 </div>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_advisory"><?= _e('vulnerabilities.form.existing_advisory') ?></label>
                     <select id="cf_advisory" name="advisory_id" class="form-control">
                         <option value=""><?= _e('vulnerabilities.form.new_advisory_option') ?></option>
@@ -340,14 +340,14 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_advisory_key"><?= _e('vulnerabilities.form.advisory_key') ?></label>
                     <input type="text" id="cf_advisory_key" name="advisory_key" class="form-control text-mono" placeholder="CVE-2026-12345">
                 </div>
             </div>
             <div class="grid-two-col">
                 <?php if ($isCmdbEnabled ?? true): ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_ci"><?= _e('vulnerabilities.form.ci_asset') ?></label>
                     <select id="cf_ci" name="ci_id" class="form-control" data-searchable="true">
                         <option value=""><?= _e('vulnerabilities.form.no_ci_option') ?></option>
@@ -357,13 +357,13 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                     </select>
                 </div>
                 <?php endif; ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_host"><?= _e('vulnerabilities.form.host_identifier') ?></label>
                     <input type="text" id="cf_host" name="host_identifier" class="form-control text-mono" placeholder="app-01.corp.local">
                 </div>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_severity"><?= _e('vulnerabilities.form.base_severity') ?></label>
                     <select id="cf_severity" name="base_severity" class="form-control">
                         <?php foreach ($severities as $sev): ?>
@@ -371,22 +371,22 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_cvss"><?= _e('vulnerabilities.form.cvss_score') ?></label>
                     <input type="number" step="0.1" min="0" max="10" id="cf_cvss" name="cvss_score" class="form-control" placeholder="7.5">
                 </div>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_pkg"><?= _e('vulnerabilities.form.package_name') ?></label>
                     <input type="text" id="cf_pkg" name="package_name" class="form-control" placeholder="openssl">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cf_ver"><?= _e('vulnerabilities.form.package_version') ?></label>
                     <input type="text" id="cf_ver" name="package_version" class="form-control text-mono" placeholder="3.0.12">
                 </div>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label class="checkbox-label">
                     <input type="checkbox" name="is_kev" value="1">
                     <?= _e('vulnerabilities.form.is_kev_label') ?>
@@ -403,15 +403,15 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
 <div id="modal-bulk-assign" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.bulk.modal_assign_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('vulnerabilities.bulk.modal_assign_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-bulk-assign" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/vulnerabilities/findings/bulk" class="form-stack" data-bulk-findings-modal-form="true">
             <?= \App\Core\Csrf::tokenField() ?>
             <input type="hidden" name="bulk_action" value="assign">
             <div data-bulk-hidden-ids="true"></div>
-            <div class="text-muted small" data-bulk-modal-summary="true"></div>
-            <div class="form-group mb-0">
+            <div class="text-muted text-sm" data-bulk-modal-summary="true"></div>
+            <div class="form-group mb-none">
                 <label for="bulk_assign_user"><?= _e('vulnerabilities.show.assignee_label') ?></label>
                 <select id="bulk_assign_user" name="assigned_user_id" class="form-control">
                     <option value=""><?= _e('vulnerabilities.bulk.keep_unassigned') ?></option>
@@ -420,7 +420,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="bulk_assign_sc"><?= _e('vulnerabilities.filter.service_center') ?></label>
                 <select id="bulk_assign_sc" name="service_center_id" class="form-control">
                     <option value=""><?= _e('vulnerabilities.bulk.keep_service_center') ?></option>
@@ -440,15 +440,15 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
 <div id="modal-bulk-campaign" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.bulk.modal_campaign_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('vulnerabilities.bulk.modal_campaign_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-bulk-campaign" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/vulnerabilities/findings/bulk" class="form-stack" data-bulk-findings-modal-form="true">
             <?= \App\Core\Csrf::tokenField() ?>
             <input type="hidden" name="bulk_action" value="campaign">
             <div data-bulk-hidden-ids="true"></div>
-            <div class="text-muted small" data-bulk-modal-summary="true"></div>
-            <div class="form-group mb-0">
+            <div class="text-muted text-sm" data-bulk-modal-summary="true"></div>
+            <div class="form-group mb-none">
                 <label for="bulk_campaign_id"><?= _e('vulnerabilities.nav.campaigns') ?></label>
                 <select id="bulk_campaign_id" name="campaign_id" class="form-control">
                     <option value=""><?= _e('vulnerabilities.bulk.select_campaign_ph') ?></option>
@@ -458,11 +458,11 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                 </select>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bulk_new_campaign_title"><?= _e('vulnerabilities.campaigns.modal_create_title') ?></label>
                     <input type="text" id="bulk_new_campaign_title" name="new_campaign_title" class="form-control" placeholder="<?= _e('vulnerabilities.form.title') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bulk_new_campaign_due"><?= _e('vulnerabilities.campaigns.col_due') ?></label>
                     <input type="date" id="bulk_new_campaign_due" name="campaign_target_due_at" class="form-control">
                 </div>
@@ -479,15 +479,15 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
 <div id="modal-bulk-exception" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.bulk.modal_exception_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('vulnerabilities.bulk.modal_exception_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-bulk-exception" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/vulnerabilities/findings/bulk" class="form-stack" data-bulk-findings-modal-form="true">
             <?= \App\Core\Csrf::tokenField() ?>
             <input type="hidden" name="bulk_action" value="request_exception">
             <div data-bulk-hidden-ids="true"></div>
-            <div class="text-muted small" data-bulk-modal-summary="true"></div>
-            <div class="form-group mb-0">
+            <div class="text-muted text-sm" data-bulk-modal-summary="true"></div>
+            <div class="form-group mb-none">
                 <label for="bulk_exc_type"><?= _e('vulnerabilities.exceptions.type_label') ?> *</label>
                 <select id="bulk_exc_type" name="exception_type" class="form-control" required>
                     <?php foreach ($exceptionTypes as $et): ?>
@@ -496,7 +496,7 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                 </select>
             </div>
             <?php if (!empty($mitigationTemplates)): ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="bulk_exc_template"><?= _e('vulnerabilities.mitigations.picker_label') ?></label>
                 <select id="bulk_exc_template" class="form-control" data-mitigation-template-picker="true" data-target-justification="bulk_exc_just" data-target-controls="bulk_exc_controls" data-target-expires="bulk_exc_expires">
                     <option value=""><?= _e('vulnerabilities.mitigations.picker_placeholder') ?></option>
@@ -511,15 +511,15 @@ $canViewExceptions = \App\Core\Session::hasPermission('vulnerability.view') || \
                 </select>
             </div>
             <?php endif; ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="bulk_exc_just"><?= _e('vulnerabilities.exceptions.justification_label') ?> *</label>
                 <textarea id="bulk_exc_just" name="justification" class="form-control" rows="3" required></textarea>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="bulk_exc_controls"><?= _e('vulnerabilities.exceptions.controls_label') ?></label>
                 <textarea id="bulk_exc_controls" name="compensating_controls" class="form-control" rows="2"></textarea>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="bulk_exc_expires"><?= _e('vulnerabilities.exceptions.expires_label') ?></label>
                 <input type="date" id="bulk_exc_expires" name="expires_at" class="form-control">
             </div>

@@ -1238,49 +1238,93 @@ textarea:focus-visible,
     }
 }
 
+/* =========================================================================
+   ServiceAnker Utility-System (Zero-Dependency, Token-basiert)
+   Verbindliches Utility-Set gemäß docs/gui_guidelines.md § 4.3 / § 4.4.
+   ========================================================================= */
+
+/* Layout, Flex & Alignment */
 .flex-between {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
 }
+.flex-row { display: flex; }
+.flex-inline { display: inline-flex; }
+.flex-wrap-items { flex-wrap: wrap; }
+.flex-center { justify-content: center; }
+.flex-end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.inline-cluster {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.items-center { align-items: center; }
+.items-start { align-items: flex-start; }
+.items-end { align-items: flex-end; }
 
-.d-flex { display: flex; }
-.d-inline-flex { display: inline-flex; }
-.flex-wrap { flex-wrap: wrap; }
-.align-items-center { align-items: center; }
-.align-items-start { align-items: flex-start; }
-.align-items-end { align-items: flex-end; }
-.justify-content-between { justify-content: space-between; }
-.justify-content-center { justify-content: center; }
-.justify-content-end { justify-content: flex-end; }
-.gap-1 { gap: 0.25rem; }
-.gap-2 { gap: 0.5rem; }
-.gap-3 { gap: 1rem; }
-.gap-4 { gap: 1.5rem; }
+/* Gap-Skala */
+.gap-xs { gap: 0.25rem; }
+.gap-sm { gap: 0.5rem; }
+.gap-md { gap: 1rem; }
+.gap-lg { gap: 1.5rem; }
 
-.mt-0 { margin-top: 0 !important; }
-.mt-1 { margin-top: 0.25rem !important; }
-.mt-2 { margin-top: 0.5rem !important; }
-.mt-3 { margin-top: 1rem !important; }
-.mt-4 { margin-top: 1.5rem !important; }
-.mt-5 { margin-top: 2rem !important; }
-.mb-0 { margin-bottom: 0 !important; }
-.mb-1 { margin-bottom: 0.25rem !important; }
-.mb-2 { margin-bottom: 0.5rem !important; }
-.mb-3 { margin-bottom: 1rem !important; }
-.mb-4 { margin-bottom: 1.5rem !important; }
-.mb-5 { margin-bottom: 2rem !important; }
-.p-0 { padding: 0 !important; }
-.d-none { display: none !important; }
-.d-block { display: block !important; }
-.fw-bold { font-weight: 600; }
-.bg-subtle { background-color: var(--bg-input); }
-.mt-lg { margin-top: 1.5rem; }
-.mb-lg { margin-bottom: 1.5rem; }
+/* Spacing-Skala (Margin & Padding) */
+.m-none { margin: 0 !important; }
+.mt-none { margin-top: 0 !important; }
+.mt-xs { margin-top: 0.25rem !important; }
+.mt-sm { margin-top: 0.5rem !important; }
+.mt-md { margin-top: 1rem !important; }
+.mt-lg { margin-top: 1.5rem !important; }
+.mt-xl { margin-top: 2rem !important; }
+.mb-none { margin-bottom: 0 !important; }
+.mb-xs { margin-bottom: 0.25rem !important; }
+.mb-sm { margin-bottom: 0.5rem !important; }
+.mb-md { margin-bottom: 1rem !important; }
+.mb-lg { margin-bottom: 1.5rem !important; }
+.mb-xl { margin-bottom: 2rem !important; }
+.mr-xs { margin-right: 0.25rem !important; }
+.mr-sm { margin-right: 0.5rem !important; }
+.p-none { padding: 0 !important; }
+.p-xs { padding: 0.25rem !important; }
+.p-sm { padding: 0.5rem !important; }
+.p-md { padding: 1rem !important; }
+.p-lg { padding: 1.5rem !important; }
+.pt-xs { padding-top: 0.25rem !important; }
+.pt-sm { padding-top: 0.5rem !important; }
+.pt-md { padding-top: 1rem !important; }
+.pb-xs { padding-bottom: 0.25rem !important; }
+.pb-sm { padding-bottom: 0.5rem !important; }
+.py-lg { padding-top: 1.5rem !important; padding-bottom: 1.5rem !important; }
+
+/* Sichtbarkeit & Display-Zustände */
+.is-hidden { display: none !important; }
+.is-block { display: block !important; }
+.is-inline { display: inline !important; }
+
+/* Typografie, Hinweistexte & Hilfsfarben */
+.text-xs { font-size: 0.78rem; }
+.text-sm { font-size: 0.85rem; }
+.text-base { font-size: 1rem; }
+.text-bold { font-weight: 600; }
 .text-muted { color: var(--text-muted); }
 .text-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; }
 .text-center { text-align: center; }
+.bg-subtle { background-color: var(--bg-input); }
+.form-hint {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+}
 
 /* Global Print Stylesheet: Re-enables document flow across multiple pages */
 @media print {

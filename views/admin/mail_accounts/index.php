@@ -48,7 +48,7 @@ $canManage = isset($canManage)
         </div>
     <?php endif; ?>
 
-    <div id="mail-accounts-alert" class="adm-mail-feedback d-none"></div>
+    <div id="mail-accounts-alert" class="adm-mail-feedback is-hidden"></div>
 
     <div class="card">
         <div class="card-header flex-between">
@@ -183,11 +183,11 @@ $canManage = isset($canManage)
             <form id="form-test-mail">
                 <div class="adm-mail-modal-body">
                     <input type="hidden" id="modal-test-account-id" value="">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="modal-test-recipient"><?= _e('emails.admin.modals.test_recipient_label') ?></label>
                         <input type="email" id="modal-test-recipient" class="form-control" placeholder="<?= _e('emails.admin.modals.test_recipient_ph') ?>" required>
                     </div>
-                    <div id="modal-test-feedback" class="adm-mail-feedback d-none"></div>
+                    <div id="modal-test-feedback" class="adm-mail-feedback is-hidden"></div>
                 </div>
                 <div class="adm-mail-modal-footer">
                     <button type="button" id="btn-cancel-test" class="btn btn-outline btn-sm" data-adm-mail-modal-close><?= _e('emails.admin.modals.btn_cancel') ?></button>

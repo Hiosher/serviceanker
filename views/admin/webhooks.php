@@ -39,7 +39,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                 <?= _e('admin_settings.webhooks.new_token_alert_desc') ?>
             </p>
             <div class="adm-int-copy-line">
-                <input type="text" id="new_token_field" class="form-control text-mono fw-bold adm-int-secret-input" value="<?= e((string) $newMonitoringToken) ?>" readonly>
+                <input type="text" id="new_token_field" class="form-control text-mono text-bold adm-int-secret-input" value="<?= e((string) $newMonitoringToken) ?>" readonly>
                 <button type="button" class="btn btn-secondary" data-copy-target="new_token_field">
                     <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                 </button>
@@ -75,7 +75,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
     </div>
 
     <!-- Tab 1: Ausgehende Webhook-Abonnements -->
-    <div id="sub-tab" class="adm-wh-tab-pane<?= $activeTab === 'sub-tab' ? '' : ' d-none' ?>">
+    <div id="sub-tab" class="adm-wh-tab-pane<?= $activeTab === 'sub-tab' ? '' : ' is-hidden' ?>">
         <div class="card mb-lg">
             <div class="card-header flex-between">
                 <h3><?= _e('admin_settings.webhooks.subscriptions_heading') ?></h3>
@@ -88,9 +88,9 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                     <?php endif; ?>
                 </div>
             </div>
-                <div class="card-body p-0">
+                <div class="card-body p-none">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('admin_settings.common.name') ?></th>
@@ -193,7 +193,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
     </div>
 
     <!-- Tab 2: Eingehende Monitoring-Trigger & REST-Tokens -->
-    <div id="token-tab" class="adm-wh-tab-pane d-none">
+    <div id="token-tab" class="adm-wh-tab-pane is-hidden">
         <div class="form-stack mb-lg">
             <div class="card">
                 <div class="card-header flex-between">
@@ -207,9 +207,9 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                         <?php endif; ?>
                     </div>
                 </div>
-                <div class="card-body p-0">
+                <div class="card-body p-none">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('admin_settings.webhooks.col_system') ?></th>
@@ -277,7 +277,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                     <h3><?= _e('admin_settings.webhooks.rest_api_heading') ?></h3>
                 </div>
                 <div class="card-body">
-                    <p class="mt-0 text-muted adm-int-subtext">
+                    <p class="mt-none text-muted adm-int-subtext">
                         <?= _e('admin_settings.webhooks.rest_api_desc') ?>
                     </p>
                     <pre class="adm-wh-code-block text-mono">POST /api/v1/inbound/monitoring-alert
@@ -297,7 +297,7 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
     </div>
 
     <!-- Tab 3: Webhook-Warteschlange & Protokoll -->
-    <div id="queue-tab" class="adm-wh-tab-pane<?= $activeTab === 'queue-tab' ? '' : ' d-none' ?>">
+    <div id="queue-tab" class="adm-wh-tab-pane<?= $activeTab === 'queue-tab' ? '' : ' is-hidden' ?>">
         <div class="card">
             <div class="card-header flex-between">
                 <h3><?= _e('admin_settings.webhooks.queue_heading') ?></h3>
@@ -308,9 +308,9 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                     <a href="/admin/webhooks?queue_status=success" class="btn btn-sm <?= $queueFilter === 'success' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_success') ?></a>
                 </div>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-none">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_settings.webhooks.col_id') ?></th>
@@ -394,7 +394,7 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
                     <h3 id="createWebhookModalTitle"
-                        class="mt-0 mb-0"
+                        class="mt-none mb-none"
                         data-title-create="<?= _e('admin_settings.webhooks.modal_webhook_title') ?>"
                         data-title-edit="<?= _e('admin_settings.webhooks.modal_webhook_edit_title') ?>">
                         <?= _e('admin_settings.webhooks.modal_webhook_title') ?>
@@ -405,18 +405,18 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                 <form id="webhook-subscription-form" method="post" action="/admin/webhooks" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sub_name"><?= _e('admin_settings.common.name_required') ?></label>
                         <input type="text" id="sub_name" name="name" class="form-control" placeholder="<?= _e('admin_settings.webhooks.webhook_name_placeholder') ?>" required>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sub_url"><?= _e('admin_settings.webhooks.target_url_label') ?></label>
                         <input type="url" id="sub_url" name="target_url" class="form-control text-mono" placeholder="https://outlook.office.com/webhook/..." required>
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="payload_format"><?= _e('admin_settings.webhooks.format_label') ?></label>
                             <select id="payload_format" name="payload_format" class="form-control">
                                 <option value="ms_teams"><?= _e('admin_settings.webhooks.format_ms_teams') ?></option>
@@ -425,7 +425,7 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="filter_center"><?= _e('admin_settings.webhooks.filter_center_label') ?></label>
                             <select id="filter_center" name="filter_service_center_id" class="form-control">
                                 <option value=""><?= _e('admin_settings.common.all_service_centers') ?></option>
@@ -436,7 +436,7 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="secret_token"><?= _e('admin_settings.webhooks.secret_token_label') ?></label>
                         <input type="text"
                                id="secret_token"
@@ -447,14 +447,14 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                                placeholder="<?= _e('admin_settings.webhooks.secret_token_placeholder') ?>">
                     </div>
 
-                    <div id="webhook-active-group" class="form-group mb-0 d-none">
+                    <div id="webhook-active-group" class="form-group mb-none is-hidden">
                         <label class="checkbox-label">
                             <input type="checkbox" id="webhook_is_active" name="is_active" value="1" checked>
                             <span><?= _e('admin_settings.common.active') ?></span>
                         </label>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label><?= _e('admin_settings.webhooks.events_label') ?></label>
                         <div class="adm-wh-events-grid">
                             <label class="radio-inline-label text-mono">
@@ -496,19 +496,19 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
         <div id="modal-create-monitoring-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createMonitoringTokenModalTitle">
             <div class="app-modal-dialog">
                 <div class="flex-between mb-lg">
-                    <h3 id="createMonitoringTokenModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.webhooks.modal_token_title') ?></h3>
+                    <h3 id="createMonitoringTokenModalTitle" class="mt-none mb-none"><?= _e('admin_settings.webhooks.modal_token_title') ?></h3>
                     <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-monitoring-token" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form method="post" action="/admin/webhooks/tokens" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="tok_name"><?= _e('admin_settings.webhooks.system_label') ?></label>
                         <input type="text" id="tok_name" name="name" class="form-control" placeholder="<?= _e('admin_settings.webhooks.system_placeholder') ?>" required>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="tok_center"><?= _e('admin_settings.common.service_center') ?></label>
                         <select id="tok_center" name="default_service_center_id" class="form-control">
                             <option value=""><?= _e('admin_settings.webhooks.default_center_option') ?></option>

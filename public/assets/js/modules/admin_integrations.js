@@ -150,7 +150,7 @@ function initCmdbTypeTemplateBuilder() {
         container.textContent = '';
 
         if (emptyNotice) {
-            emptyNotice.classList.toggle('d-none', fields.length > 0);
+            emptyNotice.classList.toggle('is-hidden', fields.length > 0);
         }
 
         if (fields.length === 0) {
@@ -199,7 +199,7 @@ function initCmdbTypeTemplateBuilder() {
             const isSelect = field.type === 'select';
 
             if (optionsGroup) {
-                optionsGroup.classList.toggle('d-none', !isSelect);
+                optionsGroup.classList.toggle('is-hidden', !isSelect);
             }
             if (optionsInput && isSelect) {
                 optionsInput.value = Array.isArray(field.options)
@@ -279,7 +279,7 @@ function initCmdbTypeTemplateBuilder() {
         const itemEl = selectEl.closest('.adm-cmdb-field-item');
         const optionsGroup = itemEl ? itemEl.querySelector('.field-options-group') : null;
         if (optionsGroup) {
-            optionsGroup.classList.toggle('d-none', selectEl.value !== 'select');
+            optionsGroup.classList.toggle('is-hidden', selectEl.value !== 'select');
         }
     });
 
@@ -484,10 +484,10 @@ function initCmdbNumberingEditor(form) {
         if (errorEl) {
             if (res.error) {
                 errorEl.textContent = res.error;
-                errorEl.classList.remove('d-none');
+                errorEl.classList.remove('is-hidden');
             } else {
                 errorEl.textContent = '';
-                errorEl.classList.add('d-none');
+                errorEl.classList.add('is-hidden');
             }
         }
     }
@@ -512,7 +512,7 @@ function initCmdbNumberingEditor(form) {
         assetScopeEl.addEventListener('change', () => {
             const isShared = assetScopeEl.value === 'shared';
             if (sharedNoticeEl) {
-                sharedNoticeEl.classList.toggle('d-none', !isShared);
+                sharedNoticeEl.classList.toggle('is-hidden', !isShared);
             }
             if (isShared) {
                 if (assetResetEl) {
@@ -637,7 +637,7 @@ function initLlmAdmin() {
             const runnerId = toggleRunnerBtn.getAttribute('data-toggle-test-runner') || '';
             const runnerBox = runnerId ? document.getElementById(runnerId) : null;
             if (runnerBox) {
-                runnerBox.classList.toggle('d-none');
+                runnerBox.classList.toggle('is-hidden');
             }
             return;
         }
@@ -678,7 +678,7 @@ function initLlmAdmin() {
             runTestBtn.disabled = true;
             runTestBtn.textContent = t('admin_integrations.llm_test_running');
 
-            outputBox.classList.remove('d-none');
+            outputBox.classList.remove('is-hidden');
             setMessageTone(outputBox, 'muted');
             outputBox.textContent = t('admin_integrations.llm_sending_request');
 
@@ -739,7 +739,7 @@ function initLlmAdmin() {
         btnTest.addEventListener('click', async () => {
             btnTest.disabled = true;
             if (spinner) {
-                spinner.classList.remove('d-none');
+                spinner.classList.remove('is-hidden');
             }
             if (btnTestLabel) {
                 btnTestLabel.textContent = t('admin_integrations.llm_testing_connection');
@@ -801,7 +801,7 @@ function initLlmAdmin() {
             } finally {
                 btnTest.disabled = false;
                 if (spinner) {
-                    spinner.classList.add('d-none');
+                    spinner.classList.add('is-hidden');
                 }
                 if (btnTestLabel) {
                     btnTestLabel.textContent = t('admin_integrations.llm_test_connection');
@@ -905,7 +905,7 @@ function initWebhooksAdmin() {
         });
 
         tabPanes.forEach((pane) => {
-            pane.classList.toggle('d-none', pane.id !== tabId);
+            pane.classList.toggle('is-hidden', pane.id !== tabId);
         });
     }
 
@@ -952,7 +952,7 @@ function initWebhooksAdmin() {
                 secretInput.placeholder = secretInput.dataset.placeholderCreate;
             }
         }
-        if (activeGroup) activeGroup.classList.add('d-none');
+        if (activeGroup) activeGroup.classList.add('is-hidden');
         if (activeCheckbox) activeCheckbox.checked = true;
         const defaults = new Set(['ticket.created', 'ticket.status_changed', 'sla.breached']);
         form.querySelectorAll('input[name="subscribed_events[]"]').forEach((cb) => {
@@ -993,7 +993,7 @@ function initWebhooksAdmin() {
                     secretInput.placeholder = secretInput.dataset.placeholderEdit;
                 }
             }
-            if (activeGroup) activeGroup.classList.remove('d-none');
+            if (activeGroup) activeGroup.classList.remove('is-hidden');
             if (activeCheckbox) activeCheckbox.checked = Boolean(data.is_active);
 
             const selectedEvents = new Set(Array.isArray(data.subscribed_events) ? data.subscribed_events : []);

@@ -139,7 +139,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
 
     <section class="card">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_templates.macros.index.th_name_desc') ?></th>
@@ -162,7 +162,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                                 <?php foreach ($macros as $macro): ?>
                                     <tr>
                                         <td class="adm-macro-name-cell">
-                                            <div class="fw-bold"><?= e((string) $macro->name) ?></div>
+                                            <div class="text-bold"><?= e((string) $macro->name) ?></div>
                                             <?php if ($macro->description !== null): ?>
                                                 <div class="text-muted adm-macro-desc"><?= e((string) $macro->description) ?></div>
                                             <?php endif; ?>
@@ -243,7 +243,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
              aria-labelledby="macroModalTitle">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="macroModalTitle" class="mt-0 mb-0"><?= $editMacro !== null ? _e('admin_templates.macros.modal.title_edit') : _e('admin_templates.macros.modal.title_create') ?></h3>
+                    <h3 id="macroModalTitle" class="mt-none mb-none"><?= $editMacro !== null ? _e('admin_templates.macros.modal.title_edit') : _e('admin_templates.macros.modal.title_create') ?></h3>
                     <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-macro-form" aria-label="<?= _e('admin_templates.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
@@ -258,21 +258,21 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                       data-cr-options="<?= e((string) $crOptionsJson) ?>">
                     <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="macro-name"><?= _e('admin_templates.macros.modal.field_name') ?></label>
                         <input type="text" id="macro-name" name="name" class="form-control" required maxlength="150"
                                value="<?= e((string) ($editMacro?->name ?? '')) ?>"
                                placeholder="<?= _e('admin_templates.macros.modal.field_name_ph') ?>">
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="macro-desc"><?= _e('admin_templates.macros.modal.field_desc') ?></label>
                         <input type="text" id="macro-desc" name="description" class="form-control" maxlength="255"
                                value="<?= e((string) ($editMacro?->description ?? '')) ?>"
                                placeholder="<?= _e('admin_templates.macros.modal.field_desc_ph') ?>">
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="macro-sc"><?= _e('admin_templates.macros.modal.field_scope') ?></label>
                         <select id="macro-sc" name="service_center_id" class="form-control" data-searchable="true"<?= $isSystemAdmin ? '' : ' required' ?>>
                             <?php if ($isSystemAdmin): ?>
@@ -286,9 +286,9 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                         </select>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <div class="flex-between adm-macro-chain-head">
-                            <label class="mb-0"><?= _e('admin_templates.macros.modal.field_actions') ?></label>
+                            <label class="mb-none"><?= _e('admin_templates.macros.modal.field_actions') ?></label>
                             <button type="button" class="btn btn-outline btn-xs" id="btn-add-macro-step">
                                 <?= svg_icon('plus') ?> <?= _e('admin_templates.macros.modal.btn_add_step') ?>
                             </button>
@@ -313,7 +313,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                         </details>
                     <?php endif; ?>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label class="adm-macro-check-label">
                             <input type="checkbox" name="is_active" value="1" <?= ($editMacro === null || $editMacro->isActive) ? 'checked' : '' ?>>
                             <span><?= _e('admin_templates.macros.modal.field_active') ?></span>

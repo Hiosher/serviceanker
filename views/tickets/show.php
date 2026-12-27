@@ -318,7 +318,7 @@ if ($catalogItem !== null) {
 
                 <!-- KI-Ticket-Zusammenfassung -->
                 <?php if ($hasStaffCenterAccess && ($canUseAiSummary || $ticket->aiSummary !== null)): ?>
-                    <div class="card ai-summary-card mt-md mb-md p-0" id="ai-summary-card">
+                    <div class="card ai-summary-card mt-md mb-md p-none" id="ai-summary-card">
                         <div class="flex-between" style="padding: 0.6rem 0.85rem; align-items: center;">
                             <div style="display: flex; align-items: center; gap: 0.45rem;">
                                 <span class="text-primary"><?= svg_icon('sparkles', ['class' => 'icon', 'style' => 'width:15px;height:15px;']) ?></span>
@@ -346,7 +346,7 @@ if ($catalogItem !== null) {
                         </div>
                         <div id="ai-summary-content" style="padding: 0 0.85rem 0.6rem; <?= $ticket->aiSummary !== null ? '' : 'display:none;' ?>">
                             <div id="ai-summary-text" class="ai-summary-text"><?= e($ticket->aiSummary ?? '') ?></div>
-                            <small class="text-muted d-block" id="ai-summary-time" style="font-size: 0.72rem; margin-top: 0.2rem;">
+                            <small class="text-muted form-hint" id="ai-summary-time" style="font-size: 0.72rem; margin-top: 0.2rem;">
                                 <?php if ($ticket->aiSummaryGeneratedAt !== null): ?>
                                     <?= _e('tickets.show.ai_summary_timestamp', ['datetime' => format_datetime($ticket->aiSummaryGeneratedAt)]) ?>
                                 <?php endif; ?>
@@ -1089,7 +1089,7 @@ if ($catalogItem !== null) {
                             <textarea id="comment-body" name="body" rows="4" class="form-control"
                                       placeholder="<?= ($hasStaffCenterAccess && $isCannedMacrosModuleEnabled && !empty($cannedResponses)) ? _e('tickets.show.comment_placeholder_canned') : _e('tickets.show.comment_placeholder') ?>"></textarea>
                             <div id="comment-screenshot-preview" class="screenshot-preview-box" style="display:none;"></div>
-                            <small class="text-muted d-block" style="font-size:0.8rem;margin-top:0.25rem;">
+                            <small class="text-muted form-hint" style="font-size:0.8rem;margin-top:0.25rem;">
                                 <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> <?= _e('tickets.common.screenshot_tip_prefix') ?> <kbd><?= _e('tickets.common.screenshot_tip_key_mod') ?></kbd>+<kbd><?= _e('tickets.common.screenshot_tip_key_v') ?></kbd> <?= _e('tickets.common.screenshot_tip_field') ?>
                             </small>
                         </div>
@@ -1250,7 +1250,7 @@ if ($catalogItem !== null) {
                                 <textarea id="email-body" name="body" rows="6" class="form-control"
                                           placeholder="<?= _e('tickets.show.comment_placeholder') ?>" required></textarea>
                                 <div id="email-screenshot-preview" class="screenshot-preview-box" style="display:none;"></div>
-                                <small class="text-muted d-block" style="font-size:0.8rem;margin-top:0.25rem;">
+                                <small class="text-muted form-hint" style="font-size:0.8rem;margin-top:0.25rem;">
                                     <?= svg_icon('camera', ['class' => 'icon', 'style' => 'vertical-align:-2px;margin-right:2px;']) ?> <?= _e('tickets.common.screenshot_tip_prefix') ?> <kbd><?= _e('tickets.common.screenshot_tip_key_mod') ?></kbd>+<kbd><?= _e('tickets.common.screenshot_tip_key_v') ?></kbd> <?= _e('tickets.common.screenshot_tip_field') ?>
                                 </small>
                             </div>
@@ -1341,7 +1341,7 @@ if ($catalogItem !== null) {
                         ];
                         ?>
 
-                        <div id="ticket-email-data-root" class="d-none"
+                        <div id="ticket-email-data-root" class="is-hidden"
                              data-ticket-emails="<?= e((string) json_encode($emailsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)) ?>"
                              data-ticket-comments="<?= e((string) json_encode($commentsDataMap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)) ?>"
                              data-ticket-initial="<?= e((string) json_encode($initialTicketData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE)) ?>"></div>
@@ -1364,10 +1364,10 @@ if ($catalogItem !== null) {
                     </summary>
                     <div class="card-collapsible-content">
                         <?php if (empty($ticketAuditLogs)): ?>
-                            <p class="text-muted mb-0"><?= _e('tickets.show.audit_trail_empty') ?></p>
+                            <p class="text-muted mb-none"><?= _e('tickets.show.audit_trail_empty') ?></p>
                         <?php else: ?>
                             <div class="table-responsive">
-                                <table class="table table-hover mb-0">
+                                <table class="table table-hover mb-none">
                                     <thead>
                                         <tr>
                                             <th><?= _e('reports.audit.table.col_timestamp') ?></th>
@@ -1380,17 +1380,17 @@ if ($catalogItem !== null) {
                                     <tbody>
                                         <?php foreach ($ticketAuditLogs as $aLog): ?>
                                             <tr>
-                                                <td class="text-mono small"><?= e(format_datetime($aLog->createdAt, true)) ?></td>
-                                                <td class="small"><?= e($aLog->actorFullName ?? $aLog->actorUsername ?? __('reports.audit.table.system_cron')) ?></td>
+                                                <td class="text-mono text-sm"><?= e(format_datetime($aLog->createdAt, true)) ?></td>
+                                                <td class="text-sm"><?= e($aLog->actorFullName ?? $aLog->actorUsername ?? __('reports.audit.table.system_cron')) ?></td>
                                                 <td><span class="badge badge-neutral"><?= e($aLog->action) ?></span></td>
-                                                <td class="small audit-value-cell">
+                                                <td class="text-sm audit-value-cell">
                                                     <?php if ($aLog->newValues !== null): ?>
                                                         <pre class="json-preview"><?= e((string) json_encode($aLog->newValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                                                     <?php else: ?>
                                                         <span class="text-muted">–</span>
                                                     <?php endif; ?>
                                                 </td>
-                                                <td class="text-mono small text-muted">
+                                                <td class="text-mono text-sm text-muted">
                                                     <?= $canViewAuditIp ? e($aLog->ipAddress ?? '–') : e(__('reports.audit.table.ip_hidden_badge')) ?>
                                                 </td>
                                             </tr>
@@ -2264,7 +2264,7 @@ if ($catalogItem !== null) {
                     </summary>
                     <div class="card-collapsible-content">
                         <?php if ($linkedAssets === []): ?>
-                            <p class="text-muted small mb-sm"><?= _e('tickets.show.assets_empty') ?></p>
+                            <p class="text-muted text-sm mb-sm"><?= _e('tickets.show.assets_empty') ?></p>
                         <?php else: ?>
                             <ul class="attachment-list mb-sm">
                                 <?php foreach ($linkedAssets as $assetLink): ?>
@@ -2279,7 +2279,7 @@ if ($catalogItem !== null) {
                                                     <?= svg_icon('server') ?> <strong><?= e($assetLink->ciName) ?></strong>
                                                 </span>
                                             <?php endif; ?>
-                                            <div class="text-muted small text-mono"><?= e($assetLink->ciNumber) ?></div>
+                                            <div class="text-muted text-sm text-mono"><?= e($assetLink->ciNumber) ?></div>
                                         </div>
                                         <div class="action-group">
                                             <?php $ciSt = \App\Enums\CiStatus::tryFrom($assetLink->ciStatus); ?>
@@ -2305,7 +2305,7 @@ if ($catalogItem !== null) {
                             <form method="post" action="/tickets/<?= (int) $ticket->id ?>/assets/link" class="form-stack">
                                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                 <div class="form-group mb-xs">
-                                    <label for="ticket-link-ci-id" class="small"><?= _e('tickets.show.asset_link_label') ?></label>
+                                    <label for="ticket-link-ci-id" class="text-sm"><?= _e('tickets.show.asset_link_label') ?></label>
                                     <select id="ticket-link-ci-id" name="ci_id" class="form-control form-control-sm" data-searchable="true" required>
                                         <option value=""><?= _e('tickets.show.asset_link_placeholder') ?></option>
                                         <?php foreach ($availableCis as $ciOpt): ?>
@@ -2498,7 +2498,7 @@ if ($catalogItem !== null) {
 
                             <?php if (!empty($coRequesters)): ?>
                                 <div id="transfer-co-requester-warning"
-                                     class="co-requester-transfer-warning d-none"
+                                     class="co-requester-transfer-warning is-hidden"
                                      data-co-requester-count="<?= e(count($coRequesters)) ?>">
                                     <strong><?= svg_icon('alert-triangle') ?> <?= _e('tickets.co_requesters.transfer_warning_heading', ['count' => count($coRequesters)]) ?></strong>
                                     <p class="text-muted" style="margin:0.3rem 0 0;"><?= _e('tickets.co_requesters.transfer_warning_desc') ?></p>

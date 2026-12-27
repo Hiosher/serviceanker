@@ -111,7 +111,7 @@ $activeManifest     = $availableTemplateLocales[$templateLocale] ?? \App\Core\Lo
                         </div>
                     </div>
                     <div class="card-body">
-                        <p class="text-muted mt-0"><?= e($template->description()) ?></p>
+                        <p class="text-muted mt-none"><?= e($template->description()) ?></p>
 
                         <div class="form-group">
                             <label class="adm-mail-check-label">
@@ -143,7 +143,7 @@ $activeManifest     = $availableTemplateLocales[$templateLocale] ?? \App\Core\Lo
                                    value="<?= e((string) ($resolved['subjectTemplate'] ?? '')) ?>">
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="tpl-body"><?= _e('emails.admin.templates.edit_body_label') ?></label>
                             <textarea name="body_template"
                                       id="tpl-body"

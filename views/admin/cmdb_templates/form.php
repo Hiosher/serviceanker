@@ -110,7 +110,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                 <?php if ($isCreate || !$isSystemType): ?>
                     <div class="adm-cmdb-type-picker">
                         <div class="grid-two-col">
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="ci_type_label"><?= _e('admin_templates.cmdb_templates.form.field_device_type_label') ?></label>
                                 <input type="text"
                                        id="ci_type_label"
@@ -122,7 +122,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                        value="<?= e($currentLabelValue) ?>">
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="ci_type_key"><?= _e('admin_templates.cmdb_templates.form.field_device_type_key') ?></label>
                                 <?php if ($isCreate): ?>
                                     <input type="text"
@@ -148,7 +148,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                             </div>
                         </div>
 
-                        <div class="form-group mb-0 adm-cmdb-icon-field">
+                        <div class="form-group mb-none adm-cmdb-icon-field">
                             <label for="ci_type_icon"><?= _e('admin_templates.cmdb_templates.form.field_device_type_icon') ?></label>
                             <div class="adm-cmdb-icon-row">
                                 <span class="adm-cmdb-icon-preview" data-cmdb-icon-preview="true">
@@ -162,7 +162,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                     <?php endforeach; ?>
                                 </select>
                             </div>
-                            <div class="d-none" data-cmdb-icon-bank="true" aria-hidden="true">
+                            <div class="is-hidden" data-cmdb-icon-bank="true" aria-hidden="true">
                                 <?php foreach ($iconChoices as $choice): ?>
                                     <span data-icon-key="<?= e($choice['key']) ?>"><?= svg_icon($choice['key']) ?></span>
                                 <?php endforeach; ?>
@@ -193,7 +193,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                 <span class="badge badge-info text-mono"><?= _e('admin_templates.cmdb_templates.numbering.max_chars_badge', ['max' => 32]) ?></span>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="ci_number_pattern"><?= _e('admin_templates.cmdb_templates.numbering.pattern_label') ?></label>
                                 <input type="text"
                                        id="ci_number_pattern"
@@ -205,12 +205,12 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                 <div class="adm-cmdb-preview-row">
                                     <span class="text-muted"><?= _e('admin_templates.cmdb_templates.numbering.preview_label') ?></span>
                                     <code class="adm-int-code-chip text-mono" data-preview-output="ci_number">–</code>
-                                    <small class="text-danger d-none" data-preview-error="ci_number"></small>
+                                    <small class="text-danger is-hidden" data-preview-error="ci_number"></small>
                                 </div>
                             </div>
 
                             <div class="grid-two-col">
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="ci_number_reset_period"><?= _e('admin_templates.cmdb_templates.numbering.reset_period_label') ?></label>
                                     <select id="ci_number_reset_period" name="ci_number_reset_period" class="form-control form-control-sm" data-no-search="true">
                                         <?php foreach ($numberResetPeriods as $rp): ?>
@@ -220,7 +220,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="ci_number_next_counter"><?= _e('admin_templates.cmdb_templates.numbering.next_counter_label') ?></label>
                                     <input type="number"
                                            id="ci_number_next_counter"
@@ -255,7 +255,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                 <span class="badge badge-neutral text-mono"><?= _e('admin_templates.cmdb_templates.numbering.max_chars_badge', ['max' => 60]) ?></span>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="asset_tag_pattern"><?= _e('admin_templates.cmdb_templates.numbering.pattern_label') ?></label>
                                 <input type="text"
                                        id="asset_tag_pattern"
@@ -267,11 +267,11 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                 <div class="adm-cmdb-preview-row">
                                     <span class="text-muted"><?= _e('admin_templates.cmdb_templates.numbering.preview_label') ?></span>
                                     <code class="adm-int-code-chip text-mono" data-preview-output="asset_tag">–</code>
-                                    <small class="text-danger d-none" data-preview-error="asset_tag"></small>
+                                    <small class="text-danger is-hidden" data-preview-error="asset_tag"></small>
                                 </div>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="asset_tag_counter_scope"><?= _e('admin_templates.cmdb_templates.numbering.counter_scope_label') ?></label>
                                 <select id="asset_tag_counter_scope" name="asset_tag_counter_scope" class="form-control form-control-sm" data-no-search="true">
                                     <?php foreach ($numberCounterScopes as $scope): ?>
@@ -282,7 +282,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                 </select>
                             </div>
 
-                            <div class="adm-cmdb-shared-notice<?= $isSharedAssetScope ? '' : ' d-none' ?>" data-shared-scope-notice="true">
+                            <div class="adm-cmdb-shared-notice<?= $isSharedAssetScope ? '' : ' is-hidden' ?>" data-shared-scope-notice="true">
                                 <small class="text-muted">
                                     <?= !empty($sharedTypeLabels)
                                         ? _e('admin_templates.cmdb_templates.numbering.shared_scope_hint_types', ['types' => implode(', ', $sharedTypeLabels)])
@@ -291,7 +291,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                             </div>
 
                             <div class="grid-two-col">
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="asset_tag_reset_period"><?= _e('admin_templates.cmdb_templates.numbering.reset_period_label') ?></label>
                                     <select id="asset_tag_reset_period" name="asset_tag_reset_period" class="form-control form-control-sm" data-no-search="true">
                                         <?php foreach ($numberResetPeriods as $rp): ?>
@@ -301,7 +301,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="asset_tag_next_counter"><?= _e('admin_templates.cmdb_templates.numbering.next_counter_label') ?></label>
                                     <input type="number"
                                            id="asset_tag_next_counter"
@@ -359,7 +359,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                             </div>
 
                             <div class="grid-two-col">
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label><?= _e('admin_templates.cmdb_templates.form.field_key_label') ?></label>
                                     <input type="text"
                                            class="form-control form-control-sm field-key text-mono"
@@ -370,7 +370,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                            value="<?= e($field->key) ?>">
                                     <small class="form-hint text-muted"><?= _e('admin_templates.cmdb_templates.form.field_key_hint') ?></small>
                                 </div>
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label><?= _e('admin_templates.cmdb_templates.form.field_label_label') ?></label>
                                     <input type="text"
                                            class="form-control form-control-sm field-label"
@@ -381,7 +381,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                             </div>
 
                             <div class="grid-two-col">
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label><?= _e('admin_templates.cmdb_templates.form.field_type_label') ?></label>
                                     <select class="form-control form-control-sm field-type" data-no-search="true">
                                         <?php foreach ($customFieldTypes as $cft): ?>
@@ -391,7 +391,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label><?= _e('admin_templates.cmdb_templates.form.field_placeholder_label') ?></label>
                                     <input type="text"
                                            class="form-control form-control-sm field-placeholder"
@@ -400,7 +400,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                                 </div>
                             </div>
 
-                            <div class="form-group mb-0 field-options-group adm-cmdb-options-box<?= $field->type->value === 'select' ? '' : ' d-none' ?>">
+                            <div class="form-group mb-none field-options-group adm-cmdb-options-box<?= $field->type->value === 'select' ? '' : ' is-hidden' ?>">
                                 <label><?= _e('admin_templates.cmdb_templates.form.field_options_label') ?></label>
                                 <input type="text"
                                        class="form-control form-control-sm field-options"
@@ -418,7 +418,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                     <?php endforeach; ?>
                 </div>
 
-                <div id="no-fields-notice" class="adm-cmdb-empty-fields<?= count($initialFields) > 0 ? ' d-none' : '' ?>">
+                <div id="no-fields-notice" class="adm-cmdb-empty-fields<?= count($initialFields) > 0 ? ' is-hidden' : '' ?>">
                     <p class="text-muted"><?= _e('admin_templates.cmdb_templates.form.empty_fields') ?></p>
                     <button type="button" class="btn btn-secondary btn-sm" data-add-field-item="true">
                         <?= svg_icon('plus') ?> <?= _e('admin_templates.cmdb_templates.form.btn_add_first_field') ?>
@@ -451,7 +451,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.cmdb_templates.form.field_key_label') ?></label>
                     <input type="text"
                            class="form-control form-control-sm field-key text-mono"
@@ -461,7 +461,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                            placeholder="<?= _e('admin_templates.cmdb_templates.form.field_key_ph') ?>">
                     <small class="form-hint text-muted"><?= _e('admin_templates.cmdb_templates.form.field_key_hint') ?></small>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.cmdb_templates.form.field_label_label') ?></label>
                     <input type="text"
                            class="form-control form-control-sm field-label"
@@ -471,7 +471,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.cmdb_templates.form.field_type_label') ?></label>
                     <select class="form-control form-control-sm field-type" data-no-search="true">
                         <?php foreach ($customFieldTypes as $cft): ?>
@@ -479,7 +479,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.cmdb_templates.form.field_placeholder_label') ?></label>
                     <input type="text"
                            class="form-control form-control-sm field-placeholder"
@@ -487,7 +487,7 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                 </div>
             </div>
 
-            <div class="form-group mb-0 field-options-group adm-cmdb-options-box d-none">
+            <div class="form-group mb-none field-options-group adm-cmdb-options-box is-hidden">
                 <label><?= _e('admin_templates.cmdb_templates.form.field_options_label') ?></label>
                 <input type="text"
                        class="form-control form-control-sm field-options"

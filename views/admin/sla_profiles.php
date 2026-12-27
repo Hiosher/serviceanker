@@ -70,7 +70,7 @@ $formatDuration = static function (int $minutes): string {
     <?php endif; ?>
 
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th class="adm-sla-matrix-corner"><?= _e('admin.sla.matrix.corner_header') ?></th>
@@ -129,7 +129,7 @@ $formatDuration = static function (int $minutes): string {
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('admin.sla.profiles.th_priority') ?></th>
@@ -216,7 +216,7 @@ $formatDuration = static function (int $minutes): string {
 
 <!-- Modal: Fristenprofil bearbeiten -->
 <?php if ($canEditSettings): ?>
-    <div id="modal-edit-profile" class="adm-sla-modal-overlay d-none" data-sla-modal-overlay>
+    <div id="modal-edit-profile" class="adm-sla-modal-overlay is-hidden" data-sla-modal-overlay>
         <div class="adm-sla-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-profile-heading">
             <div class="adm-sla-modal-header flex-between">
                 <h3 id="modal-profile-heading"><?= _e('admin.sla.profiles.modal_heading') ?> <span id="modal-profile-title"></span></h3>
@@ -261,17 +261,17 @@ $formatDuration = static function (int $minutes): string {
                 <div id="working-hours-container" class="adm-sla-hours-box">
                     <h3 class="adm-sla-subhead"><?= _e('admin.sla.profiles.hours_subheading') ?></h3>
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="edit-work-start"><?= _e('admin.sla.profiles.field_work_start') ?></label>
                             <input type="time" id="edit-work-start" name="work_start_time" step="60" class="form-control" value="08:00">
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="edit-work-end"><?= _e('admin.sla.profiles.field_work_end') ?></label>
                             <input type="time" id="edit-work-end" name="work_end_time" step="60" class="form-control" value="17:00">
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label><?= _e('admin.sla.profiles.field_business_days') ?></label>
                         <div class="adm-sla-days-wrap">
                             <?php foreach ($weekdayLabels as $val => $lbl): ?>
@@ -311,7 +311,7 @@ $formatDuration = static function (int $minutes): string {
     </div>
 
     <div class="table-responsive adm-sla-holidays-scroll">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('admin.sla.holidays.th_date') ?></th>
@@ -380,11 +380,11 @@ $formatDuration = static function (int $minutes): string {
             <input type="hidden" name="calendar_code" value="DE-BUND">
             <h3 class="adm-sla-subhead"><?= _e('admin.sla.holidays.add_heading') ?></h3>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="holiday_date"><?= _e('admin.sla.holidays.field_date') ?></label>
                     <input type="date" id="holiday_date" name="holiday_date" class="form-control" required>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="holiday_name"><?= _e('admin.sla.holidays.field_name') ?></label>
                     <input type="text" id="holiday_name" name="name" class="form-control" placeholder="<?= _e('admin.sla.holidays.field_name_ph') ?>" required>
                 </div>
@@ -402,7 +402,7 @@ $formatDuration = static function (int $minutes): string {
 
 <!-- Modal: Feiertag bearbeiten -->
 <?php if ($canEditSettings): ?>
-    <div id="modal-edit-holiday" class="adm-sla-modal-overlay d-none" data-sla-modal-overlay>
+    <div id="modal-edit-holiday" class="adm-sla-modal-overlay is-hidden" data-sla-modal-overlay>
         <div class="adm-sla-modal-dialog adm-sla-modal-dialog-sm" role="dialog" aria-modal="true" aria-labelledby="modal-holiday-heading">
             <div class="adm-sla-modal-header flex-between">
                 <h3 id="modal-holiday-heading"><?= _e('admin.sla.holidays.edit_modal_heading') ?></h3>
@@ -450,7 +450,7 @@ $formatDuration = static function (int $minutes): string {
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('admin.sla.mail_queue.th_id') ?></th>

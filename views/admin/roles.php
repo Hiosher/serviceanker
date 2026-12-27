@@ -172,7 +172,7 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                         ?>
                         <tr>
                             <td>
-                                <div class="text-mono fw-bold">#<?= (int) $r->id ?></div>
+                                <div class="text-mono text-bold">#<?= (int) $r->id ?></div>
                                 <code class="adm-rbac-code-sub"><?= e((string) $r->slug) ?></code>
                             </td>
                             <td>
@@ -274,30 +274,30 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
 <div id="modal-create-role" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createRoleModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createRoleModalTitle" class="mt-0 mb-0"><?= _e('admin.roles.create_modal_title') ?></h3>
+            <h3 id="createRoleModalTitle" class="mt-none mb-none"><?= _e('admin.roles.create_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-role" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form method="post" action="/admin/roles" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="slug"><?= _e('admin.roles.field_slug') ?></label>
                 <input type="text" id="slug" name="slug" class="form-control" required minlength="2" maxlength="50" pattern="^[a-z0-9_-]+$" placeholder="<?= _e('admin.roles.field_slug_ph') ?>">
                 <small class="text-muted"><?= _e('admin.roles.field_slug_hint') ?></small>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="name"><?= _e('admin.roles.field_name') ?></label>
                 <input type="text" id="name" name="name" class="form-control" required maxlength="100" placeholder="<?= _e('admin.roles.field_name_ph') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="description"><?= _e('admin.common.description') ?></label>
                 <textarea id="description" name="description" class="form-control" rows="2"></textarea>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="base_role"><?= _e('admin.roles.field_base_role') ?></label>
                 <select id="base_role" name="base_role" class="form-control" data-no-search="true" required>
                     <?php foreach ($baseRoles as $bRole): ?>
@@ -326,7 +326,7 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
      aria-labelledby="editRoleModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="editRoleModalTitle" class="mt-0 mb-0"><?= _e('admin.roles.edit_modal_title') ?></h3>
+            <h3 id="editRoleModalTitle" class="mt-none mb-none"><?= _e('admin.roles.edit_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-edit-role" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
@@ -339,17 +339,17 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                 <span class="badge badge-neutral" id="edit_role_users_badge"></span>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_role_name"><?= _e('admin.roles.field_name') ?></label>
                 <input type="text" id="edit_role_name" name="name" class="form-control" required maxlength="100" placeholder="<?= _e('admin.roles.field_name_ph') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_role_description"><?= _e('admin.common.description') ?></label>
                 <textarea id="edit_role_description" name="description" class="form-control" rows="2" maxlength="500"></textarea>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_base_role"><?= _e('admin.roles.field_base_role') ?></label>
                 <select id="edit_base_role" name="base_role" class="form-control" data-no-search="true" required>
                     <?php foreach ($baseRoles as $bRole): ?>
@@ -358,15 +358,15 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <small id="edit_base_role_hint" class="text-muted d-none"></small>
+                <small id="edit_base_role_hint" class="text-muted is-hidden"></small>
             </div>
 
-            <div id="edit_base_role_lock_notice" class="adm-rbac-base-notice d-none" role="status">
+            <div id="edit_base_role_lock_notice" class="adm-rbac-base-notice is-hidden" role="status">
                 <span class="adm-rbac-base-notice-icon"><?= svg_icon('lock') ?></span>
                 <span id="edit_base_role_lock_text"></span>
             </div>
 
-            <div id="edit_base_role_impact_notice" class="adm-rbac-base-notice d-none" role="status">
+            <div id="edit_base_role_impact_notice" class="adm-rbac-base-notice is-hidden" role="status">
                 <span class="adm-rbac-base-notice-icon"><?= svg_icon('warning') ?></span>
                 <span id="edit_base_role_impact_text"></span>
             </div>

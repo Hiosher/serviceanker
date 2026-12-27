@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 ?>
 <div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-export">
             <?= svg_icon('download') ?> <?= _e('reports.index.export_button') ?>
         </button>
@@ -39,7 +39,7 @@ declare(strict_types=1);
     </div>
     <div class="card stat-card">
         <div class="stat-label"><?= _e('reports.index.sla_exempt_label') ?></div>
-        <div class="stat-value text-muted"><?= e(format_number((int) $kpis->slaExemptTickets)) ?> <span class="small">(<?= e(format_number((float) $kpis->slaExemptPercentage, 1)) ?>%)</span></div>
+        <div class="stat-value text-muted"><?= e(format_number((int) $kpis->slaExemptTickets)) ?> <span class="text-sm">(<?= e(format_number((float) $kpis->slaExemptPercentage, 1)) ?>%)</span></div>
         <div class="stat-meta"><?= _e('reports.index.sla_exempt_meta') ?></div>
     </div>
 </div>
@@ -62,22 +62,22 @@ declare(strict_types=1);
                 <tbody>
                     <tr>
                         <td><span class="badge badge-danger"><?= _e('reports.index.priority_p1') ?></span></td>
-                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p1_critical'] ?? 0))) ?></td>
+                        <td class="text-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p1_critical'] ?? 0))) ?></td>
                         <td><?= ($kpis->backlogByPriority['p1_critical'] ?? 0) > 0 ? svg_icon('critical', ['class' => 'icon text-danger']) . ' ' . _e('reports.index.p1_escalation_active') : _e('reports.index.p1_no_critical') ?></td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-warning"><?= _e('reports.index.priority_p2') ?></span></td>
-                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p2_high'] ?? 0))) ?></td>
+                        <td class="text-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p2_high'] ?? 0))) ?></td>
                         <td><?= _e('reports.index.p2_monitor_sla') ?></td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-info"><?= _e('reports.index.priority_p3') ?></span></td>
-                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p3_medium'] ?? 0))) ?></td>
+                        <td class="text-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p3_medium'] ?? 0))) ?></td>
                         <td><?= _e('reports.index.p3_standard') ?></td>
                     </tr>
                     <tr>
                         <td><span class="badge badge-neutral"><?= _e('reports.index.priority_p4') ?></span></td>
-                        <td class="fw-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p4_low'] ?? 0))) ?></td>
+                        <td class="text-bold text-right"><?= e(format_number((int) ($kpis->backlogByPriority['p4_low'] ?? 0))) ?></td>
                         <td><?= _e('reports.index.p4_low') ?></td>
                     </tr>
                 </tbody>
@@ -105,7 +105,7 @@ declare(strict_types=1);
                     ?>
                     <?php foreach ($kpis->volumeByType as $type => $count): ?>
                         <tr>
-                            <td class="fw-bold">
+                            <td class="text-bold">
                                 <?php
                                     $typeLabel = match ($type) {
                                         'incident' => __('reports.index.type_incident'),
@@ -130,7 +130,7 @@ declare(strict_types=1);
 <div id="modal-export" class="modal kb-modal-overlay" data-modal-overlay>
     <div class="kb-modal-dialog">
         <div class="flex-between mb-md">
-            <h3 class="mb-0"><?= _e('reports.index.export_modal_title') ?></h3>
+            <h3 class="mb-none"><?= _e('reports.index.export_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-export" aria-label="<?= _e('reports.index.export_modal_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="get" action="/reports/export" class="form-stack">

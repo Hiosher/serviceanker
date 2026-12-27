@@ -71,7 +71,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     </div>
     <div class="card-body">
         <?php if (empty($trendPoints)): ?>
-            <div class="text-muted small"><?= _e('vulnerabilities.reports.trend_empty') ?></div>
+            <div class="text-muted text-sm"><?= _e('vulnerabilities.reports.trend_empty') ?></div>
         <?php else: ?>
             <div class="action-group mb-sm">
                 <span class="badge badge-info"><?= _e('vulnerabilities.reports.trend_legend_open') ?></span>
@@ -80,7 +80,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             </div>
             <div><?= $trendSvg ?></div>
             <div class="table-responsive mt-md">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('vulnerabilities.reports.col_date') ?></th>
@@ -95,7 +95,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                         <?php foreach ($trendTablePoints as $pt): ?>
                             <tr>
                                 <td class="text-mono"><?= e($pt->snapshotDate) ?></td>
-                                <td class="text-mono fw-bold"><?= (int) $pt->openTotal ?></td>
+                                <td class="text-mono text-bold"><?= (int) $pt->openTotal ?></td>
                                 <td class="text-mono"><?= (int) $pt->criticalOpen ?></td>
                                 <td class="text-mono"><?= (int) $pt->slaBreached ?></td>
                                 <td class="text-mono"><?= e(format_number($pt->slaCompliancePct, 1)) ?>%</td>
@@ -123,11 +123,11 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     <div class="card-body">
         <div class="grid-two-col">
             <form method="get" action="/vulnerabilities/reports/export.openvex.json" class="filter-bar">
-                <div class="form-group filter-field mb-0">
+                <div class="form-group filter-field mb-none">
                     <label for="ovex_from"><?= _e('vulnerabilities.reports.vex_from_label') ?></label>
                     <input type="date" id="ovex_from" name="from" class="form-control form-control-sm">
                 </div>
-                <div class="form-group filter-field mb-0">
+                <div class="form-group filter-field mb-none">
                     <label class="checkbox-label">
                         <input type="checkbox" name="anonymize" value="1">
                         <?= _e('vulnerabilities.reports.vex_anonymize_label') ?>
@@ -138,11 +138,11 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                 </div>
             </form>
             <form method="get" action="/vulnerabilities/reports/export.csaf-vex.json" class="filter-bar">
-                <div class="form-group filter-field mb-0">
+                <div class="form-group filter-field mb-none">
                     <label for="cvex_from"><?= _e('vulnerabilities.reports.vex_from_label') ?></label>
                     <input type="date" id="cvex_from" name="from" class="form-control form-control-sm">
                 </div>
-                <div class="form-group filter-field mb-0">
+                <div class="form-group filter-field mb-none">
                     <label class="checkbox-label">
                         <input type="checkbox" name="anonymize" value="1">
                         <?= _e('vulnerabilities.reports.vex_anonymize_label') ?>
@@ -166,7 +166,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             <dl class="meta-list">
                 <?php foreach ($kpis->agingBuckets as $bucket => $cnt): ?>
                     <dt><?= e($bucket) ?></dt>
-                    <dd class="fw-bold text-mono"><?= (int) $cnt ?></dd>
+                    <dd class="text-bold text-mono"><?= (int) $cnt ?></dd>
                 <?php endforeach; ?>
             </dl>
         </div>
@@ -177,7 +177,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             <h3><?= _e('vulnerabilities.reports.top_cves_title') ?></h3>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.triage.col_key') ?></th>
@@ -191,7 +191,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                     <?php else: ?>
                         <?php foreach ($topAdvisories as $row): ?>
                             <tr>
-                                <td class="text-mono fw-bold"><?= e((string) ($row['advisory_key'] ?? '')) ?></td>
+                                <td class="text-mono text-bold"><?= e((string) ($row['advisory_key'] ?? '')) ?></td>
                                 <td><?= e((string) ($row['title'] ?? '')) ?></td>
                                 <td><span class="badge badge-danger"><?= (int) ($row['open_count'] ?? 0) ?></span></td>
                             </tr>
@@ -214,7 +214,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             <h3><?= _e('vulnerabilities.reports.not_affected_title') ?></h3>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.triage.col_key') ?></th>
@@ -227,7 +227,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                     <?php else: ?>
                         <?php foreach ($notAffected as $adv): ?>
                             <tr>
-                                <td class="text-mono fw-bold"><a href="/vulnerabilities/advisories/<?= (int) $adv->id ?>"><?= e($adv->advisoryKey) ?></a></td>
+                                <td class="text-mono text-bold"><a href="/vulnerabilities/advisories/<?= (int) $adv->id ?>"><?= e($adv->advisoryKey) ?></a></td>
                                 <td><?= e($adv->triageRationale ?? '–') ?></td>
                             </tr>
                         <?php endforeach; ?>
@@ -247,7 +247,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             <h3><?= _e('vulnerabilities.reports.exceptions_title') ?></h3>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.col.number') ?></th>
@@ -261,7 +261,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                     <?php else: ?>
                         <?php foreach ($exceptions as $exc): ?>
                             <tr>
-                                <td class="text-mono fw-bold"><a href="/vulnerabilities/findings/<?= (int) $exc->findingId ?>"><?= e($exc->findingNumber ?? ('VUL#' . $exc->findingId)) ?></a></td>
+                                <td class="text-mono text-bold"><a href="/vulnerabilities/findings/<?= (int) $exc->findingId ?>"><?= e($exc->findingNumber ?? ('VUL#' . $exc->findingId)) ?></a></td>
                                 <td><span class="badge badge-neutral"><?= e($exc->exceptionType->label()) ?></span></td>
                                 <td><?= $exc->expiresAt !== null ? e(format_date($exc->expiresAt)) : '–' ?></td>
                             </tr>
@@ -290,7 +290,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         </div>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.exclusions.col_name') ?></th>
@@ -309,11 +309,11 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
                         $rLabel = !$rule->isActive ? __('vulnerabilities.admin.disabled') : ($rule->isExpired($nowUtc) ? __('vulnerabilities.exclusions.status_expired') : ($rule->isReviewDueSoon($nowUtc) ? __('vulnerabilities.exclusions.status_due_soon') : __('vulnerabilities.exclusions.status_active')));
                         ?>
                         <tr>
-                            <td class="fw-bold"><?= e($rule->name) ?></td>
-                            <td class="text-mono small"><?= e($rule->targetSummary()) ?></td>
+                            <td class="text-bold"><?= e($rule->name) ?></td>
+                            <td class="text-mono text-sm"><?= e($rule->targetSummary()) ?></td>
                             <td>
                                 <span class="badge <?= $rBadge ?>"><?= e($rLabel) ?></span>
-                                <span class="text-muted small"><?= e(format_date($rule->reviewDueAt)) ?></span>
+                                <span class="text-muted text-sm"><?= e(format_date($rule->reviewDueAt)) ?></span>
                             </td>
                             <td><span class="badge badge-neutral"><?= (int) $rule->appliedAdvisoriesCount ?></span></td>
                         </tr>

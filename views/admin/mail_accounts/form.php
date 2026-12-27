@@ -22,7 +22,7 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
         </div>
     </div>
 
-    <div id="test-connection-alert" class="adm-mail-feedback d-none"></div>
+    <div id="test-connection-alert" class="adm-mail-feedback is-hidden"></div>
 
     <form action="<?= e($actionUrl) ?>" method="POST" id="form-mail-account">
         <?= \App\Core\Csrf::tokenField() ?>
@@ -62,14 +62,14 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
                         </select>
                     </div>
 
-                    <div class="form-group adm-mail-span-full mb-0">
+                    <div class="form-group adm-mail-span-full mb-none">
                         <label for="default_category"><?= _e('emails.admin.account_form.default_category_label') ?></label>
                         <input type="text" id="default_category" name="default_category" class="form-control" value="<?= e($account?->defaultCategory ?? __('emails.admin.account_form.default_category_default')) ?>">
                     </div>
                 </div>
 
                 <div class="adm-mail-divider-top">
-                    <label class="d-block fw-bold"><?= _e('emails.admin.account_form.provider_label') ?></label>
+                    <label class="is-block text-bold"><?= _e('emails.admin.account_form.provider_label') ?></label>
                     <div class="adm-mail-radio-row">
                         <label class="radio-inline-label">
                             <input type="radio" name="provider_type" value="ms_graph" <?= ($providerType === \App\Enums\MailProviderType::MS_GRAPH) ? 'checked' : '' ?> id="provider_ms_graph">
@@ -84,7 +84,7 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
             </div>
         </div>
 
-        <div class="card mb-lg<?= ($providerType !== \App\Enums\MailProviderType::MS_GRAPH) ? ' d-none' : '' ?>" id="section-ms-graph">
+        <div class="card mb-lg<?= ($providerType !== \App\Enums\MailProviderType::MS_GRAPH) ? ' is-hidden' : '' ?>" id="section-ms-graph">
             <div class="card-header flex-between">
                 <h2><?= _e('emails.admin.account_form.card_ms_graph') ?></h2>
                 <span class="badge badge-info"><?= _e('emails.admin.account_form.oauth_badge') ?></span>
@@ -123,7 +123,7 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
                         <input type="text" id="graph_folder" name="graph_folder" class="form-control" value="<?= e($account?->graphFolder ?? 'Inbox') ?>" placeholder="Inbox">
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="graph_post_action"><?= _e('emails.admin.account_form.post_action_label') ?></label>
                         <select id="graph_post_action" name="graph_post_action" class="form-control">
                             <option value="mark_read" <?= ($account?->graphPostAction === \App\Enums\MailPostProcessAction::MARK_READ) ? 'selected' : '' ?>>
@@ -138,7 +138,7 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
                         </select>
                     </div>
 
-                    <div class="form-group mb-0" id="group-archive-folder">
+                    <div class="form-group mb-none" id="group-archive-folder">
                         <label for="graph_archive_folder"><?= _e('emails.admin.account_form.archive_folder_label') ?></label>
                         <input type="text" id="graph_archive_folder" name="graph_archive_folder" class="form-control" value="<?= e($account?->graphArchiveFolder ?? 'Archive') ?>" placeholder="Archive">
                     </div>
@@ -148,14 +148,14 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
                     <button type="button" id="btn-test-graph-connection" class="btn btn-secondary">
                         <?= _e('emails.admin.account_form.btn_test_connection') ?>
                     </button>
-                    <span id="test-spinner" class="text-muted d-none">
+                    <span id="test-spinner" class="text-muted is-hidden">
                         <?= svg_icon('spinner', ['class' => 'icon-spin']) ?> <?= _e('emails.admin.account_form.testing_connection') ?>
                     </span>
                 </div>
             </div>
         </div>
 
-        <div class="card mb-lg<?= ($providerType !== \App\Enums\MailProviderType::IMAP_SMTP) ? ' d-none' : '' ?>" id="section-imap-smtp">
+        <div class="card mb-lg<?= ($providerType !== \App\Enums\MailProviderType::IMAP_SMTP) ? ' is-hidden' : '' ?>" id="section-imap-smtp">
             <div class="card-header">
                 <h2><?= _e('emails.admin.account_form.card_imap_smtp') ?></h2>
             </div>
@@ -180,11 +180,11 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
                     </div>
                 </div>
                 <div class="adm-mail-form-grid-2">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="imap_username"><?= _e('emails.admin.account_form.username_label') ?></label>
                         <input type="text" id="imap_username" name="imap_username" class="form-control" value="<?= e($account?->imapUsername ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="imap_password">
                             <?= _e('emails.admin.account_form.password_label') ?>
                             <?php if ($isEdit && $account->hasImapPassword()): ?>
@@ -216,11 +216,11 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
                     </div>
                 </div>
                 <div class="adm-mail-form-grid-2">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="smtp_username"><?= _e('emails.admin.account_form.username_label') ?></label>
                         <input type="text" id="smtp_username" name="smtp_username" class="form-control" value="<?= e($account?->smtpUsername ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="smtp_password">
                             <?= _e('emails.admin.account_form.password_label') ?>
                             <?php if ($isEdit && $account->hasSmtpPassword()): ?>

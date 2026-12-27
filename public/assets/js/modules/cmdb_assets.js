@@ -180,7 +180,7 @@ export function initCmdbAttributeForms() {
                     inputEl.placeholder = t('cmdb.numbering_auto_locked_ph', { preview: nextVal });
                     if (hintEl) {
                         hintEl.textContent = t('cmdb.numbering_auto_locked_hint', { preview: nextVal });
-                        hintEl.classList.remove('d-none');
+                        hintEl.classList.remove('is-hidden');
                     }
                 } else {
                     inputEl.readOnly = false;
@@ -188,7 +188,7 @@ export function initCmdbAttributeForms() {
                     inputEl.placeholder = t('cmdb.numbering_auto_ph', { preview: nextVal });
                     if (hintEl) {
                         hintEl.textContent = t('cmdb.numbering_auto_hint', { preview: nextVal });
-                        hintEl.classList.remove('d-none');
+                        hintEl.classList.remove('is-hidden');
                     }
                 }
                 if (labelEl && isCiNumber) {
@@ -201,7 +201,7 @@ export function initCmdbAttributeForms() {
                 inputEl.placeholder = defaultPh;
                 if (hintEl) {
                     hintEl.textContent = '';
-                    hintEl.classList.add('d-none');
+                    hintEl.classList.add('is-hidden');
                 }
                 if (labelEl && isCiNumber) {
                     labelEl.textContent = t('cmdb.numbering_ci_label_required');
@@ -214,7 +214,7 @@ export function initCmdbAttributeForms() {
                 return;
             }
             const available = Boolean(previewObj && previewObj.asset_tag_has_pattern && previewObj.asset_tag_next);
-            editAssetGenWrap.classList.toggle('d-none', !available);
+            editAssetGenWrap.classList.toggle('is-hidden', !available);
             if (!available) {
                 editAssetGenToggle.checked = false;
                 if (editAssetInput) {

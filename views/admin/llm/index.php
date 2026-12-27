@@ -98,14 +98,14 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                     <div class="adm-int-toggle-box">
-                        <label class="radio-inline-label fw-bold">
+                        <label class="radio-inline-label text-bold">
                             <input type="checkbox" name="is_enabled" value="1" <?= $config->isEnabled ? 'checked' : '' ?><?= $disabledAttr ?>>
                             <span><?= _e('admin_settings.llm.enable_ai_label') ?></span>
                         </label>
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="provider"><?= _e('admin_settings.llm.provider_label') ?></label>
                             <select id="provider" name="provider" class="form-control" required<?= $disabledAttr ?>>
                                 <?php foreach ($providers as $p): ?>
@@ -116,7 +116,7 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="api_url"><?= _e('admin_settings.llm.api_url_label') ?></label>
                             <input type="url" id="api_url" name="api_url" class="form-control text-mono" required
                                    value="<?= e($config->apiUrl) ?>"
@@ -125,14 +125,14 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="model_name"><?= _e('admin_settings.llm.default_model_label') ?></label>
                             <input type="text" id="model_name" name="model_name" class="form-control" list="models-datalist" required
                                    value="<?= e($config->modelName) ?>"
                                    placeholder="<?= _e('admin_settings.llm.default_model_placeholder') ?>"<?= $disabledAttr ?>>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="api_key"><?= _e('admin_settings.llm.api_key_label') ?></label>
                             <input type="password" id="api_key" name="api_key" class="form-control" autocomplete="new-password"
                                    value=""
@@ -141,14 +141,14 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="timeout_seconds"><?= _e('admin_settings.llm.timeout_label') ?></label>
                             <input type="number" id="timeout_seconds" name="timeout_seconds" class="form-control" min="1" max="5" required
                                    value="<?= (int) min(5, max(1, $config->timeoutSeconds)) ?>"<?= $disabledAttr ?>>
                             <small class="form-hint text-muted"><?= _e('admin_settings.llm.timeout_hint') ?></small>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="temperature"><?= _e('admin_settings.llm.temperature_label') ?></label>
                             <input type="number" id="temperature" name="temperature" class="form-control" min="0.0" max="1.0" step="0.05" required
                                    value="<?= e(number_format($config->temperature, 2, '.', '')) ?>"<?= $disabledAttr ?>>
@@ -156,7 +156,7 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="system_prompt"><?= _e('admin_settings.llm.system_prompt_label') ?></label>
                         <textarea id="system_prompt" name="system_prompt" class="form-control text-mono" rows="2"
                                   placeholder="<?= _e('admin_settings.llm.system_prompt_placeholder') ?>"<?= $disabledAttr ?>><?= e($config->systemPrompt ?? '') ?></textarea>
@@ -205,7 +205,7 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                 <?php if ($canManageLlm): ?>
                     <div class="adm-llm-test-actions mb-lg">
                         <button type="button" class="btn btn-secondary adm-llm-test-btn-grow" id="btn-test-connection">
-                            <span id="btn-test-spinner" class="d-none"><?= svg_icon('spinner', ['class' => 'icon-spin']) ?></span>
+                            <span id="btn-test-spinner" class="is-hidden"><?= svg_icon('spinner', ['class' => 'icon-spin']) ?></span>
                             <span id="btn-test-label"><?= _e('admin_settings.llm.test_conn_btn') ?></span>
                         </button>
                         <button type="button" class="btn btn-outline" id="btn-fetch-models">
@@ -283,42 +283,42 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                         <input type="hidden" name="task_key" value="<?= e($task->value) ?>">
 
                         <div>
-                            <label class="radio-inline-label fw-bold">
+                            <label class="radio-inline-label text-bold">
                                 <input type="checkbox" name="is_enabled" value="1" <?= $isEnabled ? 'checked' : '' ?><?= $disabledAttr ?>>
                                 <span><?= _e('admin_settings.llm.enable_task_label') ?></span>
                             </label>
                         </div>
 
                         <div class="adm-llm-task-grid">
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="model_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_model_label') ?></label>
                                 <input type="text" id="model_<?= e($task->value) ?>" name="model_name" class="form-control" list="models-datalist" required
                                        value="<?= e($modelName) ?>" placeholder="<?= e($task->defaultModel()) ?>"<?= $disabledAttr ?>>
                                 <small class="form-hint text-muted"><?= _e('admin_settings.llm.task_default_prefix') ?> <code class="text-mono"><?= e($task->defaultModel()) ?></code></small>
                             </div>
 
-                            <div class="form-group mb-0">
-                                <label for="temp_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_temperature_label') ?> <span id="temp_val_<?= e($task->value) ?>" class="fw-bold text-mono"><?= e(format_number($temperature, 2)) ?></span></label>
+                            <div class="form-group mb-none">
+                                <label for="temp_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_temperature_label') ?> <span id="temp_val_<?= e($task->value) ?>" class="text-bold text-mono"><?= e(format_number($temperature, 2)) ?></span></label>
                                 <input type="range" id="temp_<?= e($task->value) ?>" name="temperature" class="form-control adm-llm-range-input" min="0.0" max="1.0" step="0.05"
                                        value="<?= e((string) $temperature) ?>"
                                        data-range-output="temp_val_<?= e($task->value) ?>"<?= $disabledAttr ?>>
                                 <small class="form-hint text-muted"><?= _e('admin_settings.llm.task_temperature_hint') ?></small>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="tokens_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_max_tokens_label') ?></label>
                                 <input type="number" id="tokens_<?= e($task->value) ?>" name="max_tokens" class="form-control" min="20" max="4096" required
                                        value="<?= (int) $maxTokens ?>"<?= $disabledAttr ?>>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="timeout_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_timeout_label') ?></label>
                                 <input type="number" id="timeout_<?= e($task->value) ?>" name="timeout_seconds" class="form-control" min="1" max="5" required
                                        value="<?= (int) min(5, max(1, $timeout)) ?>"<?= $disabledAttr ?>>
                             </div>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <div class="flex-between adm-llm-prompt-head">
                                 <label for="prompt_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_prompt_label') ?></label>
                                 <?php if ($canManageLlm): ?>
@@ -360,19 +360,19 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                     </form>
 
                     <?php if ($canManageLlm): ?>
-                        <form id="form-reset-<?= e($task->value) ?>" method="post" action="/admin/llm/task/reset-prompt" class="d-none">
+                        <form id="form-reset-<?= e($task->value) ?>" method="post" action="/admin/llm/task/reset-prompt" class="is-hidden">
                             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                             <input type="hidden" name="task_key" value="<?= e($task->value) ?>">
                         </form>
 
-                        <div id="test-runner-<?= e($task->value) ?>" class="adm-llm-test-runner d-none">
+                        <div id="test-runner-<?= e($task->value) ?>" class="adm-llm-test-runner is-hidden">
                             <div class="flex-between">
                                 <strong><?= _e('admin_settings.llm.test_runner_heading', ['task' => $task->label()]) ?></strong>
                                 <button type="button" class="btn btn-outline btn-sm" data-toggle-test-runner="test-runner-<?= e($task->value) ?>">
                                     <?= svg_icon('x') ?> <?= _e('admin_settings.common.close') ?>
                                 </button>
                             </div>
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="sample_input_<?= e($task->value) ?>"><?= _e('admin_settings.llm.sample_input_label') ?></label>
                                 <input type="text" id="sample_input_<?= e($task->value) ?>" class="form-control"
                                        value="<?= _e('admin_settings.llm.sample_input_default') ?>">
@@ -383,7 +383,7 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                                 </button>
                             </div>
 
-                            <pre id="test-output-<?= e($task->value) ?>" class="adm-llm-test-output text-mono d-none"></pre>
+                            <pre id="test-output-<?= e($task->value) ?>" class="adm-llm-test-output text-mono is-hidden"></pre>
                         </div>
                     <?php endif; ?>
                 </div>

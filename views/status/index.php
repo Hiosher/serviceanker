@@ -27,7 +27,7 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
                 <?= _e('portal.status_page.hero_maintenance') ?>
             <?php endif; ?>
         </<?= $heroHeadingTag ?>>
-        <p class="text-muted mb-0">
+        <p class="text-muted mb-none">
             <?= _e('portal.status_page.as_of', ['datetime' => format_datetime($lastUpdated, true)]) ?>
         </p>
 
@@ -48,7 +48,7 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
                 <?php foreach ($activeBroadcasts as $idx => $broadcast): ?>
                     <details class="broadcast-accordion-item" <?= $idx === 0 ? 'open' : '' ?>>
                         <summary>
-                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <div class="inline-cluster">
                                 <span class="badge <?= e($broadcast->severity->badgeClass()) ?>">
                                     <?= $broadcast->severity->icon() ?> <?= e($broadcast->severity->label()) ?>
                                 </span>
@@ -63,7 +63,7 @@ $heroHeadingTag = $isLoggedIn ? 'h2' : 'h1';
                                 <?php endif; ?>
                                 <strong><?= e($broadcast->title) ?></strong>
                             </div>
-                            <div class="d-flex align-items-center gap-2 text-muted text-xs">
+                            <div class="inline-cluster text-muted text-xs">
                                 <span><?= _e('portal.status_page.started_on', ['datetime' => format_datetime($broadcast->startTime)]) ?></span>
                                 <span class="accordion-chevron"><?= svg_icon('chevron-down') ?></span>
                             </div>

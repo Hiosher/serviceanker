@@ -102,8 +102,8 @@ export function initAdminMail() {
         providerRadios.forEach((radio) => {
             radio.addEventListener('change', () => {
                 const isGraph = radio.value === 'ms_graph';
-                sectionMsGraph.classList.toggle('d-none', !isGraph);
-                sectionImapSmtp.classList.toggle('d-none', isGraph);
+                sectionMsGraph.classList.toggle('is-hidden', !isGraph);
+                sectionImapSmtp.classList.toggle('is-hidden', isGraph);
             });
         });
     }
@@ -128,8 +128,8 @@ export function initAdminMail() {
 
             btnTestGraph.disabled = true;
             btnTestGraph.textContent = t('admin_mail.testing_connection');
-            if (testSpinner) testSpinner.classList.remove('d-none');
-            if (testAlert) testAlert.classList.add('d-none');
+            if (testSpinner) testSpinner.classList.remove('is-hidden');
+            if (testAlert) testAlert.classList.add('is-hidden');
 
             try {
                 const data = await apiRequest('/api/admin/mail-accounts/test-connection', {
@@ -154,7 +154,7 @@ export function initAdminMail() {
             } finally {
                 btnTestGraph.disabled = false;
                 btnTestGraph.textContent = originalGraphBtnLabel;
-                if (testSpinner) testSpinner.classList.add('d-none');
+                if (testSpinner) testSpinner.classList.add('is-hidden');
             }
         });
     }
@@ -211,7 +211,7 @@ export function initAdminMail() {
                     : t('admin_mail.send_test_title');
             }
             if (modalFeedback) {
-                modalFeedback.className = 'adm-mail-feedback d-none';
+                modalFeedback.className = 'adm-mail-feedback is-hidden';
                 modalFeedback.textContent = '';
             }
             openModal(modalTestMail);
@@ -551,7 +551,7 @@ export function initAdminMail() {
         const syncTransferModeUi = () => {
             const checked = document.querySelector('input[name="transfer_notification_mode"]:checked');
             const isDistribution = checked instanceof HTMLInputElement && checked.value === 'distribution_email';
-            transferEmailWrap.classList.toggle('d-none', !isDistribution);
+            transferEmailWrap.classList.toggle('is-hidden', !isDistribution);
             transferEmailInput.required = isDistribution;
             if (isDistribution && document.activeElement !== transferEmailInput) {
                 transferEmailInput.focus();

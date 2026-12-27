@@ -111,9 +111,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </h3>
                     <span class="badge badge-warning"><?= _e('admin_settings.modules.second_eye_required') ?></span>
                 </div>
-                <div class="card-body p-0">
+                <div class="card-body p-none">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('admin_settings.modules.col_module') ?></th>
@@ -174,7 +174,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                         <?= _e('admin_settings.modules.reject_btn') ?>
                                                     </button>
                                                 </div>
-                                                <div id="reject-form-<?= (int) $req->id ?>" class="adm-set-inline-drawer d-none">
+                                                <div id="reject-form-<?= (int) $req->id ?>" class="adm-set-inline-drawer is-hidden">
                                                     <form method="POST" action="/admin/settings/modules/review">
                                                         <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
                                                         <input type="hidden" name="request_id" value="<?= (int) $req->id ?>">
@@ -273,7 +273,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </div>
 
                             <?php if (!$isLocked && !$isPending): ?>
-                                <div id="req-box-<?= e($mEnum->value) ?>" class="adm-set-req-drawer d-none">
+                                <div id="req-box-<?= e($mEnum->value) ?>" class="adm-set-req-drawer is-hidden">
                                     <form method="POST" action="/admin/settings/modules/request">
                                         <input type="hidden" name="_csrf_token" value="<?= $csrfToken ?>">
                                         <input type="hidden" name="module" value="<?= e($mEnum->value) ?>">
@@ -306,9 +306,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card-header">
                 <h3 class="adm-set-card-title"><?= svg_icon('clipboard') ?> <?= _e('admin_settings.modules.history_heading') ?></h3>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-none">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_settings.modules.history_col_id') ?></th>
@@ -452,9 +452,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <?php endforeach; ?>
             </div>
 
-            <div id="custom-color-scheme-panel" class="scheme-custom-panel <?= $activeAppearanceScheme->isCustom() ? '' : 'd-none' ?>">
+            <div id="custom-color-scheme-panel" class="scheme-custom-panel <?= $activeAppearanceScheme->isCustom() ? '' : 'is-hidden' ?>">
                 <div class="flex-between mb-md">
-                    <h4 class="m-0"><?= svg_icon('sliders') ?> <?= _e('admin_settings.appearance.custom_heading') ?></h4>
+                    <h4 class="m-none"><?= svg_icon('sliders') ?> <?= _e('admin_settings.appearance.custom_heading') ?></h4>
                     <div class="action-group">
                         <button type="button" class="btn btn-outline btn-sm" id="btn-auto-tune-text-colors"
                                 title="<?= _e('admin_settings.appearance.auto_tune_title') ?>">
@@ -467,7 +467,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 </div>
 
                 <div class="grid-two-col mb-md">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="custom-primary-hex"><?= _e('admin_settings.appearance.primary_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
@@ -486,7 +486,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="custom-sidebar-hex"><?= _e('admin_settings.appearance.sidebar_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
@@ -507,7 +507,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 </div>
 
                 <div class="scheme-typography-grid">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="custom-text-main-hex"><?= _e('admin_settings.appearance.text_main_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
@@ -526,7 +526,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="custom-text-sidebar-hex"><?= _e('admin_settings.appearance.text_sidebar_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
@@ -545,7 +545,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="custom-text-on-primary-hex"><?= _e('admin_settings.appearance.text_on_primary_label') ?></label>
                         <div class="scheme-color-picker-group">
                             <input type="color"
@@ -602,7 +602,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 <div class="card-body flex-between">
                     <div>
                         <strong><?= _e('admin_settings.appearance.theme_interplay_title') ?></strong>
-                        <p class="text-muted text-sm mb-0">
+                        <p class="text-muted text-sm mb-none">
                             <?= _e('admin_settings.appearance.theme_interplay_desc') ?>
                         </p>
                     </div>

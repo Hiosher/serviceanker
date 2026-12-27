@@ -409,9 +409,7 @@ export function initProcurementBlueprintDesigner() {
 
         if (hasOptions && !isListOp) {
             let optsHtml =
-                '<select class="form-control form-control-sm ' +
-                safeContext +
-                '-cond-val-select" ' +
+                '<select class="form-control form-control-sm ' + safeContext '-cond-val-select" ' +
                 dataAttr +
                 '><option value="">' +
                 esc(t('blueprint_designer.cond_select_value', {}, '– Wert auswählen –')) +
@@ -429,9 +427,7 @@ export function initProcurementBlueprintDesigner() {
             ? t('blueprint_designer.cond_ph_list', {}, 'z. B. saas|hybrid')
             : t('blueprint_designer.cond_ph_value', {}, 'z. B. yes, saas, 100');
         return (
-            '<input type="text" class="form-control form-control-sm ' +
-            safeContext +
-            '-cond-val-text" ' +
+            '<input type="text" class="form-control form-control-sm ' + safeContext '-cond-val-text" ' +
             dataAttr +
             ' placeholder="' +
             esc(placeholder) +
@@ -604,14 +600,14 @@ export function initProcurementBlueprintDesigner() {
         }
 
         return (
-            '<div class="gate-cond-box proc-subbox-surface mt-2" data-sidx="' +
+            '<div class="gate-cond-box proc-subbox-surface mt-sm" data-sidx="' +
             sIdx +
             '" data-gidx="' +
             gIdx +
             '">' +
             '<div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;">' +
-            '<div class="d-flex align-items-center gap-2">' +
-            '<label class="small mb-0 font-weight-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
+            '<div class="inline-cluster">' +
+            '<label class="text-sm mb-none text-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
             '<input type="checkbox" class="gate-cond-enabled" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -637,12 +633,12 @@ export function initProcurementBlueprintDesigner() {
                   '</span>') +
             '</div>' +
             '</div>' +
-            '<div class="gate-cond-builder mt-2 pt-2" style="border-top:1px dashed var(--border-color);' +
+            '<div class="gate-cond-builder mt-sm pt-sm" style="border-top:1px dashed var(--border-color);' +
             (isEnabled ? 'display:block;' : 'display:none;') +
             '">' +
             '<div class="form-grid-3" style="align-items:end;">' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">' +
+            '<label class="text-sm text-muted text-bold mb-xs">' +
             esc(t('blueprint_designer.cond_step1_field', {}, '1. Prüffeld auswählen')) +
             '</label>' +
             '<select class="form-control form-control-sm gate-cond-field" data-sidx="' +
@@ -652,7 +648,7 @@ export function initProcurementBlueprintDesigner() {
             '">' +
             fieldSelInfo.html +
             '</select>' +
-            '<input type="text" class="form-control form-control-sm gate-cond-custom-field mt-1 text-mono" data-sidx="' +
+            '<input type="text" class="form-control form-control-sm gate-cond-custom-field mt-xs text-mono" data-sidx="' +
             sIdx +
             '" data-gidx="' +
             gIdx +
@@ -665,7 +661,7 @@ export function initProcurementBlueprintDesigner() {
             '">' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">' +
+            '<label class="text-sm text-muted text-bold mb-xs">' +
             esc(t('blueprint_designer.cond_step2_op', {}, '2. Operator')) +
             '</label>' +
             '<select class="form-control form-control-sm gate-cond-op" data-sidx="' +
@@ -677,7 +673,7 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1 gate-cond-val-label" style="' +
+            '<label class="text-sm text-muted text-bold mb-xs gate-cond-val-label" style="' +
             (isNoValue ? 'display:none;' : 'display:block;') +
             '">' +
             esc(t('blueprint_designer.cond_step3_val', {}, '3. Vergleichswert')) +
@@ -688,15 +684,15 @@ export function initProcurementBlueprintDesigner() {
             renderValueInputHtml('gate', sIdx, gIdx, fieldDef, selectedOp, selectedVal) +
             '</div>' +
             (isNoValue
-                ? '<div class="small text-muted pt-1"><em>' +
+                ? '<div class="text-sm text-muted pt-xs"><em>' +
                   esc(t('blueprint_designer.cond_no_val_required', {}, 'Kein Vergleichswert erforderlich')) +
                   '</em></div>'
                 : '') +
             '</div>' +
             '</div>' +
-            '<div class="mt-2 pt-2" style="border-top:1px dotted var(--border-color);">' +
+            '<div class="mt-sm pt-sm" style="border-top:1px dotted var(--border-color);">' +
             '<div class="flex-between" style="flex-wrap:wrap;gap:0.5rem;">' +
-            '<label class="small mb-0" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
+            '<label class="text-sm mb-none" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
             '<input type="checkbox" class="gate-cond-rule2-enabled" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -709,7 +705,7 @@ export function initProcurementBlueprintDesigner() {
             '<div class="gate-cond-match-wrap" style="' +
             (hasExtraRule ? 'display:flex;' : 'display:none;') +
             'align-items:center;gap:0.4rem;">' +
-            '<span class="small text-muted">' +
+            '<span class="text-sm text-muted">' +
             esc(t('blueprint_designer.gate_cond_match_label', {}, 'Verknüpfung:')) +
             '</span>' +
             '<select class="form-control form-control-sm gate-cond-match" data-sidx="' +
@@ -730,11 +726,11 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '</div>' +
-            '<div class="gate-cond-rule2-row form-grid-3 mt-2" style="align-items:end;' +
+            '<div class="gate-cond-rule2-row form-grid-3 mt-sm" style="align-items:end;' +
             (hasExtraRule ? 'display:grid;' : 'display:none;') +
             '">' +
             '<div>' +
-            '<label class="small text-muted mb-1">' +
+            '<label class="text-sm text-muted mb-xs">' +
             esc(t('blueprint_designer.gate_cond_field2_label', {}, '2. Prüffeld')) +
             '</label>' +
             '<select class="form-control form-control-sm gate-cond-field2" data-sidx="' +
@@ -746,7 +742,7 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted mb-1">' +
+            '<label class="text-sm text-muted mb-xs">' +
             esc(t('blueprint_designer.gate_cond_op2_label', {}, 'Operator')) +
             '</label>' +
             '<select class="form-control form-control-sm gate-cond-op2" data-sidx="' +
@@ -758,7 +754,7 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted mb-1">' +
+            '<label class="text-sm text-muted mb-xs">' +
             esc(t('blueprint_designer.gate_cond_val2_label', {}, 'Vergleichswert')) +
             '</label>' +
             '<input type="text" class="form-control form-control-sm gate-cond-val2" data-sidx="' +
@@ -775,7 +771,7 @@ export function initProcurementBlueprintDesigner() {
             '</div>' +
             '</div>' +
             '</div>' +
-            '<div class="small text-muted mt-2"><strong>' +
+            '<div class="text-sm text-muted mt-sm"><strong>' +
             esc(t('blueprint_designer.cond_rule_label', {}, 'Regel:')) +
             '</strong> <span class="gate-cond-summary-text">' +
             esc(previewSentence) +
@@ -805,13 +801,13 @@ export function initProcurementBlueprintDesigner() {
             : t('blueprint_designer.gate_auto_manual_required', {}, 'Manuelle Freigabe erforderlich');
 
         return (
-            '<div class="gate-auto-box proc-subbox-surface mt-2" data-sidx="' +
+            '<div class="gate-auto-box proc-subbox-surface mt-sm" data-sidx="' +
             sIdx +
             '" data-gidx="' +
             gIdx +
             '">' +
             '<div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;">' +
-            '<label class="small mb-0 font-weight-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
+            '<label class="text-sm mb-none text-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
             '<input type="checkbox" class="gate-auto-enabled" data-sidx="' +
             sIdx +
             '" data-gidx="' +
@@ -829,12 +825,12 @@ export function initProcurementBlueprintDesigner() {
                   '</span>') +
             '</div>' +
             '</div>' +
-            '<div class="gate-auto-builder mt-2 pt-2" style="border-top:1px dashed var(--border-color);' +
+            '<div class="gate-auto-builder mt-sm pt-sm" style="border-top:1px dashed var(--border-color);' +
             (isEnabled ? 'display:block;' : 'display:none;') +
             '">' +
             '<div class="form-grid-3" style="align-items:end;">' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">' +
+            '<label class="text-sm text-muted text-bold mb-xs">' +
             esc(t('blueprint_designer.gate_auto_step1', {}, '1. Prüffeld für Auto-Freigabe')) +
             '</label>' +
             '<select class="form-control form-control-sm gate-auto-field" data-sidx="' +
@@ -846,7 +842,7 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">' +
+            '<label class="text-sm text-muted text-bold mb-xs">' +
             esc(t('blueprint_designer.cond_step2_op', {}, '2. Operator')) +
             '</label>' +
             '<select class="form-control form-control-sm gate-auto-op" data-sidx="' +
@@ -858,7 +854,7 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">' +
+            '<label class="text-sm text-muted text-bold mb-xs">' +
             esc(t('blueprint_designer.gate_auto_step3', {}, '3. Schwellen- / Vergleichswert')) +
             '</label>' +
             '<input type="text" class="form-control form-control-sm gate-auto-val" data-sidx="' +
@@ -899,11 +895,11 @@ export function initProcurementBlueprintDesigner() {
         const previewSentence = getConditionSentence(selectedField, selectedOp, selectedVal, 'intake', currentFieldKey);
 
         return (
-            '<div class="intake-cond-box proc-subbox-surface mt-2" data-idx="' +
+            '<div class="intake-cond-box proc-subbox-surface mt-sm" data-idx="' +
             idx +
             '">' +
             '<div class="flex-between" style="flex-wrap:wrap;gap:0.4rem;">' +
-            '<label class="small mb-0 font-weight-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
+            '<label class="text-sm mb-none text-bold" style="cursor:pointer;display:flex;align-items:center;gap:0.4rem;">' +
             '<input type="checkbox" class="intake-cond-enabled" data-idx="' +
             idx +
             '" ' +
@@ -919,12 +915,12 @@ export function initProcurementBlueprintDesigner() {
                   '</span>') +
             '</div>' +
             '</div>' +
-            '<div class="intake-cond-builder mt-2 pt-2" style="border-top:1px dashed var(--border-color);' +
+            '<div class="intake-cond-builder mt-sm pt-sm" style="border-top:1px dashed var(--border-color);' +
             (isEnabled ? 'display:block;' : 'display:none;') +
             '">' +
             '<div class="form-grid-3" style="align-items:end;">' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">' +
+            '<label class="text-sm text-muted text-bold mb-xs">' +
             esc(t('blueprint_designer.intake_cond_step1', {}, '1. Übergeordnetes Feld')) +
             '</label>' +
             '<select class="form-control form-control-sm intake-cond-field" data-idx="' +
@@ -932,7 +928,7 @@ export function initProcurementBlueprintDesigner() {
             '">' +
             fieldSelInfo.html +
             '</select>' +
-            '<input type="text" class="form-control form-control-sm intake-cond-custom-field mt-1 text-mono" data-idx="' +
+            '<input type="text" class="form-control form-control-sm intake-cond-custom-field mt-xs text-mono" data-idx="' +
             idx +
             '" placeholder="' +
             esc(t('blueprint_designer.intake_cond_custom_ph', {}, 'z. B. deployment_model')) +
@@ -943,7 +939,7 @@ export function initProcurementBlueprintDesigner() {
             '">' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1">' +
+            '<label class="text-sm text-muted text-bold mb-xs">' +
             esc(t('blueprint_designer.cond_step2_op', {}, '2. Operator')) +
             '</label>' +
             '<select class="form-control form-control-sm intake-cond-op" data-idx="' +
@@ -953,7 +949,7 @@ export function initProcurementBlueprintDesigner() {
             '</select>' +
             '</div>' +
             '<div>' +
-            '<label class="small text-muted font-weight-bold mb-1 intake-cond-val-label" style="' +
+            '<label class="text-sm text-muted text-bold mb-xs intake-cond-val-label" style="' +
             (isNoValue ? 'display:none;' : 'display:block;') +
             '">' +
             esc(t('blueprint_designer.intake_cond_step3', {}, '3. Erwarteter Wert')) +
@@ -964,13 +960,13 @@ export function initProcurementBlueprintDesigner() {
             renderValueInputHtml('intake', idx, null, fieldDef, selectedOp, selectedVal) +
             '</div>' +
             (isNoValue
-                ? '<div class="small text-muted pt-1"><em>' +
+                ? '<div class="text-sm text-muted pt-xs"><em>' +
                   esc(t('blueprint_designer.cond_no_val_required', {}, 'Kein Vergleichswert erforderlich')) +
                   '</em></div>'
                 : '') +
             '</div>' +
             '</div>' +
-            '<div class="small text-muted mt-2"><strong>' +
+            '<div class="text-sm text-muted mt-sm"><strong>' +
             esc(t('blueprint_designer.cond_rule_label', {}, 'Regel:')) +
             '</strong> <span class="intake-cond-summary-text">' +
             esc(previewSentence) +
@@ -1063,7 +1059,7 @@ export function initProcurementBlueprintDesigner() {
         if (isNoValue) {
             if (!valHelp) {
                 valHelp = document.createElement('div');
-                valHelp.className = 'small text-muted pt-1 cond-no-val-help';
+                valHelp.className = 'text-sm text-muted pt-xs cond-no-val-help';
                 const em = document.createElement('em');
                 em.textContent = t('blueprint_designer.cond_no_val_required', {}, 'Kein Vergleichswert erforderlich');
                 valHelp.appendChild(em);
@@ -1139,7 +1135,7 @@ export function initProcurementBlueprintDesigner() {
         if (!govContainer) return;
         if (!govSchema.length) {
             govContainer.innerHTML =
-                '<p class="text-muted mb-0">' +
+                '<p class="text-muted mb-none">' +
                 esc(t('blueprint_designer.gov_empty', {}, 'Keine Governance-Felder für Schritt 2 definiert.')) +
                 '</p>';
             renderOutline();
@@ -1155,13 +1151,11 @@ export function initProcurementBlueprintDesigner() {
             const optSrc = f.options_source || 'custom';
 
             html +=
-                '<div class="bp-field-card' +
-                (!isAct ? ' is-inactive' : '') +
-                '">' +
+                '<div class="bp-field-card' + (!isAct ? ' is-inactive' : '')">' +
                 '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;align-items:end;">' +
                 '<div>' +
-                '<div class="flex-between mb-1">' +
-                '<label class="small font-weight-bold mb-0">' +
+                '<div class="flex-between mb-xs">' +
+                '<label class="text-sm text-bold mb-none">' +
                 esc(t('blueprint_designer.field_label', {}, 'Anzeige-Label *')) +
                 '</label>' +
                 (isStd
@@ -1176,7 +1170,7 @@ export function initProcurementBlueprintDesigner() {
                 esc(t('blueprint_designer.field_label_ph', {}, 'Bezeichnung')) +
                 '">' +
                 '</div>' +
-                '<div><label class="small font-weight-bold">' +
+                '<div><label class="text-sm text-bold">' +
                 esc(t('blueprint_designer.field_key', {}, 'Feld-Schlüssel *')) +
                 '</label>' +
                 '<input type="text" class="form-control form-control-sm gov-key text-mono" data-idx="' +
@@ -1188,7 +1182,7 @@ export function initProcurementBlueprintDesigner() {
                 ' placeholder="' +
                 esc(t('blueprint_designer.field_key_gov_ph', {}, 'z. B. project_code')) +
                 '"></div>' +
-                '<div><label class="small font-weight-bold">' +
+                '<div><label class="text-sm text-bold">' +
                 esc(t('blueprint_designer.field_type', {}, 'Feldtyp')) +
                 '</label>' +
                 '<select class="form-control form-control-sm gov-type" data-idx="' +
@@ -1229,7 +1223,7 @@ export function initProcurementBlueprintDesigner() {
                     html += '<span class="badge badge-success">' + esc(t('blueprint_designer.badge_required', {}, 'Pflicht')) + '</span>';
                 } else {
                     html +=
-                        '<label class="small mb-0" style="cursor:pointer;white-space:nowrap;">' +
+                        '<label class="text-sm mb-none" style="cursor:pointer;white-space:nowrap;">' +
                         '<input type="checkbox" class="gov-active" data-idx="' +
                         idx +
                         '" ' +
@@ -1251,10 +1245,10 @@ export function initProcurementBlueprintDesigner() {
 
             if (f.type === 'select' && !isStd) {
                 html +=
-                    '<div class="proc-subbox-surface mt-2">' +
+                    '<div class="proc-subbox-surface mt-sm">' +
                     '<div class="form-grid-2" style="align-items:center;">' +
                     '<div>' +
-                    '<label class="small font-weight-bold mb-1">' +
+                    '<label class="text-sm text-bold mb-xs">' +
                     esc(t('blueprint_designer.opts_source_label', {}, 'Auswahllisten-Quelle')) +
                     '</label>' +
                     '<select class="form-control form-control-sm gov-opts-source" data-idx="' +
@@ -1289,7 +1283,7 @@ export function initProcurementBlueprintDesigner() {
                     '</div>' +
                     '<div>' +
                     (optSrc === 'custom'
-                        ? '<label class="small text-muted mb-1">' +
+                        ? '<label class="text-sm text-muted mb-xs">' +
                           esc(t('blueprint_designer.opts_static_label', {}, 'Optionen')) +
                           ' (<code>' +
                           esc(t('blueprint_designer.opts_static_format', {}, 'wert:Anzeigename, wert2:Name2')) +
@@ -1301,7 +1295,7 @@ export function initProcurementBlueprintDesigner() {
                           '" value="' +
                           esc(optsStr) +
                           '">'
-                        : '<div class="small text-muted"><em>' +
+                        : '<div class="text-sm text-muted"><em>' +
                           esc(t('blueprint_designer.opts_dynamic_hint', {}, 'Wird im Antrag dynamisch aus den Stammdaten befüllt.')) +
                           '</em></div>') +
                     '</div>' +
@@ -1311,7 +1305,7 @@ export function initProcurementBlueprintDesigner() {
 
             html +=
                 '<div style="display:grid;grid-template-columns:1.5fr 1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
-                '<div><label class="small text-muted">' +
+                '<div><label class="text-sm text-muted">' +
                 esc(t('blueprint_designer.field_help_text', {}, 'Hilfetext')) +
                 '</label>' +
                 '<input type="text" class="form-control form-control-sm gov-help" data-idx="' +
@@ -1319,7 +1313,7 @@ export function initProcurementBlueprintDesigner() {
                 '" value="' +
                 esc(f.help_text || '') +
                 '"></div>' +
-                '<div><label class="small text-muted">' +
+                '<div><label class="text-sm text-muted">' +
                 esc(t('blueprint_designer.field_placeholder', {}, 'Platzhalter')) +
                 '</label>' +
                 '<input type="text" class="form-control form-control-sm gov-placeholder" data-idx="' +
@@ -1327,9 +1321,7 @@ export function initProcurementBlueprintDesigner() {
                 '" value="' +
                 esc(f.placeholder || '') +
                 '"></div>' +
-                '<div style="padding-top:1.1rem;"><label class="small' +
-                (isPermanentGovKey(f.key) ? ' text-muted' : '') +
-                '"><input type="checkbox" class="gov-req" data-idx="' +
+                '<div style="padding-top:1.1rem;"><label class="text-sm' + (isPermanentGovKey(f.key) ? ' text-muted' : '') + '"><input type="checkbox" class="gov-req" data-idx="' +
                 idx +
                 '" ' +
                 (f.required || isPermanentGovKey(f.key) ? 'checked' : '') +
@@ -1380,7 +1372,7 @@ export function initProcurementBlueprintDesigner() {
         if (!summaryEl) return;
         if (count === 0) {
             summaryEl.innerHTML =
-                '<span class="text-success font-weight-bold">' +
+                '<span class="text-success text-bold">' +
                 esc(t('blueprint_designer.deps_none_title', {}, 'Keine Voraussetzungen')) +
                 '</span> ' +
                 esc(t('blueprint_designer.deps_none_suffix', {}, '(Start-Gate startet sofort)'));
@@ -1450,9 +1442,9 @@ export function initProcurementBlueprintDesigner() {
                 }
 
                 html +=
-                    '<div class="proc-subbox-surface mb-3">' +
-                    '<div class="flex-between mb-2 pb-1" style="border-bottom:1px solid var(--border-color);">' +
-                    '<div class="d-flex align-items-center gap-2">' +
+                    '<div class="proc-subbox-surface mb-md">' +
+                    '<div class="flex-between mb-sm pb-xs" style="border-bottom:1px solid var(--border-color);">' +
+                    '<div class="inline-cluster">' +
                     '<strong>' +
                     esc(st.title || t('blueprint_designer.stage_fallback_hash', { num: s + 1 }, 'Phase #' + (s + 1))) +
                     '</strong> ' +
@@ -1461,7 +1453,7 @@ export function initProcurementBlueprintDesigner() {
                     ')</code> ' +
                     stageRelationBadge +
                     '</div>' +
-                    '<div class="d-flex gap-1">' +
+                    '<div class="flex-row gap-xs">' +
                     '<button type="button" class="btn btn-outline btn-sm btn-deps-stage-all" data-stage="' +
                     s +
                     '">' +
@@ -1483,24 +1475,22 @@ export function initProcurementBlueprintDesigner() {
                         Array.isArray(g.depends_on_gate_keys) && g.depends_on_gate_keys.includes(curGate.gate_key);
 
                     html +=
-                        '<div class="bp-dep-item modal-dep-item' +
-                        (isSelected ? ' is-selected' : '') +
-                        '" data-key="' +
+                        '<div class="bp-dep-item modal-dep-item' + (isSelected ? ' is-selected' : '')" data-key="' +
                         esc(g.gate_key) +
                         '" data-stage="' +
                         item.sIdx +
                         '">' +
-                        '<div class="d-flex align-items-center gap-2" style="flex-grow:1;">' +
+                        '<div class="inline-cluster" style="flex-grow:1;">' +
                         '<input type="checkbox" class="modal-dep-chk" data-key="' +
                         esc(g.gate_key) +
                         '" ' +
                         (isSelected ? 'checked' : '') +
                         '>' +
                         '<div>' +
-                        '<div class="font-weight-bold small">' +
+                        '<div class="text-bold text-sm">' +
                         esc(g.title) +
                         '</div>' +
-                        '<div class="small text-muted">' +
+                        '<div class="text-sm text-muted">' +
                         '<code>' +
                         esc(g.gate_key) +
                         '</code> &middot; ' +
@@ -1521,7 +1511,7 @@ export function initProcurementBlueprintDesigner() {
                             ? '<span class="badge badge-primary">' +
                               esc(t('blueprint_designer.deps_badge_selected', {}, 'Ausgewählt')) +
                               '</span>'
-                            : '<span class="small text-muted">' +
+                            : '<span class="text-sm text-muted">' +
                               esc(t('blueprint_designer.deps_badge_open', {}, 'Offen')) +
                               '</span>') +
                         '</div>' +
@@ -1534,7 +1524,7 @@ export function initProcurementBlueprintDesigner() {
 
         if (totalAvailable === 0) {
             html =
-                '<div class="text-center text-muted p-4">' +
+                '<div class="text-center text-muted p-lg">' +
                 esc(t('blueprint_designer.deps_empty', {}, 'Keine weiteren Gates vorhanden oder Filter liefert keine Treffer.')) +
                 '</div>';
         }
@@ -1591,7 +1581,7 @@ export function initProcurementBlueprintDesigner() {
         Object.keys(allGates).some((k) => (!visited[k] ? detectCycle(k, [k]) : false));
 
         const alertHtml = cycleDetected
-            ? '<div class="alert alert-error mb-3">' +
+            ? '<div class="alert alert-error mb-md">' +
               '<strong>' +
               esc(t('blueprint_designer.dag_cycle_title', {}, 'Zirkuläre Gate-Abhängigkeit entdeckt:')) +
               '</strong> <code>' +
@@ -1599,13 +1589,13 @@ export function initProcurementBlueprintDesigner() {
               '</code>. ' +
               esc(t('blueprint_designer.dag_cycle_hint', {}, 'Bitte löse diesen Zyklus auf.')) +
               '</div>'
-            : '<div class="alert alert-success mb-3 flex-between">' +
+            : '<div class="alert alert-success mb-md flex-between">' +
               '<span><strong>' +
               esc(t('blueprint_designer.dag_valid_title', {}, 'Gültiger Ablaufgraph:')) +
               '</strong> ' +
               esc(t('blueprint_designer.dag_valid_desc', {}, 'Alle Gate-Abhängigkeiten sind zyklenfrei.')) +
               '</span>' +
-              '<span class="small">' +
+              '<span class="text-sm">' +
               esc(
                   t(
                       'blueprint_designer.dag_stats',
@@ -1625,10 +1615,10 @@ export function initProcurementBlueprintDesigner() {
                 '<span class="badge badge-info">' +
                 esc(t('blueprint_designer.dag_phase_badge', { num: sIdx + 1 }, 'Phase ' + (sIdx + 1))) +
                 '</span>' +
-                '<div class="font-weight-bold small mt-1">' +
+                '<div class="text-bold text-sm mt-xs">' +
                 esc(st.title || st.stage_key) +
                 '</div>' +
-                '<code class="small text-muted">' +
+                '<code class="text-sm text-muted">' +
                 esc(st.stage_key) +
                 '</code>' +
                 '</div>' +
@@ -1636,7 +1626,7 @@ export function initProcurementBlueprintDesigner() {
 
             if (!gates.length) {
                 flowHtml +=
-                    '<div class="text-muted small text-center p-2"><em>' +
+                    '<div class="text-muted text-sm text-center p-sm"><em>' +
                     esc(t('blueprint_designer.dag_no_gates', {}, 'Keine Gates')) +
                     '</em></div>';
             } else {
@@ -1644,17 +1634,17 @@ export function initProcurementBlueprintDesigner() {
                     const deps = Array.isArray(g.depends_on_gate_keys) ? g.depends_on_gate_keys : [];
                     flowHtml +=
                         '<div class="proc-subbox">' +
-                        '<div class="font-weight-bold small">' +
+                        '<div class="text-bold text-sm">' +
                         esc(g.title || g.gate_key) +
                         '</div>' +
-                        '<div class="small text-muted mb-1"><code>' +
+                        '<div class="text-sm text-muted mb-xs"><code>' +
                         esc(g.gate_key) +
                         '</code></div>';
                     if (deps.length > 0) {
                         flowHtml +=
-                            '<div class="small text-muted mt-1 pt-1" style="border-top:1px dashed var(--border-color);">' +
+                            '<div class="text-sm text-muted mt-xs pt-xs" style="border-top:1px dashed var(--border-color);">' +
                             esc(t('blueprint_designer.dag_waits_for', {}, 'Wartet auf:')) +
-                            '<div class="badge-list mt-1">';
+                            '<div class="badge-list mt-xs">';
                         deps.forEach((dKey) => {
                             const dInfo = allGates[dKey];
                             const dTitle = dInfo ? dInfo.title : dKey;
@@ -1663,7 +1653,7 @@ export function initProcurementBlueprintDesigner() {
                         flowHtml += '</div></div>';
                     } else {
                         flowHtml +=
-                            '<div class="mt-1 pt-1" style="border-top:1px dashed var(--border-color);"><span class="badge badge-success">' +
+                            '<div class="mt-xs pt-xs" style="border-top:1px dashed var(--border-color);"><span class="badge badge-success">' +
                             esc(t('blueprint_designer.dag_active_immediately', {}, 'Sofort aktiv')) +
                             '</span></div>';
                     }
@@ -1679,8 +1669,8 @@ export function initProcurementBlueprintDesigner() {
         flowHtml += '</div>';
 
         wrapper.innerHTML =
-            '<div class="flex-between mb-2">' +
-            '<h3 class="h6 mb-0 font-weight-bold">' +
+            '<div class="flex-between mb-sm">' +
+            '<h3 class="mb-none text-bold">' +
             esc(t('blueprint_designer.dag_heading', {}, 'Ablaufgraph der Prüf-Gates')) +
             '</h3>' +
             '<button type="button" class="btn btn-outline btn-sm" id="btn-close-dag-graph">' +
@@ -1784,7 +1774,7 @@ export function initProcurementBlueprintDesigner() {
         if (!intakeContainer) return;
         if (!intakeSchema.length) {
             intakeContainer.innerHTML =
-                '<p class="text-muted mb-0">' + esc(t('blueprint_designer.intake_empty', {}, 'Keine Fachfragen definiert.')) + '</p>';
+                '<p class="text-muted mb-none">' + esc(t('blueprint_designer.intake_empty', {}, 'Keine Fachfragen definiert.')) + '</p>';
             renderOutline();
             return;
         }
@@ -1798,7 +1788,7 @@ export function initProcurementBlueprintDesigner() {
             html +=
                 '<div class="bp-field-card">' +
                 '<div style="display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:0.75rem;align-items:end;">' +
-                '<div><label class="small font-weight-bold">' +
+                '<div><label class="text-sm text-bold">' +
                 esc(t('blueprint_designer.intake_field_label', {}, 'Anzeige-Label / Frage *')) +
                 '</label>' +
                 '<input type="text" class="form-control form-control-sm intake-label" data-idx="' +
@@ -1808,7 +1798,7 @@ export function initProcurementBlueprintDesigner() {
                 '" placeholder="' +
                 esc(t('blueprint_designer.intake_field_label_ph', {}, 'z. B. Hosting-Standort')) +
                 '"></div>' +
-                '<div><label class="small font-weight-bold">' +
+                '<div><label class="text-sm text-bold">' +
                 esc(t('blueprint_designer.field_key', {}, 'Feld-Schlüssel *')) +
                 '</label>' +
                 '<input type="text" class="form-control form-control-sm intake-key text-mono" data-idx="' +
@@ -1818,7 +1808,7 @@ export function initProcurementBlueprintDesigner() {
                 '" placeholder="' +
                 esc(t('blueprint_designer.intake_field_key_ph', {}, 'z. B. hosting_location')) +
                 '"></div>' +
-                '<div><label class="small font-weight-bold">' +
+                '<div><label class="text-sm text-bold">' +
                 esc(t('blueprint_designer.field_type', {}, 'Feldtyp')) +
                 '</label>' +
                 '<select class="form-control form-control-sm intake-type" data-idx="' +
@@ -1859,10 +1849,10 @@ export function initProcurementBlueprintDesigner() {
 
             if (f.type === 'select') {
                 html +=
-                    '<div class="proc-subbox-surface mt-2">' +
+                    '<div class="proc-subbox-surface mt-sm">' +
                     '<div class="form-grid-2" style="align-items:center;">' +
                     '<div>' +
-                    '<label class="small font-weight-bold mb-1">' +
+                    '<label class="text-sm text-bold mb-xs">' +
                     esc(t('blueprint_designer.opts_source_label', {}, 'Auswahllisten-Quelle')) +
                     '</label>' +
                     '<select class="form-control form-control-sm intake-opts-source" data-idx="' +
@@ -1892,7 +1882,7 @@ export function initProcurementBlueprintDesigner() {
                     '</div>' +
                     '<div>' +
                     (optSrc === 'custom'
-                        ? '<label class="small text-muted mb-1">' +
+                        ? '<label class="text-sm text-muted mb-xs">' +
                           esc(t('blueprint_designer.opts_static_label', {}, 'Optionen')) +
                           ' (<code>' +
                           esc(t('blueprint_designer.opts_static_format', {}, 'wert:Anzeigename, wert2:Name2')) +
@@ -1904,7 +1894,7 @@ export function initProcurementBlueprintDesigner() {
                           '" value="' +
                           esc(optsStr) +
                           '">'
-                        : '<div class="small text-muted"><em>' +
+                        : '<div class="text-sm text-muted"><em>' +
                           esc(t('blueprint_designer.opts_dynamic_hint', {}, 'Wird im Antrag dynamisch aus den Stammdaten befüllt.')) +
                           '</em></div>') +
                     '</div>' +
@@ -1914,7 +1904,7 @@ export function initProcurementBlueprintDesigner() {
 
             html +=
                 '<div style="display:grid;grid-template-columns:1fr auto;gap:0.75rem;margin-top:0.5rem;align-items:center;">' +
-                '<div><label class="small text-muted mb-0">' +
+                '<div><label class="text-sm text-muted mb-none">' +
                 esc(t('blueprint_designer.intake_help_label', {}, 'Hilfetext für Antragsteller')) +
                 '</label>' +
                 '<input type="text" class="form-control form-control-sm intake-help" data-idx="' +
@@ -1924,7 +1914,7 @@ export function initProcurementBlueprintDesigner() {
                 '" placeholder="' +
                 esc(t('blueprint_designer.intake_help_ph', {}, 'Optionaler Hinweistext...')) +
                 '"></div>' +
-                '<div style="padding-top:1.1rem;"><label class="small mb-0 font-weight-bold" style="cursor:pointer;"><input type="checkbox" class="intake-req" data-idx="' +
+                '<div style="padding-top:1.1rem;"><label class="text-sm mb-none text-bold" style="cursor:pointer;"><input type="checkbox" class="intake-req" data-idx="' +
                 idx +
                 '" ' +
                 (f.required ? 'checked' : '') +
@@ -2214,9 +2204,7 @@ export function initProcurementBlueprintDesigner() {
                     (st.title || '').trim() || t('blueprint_designer.stage_fallback', { num: sIdx + 1 }, 'Phase ' + (sIdx + 1));
 
                 html +=
-                    '<button type="button" class="bp-outline-stage ' +
-                    accentClass +
-                    '" data-jump-target="bp-stage-' +
+                    '<button type="button" class="bp-outline-stage ' + accentClass" data-jump-target="bp-stage-' +
                     sIdx +
                     '" data-outline-sidx="' +
                     sIdx +
@@ -2240,11 +2228,7 @@ export function initProcurementBlueprintDesigner() {
                         t('blueprint_designer.gate_fallback', { num: gIdx + 1 }, 'Gate ' + (gIdx + 1));
 
                     html +=
-                        '<button type="button" class="bp-outline-gate ' +
-                        accentClass +
-                        ' ' +
-                        gateParity +
-                        '" data-jump-target="bp-gate-' +
+                        '<button type="button" class="bp-outline-gate ' + accentClass gateParity" data-jump-target="bp-gate-' +
                         sIdx +
                         '-' +
                         gIdx +
@@ -2282,7 +2266,7 @@ export function initProcurementBlueprintDesigner() {
         if (!stagesContainer) return;
         if (!stagesDef.length) {
             stagesContainer.innerHTML =
-                '<p class="text-muted mb-0">' +
+                '<p class="text-muted mb-none">' +
                 esc(t('blueprint_designer.stages_empty', {}, 'Noch keine Phasen definiert.')) +
                 '</p>';
             renderOutline();
@@ -2302,10 +2286,7 @@ export function initProcurementBlueprintDesigner() {
                     : t('blueprint_designer.count_gate_other', { count: gates.length }, `${gates.length} Gates`);
 
             html +=
-                '<div class="bp-stage-card ' +
-                stageAccentClass +
-                (isStageCollapsed ? ' is-collapsed' : '') +
-                '" id="bp-stage-' +
+                '<div class="bp-stage-card ' + stageAccentClass (isStageCollapsed ? is-collapsed' : '')" id="bp-stage-' +
                 sIdx +
                 '" data-sidx="' +
                 sIdx +
@@ -2328,7 +2309,7 @@ export function initProcurementBlueprintDesigner() {
                 '" style="max-width:180px;" value="' +
                 esc(st.stage_key) +
                 '" placeholder="stage_key">' +
-                '<input type="text" class="form-control form-control-sm stage-title font-weight-bold" data-sidx="' +
+                '<input type="text" class="form-control form-control-sm stage-title text-bold" data-sidx="' +
                 sIdx +
                 '" style="max-width:300px;" value="' +
                 esc(st.title) +
@@ -2343,7 +2324,7 @@ export function initProcurementBlueprintDesigner() {
                 esc(t('blueprint_designer.stage_desc_ph', {}, 'Beschreibung der Phase')) +
                 '">' +
                 '</div>' +
-                '<div class="d-flex gap-1 align-items-center">' +
+                '<div class="inline-cluster gap-xs">' +
                 '<span class="badge badge-neutral">' +
                 esc(gatesCountLabel) +
                 '</span>' +
@@ -2380,7 +2361,7 @@ export function initProcurementBlueprintDesigner() {
 
             if (!gates.length) {
                 html +=
-                    '<p class="text-muted small mb-0">' +
+                    '<p class="text-muted text-sm mb-none">' +
                     esc(t('blueprint_designer.stage_no_gates', {}, 'Keine Gates in dieser Phase.')) +
                     '</p>';
             } else {
@@ -2466,10 +2447,7 @@ export function initProcurementBlueprintDesigner() {
                             : t('blueprint_designer.gate_check_q_other', { count: gFields.length }, `${gFields.length} Prüffragen`);
 
                     html +=
-                        '<div class="bp-field-card bp-gate-card ' +
-                        gateParityClass +
-                        (isGateCollapsed ? ' is-collapsed' : '') +
-                        ' mt-2" id="bp-gate-' +
+                        '<div class="bp-field-card bp-gate-card ' + gateParityClass (isGateCollapsed ? is-collapsed' : '') mt-sm" id="bp-gate-' +
                         sIdx +
                         '-' +
                         gIdx +
@@ -2522,7 +2500,7 @@ export function initProcurementBlueprintDesigner() {
                         '</span>' +
                         '</div>' +
                         '</div>' +
-                        '<div class="d-flex gap-1 align-items-center">' +
+                        '<div class="inline-cluster gap-xs">' +
                         (gIdx > 0
                             ? '<button type="button" class="btn btn-outline btn-sm btn-move-gate-up" data-sidx="' +
                               sIdx +
@@ -2560,7 +2538,7 @@ export function initProcurementBlueprintDesigner() {
                         '</div>' +
                         '<div class="bp-gate-body">' +
                         '<div class="bp-gate-primary-grid">' +
-                        '<div><label class="small font-weight-bold">' +
+                        '<div><label class="text-sm text-bold">' +
                         esc(t('blueprint_designer.gate_label_title', {}, 'Fachbereich / Gate-Titel *')) +
                         '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-title" data-sidx="' +
@@ -2572,7 +2550,7 @@ export function initProcurementBlueprintDesigner() {
                         '" placeholder="' +
                         esc(t('blueprint_designer.gate_ph_title', {}, 'z. B. Informationssicherheit (ISB)')) +
                         '"></div>' +
-                        '<div><label class="small font-weight-bold">' +
+                        '<div><label class="text-sm text-bold">' +
                         esc(t('blueprint_designer.gate_label_key', {}, 'Gate-Schlüssel *')) +
                         '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-key text-mono" data-sidx="' +
@@ -2584,7 +2562,7 @@ export function initProcurementBlueprintDesigner() {
                         '" placeholder="' +
                         esc(t('blueprint_designer.gate_ph_key', {}, 'z. B. isb_security')) +
                         '"></div>' +
-                        '<div><label class="small font-weight-bold">' +
+                        '<div><label class="text-sm text-bold">' +
                         esc(t('blueprint_designer.gate_label_atype', {}, 'Zuständigkeitstyp')) +
                         '</label>' +
                         '<select class="form-control form-control-sm gate-atype" data-sidx="' +
@@ -2638,14 +2616,14 @@ export function initProcurementBlueprintDesigner() {
                         esc(t('blueprint_designer.assignee_technical_owner', {}, 'Technische Administration (aus Antrag)')) +
                         '</option>' +
                         '</select></div>' +
-                        '<div><label class="small font-weight-bold">' +
+                        '<div><label class="text-sm text-bold">' +
                         esc(t('blueprint_designer.gate_label_aval', {}, 'Zuständige Einheit / Rolle')) +
                         '</label>' +
                         renderAssigneeValueSelect(sIdx, gIdx, g.assignee_type || 'role', g.assignee_value) +
                         '</div>' +
                         '</div>' +
                         '<div class="bp-gate-meta-grid">' +
-                        '<div><label class="small text-muted font-weight-bold">' +
+                        '<div><label class="text-sm text-muted text-bold">' +
                         esc(t('blueprint_designer.gate_label_quorum', {}, 'Quorum (Stimmen)')) +
                         '</label>' +
                         '<input type="number" min="1" max="10" class="form-control form-control-sm gate-quorum" data-sidx="' +
@@ -2655,7 +2633,7 @@ export function initProcurementBlueprintDesigner() {
                         '" value="' +
                         (g.required_approvals_count || 1) +
                         '"></div>' +
-                        '<div><label class="small text-muted">' +
+                        '<div><label class="text-sm text-muted">' +
                         esc(t('blueprint_designer.gate_label_sla', {}, 'Bearbeitungsfrist (Minuten)')) +
                         '</label>' +
                         '<input type="number" min="0" step="30" class="form-control form-control-sm gate-sla" data-sidx="' +
@@ -2667,7 +2645,7 @@ export function initProcurementBlueprintDesigner() {
                         '" value="' +
                         (g.sla_target_minutes || '') +
                         '"></div>' +
-                        '<div><label class="small text-muted">' +
+                        '<div><label class="text-sm text-muted">' +
                         esc(t('blueprint_designer.gate_label_ai_docs', {}, 'KI-Dokumentfokus (Kategorien)')) +
                         '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-docs" data-sidx="' +
@@ -2677,7 +2655,7 @@ export function initProcurementBlueprintDesigner() {
                         '" placeholder="toms_security, avv_gdpr" value="' +
                         esc(prefCatsStr) +
                         '"></div>' +
-                        '<div><label class="small text-muted font-weight-bold">' +
+                        '<div><label class="text-sm text-muted text-bold">' +
                         esc(t('blueprint_designer.gate_label_req_docs', {}, 'Pflicht-Dokumente vor Freigabe')) +
                         '</label>' +
                         '<input type="text" class="form-control form-control-sm gate-req-docs" data-sidx="' +
@@ -2692,14 +2670,14 @@ export function initProcurementBlueprintDesigner() {
                         '</div>' +
                         renderGateConditionBox(sIdx, gIdx, g.condition) +
                         renderGateAutoApproveBox(sIdx, gIdx, g.auto_approve_condition) +
-                        '<div class="gate-dag-bar proc-subbox-surface mt-2" data-sidx="' +
+                        '<div class="gate-dag-bar proc-subbox-surface mt-sm" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
                         gIdx +
                         '">' +
-                        '<div class="flex-between mb-1" style="flex-wrap:wrap;gap:0.4rem;">' +
-                        '<div class="d-flex align-items-center gap-2">' +
-                        '<span class="small font-weight-bold">' +
+                        '<div class="flex-between mb-xs" style="flex-wrap:wrap;gap:0.4rem;">' +
+                        '<div class="inline-cluster">' +
+                        '<span class="text-sm text-bold">' +
                         SVG_ICONS.branch +
                         ' ' +
                         esc(t('blueprint_designer.gate_dag_heading', {}, 'Vorausgesetzte Gates (DAG):')) +
@@ -2716,13 +2694,13 @@ export function initProcurementBlueprintDesigner() {
                         esc(t('blueprint_designer.gate_dag_edit_btn', {}, 'Vorgänger bearbeiten')) +
                         '</button>' +
                         '</div>' +
-                        '<div class="badge-list mt-1">' +
+                        '<div class="badge-list mt-xs">' +
                         depsChipsHtml +
                         '</div>' +
                         depsHiddenInputs +
                         '</div>' +
-                        '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color);">' +
-                        '<div class="mb-1"><span class="small font-weight-bold">' +
+                        '<div class="mt-sm pt-sm" style="border-top:1px dashed var(--border-color);">' +
+                        '<div class="mb-xs"><span class="text-sm text-bold">' +
                         esc(
                             t(
                                 'blueprint_designer.gate_checklist_heading',
@@ -2814,7 +2792,7 @@ export function initProcurementBlueprintDesigner() {
                     });
 
                     html +=
-                        '<div class="mt-2">' +
+                        '<div class="mt-sm">' +
                         '<button type="button" class="btn btn-outline btn-sm bp-dashed-btn btn-add-gate-field" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
@@ -2826,8 +2804,8 @@ export function initProcurementBlueprintDesigner() {
 
                     const gTestCases = Array.isArray(g.default_test_cases) ? g.default_test_cases : [];
                     html +=
-                        '<div class="mt-2 pt-2" style="border-top:1px dashed var(--border-color);">' +
-                        '<div class="mb-1"><span class="small font-weight-bold">' +
+                        '<div class="mt-sm pt-sm" style="border-top:1px dashed var(--border-color);">' +
+                        '<div class="mb-xs"><span class="text-sm text-bold">' +
                         esc(
                             t(
                                 'blueprint_designer.tc_heading',
@@ -2839,7 +2817,7 @@ export function initProcurementBlueprintDesigner() {
 
                     if (!gTestCases.length) {
                         html +=
-                            '<p class="text-muted small mb-1"><em>' +
+                            '<p class="text-muted text-sm mb-xs"><em>' +
                             esc(t('blueprint_designer.tc_empty', {}, 'Keine Standard-Testfälle hinterlegt.')) +
                             '</em></p>';
                     } else {
@@ -2884,7 +2862,7 @@ export function initProcurementBlueprintDesigner() {
                     }
 
                     html +=
-                        '<div class="mt-2">' +
+                        '<div class="mt-sm">' +
                         '<button type="button" class="btn btn-outline btn-sm bp-dashed-btn btn-add-gate-tc" data-sidx="' +
                         sIdx +
                         '" data-gidx="' +
@@ -2897,7 +2875,7 @@ export function initProcurementBlueprintDesigner() {
             }
 
             html +=
-                '<div class="mt-3">' +
+                '<div class="mt-md">' +
                 '<button type="button" class="btn btn-outline btn-sm bp-dashed-btn btn-add-gate" data-sidx="' +
                 sIdx +
                 '">' +

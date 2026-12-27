@@ -82,10 +82,10 @@ $conflicts = $conflicts ?? [];
     <div class="alert alert-warning mb-md" id="change-conflicts-banner" role="alert">
         <div>
             <strong><?= svg_icon('alert-triangle') ?> <?= _e('changes.show.conflicts_banner_title', ['count' => count($conflicts)]) ?></strong>
-            <ul class="mb-0 mt-xs">
+            <ul class="mb-none mt-xs">
                 <?php foreach ($conflicts as $conf): ?>
                     <li>
-                        <a href="/changes/<?= e((int) ($conf['change_id'] ?? 0)) ?>" class="fw-bold">
+                        <a href="/changes/<?= e((int) ($conf['change_id'] ?? 0)) ?>" class="text-bold">
                             <?= e((string) ($conf['change_number'] ?? '')) ?> – <?= e((string) ($conf['title'] ?? '')) ?>
                         </a>
                         <?php if (!empty($conf['reason'])): ?>
@@ -460,7 +460,7 @@ $conflicts = $conflicts ?? [];
                             <?php if ($isCmdbEnabled): ?>
                                 <a href="/cmdb/<?= e($asset['id']) ?>"><?= e($asset['name']) ?></a>
                             <?php else: ?>
-                                <span class="fw-bold"><?= e($asset['name']) ?></span>
+                                <span class="text-bold"><?= e($asset['name']) ?></span>
                             <?php endif; ?>
                             <span class="badge badge-neutral"><?= e($asset['asset_tag']) ?></span>
                             <span class="badge <?= e($assetStatus?->badgeClass() ?? 'badge-info') ?>"><?= e($assetStatus?->label() ?? (string) $asset['status']) ?></span>
@@ -535,7 +535,7 @@ $conflicts = $conflicts ?? [];
         <?php if (!empty($linkedVulnerabilityCampaigns)): ?>
             <h4><?= _e('changes.show.vuln_campaigns_heading', ['count' => count($linkedVulnerabilityCampaigns)]) ?></h4>
             <div class="table-responsive mb-lg">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('changes.show.vuln_col_number') ?></th>
@@ -547,7 +547,7 @@ $conflicts = $conflicts ?? [];
                     <tbody>
                         <?php foreach ($linkedVulnerabilityCampaigns as $vcamp): ?>
                             <tr>
-                                <td><a href="/vulnerabilities/campaigns/<?= (int) $vcamp->id ?>" class="text-mono fw-bold"><?= e($vcamp->campaignNumber) ?></a></td>
+                                <td><a href="/vulnerabilities/campaigns/<?= (int) $vcamp->id ?>" class="text-mono text-bold"><?= e($vcamp->campaignNumber) ?></a></td>
                                 <td><a href="/vulnerabilities/campaigns/<?= (int) $vcamp->id ?>"><?= e($vcamp->title) ?></a></td>
                                 <td><span class="badge badge-info"><?= (int) $vcamp->resolvedFindings ?> / <?= (int) $vcamp->totalFindings ?> (<?= e(number_format($vcamp->progressPercent(), 0)) ?>%)</span></td>
                                 <td><span class="badge <?= e($vcamp->status->badgeClass()) ?>"><?= e($vcamp->status->label()) ?></span></td>
@@ -561,7 +561,7 @@ $conflicts = $conflicts ?? [];
         <?php if (!empty($linkedVulnerabilities)): ?>
             <h4><?= _e('changes.show.vuln_findings_heading', ['count' => count($linkedVulnerabilities)]) ?></h4>
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('changes.show.vuln_col_number') ?></th>
@@ -573,7 +573,7 @@ $conflicts = $conflicts ?? [];
                     <tbody>
                         <?php foreach ($linkedVulnerabilities as $vf): ?>
                             <tr>
-                                <td><a href="/vulnerabilities/findings/<?= (int) $vf->id ?>" class="text-mono fw-bold"><?= e($vf->findingNumber) ?></a></td>
+                                <td><a href="/vulnerabilities/findings/<?= (int) $vf->id ?>" class="text-mono text-bold"><?= e($vf->findingNumber) ?></a></td>
                                 <td>
                                     <a href="/vulnerabilities/findings/<?= (int) $vf->id ?>"><?= e($vf->title) ?></a>
                                     <?php if ($vf->isKev): ?>
@@ -721,7 +721,7 @@ $conflicts = $conflicts ?? [];
                                 <td><span class="badge badge-info"><?= e($em->direction->label()) ?></span></td>
                                 <td><?= e($em->fromEmail) ?> / <?= e($em->toEmail) ?></td>
                                 <td>
-                                    <div class="fw-bold"><?= e($em->subject) ?></div>
+                                    <div class="text-bold"><?= e($em->subject) ?></div>
                                     <?php if (trim($em->bodyText) !== ''): ?>
                                         <details class="mt-xs">
                                             <summary class="text-sm text-muted"><?= _e('changes.show.email_show_body') ?></summary>
@@ -831,7 +831,7 @@ $conflicts = $conflicts ?? [];
     </summary>
     <div class="card-collapsible-content">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('changes.show.audit_th_timestamp') ?></th>

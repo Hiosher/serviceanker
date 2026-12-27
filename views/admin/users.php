@@ -250,35 +250,35 @@ foreach ($roles as $r) {
 <div id="modal-create-user" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createUserModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createUserModalTitle" class="mt-0 mb-0"><?= _e('admin.users.create_modal_title') ?></h3>
+            <h3 id="createUserModalTitle" class="mt-none mb-none"><?= _e('admin.users.create_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-user" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form method="post" action="/admin/users" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="username"><?= _e('admin.users.field_username') ?></label>
                 <input type="text" id="username" name="username" class="form-control" required minlength="3" maxlength="50" placeholder="<?= _e('admin.users.field_username_ph') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="email"><?= _e('admin.users.field_email') ?></label>
                 <input type="email" id="email" name="email" class="form-control" required placeholder="<?= _e('admin.users.field_email_ph') ?>">
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="first_name"><?= _e('admin.users.field_first_name') ?></label>
                     <input type="text" id="first_name" name="first_name" class="form-control" required>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="last_name"><?= _e('admin.users.field_last_name') ?></label>
                     <input type="text" id="last_name" name="last_name" class="form-control" required>
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="role_id"><?= _e('admin.users.field_role') ?></label>
                 <select id="role_id" name="role_id" class="form-control" required>
                     <?php foreach ($roles as $r): ?>
@@ -290,18 +290,18 @@ foreach ($roles as $r) {
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="department"><?= _e('admin.users.field_department') ?></label>
                     <input type="text" id="department" name="department" class="form-control" placeholder="<?= _e('admin.users.field_department_ph') ?>">
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="phone"><?= _e('admin.users.field_phone') ?></label>
                     <input type="text" id="phone" name="phone" class="form-control" placeholder="<?= _e('admin.users.field_phone_ph') ?>">
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="password"><?= _e('admin.users.field_password_create') ?></label>
                 <input type="password" id="password" name="password" class="form-control" required minlength="8">
             </div>
@@ -326,7 +326,7 @@ foreach ($roles as $r) {
                 <h2 id="deactivateModalTitle" class="text-danger"><?= _e('admin.users.deactivate_modal_title') ?></h2>
             </div>
 
-            <p class="adm-usr-modal-text fw-bold" id="deactivateUserName"></p>
+            <p class="adm-usr-modal-text text-bold" id="deactivateUserName"></p>
             <p class="adm-usr-modal-text text-muted">
                 <?= _e('admin.users.deactivate_modal_hint') ?>
             </p>

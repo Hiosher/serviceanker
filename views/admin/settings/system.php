@@ -41,7 +41,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'maintenance' ? 'active' : '' ?>" data-tab="tab-maintenance">
             <?= svg_icon('hourglass') ?> <?= _e('admin_settings.settings.tabs.maintenance') ?>
-            <span id="tab-maint-badge" class="badge badge-warning <?= !empty($maint['maintenance_active']) ? '' : 'd-none' ?>"><?= _e('admin_settings.settings.tabs.maintenance_active_badge') ?></span>
+            <span id="tab-maint-badge" class="badge badge-warning <?= !empty($maint['maintenance_active']) ? '' : 'is-hidden' ?>"><?= _e('admin_settings.settings.tabs.maintenance_active_badge') ?></span>
         </button>
         <button type="button" class="tab-btn <?= $activeTab === 'ssl' ? 'active' : '' ?>" data-tab="tab-ssl">
             <?= svg_icon('shield') ?> <?= _e('admin_settings.settings.tabs.ssl') ?>
@@ -179,7 +179,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 </div>
 
                 <?php if (!empty($php['recommendation'])): ?>
-                    <div class="alert alert-warning mt-lg mb-0">
+                    <div class="alert alert-warning mt-lg mb-none">
                         <strong><?= _e('admin_settings.system.recommendation_prefix') ?></strong> <?= e((string) $php['recommendation']) ?>
                     </div>
                 <?php endif; ?>
@@ -225,7 +225,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
 
                         <div class="table-responsive">
-                            <table class="table table-hover mb-0">
+                            <table class="table table-hover mb-none">
                                 <thead>
                                     <tr>
                                         <th><?= _e('admin_settings.system.storage_col_path') ?></th>
@@ -291,7 +291,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </div>
                         <?php else: ?>
                             <div class="table-responsive">
-                                <table class="table table-hover mb-0">
+                                <table class="table table-hover mb-none">
                                     <thead>
                                         <tr>
                                             <th><?= _e('admin_settings.system.storage_hardening_col_path') ?></th>
@@ -333,13 +333,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 </div>
 
                 <?php if ($unwritableStoragePaths !== []): ?>
-                    <div class="alert alert-danger mt-md mb-0">
+                    <div class="alert alert-danger mt-md mb-none">
                         <strong><?= _e('admin_settings.system.storage_unwritable_prefix') ?></strong> <?= _e('admin_settings.system.storage_unwritable_before') ?> <code>storage/</code> <?= _e('admin_settings.system.storage_unwritable_middle') ?> <code>chown</code> / <code>chmod</code> <?= _e('admin_settings.system.storage_unwritable_or') ?> <code>icacls</code>).
                     </div>
                 <?php endif; ?>
 
                 <?php if ($hardeningStatus === 'warning' && $writableProtectedPaths !== []): ?>
-                    <div class="alert alert-warning mt-md mb-0">
+                    <div class="alert alert-warning mt-md mb-none">
                         <strong><?= _e('admin_settings.system.storage_hardening_warning_prefix') ?></strong> <?= _e('admin_settings.system.storage_hardening_warning_body') ?>
                     </div>
                 <?php endif; ?>
@@ -363,9 +363,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <span class="badge badge-danger"><?= _e('admin_settings.system.extensions_missing') ?></span>
                 <?php endif; ?>
             </div>
-            <div class="card-body p-0">
+            <div class="card-body p-none">
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_settings.system.extensions_col_module') ?></th>
@@ -376,7 +376,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <tbody>
                             <?php foreach ($health['extensions']['items'] ?? [] as $ext): ?>
                                 <tr>
-                                    <td class="text-mono fw-bold"><?= e((string) $ext['name']) ?></td>
+                                    <td class="text-mono text-bold"><?= e((string) $ext['name']) ?></td>
                                     <td class="text-muted"><?= e((string) $ext['purpose']) ?></td>
                                     <td class="text-right">
                                         <?php if (!empty($ext['loaded'])): ?>
@@ -428,9 +428,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 <?= _e('admin_settings.system.db_migrations_active', ['executed' => (int) ($db['executed_migrations'] ?? 0), 'total' => (int) ($db['total_migrations'] ?? 0)]) ?>
                             </div>
                             <?php if ((int) ($db['pending_migrations'] ?? 0) > 0): ?>
-                                <small class="text-warning fw-bold"><?= _e('admin_settings.system.db_migrations_pending', ['count' => (int) $db['pending_migrations']]) ?></small>
+                                <small class="text-warning text-bold"><?= _e('admin_settings.system.db_migrations_pending', ['count' => (int) $db['pending_migrations']]) ?></small>
                             <?php else: ?>
-                                <small class="text-success fw-bold"><?= _e('admin_settings.system.db_migrations_up_to_date') ?></small>
+                                <small class="text-success text-bold"><?= _e('admin_settings.system.db_migrations_up_to_date') ?></small>
                             <?php endif; ?>
                         </div>
 
@@ -442,12 +442,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
 
                     <?php if (!empty($db['recommendation'])): ?>
-                        <div class="alert alert-warning mt-lg mb-0">
+                        <div class="alert alert-warning mt-lg mb-none">
                             <strong><?= _e('admin_settings.system.recommendation_prefix') ?></strong> <?= e((string) $db['recommendation']) ?>
                         </div>
                     <?php endif; ?>
                 <?php else: ?>
-                    <div class="alert alert-danger mb-0">
+                    <div class="alert alert-danger mb-none">
                         <strong><?= _e('admin_settings.system.db_connection_failed_prefix') ?></strong> <?= e((string) ($db['error'] ?? __('admin_settings.system.db_connection_failed_fallback'))) ?>
                     </div>
                 <?php endif; ?>
@@ -483,7 +483,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
                     </div>
                 <?php else: ?>
-                    <p class="text-muted mb-0">
+                    <p class="text-muted mb-none">
                         <?= _e('admin_settings.system.opcache_disabled_prefix') ?> <code>opcache.enable = 1</code> <?= _e('admin_settings.system.opcache_disabled_in') ?> <code>php.ini</code>.
                     </p>
                 <?php endif; ?>
@@ -525,13 +525,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <div>
                         <?= _e('admin_settings.system.queues_mail_label') ?> <strong><?= (int) ($queues['mail_queued'] ?? 0) ?></strong> <?= _e('admin_settings.system.queues_waiting_suffix') ?>
                         <?php if ((int) ($queues['mail_failed'] ?? 0) > 0): ?>
-                            | <span class="text-danger fw-bold"><?= _e('admin_settings.system.queues_failed', ['count' => (int) $queues['mail_failed']]) ?></span>
+                            | <span class="text-danger text-bold"><?= _e('admin_settings.system.queues_failed', ['count' => (int) $queues['mail_failed']]) ?></span>
                         <?php endif; ?>
                     </div>
                     <div>
                         <?= _e('admin_settings.system.queues_webhook_label') ?> <strong><?= (int) ($queues['webhook_queued'] ?? 0) ?></strong> <?= _e('admin_settings.system.queues_waiting_suffix') ?>
                         <?php if ((int) ($queues['webhook_failed'] ?? 0) > 0): ?>
-                            | <span class="text-danger fw-bold"><?= _e('admin_settings.system.queues_failed', ['count' => (int) $queues['webhook_failed']]) ?></span>
+                            | <span class="text-danger text-bold"><?= _e('admin_settings.system.queues_failed', ['count' => (int) $queues['webhook_failed']]) ?></span>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -618,9 +618,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         <?php endif; ?>
                     </span>
                 </div>
-                <div class="card-body p-0">
+                <div class="card-body p-none">
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('admin_settings.maintenance.workers_col_worker') ?></th>
@@ -825,7 +825,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </form>
                     </div>
                 <?php else: ?>
-                    <p class="text-muted mb-0">
+                    <p class="text-muted mb-none">
                         <?= _e('admin_settings.ssl.no_cert_desc') ?>
                     </p>
                 <?php endif; ?>
@@ -1104,7 +1104,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
 
                         <div class="adm-set-form-grid mb-lg">
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="gen-environment"><?= _e('admin_settings.database.gen_env_label') ?></label>
                                 <select id="gen-environment" class="form-control" data-no-search="true" required>
                                     <?php $selectedEnvKey = (string) ($detectedDbEnvironment?->value ?? 'docker_local'); ?>
@@ -1116,7 +1116,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 </select>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="gen-driver"><?= _e('admin_settings.database.gen_driver_label') ?></label>
                                 <select id="gen-driver" class="form-control" data-no-search="true" required>
                                     <option value="mysql" <?= ($dbHard?->driver === 'mysql') ? 'selected' : '' ?>><?= _e('admin_settings.database.driver_mysql') ?></option>
@@ -1125,37 +1125,37 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 </select>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="gen-database"><?= _e('admin_settings.database.gen_database_label') ?></label>
                                 <input type="text" id="gen-database" class="form-control" value="<?= e((string) ($dbHard?->database ?? 'serviceanker')) ?>" required>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="gen-app-user"><?= _e('admin_settings.database.gen_app_user_label') ?></label>
                                 <input type="text" id="gen-app-user" class="form-control" value="<?= e((string) ($dbHard?->runtimeUser ?? 'serviceanker_app')) ?>" required>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="gen-app-pass"><?= _e('admin_settings.database.gen_app_pass_label') ?></label>
                                 <input type="password" id="gen-app-pass" class="form-control" placeholder="<?= _e('admin_settings.common.optional') ?>">
                             </div>
 
-                            <div id="gen-box-migrator" class="form-group mb-0 <?= ($dbHard?->activeTier === 'a') ? 'd-none' : '' ?>">
+                            <div id="gen-box-migrator" class="form-group mb-none <?= ($dbHard?->activeTier === 'a') ? 'is-hidden' : '' ?>">
                                 <label for="gen-mig-user"><?= _e('admin_settings.database.gen_mig_user_label') ?></label>
                                 <input type="text" id="gen-mig-user" class="form-control" value="<?= e((string) ($dbHard?->migrationUser ?? 'serviceanker_migrator')) ?>">
                             </div>
 
-                            <div id="gen-box-migrator-pass" class="form-group mb-0 <?= ($dbHard?->activeTier === 'a') ? 'd-none' : '' ?>">
+                            <div id="gen-box-migrator-pass" class="form-group mb-none <?= ($dbHard?->activeTier === 'a') ? 'is-hidden' : '' ?>">
                                 <label for="gen-mig-pass"><?= _e('admin_settings.database.gen_mig_pass_label') ?></label>
                                 <input type="password" id="gen-mig-pass" class="form-control" placeholder="<?= _e('admin_settings.common.optional') ?>">
                             </div>
 
-                            <div id="gen-box-auditor" class="form-group mb-0 <?= ($dbHard?->activeTier === 'c') ? '' : 'd-none' ?>">
+                            <div id="gen-box-auditor" class="form-group mb-none <?= ($dbHard?->activeTier === 'c') ? '' : 'is-hidden' ?>">
                                 <label for="gen-aud-user"><?= _e('admin_settings.database.gen_aud_user_label') ?></label>
                                 <input type="text" id="gen-aud-user" class="form-control" value="<?= e((string) ($dbHard?->auditorUser ?? 'serviceanker_auditor')) ?>">
                             </div>
 
-                            <div id="gen-box-auditor-pass" class="form-group mb-0 <?= ($dbHard?->activeTier === 'c') ? '' : 'd-none' ?>">
+                            <div id="gen-box-auditor-pass" class="form-group mb-none <?= ($dbHard?->activeTier === 'c') ? '' : 'is-hidden' ?>">
                                 <label for="gen-aud-pass"><?= _e('admin_settings.database.gen_aud_pass_label') ?></label>
                                 <input type="password" id="gen-aud-pass" class="form-control" placeholder="<?= _e('admin_settings.common.optional') ?>">
                             </div>
@@ -1174,7 +1174,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 default  => __('admin_settings.database.gen_host_placeholder_mysql'),
                             };
                             ?>
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="gen-host" id="gen-host-label"><?= e($initialHostLabel) ?></label>
                                 <input type="text" id="gen-host" class="form-control" value="<?= e($initialHostValue) ?>" placeholder="<?= e($initialHostPlaceholder) ?>">
                             </div>
@@ -1190,7 +1190,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
                     </form>
 
-                    <div id="hardening-results-area" class="adm-set-results-area d-none">
+                    <div id="hardening-results-area" class="adm-set-results-area is-hidden">
                         <div id="hardening-tier-summary" class="adm-set-tier-summary mb-lg"></div>
 
                         <div class="grid-two-col mb-lg">
@@ -1225,12 +1225,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 <strong class="adm-set-card-title"><?= svg_icon('server') ?> <?= _e('admin_settings.database.next_steps_heading') ?></strong>
                                 <div id="hardening-env-tabs" class="adm-set-env-tabs" role="tablist" aria-label="<?= _e('admin_settings.database.next_steps_tabs_aria') ?>"></div>
                             </div>
-                            <div id="hardening-env-warnings" class="adm-set-env-warnings d-none"></div>
+                            <div id="hardening-env-warnings" class="adm-set-env-warnings is-hidden"></div>
                             <div id="hardening-env-steps" class="adm-set-env-steps"></div>
                         </div>
                     </div>
 
-                    <div id="hardening-verification-box" class="adm-set-results-area d-none">
+                    <div id="hardening-verification-box" class="adm-set-results-area is-hidden">
                         <h3 class="adm-set-card-title mb-lg">
                             <?= svg_icon('shield') ?> <?= _e('admin_settings.database.verify_results_heading') ?>
                         </h3>
@@ -1246,13 +1246,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
 
             <div class="card-body">
-                <div id="migration-alert" class="alert d-none mb-lg"></div>
+                <div id="migration-alert" class="alert is-hidden mb-lg"></div>
 
                 <form id="db-migration-form"
                       data-is-docker="<?= !empty($dbData['is_docker']) ? '1' : '0' ?>"
                       data-env-writable="<?= !empty($dbData['env_writable']) ? '1' : '0' ?>">
                     <div class="adm-set-form-grid mb-lg">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="target-driver"><?= _e('admin_settings.database.target_driver_label') ?></label>
                             <select id="target-driver" class="form-control" data-no-search="true" required>
                                 <option value="sqlsrv"><?= _e('admin_settings.database.target_driver_sqlsrv') ?></option>
@@ -1261,30 +1261,30 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="target-host"><?= _e('admin_settings.database.target_host_label') ?></label>
                             <input type="text" id="target-host" class="form-control" placeholder="<?= _e('admin_settings.database.target_host_placeholder') ?>" required>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="target-port"><?= _e('admin_settings.database.target_port_label') ?></label>
                             <input type="number" id="target-port" class="form-control" value="1433" required>
                             <small class="form-hint" id="port-hint"><?= _e('admin_settings.database.target_port_hint') ?></small>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="target-database"><?= _e('admin_settings.database.target_database_label') ?></label>
                             <input type="text" id="target-database" class="form-control" value="serviceanker_prod" required>
                             <small class="form-hint"><?= _e('admin_settings.database.target_database_hint') ?></small>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="target-username"><?= _e('admin_settings.database.target_username_label') ?></label>
                             <input type="text" id="target-username" class="form-control" placeholder="sa_serviceanker" required>
                             <small class="form-hint"><?= _e('admin_settings.database.target_username_hint') ?></small>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="target-password"><?= _e('admin_settings.database.target_password_label') ?></label>
                             <input type="password" id="target-password" class="form-control" required>
                         </div>
@@ -1304,9 +1304,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </div>
                     </div>
 
-                    <div id="pgsql-options" class="adm-set-driver-options mb-lg d-none">
+                    <div id="pgsql-options" class="adm-set-driver-options mb-lg is-hidden">
                         <strong><?= _e('admin_settings.database.pgsql_options_title') ?></strong>
-                        <div class="form-group adm-set-input-medium mb-0 mt-lg">
+                        <div class="form-group adm-set-input-medium mb-none mt-lg">
                             <label for="pgsql-ssl-mode"><?= _e('admin_settings.database.pgsql_ssl_mode_label') ?></label>
                             <select id="pgsql-ssl-mode" class="form-control" data-no-search="true">
                                 <option value="prefer" selected><?= _e('admin_settings.database.pgsql_ssl_prefer') ?></option>
@@ -1333,10 +1333,10 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
                 </form>
 
-                <div id="migration-progress-card" class="adm-set-mig-progress d-none">
+                <div id="migration-progress-card" class="adm-set-mig-progress is-hidden">
                     <div class="flex-between">
                         <strong id="progress-phase-label"><?= _e('admin_settings.database.progress_init') ?></strong>
-                        <span id="progress-percent-label" class="text-mono fw-bold text-primary">0%</span>
+                        <span id="progress-percent-label" class="text-mono text-bold text-primary">0%</span>
                     </div>
 
                     <div class="adm-set-progress adm-set-progress-lg mt-lg">
@@ -1344,7 +1344,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
 
                     <div class="flex-between">
-                        <span class="adm-set-meta-label mb-0"><?= _e('admin_settings.database.progress_log_label') ?></span>
+                        <span class="adm-set-meta-label mb-none"><?= _e('admin_settings.database.progress_log_label') ?></span>
                         <span id="progress-detail-label" class="text-mono text-muted"><?= _e('admin_settings.database.progress_ready') ?></span>
                     </div>
 

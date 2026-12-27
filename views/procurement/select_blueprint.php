@@ -30,12 +30,12 @@ declare(strict_types=1);
                         <?= svg_icon($bp->icon !== '' ? $bp->icon : 'layers') ?>
                     </div>
                     <div>
-                        <h2 class="h5 mb-1"><?= e($bp->name) ?></h2>
+                        <h2 class="mb-xs"><?= e($bp->name) ?></h2>
                         <span class="badge badge-neutral"><code><?= e($bp->slug) ?></code></span>
                     </div>
                 </div>
 
-                <p class="text-muted small mb-0">
+                <p class="text-muted text-sm mb-none">
                     <?= e($bp->description ?? __('procurement.select_blueprint.default_description')) ?>
                 </p>
 

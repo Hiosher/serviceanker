@@ -14,7 +14,7 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <a href="/problems" class="btn btn-outline btn-sm"><?= svg_icon('arrow-left') ?> <?= _e('problems.common.back_to_overview') ?></a>
-        <span class="text-mono fw-bold"><?= e($problem->problemNumber) ?></span>
+        <span class="text-mono text-bold"><?= e($problem->problemNumber) ?></span>
         <span class="badge <?= e($problem->status->badgeClass()) ?>"><?= e($problem->status->label()) ?></span>
         <span class="badge <?= e($problem->priority->badgeClass()) ?>"><?= e($problem->priority->label()) ?></span>
         <span class="badge badge-neutral"><?= e($problem->serviceCenterName ?? __('problems.common.service_center')) ?></span>
@@ -75,7 +75,7 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
         <?php if ($problem->kedbNumber !== null || $problem->kedbArticleId !== null): ?>
             <div>
                 <span class="text-muted"><?= _e('problems.show.meta_kedb') ?></span><br>
-                <a href="#problem-kedb-card" class="badge badge-info fw-bold">
+                <a href="#problem-kedb-card" class="badge badge-info text-bold">
                     <?= e($problem->kedbNumber ?? ('KEDB #' . $problem->kedbArticleId)) ?>
                 </a>
             </div>

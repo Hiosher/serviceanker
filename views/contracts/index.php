@@ -101,7 +101,7 @@ $totalCols = $showCostColumn ? 9 : 8;
 
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.contracts.index.col_number') ?></th>
@@ -135,12 +135,12 @@ $totalCols = $showCostColumn ? 9 : 8;
                         ?>
                         <tr>
                             <td>
-                                <a href="/contracts/<?= (int) $contract->id ?>" class="text-mono fw-bold">
+                                <a href="/contracts/<?= (int) $contract->id ?>" class="text-mono text-bold">
                                     <?= e($contract->contractNumber) ?>
                                 </a>
                             </td>
                             <td>
-                                <a href="/contracts/<?= (int) $contract->id ?>" class="fw-bold">
+                                <a href="/contracts/<?= (int) $contract->id ?>" class="text-bold">
                                     <?= e($contract->title) ?>
                                 </a>
                                 <div>

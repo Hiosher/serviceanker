@@ -96,7 +96,7 @@ declare(strict_types=1);
 <!-- Verfahrenstabelle -->
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('procurement.index.col_request_number') ?></th>
@@ -126,23 +126,23 @@ declare(strict_types=1);
                                 <a href="/app-procurement/<?= e((string) $req->id) ?>" class="ticket-title-link">
                                     <strong><?= e($req->applicationName) ?></strong>
                                     <?php if ($req->targetVersion): ?>
-                                        <span class="text-muted small">(<?= e($req->targetVersion) ?>)</span>
+                                        <span class="text-muted text-sm">(<?= e($req->targetVersion) ?>)</span>
                                     <?php endif; ?>
                                 </a>
                             </td>
                             <td>
                                 <?= e($req->requesterName ?? __('procurement.common.user_fallback', ['id' => $req->requesterUserId])) ?>
                                 <?php if ($req->serviceCenterName): ?>
-                                    <div class="text-muted small"><?= e($req->serviceCenterName) ?></div>
+                                    <div class="text-muted text-sm"><?= e($req->serviceCenterName) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($req->status === \App\Enums\ProcurementStatus::DRAFT): ?>
                                     <span class="badge badge-neutral"><?= _e('procurement.index.sla_none') ?></span>
-                                    <div class="text-muted small"><?= _e('procurement.index.sla_draft') ?></div>
+                                    <div class="text-muted text-sm"><?= _e('procurement.index.sla_draft') ?></div>
                                 <?php elseif ($req->isSlaPaused() || $req->status === \App\Enums\ProcurementStatus::CLARIFICATION_NEEDED): ?>
                                     <span class="badge badge-warning"><?= _e('procurement.index.sla_paused') ?></span>
-                                    <div class="text-muted small"><?= _e('procurement.index.sla_clarification_open') ?></div>
+                                    <div class="text-muted text-sm"><?= _e('procurement.index.sla_clarification_open') ?></div>
                                 <?php elseif ($req->status === \App\Enums\ProcurementStatus::COMPLETED): ?>
                                     <?php
                                     $isBreached = $req->getSlaStatus() === \App\Enums\ProcurementSlaStatus::BREACHED;
@@ -152,7 +152,7 @@ declare(strict_types=1);
                                     <span class="badge <?= $isBreached ? 'badge-danger' : 'badge-success' ?>">
                                         <?= $isBreached ? _e('procurement.index.sla_breached') : _e('procurement.index.sla_met') ?>
                                     </span>
-                                    <div class="text-muted small"><?= _e('procurement.index.sla_consumed_days', ['pct' => $pct, 'days' => $netDays]) ?></div>
+                                    <div class="text-muted text-sm"><?= _e('procurement.index.sla_consumed_days', ['pct' => $pct, 'days' => $netDays]) ?></div>
                                 <?php elseif ($req->status === \App\Enums\ProcurementStatus::REJECTED || $req->status === \App\Enums\ProcurementStatus::CANCELLED): ?>
                                     <span class="badge badge-neutral"><?= _e('procurement.index.sla_ended') ?></span>
                                 <?php else: ?>
@@ -168,13 +168,13 @@ declare(strict_types=1);
                                     <span class="badge <?= e($slaStat->badgeClass()) ?>">
                                         <?= e($slaStat->label()) ?>
                                     </span>
-                                    <div class="proc-progress-track mt-1" aria-hidden="true">
+                                    <div class="proc-progress-track mt-xs" aria-hidden="true">
                                         <div class="proc-progress-fill <?= e($barMod) ?>" style="width: <?= e((string) $pct) ?>%;"></div>
                                     </div>
                                     <?php if ($slaStat === \App\Enums\ProcurementSlaStatus::BREACHED): ?>
-                                        <div class="small text-danger"><?= _e('procurement.index.sla_overdue_days', ['days' => max(1, $netDays - $targetDays)]) ?></div>
+                                        <div class="text-sm text-danger"><?= _e('procurement.index.sla_overdue_days', ['days' => max(1, $netDays - $targetDays)]) ?></div>
                                     <?php else: ?>
-                                        <div class="text-muted small"><?= _e('procurement.index.sla_day_progress', ['current' => max(1, $netDays), 'target' => $targetDays]) ?></div>
+                                        <div class="text-muted text-sm"><?= _e('procurement.index.sla_day_progress', ['current' => max(1, $netDays), 'target' => $targetDays]) ?></div>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>

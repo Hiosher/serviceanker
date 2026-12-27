@@ -85,14 +85,14 @@ function initIrmRequestForm() {
         }
         if (!text) {
             el.textContent = '';
-            el.classList.add('d-none');
-            el.classList.remove('d-block', 'text-danger');
+            el.classList.add('is-hidden');
+            el.classList.remove('is-block', 'text-danger');
             el.classList.add('text-muted');
             return;
         }
         el.textContent = text;
-        el.classList.remove('d-none');
-        el.classList.add('d-block');
+        el.classList.remove('is-hidden');
+        el.classList.add('is-block');
         el.classList.toggle('text-danger', isError);
         el.classList.toggle('text-muted', !isError);
     }
@@ -102,7 +102,7 @@ function initIrmRequestForm() {
             return;
         }
         if (!entId) {
-            detailBox.classList.add('d-none');
+            detailBox.classList.add('is-hidden');
             detailDesc.textContent = '';
             return;
         }
@@ -111,9 +111,9 @@ function initIrmRequestForm() {
         const found = allEntitlements.find((item) => item.id === entIdNum);
         if (found && found.description && found.description.trim().length > 0) {
             detailDesc.textContent = found.description;
-            detailBox.classList.remove('d-none');
+            detailBox.classList.remove('is-hidden');
         } else {
-            detailBox.classList.add('d-none');
+            detailBox.classList.add('is-hidden');
             detailDesc.textContent = '';
         }
     }
@@ -126,7 +126,7 @@ function initIrmRequestForm() {
         entSelect.innerHTML = '';
         setHintEl(hint, '');
         if (detailBox) {
-            detailBox.classList.add('d-none');
+            detailBox.classList.add('is-hidden');
         }
         if (detailDesc) {
             detailDesc.textContent = '';
@@ -508,16 +508,16 @@ function initIrmRequestForm() {
             return;
         }
         if (type === 'user') {
-            posWrapper.classList.add('d-none');
-            userWrapper.classList.remove('d-none');
-            if (exceptionWrapper) exceptionWrapper.classList.remove('d-none');
+            posWrapper.classList.add('is-hidden');
+            userWrapper.classList.remove('is-hidden');
+            if (exceptionWrapper) exceptionWrapper.classList.remove('is-hidden');
             if (targetPosSelect) targetPosSelect.required = false;
             if (targetUserSelect) targetUserSelect.required = true;
             if (exceptionTextarea) exceptionTextarea.required = true;
         } else {
-            posWrapper.classList.remove('d-none');
-            userWrapper.classList.add('d-none');
-            if (exceptionWrapper) exceptionWrapper.classList.add('d-none');
+            posWrapper.classList.remove('is-hidden');
+            userWrapper.classList.add('is-hidden');
+            if (exceptionWrapper) exceptionWrapper.classList.add('is-hidden');
             if (targetPosSelect) targetPosSelect.required = true;
             if (targetUserSelect) targetUserSelect.required = false;
             if (exceptionTextarea) exceptionTextarea.required = false;
@@ -533,10 +533,10 @@ function initIrmRequestForm() {
             return;
         }
         if (type === 'temporary') {
-            validUntilContainer.classList.remove('d-none');
+            validUntilContainer.classList.remove('is-hidden');
             if (validUntilInput) validUntilInput.required = true;
         } else {
-            validUntilContainer.classList.add('d-none');
+            validUntilContainer.classList.add('is-hidden');
             if (validUntilInput) validUntilInput.required = false;
         }
     }
@@ -613,10 +613,10 @@ function initIrmCampaignForm() {
         }
         const needsSnapshot = type === 'soll_ist' || type === 'combined';
         if (needsSnapshot) {
-            snapGroup.classList.remove('d-none');
+            snapGroup.classList.remove('is-hidden');
             snapSelect.required = true;
         } else {
-            snapGroup.classList.add('d-none');
+            snapGroup.classList.add('is-hidden');
             snapSelect.required = false;
         }
     }
@@ -675,8 +675,8 @@ function initIrmRegularizeToggles() {
             if (!panel) {
                 return;
             }
-            const willOpen = panel.classList.contains('d-none');
-            panel.classList.toggle('d-none');
+            const willOpen = panel.classList.contains('is-hidden');
+            panel.classList.toggle('is-hidden');
             if (willOpen) {
                 const input = panel.querySelector('input[name="justification"]');
                 if (input instanceof HTMLElement) {
@@ -814,7 +814,7 @@ function initIrmBlueprintFilter() {
             } else {
                 row.classList.remove('irm-row-confirmed');
             }
-            if (!row.classList.contains('d-none')) {
+            if (!row.classList.contains('is-hidden')) {
                 visibleCount++;
             }
         });
@@ -834,7 +834,7 @@ function initIrmBlueprintFilter() {
             );
         }
         if (emptyRow) {
-            emptyRow.classList.toggle('d-none', visibleCount > 0);
+            emptyRow.classList.toggle('is-hidden', visibleCount > 0);
         }
     }
 
@@ -843,7 +843,7 @@ function initIrmBlueprintFilter() {
         rows.forEach((row) => {
             const rowCiId = row.getAttribute('data-ci-id') || '';
             const matches = selectedCiId === '' || rowCiId === selectedCiId;
-            row.classList.toggle('d-none', !matches);
+            row.classList.toggle('is-hidden', !matches);
         });
         updateCounters();
     }
@@ -922,7 +922,7 @@ function initIrmEntitlementModals() {
         if (!group) {
             return;
         }
-        group.classList.toggle('d-none', selectEl.value !== 'webhook');
+        group.classList.toggle('is-hidden', selectEl.value !== 'webhook');
     }
 
     root.querySelectorAll('[data-irm-prov-type-select]').forEach((sel) => {
@@ -1009,13 +1009,13 @@ function initIrmConnectorModal() {
         const needsSecret = authVal !== 'none';
 
         if (headerGroup) {
-            headerGroup.classList.toggle('d-none', !needsHeader);
+            headerGroup.classList.toggle('is-hidden', !needsHeader);
         }
         if (headerInput instanceof HTMLInputElement) {
             headerInput.required = needsHeader;
         }
         if (secretGroup) {
-            secretGroup.classList.toggle('d-none', !needsSecret);
+            secretGroup.classList.toggle('is-hidden', !needsSecret);
         }
         if (secretInput instanceof HTMLInputElement) {
             secretInput.required = needsSecret && (!isEditMode || !editHasSecret);
@@ -1214,7 +1214,7 @@ function initIrmPositionJmlModals() {
                     leaverDeactivateCb.disabled = true;
                     if (leaverHint) {
                         leaverHint.textContent = baseHintText;
-                        leaverHint.classList.remove('d-none');
+                        leaverHint.classList.remove('is-hidden');
                     }
                     return;
                 }
@@ -1228,7 +1228,7 @@ function initIrmPositionJmlModals() {
                             {},
                             'Dein eigenes Benutzerkonto kann hier nicht deaktiviert werden.'
                         );
-                        leaverHint.classList.remove('d-none');
+                        leaverHint.classList.remove('is-hidden');
                     }
                 } else if (!isActive) {
                     leaverDeactivateCb.checked = false;
@@ -1239,13 +1239,13 @@ function initIrmPositionJmlModals() {
                             {},
                             'Dieses Benutzerkonto ist bereits deaktiviert.'
                         );
-                        leaverHint.classList.remove('d-none');
+                        leaverHint.classList.remove('is-hidden');
                     }
                 } else {
                     leaverDeactivateCb.disabled = false;
                     if (leaverHint) {
                         leaverHint.textContent = '';
-                        leaverHint.classList.add('d-none');
+                        leaverHint.classList.add('is-hidden');
                     }
                 }
             };
@@ -1360,7 +1360,7 @@ function initIrmPositionJmlModals() {
                         detailLeaverDeactivateCb.disabled = true;
                         if (detailLeaverHint) {
                             detailLeaverHint.textContent = baseHintText;
-                            detailLeaverHint.classList.remove('d-none');
+                            detailLeaverHint.classList.remove('is-hidden');
                         }
                     } else if (data.is_self) {
                         detailLeaverDeactivateCb.checked = false;
@@ -1371,7 +1371,7 @@ function initIrmPositionJmlModals() {
                                 {},
                                 'Dein eigenes Benutzerkonto kann hier nicht deaktiviert werden.'
                             );
-                            detailLeaverHint.classList.remove('d-none');
+                            detailLeaverHint.classList.remove('is-hidden');
                         }
                     } else if (!data.user_is_active) {
                         detailLeaverDeactivateCb.checked = false;
@@ -1382,14 +1382,14 @@ function initIrmPositionJmlModals() {
                                 {},
                                 'Dieses Benutzerkonto ist bereits deaktiviert.'
                             );
-                            detailLeaverHint.classList.remove('d-none');
+                            detailLeaverHint.classList.remove('is-hidden');
                         }
                     } else {
                         detailLeaverDeactivateCb.disabled = false;
                         detailLeaverDeactivateCb.checked = true;
                         if (detailLeaverHint) {
                             detailLeaverHint.textContent = '';
-                            detailLeaverHint.classList.add('d-none');
+                            detailLeaverHint.classList.add('is-hidden');
                         }
                     }
                 }
@@ -1423,12 +1423,12 @@ function initIrmScheduleModals() {
             const typeVal = typeSelect ? typeSelect.value : 'soll_soll';
 
             activeGroups.forEach((group) => {
-                group.classList.toggle('d-none', !isScheduled);
+                group.classList.toggle('is-hidden', !isScheduled);
             });
 
             if (sollIstGroup) {
                 const requiresSnapshot = typeVal === 'soll_ist' || typeVal === 'combined';
-                sollIstGroup.classList.toggle('d-none', !(isScheduled && requiresSnapshot));
+                sollIstGroup.classList.toggle('is-hidden', !(isScheduled && requiresSnapshot));
             }
 
             if (dueInput instanceof HTMLInputElement) {
@@ -1597,13 +1597,13 @@ function initIrmSollCaptureModals() {
         const checked = form.querySelector('input[name="recipient_type"]:checked');
         const isUser = checked instanceof HTMLInputElement && checked.value === 'user';
         if (posGroup) {
-            posGroup.classList.toggle('d-none', isUser);
+            posGroup.classList.toggle('is-hidden', isUser);
         }
         if (userGroup) {
-            userGroup.classList.toggle('d-none', !isUser);
+            userGroup.classList.toggle('is-hidden', !isUser);
         }
         if (validUntilGroup) {
-            validUntilGroup.classList.toggle('d-none', !isUser);
+            validUntilGroup.classList.toggle('is-hidden', !isUser);
         }
         if (posSelect instanceof HTMLSelectElement) {
             posSelect.required = !isUser;
@@ -1634,7 +1634,7 @@ function initAccessControlForms() {
             if (reasonGroup) {
                 const alwaysVisible = reasonGroup.getAttribute('data-ac-reason-always') === '1';
                 if (!alwaysVisible) {
-                    reasonGroup.classList.toggle('d-none', !requiresReason);
+                    reasonGroup.classList.toggle('is-hidden', !requiresReason);
                 }
             }
             if (reasonInput instanceof HTMLTextAreaElement || reasonInput instanceof HTMLInputElement) {

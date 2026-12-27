@@ -105,7 +105,7 @@ $targetMovePositions = array_values(array_filter(
                         <?php endforeach; ?>
                     </select>
                     <?php if ($supervisor !== null): ?>
-                        <small class="text-muted d-block">
+                        <small class="text-muted form-hint">
                             <?= _e('irm.positions_show.current_supervisor_label') ?> <strong><?= e($supervisor->fullName()) ?></strong> (<?= e($supervisor->email) ?>)
                         </small>
                     <?php endif; ?>
@@ -138,7 +138,7 @@ $targetMovePositions = array_values(array_filter(
         <div class="irm-card-section">
             <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/assign" class="irm-assign-grid">
                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="user_id"><?= _e('irm.positions_show.field_assign_user') ?></label>
                     <select id="user_id" name="user_id" class="form-control" data-searchable="true" required>
                         <option value=""><?= _e('irm.positions_show.select_user') ?></option>
@@ -147,7 +147,7 @@ $targetMovePositions = array_values(array_filter(
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="valid_from"><?= _e('irm.positions_show.field_valid_from') ?></label>
                     <input type="date" id="valid_from" name="valid_from" class="form-control" value="<?= e($todayIso) ?>">
                 </div>
@@ -270,7 +270,7 @@ $targetMovePositions = array_values(array_filter(
 
     <?php if (!empty($allEntitlements) && !empty($blueprintCis)): ?>
         <div class="irm-card-section irm-blueprint-filter-bar">
-            <div class="form-group mb-0 irm-blueprint-filter-field">
+            <div class="form-group mb-none irm-blueprint-filter-field">
                 <label for="irm-blueprint-ci-filter"><?= _e('irm.positions_show.blueprint_filter_ci') ?></label>
                 <select id="irm-blueprint-ci-filter" class="form-control form-control-sm" data-irm-blueprint-filter="true">
                     <option value=""><?= _e('irm.positions_show.blueprint_filter_all', ['count' => count($blueprintCis)]) ?></option>
@@ -323,7 +323,7 @@ $targetMovePositions = array_values(array_filter(
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                        <tr id="irm-blueprint-filter-empty" class="d-none">
+                        <tr id="irm-blueprint-filter-empty" class="is-hidden">
                             <td colspan="6" class="empty-cell"><?= _e('irm.positions_show.blueprint_filter_empty') ?></td>
                         </tr>
                     <?php endif; ?>
@@ -332,7 +332,7 @@ $targetMovePositions = array_values(array_filter(
         </div>
         <?php if ($canManage && !empty($allEntitlements)): ?>
             <div class="irm-blueprint-save-footer">
-                <div class="form-group mb-0 irm-blueprint-comment-group">
+                <div class="form-group mb-none irm-blueprint-comment-group">
                     <label for="blueprint_comment"><?= _e('irm.positions_show.field_blueprint_comment') ?></label>
                     <textarea id="blueprint_comment" name="comment" class="form-control" rows="2" minlength="5" maxlength="1000" placeholder="<?= _e('irm.positions_show.field_blueprint_comment_ph') ?>" required></textarea>
                 </div>
@@ -425,7 +425,7 @@ $targetMovePositions = array_values(array_filter(
 <div id="modal-irm-mover" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmMoverDetailModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="irmMoverDetailModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.mover_modal_title') ?></h3>
+            <h3 id="irmMoverDetailModalTitle" class="mt-none mb-none"><?= _e('irm.positions_jml.mover_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-mover" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
@@ -444,7 +444,7 @@ $targetMovePositions = array_values(array_filter(
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="detail_mover_new_position_id"><?= _e('irm.positions_jml.mover_field_new_position') ?></label>
                 <select id="detail_mover_new_position_id" name="new_position_id" class="form-control" required>
                     <option value=""><?= _e('irm.positions_jml.mover_select_new_position') ?></option>
@@ -454,24 +454,24 @@ $targetMovePositions = array_values(array_filter(
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="detail_mover_effective_date"><?= _e('irm.positions_jml.mover_field_effective_date') ?></label>
                 <input type="date" id="detail_mover_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label class="irm-checkbox-label">
                     <input type="checkbox" id="detail_mover_is_primary" name="is_primary" value="1" checked>
                     <span><?= _e('irm.positions_jml.mover_field_is_primary') ?></span>
                 </label>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="detail_mover_comment"><?= _e('irm.positions_jml.mover_field_comment') ?></label>
                 <textarea id="detail_mover_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.mover_field_comment_ph') ?>"></textarea>
             </div>
 
-            <p class="text-muted irm-subtext mb-0">
+            <p class="text-muted irm-subtext mb-none">
                 <?= $isIrmEnabled ? _e('irm.positions_jml.mover_hint_irm') : _e('irm.positions_jml.mover_hint_basic') ?>
             </p>
 
@@ -486,7 +486,7 @@ $targetMovePositions = array_values(array_filter(
 <div id="modal-irm-end-assignment" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmEndAssignmentModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="irmEndAssignmentModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.end_modal_title') ?></h3>
+            <h3 id="irmEndAssignmentModalTitle" class="mt-none mb-none"><?= _e('irm.positions_jml.end_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-end-assignment" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
@@ -505,17 +505,17 @@ $targetMovePositions = array_values(array_filter(
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="detail_end_effective_date"><?= _e('irm.positions_jml.end_field_effective_date') ?></label>
                 <input type="date" id="detail_end_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="detail_end_comment"><?= _e('irm.positions_jml.end_field_comment') ?></label>
                 <textarea id="detail_end_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.end_field_comment_ph') ?>"></textarea>
             </div>
 
-            <p class="text-muted irm-subtext mb-0">
+            <p class="text-muted irm-subtext mb-none">
                 <?= $isIrmEnabled ? _e('irm.positions_jml.end_hint_irm') : _e('irm.positions_jml.end_hint_basic') ?>
             </p>
 
@@ -530,7 +530,7 @@ $targetMovePositions = array_values(array_filter(
 <div id="modal-irm-leaver" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmLeaverDetailModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="irmLeaverDetailModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.leaver_modal_title') ?></h3>
+            <h3 id="irmLeaverDetailModalTitle" class="mt-none mb-none"><?= _e('irm.positions_jml.leaver_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-leaver" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
@@ -549,12 +549,12 @@ $targetMovePositions = array_values(array_filter(
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="detail_leaver_effective_date"><?= _e('irm.positions_jml.leaver_field_effective_date') ?></label>
                 <input type="date" id="detail_leaver_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label class="irm-checkbox-label">
                     <input type="checkbox"
                            id="detail_leaver_deactivate_account"
@@ -564,17 +564,17 @@ $targetMovePositions = array_values(array_filter(
                            <?= $canDeactivateAccounts ? 'checked' : 'disabled' ?>>
                     <span><?= _e('irm.positions_jml.leaver_field_deactivate_account') ?></span>
                 </label>
-                <small id="detail_leaver_deactivate_hint" class="text-muted<?= $canDeactivateAccounts ? ' d-none' : '' ?>">
+                <small id="detail_leaver_deactivate_hint" class="text-muted<?= $canDeactivateAccounts ? ' is-hidden' : '' ?>">
                     <?= !$canDeactivateAccounts ? _e('irm.positions_jml.leaver_deactivate_no_permission_hint') : '' ?>
                 </small>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="detail_leaver_comment"><?= _e('irm.positions_jml.leaver_field_comment') ?></label>
                 <textarea id="detail_leaver_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.leaver_field_comment_ph') ?>"></textarea>
             </div>
 
-            <p class="text-muted irm-subtext mb-0">
+            <p class="text-muted irm-subtext mb-none">
                 <?= $isIrmEnabled ? _e('irm.positions_jml.leaver_hint_irm') : _e('irm.positions_jml.leaver_hint_basic') ?>
             </p>
 

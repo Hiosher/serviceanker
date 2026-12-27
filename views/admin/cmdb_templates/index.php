@@ -31,9 +31,9 @@ $canManage = !is_revisor() && Session::hasPermission('cmdb.manage');
     </div>
 </div>
 
-<div class="card p-0">
+<div class="card p-none">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('admin_templates.cmdb_templates.index.th_ci_type') ?></th>

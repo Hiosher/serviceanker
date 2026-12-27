@@ -43,7 +43,7 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
         <h2><?= _e('vulnerabilities.shadow_it.table_heading') ?></h2>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.shadow_it.col_host') ?></th>
@@ -60,10 +60,10 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
                     <?php foreach ($unmatchedHosts as $h): ?>
                         <tr>
                             <td>
-                                <div class="fw-bold text-mono"><?= e($h->hostname ?? $h->fqdn ?? $h->externalHostId ?? ('Host #' . $h->id)) ?></div>
-                                <div class="text-muted small"><?= e($h->connectorName ?? ('Connector #' . $h->connectorId)) ?></div>
+                                <div class="text-bold text-mono"><?= e($h->hostname ?? $h->fqdn ?? $h->externalHostId ?? ('Host #' . $h->id)) ?></div>
+                                <div class="text-muted text-sm"><?= e($h->connectorName ?? ('Connector #' . $h->connectorId)) ?></div>
                             </td>
-                            <td class="text-mono small">
+                            <td class="text-mono text-sm">
                                 <?= e($h->ipAddress ?? '–') ?>
                                 <?php if ($h->macAddress !== null): ?>
                                     <div><?= e($h->macAddress) ?></div>
@@ -85,7 +85,7 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
                                             <button type="submit" name="action" value="link" class="btn btn-secondary btn-xs"><?= _e('vulnerabilities.shadow_it.btn_link') ?></button>
                                             <button type="submit" name="action" value="create_ci" class="btn btn-outline btn-xs"><?= _e('vulnerabilities.shadow_it.btn_create_ci') ?></button>
                                         <?php else: ?>
-                                            <span class="text-muted small"><?= _e('vulnerabilities.shadow_it.cmdb_disabled_hint') ?></span>
+                                            <span class="text-muted text-sm"><?= _e('vulnerabilities.shadow_it.cmdb_disabled_hint') ?></span>
                                         <?php endif; ?>
                                         <button type="submit" name="action" value="ignore" class="btn btn-ghost btn-xs"><?= _e('vulnerabilities.shadow_it.btn_ignore') ?></button>
                                     </form>
@@ -93,10 +93,10 @@ $isCmdbEnabled = $isCmdbEnabled ?? true;
                                     <?php if ($isCmdbEnabled): ?>
                                         <a href="/cmdb/<?= (int) $h->resolvedCiId ?>" class="btn btn-outline btn-xs">CI #<?= (int) $h->resolvedCiId ?></a>
                                     <?php else: ?>
-                                        <span class="text-mono small">CI #<?= (int) $h->resolvedCiId ?></span>
+                                        <span class="text-mono text-sm">CI #<?= (int) $h->resolvedCiId ?></span>
                                     <?php endif; ?>
                                 <?php else: ?>
-                                    <span class="text-muted small">–</span>
+                                    <span class="text-muted text-sm">–</span>
                                 <?php endif; ?>
                             </td>
                         </tr>

@@ -32,7 +32,7 @@ function openOverlayModal(modalEl, focusTargetId = '') {
     if (!(modalEl instanceof HTMLElement)) {
         return;
     }
-    modalEl.classList.remove('d-none');
+    modalEl.classList.remove('is-hidden');
     if (focusTargetId) {
         const focusEl = document.getElementById(focusTargetId);
         if (focusEl instanceof HTMLElement) {
@@ -43,7 +43,7 @@ function openOverlayModal(modalEl, focusTargetId = '') {
 
 function closeOverlayModal(modalEl) {
     if (modalEl instanceof HTMLElement) {
-        modalEl.classList.add('d-none');
+        modalEl.classList.add('is-hidden');
     }
 }
 
@@ -115,8 +115,8 @@ function initServiceCentersAdmin() {
         });
         if (panelCenters) panelCenters.classList.toggle('active', !isGroups);
         if (panelGroups) panelGroups.classList.toggle('active', isGroups);
-        if (toolbarNewCenterBtn) toolbarNewCenterBtn.classList.toggle('d-none', isGroups);
-        if (toolbarNewGroupBtn) toolbarNewGroupBtn.classList.toggle('d-none', !isGroups);
+        if (toolbarNewCenterBtn) toolbarNewCenterBtn.classList.toggle('is-hidden', isGroups);
+        if (toolbarNewGroupBtn) toolbarNewGroupBtn.classList.toggle('is-hidden', !isGroups);
         if (toolbarCountBadge) {
             toolbarCountBadge.textContent = isGroups
                 ? t('admin_routing.sc_groups_count_badge', { count: (state.customGroups || []).length })
@@ -154,11 +154,11 @@ function initServiceCentersAdmin() {
             groupRows.forEach((row) => {
                 const hay = (row.getAttribute('data-sc-group-row') || '').toLowerCase();
                 const match = q === '' || hay.includes(q);
-                row.classList.toggle('d-none', !match);
+                row.classList.toggle('is-hidden', !match);
                 if (match) visible++;
             });
             if (groupNoMatchRow) {
-                groupNoMatchRow.classList.toggle('d-none', visible > 0);
+                groupNoMatchRow.classList.toggle('is-hidden', visible > 0);
             }
         });
     }
@@ -187,13 +187,13 @@ function initServiceCentersAdmin() {
         formCenter.reset();
         if (centerModalTitle) centerModalTitle.textContent = t('admin_routing.sc_create_title');
         if (centerSubmitBtn) centerSubmitBtn.textContent = t('admin_routing.sc_create_submit');
-        if (centerActiveWrap) centerActiveWrap.classList.remove('d-none');
+        if (centerActiveWrap) centerActiveWrap.classList.remove('is-hidden');
         if (centerActiveInput instanceof HTMLInputElement) centerActiveInput.checked = true;
         if (centerConfInput instanceof HTMLInputElement) centerConfInput.checked = false;
         if (centerAllowCoReqInput instanceof HTMLInputElement) centerAllowCoReqInput.checked = true;
         if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = false;
         if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = true;
-        if (centerMailBox) centerMailBox.classList.add('d-none');
+        if (centerMailBox) centerMailBox.classList.add('is-hidden');
         showAppModalOverlay(modalCenter, centerNameInput);
     }
 
@@ -209,7 +209,7 @@ function initServiceCentersAdmin() {
         if (centerSlugInput instanceof HTMLInputElement) centerSlugInput.value = center.slug || '';
         if (centerPrefixInput instanceof HTMLInputElement) centerPrefixInput.value = center.codePrefix || '';
         if (centerDescInput instanceof HTMLTextAreaElement) centerDescInput.value = center.description || '';
-        if (centerActiveWrap) centerActiveWrap.classList.add('d-none');
+        if (centerActiveWrap) centerActiveWrap.classList.add('is-hidden');
         if (centerActiveInput instanceof HTMLInputElement) centerActiveInput.checked = Boolean(center.isActive);
         if (centerConfInput instanceof HTMLInputElement) centerConfInput.checked = Boolean(center.isConfidential);
         if (centerAllowCoReqInput instanceof HTMLInputElement) {
@@ -219,7 +219,7 @@ function initServiceCentersAdmin() {
         }
         if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = Boolean(center.isCsatEnabled);
         if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = Boolean(center.aiEnabled);
-        if (centerMailBox) centerMailBox.classList.remove('d-none');
+        if (centerMailBox) centerMailBox.classList.remove('is-hidden');
         if (centerMailLink instanceof HTMLAnchorElement && center.mailProfileUrl) {
             centerMailLink.setAttribute('href', center.mailProfileUrl);
         }
@@ -384,10 +384,10 @@ function initServiceCentersAdmin() {
                 effectiveLdapNoteEl.textContent = t('admin_routing.sc_effective_ldap_note', {
                     groups: formattedLdap.join(', '),
                 });
-                effectiveLdapNoteEl.classList.remove('d-none');
+                effectiveLdapNoteEl.classList.remove('is-hidden');
             } else {
                 effectiveLdapNoteEl.textContent = '';
-                effectiveLdapNoteEl.classList.add('d-none');
+                effectiveLdapNoteEl.classList.add('is-hidden');
             }
         }
 
@@ -526,7 +526,7 @@ function initServiceCentersAdmin() {
             const isLead = leadCustomGroupIds.has(gid);
 
             const itemRow = document.createElement('div');
-            itemRow.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
+            itemRow.className = `adm-sc-checklist-item${matches ? '' : ' is-hidden'}`;
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
@@ -635,7 +635,7 @@ function initServiceCentersAdmin() {
             const isLead = leadLdapGroups.has(groupName);
 
             const itemRow = document.createElement('div');
-            itemRow.className = `adm-sc-checklist-item${matches ? '' : ' d-none'}`;
+            itemRow.className = `adm-sc-checklist-item${matches ? '' : ' is-hidden'}`;
 
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
@@ -846,13 +846,13 @@ function initServiceCentersAdmin() {
             });
 
             if (openCount > 0) {
-                decomOpenAlert.classList.remove('d-none');
+                decomOpenAlert.classList.remove('is-hidden');
                 decomTargetSelect.required = true;
                 if (decomOpenWarningText) {
                     decomOpenWarningText.textContent = t('admin_routing.sc_decom_open_warning', { count: openCount });
                 }
             } else {
-                decomOpenAlert.classList.add('d-none');
+                decomOpenAlert.classList.add('is-hidden');
                 decomTargetSelect.required = false;
             }
         }
@@ -1483,7 +1483,7 @@ function bindGlobalDelegatedEvents() {
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             document.querySelectorAll('[data-rt-modal-overlay], [data-sla-modal-overlay]').forEach((overlay) => {
-                if (overlay instanceof HTMLElement && !overlay.classList.contains('d-none')) {
+                if (overlay instanceof HTMLElement && !overlay.classList.contains('is-hidden')) {
                     closeOverlayModal(overlay);
                 }
             });

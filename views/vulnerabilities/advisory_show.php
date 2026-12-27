@@ -115,7 +115,7 @@ $newCiIdList = array_keys($newCiIds);
                 <?= \App\Core\Csrf::tokenField() ?>
                 <input type="hidden" name="ai_assisted" id="tr_ai_assisted" value="0">
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="tr_decision"><?= _e('vulnerabilities.triage.col_triage_status') ?> *</label>
                         <select id="tr_decision" name="triage_status" class="form-control" required>
                             <?php foreach ($triageStatuses as $ts): ?>
@@ -123,7 +123,7 @@ $newCiIdList = array_keys($newCiIds);
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="tr_sc"><?= _e('vulnerabilities.filter.service_center') ?> *</label>
                         <select id="tr_sc" name="service_center_id" class="form-control" required>
                             <?php foreach ($serviceCenters as $sc): ?>
@@ -132,15 +132,15 @@ $newCiIdList = array_keys($newCiIds);
                         </select>
                     </div>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="tr_rationale"><?= _e('vulnerabilities.advisory.rationale_label') ?></label>
                     <textarea id="tr_rationale" name="rationale" class="form-control" rows="3" placeholder="<?= _e('vulnerabilities.advisory.rationale_ph') ?>" data-advisory-rationale="true"><?= e($advisory->triageRationale ?? '') ?></textarea>
-                    <div id="advisory-rationale-hint" class="text-muted small <?= $advisory->triageStatus === \App\Enums\VulnerabilityAdvisoryTriageStatus::NOT_AFFECTED ? '' : 'is-hidden' ?>">
+                    <div id="advisory-rationale-hint" class="text-muted text-sm <?= $advisory->triageStatus === \App\Enums\VulnerabilityAdvisoryTriageStatus::NOT_AFFECTED ? '' : 'is-hidden' ?>">
                         <?= _e('vulnerabilities.advisory.rationale_required_hint') ?>
                     </div>
                 </div>
                 <?php if ($isCmdbEnabled ?? true): ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="tr_cis"><?= _e('vulnerabilities.advisory.affected_cis_label') ?></label>
                     <select id="tr_cis" name="affected_ci_ids[]" class="form-control" multiple size="5">
                         <?php
@@ -174,7 +174,7 @@ $newCiIdList = array_keys($newCiIds);
         <h3><?= _e('vulnerabilities.advisory.products_title', ['count' => count($products)]) ?></h3>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.triage.col_vendor') ?></th>
@@ -188,10 +188,10 @@ $newCiIdList = array_keys($newCiIds);
                 <?php foreach ($products as $prod): ?>
                     <tr>
                         <td><?= e($prod->vendor ?? '–') ?></td>
-                        <td class="fw-bold"><?= e($prod->product) ?></td>
-                        <td class="text-mono small"><?= e($prod->versionAffected ?? '–') ?></td>
-                        <td class="text-mono small"><?= e($prod->versionFixed ?? '–') ?></td>
-                        <td class="text-mono small">
+                        <td class="text-bold"><?= e($prod->product) ?></td>
+                        <td class="text-mono text-sm"><?= e($prod->versionAffected ?? '–') ?></td>
+                        <td class="text-mono text-sm"><?= e($prod->versionFixed ?? '–') ?></td>
+                        <td class="text-mono text-sm">
                             <?= e($prod->cpe23 ?? $prod->purl ?? $prod->ecosystem ?? '–') ?>
                         </td>
                     </tr>
@@ -217,7 +217,7 @@ $newCiIdList = array_keys($newCiIds);
                 <?php foreach ($newCiIdList as $nCiId): ?>
                     <input type="hidden" name="ci_ids[]" value="<?= (int) $nCiId ?>">
                 <?php endforeach; ?>
-                <div class="form-group filter-field mb-0">
+                <div class="form-group filter-field mb-none">
                     <label for="followup_sc_id"><?= _e('vulnerabilities.filter.service_center') ?></label>
                     <select id="followup_sc_id" name="service_center_id" class="form-control form-control-sm" required>
                         <?php foreach ($serviceCenters as $sc): ?>
@@ -234,7 +234,7 @@ $newCiIdList = array_keys($newCiIds);
         </div>
         <?php endif; ?>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.advisory.match_type') ?></th>
@@ -272,10 +272,10 @@ $newCiIdList = array_keys($newCiIds);
                                     <?php elseif ($m->ciId !== null): ?>
                                         <span class="badge badge-warning"><?= _e('vulnerabilities.advisory.badge_no_finding_yet') ?></span>
                                     <?php else: ?>
-                                        <span class="text-muted small">–</span>
+                                        <span class="text-muted text-sm">–</span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="small"><?= e($m->matchDetails ?? '–') ?></td>
+                                <td class="text-sm"><?= e($m->matchDetails ?? '–') ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -289,7 +289,7 @@ $newCiIdList = array_keys($newCiIds);
             <h3><?= _e('vulnerabilities.advisory.findings_title', ['count' => count($findings)]) ?></h3>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.col.number') ?></th>
@@ -304,7 +304,7 @@ $newCiIdList = array_keys($newCiIds);
                     <?php else: ?>
                         <?php foreach ($findings as $f): ?>
                             <tr>
-                                <td><a href="/vulnerabilities/findings/<?= (int) $f->id ?>" class="text-mono fw-bold"><?= e($f->findingNumber) ?></a></td>
+                                <td><a href="/vulnerabilities/findings/<?= (int) $f->id ?>" class="text-mono text-bold"><?= e($f->findingNumber) ?></a></td>
                                 <td><?= e($f->ciName ?? $f->hostIdentifier ?? '–') ?></td>
                                 <td><span class="badge <?= e($f->effectiveRisk->badgeClass()) ?>"><?= e($f->effectiveRisk->label()) ?></span></td>
                                 <td><span class="badge <?= e($f->status->badgeClass()) ?>"><?= e($f->status->label()) ?></span></td>

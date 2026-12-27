@@ -399,18 +399,18 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <!-- 1. Stammdaten -->
     <div class="card mb-lg bp-section-card" id="bp-section-1">
         <div class="card-header flex-between">
-            <h2 class="mb-0"><?= _e('procurement.blueprints_form.section_1_title') ?></h2>
+            <h2 class="mb-none"><?= _e('procurement.blueprints_form.section_1_title') ?></h2>
             <span class="badge badge-info" id="active-mode-badge"><?= _e('procurement.blueprints_form.mode_visual') ?></span>
         </div>
         <div class="card-body form-stack">
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_name"><?= _e('procurement.blueprints_form.field_name') ?></label>
                     <input type="text" id="bp_name" name="name" class="form-control" required
                            value="<?= e((string) ($blueprint?->name ?? '')) ?>"
                            placeholder="<?= _e('procurement.blueprints_form.field_name_ph') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_slug"><?= _e('procurement.blueprints_form.field_slug') ?></label>
                     <input type="text" id="bp_slug" name="slug" class="form-control text-mono" required
                            pattern="[a-z0-9\-_]+"
@@ -426,7 +426,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                 $allowedScIds = array_map(static fn($sc) => (int) $sc->id, $serviceCenters ?? []);
             }
             ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('procurement.blueprints_form.field_allowed_sc') ?></label>
                 <div class="proc-toolbar-actions adm-bp-sc-actions">
                     <button type="button" class="btn btn-outline btn-sm" id="btn-sc-select-all"><?= _e('procurement.blueprints_form.btn_sc_select_all') ?></button>
@@ -444,7 +444,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_sc"><?= _e('procurement.blueprints_form.field_default_sc') ?></label>
                     <select id="bp_sc" name="default_service_center_id" class="form-control" required>
                         <?php foreach ($serviceCenters as $sc): ?>
@@ -454,7 +454,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_ci_type"><?= _e('procurement.blueprints_form.field_default_ci_type') ?></label>
                     <select id="bp_ci_type" name="default_ci_type" class="form-control" required>
                         <?php $currentCiType = $blueprint?->defaultCiType ?? 'software'; ?>
@@ -468,14 +468,14 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_status"><?= _e('procurement.blueprints_form.field_status') ?></label>
                     <select id="bp_status" name="is_active" class="form-control">
                         <option value="1" <?= ($blueprint === null || $blueprint->isActive) ? 'selected' : '' ?>><?= _e('procurement.blueprints_form.status_active_option') ?></option>
                         <option value="0" <?= ($blueprint !== null && !$blueprint->isActive) ? 'selected' : '' ?>><?= _e('procurement.blueprints_form.status_inactive_option') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_notification_recipients"><?= _e('procurement.blueprints_form.field_recipients') ?></label>
                     <input type="text" id="bp_notification_recipients" name="notification_recipients" class="form-control"
                            value="<?= e((string) implode(', ', $blueprint?->notificationRecipients ?? [])) ?>"
@@ -485,13 +485,13 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_target_completion_days"><?= _e('procurement.blueprints_form.field_target_days') ?></label>
                     <input type="number" id="bp_target_completion_days" name="target_completion_days" class="form-control" min="1" max="365"
                            value="<?= e((string) ($blueprint?->targetCompletionDays ?? '')) ?>"
                            placeholder="<?= _e('procurement.blueprints_form.field_target_days_ph') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bp_sla_profile"><?= _e('procurement.blueprints_form.field_sla_profile') ?></label>
                     <select id="bp_sla_profile" name="sla_profile_id" class="form-control">
                         <option value=""><?= _e('procurement.blueprints_form.sla_profile_default') ?></option>
@@ -504,7 +504,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="bp_desc"><?= _e('procurement.blueprints_form.field_description') ?></label>
                 <textarea id="bp_desc" name="description" class="form-control" rows="2"
                           placeholder="<?= _e('procurement.blueprints_form.field_description_ph') ?>"><?= e((string) ($blueprint?->description ?? '')) ?></textarea>
@@ -515,7 +515,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
     <!-- JSON-Editor Modus -->
     <div id="json-designer-section" class="card mb-lg adm-bp-hidden-init">
         <div class="card-header flex-between">
-            <h2 class="mb-0"><?= svg_icon('code') ?> <?= _e('procurement.blueprints_form.json_heading') ?></h2>
+            <h2 class="mb-none"><?= svg_icon('code') ?> <?= _e('procurement.blueprints_form.json_heading') ?></h2>
             <div class="proc-toolbar-actions">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-json-beautify">
                     <?= svg_icon('sliders') ?> <?= _e('procurement.blueprints_form.btn_json_beautify') ?>
@@ -531,10 +531,10 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
         <div class="card-body">
             <div id="json-editor-alert" class="alert alert-error adm-bp-mb-md adm-bp-hidden-init"></div>
             <div id="json-editor-success" class="alert alert-success adm-bp-mb-md adm-bp-hidden-init"></div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <textarea id="raw-blueprint-json" class="form-control bp-code-editor adm-bp-json-editor" spellcheck="false" aria-label="<?= _e('procurement.blueprints_form.json_editor_aria') ?>"></textarea>
             </div>
-            <small class="form-hint d-block">
+            <small class="form-hint">
                 <?= _e('procurement.blueprints_form.json_keys_prefix') ?> <code>stages</code>, <code>governance_form_schema</code>, <code>intake_form_schema</code> <?= _e('procurement.blueprints_form.json_keys_and') ?> <code>pdf_config</code>.
             </small>
         </div>
@@ -555,7 +555,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                 aria-label="<?= _e('procurement.blueprints_form.collapse_step_2') ?>">
                             <?= svg_icon('chevron-down') ?>
                         </button>
-                        <h2 class="mb-0 bp-section-heading">
+                        <h2 class="mb-none bp-section-heading">
                             <button type="button"
                                     class="bp-section-header-trigger"
                                     data-section-id="bp-section-2"
@@ -592,7 +592,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                                 aria-label="<?= _e('procurement.blueprints_form.collapse_step_3') ?>">
                             <?= svg_icon('chevron-down') ?>
                         </button>
-                        <h2 class="mb-0 bp-section-heading">
+                        <h2 class="mb-none bp-section-heading">
                             <button type="button"
                                     class="bp-section-header-trigger"
                                     data-section-id="bp-section-3"
@@ -616,7 +616,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 
             <div class="card mb-lg bp-section-card" id="bp-section-4">
                 <div class="card-header flex-between">
-                    <h2 class="mb-0"><?= _e('procurement.blueprints_form.section_4_title') ?></h2>
+                    <h2 class="mb-none"><?= _e('procurement.blueprints_form.section_4_title') ?></h2>
                     <div class="proc-toolbar-actions">
                         <button type="button" class="btn btn-outline btn-sm" id="btn-stages-toggle-all">
                             <?= svg_icon('chevrons-up-down') ?> <span><?= _e('procurement.blueprints_form.btn_collapse_all') ?></span>
@@ -647,10 +647,10 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
 
             <div class="card mb-lg bp-section-card" id="bp-section-5">
                 <div class="card-header">
-                    <h2 class="mb-0"><?= _e('procurement.blueprints_form.section_5_title') ?></h2>
+                    <h2 class="mb-none"><?= _e('procurement.blueprints_form.section_5_title') ?></h2>
                 </div>
                 <div class="card-body form-stack">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label><?= _e('procurement.blueprints_form.transition_config_label') ?></label>
                         <div class="proc-subbox adm-bp-sc-grid">
                             <?php
@@ -684,7 +684,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
                         </small>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="completion_recipients">
                             <?= _e('procurement.blueprints_form.completion_recipients_label') ?>
                         </label>
@@ -753,7 +753,7 @@ $docCatsJson = json_encode(array_map(static fn($c) => ['value' => $c->value, 'la
             </p>
 
             <div class="table-responsive">
-                <table class="table mb-0 adm-bp-help-table">
+                <table class="table mb-none adm-bp-help-table">
                     <thead>
                         <tr>
                             <th><?= _e('procurement.blueprints_form.cond_col_operator') ?></th>

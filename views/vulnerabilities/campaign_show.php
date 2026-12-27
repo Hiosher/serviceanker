@@ -44,9 +44,9 @@ $isChangeEnabled = $isChangeEnabled ?? true;
                 <dt><?= _e('vulnerabilities.campaigns.linked_change') ?></dt>
                 <dd>
                     <?php if ($isChangeEnabled): ?>
-                        <a href="/changes/<?= (int) $campaign->linkedChangeId ?>" class="fw-bold">CHG #<?= (int) $campaign->linkedChangeId ?></a>
+                        <a href="/changes/<?= (int) $campaign->linkedChangeId ?>" class="text-bold">CHG #<?= (int) $campaign->linkedChangeId ?></a>
                     <?php else: ?>
-                        <span class="fw-bold">CHG #<?= (int) $campaign->linkedChangeId ?></span>
+                        <span class="text-bold">CHG #<?= (int) $campaign->linkedChangeId ?></span>
                         <span class="badge badge-neutral"><?= _e('vulnerabilities.common.module_disabled_badge') ?></span>
                     <?php endif; ?>
                 </dd>
@@ -64,7 +64,7 @@ $isChangeEnabled = $isChangeEnabled ?? true;
         <h3><?= _e('vulnerabilities.campaigns.findings_heading', ['count' => count($findings)]) ?></h3>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.col.number') ?></th>
@@ -80,7 +80,7 @@ $isChangeEnabled = $isChangeEnabled ?? true;
                 <?php else: ?>
                     <?php foreach ($findings as $f): ?>
                         <tr>
-                            <td class="text-mono fw-bold"><a href="/vulnerabilities/findings/<?= (int) $f->id ?>"><?= e($f->findingNumber) ?></a></td>
+                            <td class="text-mono text-bold"><a href="/vulnerabilities/findings/<?= (int) $f->id ?>"><?= e($f->findingNumber) ?></a></td>
                             <td><a href="/vulnerabilities/findings/<?= (int) $f->id ?>"><?= e($f->title) ?></a></td>
                             <td><?= e($f->ciName ?? $f->hostIdentifier ?? '–') ?></td>
                             <td><span class="badge <?= e($f->effectiveRisk->badgeClass()) ?>"><?= e($f->effectiveRisk->label()) ?></span></td>

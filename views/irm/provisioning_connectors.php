@@ -16,7 +16,7 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
 <div data-irm-connectors-root="true">
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <nav class="data-tabs-nav mb-0" aria-label="<?= _e('irm.entitlements.tabs_aria') ?>">
+        <nav class="data-tabs-nav mb-none" aria-label="<?= _e('irm.entitlements.tabs_aria') ?>">
             <a href="/irm/entitlements<?= $selectedCiId !== null ? '?ci_id=' . (int) $selectedCiId : '' ?>" class="data-tab-link">
                 <?= svg_icon('shield') ?> <?= _e('irm.entitlements.tab_entitlements', ['count' => (int) $entitlementsCount]) ?>
             </a>
@@ -213,7 +213,7 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
             <h3 id="irmConnectorModalTitle"
-                class="mt-0 mb-0"
+                class="mt-none mb-none"
                 data-title-create="<?= _e('irm.connectors.modal_create_title') ?>"
                 data-title-edit="<?= _e('irm.connectors.modal_edit_title') ?>">
                 <?= _e('irm.connectors.modal_create_title') ?>
@@ -225,12 +225,12 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="conn_name"><?= _e('irm.connectors.field_name') ?></label>
                     <input type="text" id="conn_name" name="name" class="form-control" placeholder="<?= _e('irm.connectors.field_name_ph') ?>" required>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="conn_ci_id"><?= _e('irm.connectors.field_ci') ?></label>
                     <select id="conn_ci_id" name="ci_id" class="form-control" data-default-ci="<?= $selectedCiId !== null ? (int) $selectedCiId : '' ?>">
                         <option value=""><?= _e('irm.connectors.field_ci_global') ?></option>
@@ -243,13 +243,13 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="conn_target_url"><?= _e('irm.connectors.field_target_url') ?></label>
                 <input type="url" id="conn_target_url" name="target_url" class="form-control text-mono" placeholder="<?= _e('irm.connectors.field_target_url_ph') ?>" required>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="conn_http_method"><?= _e('irm.connectors.field_http_method') ?></label>
                     <select id="conn_http_method" name="http_method" class="form-control">
                         <option value="POST">POST</option>
@@ -258,14 +258,14 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                     </select>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="conn_timeout_seconds"><?= _e('irm.connectors.field_timeout') ?></label>
                     <input type="number" id="conn_timeout_seconds" name="timeout_seconds" class="form-control" min="2" max="30" value="10">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="conn_auth_type"><?= _e('irm.connectors.field_auth_type') ?></label>
                     <select id="conn_auth_type" name="auth_type" class="form-control">
                         <?php foreach ($authTypes as $at): ?>
@@ -274,13 +274,13 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                     </select>
                 </div>
 
-                <div class="form-group mb-0 d-none" id="conn_auth_header_group">
+                <div class="form-group mb-none is-hidden" id="conn_auth_header_group">
                     <label for="conn_auth_header_name"><?= _e('irm.connectors.field_auth_header') ?></label>
                     <input type="text" id="conn_auth_header_name" name="auth_header_name" class="form-control text-mono" placeholder="<?= _e('irm.connectors.field_auth_header_ph') ?>">
                 </div>
             </div>
 
-            <div class="form-group mb-0 d-none" id="conn_auth_secret_group">
+            <div class="form-group mb-none is-hidden" id="conn_auth_secret_group">
                 <label for="conn_auth_secret"><?= _e('irm.connectors.field_auth_secret') ?></label>
                 <input type="password"
                        id="conn_auth_secret"
@@ -292,7 +292,7 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                        placeholder="<?= _e('irm.connectors.field_auth_secret_ph') ?>">
             </div>
 
-            <div class="form-group mb-0" id="conn_active_group">
+            <div class="form-group mb-none" id="conn_active_group">
                 <label class="irm-checkbox-label">
                     <input type="checkbox" id="conn_is_active" name="is_active" value="1" checked>
                     <span><?= _e('irm.connectors.field_is_active') ?></span>

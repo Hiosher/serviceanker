@@ -73,7 +73,7 @@ $baseB = $diffResult['baseline_b'];
         </div>
     <?php else: ?>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('cmdb.baseline_diff.col_ci') ?></th>
@@ -86,7 +86,7 @@ $baseB = $diffResult['baseline_b'];
                     <?php foreach ($diffs as $diff): ?>
                         <tr>
                             <td>
-                                <a href="/cmdb/<?= (int) $diff['ci_id'] ?>" class="text-mono fw-bold">
+                                <a href="/cmdb/<?= (int) $diff['ci_id'] ?>" class="text-mono text-bold">
                                     <?= e((string) $diff['ci_number']) ?>
                                 </a>
                                 <div><?= e((string) $diff['ci_name']) ?></div>
@@ -106,7 +106,7 @@ $baseB = $diffResult['baseline_b'];
                             </td>
                             <td>
                                 <?php if (is_array($diff['changes']) && !empty($diff['changes'])): ?>
-                                    <table class="table table-sm table-bordered mb-0">
+                                    <table class="table table-sm table-bordered mb-none">
                                         <thead>
                                             <tr>
                                                 <th><?= _e('cmdb.baseline_diff.inner_col_field') ?></th>

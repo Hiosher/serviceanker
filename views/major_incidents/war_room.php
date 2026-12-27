@@ -100,7 +100,7 @@ $directStatuses = array_values(array_filter(
                     <strong><?= _e('problems.major_incidents.war_room.broadcast_banner_title') ?></strong>
                     <?= _e('problems.major_incidents.war_room.broadcast_due_at', ['time' => \App\Core\LocaleFormatter::formatTime($incident->nextBroadcastDueAt)]) ?>
                     <?php if ($isOverdue): ?>
-                        <span class="text-danger fw-bold" style="margin-left:0.3rem;"><?= _e('problems.major_incidents.war_room.broadcast_urgently_overdue') ?></span>
+                        <span class="text-danger text-bold" style="margin-left:0.3rem;"><?= _e('problems.major_incidents.war_room.broadcast_urgently_overdue') ?></span>
                     <?php endif; ?>
                 </div>
             </div>
@@ -248,7 +248,7 @@ $directStatuses = array_values(array_filter(
                             <button type="submit" class="btn btn-outline btn-sm btn-block">
                                 <?= _e('problems.major_incidents.war_room.btn_update_status') ?>
                             </button>
-                            <div class="text-muted small">
+                            <div class="text-muted text-sm">
                                 <a href="/major-incidents/<?= e($incident->id) ?>/pir"><?= _e('problems.major_incidents.war_room.close_via_pir_hint') ?></a>
                             </div>
                         </form>
@@ -296,7 +296,7 @@ $directStatuses = array_values(array_filter(
                             </div>
                             <div style="display:flex;flex-direction:column;gap:0.3rem;margin-bottom:0.75rem;font-size:0.75rem;">
                                 <?php if ($isConfidentialCenter): ?>
-                                    <div class="alert alert-warning mb-0 small">
+                                    <div class="alert alert-warning mb-none text-sm">
                                         <?= svg_icon('lock') ?> <?= _e('problems.major_incidents.war_room.confidential_status_page_blocked') ?>
                                     </div>
                                 <?php else: ?>

@@ -30,7 +30,7 @@ header('Retry-After: 300');
         </a>
     </div>
 
-    <div class="small text-muted mt-md">
+    <div class="text-sm text-muted mt-md">
         <?= _e('errors.maintenance.eta_note') ?>
     </div>
 </div>

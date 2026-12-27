@@ -51,7 +51,7 @@
                     >
                 </div>
                 <div class="form-group">
-                    <label for="password" class="mb-0"><?= _e('auth.login.password_label') ?></label>
+                    <label for="password" class="mb-none"><?= _e('auth.login.password_label') ?></label>
                     <input
                         type="password"
                         id="password"
@@ -96,7 +96,7 @@
                 >
             </div>
             <div class="form-group">
-                <label for="password" class="mb-0"><?= _e('auth.login.password_label') ?></label>
+                <label for="password" class="mb-none"><?= _e('auth.login.password_label') ?></label>
                 <input
                     type="password"
                     id="password"

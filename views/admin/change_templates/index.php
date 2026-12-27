@@ -136,7 +136,7 @@ $canManageChangeTemplates = !is_revisor() && (\App\Core\Session::hasPermission('
          aria-labelledby="deploymentTypeModalTitle">
         <div class="app-modal-dialog app-modal-dialog-lg">
             <div class="flex-between mb-lg">
-                <h3 id="deploymentTypeModalTitle" class="mt-0 mb-0">
+                <h3 id="deploymentTypeModalTitle" class="mt-none mb-none">
                     <?= $editDeploymentType !== null ? _e('admin_templates.deployment_types.modal.title_edit') : _e('admin_templates.deployment_types.modal.title_create') ?>
                 </h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-deployment-type" aria-label="<?= _e('admin_templates.common.close') ?>">

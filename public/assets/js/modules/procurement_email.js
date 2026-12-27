@@ -56,7 +56,7 @@ export function initProcurementEmail() {
     const resetActionContext = () => {
         if (replyToIdInput) replyToIdInput.value = '';
         if (actionTypeInput) actionTypeInput.value = 'compose';
-        if (banner) banner.classList.add('d-none');
+        if (banner) banner.classList.add('is-hidden');
         if (subjectInput && defaultSubject) subjectInput.value = defaultSubject;
     };
 
@@ -140,7 +140,7 @@ export function initProcurementEmail() {
                     { sender: fromEmail, date: createdAt },
                     `Antwort auf E-Mail von ${fromEmail} (${createdAt})`
                 );
-                banner.classList.remove('d-none');
+                banner.classList.remove('is-hidden');
             }
             updateActivePreset(recipientType === 'requester' ? 'requester' : 'external');
             form.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -176,7 +176,7 @@ export function initProcurementEmail() {
                     { sender: fromEmail, date: createdAt },
                     `Weiterleitung der E-Mail von ${fromEmail} (${createdAt}) – bitte Zieladresse eingeben`
                 );
-                banner.classList.remove('d-none');
+                banner.classList.remove('is-hidden');
             }
             updateActivePreset('external');
             form.scrollIntoView({ behavior: 'smooth', block: 'center' });

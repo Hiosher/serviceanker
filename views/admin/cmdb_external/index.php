@@ -57,9 +57,9 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
         </div>
     </div>
 
-    <div class="card-body p-0">
+    <div class="card-body p-none">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('cmdb.external.index.col_status') ?></th>
@@ -107,9 +107,9 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
                                     <?php if ($c->lastSyncRunAt): ?>
                                         <span class="text-mono"><?= e(format_datetime($c->lastSyncRunAt)) ?></span>
                                         <?php if ($c->lastSyncStatus === 'success'): ?>
-                                            <span class="d-block text-success adm-int-subtext"><?= _e('cmdb.external.index.sync_success') ?></span>
+                                            <span class="is-block text-success adm-int-subtext"><?= _e('cmdb.external.index.sync_success') ?></span>
                                         <?php elseif ($c->lastSyncStatus === 'failed'): ?>
-                                            <span class="d-block text-danger adm-int-subtext" title="<?= e((string) ($c->lastErrorMessage ?? '')) ?>">
+                                            <span class="is-block text-danger adm-int-subtext" title="<?= e((string) ($c->lastErrorMessage ?? '')) ?>">
                                                 <?= _e('cmdb.external.index.sync_failed') ?>
                                             </span>
                                         <?php endif; ?>

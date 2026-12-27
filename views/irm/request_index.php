@@ -69,7 +69,7 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
                     </select>
                 </div>
 
-                <div id="user_recipient_wrapper" class="d-none">
+                <div id="user_recipient_wrapper" class="is-hidden">
                     <div class="alert alert-warning irm-special-rights-alert">
                         <?= svg_icon('warning', ['class' => 'irm-alert-icon']) ?>
                         <div>
@@ -78,7 +78,7 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="target_user_id"><?= _e('irm.request.field_target_user') ?></label>
                         <select id="target_user_id" name="target_user_id" class="form-control" data-searchable="true">
                             <option value="<?= (int) $currentUserId ?>"><?= _e('irm.request.target_user_self') ?></option>
@@ -91,7 +91,7 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
                     </div>
                 </div>
 
-                <small id="recipient_status_hint" class="text-muted d-none" role="status" aria-live="polite"></small>
+                <small id="recipient_status_hint" class="text-muted is-hidden" role="status" aria-live="polite"></small>
             </div>
 
             <div class="form-group">
@@ -104,9 +104,9 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
                     <?php endif; ?>
                 </select>
                 <?php if (empty($cis)): ?>
-                    <small class="text-muted d-block"><?= _e('irm.request.no_cis_available') ?></small>
+                    <small class="text-muted form-hint"><?= _e('irm.request.no_cis_available') ?></small>
                 <?php endif; ?>
-                <small id="ci_hint" class="text-muted d-none" role="status" aria-live="polite"></small>
+                <small id="ci_hint" class="text-muted is-hidden" role="status" aria-live="polite"></small>
             </div>
 
             <div class="form-group">
@@ -114,32 +114,32 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
                 <select id="entitlement_id" name="entitlement_id" class="form-control" data-searchable="true" required disabled>
                     <option value=""><?= _e('irm.request.entitlement_select_first_recipient_and_ci') ?></option>
                 </select>
-                <small id="entitlement_hint" class="text-muted d-none" role="status" aria-live="polite"></small>
-                <div id="entitlement_detail_box" class="irm-entitlement-detail-box d-none">
+                <small id="entitlement_hint" class="text-muted is-hidden" role="status" aria-live="polite"></small>
+                <div id="entitlement_detail_box" class="irm-entitlement-detail-box is-hidden">
                     <span id="entitlement_detail_desc"></span>
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="validity_type"><?= _e('irm.request.step_validity') ?></label>
                     <select id="validity_type" name="validity_type" class="form-control">
                         <option value="permanent"><?= _e('irm.request.validity_permanent') ?></option>
                         <option value="temporary"><?= _e('irm.request.validity_temporary') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0 d-none" id="valid_until_container">
+                <div class="form-group mb-none is-hidden" id="valid_until_container">
                     <label for="valid_until"><?= _e('irm.request.field_valid_until') ?></label>
                     <input type="date" id="valid_until" name="valid_until" class="form-control" min="<?= e(date('Y-m-d')) ?>">
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="justification"><?= _e('irm.request.step_justification') ?></label>
                 <textarea id="justification" name="justification" class="form-control" rows="4" placeholder="<?= _e('irm.request.field_justification_ph') ?>" required></textarea>
             </div>
 
-            <div id="exception_justification_wrapper" class="form-group mb-0 d-none">
+            <div id="exception_justification_wrapper" class="form-group mb-none is-hidden">
                 <label for="exception_justification"><?= _e('irm.request.field_exception_justification') ?></label>
                 <textarea id="exception_justification" name="exception_justification" class="form-control" rows="3" placeholder="<?= _e('irm.request.field_exception_ph') ?>"></textarea>
             </div>

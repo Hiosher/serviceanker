@@ -48,7 +48,7 @@ declare(strict_types=1);
     <div class="card-body">
 
         <?php if (empty($jobs)): ?>
-            <p class="text-muted mb-0"><?= _e('admin_templates.data.history.empty') ?></p>
+            <p class="text-muted mb-none"><?= _e('admin_templates.data.history.empty') ?></p>
         <?php else: ?>
             <div class="table-responsive">
                 <table class="table table-hover">
@@ -75,10 +75,10 @@ declare(strict_types=1);
                                 </td>
                                 <td>
                                     <span class="badge badge-neutral"><?= e(strtoupper($job->domain)) ?></span>
-                                    <div class="fw-bold"><?= e($job->templateName ?: $job->entityType) ?></div>
+                                    <div class="text-bold"><?= e($job->templateName ?: $job->entityType) ?></div>
                                 </td>
                                 <td>
-                                    <div class="fw-bold"><?= e($job->sourceFilename) ?></div>
+                                    <div class="text-bold"><?= e($job->sourceFilename) ?></div>
                                     <div class="text-muted text-mono" title="<?= _e('admin_templates.data.history.sha256_title', ['hash' => $job->fileHashSha256]) ?>">
                                         <?= e(substr($job->fileHashSha256, 0, 12)) ?>…
                                     </div>

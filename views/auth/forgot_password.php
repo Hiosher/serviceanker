@@ -2,7 +2,7 @@
     <div class="auth-header">
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>
         <h1><?= _e('auth.forgot_password.heading') ?></h1>
-        <p class="text-muted small mt-xs mb-0">
+        <p class="text-muted text-sm mt-xs mb-none">
             <?= _e('auth.forgot_password.intro') ?>
         </p>
     </div>

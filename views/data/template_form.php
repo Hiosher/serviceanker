@@ -51,7 +51,7 @@ foreach ($fields as $fKey => $fMeta) {
 $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
 <div class="card">
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <div class="action-group">
             <a href="<?= $type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export' ?>" class="btn btn-outline btn-sm">
                 <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.common.back_to_overview') ?>
@@ -69,12 +69,12 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
             <?php endif; ?>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="name"><?= _e('admin_templates.data.template_form.field_name') ?></label>
                     <input type="text" id="name" name="name" class="form-control" value="<?= e($template?->name ?? '') ?>" required placeholder="<?= _e('admin_templates.data.template_form.field_name_ph') ?>">
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="type"><?= _e('admin_templates.data.template_form.field_type') ?></label>
                     <select id="type" name="type" class="form-control" <?= $isEdit ? 'disabled' : '' ?>>
                         <option value="import" <?= ($type === ImportExportType::IMPORT) ? 'selected' : '' ?>><?= _e('admin_templates.data.template_form.type_import') ?></option>
@@ -87,7 +87,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="domain"><?= _e('admin_templates.data.template_form.field_domain') ?></label>
                     <select id="domain"
                             name="domain"
@@ -103,7 +103,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                     <?php endif; ?>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="entity_type"><?= _e('admin_templates.data.template_form.field_entity_type') ?></label>
                     <select id="entity_type" name="entity_type" class="form-control" required <?= $isEdit ? 'disabled' : '' ?>>
                         <?php foreach ($entities as $entKey => $entLabel): ?>
@@ -117,7 +117,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="format"><?= _e('admin_templates.data.template_form.field_format') ?></label>
                     <select id="format" name="format" class="form-control">
                         <?php foreach ($formats as $fmt): ?>
@@ -128,7 +128,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                     </select>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="matching_key"><?= _e('admin_templates.data.template_form.field_matching_key') ?></label>
                     <select id="matching_key" name="matching_key" class="form-control">
                         <option value=""><?= _e('admin_templates.data.template_form.matching_key_none') ?></option>
@@ -143,7 +143,7 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="description"><?= _e('admin_templates.common.description') ?></label>
                 <input type="text" id="description" name="description" class="form-control" value="<?= e($template?->description ?? '') ?>" placeholder="<?= _e('admin_templates.data.template_form.field_description_ph') ?>">
             </div>
@@ -151,14 +151,14 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
             <hr class="section-divider">
 
             <div class="flex-between">
-                <h3 class="mt-0 mb-0"><?= _e('admin_templates.data.template_form.heading_mappings') ?></h3>
+                <h3 class="mt-none mb-none"><?= _e('admin_templates.data.template_form.heading_mappings') ?></h3>
                 <button type="button" class="btn btn-outline btn-sm" id="btn-add-mapping">
                     <?= svg_icon('plus') ?> <?= _e('admin_templates.data.template_form.btn_add_row') ?>
                 </button>
             </div>
 
             <div class="table-responsive">
-                <table class="table table-hover mapping-table mb-0"
+                <table class="table table-hover mapping-table mb-none"
                        id="mapping-table"
                        data-field-options="<?= e((string) $fieldOptionsJson) ?>"
                        data-next-index="<?= (int) count($existingMappings) ?>">

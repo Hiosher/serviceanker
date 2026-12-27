@@ -55,13 +55,13 @@ $stateJson = (string) json_encode(
             <?php if ($canManage): ?>
                 <button type="button"
                         id="btn-sc-toolbar-new-center"
-                        class="btn btn-primary btn-sm<?= $activeTab === 'centers' ? '' : ' d-none' ?>"
+                        class="btn btn-primary btn-sm<?= $activeTab === 'centers' ? '' : ' is-hidden' ?>"
                         data-sc-create-center="true">
                     <?= svg_icon('plus') ?> <?= _e('admin.service_centers.btn_new_center') ?>
                 </button>
                 <button type="button"
                         id="btn-sc-toolbar-new-group"
-                        class="btn btn-primary btn-sm<?= $activeTab === 'groups' ? '' : ' d-none' ?>"
+                        class="btn btn-primary btn-sm<?= $activeTab === 'groups' ? '' : ' is-hidden' ?>"
                         data-sc-create-group="true">
                     <?= svg_icon('plus') ?> <?= _e('admin.service_centers.group_btn_new') ?>
                 </button>
@@ -92,7 +92,7 @@ $stateJson = (string) json_encode(
         <!-- Tab 1: Service-Center -->
         <div id="tab-sc-centers" class="adm-sc-tab-panel<?= $activeTab === 'centers' ? ' active' : '' ?>" role="tabpanel">
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('admin.service_centers.th_center') ?></th>
@@ -310,7 +310,7 @@ $stateJson = (string) json_encode(
             </div>
 
             <div class="table-responsive">
-                <table class="table table-hover mb-0" id="sc-groups-table">
+                <table class="table table-hover mb-none" id="sc-groups-table">
                     <thead>
                         <tr>
                             <th><?= _e('admin.service_centers.th_group_name') ?></th>
@@ -376,7 +376,7 @@ $stateJson = (string) json_encode(
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
-                            <tr id="sc-groups-no-match-row" class="d-none">
+                            <tr id="sc-groups-no-match-row" class="is-hidden">
                                 <td colspan="4" class="empty-cell"><?= _e('admin.service_centers.groups_no_match') ?></td>
                             </tr>
                         <?php endif; ?>
@@ -400,32 +400,32 @@ $stateJson = (string) json_encode(
 
                     <div class="adm-sc-modal-body">
                         <div class="adm-sc-form-stack">
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="sc_center_name"><?= _e('admin.service_centers.field_name') ?></label>
                                 <input type="text" id="sc_center_name" name="name" class="form-control" required minlength="2" maxlength="100"
                                        placeholder="<?= _e('admin.service_centers.field_name_ph') ?>">
                             </div>
 
                             <div class="adm-sc-grid-two">
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="sc_center_slug"><?= _e('admin.service_centers.field_slug') ?></label>
                                     <input type="text" id="sc_center_slug" name="slug" class="form-control" required minlength="2" maxlength="50"
                                            pattern="^[a-z0-9_-]+$" placeholder="<?= _e('admin.service_centers.field_slug_ph') ?>">
                                 </div>
 
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="sc_center_prefix"><?= _e('admin.service_centers.field_prefix_create') ?></label>
                                     <input type="text" id="sc_center_prefix" name="code_prefix" class="form-control adm-sc-uppercase" required minlength="1" maxlength="10"
                                            placeholder="<?= _e('admin.service_centers.field_prefix_ph') ?>">
                                 </div>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="sc_center_desc"><?= _e('admin.common.description') ?></label>
                                 <textarea id="sc_center_desc" name="description" rows="2" class="form-control"></textarea>
                             </div>
 
-                            <div id="sc-center-active-wrap" class="form-group mb-0">
+                            <div id="sc-center-active-wrap" class="form-group mb-none">
                                 <label class="radio-inline-label">
                                     <input type="checkbox" id="sc_center_active" name="is_active" value="1" checked>
                                     <span><?= _e('admin.common.activate') ?></span>
@@ -467,7 +467,7 @@ $stateJson = (string) json_encode(
                                 </label>
                             </div>
 
-                            <div id="sc-center-mail-link-box" class="adm-sc-mail-hint-box d-none">
+                            <div id="sc-center-mail-link-box" class="adm-sc-mail-hint-box is-hidden">
                                 <div class="adm-sc-mail-hint-text">
                                     <?= svg_icon('mail') ?>
                                     <span><?= _e('admin.service_centers.mail_settings_hint') ?></span>
@@ -586,7 +586,7 @@ $stateJson = (string) json_encode(
                                        placeholder="<?= _e('admin.service_centers.effective_search_ph') ?>"
                                        aria-label="<?= _e('admin.service_centers.effective_search_ph') ?>">
                             </div>
-                            <div id="sc-effective-ldap-note" class="adm-sc-effective-note d-none"></div>
+                            <div id="sc-effective-ldap-note" class="adm-sc-effective-note is-hidden"></div>
                             <div id="sc-effective-list" class="adm-sc-effective-list"></div>
                         </div>
                     </div>
@@ -618,13 +618,13 @@ $stateJson = (string) json_encode(
                         <div class="adm-sc-form-stack">
                             <p class="adm-sc-decom-intro"><?= _e('admin.service_centers.decom_intro') ?></p>
 
-                            <div id="sc-decom-open-alert" class="adm-sc-decom-alert d-none">
+                            <div id="sc-decom-open-alert" class="adm-sc-decom-alert is-hidden">
                                 <div class="adm-sc-decom-alert-title">
                                     <?= svg_icon('warning') ?> <span id="sc-decom-open-warning-text"></span>
                                 </div>
                                 <div class="adm-sc-decom-alert-text"><?= _e('admin.service_centers.decom_open_hint') ?></div>
 
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="sc_decom_target_center" class="text-danger"><?= _e('admin.service_centers.decom_target_label') ?></label>
                                     <select id="sc_decom_target_center" name="target_center_id" class="form-control adm-sc-select-danger" data-no-search="true">
                                         <option value=""><?= _e('admin.service_centers.decom_target_ph') ?></option>
@@ -632,7 +632,7 @@ $stateJson = (string) json_encode(
                                 </div>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="sc_decom_reason"><?= _e('admin.service_centers.decom_reason_label') ?></label>
                                 <textarea id="sc_decom_reason" name="reason" rows="2" class="form-control"
                                           placeholder="<?= _e('admin.service_centers.decom_reason_ph') ?>"></textarea>
@@ -666,26 +666,26 @@ $stateJson = (string) json_encode(
                     <div class="adm-sc-modal-body">
                         <div class="adm-sc-form-stack">
                             <div class="adm-sc-grid-two">
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="sc_group_name"><?= _e('admin.service_centers.group_field_name') ?></label>
                                     <input type="text" id="sc_group_name" name="name" class="form-control" required minlength="2" maxlength="100"
                                            placeholder="<?= _e('admin.service_centers.group_field_name_ph') ?>">
                                 </div>
 
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="sc_group_slug"><?= _e('admin.service_centers.group_field_slug_create') ?></label>
                                     <input type="text" id="sc_group_slug" name="slug" class="form-control" required minlength="2" maxlength="50"
                                            pattern="^[a-z0-9_-]+$" placeholder="<?= _e('admin.service_centers.group_field_slug_ph') ?>">
                                 </div>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="sc_group_desc"><?= _e('admin.common.description') ?></label>
                                 <textarea id="sc_group_desc" name="description" rows="2" class="form-control"
                                           placeholder="<?= _e('admin.service_centers.group_field_desc_ph') ?>"></textarea>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label><?= _e('admin.service_centers.group_field_members_ed') ?></label>
                                 <div id="sc-group-members-dual-list"></div>
                             </div>

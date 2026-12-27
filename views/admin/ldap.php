@@ -18,7 +18,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 ?>
 
 <?php if ($canViewUsersRoles): ?>
-<div class="adm-ldap-toolbar justify-content-end">
+<div class="adm-ldap-toolbar flex-end">
     <div class="action-group">
         <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> <?= _e('admin_settings.ldap.toolbar_users') ?></a>
         <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin_settings.ldap.toolbar_roles') ?></a>
@@ -48,7 +48,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     <?= e((string) $config->lastSyncStatus->label()) ?>
                 </span>
             <?php else: ?>
-                <span id="sync-status-badge" class="badge badge-neutral d-none"></span>
+                <span id="sync-status-badge" class="badge badge-neutral is-hidden"></span>
             <?php endif; ?>
             <?php if ($canSyncLdap): ?>
                 <button type="button" id="btn-sync-now" class="btn btn-sm btn-secondary">
@@ -57,7 +57,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
             <?php endif; ?>
         </div>
     </div>
-    <div id="sync-now-result" class="d-none"></div>
+    <div id="sync-now-result" class="is-hidden"></div>
     <?php if ($config?->lastSyncMessage): ?>
         <div class="adm-ldap-sync-msg">
             <?= svg_icon('info') ?> <span><?= e((string) $config->lastSyncMessage) ?></span>
@@ -135,7 +135,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             <?= svg_icon('plug') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_conn_btn') ?></span>
                         </button>
                     </div>
-                    <div id="test-connection-result" class="d-none"></div>
+                    <div id="test-connection-result" class="is-hidden"></div>
                 <?php endif; ?>
             </div>
         </div>
@@ -183,7 +183,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                             <?= svg_icon('lock') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_bind_btn') ?></span>
                         </button>
                     </div>
-                    <div id="test-bind-result" class="d-none"></div>
+                    <div id="test-bind-result" class="is-hidden"></div>
                 <?php endif; ?>
             </div>
         </div>
@@ -262,7 +262,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                                 <?= svg_icon('search') ?> <span data-btn-label><?= _e('admin_settings.ldap.test_query_btn') ?></span>
                             </button>
                         </div>
-                        <div id="test-query-result" class="d-none"></div>
+                        <div id="test-query-result" class="is-hidden"></div>
                         <div id="test-query-preview"></div>
                     </div>
                 <?php endif; ?>
@@ -487,7 +487,7 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 
 <!-- Separates Formular für neues Mapping -->
 <?php if ($canManageLdap): ?>
-    <form id="form-new-mapping" method="POST" action="/admin/ldap/mappings" class="d-none">
+    <form id="form-new-mapping" method="POST" action="/admin/ldap/mappings" class="is-hidden">
         <input type="hidden" name="csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
     </form>
 <?php endif; ?>

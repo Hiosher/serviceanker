@@ -33,7 +33,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         </div>
 
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('admin.services.broadcasts.th_broadcast') ?></th>
@@ -197,7 +197,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </div>
 
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('admin.services.monitored.th_service') ?></th>
@@ -305,20 +305,20 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <div id="modal-broadcast-form" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="broadcast-form-title">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="broadcast-form-title" class="mt-0 mb-0"><?= svg_icon('megaphone') ?> <span id="broadcast-form-title-text"><?= _e('admin.services.broadcasts.modal_title_create') ?></span></h3>
+                    <h3 id="broadcast-form-title" class="mt-none mb-none"><?= svg_icon('megaphone') ?> <span id="broadcast-form-title-text"><?= _e('admin.services.broadcasts.modal_title_create') ?></span></h3>
                     <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-broadcast-form" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form id="broadcast-form" method="post" action="/admin/services/broadcast" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="bc_title"><?= _e('admin.services.broadcasts.field_title') ?></label>
                         <input type="text" id="bc_title" name="title" class="form-control" required minlength="5" maxlength="200"
                                placeholder="<?= _e('admin.services.broadcasts.field_title_ph') ?>">
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="bc_service_id"><?= _e('admin.services.broadcasts.field_service') ?></label>
                         <select id="bc_service_id" name="service_id" class="form-control">
                             <?php if (!isset($manageableCenterIds) || $manageableCenterIds === null): ?>
@@ -333,7 +333,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="bc_severity"><?= _e('admin.services.broadcasts.field_severity') ?></label>
                             <select id="bc_severity" name="severity" class="form-control" required>
                                 <?php foreach (BroadcastSeverity::cases() as $sev): ?>
@@ -344,7 +344,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="bc_status"><?= _e('admin.services.broadcasts.field_status') ?></label>
                             <select id="bc_status" name="status" class="form-control" required>
                                 <?php foreach (BroadcastStatus::cases() as $st): ?>
@@ -357,19 +357,19 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="bc_start_time"><?= _e('admin.services.broadcasts.field_start') ?></label>
                             <input type="datetime-local" id="bc_start_time" name="start_time" class="form-control"
                                    value="<?= e(format_local(new \DateTimeImmutable('now'), 'Y-m-d\TH:i')) ?>">
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="bc_end_time"><?= _e('admin.services.broadcasts.field_end') ?></label>
                             <input type="datetime-local" id="bc_end_time" name="end_time" class="form-control">
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="bc_message"><?= _e('admin.services.broadcasts.field_message') ?></label>
                         <textarea id="bc_message" name="message" rows="3" class="form-control" required minlength="5"
                                   placeholder="<?= _e('admin.services.broadcasts.field_message_ph') ?>"></textarea>
@@ -399,20 +399,20 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <div id="modal-service-form" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="service-form-title">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="service-form-title" class="mt-0 mb-0"><?= svg_icon('server') ?> <span id="service-form-title-text"><?= _e('admin.services.monitored.modal_title_create') ?></span></h3>
+                    <h3 id="service-form-title" class="mt-none mb-none"><?= svg_icon('server') ?> <span id="service-form-title-text"><?= _e('admin.services.monitored.modal_title_create') ?></span></h3>
                     <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-service-form" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
                 <form id="service-form" method="post" action="/admin/services" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="srv_name"><?= _e('admin.services.monitored.field_name') ?></label>
                         <input type="text" id="srv_name" name="name" class="form-control" required minlength="2" maxlength="120"
                                placeholder="<?= _e('admin.services.monitored.field_name_ph') ?>">
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="srv_service_center_id"><?= _e('admin.services.monitored.field_center') ?></label>
                         <select id="srv_service_center_id" name="service_center_id" class="form-control" required>
                             <?php foreach ($serviceCenters as $sc): ?>
@@ -421,13 +421,13 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         </select>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="srv_description"><?= _e('admin.services.monitored.field_short_desc') ?></label>
                         <input type="text" id="srv_description" name="description" class="form-control" maxlength="255">
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="srv_current_status"><?= _e('admin.services.monitored.field_current_status') ?></label>
                             <select id="srv_current_status" name="current_status" class="form-control" required>
                                 <?php foreach (ServiceHealthStatus::cases() as $st): ?>
@@ -436,7 +436,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="srv_ci_id"><?= _e('admin.services.monitored.field_ci') ?></label>
                             <select id="srv_ci_id" name="ci_id" class="form-control">
                                 <option value=""><?= _e('admin.services.monitored.no_device') ?></option>
@@ -448,12 +448,12 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="srv_display_order"><?= _e('admin.services.monitored.field_display_order') ?></label>
                             <input type="number" id="srv_display_order" name="display_order" class="form-control" value="10" min="0">
                         </div>
 
-                        <div class="form-group mb-0 adm-svc-visibility-group">
+                        <div class="form-group mb-none adm-svc-visibility-group">
                             <label class="adm-svc-check-inline">
                                 <input type="checkbox" id="srv_is_visible_public" name="is_visible_public" value="1" checked>
                                 <span><?= _e('admin.services.monitored.field_visible_public') ?></span>

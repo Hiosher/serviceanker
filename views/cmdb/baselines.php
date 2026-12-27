@@ -60,7 +60,7 @@ declare(strict_types=1);
 
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.baselines.col_number') ?></th>
@@ -82,7 +82,7 @@ declare(strict_types=1);
                     <?php foreach ($baselines as $base): ?>
                         <tr>
                             <td>
-                                <a href="/cmdb/baselines/<?= (int) $base->id ?>" class="text-mono fw-bold">
+                                <a href="/cmdb/baselines/<?= (int) $base->id ?>" class="text-mono text-bold">
                                     <?= e($base->baselineNumber) ?>
                                 </a>
                             </td>
@@ -131,23 +131,23 @@ declare(strict_types=1);
 <div id="modal-create-baseline" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.baselines.modal_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.baselines.modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-baseline" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/cmdb/baselines" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="base-name"><?= _e('cmdb.baselines.field_name') ?></label>
                 <input type="text" id="base-name" name="name" class="form-control" placeholder="<?= _e('cmdb.baselines.field_name_ph') ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="base-desc"><?= _e('cmdb.baselines.field_description') ?></label>
                 <textarea id="base-desc" name="description" class="form-control" rows="2" placeholder="<?= _e('cmdb.baselines.field_description_ph') ?>"></textarea>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="base-service"><?= _e('cmdb.baselines.field_service') ?></label>
                 <select id="base-service" name="service_ci_id" class="form-control">
                     <option value=""><?= _e('cmdb.baselines.field_service_none') ?></option>
@@ -159,7 +159,7 @@ declare(strict_types=1);
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('cmdb.baselines.field_cis') ?></label>
                 <small class="text-muted"><?= _e('cmdb.baselines.field_cis_hint') ?></small>
                 <div class="cmdb-snapshot-list">

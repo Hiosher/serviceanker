@@ -39,7 +39,7 @@ $colors = [
 ];
 ?>
 <div class="card adm-cat-form-card" id="admin-category-form-root" data-is-edit="<?= $isEdit ? '1' : '0' ?>">
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <a href="/admin/categories" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> <?= _e('admin.common.back_to_overview') ?>
         </a>
@@ -50,14 +50,14 @@ $colors = [
             <?= \App\Middleware\CsrfMiddleware::field() ?>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="name"><?= _e('admin.categories.form.field_name') ?></label>
                     <input type="text" id="name" name="name" class="form-control" required maxlength="100"
                            placeholder="<?= _e('admin.categories.form.field_name_ph') ?>" value="<?= e((string) ($category?->name ?? '')) ?>"
                            data-cat-name-input="1">
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="slug"><?= _e('admin.categories.form.field_slug') ?></label>
                     <input type="text" id="slug" name="slug" class="form-control text-mono" maxlength="100"
                            placeholder="<?= _e('admin.categories.form.field_slug_ph') ?>" value="<?= e((string) ($category?->slug ?? '')) ?>">
@@ -65,20 +65,20 @@ $colors = [
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="description"><?= _e('admin.categories.form.field_description') ?></label>
                 <input type="text" id="description" name="description" class="form-control" maxlength="255"
                        placeholder="<?= _e('admin.categories.form.field_description_ph') ?>" value="<?= e((string) ($category?->description ?? '')) ?>">
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="icon"><?= _e('admin.categories.form.field_icon') ?></label>
                     <input type="text" id="icon" name="icon" class="form-control" maxlength="50"
                            placeholder="<?= _e('admin.categories.form.field_icon_ph') ?>" value="<?= e((string) $currentIcon) ?>">
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="color"><?= _e('admin.categories.form.field_color') ?></label>
                     <select id="color" name="color" class="form-control">
                         <?php foreach ($colors as $colKey => $colLabel): ?>
@@ -91,14 +91,14 @@ $colors = [
             </div>
 
             <div class="adm-cat-sc-box">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label class="adm-cat-check-label">
                         <input type="checkbox" id="is_global" name="is_global" value="1" <?= $isGlobal ? 'checked' : '' ?> data-cat-global-toggle="1">
                         <span><?= svg_icon('world') ?> <strong><?= _e('admin.categories.form.field_is_global') ?></strong></span>
                     </label>
                 </div>
 
-                <div id="service_centers_container" class="adm-cat-sc-section<?= $isGlobal ? ' d-none' : '' ?>">
+                <div id="service_centers_container" class="adm-cat-sc-section<?= $isGlobal ? ' is-hidden' : '' ?>">
                     <label class="adm-cat-sc-heading"><?= _e('admin.categories.form.field_centers') ?></label>
                     <div class="adm-cat-sc-grid">
                         <?php foreach ($serviceCenters as $sc): ?>
@@ -131,7 +131,7 @@ $colors = [
 
                 <div>
                     <label class="adm-cat-group-title"><?= _e('admin.categories.form.group_options') ?></label>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sort_order"><?= _e('admin.categories.form.field_sort_order') ?></label>
                         <input type="number" id="sort_order" name="sort_order" class="form-control form-control-sm adm-cat-sort-input" value="<?= (int) $sortOrder ?>">
                     </div>

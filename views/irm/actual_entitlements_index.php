@@ -24,7 +24,7 @@ $snapshotTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\Pag
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <nav class="data-tabs-nav mb-0" aria-label="<?= _e('irm.actual_index.tabs_aria') ?>">
+        <nav class="data-tabs-nav mb-none" aria-label="<?= _e('irm.actual_index.tabs_aria') ?>">
             <a href="/irm/actual-entitlements" class="data-tab-link active">
                 <?= svg_icon('database') ?> <?= _e('irm.actual_index.tab_snapshots', ['count' => $snapshotTotalCount]) ?>
             </a>
@@ -54,7 +54,7 @@ $snapshotTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\Pag
         <form method="POST" action="/irm/actual-entitlements/upload" enctype="multipart/form-data" class="irm-upload-grid">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="ci_id"><?= _e('irm.common.ci_required') ?></label>
                 <select id="ci_id" name="ci_id" class="form-control" required>
                     <option value=""><?= _e('irm.common.select_ci') ?></option>
@@ -66,7 +66,7 @@ $snapshotTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\Pag
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="import_template_id"><?= _e('irm.actual_index.field_template') ?></label>
                 <select id="import_template_id" name="import_template_id" class="form-control">
                     <option value=""><?= _e('irm.actual_index.template_auto') ?></option>
@@ -78,17 +78,17 @@ $snapshotTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\Pag
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="name"><?= _e('irm.actual_index.field_name') ?></label>
                 <input type="text" id="name" name="name" class="form-control" placeholder="<?= _e('irm.actual_index.field_name_ph') ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="snapshot_date"><?= _e('irm.actual_index.field_snapshot_date') ?></label>
                 <input type="date" id="snapshot_date" name="snapshot_date" class="form-control" value="<?= e(date('Y-m-d')) ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="csv_file"><?= _e('irm.actual_index.field_csv_file') ?></label>
                 <input type="file" id="csv_file" name="csv_file" class="form-control" accept=".csv,text/csv,text/plain" required>
             </div>

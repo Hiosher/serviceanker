@@ -21,8 +21,8 @@ declare(strict_types=1);
         <div class="preset-panel">
             <div class="flex-between mb-md">
                 <div>
-                    <h3 class="mt-0 mb-xs text-base"><?= _e('portal.profile_notifications.presets_title') ?></h3>
-                    <p class="text-muted text-sm mb-0"><?= _e('portal.profile_notifications.presets_desc') ?></p>
+                    <h3 class="mt-none mb-xs text-base"><?= _e('portal.profile_notifications.presets_title') ?></h3>
+                    <p class="text-muted text-sm mb-none"><?= _e('portal.profile_notifications.presets_desc') ?></p>
                 </div>
                 <div>
                     <span class="badge badge-primary">
@@ -64,14 +64,14 @@ declare(strict_types=1);
                             <div class="notification-item-row">
                                 <div class="flex-1">
                                     <div class="action-group mb-xs">
-                                        <label for="<?= e($inputId) ?>" class="fw-bold"><?= e($item->label) ?></label>
+                                        <label for="<?= e($inputId) ?>" class="text-bold"><?= e($item->label) ?></label>
                                         <?php if ($item->isMandatory): ?>
                                             <span class="badge badge-warning">
                                                 <?= svg_icon('lock') ?> <?= _e('portal.profile_notifications.mandatory_badge') ?>
                                             </span>
                                         <?php endif; ?>
                                     </div>
-                                    <p class="text-muted text-xs mb-0">
+                                    <p class="text-muted text-xs mb-none">
                                         <?= e($item->description) ?>
                                     </p>
                                 </div>

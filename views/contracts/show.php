@@ -98,7 +98,7 @@ foreach ($openViolations as $v) {
                 </dd>
 
                 <dt><?= _e('cmdb.contracts.show.meta_vendor') ?></dt>
-                <dd class="fw-bold"><?= e($contract->vendorName) ?></dd>
+                <dd class="text-bold"><?= e($contract->vendorName) ?></dd>
 
                 <?php if ($contract->hasCosts): ?>
                     <dt><?= _e('cmdb.contracts.show.meta_costs') ?></dt>
@@ -141,7 +141,7 @@ foreach ($openViolations as $v) {
             <?php if (!empty($contract->notes)): ?>
                 <hr class="section-divider">
                 <h4><?= _e('cmdb.contracts.show.notes_heading') ?></h4>
-                <p class="text-muted mb-0"><?= nl2br(e($contract->notes)) ?></p>
+                <p class="text-muted mb-none"><?= nl2br(e($contract->notes)) ?></p>
             <?php endif; ?>
         </div>
     </div>
@@ -158,7 +158,7 @@ foreach ($openViolations as $v) {
                         <h4><?= _e('cmdb.contracts.show.traffic_gray_inactive', ['status' => $contract->status->label()]) ?></h4>
                     </div>
                     <?php if ($contract->endDate): ?>
-                        <p class="mb-0">
+                        <p class="mb-none">
                             <small class="text-muted">
                                 <?= _e('cmdb.contracts.show.deadline_detail_prefix') ?> <strong><?= e(format_date($deadline)) ?></strong> <?= _e('cmdb.contracts.show.deadline_detail_suffix', [
                                     'end_date' => format_date($contract->endDate),
@@ -192,7 +192,7 @@ foreach ($openViolations as $v) {
                             <?php endif; ?>
                         </h4>
                     </div>
-                    <p class="mb-0">
+                    <p class="mb-none">
                         <small class="text-muted">
                             <?= _e('cmdb.contracts.show.deadline_detail_prefix') ?> <strong><?= e(format_date($deadline)) ?></strong> <?= _e('cmdb.contracts.show.deadline_detail_suffix', [
                                 'end_date' => format_date($contract->endDate),
@@ -225,7 +225,7 @@ foreach ($openViolations as $v) {
             <?php else: ?>
                 <div class="text-center text-muted">
                     <span class="text-success"><?= svg_icon('check-circle') ?></span>
-                    <p class="mb-0"><?= _e('cmdb.contracts.show.unlimited_notice') ?></p>
+                    <p class="mb-none"><?= _e('cmdb.contracts.show.unlimited_notice') ?></p>
                 </div>
             <?php endif; ?>
         </div>
@@ -242,7 +242,7 @@ foreach ($openViolations as $v) {
         <?php endif; ?>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.contracts.attachments.col_category') ?></th>
@@ -267,7 +267,7 @@ foreach ($openViolations as $v) {
                                 </span>
                             </td>
                             <td>
-                                <div class="fw-bold" title="<?= e(__('cmdb.contracts.attachments.sha256_title', ['hash' => $att->sha256Hash])) ?>">
+                                <div class="text-bold" title="<?= e(__('cmdb.contracts.attachments.sha256_title', ['hash' => $att->sha256Hash])) ?>">
                                     <?= e($att->originalFilename) ?>
                                 </div>
                                 <?php if ($att->description !== null): ?>
@@ -285,7 +285,7 @@ foreach ($openViolations as $v) {
                                     <?php if ($canDeleteAttachment): ?>
                                         <form method="post" action="/contracts/<?= (int) $contract->id ?>/attachments/<?= (int) $att->id ?>/delete" class="inline-form" data-confirm="<?= _e('cmdb.contracts.attachments.confirm_delete_msg') ?>" data-confirm-title="<?= _e('cmdb.contracts.attachments.confirm_delete_title') ?>">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                            <button type="submit" class="btn btn-link text-danger btn-xs p-0"><?= _e('cmdb.common.btn_delete') ?></button>
+                                            <button type="submit" class="btn btn-link text-danger btn-xs p-none"><?= _e('cmdb.common.btn_delete') ?></button>
                                         </form>
                                     <?php endif; ?>
                                 </div>
@@ -308,7 +308,7 @@ foreach ($openViolations as $v) {
         <?php endif; ?>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.contracts.show.asset_col_ci_number') ?></th>
@@ -337,12 +337,12 @@ foreach ($openViolations as $v) {
                         ?>
                         <tr>
                             <td>
-                                <a href="/cmdb/<?= (int) $asset['id'] ?>" class="text-mono fw-bold">
+                                <a href="/cmdb/<?= (int) $asset['id'] ?>" class="text-mono text-bold">
                                     <?= e((string) $asset['ci_number']) ?>
                                 </a>
                             </td>
                             <td>
-                                <a href="/cmdb/<?= (int) $asset['id'] ?>" class="fw-bold">
+                                <a href="/cmdb/<?= (int) $asset['id'] ?>" class="text-bold">
                                     <?= e((string) $asset['name']) ?>
                                 </a>
                             </td>
@@ -357,7 +357,7 @@ foreach ($openViolations as $v) {
                                     <form method="post" action="/contracts/<?= (int) $contract->id ?>/unlink-ci" class="inline-form" data-confirm="<?= _e('cmdb.contracts.show.confirm_unlink_msg') ?>" data-confirm-title="<?= _e('cmdb.contracts.show.confirm_unlink_title') ?>">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                         <input type="hidden" name="ci_item_id" value="<?= (int) $asset['id'] ?>">
-                                        <button type="submit" class="btn btn-link text-danger btn-xs p-0"><?= _e('cmdb.contracts.show.btn_unlink') ?></button>
+                                        <button type="submit" class="btn btn-link text-danger btn-xs p-none"><?= _e('cmdb.contracts.show.btn_unlink') ?></button>
                                     </form>
                                 </td>
                             <?php endif; ?>
@@ -379,7 +379,7 @@ foreach ($openViolations as $v) {
         <?php endif; ?>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.contracts.show.lic_col_name') ?></th>
@@ -402,7 +402,7 @@ foreach ($openViolations as $v) {
                         <?php $pct = (int) min(100, $lic->getUtilizationPercentage()); ?>
                         <tr>
                             <td>
-                                <a href="/licenses/<?= (int) $lic->id ?>" class="fw-bold">
+                                <a href="/licenses/<?= (int) $lic->id ?>" class="text-bold">
                                     <?= e($lic->name) ?>
                                 </a>
                             </td>
@@ -442,13 +442,13 @@ foreach ($openViolations as $v) {
 <div id="modal-upload-contract-attachment" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.contracts.attachments.modal_upload_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.contracts.attachments.modal_upload_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-upload-contract-attachment" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/contracts/<?= (int) $contract->id ?>/attachments" enctype="multipart/form-data" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="attachment_document_category"><?= _e('cmdb.contracts.attachments.field_category') ?></label>
                 <select id="attachment_document_category" name="document_category" class="form-control" required>
                     <?php foreach ($documentCategories as $cat): ?>
@@ -457,13 +457,13 @@ foreach ($openViolations as $v) {
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="contract_attachment_file"><?= _e('cmdb.contracts.attachments.field_file') ?></label>
                 <input type="file" id="contract_attachment_file" name="attachment" class="form-control" required>
                 <small class="text-muted"><?= _e('cmdb.contracts.attachments.field_file_hint') ?></small>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="contract_attachment_description"><?= _e('cmdb.contracts.attachments.field_description') ?></label>
                 <input type="text" id="contract_attachment_description" name="description" class="form-control" maxlength="255" placeholder="<?= _e('cmdb.contracts.attachments.field_description_ph') ?>">
             </div>
@@ -479,13 +479,13 @@ foreach ($openViolations as $v) {
 <div id="modal-link-asset" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.contracts.show.modal_link_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.contracts.show.modal_link_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-link-asset" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/contracts/<?= (int) $contract->id ?>/link-ci" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="ci_item_id"><?= _e('cmdb.contracts.show.modal_link_label') ?></label>
                 <select id="ci_item_id" name="ci_item_id" class="form-control" required>
                     <option value=""><?= _e('cmdb.contracts.show.modal_link_placeholder') ?></option>

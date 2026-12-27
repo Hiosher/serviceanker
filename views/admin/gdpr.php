@@ -111,9 +111,9 @@ declare(strict_types=1);
                         <tr>
                             <td class="text-mono"><?= e(format_datetime($log->executedAt, true)) ?></td>
                             <td class="text-mono"><?= _e('admin.gdpr.retention_days', ['days' => (int) $log->retentionDays]) ?></td>
-                            <td class="text-right fw-bold"><?= e(format_number((int) $log->usersAnonymized)) ?></td>
-                            <td class="text-right fw-bold"><?= e(format_number((int) $log->ticketsScrubbed)) ?></td>
-                            <td class="text-right fw-bold"><?= e(format_number((int) $log->attachmentsDeleted)) ?></td>
+                            <td class="text-right text-bold"><?= e(format_number((int) $log->usersAnonymized)) ?></td>
+                            <td class="text-right text-bold"><?= e(format_number((int) $log->ticketsScrubbed)) ?></td>
+                            <td class="text-right text-bold"><?= e(format_number((int) $log->attachmentsDeleted)) ?></td>
                             <td>
                                 <span class="badge <?= $log->status === 'completed' ? 'badge-success' : 'badge-danger' ?>">
                                     <?= $log->status === 'completed' ? _e('admin.gdpr.status_completed') : e((string) $log->status) ?>

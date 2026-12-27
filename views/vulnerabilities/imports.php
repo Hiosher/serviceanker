@@ -42,7 +42,7 @@ declare(strict_types=1);
         </div>
         <?php if (!empty($preview->previewRows)): ?>
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('vulnerabilities.col.asset_host') ?></th>
@@ -79,7 +79,7 @@ declare(strict_types=1);
         <form method="post" action="/vulnerabilities/imports/commit" enctype="multipart/form-data" class="form-stack" id="vuln-import-form">
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="imp_conn"><?= _e('vulnerabilities.imports.connector_label') ?> *</label>
                     <select id="imp_conn" name="connector_id" class="form-control" required>
                         <?php foreach ($connectors as $conn): ?>
@@ -87,7 +87,7 @@ declare(strict_types=1);
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="imp_scope"><?= _e('vulnerabilities.imports.scope_label') ?></label>
                     <select id="imp_scope" name="scan_scope" class="form-control">
                         <?php foreach ($scanScopes as $sc): ?>
@@ -96,7 +96,7 @@ declare(strict_types=1);
                     </select>
                 </div>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="imp_file"><?= _e('vulnerabilities.imports.file_label') ?> *</label>
                 <input type="file" id="imp_file" name="report_file" class="form-control" accept=".xml,.nessus,.json,.sarif,.csv" required>
             </div>
@@ -114,7 +114,7 @@ declare(strict_types=1);
         <h3><?= _e('vulnerabilities.imports.history_title') ?></h3>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.imports.col_connector') ?></th>
@@ -131,10 +131,10 @@ declare(strict_types=1);
                 <?php else: ?>
                     <?php foreach ($scanRuns as $run): ?>
                         <tr>
-                            <td class="fw-bold"><?= e($run->connectorName ?? ('#' . $run->connectorId)) ?></td>
+                            <td class="text-bold"><?= e($run->connectorName ?? ('#' . $run->connectorId)) ?></td>
                             <td><span class="badge badge-neutral"><?= e($run->triggerType) ?></span></td>
                             <td><span class="badge badge-info"><?= e($run->scanScope->label()) ?></span></td>
-                            <td class="text-mono small">
+                            <td class="text-mono text-sm">
                                 +<?= (int) $run->findingsCreated ?> / ~<?= (int) $run->findingsUpdated ?> / -<?= (int) $run->findingsAutoClosed ?>
                             </td>
                             <td><span class="badge <?= $run->status === 'success' ? 'badge-success' : ($run->status === 'failed' ? 'badge-danger' : 'badge-warning') ?>"><?= e($run->status) ?></span></td>

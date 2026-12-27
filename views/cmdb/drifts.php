@@ -61,7 +61,7 @@ $selectedStatus = $selectedStatus ?? 'open';
 
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.drifts.col_ci') ?></th>
@@ -87,7 +87,7 @@ $selectedStatus = $selectedStatus ?? 'open';
                         ?>
                         <tr>
                             <td>
-                                <a href="/cmdb/<?= (int) $drift->ciId ?>" class="text-mono fw-bold">
+                                <a href="/cmdb/<?= (int) $drift->ciId ?>" class="text-mono text-bold">
                                     <?= e($drift->ciNumber) ?>
                                 </a>
                                 <div><?= e($drift->ciName) ?></div>

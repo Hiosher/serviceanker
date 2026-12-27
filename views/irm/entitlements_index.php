@@ -27,7 +27,7 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
 <div data-irm-entitlements-root="true">
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <nav class="data-tabs-nav mb-0" aria-label="<?= _e('irm.entitlements.tabs_aria') ?>">
+        <nav class="data-tabs-nav mb-none" aria-label="<?= _e('irm.entitlements.tabs_aria') ?>">
             <a href="/irm/entitlements" class="data-tab-link active">
                 <?= svg_icon('shield') ?> <?= _e('irm.entitlements.tab_entitlements', ['count' => $entitlementTotalCount]) ?>
             </a>
@@ -81,7 +81,7 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
         <h3 class="irm-section-title"><?= _e('irm.entitlements.create_heading') ?></h3>
         <form method="POST" action="/irm/entitlements" class="irm-inline-create-grid" data-irm-entitlement-create-form="true">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="ci_id"><?= _e('irm.common.ci_required') ?></label>
                 <select id="ci_id" name="ci_id" class="form-control" required>
                     <option value=""><?= _e('irm.entitlements.select_ci') ?></option>
@@ -92,15 +92,15 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="name"><?= _e('irm.entitlements.field_name') ?></label>
                 <input type="text" id="name" name="name" class="form-control" placeholder="<?= _e('irm.entitlements.field_name_ph') ?>" required>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="identifier"><?= _e('irm.entitlements.field_identifier') ?></label>
                 <input type="text" id="identifier" name="identifier" class="form-control" placeholder="<?= _e('irm.entitlements.field_identifier_ph') ?>" required>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="risk_level"><?= _e('irm.common.col_risk_level') ?></label>
                 <select id="risk_level" name="risk_level" class="form-control">
                     <?php foreach ($riskLevels as $rl): ?>
@@ -108,7 +108,7 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="provisioning_type"><?= _e('irm.common.col_provisioning_type') ?></label>
                 <select id="provisioning_type" name="provisioning_type" class="form-control" data-irm-prov-type-select="create_connector_group">
                     <?php foreach ($provTypes as $pt): ?>
@@ -116,11 +116,11 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="provisioning_target"><?= _e('irm.entitlements.field_target') ?></label>
                 <input type="text" id="provisioning_target" name="provisioning_target" class="form-control" placeholder="<?= _e('irm.entitlements.field_target_ph') ?>">
             </div>
-            <div class="form-group mb-0 d-none" id="create_connector_group">
+            <div class="form-group mb-none is-hidden" id="create_connector_group">
                 <label for="provisioning_connector_id"><?= _e('irm.entitlements.field_connector') ?></label>
                 <select id="provisioning_connector_id" name="provisioning_connector_id" class="form-control">
                     <option value=""><?= _e('irm.entitlements.connector_auto') ?></option>
@@ -234,25 +234,25 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
 <div id="modal-edit-entitlement" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="editEntitlementModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="editEntitlementModalTitle" class="mt-0 mb-0"><?= _e('irm.entitlements.modal_edit_title') ?></h3>
+            <h3 id="editEntitlementModalTitle" class="mt-none mb-none"><?= _e('irm.entitlements.modal_edit_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-edit-entitlement" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form id="irm-entitlement-edit-form" method="POST" action="/irm/entitlements/0" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_ent_name"><?= _e('irm.entitlements.field_name') ?></label>
                 <input type="text" id="edit_ent_name" name="name" class="form-control" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_ent_identifier"><?= _e('irm.entitlements.field_identifier') ?></label>
                 <input type="text" id="edit_ent_identifier" name="identifier" class="form-control text-mono" required>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_ent_risk_level"><?= _e('irm.common.col_risk_level') ?></label>
                     <select id="edit_ent_risk_level" name="risk_level" class="form-control">
                         <?php foreach ($riskLevels as $rl): ?>
@@ -261,7 +261,7 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                     </select>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_ent_provisioning_type"><?= _e('irm.common.col_provisioning_type') ?></label>
                     <select id="edit_ent_provisioning_type" name="provisioning_type" class="form-control" data-irm-prov-type-select="edit_connector_group">
                         <?php foreach ($provTypes as $pt): ?>
@@ -271,12 +271,12 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_ent_provisioning_target"><?= _e('irm.entitlements.field_target') ?></label>
                 <input type="text" id="edit_ent_provisioning_target" name="provisioning_target" class="form-control text-mono">
             </div>
 
-            <div class="form-group mb-0 d-none" id="edit_connector_group">
+            <div class="form-group mb-none is-hidden" id="edit_connector_group">
                 <label for="edit_ent_provisioning_connector_id"><?= _e('irm.entitlements.field_connector') ?></label>
                 <select id="edit_ent_provisioning_connector_id" name="provisioning_connector_id" class="form-control">
                     <option value=""><?= _e('irm.entitlements.connector_auto') ?></option>
@@ -288,12 +288,12 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_ent_description"><?= _e('irm.entitlements.field_description') ?></label>
                 <textarea id="edit_ent_description" name="description" class="form-control" rows="2"></textarea>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label class="irm-checkbox-label">
                     <input type="checkbox" id="edit_ent_is_active" name="is_active" value="1" checked>
                     <span><?= _e('irm.entitlements.field_is_active') ?></span>

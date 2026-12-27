@@ -27,7 +27,7 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
 <div class="proc-test-matrix" data-test-matrix="1" id="test-matrix-<?= e((string) $gate->id) ?>">
     <div class="proc-toolbar" style="margin-bottom: 0.85rem;">
         <div>
-            <h5 class="h6 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+            <h5 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
                 <?= svg_icon('check-square') ?>
                 <span><?= _e('procurement.test_matrix.heading') ?></span>
             </h5>
@@ -48,14 +48,14 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
     </div>
 
     <?php if ($summary->failedCount > 0): ?>
-        <div class="alert alert-error mb-3 small" style="display: flex; align-items: flex-start; gap: 0.5rem;">
+        <div class="alert alert-error mb-md text-sm" style="display: flex; align-items: flex-start; gap: 0.5rem;">
             <?= svg_icon('alert-circle') ?>
             <div>
                 <strong><?= _e('procurement.test_matrix.alert_blocked_title') ?></strong> <?= _e('procurement.test_matrix.alert_blocked_desc') ?>
             </div>
         </div>
     <?php elseif ($summary->totalCount === 0): ?>
-        <div class="alert alert-warning mb-3 small" style="display: flex; align-items: flex-start; gap: 0.5rem;">
+        <div class="alert alert-warning mb-md text-sm" style="display: flex; align-items: flex-start; gap: 0.5rem;">
             <?= svg_icon('info') ?>
             <div>
                 <strong><?= _e('procurement.test_matrix.alert_required_title') ?></strong> <?= _e('procurement.test_matrix.alert_required_desc') ?>
@@ -63,8 +63,8 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
         </div>
     <?php endif; ?>
 
-    <div class="table-responsive mb-3">
-        <table class="table mb-0">
+    <div class="table-responsive mb-md">
+        <table class="table mb-none">
             <thead>
                 <tr>
                     <th class="text-right" style="width: 48px;">#</th>
@@ -96,12 +96,12 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
                             <td>
                                 <strong data-case-title><?= e($tc->testCaseTitle) ?></strong>
                                 <?php if ($tc->executedByName): ?>
-                                    <div class="small text-muted">
+                                    <div class="text-sm text-muted">
                                         <?= e($tc->executedByName) ?><?= $tc->executedAt ? ' · <span class="text-mono">' . e(format_datetime($tc->executedAt)) . '</span>' : '' ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
-                            <td class="text-muted small">
+                            <td class="text-muted text-sm">
                                 <?= e($tc->expectedBehavior ?? '–') ?>
                             </td>
                             <td>
@@ -123,7 +123,7 @@ $isEditable = $canDecideThisGate && $gate->isActionable() && !$procurement->stat
                                     </span>
                                 <?php endif; ?>
                             </td>
-                            <td class="small">
+                            <td class="text-sm">
                                 <?php if ($isEditable): ?>
                                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
                                         <span id="actual-text-<?= e((string) $tc->id) ?>"><?= e($tc->actualResult ?? '–') ?></span>

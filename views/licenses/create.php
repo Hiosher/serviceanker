@@ -17,18 +17,18 @@ declare(strict_types=1);
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="name"><?= _e('cmdb.licenses.form.field_name') ?></label>
                     <input type="text" id="name" name="name" class="form-control" required placeholder="<?= _e('cmdb.licenses.form.field_name_ph') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="publisher"><?= _e('cmdb.licenses.form.field_publisher') ?></label>
                     <input type="text" id="publisher" name="publisher" class="form-control" required placeholder="<?= _e('cmdb.licenses.form.field_publisher_ph') ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="license_model"><?= _e('cmdb.licenses.form.field_model') ?></label>
                     <select id="license_model" name="license_model" class="form-control" required>
                         <?php foreach ($licenseModels as $mod): ?>
@@ -36,14 +36,14 @@ declare(strict_types=1);
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="total_quantity"><?= _e('cmdb.licenses.form.field_total_quantity') ?></label>
                     <input type="number" id="total_quantity" name="total_quantity" class="form-control" required min="1" value="10">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="contract_id"><?= _e('cmdb.licenses.form.field_contract') ?></label>
                     <select id="contract_id" name="contract_id" class="form-control" data-searchable="true">
                         <option value=""><?= _e('cmdb.licenses.form.field_contract_none') ?></option>
@@ -55,7 +55,7 @@ declare(strict_types=1);
                     </select>
                     <small class="text-muted"><?= _e('cmdb.licenses.form.field_contract_hint') ?></small>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="expiry_date"><?= _e('cmdb.licenses.form.field_expiry_date') ?></label>
                     <input type="date" id="expiry_date" name="expiry_date" class="form-control">
                     <small class="text-muted"><?= _e('cmdb.licenses.form.field_expiry_date_hint') ?></small>

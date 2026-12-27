@@ -30,7 +30,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     </div>
 
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th class="adm-dep-col-sort"><?= _e('admin_templates.common.sort_short') ?></th>
@@ -119,7 +119,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
          aria-labelledby="deploymentTypeModalTitle">
         <div class="app-modal-dialog app-modal-dialog-lg">
             <div class="flex-between mb-lg">
-                <h3 id="deploymentTypeModalTitle" class="mt-0 mb-0"><?= $editItem !== null ? _e('admin_templates.deployment_types.modal.title_edit') : _e('admin_templates.deployment_types.modal.title_create') ?></h3>
+                <h3 id="deploymentTypeModalTitle" class="mt-none mb-none"><?= $editItem !== null ? _e('admin_templates.deployment_types.modal.title_edit') : _e('admin_templates.deployment_types.modal.title_create') ?></h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-deployment-type" aria-label="<?= _e('admin_templates.common.close') ?>"><?= svg_icon('x') ?></button>
             </div>
 
@@ -128,7 +128,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                   class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="dt_name"><?= _e('admin_templates.deployment_types.modal.field_name') ?></label>
                     <input type="text" id="dt_name" name="name" class="form-control" required minlength="2" maxlength="120"
                            value="<?= e((string) ($editItem?->name ?? '')) ?>"
@@ -136,14 +136,14 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="dt_slug"><?= _e('admin_templates.deployment_types.modal.field_slug') ?></label>
                         <input type="text" id="dt_slug" name="slug" class="form-control text-mono" maxlength="60"
                                value="<?= e((string) ($editItem?->slug ?? '')) ?>"
                                placeholder="<?= _e('admin_templates.deployment_types.modal.field_slug_ph') ?>">
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="dt_sort"><?= _e('admin_templates.common.sort_order') ?></label>
                         <input type="number" id="dt_sort" name="sort_order" class="form-control" min="0" max="9999"
                                value="<?= (int) ($editItem?->sortOrder ?? 100) ?>">
@@ -151,7 +151,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="dt_icon"><?= _e('admin_templates.deployment_types.modal.field_icon') ?></label>
                         <select id="dt_icon" name="icon" class="form-control">
                             <?php foreach ($availableIcons as $iconKey => $iconLabel): ?>
@@ -162,7 +162,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                         </select>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="dt_risk"><?= _e('admin_templates.deployment_types.modal.field_default_risk') ?></label>
                         <select id="dt_risk" name="default_risk_level" class="form-control" required>
                             <?php foreach ($riskLevels as $rl): ?>
@@ -174,7 +174,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </div>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="dt_desc"><?= _e('admin_templates.common.description') ?></label>
                     <textarea id="dt_desc" name="description" rows="2" class="form-control"
                               placeholder="<?= _e('admin_templates.deployment_types.modal.field_description_ph') ?>"><?= e((string) ($editItem?->description ?? '')) ?></textarea>

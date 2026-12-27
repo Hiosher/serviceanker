@@ -212,36 +212,36 @@ if (!empty($summaryStats['oldest_at'])) {
                     <?php foreach ($logs as $log): ?>
                         <?php $drillUrl = $entityLinks[$log->id] ?? null; ?>
                         <tr>
-                            <td class="text-mono small"><?= e(format_datetime($log->createdAt, true)) ?></td>
+                            <td class="text-mono text-sm"><?= e(format_datetime($log->createdAt, true)) ?></td>
                             <td><?= e($log->actorFullName ?? $log->actorUsername ?? ($log->actorUserId ? __('reports.audit.table.user_fallback', ['id' => (string) $log->actorUserId]) : __('reports.audit.table.system_cron'))) ?></td>
                             <td><span class="badge badge-neutral"><?= e($log->action) ?></span></td>
                             <td><code><?= e($log->entityType) ?></code></td>
                             <td class="text-mono">
                                 <?php if ($drillUrl !== null): ?>
-                                    <a href="<?= safe_href($drillUrl) ?>" class="fw-bold">#<?= e($log->entityId) ?></a>
+                                    <a href="<?= safe_href($drillUrl) ?>" class="text-bold">#<?= e($log->entityId) ?></a>
                                 <?php else: ?>
                                     #<?= e($log->entityId) ?>
                                 <?php endif; ?>
                             </td>
-                            <td class="small text-muted audit-value-cell">
+                            <td class="text-sm text-muted audit-value-cell">
                                 <?php if ($log->oldValues !== null): ?>
                                     <pre class="json-preview"><?= e((string) json_encode($log->oldValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                                 <?php else: ?>
                                     <span class="text-muted">–</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="small audit-value-cell">
+                            <td class="text-sm audit-value-cell">
                                 <?php if ($log->newValues !== null): ?>
                                     <pre class="json-preview"><?= e((string) json_encode($log->newValues, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre>
                                 <?php else: ?>
                                     <span class="text-muted">–</span>
                                 <?php endif; ?>
                             </td>
-                            <td class="small text-muted">
+                            <td class="text-sm text-muted">
                                 <?php if ($canViewIp): ?>
                                     <code><?= e($log->ipAddress ?? '—') ?></code>
                                 <?php else: ?>
-                                    <span class="text-muted text-mono small" title="<?= _e('reports.audit.table.ip_hidden_tooltip') ?>"><?= _e('reports.audit.table.ip_hidden_badge') ?></span>
+                                    <span class="text-muted text-mono text-sm" title="<?= _e('reports.audit.table.ip_hidden_tooltip') ?>"><?= _e('reports.audit.table.ip_hidden_badge') ?></span>
                                 <?php endif; ?>
                             </td>
                         </tr>

@@ -57,7 +57,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
 
 <div>
     <?php if ($canRequestIrm): ?>
-        <div class="flex-between justify-content-end mb-lg">
+        <div class="flex-between flex-end mb-lg">
             <div class="action-group">
                 <a href="/irm/request" class="btn btn-primary">
                     <?= svg_icon('plus') ?> <?= _e('portal.orders.new_request_btn') ?>
@@ -69,7 +69,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
     <?php if (!$isTicketingEnabled): ?>
         <div class="orders-info-banner">
             <span class="text-primary"><?= svg_icon('info') ?></span>
-            <div class="small text-muted">
+            <div class="text-sm text-muted">
                 <strong><?= _e('portal.orders.lean_banner_prefix') ?></strong> <?= _e('portal.orders.lean_banner_text') ?>
             </div>
         </div>
@@ -99,7 +99,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                 <div class="orders-empty-state">
                     <div class="text-muted mb-xs"><?= svg_icon('clipboard', ['class' => 'icon icon-lg']) ?></div>
                     <h3 class="mb-xs"><?= _e('portal.orders.empty_orders_title') ?></h3>
-                    <p class="mb-0">
+                    <p class="mb-none">
                         <?= _e('portal.orders.empty_orders_desc') ?>
                     </p>
                     <?php if ($canRequestIrm): ?>
@@ -112,7 +112,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('portal.orders.col_app_system') ?></th>
@@ -131,7 +131,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                                     <td>
                                         <?= e($ue->entitlementName ?? __('portal.orders.fallback_right')) ?>
                                         <?php if (!empty($ue->entitlementIdentifier)): ?>
-                                            <div class="small text-muted text-mono">
+                                            <div class="text-sm text-muted text-mono">
                                                 <?= e($ue->entitlementIdentifier) ?>
                                             </div>
                                         <?php endif; ?>
@@ -165,7 +165,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                     <h3><?= _e('portal.orders.my_changes_title', ['count' => count($myChanges)]) ?></h3>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('portal.orders.col_number') ?></th>
@@ -197,7 +197,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                 <div class="orders-empty-state">
                     <div class="text-success mb-xs"><?= svg_icon('check-circle', ['class' => 'icon icon-lg']) ?></div>
                     <h3 class="mb-xs"><?= _e('portal.orders.all_done_title') ?></h3>
-                    <p class="mb-0"><?= _e('portal.orders.all_done_desc') ?></p>
+                    <p class="mb-none"><?= _e('portal.orders.all_done_desc') ?></p>
                 </div>
             </div>
         <?php else: ?>
@@ -207,7 +207,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         <h3><?= svg_icon('ticket') ?> <?= _e('portal.orders.ticket_approvals_title', ['count' => count($pendingTicketApprovals)]) ?></h3>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('portal.orders.col_number') ?></th>
@@ -241,7 +241,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         <h3><?= svg_icon('calendar') ?> <?= _e('portal.orders.cab_approvals_title', ['count' => count($pendingChangeApprovals)]) ?></h3>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('portal.orders.col_number') ?></th>
@@ -274,7 +274,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         <h3><?= svg_icon('layers') ?> <?= _e('portal.orders.procurement_approvals_title', ['count' => count($pendingProcurementRequests)]) ?></h3>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('portal.orders.col_number') ?></th>
@@ -311,7 +311,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         <h3><?= svg_icon('shield') ?> <?= _e('portal.orders.vuln_approvals_title', ['count' => count($pendingVulnExceptions)]) ?></h3>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('portal.orders.col_finding') ?></th>
@@ -350,7 +350,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         <h3><?= svg_icon('shield') ?> <?= _e('portal.orders.irm_approvals_title', ['count' => count($campaigns)]) ?></h3>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('portal.orders.col_campaign') ?></th>
@@ -391,11 +391,11 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                 <div class="orders-empty-state">
                     <div class="text-primary mb-xs"><?= svg_icon('zap', ['class' => 'icon icon-lg']) ?></div>
                     <h3 class="mb-xs"><?= _e('portal.orders.empty_queue_title') ?></h3>
-                    <p class="mb-0"><?= _e('portal.orders.empty_queue_desc') ?></p>
+                    <p class="mb-none"><?= _e('portal.orders.empty_queue_desc') ?></p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('portal.orders.col_id') ?></th>

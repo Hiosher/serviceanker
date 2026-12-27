@@ -34,7 +34,7 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
             <?= _e('admin.cmdb_api_keys.new_key_desc') ?>
         </p>
         <div class="adm-int-copy-line">
-            <input type="text" id="new_key_field" class="form-control text-mono fw-bold adm-int-secret-input" value="<?= e((string) $newApiKey) ?>" readonly>
+            <input type="text" id="new_key_field" class="form-control text-mono text-bold adm-int-secret-input" value="<?= e((string) $newApiKey) ?>" readonly>
             <button type="button" class="btn btn-secondary" data-copy-target="new_key_field">
                 <?= svg_icon('copy') ?> <?= _e('admin.cmdb_api_keys.btn_copy') ?>
             </button>
@@ -51,9 +51,9 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
             </button>
         <?php endif; ?>
     </div>
-        <div class="card-body p-0">
+        <div class="card-body p-none">
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('admin.cmdb_api_keys.th_name_system') ?></th>
@@ -126,7 +126,7 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
         </div>
     </div>
     <div class="card-footer">
-        <div class="adm-int-endpoint-meta text-muted mt-0">
+        <div class="adm-int-endpoint-meta text-muted mt-none">
             <strong><?= _e('admin.cmdb_api_keys.footer_endpoint') ?></strong> <code class="adm-int-code-chip text-mono">POST /api/v1/cmdb/ingest</code>
             &middot; <?= _e('admin.cmdb_api_keys.footer_header') ?> <code class="adm-int-code-chip text-mono">X-API-Key: sa_disc_...</code> &middot; <?= _e('admin.cmdb_api_keys.footer_format') ?>
         </div>
@@ -137,19 +137,19 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
 <div id="modal-create-api-key" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createApiKeyModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createApiKeyModalTitle" class="mt-0 mb-0"><?= _e('admin.cmdb_api_keys.create_modal_title') ?></h3>
+            <h3 id="createApiKeyModalTitle" class="mt-none mb-none"><?= _e('admin.cmdb_api_keys.create_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-api-key" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form method="post" action="/admin/cmdb/api-keys" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="name"><?= _e('admin.cmdb_api_keys.field_name') ?></label>
                 <input type="text" id="name" name="name" class="form-control" required placeholder="<?= _e('admin.cmdb_api_keys.field_name_ph') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin.cmdb_api_keys.field_allowed_types') ?></label>
                 <div class="adm-int-check-pills">
                     <?php foreach ($ciTypes as $ct): ?>

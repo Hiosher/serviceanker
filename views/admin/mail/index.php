@@ -225,7 +225,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
 
         <?php if ($canViewAccounts): ?>
             <div id="tab-accounts" class="adm-mail-tab-content<?= $activeTab === 'accounts' ? ' active' : '' ?>">
-                <div id="mail-accounts-alert" class="adm-mail-feedback d-none"></div>
+                <div id="mail-accounts-alert" class="adm-mail-feedback is-hidden"></div>
 
                 <div class="adm-mail-section-toolbar">
                     <h3><?= _e('emails.admin.accounts.section_title') ?></h3>
@@ -453,7 +453,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
 
         <?php if ($canViewMonitor): ?>
             <div id="tab-queue" class="adm-mail-tab-content<?= $activeTab === 'queue' ? ' active' : '' ?>">
-                <div id="monitor-alert" class="adm-mail-feedback d-none"></div>
+                <div id="monitor-alert" class="adm-mail-feedback is-hidden"></div>
 
                 <div class="adm-mail-section-toolbar">
                     <h3><?= _e('emails.admin.queue.section_title') ?></h3>
@@ -786,13 +786,13 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                             </div>
 
                             <div class="adm-mail-form-grid-2">
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="rate_limit_max_emails"><?= _e('emails.admin.settings.max_emails_label') ?></label>
                                     <input type="number" min="1" max="1000" name="rate_limit_max_emails" id="rate_limit_max_emails" class="form-control"
                                            value="<?= (int) $globalSettings->rateLimitMaxEmails ?>" required>
                                 </div>
 
-                                <div class="form-group mb-0">
+                                <div class="form-group mb-none">
                                     <label for="rate_limit_window_minutes"><?= _e('emails.admin.settings.window_minutes_label') ?></label>
                                     <input type="number" min="1" max="1440" name="rate_limit_window_minutes" id="rate_limit_window_minutes" class="form-control"
                                            value="<?= (int) $globalSettings->rateLimitWindowMinutes ?>" required>
@@ -806,7 +806,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                             <h2><?= _e('emails.admin.settings.card_attachments') ?></h2>
                         </div>
                         <div class="card-body">
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="max_attachment_size_mb"><?= _e('emails.admin.settings.max_attachment_label') ?></label>
                                 <input type="number" min="1" max="100" name="max_attachment_size_mb" id="max_attachment_size_mb" class="form-control adm-mail-narrow-input"
                                        value="<?= (int) $globalSettings->maxAttachmentSizeMb ?>" required>
@@ -834,7 +834,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                 </div>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label class="adm-mail-check-label">
                                     <input type="checkbox" name="auto_reply_enabled" value="1" <?= $globalSettings->autoReplyEnabled ? 'checked' : '' ?>>
                                     <span><?= _e('emails.admin.settings.auto_reply_default_label') ?></span>
@@ -853,7 +853,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                 <textarea name="global_disclaimer_html" id="global_disclaimer_html" class="form-control text-mono" rows="4"><?= e($globalSettings->globalDisclaimerHtml ?? '') ?></textarea>
                             </div>
 
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="global_disclaimer_text"><?= _e('emails.admin.settings.disclaimer_text_label') ?></label>
                                 <textarea name="global_disclaimer_text" id="global_disclaimer_text" class="form-control text-mono" rows="3"><?= e($globalSettings->globalDisclaimerText ?? '') ?></textarea>
                             </div>
@@ -902,7 +902,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                 <?php if ($templateGroups === []): ?>
                     <div class="card">
                         <div class="card-body">
-                            <p class="text-muted mb-0"><?= _e('emails.admin.templates.empty') ?></p>
+                            <p class="text-muted mb-none"><?= _e('emails.admin.templates.empty') ?></p>
                         </div>
                     </div>
                 <?php else: ?>
@@ -912,7 +912,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                 <h2><?= e($group['categoryLabel']) ?></h2>
                                 <span class="badge badge-neutral"><?= (int) count($group['items']) ?></span>
                             </div>
-                            <div class="card-body p-0">
+                            <div class="card-body p-none">
                                 <div class="table-responsive">
                                     <table class="data-table">
                                         <thead>
@@ -1001,11 +1001,11 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
             <form id="form-test-mail">
                 <div class="adm-mail-modal-body">
                     <input type="hidden" id="modal-test-account-id" value="">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="modal-test-recipient"><?= _e('emails.admin.modals.test_recipient_label') ?></label>
                         <input type="email" id="modal-test-recipient" class="form-control" placeholder="<?= _e('emails.admin.modals.test_recipient_ph') ?>" required>
                     </div>
-                    <div id="modal-test-feedback" class="adm-mail-feedback d-none"></div>
+                    <div id="modal-test-feedback" class="adm-mail-feedback is-hidden"></div>
                 </div>
                 <div class="adm-mail-modal-footer">
                     <button type="button" id="btn-cancel-test" class="btn btn-outline btn-sm" data-adm-mail-modal-close><?= _e('emails.admin.modals.btn_cancel') ?></button>
@@ -1057,7 +1057,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="reprocess-comment"><?= _e('emails.admin.modals.reprocess_comment_label') ?></label>
                         <textarea id="reprocess-comment" class="form-control" rows="3" placeholder="<?= _e('emails.admin.modals.reprocess_comment_ph') ?>"></textarea>
                     </div>

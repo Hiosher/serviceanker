@@ -28,7 +28,7 @@ declare(strict_types=1);
                         </div>
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-hover mb-0">
+                        <table class="table table-hover mb-none">
                             <thead>
                                 <tr>
                                     <th><?= _e('irm.common.col_ci') ?></th>

@@ -60,7 +60,7 @@ $canCommentFinding = !is_revisor();
     <div class="card">
         <div class="card-header flex-between">
             <h2><?= e($finding->findingNumber) ?></h2>
-            <span class="text-muted text-mono small"><?= e($finding->cveId ?? $finding->advisoryKey ?? '–') ?></span>
+            <span class="text-muted text-mono text-sm"><?= e($finding->cveId ?? $finding->advisoryKey ?? '–') ?></span>
         </div>
         <div class="card-body">
             <dl class="meta-list">
@@ -68,9 +68,9 @@ $canCommentFinding = !is_revisor();
                 <dd>
                     <?php if ($ci !== null): ?>
                         <?php if ($isCmdbEnabled && $canViewCmdb): ?>
-                            <a href="/cmdb/<?= (int) $ci->id ?>" class="fw-bold"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></a>
+                            <a href="/cmdb/<?= (int) $ci->id ?>" class="text-bold"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></a>
                         <?php else: ?>
-                            <span class="fw-bold"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></span>
+                            <span class="text-bold"><?= e($ci->ciNumber) ?> – <?= e($ci->name) ?></span>
                             <?php if (!$isCmdbEnabled): ?>
                                 <span class="badge badge-neutral"><?= _e('vulnerabilities.common.module_disabled_badge') ?></span>
                             <?php endif; ?>
@@ -119,10 +119,10 @@ $canCommentFinding = !is_revisor();
                 <h4><?= _e('vulnerabilities.show.risk_breakdown_title') ?></h4>
                 <dl class="meta-list">
                     <dt><?= _e('vulnerabilities.show.final_score') ?></dt>
-                    <dd class="text-mono fw-bold"><?= e(format_number($assessment->riskScore, 2)) ?> (<?= e($assessment->effectiveRisk->label()) ?>)</dd>
+                    <dd class="text-mono text-bold"><?= e(format_number($assessment->riskScore, 2)) ?> (<?= e($assessment->effectiveRisk->label()) ?>)</dd>
                     <?php if (!empty($assessment->factors)): ?>
                         <dt><?= _e('vulnerabilities.show.base_score') ?></dt>
-                        <dd class="small"><?= e(implode(' · ', $assessment->factors)) ?></dd>
+                        <dd class="text-sm"><?= e(implode(' · ', $assessment->factors)) ?></dd>
                     <?php endif; ?>
                     <?php if ($assessment->isOverridden && $finding->riskOverrideReason !== null): ?>
                         <dt><?= _e('vulnerabilities.show.override_reason') ?></dt>
@@ -134,7 +134,7 @@ $canCommentFinding = !is_revisor();
             <?php if ($advisory !== null && !empty($advisory->description)): ?>
                 <hr class="section-divider">
                 <h4><?= _e('vulnerabilities.show.advisory_context_title') ?></h4>
-                <div class="small" style="white-space:pre-wrap;line-height:1.45;"><?= e($advisory->description) ?></div>
+                <div class="text-sm" style="white-space:pre-wrap;line-height:1.45;"><?= e($advisory->description) ?></div>
             <?php endif; ?>
         </div>
     </div>
@@ -149,7 +149,7 @@ $canCommentFinding = !is_revisor();
                 <form method="post" action="/vulnerabilities/findings/<?= (int) $finding->id ?>/status" class="form-stack">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="st_status"><?= _e('vulnerabilities.col.status') ?></label>
                             <select id="st_status" name="status" class="form-control">
                                 <?php foreach ($statuses as $st): ?>
@@ -158,7 +158,7 @@ $canCommentFinding = !is_revisor();
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="st_notes"><?= _e('vulnerabilities.show.remediation_notes') ?></label>
                             <input type="text" id="st_notes" name="remediation_notes" class="form-control" value="<?= e($finding->remediationNotes ?? '') ?>">
                         </div>
@@ -171,7 +171,7 @@ $canCommentFinding = !is_revisor();
                 <form method="post" action="/vulnerabilities/findings/<?= (int) $finding->id ?>/assign" class="form-stack">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="as_user"><?= _e('vulnerabilities.show.assigned_to') ?></label>
                             <select id="as_user" name="assigned_user_id" class="form-control" data-searchable="true">
                                 <option value=""><?= _e('vulnerabilities.show.unassigned') ?></option>
@@ -180,7 +180,7 @@ $canCommentFinding = !is_revisor();
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="as_sc"><?= _e('vulnerabilities.filter.service_center') ?></label>
                             <select id="as_sc" name="service_center_id" class="form-control">
                                 <?php foreach ($serviceCenters as $sc): ?>
@@ -198,7 +198,7 @@ $canCommentFinding = !is_revisor();
                 <form method="post" action="/vulnerabilities/findings/<?= (int) $finding->id ?>/risk-override" class="form-stack">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="ov_risk"><?= _e('vulnerabilities.show.risk_override_label') ?></label>
                             <select id="ov_risk" name="effective_risk" class="form-control">
                                 <?php foreach ($severities as $sev): ?>
@@ -206,7 +206,7 @@ $canCommentFinding = !is_revisor();
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="ov_reason"><?= _e('vulnerabilities.show.override_reason') ?> *</label>
                             <input type="text" id="ov_reason" name="reason" class="form-control" required placeholder="<?= _e('vulnerabilities.show.override_reason_ph') ?>">
                         </div>
@@ -258,7 +258,7 @@ $canCommentFinding = !is_revisor();
             <h3><?= _e('vulnerabilities.show.sources_title', ['count' => count($sources)]) ?></h3>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.show.source_col_type') ?></th>
@@ -275,7 +275,7 @@ $canCommentFinding = !is_revisor();
                             <?php $srcActive = ($src->sourceStatus === 'active'); ?>
                             <tr>
                                 <td><?= e($src->sourceType) ?></td>
-                                <td class="text-mono small"><?= e($src->externalFindingId ?? $src->scannerPluginId ?? '–') ?></td>
+                                <td class="text-mono text-sm"><?= e($src->externalFindingId ?? $src->scannerPluginId ?? '–') ?></td>
                                 <td><span class="badge <?= $srcActive ? 'badge-warning' : 'badge-success' ?>"><?= $srcActive ? _e('vulnerabilities.show.source_active') : _e('vulnerabilities.show.source_resolved') ?></span></td>
                                 <td><?= e(format_datetime($src->lastSeenAt)) ?></td>
                             </tr>
@@ -291,7 +291,7 @@ $canCommentFinding = !is_revisor();
             <h3><?= _e('vulnerabilities.show.itsm_links_title', ['count' => count($itsmLinks)]) ?></h3>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.show.itsm_col_type') ?></th>
@@ -323,9 +323,9 @@ $canCommentFinding = !is_revisor();
                                 <td><span class="badge badge-info"><?= e($lnk->targetType->label()) ?></span></td>
                                 <td>
                                     <?php if ($targetModuleActive): ?>
-                                        <a href="<?= safe_href($lnk->targetUrl ?? $targetUrl) ?>" class="text-mono fw-bold"><?= e($lnk->targetLabel ?? ('#' . $lnk->targetId)) ?></a>
+                                        <a href="<?= safe_href($lnk->targetUrl ?? $targetUrl) ?>" class="text-mono text-bold"><?= e($lnk->targetLabel ?? ('#' . $lnk->targetId)) ?></a>
                                     <?php else: ?>
-                                        <span class="text-mono fw-bold"><?= e($lnk->targetLabel ?? ('#' . $lnk->targetId)) ?></span>
+                                        <span class="text-mono text-bold"><?= e($lnk->targetLabel ?? ('#' . $lnk->targetId)) ?></span>
                                         <span class="badge badge-neutral"><?= _e('vulnerabilities.common.module_disabled_badge') ?></span>
                                     <?php endif; ?>
                                 </td>
@@ -344,7 +344,7 @@ $canCommentFinding = !is_revisor();
         <h3><?= _e('vulnerabilities.show.exceptions_title', ['count' => count($exceptions)]) ?></h3>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.exceptions.col_type') ?></th>
@@ -364,7 +364,7 @@ $canCommentFinding = !is_revisor();
                             <td>
                                 <div><?= e($exc->justification) ?></div>
                                 <?php if ($exc->compensatingControls !== null): ?>
-                                    <div class="text-muted small"><?= _e('vulnerabilities.exceptions.controls_prefix') ?>: <?= e($exc->compensatingControls) ?></div>
+                                    <div class="text-muted text-sm"><?= _e('vulnerabilities.exceptions.controls_prefix') ?>: <?= e($exc->compensatingControls) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td><?= $exc->expiresAt !== null ? e(format_date($exc->expiresAt)) : '–' ?></td>
@@ -387,7 +387,7 @@ $canCommentFinding = !is_revisor();
                                         <button type="submit" name="decision" value="reject" class="btn btn-danger btn-xs"><?= _e('vulnerabilities.exceptions.btn_reject') ?></button>
                                     </form>
                                 <?php else: ?>
-                                    <span class="text-muted small"><?= e($exc->approvedByName ?? '–') ?></span>
+                                    <span class="text-muted text-sm"><?= e($exc->approvedByName ?? '–') ?></span>
                                 <?php endif; ?>
                                 <?php if ($canReqException && $exc->status->value === 'approved' && !$exc->isSuperseded()): ?>
                                     <button type="button"
@@ -422,7 +422,7 @@ $canCommentFinding = !is_revisor();
                 <div class="card-body">
                     <div class="flex-between mb-sm">
                         <strong><?= e($cm->authorName ?? ('User #' . $cm->authorId)) ?></strong>
-                        <span class="text-muted small"><?= e(format_datetime($cm->createdAt)) ?></span>
+                        <span class="text-muted text-sm"><?= e(format_datetime($cm->createdAt)) ?></span>
                     </div>
                     <div><?= nl2br(e($cm->body)) ?></div>
                 </div>
@@ -431,7 +431,7 @@ $canCommentFinding = !is_revisor();
         <?php if ($canCommentFinding): ?>
         <form method="post" action="/vulnerabilities/findings/<?= (int) $finding->id ?>/comments" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="cm_body"><?= _e('vulnerabilities.show.comment_label') ?></label>
                 <textarea id="cm_body" name="body" class="form-control" rows="3" required></textarea>
             </div>
@@ -445,14 +445,14 @@ $canCommentFinding = !is_revisor();
 <div id="modal-request-exception" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.show.modal_exception_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('vulnerabilities.show.modal_exception_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-request-exception" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/vulnerabilities/findings/<?= (int) $finding->id ?>/exceptions" class="form-stack" data-exception-modal-form="true">
             <?= \App\Core\Csrf::tokenField() ?>
             <input type="hidden" name="renewed_from_exception_id" id="exc_renewed_from_id" value="">
             <div class="alert alert-warning is-hidden" id="exc-renewal-banner" role="status"></div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="exc_type"><?= _e('vulnerabilities.exceptions.col_type') ?> *</label>
                 <select id="exc_type" name="exception_type" class="form-control" required>
                     <?php foreach ($exceptionTypes as $et): ?>
@@ -461,7 +461,7 @@ $canCommentFinding = !is_revisor();
                 </select>
             </div>
             <?php if (!empty($mitigationTemplates)): ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="exc_template_picker"><?= _e('vulnerabilities.mitigations.picker_label') ?></label>
                 <select id="exc_template_picker" class="form-control" data-mitigation-template-picker="true" data-target-justification="exc_just" data-target-controls="exc_ctrl" data-target-expires="exc_expires">
                     <option value=""><?= _e('vulnerabilities.mitigations.picker_placeholder') ?></option>
@@ -476,15 +476,15 @@ $canCommentFinding = !is_revisor();
                 </select>
             </div>
             <?php endif; ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="exc_expires"><?= _e('vulnerabilities.exceptions.col_expires') ?> *</label>
                 <input type="date" id="exc_expires" name="expires_at" class="form-control" required value="<?= e(gmdate('Y-m-d', strtotime('+30 days'))) ?>">
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="exc_just"><?= _e('vulnerabilities.exceptions.col_justification') ?> *</label>
                 <textarea id="exc_just" name="justification" class="form-control" rows="3" required></textarea>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="exc_ctrl"><?= _e('vulnerabilities.exceptions.controls_prefix') ?></label>
                 <textarea id="exc_ctrl" name="compensating_controls" class="form-control" rows="2"></textarea>
             </div>

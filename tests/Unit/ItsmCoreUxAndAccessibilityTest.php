@@ -552,9 +552,13 @@ final class ItsmCoreUxAndAccessibilityTest
         $this->assertTrue(str_contains($mainCss, 'summary:focus-visible'), 'main.css definiert globales :focus-visible');
         $this->assertTrue(!str_contains($mainCss, '--primary: #3b82f6;'), 'Dark-Mode --primary wurde auf WCAG-2.1-AA-konformes #2563eb gehärtet');
 
+        foreach (['.flex-end', '.is-inline', '.is-hidden', '.inline-cluster', '.gap-xs', '.form-hint'] as $utilCls) {
+            $this->assertTrue(str_contains($mainCss, $utilCls), "main.css definiert ServiceAnker-Utility {$utilCls}");
+        }
+
         $compCss = (string) file_get_contents($this->rootDir . '/public/assets/css/components.css');
         $this->assertTrue(str_contains($compCss, 'color: var(--warning-text-strong);'), 'Badges/Alerts nutzen kontraststarke --*-text-strong-Tokens');
-        foreach (['.grid-cards', '.switch-toggle', '.flex-1', '.flex-end', '.d-inline', '.justify-center', '.gap-xs', '.composer-mode-internal', '.comment-email', '.focus-action-card', '.problem-rca-grid', '.calendar-day-today', '.deflection-card', '.csat-star-fieldset'] as $cls) {
+        foreach (['.grid-cards', '.switch-toggle', '.flex-1', '.justify-center', '.composer-mode-internal', '.comment-email', '.focus-action-card', '.problem-rca-grid', '.calendar-day-today', '.deflection-card', '.csat-star-fieldset'] as $cls) {
             $this->assertTrue(str_contains($compCss, $cls), "components.css definiert Klasse {$cls}");
         }
 

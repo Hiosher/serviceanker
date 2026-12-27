@@ -37,7 +37,7 @@ $statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS |
         </div>
 
         <div class="card-body">
-            <div class="cmdb-kpi-grid mt-0">
+            <div class="cmdb-kpi-grid mt-none">
                 <div class="cmdb-kpi-box">
                     <small class="text-muted"><?= _e('cmdb.topology.kpi_total_impact') ?></small>
                     <div class="cmdb-kpi-value <?= (int) $blastRadius['total_impacted_count'] > 0 ? 'text-danger' : 'text-success' ?>">
@@ -45,15 +45,15 @@ $statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS |
                     </div>
                 </div>
                 <div class="cmdb-kpi-box">
-                    <small class="text-danger fw-bold"><?= _e('cmdb.topology.kpi_impacted_services') ?></small>
+                    <small class="text-danger text-bold"><?= _e('cmdb.topology.kpi_impacted_services') ?></small>
                     <div class="cmdb-kpi-value text-danger"><?= (int) count($blastRadius['impacted_services']) ?></div>
                 </div>
                 <div class="cmdb-kpi-box">
-                    <small class="text-warning fw-bold"><?= _e('cmdb.topology.kpi_impacted_apps') ?></small>
+                    <small class="text-warning text-bold"><?= _e('cmdb.topology.kpi_impacted_apps') ?></small>
                     <div class="cmdb-kpi-value text-warning"><?= (int) count($blastRadius['impacted_applications']) ?></div>
                 </div>
                 <div class="cmdb-kpi-box">
-                    <small class="text-muted fw-bold"><?= _e('cmdb.topology.kpi_impacted_infra') ?></small>
+                    <small class="text-muted text-bold"><?= _e('cmdb.topology.kpi_impacted_infra') ?></small>
                     <div class="cmdb-kpi-value"><?= (int) count($blastRadius['impacted_infrastructure']) ?></div>
                 </div>
             </div>
@@ -94,7 +94,7 @@ $statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS |
             <div id="node-inspector" class="card-body">
                 <small class="text-muted"><?= _e('cmdb.topology.inspector_hint') ?></small>
                 <div id="inspector-content" style="display: none;" class="mt-lg">
-                    <h4 id="insp-name" class="mt-0"></h4>
+                    <h4 id="insp-name" class="mt-none"></h4>
                     <div class="action-group mb-lg">
                         <span id="insp-number" class="badge badge-neutral"></span>
                         <span id="insp-type" class="badge badge-info"></span>
@@ -102,7 +102,7 @@ $statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS |
                     </div>
                     <div><strong><?= _e('cmdb.topology.inspector_ip') ?></strong> <span id="insp-ip" class="text-muted text-mono"></span></div>
                     <div><strong><?= _e('cmdb.topology.inspector_location') ?></strong> <span id="insp-loc" class="text-muted"></span></div>
-                    <div id="insp-drift-warning" class="alert alert-warning mt-lg mb-0" style="display: none;">
+                    <div id="insp-drift-warning" class="alert alert-warning mt-lg mb-none" style="display: none;">
                         <strong><?= _e('cmdb.topology.inspector_drift_prefix') ?></strong> <?= _e('cmdb.topology.inspector_drift_text') ?>
                     </div>
                     <div class="mt-lg">
@@ -122,7 +122,7 @@ $statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS |
                         <?php foreach ($blastRadius['impacted_services'] as $svc): ?>
                             <li class="topology-impacted-item">
                                 <div>
-                                    <a href="/cmdb/<?= (int) $svc['id'] ?>" class="fw-bold text-danger">
+                                    <a href="/cmdb/<?= (int) $svc['id'] ?>" class="text-bold text-danger">
                                         <?= e((string) $svc['name']) ?>
                                     </a>
                                     <div><small class="text-muted text-mono"><?= e((string) $svc['ci_number']) ?></small></div>
@@ -143,7 +143,7 @@ $statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS |
                         <?php foreach ($blastRadius['impacted_applications'] as $appCi): ?>
                             <li class="topology-impacted-item">
                                 <div>
-                                    <a href="/cmdb/<?= (int) $appCi['id'] ?>" class="fw-bold">
+                                    <a href="/cmdb/<?= (int) $appCi['id'] ?>" class="text-bold">
                                         <?= e((string) $appCi['name']) ?>
                                     </a>
                                     <div><small class="text-muted text-mono"><?= e((string) $appCi['ci_number']) ?></small></div>
@@ -164,7 +164,7 @@ $statusLabelsJson = json_encode($statusLabelsMap, JSON_HEX_TAG | JSON_HEX_APOS |
                         <?php foreach ($blastRadius['impacted_infrastructure'] as $infraCi): ?>
                             <li class="topology-impacted-item">
                                 <div>
-                                    <a href="/cmdb/<?= (int) $infraCi['id'] ?>" class="fw-bold">
+                                    <a href="/cmdb/<?= (int) $infraCi['id'] ?>" class="text-bold">
                                         <?= e((string) $infraCi['name']) ?>
                                     </a>
                                     <div><small class="text-muted text-mono"><?= e((string) $infraCi['ci_number']) ?></small></div>

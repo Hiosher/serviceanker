@@ -354,8 +354,8 @@ function initInlineDrawers() {
             if (!drawer) {
                 return;
             }
-            const willOpen = drawer.classList.contains('d-none');
-            drawer.classList.toggle('d-none', !willOpen);
+            const willOpen = drawer.classList.contains('is-hidden');
+            drawer.classList.toggle('is-hidden', !willOpen);
             if (willOpen) {
                 const firstInput = drawer.querySelector('input:not([type="hidden"]), textarea, select');
                 if (firstInput instanceof HTMLElement) {
@@ -515,7 +515,7 @@ function initTabsAndMaintenance() {
     function syncGlobalMaintenanceBanner(isActive) {
         const globalBanner = document.getElementById('global-maintenance-banner');
         if (globalBanner) {
-            globalBanner.classList.toggle('d-none', !isActive);
+            globalBanner.classList.toggle('is-hidden', !isActive);
         }
     }
 
@@ -538,7 +538,7 @@ function initTabsAndMaintenance() {
         }
 
         if (tabBadge) {
-            tabBadge.classList.toggle('d-none', !data.maintenance_active);
+            tabBadge.classList.toggle('is-hidden', !data.maintenance_active);
         }
 
         syncGlobalMaintenanceBanner(Boolean(data.maintenance_active));
@@ -1006,7 +1006,7 @@ function initHardeningGenerator() {
         });
 
         const warnings = Array.isArray(activeData.warnings) ? activeData.warnings : [];
-        envWarningsEl.classList.toggle('d-none', warnings.length === 0);
+        envWarningsEl.classList.toggle('is-hidden', warnings.length === 0);
         envWarningsEl.innerHTML = warnings.map((w) => `
             <div class="adm-set-env-warning">
                 ${SVG_ICONS.warning}
@@ -1046,10 +1046,10 @@ function initHardeningGenerator() {
     function syncTierFields(tier) {
         const showMig = tier !== 'a';
         const showAud = tier === 'c';
-        if (migBox) migBox.classList.toggle('d-none', !showMig);
-        if (migPassBox) migPassBox.classList.toggle('d-none', !showMig);
-        if (audBox) audBox.classList.toggle('d-none', !showAud);
-        if (audPassBox) audPassBox.classList.toggle('d-none', !showAud);
+        if (migBox) migBox.classList.toggle('is-hidden', !showMig);
+        if (migPassBox) migPassBox.classList.toggle('is-hidden', !showMig);
+        if (audBox) audBox.classList.toggle('is-hidden', !showAud);
+        if (audPassBox) audPassBox.classList.toggle('is-hidden', !showAud);
     }
 
     form.querySelectorAll('input[name="target_tier"]').forEach((radio) => {
@@ -1118,7 +1118,7 @@ function initHardeningGenerator() {
                 const envOut = document.getElementById('hardening-env-output');
                 const summary = document.getElementById('hardening-tier-summary');
 
-                if (resultsArea) resultsArea.classList.remove('d-none');
+                if (resultsArea) resultsArea.classList.remove('is-hidden');
                 if (sqlOut instanceof HTMLTextAreaElement) sqlOut.value = json.data.sql || '';
                 if (envOut instanceof HTMLTextAreaElement) envOut.value = json.data.env_snippet || '';
                 if (summary) {
@@ -1186,7 +1186,7 @@ function initHardeningGenerator() {
                 return;
             }
 
-            box.classList.remove('d-none');
+            box.classList.remove('is-hidden');
             verifyBtn.disabled = true;
             list.innerHTML = `<div class="text-muted">${SVG_ICONS.spinner} ${escapeHtmlText(t('admin_settings.hardening_running_checks'))}</div>`;
 
@@ -1279,18 +1279,18 @@ function initDatabaseMigrationWizard() {
         if (driver === 'sqlsrv') {
             portInput.value = '1433';
             if (portHint) portHint.textContent = t('admin_settings.mig_port_hint_sqlsrv');
-            if (sqlsrvOpt) sqlsrvOpt.classList.remove('d-none');
-            if (pgsqlOpt) pgsqlOpt.classList.add('d-none');
+            if (sqlsrvOpt) sqlsrvOpt.classList.remove('is-hidden');
+            if (pgsqlOpt) pgsqlOpt.classList.add('is-hidden');
         } else if (driver === 'pgsql') {
             portInput.value = '5432';
             if (portHint) portHint.textContent = t('admin_settings.mig_port_hint_pgsql');
-            if (sqlsrvOpt) sqlsrvOpt.classList.add('d-none');
-            if (pgsqlOpt) pgsqlOpt.classList.remove('d-none');
+            if (sqlsrvOpt) sqlsrvOpt.classList.add('is-hidden');
+            if (pgsqlOpt) pgsqlOpt.classList.remove('is-hidden');
         } else {
             portInput.value = '3306';
             if (portHint) portHint.textContent = t('admin_settings.mig_port_hint_mysql');
-            if (sqlsrvOpt) sqlsrvOpt.classList.add('d-none');
-            if (pgsqlOpt) pgsqlOpt.classList.add('d-none');
+            if (sqlsrvOpt) sqlsrvOpt.classList.add('is-hidden');
+            if (pgsqlOpt) pgsqlOpt.classList.add('is-hidden');
         }
     }
 
@@ -1416,7 +1416,7 @@ function initDatabaseMigrationWizard() {
             const detailLabel = document.getElementById('progress-detail-label');
             const consoleBox = document.getElementById('migration-console-log');
 
-            if (progressCard) progressCard.classList.remove('d-none');
+            if (progressCard) progressCard.classList.remove('is-hidden');
             if (consoleBox) consoleBox.textContent = '';
             if (testBtn instanceof HTMLButtonElement) testBtn.disabled = true;
             startBtn.disabled = true;
@@ -1859,7 +1859,7 @@ function initAppearanceSettings() {
         });
 
         if (customPanel) {
-            customPanel.classList.toggle('d-none', schemeVal !== 'custom');
+            customPanel.classList.toggle('is-hidden', schemeVal !== 'custom');
         }
 
         document.documentElement.setAttribute('data-color-scheme', schemeVal);

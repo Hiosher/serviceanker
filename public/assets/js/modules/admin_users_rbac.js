@@ -153,7 +153,7 @@ function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId,
         isFiltering = q !== '' || statusVal !== 'all';
 
         if (clearBtn) {
-            clearBtn.classList.toggle('d-none', !isFiltering);
+            clearBtn.classList.toggle('is-hidden', !isFiltering);
         }
 
         formEl.querySelectorAll(moduleSelector).forEach((modEl) => {
@@ -182,19 +182,19 @@ function setupCollapsibleMatrix({ formEl, storageKey, searchInputId, clearBtnId,
                 }
 
                 const matches = matchesText && matchesStatus;
-                item.classList.toggle('d-none', !matches);
+                item.classList.toggle('is-hidden', !matches);
                 if (matches) {
                     hasMatch = true;
                 }
             });
 
             if (isFiltering) {
-                modEl.classList.toggle('d-none', !hasMatch);
+                modEl.classList.toggle('is-hidden', !hasMatch);
                 if (hasMatch) {
                     modEl.open = true;
                 }
             } else {
-                modEl.classList.remove('d-none');
+                modEl.classList.remove('is-hidden');
             }
         });
 
@@ -350,7 +350,7 @@ function initDualControlMatrix() {
             parentLabel.classList.toggle('is-dc-active', cb.checked);
             const indicator = parentLabel.querySelector('[data-dc-indicator]');
             if (indicator) {
-                indicator.classList.toggle('d-none', !cb.checked);
+                indicator.classList.toggle('is-hidden', !cb.checked);
             }
         }
     }
@@ -451,7 +451,7 @@ function initSsoConnectionTest() {
         }
 
         setBtnLoading(true);
-        resultBox.classList.add('d-none');
+        resultBox.classList.add('is-hidden');
 
         const csrfToken =
             document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ||
@@ -554,7 +554,7 @@ function initRoleEditModal() {
         const { originalBase, assignedUsers, scAssignments } = currentRoleMeta;
 
         if (baseSelect.disabled || selectedBase === originalBase || assignedUsers <= 0) {
-            impactNotice.classList.add('d-none');
+            impactNotice.classList.add('is-hidden');
             impactText.textContent = '';
             return;
         }
@@ -581,7 +581,7 @@ function initRoleEditModal() {
         }
 
         impactText.textContent = parts.join(' ');
-        impactNotice.classList.remove('d-none');
+        impactNotice.classList.remove('is-hidden');
     }
 
     function populateModal(trigger) {
@@ -642,10 +642,10 @@ function initRoleEditModal() {
                         count: assignedUsers,
                     }
                 );
-                lockNotice.classList.remove('d-none');
+                lockNotice.classList.remove('is-hidden');
             }
             if (baseHint instanceof HTMLElement) {
-                baseHint.classList.add('d-none');
+                baseHint.classList.add('is-hidden');
                 baseHint.textContent = '';
             }
         } else {
@@ -654,16 +654,16 @@ function initRoleEditModal() {
             fallbackHidden.disabled = true;
 
             if (lockNotice instanceof HTMLElement && lockText instanceof HTMLElement) {
-                lockNotice.classList.add('d-none');
+                lockNotice.classList.add('is-hidden');
                 lockText.textContent = '';
             }
             if (baseHint instanceof HTMLElement) {
                 if (isSystemAdmin && assignedUsers > 0) {
                     baseHint.textContent = t('admin_rbac.role_base_privileged_disabled_hint');
-                    baseHint.classList.remove('d-none');
+                    baseHint.classList.remove('is-hidden');
                 } else {
                     baseHint.textContent = '';
-                    baseHint.classList.add('d-none');
+                    baseHint.classList.add('is-hidden');
                 }
             }
         }

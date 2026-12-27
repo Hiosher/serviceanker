@@ -103,7 +103,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
     <section class="card">
 
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('admin_templates.canned_responses.index.th_title_preview') ?></th>
@@ -206,7 +206,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
              aria-labelledby="cannedResponseModalTitle">
             <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
-                    <h3 id="cannedResponseModalTitle" class="mt-0 mb-0"><?= $editItem !== null ? _e('admin_templates.canned_responses.modal.title_edit') : _e('admin_templates.canned_responses.modal.title_create') ?></h3>
+                    <h3 id="cannedResponseModalTitle" class="mt-none mb-none"><?= $editItem !== null ? _e('admin_templates.canned_responses.modal.title_edit') : _e('admin_templates.canned_responses.modal.title_create') ?></h3>
                     <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-canned-response" aria-label="<?= _e('admin_templates.common.close') ?>"><?= svg_icon('x') ?></button>
                 </div>
 
@@ -215,7 +215,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
                       class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e((string) $csrfToken) ?>">
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cr-title"><?= _e('admin_templates.canned_responses.modal.field_title') ?></label>
                         <input type="text" id="cr-title" name="title" class="form-control" required maxlength="150"
                                value="<?= e((string) ($editItem?->title ?? '')) ?>"
@@ -223,14 +223,14 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="cr-category"><?= _e('admin_templates.canned_responses.modal.field_category') ?></label>
                             <input type="text" id="cr-category" name="category" class="form-control" required maxlength="64"
                                    value="<?= e((string) ($editItem?->category ?? __('admin_templates.common.default_category'))) ?>"
                                    placeholder="<?= _e('admin_templates.canned_responses.modal.field_category_ph') ?>">
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="cr-shortcut"><?= _e('admin_templates.canned_responses.modal.field_shortcut') ?></label>
                             <input type="text" id="cr-shortcut" name="shortcut" class="form-control text-mono" maxlength="32"
                                    value="<?= e((string) ($editItem?->shortcut ?? '')) ?>"
@@ -238,7 +238,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
                         </div>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cr-sc"><?= _e('admin_templates.canned_responses.modal.field_scope') ?></label>
                         <select id="cr-sc" name="service_center_id" class="form-control" data-searchable="true"<?= $isSystemAdmin ? '' : ' required' ?>>
                             <?php if ($isSystemAdmin): ?>
@@ -252,7 +252,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
                         </select>
                     </div>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cr-content"><?= _e('admin_templates.canned_responses.modal.field_content') ?></label>
                         <textarea id="cr-content" name="content" rows="7" class="form-control" required
                                   placeholder="<?= _e('admin_templates.canned_responses.modal.field_content_ph') ?>"><?= e((string) ($editItem?->content ?? '')) ?></textarea>
@@ -275,7 +275,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
                         </details>
                     <?php endif; ?>
 
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label class="adm-cr-check-label">
                             <input type="checkbox" name="is_active" value="1" <?= ($editItem === null || $editItem->isActive) ? 'checked' : '' ?>>
                             <span><?= _e('admin_templates.canned_responses.modal.field_active') ?></span>

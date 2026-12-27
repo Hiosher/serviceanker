@@ -178,13 +178,13 @@ $userRoleDisplay = $roleNameById[$user->roleId] ?? (string) $user->roleName;
     </form>
 
     <?php if (!$user->isManagedExternally() && $user->isActive): ?>
-        <form id="form-reset-password-mail" method="post" action="/admin/users/<?= (int) $user->id ?>/send-password-reset" class="d-none">
+        <form id="form-reset-password-mail" method="post" action="/admin/users/<?= (int) $user->id ?>/send-password-reset" class="is-hidden">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
         </form>
     <?php endif; ?>
 
     <?php if ($user->failedLoginAttempts > 0 || $user->lockedUntil !== null): ?>
-        <form id="form-reset-failed-logins" method="post" action="/admin/users/<?= (int) $user->id ?>/reset-failed-logins" class="d-none">
+        <form id="form-reset-failed-logins" method="post" action="/admin/users/<?= (int) $user->id ?>/reset-failed-logins" class="is-hidden">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
         </form>
     <?php endif; ?>

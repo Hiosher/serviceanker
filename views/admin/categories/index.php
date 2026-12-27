@@ -80,7 +80,7 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
 
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th class="adm-cat-col-sort"><?= _e('admin.categories.th_sort') ?></th>

@@ -137,7 +137,7 @@ foreach ($groupedPermissions as $perms) {
     <?php endif; ?>
 
     <div class="card">
-        <div class="card-header flex-between justify-content-end">
+        <div class="card-header flex-between flex-end">
             <span class="badge badge-warning"><?= _e('admin.roles.dual_control.badge_pam') ?></span>
         </div>
 
@@ -165,7 +165,7 @@ foreach ($groupedPermissions as $perms) {
                         <span class="adm-rbac-search-icon"><?= svg_icon('search') ?></span>
                         <input type="text" id="dc-search-input" class="form-control form-control-sm adm-rbac-search-input" placeholder="<?= _e('admin.roles.matrix.search_ph') ?>">
                     </div>
-                    <button type="button" class="btn btn-sm btn-ghost d-none" id="btn-clear-search" title="<?= _e('admin.roles.matrix.clear_search') ?>">
+                    <button type="button" class="btn btn-sm btn-ghost is-hidden" id="btn-clear-search" title="<?= _e('admin.roles.matrix.clear_search') ?>">
                         <?= svg_icon('x') ?>
                     </button>
                 </div>
@@ -233,7 +233,7 @@ foreach ($groupedPermissions as $perms) {
                                                 <?php if ($isImmutableDc): ?>
                                                     <span class="badge badge-revisor"><?= svg_icon('lock') ?> <?= _e('admin.roles.matrix.badge_4ap') ?></span>
                                                 <?php else: ?>
-                                                    <span class="badge badge-revisor<?= $isDc ? '' : ' d-none' ?>" data-dc-indicator="true"><?= _e('admin.roles.matrix.badge_4ap') ?></span>
+                                                    <span class="badge badge-revisor<?= $isDc ? '' : ' is-hidden' ?>" data-dc-indicator="true"><?= _e('admin.roles.matrix.badge_4ap') ?></span>
                                                 <?php endif; ?>
                                                 <?php if ($pendingRemoval !== null): ?>
                                                     <span class="badge badge-warning"><?= _e('admin.roles.dual_control.badge_removal_pending') ?></span>

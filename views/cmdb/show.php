@@ -96,7 +96,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
             <dl class="meta-list">
                 <dt><?= _e('cmdb.show.disposal_company') ?></dt>
-                <dd class="fw-bold"><?= e($disposal->disposalCompany) ?></dd>
+                <dd class="text-bold"><?= e($disposal->disposalCompany) ?></dd>
 
                 <dt><?= _e('cmdb.show.disposal_cert') ?></dt>
                 <dd class="text-mono"><?= e($disposal->certificateNumber) ?></dd>
@@ -145,7 +145,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <dd><?= e($ci->type->label()) ?></dd>
 
                 <dt><?= _e('cmdb.show.meta_asset_tag') ?></dt>
-                <dd class="text-mono fw-bold"><?= e($ci->assetTag ?? '–') ?></dd>
+                <dd class="text-mono text-bold"><?= e($ci->assetTag ?? '–') ?></dd>
 
                 <dt><?= _e('cmdb.show.meta_barcode') ?></dt>
                 <dd class="text-mono"><?= e($ci->barcodeData ?? '–') ?></dd>
@@ -190,9 +190,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <?php if (!empty($ci->attributes)): ?>
                 <hr class="section-divider">
                 <div class="flex-between mb-lg">
-                    <h4 class="mt-0 mb-0"><?= _e('cmdb.show.attributes_heading', ['type' => $ci->type->label()]) ?></h4>
+                    <h4 class="mt-none mb-none"><?= _e('cmdb.show.attributes_heading', ['type' => $ci->type->label()]) ?></h4>
                     <?php if ($canEditCi): ?>
-                        <button type="button" class="btn btn-link btn-sm p-0" data-modal-open="modal-edit-ci"><?= _e('cmdb.common.btn_edit') ?></button>
+                        <button type="button" class="btn btn-link btn-sm p-none" data-modal-open="modal-edit-ci"><?= _e('cmdb.common.btn_edit') ?></button>
                     <?php endif; ?>
                 </div>
                 <?php
@@ -251,7 +251,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <form method="post" action="/cmdb/<?= (int) $ci->id ?>/status" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="status"><?= _e('cmdb.show.status_new_label') ?></label>
                     <select id="status" name="status" class="form-control" required>
                         <?php foreach ($ciStatuses as $st): ?>
@@ -262,7 +262,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     </select>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="reason"><?= _e('cmdb.show.status_reason_label') ?></label>
                     <input type="text" id="reason" name="reason" class="form-control" placeholder="<?= _e('cmdb.show.status_reason_ph') ?>">
                 </div>
@@ -286,7 +286,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <?php endif; ?>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.show.rel_col_parent') ?></th>
@@ -304,7 +304,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <?php foreach ($relationships as $rel): ?>
                         <tr>
                             <td>
-                                <a href="/cmdb/<?= (int) $rel->parentCiId ?>" class="fw-bold">
+                                <a href="/cmdb/<?= (int) $rel->parentCiId ?>" class="text-bold">
                                     <?= e($rel->parentCiNumber) ?> (<?= e($rel->parentCiName) ?>)
                                 </a>
                             </td>
@@ -312,7 +312,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                                 <span class="badge badge-neutral"><?= e($rel->relationType->label()) ?></span>
                             </td>
                             <td>
-                                <a href="/cmdb/<?= (int) $rel->childCiId ?>" class="fw-bold">
+                                <a href="/cmdb/<?= (int) $rel->childCiId ?>" class="text-bold">
                                     <?= e($rel->childCiNumber) ?> (<?= e($rel->childCiName) ?>)
                                 </a>
                             </td>
@@ -342,7 +342,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <?php if (!empty($canViewContracts)): ?>
             <h4><?= _e('cmdb.show.linked_contracts_heading', ['count' => count($linkedContracts)]) ?></h4>
             <div class="table-responsive mb-lg">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('cmdb.show.contract_col_number') ?></th>
@@ -359,7 +359,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php else: ?>
                             <?php foreach ($linkedContracts as $c): ?>
                                 <tr>
-                                    <td><a href="/contracts/<?= (int) $c->id ?>" class="text-mono fw-bold"><?= e($c->contractNumber) ?></a></td>
+                                    <td><a href="/contracts/<?= (int) $c->id ?>" class="text-mono text-bold"><?= e($c->contractNumber) ?></a></td>
                                     <td><a href="/contracts/<?= (int) $c->id ?>"><?= e($c->title) ?></a></td>
                                     <td><span class="badge <?= e($c->contractType->badgeClass()) ?>"><?= e($c->contractType->label()) ?></span></td>
                                     <td><?= e($c->vendorName) ?></td>
@@ -376,7 +376,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <?php if (!empty($canViewLicenses)): ?>
             <h4><?= _e('cmdb.show.assigned_licenses_heading', ['count' => count($assignedLicenses)]) ?></h4>
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('cmdb.show.license_col_software') ?></th>
@@ -390,7 +390,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php else: ?>
                             <?php foreach ($assignedLicenses as $lic): ?>
                                 <tr>
-                                    <td><a href="/licenses/<?= (int) $lic->licenseId ?>" class="fw-bold"><?= e($lic->licenseName ?? __('cmdb.common.license_fallback_id', ['id' => (int) $lic->licenseId])) ?></a></td>
+                                    <td><a href="/licenses/<?= (int) $lic->licenseId ?>" class="text-bold"><?= e($lic->licenseName ?? __('cmdb.common.license_fallback_id', ['id' => (int) $lic->licenseId])) ?></a></td>
                                     <td><?= e(format_datetime($lic->assignedAt)) ?></td>
                                     <td class="text-right"><a href="/licenses/<?= (int) $lic->licenseId ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_open_license_pool') ?></a></td>
                                 </tr>
@@ -416,7 +416,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('cmdb.show.ticket_col_number') ?></th>
@@ -445,13 +445,13 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                             }
                             ?>
                             <tr>
-                                <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>" class="text-mono fw-bold"><?= e((string) ($rt['ticket_number'] ?? ('#' . ($rt['id'] ?? 0)))) ?></a></td>
+                                <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>" class="text-mono text-bold"><?= e((string) ($rt['ticket_number'] ?? ('#' . ($rt['id'] ?? 0)))) ?></a></td>
                                 <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>"><?= e((string) ($rt['title'] ?? '')) ?></a></td>
                                 <td>
                                     <?php if ($rtType !== null): ?>
                                         <span class="badge badge-neutral"><?= e($rtType->label()) ?></span>
                                     <?php else: ?>
-                                        <span class="text-muted small"><?= e((string) ($rt['type'] ?? '–')) ?></span>
+                                        <span class="text-muted text-sm"><?= e((string) ($rt['type'] ?? '–')) ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -461,7 +461,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                                         <span class="badge badge-neutral"><?= e((string) ($rt['status'] ?? '–')) ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="small text-mono"><?= e($rtCreatedFormatted) ?></td>
+                                <td class="text-sm text-mono"><?= e($rtCreatedFormatted) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -480,7 +480,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('cmdb.show.change_col_number') ?></th>
@@ -497,18 +497,18 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <?php else: ?>
                         <?php foreach ($linkedChanges as $chg): ?>
                             <tr>
-                                <td><a href="/changes/<?= (int) $chg->id ?>" class="text-mono fw-bold"><?= e($chg->changeNumber) ?></a></td>
+                                <td><a href="/changes/<?= (int) $chg->id ?>" class="text-mono text-bold"><?= e($chg->changeNumber) ?></a></td>
                                 <td><a href="/changes/<?= (int) $chg->id ?>"><?= e($chg->title) ?></a></td>
                                 <td><span class="badge <?= e($chg->changeCategory->badgeClass()) ?>"><?= e($chg->changeCategory->label()) ?></span></td>
                                 <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
-                                <td class="small">
+                                <td class="text-sm">
                                     <?= e(format_datetime($chg->plannedStartAt)) ?> – <?= e(format_datetime($chg->plannedEndAt)) ?>
                                 </td>
                                 <td>
                                     <?php if ($chg->outcome !== null): ?>
                                         <span class="badge <?= e($chg->outcome->badgeClass()) ?>"><?= e($chg->outcome->label()) ?></span>
                                     <?php else: ?>
-                                        <span class="text-muted small">–</span>
+                                        <span class="text-muted text-sm">–</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -544,7 +544,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <?php if ($canManageSbom && !empty($securityCriticalities) && !empty($networkExposures)): ?>
             <form method="post" action="/cmdb/<?= (int) $ci->id ?>/security-classification" class="filter-bar mb-lg">
                 <?= \App\Core\Csrf::tokenField() ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ci_security_criticality"><?= _e('cmdb.show.meta_security_criticality') ?></label>
                     <select id="ci_security_criticality" name="security_criticality" class="form-control">
                         <?php foreach ($securityCriticalities as $crit): ?>
@@ -552,7 +552,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ci_network_exposure"><?= _e('cmdb.show.meta_network_exposure') ?></label>
                     <select id="ci_network_exposure" name="network_exposure" class="form-control">
                         <?php foreach ($networkExposures as $exp): ?>
@@ -560,7 +560,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <button type="submit" class="btn btn-secondary btn-sm"><?= _e('cmdb.show.btn_save_security_classification') ?></button>
                 </div>
             </form>
@@ -569,7 +569,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <?php if ($canViewVulnerabilities): ?>
             <h4><?= _e('cmdb.show.open_vulns_heading', ['count' => count($openVulnerabilities)]) ?></h4>
             <div class="table-responsive mb-lg">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('cmdb.show.vuln_col_number') ?></th>
@@ -585,7 +585,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php else: ?>
                             <?php foreach ($openVulnerabilities as $vf): ?>
                                 <tr>
-                                    <td><a href="/vulnerabilities/findings/<?= (int) $vf->id ?>" class="text-mono fw-bold"><?= e($vf->findingNumber) ?></a></td>
+                                    <td><a href="/vulnerabilities/findings/<?= (int) $vf->id ?>" class="text-mono text-bold"><?= e($vf->findingNumber) ?></a></td>
                                     <td>
                                         <a href="/vulnerabilities/findings/<?= (int) $vf->id ?>"><?= e($vf->title) ?></a>
                                         <?php if ($vf->isKev): ?>
@@ -616,7 +616,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <?php if (!empty($sbomDocuments)): ?>
             <h4><?= svg_icon('file-text') ?> <?= _e('cmdb.show.sbom_documents_heading', ['count' => count($sbomDocuments)]) ?></h4>
             <div class="table-responsive mb-lg">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('cmdb.show.sbom_doc_col_name') ?></th>
@@ -630,11 +630,11 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <tbody>
                         <?php foreach ($sbomDocuments as $sDoc): ?>
                             <tr>
-                                <td class="fw-bold text-mono"><?= e($sDoc->documentName) ?></td>
+                                <td class="text-bold text-mono"><?= e($sDoc->documentName) ?></td>
                                 <td><span class="badge badge-neutral"><?= e($sDoc->sourceType->label()) ?></span></td>
                                 <td><span class="badge badge-info"><?= e(format_number($sDoc->componentCount, 0)) ?></span></td>
                                 <td><?= e(format_datetime($sDoc->lastSeenAt)) ?></td>
-                                <td class="text-mono small sbom-doc-hash" title="<?= e($sDoc->documentHash ?? '') ?>">
+                                <td class="text-mono text-sm sbom-doc-hash" title="<?= e($sDoc->documentHash ?? '') ?>">
                                     <?= $sDoc->documentHash !== null ? e(substr($sDoc->documentHash, 0, 12)) . '...' : '–' ?>
                                 </td>
                                 <td class="text-right">
@@ -665,14 +665,14 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 
         <?php if ($sbomTotalCount > 0 || $hasSbomFilter): ?>
             <form method="get" action="<?= safe_href('/cmdb/' . (int) $ci->id) ?>#ci-security-sbom" class="filter-bar mb-md">
-                <div class="form-group filter-field mb-0">
+                <div class="form-group filter-field mb-none">
                     <label for="sbom_filter_q"><?= _e('cmdb.show.sbom_filter_search') ?></label>
                     <input type="search" id="sbom_filter_q" name="sbom_q" class="form-control form-control-sm"
                            value="<?= e($sbomSearch) ?>"
                            placeholder="<?= _e('cmdb.show.sbom_filter_search_ph') ?>">
                 </div>
                 <?php if (!empty($sbomEcosystems)): ?>
-                    <div class="form-group filter-field mb-0">
+                    <div class="form-group filter-field mb-none">
                         <label for="sbom_filter_eco"><?= _e('cmdb.show.sbom_ecosystem_label') ?></label>
                         <select id="sbom_filter_eco" name="sbom_eco" class="form-control form-control-sm">
                             <option value=""><?= _e('cmdb.show.sbom_filter_all_ecosystems') ?></option>
@@ -683,7 +683,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     </div>
                 <?php endif; ?>
                 <?php if (!empty($sbomDocuments)): ?>
-                    <div class="form-group filter-field mb-0">
+                    <div class="form-group filter-field mb-none">
                         <label for="sbom_filter_doc"><?= _e('cmdb.show.sbom_filter_document') ?></label>
                         <select id="sbom_filter_doc" name="sbom_doc" class="form-control form-control-sm">
                             <option value=""><?= _e('cmdb.show.sbom_filter_all_documents') ?></option>
@@ -704,7 +704,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <?php endif; ?>
 
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('cmdb.show.sbom_col_product') ?></th>
@@ -727,7 +727,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <?php else: ?>
                         <?php foreach ($softwareComponents as $comp): ?>
                             <tr>
-                                <td class="fw-bold">
+                                <td class="text-bold">
                                     <?= e($comp->product) ?>
                                     <?php if ($comp->ecosystem !== null && $comp->ecosystem !== ''): ?>
                                         <span class="badge badge-neutral"><?= e($comp->ecosystem) ?></span>
@@ -735,11 +735,11 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                                 </td>
                                 <td><?= e($comp->vendor ?? '–') ?></td>
                                 <td class="text-mono"><?= e($comp->version ?? '–') ?></td>
-                                <td class="text-mono small"><?= e($comp->purl ?? $comp->cpe23 ?? '–') ?></td>
+                                <td class="text-mono text-sm"><?= e($comp->purl ?? $comp->cpe23 ?? '–') ?></td>
                                 <td>
                                     <span class="badge badge-neutral"><?= e($comp->sourceType->label()) ?></span>
                                     <?php if ($comp->sbomDocumentName !== null && $comp->sbomDocumentName !== ''): ?>
-                                        <div class="text-muted small text-mono"><?= e($comp->sbomDocumentName) ?></div>
+                                        <div class="text-muted text-sm text-mono"><?= e($comp->sbomDocumentName) ?></div>
                                     <?php endif; ?>
                                 </td>
                                 <?php if ($canManageSbom): ?>
@@ -870,17 +870,17 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         </dl>
 
         <?php if ($ci->accessControlStatus === \App\Enums\CiAccessControlStatus::NO): ?>
-            <p class="text-muted mb-0 mt-sm"><?= _e('irm.schedules.access_control_no_hint') ?></p>
+            <p class="text-muted mb-none mt-sm"><?= _e('irm.schedules.access_control_no_hint') ?></p>
         <?php elseif ($ci->accessControlStatus === \App\Enums\CiAccessControlStatus::UNKNOWN): ?>
-            <p class="text-muted mb-0 mt-sm"><?= _e('irm.schedules.access_control_unknown_hint') ?></p>
+            <p class="text-muted mb-none mt-sm"><?= _e('irm.schedules.access_control_unknown_hint') ?></p>
         <?php endif; ?>
 
         <?php if ($irmCertScheduleRow->blockerMessage !== null && $irmCertScheduleRow->blockerMessage !== ''): ?>
-            <p class="text-danger mb-0 mt-sm"><?= svg_icon('warning') ?> <?= e($irmCertScheduleRow->blockerMessage) ?></p>
+            <p class="text-danger mb-none mt-sm"><?= svg_icon('warning') ?> <?= e($irmCertScheduleRow->blockerMessage) ?></p>
         <?php endif; ?>
 
         <?php if (!$irmCertScheduleRow->canEdit): ?>
-            <p class="text-muted mb-0 mt-sm"><?= _e('cmdb.show.irm_cert_schedule_readonly_hint') ?></p>
+            <p class="text-muted mb-none mt-sm"><?= _e('cmdb.show.irm_cert_schedule_readonly_hint') ?></p>
         <?php endif; ?>
     </div>
 </div>
@@ -889,7 +889,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <div id="modal-cmdb-irm-schedule" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('irm.schedules.modal_edit_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('irm.schedules.modal_edit_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-cmdb-irm-schedule" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="POST"
@@ -903,7 +903,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <input type="hidden" name="return_to" value="cmdb">
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cmdb_sched_interval"><?= _e('irm.schedules.field_interval') ?></label>
                     <select id="cmdb_sched_interval" name="interval_type" class="form-control" data-schedule-interval="true" required>
                         <?php foreach ($ciSchedIntervals as $iv): ?>
@@ -911,7 +911,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0" data-schedule-active-field="true">
+                <div class="form-group mb-none" data-schedule-active-field="true">
                     <label for="cmdb_sched_type"><?= _e('irm.schedules.field_campaign_type') ?></label>
                     <select id="cmdb_sched_type" name="campaign_type" class="form-control" data-schedule-type="true">
                         <?php foreach ($ciSchedCampTypes as $ct): ?>
@@ -922,14 +922,14 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
 
             <div class="grid-two-col" data-schedule-active-field="true">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cmdb_sched_next_due"><?= _e('irm.schedules.field_next_due_date') ?></label>
                     <input type="date" id="cmdb_sched_next_due" name="next_due_date" class="form-control"
                            data-schedule-due="true"
                            value="<?= e($ciSched?->nextDueDate ?? '') ?>">
                     <small class="text-muted"><?= _e('irm.schedules.field_next_due_hint') ?></small>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cmdb_sched_deadline_days"><?= _e('irm.schedules.field_deadline_override') ?></label>
                     <input type="number" id="cmdb_sched_deadline_days" name="deadline_days_override" class="form-control" min="1" max="365"
                            value="<?= $ciSched?->deadlineDaysOverride !== null ? (int) $ciSched->deadlineDaysOverride : '' ?>"
@@ -937,7 +937,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </div>
             </div>
 
-            <div class="form-group mb-0" data-schedule-active-field="true">
+            <div class="form-group mb-none" data-schedule-active-field="true">
                 <label for="cmdb_sched_reviewer"><?= _e('irm.schedules.field_default_reviewer') ?></label>
                 <select id="cmdb_sched_reviewer" name="default_reviewer_id" class="form-control">
                     <option value=""><?= _e('irm.schedules.field_default_reviewer_auto') ?></option>
@@ -949,14 +949,14 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </select>
             </div>
 
-            <div class="form-group mb-0 <?= $ciSchedType->requiresSnapshot() && $ciSchedInterval->isScheduled() ? '' : 'd-none' ?>" data-schedule-soll-ist-only="true">
+            <div class="form-group mb-none <?= $ciSchedType->requiresSnapshot() && $ciSchedInterval->isScheduled() ? '' : 'is-hidden' ?>" data-schedule-soll-ist-only="true">
                 <label class="checkbox-label">
                     <input type="checkbox" id="cmdb_sched_auto_snapshot" name="auto_start_on_fresh_snapshot" value="1" <?= ($ciSched === null || $ciSched->autoStartOnFreshSnapshot) ? 'checked' : '' ?>>
                     <span><?= _e('irm.schedules.field_auto_start_snapshot') ?></span>
                 </label>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="cmdb_sched_reason" data-schedule-reason-label="true"><?= _e('irm.schedules.field_change_reason') ?></label>
                 <textarea id="cmdb_sched_reason" name="change_reason" class="form-control" rows="2"
                           data-schedule-reason-input="true"
@@ -977,7 +977,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <div id="modal-cmdb-access-control" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('irm.schedules.modal_access_control_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('irm.schedules.modal_access_control_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-cmdb-access-control" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="POST"
@@ -988,7 +988,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <?= \App\Core\Csrf::tokenField() ?>
             <input type="hidden" name="return_to" value="cmdb">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="cmdb_ac_status_select"><?= _e('cmdb.form.access_control_status') ?></label>
                 <select id="cmdb_ac_status_select" name="access_control_status" class="form-control" data-ac-status-select="true" required>
                     <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
@@ -999,7 +999,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </select>
             </div>
 
-            <div class="form-group mb-0 d-none" data-ac-reason-group="true">
+            <div class="form-group mb-none is-hidden" data-ac-reason-group="true">
                 <label for="cmdb_ac_reason_input" data-ac-reason-label="true"><?= _e('cmdb.form.access_control_change_reason') ?></label>
                 <textarea id="cmdb_ac_reason_input" name="reason" class="form-control" rows="2"
                           data-ac-reason-input="true"
@@ -1025,9 +1025,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </a>
         <?php endif; ?>
     </div>
-    <div class="card-body p-0">
+    <div class="card-body p-none">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('cmdb.show.irm_connectors_col_name') ?></th>
@@ -1072,7 +1072,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
          data-ci-name="<?= e($ci->name) ?>"
          data-base-url="<?= e($sbomBaseUrlVal) ?>">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_sbom_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.show.modal_sbom_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-upload-sbom" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
@@ -1088,11 +1088,11 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <div data-sbom-tab-panel="upload">
             <form method="post" action="<?= safe_href('/cmdb/' . (int) $ci->id . '/sbom/upload') ?>" enctype="multipart/form-data" class="form-stack">
                 <?= \App\Core\Csrf::tokenField() ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sbom_file"><?= _e('cmdb.show.sbom_file_label') ?></label>
                     <input type="file" id="sbom_file" name="sbom_file" class="form-control" accept=".json,application/json" required>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <input type="hidden" name="sync_os_metadata" value="0">
                     <label class="checkbox-label">
                         <input type="checkbox" name="sync_os_metadata" value="1" checked>
@@ -1117,7 +1117,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sbom_linux_mode"><?= _e('cmdb.show.sbom_linux_mode_label') ?></label>
                     <select id="sbom_linux_mode" class="form-control form-control-sm" data-sbom-mode="true">
                         <option value="local"><?= _e('cmdb.show.sbom_linux_mode_local') ?></option>
@@ -1125,14 +1125,14 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <option value="push_fleet"><?= _e('cmdb.show.sbom_linux_mode_push_fleet') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sbom_linux_doc"><?= _e('cmdb.show.sbom_linux_doc_label') ?></label>
                     <input type="text" id="sbom_linux_doc" class="form-control form-control-sm text-mono"
                            value="linux-os-sbom.cdx.json" data-sbom-doc-input="true">
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="sbom_linux_scan_path"><?= _e('cmdb.show.sbom_linux_scan_path_label') ?></label>
                 <input type="text" id="sbom_linux_scan_path" class="form-control form-control-sm text-mono"
                        placeholder="/var/www,/opt/app" data-sbom-scan-path="true">
@@ -1157,9 +1157,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </label>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <div class="flex-between mb-sm">
-                    <label class="mb-0"><?= _e('cmdb.show.sbom_linux_cmd_label') ?></label>
+                    <label class="mb-none"><?= _e('cmdb.show.sbom_linux_cmd_label') ?></label>
                     <button type="button" class="btn btn-outline btn-xs" data-sbom-copy="script">
                         <?= svg_icon('copy') ?> <?= _e('cmdb.show.sbom_linux_copy_btn') ?>
                     </button>
@@ -1169,9 +1169,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 
             <details class="cmdb-extra-details">
                 <summary><?= _e('cmdb.show.sbom_linux_alt_summary') ?></summary>
-                <div class="form-group mt-sm mb-0">
+                <div class="form-group mt-sm mb-none">
                     <div class="flex-between mb-sm">
-                        <span class="text-muted small"><?= _e('cmdb.show.sbom_linux_alt_hint') ?></span>
+                        <span class="text-muted text-sm"><?= _e('cmdb.show.sbom_linux_alt_hint') ?></span>
                         <button type="button" class="btn btn-outline btn-xs" data-sbom-copy="alt">
                             <?= svg_icon('copy') ?> <?= _e('cmdb.show.sbom_linux_copy_btn') ?>
                         </button>
@@ -1190,36 +1190,36 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <div id="modal-add-component" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_component_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.show.modal_component_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-add-component" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/cmdb/<?= (int) $ci->id ?>/components" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="comp_product"><?= _e('cmdb.show.sbom_col_product') ?></label>
                     <input type="text" id="comp_product" name="product" class="form-control" required placeholder="openssl">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="comp_vendor"><?= _e('cmdb.show.sbom_col_vendor') ?></label>
                     <input type="text" id="comp_vendor" name="vendor" class="form-control" placeholder="openssl">
                 </div>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="comp_version"><?= _e('cmdb.show.sbom_col_version') ?></label>
                     <input type="text" id="comp_version" name="version" class="form-control" placeholder="3.0.12">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="comp_ecosystem"><?= _e('cmdb.show.sbom_ecosystem_label') ?></label>
                     <input type="text" id="comp_ecosystem" name="ecosystem" class="form-control" placeholder="deb / npm / maven">
                 </div>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="comp_cpe23">CPE 2.3</label>
                 <input type="text" id="comp_cpe23" name="cpe23" class="form-control text-mono" placeholder="cpe:2.3:a:openssl:openssl:3.0.12:*:*:*:*:*:*:*">
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="comp_purl">Package URL (PURL)</label>
                 <input type="text" id="comp_purl" name="purl" class="form-control text-mono" placeholder="pkg:deb/debian/openssl@3.0.12">
             </div>
@@ -1235,18 +1235,18 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <div id="modal-add-relation" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_relation_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.show.modal_relation_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-add-relation" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/cmdb/<?= (int) $ci->id ?>/relationships" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('cmdb.show.modal_relation_parent') ?></label>
                 <input type="text" class="form-control" value="<?= e($ci->ciNumber) ?> – <?= e($ci->name) ?>" disabled>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="relation_type"><?= _e('cmdb.show.modal_relation_type') ?></label>
                 <select id="relation_type" name="relation_type" class="form-control" required>
                     <?php foreach ($relationTypes as $rt): ?>
@@ -1255,7 +1255,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="child_ci_id"><?= _e('cmdb.show.modal_relation_child') ?></label>
                 <select id="child_ci_id" name="child_ci_id" class="form-control" required>
                     <option value=""><?= _e('cmdb.common.none_selected') ?></option>
@@ -1280,7 +1280,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <div id="modal-dispose-asset" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0 text-danger"><?= _e('cmdb.show.modal_dispose_title') ?></h3>
+            <h3 class="mt-none mb-none text-danger"><?= _e('cmdb.show.modal_dispose_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-dispose-asset" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <p class="text-muted">
@@ -1289,17 +1289,17 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <form method="post" action="/cmdb/<?= (int) $ci->id ?>/dispose" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="disposal_company"><?= _e('cmdb.show.dispose_company_label') ?></label>
                 <input type="text" id="disposal_company" name="disposal_company" class="form-control" required placeholder="<?= _e('cmdb.show.dispose_company_ph') ?>">
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="certificate_number"><?= _e('cmdb.show.dispose_cert_label') ?></label>
                     <input type="text" id="certificate_number" name="certificate_number" class="form-control text-mono" required placeholder="<?= _e('cmdb.show.dispose_cert_ph') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="security_level"><?= _e('cmdb.show.dispose_level_label') ?></label>
                     <select id="security_level" name="security_level" class="form-control" required>
                         <option value="H-5"><?= _e('cmdb.show.dispose_level_h5') ?></option>
@@ -1311,7 +1311,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="disposal_date"><?= _e('cmdb.show.dispose_date_label') ?></label>
                 <input type="date" id="disposal_date" name="disposal_date" class="form-control" required value="<?= e(date('Y-m-d')) ?>">
             </div>
@@ -1327,7 +1327,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <div id="modal-edit-ci" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.show.modal_edit_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.show.modal_edit_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-edit-ci" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post"
@@ -1343,29 +1343,29 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_ci_number"><?= _e('cmdb.form.ci_number') ?></label>
                     <input type="text" id="edit_ci_number" name="ci_number" class="form-control" required value="<?= e($ci->ciNumber) ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_name"><?= _e('cmdb.form.name') ?></label>
                     <input type="text" id="edit_name" name="name" class="form-control" required value="<?= e($ci->name) ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_asset_tag"><?= _e('cmdb.form.asset_tag') ?></label>
                     <input type="text" id="edit_asset_tag" name="asset_tag" class="form-control" value="<?= e($ci->assetTag ?? '') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_barcode_data"><?= _e('cmdb.form.barcode') ?></label>
                     <input type="text" id="edit_barcode_data" name="barcode_data" class="form-control" value="<?= e($ci->barcodeData ?? '') ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_type"><?= _e('cmdb.form.type') ?></label>
                     <select id="edit_type" name="type" class="form-control" data-cmdb-type-select="true" required>
                         <?php foreach (($ciTypes ?? \App\Enums\CiType::cases()) as $t): ?>
@@ -1373,7 +1373,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_status"><?= _e('cmdb.form.status') ?></label>
                     <select id="edit_status" name="status" class="form-control" required>
                         <?php foreach ($ciStatuses as $s): ?>
@@ -1384,7 +1384,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_access_control_status"><?= _e('cmdb.form.access_control_status') ?></label>
                     <select id="edit_access_control_status" name="access_control_status" class="form-control" data-ac-status-select="true">
                         <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
@@ -1394,7 +1394,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0 d-none" data-ac-reason-group="true">
+                <div class="form-group mb-none is-hidden" data-ac-reason-group="true">
                     <label for="edit_access_control_change_reason" data-ac-reason-label="true"><?= _e('cmdb.form.access_control_change_reason') ?></label>
                     <input type="text" id="edit_access_control_change_reason" name="access_control_change_reason" class="form-control"
                            data-ac-reason-input="true"
@@ -1403,17 +1403,17 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_ip_address"><?= _e('cmdb.form.ip_address') ?></label>
                     <input type="text" id="edit_ip_address" name="ip_address" class="form-control" value="<?= e($ci->ipAddress ?? '') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_location"><?= _e('cmdb.form.location') ?></label>
                     <input type="text" id="edit_location" name="location" class="form-control" value="<?= e($ci->location ?? '') ?>">
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="edit_business_owner_position_id"><?= _e('cmdb.form.business_owner_org') ?></label>
                 <select id="edit_business_owner_position_id" name="business_owner_position_id" class="form-control" data-searchable="true">
                     <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -1428,7 +1428,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_technical_owner_position_id"><?= _e('cmdb.form.technical_owner') ?></label>
                     <select id="edit_technical_owner_position_id" name="technical_owner_position_id" class="form-control" data-searchable="true">
                         <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -1441,7 +1441,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endif; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="edit_access_manager_position_id"><?= _e('cmdb.form.access_manager') ?></label>
                     <select id="edit_access_manager_position_id" name="access_manager_position_id" class="form-control" data-searchable="true">
                         <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -1465,7 +1465,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 
             <details class="cmdb-extra-details" id="modal-extra-attributes-details" data-cmdb-extra-details="true">
                 <summary><?= _e('cmdb.form.extra_attributes_summary') ?></summary>
-                <div class="form-group mt-lg mb-0">
+                <div class="form-group mt-lg mb-none">
                     <textarea id="edit_attributes" name="attributes" class="form-control text-mono" data-cmdb-extra-textarea="true" rows="2" placeholder="<?= _e('cmdb.form.extra_attributes_ph') ?>"></textarea>
                 </div>
             </details>

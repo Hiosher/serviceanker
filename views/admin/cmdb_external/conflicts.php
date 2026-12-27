@@ -34,7 +34,7 @@ $canResolveConflicts = !is_revisor() && Session::hasPermission('cmdb.external.re
                     <?= svg_icon('check-circle') ?>
                 </div>
                 <h3 class="text-success"><?= _e('cmdb.external.conflicts.empty_title') ?></h3>
-                <p class="text-muted mb-0"><?= _e('cmdb.external.conflicts.empty_desc') ?></p>
+                <p class="text-muted mb-none"><?= _e('cmdb.external.conflicts.empty_desc') ?></p>
             </div>
         <?php else: ?>
             <div class="adm-cmdb-conflict-list">

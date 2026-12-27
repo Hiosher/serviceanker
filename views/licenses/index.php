@@ -94,7 +94,7 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
 
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.licenses.index.col_name') ?></th>
@@ -123,7 +123,7 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
                         ?>
                         <tr>
                             <td>
-                                <a href="/licenses/<?= (int) $license->id ?>" class="fw-bold">
+                                <a href="/licenses/<?= (int) $license->id ?>" class="text-bold">
                                     <?= e($license->name) ?>
                                 </a>
                             </td>
@@ -148,7 +148,7 @@ $complianceRateFormatted = format_number($complianceRate, floor($complianceRate)
                             <td>
                                 <strong><?= (int) $license->totalQuantity ?></strong> /
                                 <span><?= (int) $license->assignedCount ?></span> /
-                                <span class="<?= $license->getAvailableQuantity() < 0 ? 'text-danger fw-bold' : '' ?>">
+                                <span class="<?= $license->getAvailableQuantity() < 0 ? 'text-danger text-bold' : '' ?>">
                                     <?= (int) $license->getAvailableQuantity() ?>
                                 </span>
                             </td>

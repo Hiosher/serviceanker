@@ -69,7 +69,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
         <form method="post" action="/admin/vulnerabilities/sla" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('vulnerabilities.admin.sla_col_level') ?></th>
@@ -84,7 +84,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                         <?php foreach (['kev_emergency', 'critical', 'high', 'medium', 'low', 'info'] as $lvl): ?>
                             <?php $pol = $slaPolicies[$lvl] ?? null; ?>
                             <tr>
-                                <td class="fw-bold text-mono"><?= e($lvl) ?></td>
+                                <td class="text-bold text-mono"><?= e($lvl) ?></td>
                                 <td><input type="number" name="hours_<?= e($lvl) ?>" class="form-control form-control-sm" min="0" max="87600" value="<?= (int) ($pol?->remediationHours ?? 168) ?>"></td>
                                 <td><input type="number" name="warn_<?= e($lvl) ?>" class="form-control form-control-sm" min="0" max="99" value="<?= (int) ($pol?->warningBeforePercent ?? 75) ?>"></td>
                                 <td><input type="number" name="maxdays_<?= e($lvl) ?>" class="form-control form-control-sm" min="1" max="1095" value="<?= (int) ($pol?->maxRiskAcceptanceDays ?? 90) ?>"></td>
@@ -107,7 +107,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
         <a href="/vulnerabilities/triage?view=exclusions" class="btn btn-outline btn-xs"><?= svg_icon('ban') ?> <?= _e('vulnerabilities.exclusions.btn_manage_link') ?></a>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.admin.col_name') ?></th>
@@ -121,8 +121,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 <?php foreach ($feedSources as $src): ?>
                     <tr>
                         <td>
-                            <div class="fw-bold"><?= e($src->name) ?></div>
-                            <div class="text-muted small text-mono"><?= e($src->feedUrl) ?></div>
+                            <div class="text-bold"><?= e($src->name) ?></div>
+                            <div class="text-muted text-sm text-mono"><?= e($src->feedUrl) ?></div>
                         </td>
                         <td><span class="badge badge-info"><?= e($src->providerType->label()) ?></span></td>
                         <td><span class="badge <?= $src->isEnabled ? 'badge-success' : 'badge-neutral' ?>"><?= $src->isEnabled ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
@@ -166,11 +166,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 <?php if ($editFeed !== null): ?>
                     <input type="hidden" name="id" value="<?= (int) $editFeed->id ?>">
                 <?php endif; ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="fd_name"><?= _e('vulnerabilities.admin.col_name') ?> *</label>
                     <input type="text" id="fd_name" name="name" class="form-control" required value="<?= e($editFeed?->name ?? '') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="fd_prov"><?= _e('vulnerabilities.admin.col_provider') ?> *</label>
                     <select id="fd_prov" name="provider_type" class="form-control" required>
                         <?php foreach ($feedProviders as $fp): ?>
@@ -178,12 +178,12 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="fd_url">Feed-URL *</label>
                     <input type="url" id="fd_url" name="feed_url" class="form-control text-mono" required placeholder="https://wid.cert-bund.de/..." value="<?= e($editFeed?->feedUrl ?? '') ?>">
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="fd_key">
                             API-Key / Token
                             <?php if ($editFeed !== null && $editFeed->hasStoredCredentials()): ?>
@@ -192,12 +192,12 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                         </label>
                         <input type="password" id="fd_key" name="api_key" class="form-control" autocomplete="new-password" placeholder="<?= ($editFeed !== null && $editFeed->hasStoredCredentials()) ? _e('vulnerabilities.admin.credentials_keep_ph') : '' ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="fd_int"><?= _e('vulnerabilities.admin.sync_interval_min') ?></label>
                         <input type="number" id="fd_int" name="sync_interval_minutes" class="form-control" min="15" value="<?= (int) ($editFeed?->syncIntervalMinutes ?? 360) ?>">
                     </div>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="fd_ca"><?= _e('vulnerabilities.admin.ca_cert_path') ?></label>
                     <input type="text" id="fd_ca" name="ca_cert_path" class="form-control text-mono" placeholder="/etc/ssl/certs/corp-ca.pem" value="<?= e($editFeed?->caCertPath ?? '') ?>">
                 </div>
@@ -224,7 +224,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
         <div class="card-body">
             <form method="post" action="/admin/vulnerabilities/feeds/offline-import" enctype="multipart/form-data" class="form-stack">
                 <?= \App\Core\Csrf::tokenField() ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="off_prov"><?= _e('vulnerabilities.admin.col_provider') ?> *</label>
                     <select id="off_prov" name="provider_type" class="form-control" required>
                         <?php foreach ($feedProviders as $fp): ?>
@@ -232,7 +232,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="off_file"><?= _e('vulnerabilities.admin.offline_file_label') ?> *</label>
                     <input type="file" id="off_file" name="offline_feed_file" class="form-control" accept=".json,.xml,.rss,.csv,.zip" required>
                 </div>
@@ -268,7 +268,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
             </div>
         </form>
         <?php if (!empty($latestCorrelationRun)): ?>
-            <div class="text-muted small mt-sm">
+            <div class="text-muted text-sm mt-sm">
                 <?= _e('vulnerabilities.recorrelate.last_run_summary', [
                     'date'     => format_datetime($latestCorrelationRun->finishedAt ?? $latestCorrelationRun->startedAt),
                     'scope'    => $latestCorrelationRun->scopeType->label(),
@@ -285,7 +285,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
     <div class="card">
         <div class="card-header"><h2><?= _e('vulnerabilities.admin.watchlists_title') ?></h2></div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.admin.col_name') ?></th>
@@ -300,8 +300,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                     <?php else: ?>
                         <?php foreach ($watchlists as $wl): ?>
                             <tr>
-                                <td class="fw-bold"><?= e($wl->name) ?></td>
-                                <td class="text-mono small"><?= e(implode(' / ', array_filter([$wl->vendorPattern, $wl->productPattern, $wl->cpePrefix, $wl->purlPrefix]))) ?></td>
+                                <td class="text-bold"><?= e($wl->name) ?></td>
+                                <td class="text-mono text-sm"><?= e(implode(' / ', array_filter([$wl->vendorPattern, $wl->productPattern, $wl->cpePrefix, $wl->purlPrefix]))) ?></td>
                                 <td><span class="badge <?= $wl->isActive ? 'badge-success' : 'badge-neutral' ?>"><?= $wl->isActive ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
                                 <td>
                                     <div class="action-group">
@@ -337,32 +337,32 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 <?php if ($editWatchlist !== null): ?>
                     <input type="hidden" name="id" value="<?= (int) $editWatchlist->id ?>">
                 <?php endif; ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="wl_name"><?= _e('vulnerabilities.admin.col_name') ?> *</label>
                     <input type="text" id="wl_name" name="name" class="form-control" required value="<?= e($editWatchlist?->name ?? '') ?>">
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="wl_vendor"><?= _e('vulnerabilities.admin.vendor_pattern') ?></label>
                         <input type="text" id="wl_vendor" name="vendor_pattern" class="form-control" placeholder="openssl" value="<?= e($editWatchlist?->vendorPattern ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="wl_product"><?= _e('vulnerabilities.admin.product_pattern') ?></label>
                         <input type="text" id="wl_product" name="product_pattern" class="form-control" placeholder="nginx" value="<?= e($editWatchlist?->productPattern ?? '') ?>">
                     </div>
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="wl_cpe">CPE-Präfix</label>
                         <input type="text" id="wl_cpe" name="cpe_prefix" class="form-control text-mono" value="<?= e($editWatchlist?->cpePrefix ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="wl_purl">PURL-Präfix</label>
                         <input type="text" id="wl_purl" name="purl_prefix" class="form-control text-mono" placeholder="pkg:maven/org.apache" value="<?= e($editWatchlist?->purlPrefix ?? '') ?>">
                     </div>
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="wl_sc"><?= _e('vulnerabilities.filter.service_center') ?></label>
                         <select id="wl_sc" name="default_service_center_id" class="form-control">
                             <?php foreach ($serviceCenters as $sc): ?>
@@ -370,7 +370,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="wl_sev"><?= _e('vulnerabilities.admin.min_risk') ?></label>
                         <select id="wl_sev" name="min_severity" class="form-control">
                             <?php foreach ($severities as $sev): ?>
@@ -380,7 +380,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                         </select>
                     </div>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="wl_kw"><?= _e('vulnerabilities.admin.keywords_label') ?></label>
                     <input type="text" id="wl_kw" name="keywords" class="form-control" placeholder="FortiOS, Exchange, Log4j" value="<?= e($editWatchlist !== null ? implode(', ', $editWatchlist->keywords) : '') ?>">
                 </div>
@@ -410,7 +410,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
         <span class="badge badge-info"><?= _e('vulnerabilities.watchlists.suggestions_badge') ?></span>
     </summary>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.watchlists.col_source') ?></th>
@@ -424,8 +424,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 <?php foreach ($watchlistSuggestions as $sug): ?>
                     <tr>
                         <td><span class="badge badge-neutral"><?= e(strtoupper($sug->source)) ?></span></td>
-                        <td class="fw-bold"><?= e($sug->suggestedName) ?></td>
-                        <td class="text-mono small"><?= e(implode(' / ', array_filter([$sug->vendorPattern, $sug->productPattern, $sug->cpePrefix, $sug->purlPrefix]))) ?></td>
+                        <td class="text-bold"><?= e($sug->suggestedName) ?></td>
+                        <td class="text-mono text-sm"><?= e(implode(' / ', array_filter([$sug->vendorPattern, $sug->productPattern, $sug->cpePrefix, $sug->purlPrefix]))) ?></td>
                         <td><span class="badge badge-info"><?= (int) $sug->assetCount ?></span></td>
                         <td>
                             <button type="button"
@@ -451,7 +451,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 <div class="card mb-lg">
     <div class="card-header"><h2><?= _e('vulnerabilities.admin.scanners_title') ?></h2></div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.admin.col_name') ?></th>
@@ -469,12 +469,12 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                     <?php foreach ($scannerConnectors as $conn): ?>
                         <tr>
                             <td>
-                                <div class="fw-bold"><?= e($conn->name) ?></div>
+                                <div class="text-bold"><?= e($conn->name) ?></div>
                                 <?php if ($conn->baseUrl !== null): ?>
-                                    <div class="text-muted small text-mono"><?= e($conn->baseUrl) ?></div>
+                                    <div class="text-muted text-sm text-mono"><?= e($conn->baseUrl) ?></div>
                                 <?php endif; ?>
                                 <?php if ($conn->apiKeyPrefix !== null): ?>
-                                    <div class="text-muted small text-mono">Key: <?= e($conn->apiKeyPrefix) ?>...</div>
+                                    <div class="text-muted text-sm text-mono">Key: <?= e($conn->apiKeyPrefix) ?>...</div>
                                 <?php endif; ?>
                             </td>
                             <td><span class="badge badge-info"><?= e($conn->providerType->label()) ?></span></td>
@@ -534,11 +534,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 <input type="hidden" name="id" value="<?= (int) $editScanner->id ?>">
             <?php endif; ?>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sc_name"><?= _e('vulnerabilities.admin.col_name') ?> *</label>
                     <input type="text" id="sc_name" name="name" class="form-control" required value="<?= e($editScanner?->name ?? '') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sc_center"><?= _e('vulnerabilities.filter.service_center') ?> *</label>
                     <select id="sc_center" name="default_service_center_id" class="form-control" required>
                         <?php foreach ($serviceCenters as $sc): ?>
@@ -548,7 +548,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 </div>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sc_prov"><?= _e('vulnerabilities.admin.col_provider') ?> *</label>
                     <select id="sc_prov" name="provider_type" class="form-control" required data-scanner-provider-select="true">
                         <?php foreach ($scannerProviders as $sp): ?>
@@ -556,7 +556,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sc_mode"><?= _e('vulnerabilities.admin.col_mode') ?> *</label>
                     <select id="sc_mode" name="integration_mode" class="form-control" required data-scanner-mode-select="true">
                         <?php foreach ($integrationModes as $im): ?>
@@ -568,62 +568,62 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 
             <div class="form-stack" data-scanner-section="pull">
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_url"><?= _e('vulnerabilities.admin.base_url_label') ?></label>
                         <input type="url" id="sc_url" name="base_url" class="form-control text-mono" placeholder="https://scanner.corp.local" value="<?= e($editScanner?->baseUrl ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_int"><?= _e('vulnerabilities.admin.sync_interval_min') ?></label>
                         <input type="number" id="sc_int" name="sync_interval_minutes" class="form-control" min="15" value="<?= (int) ($editScanner?->syncIntervalMinutes ?? 360) ?>">
                     </div>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sc_ca"><?= _e('vulnerabilities.admin.ca_cert_path') ?></label>
                     <input type="text" id="sc_ca" name="ca_cert_path" class="form-control text-mono" placeholder="/etc/ssl/certs/corp-ca.pem" value="<?= e($editScanner?->caCertPath ?? '') ?>">
                 </div>
 
                 <?php if ($editScanner !== null && $editScanner->hasStoredCredentials()): ?>
-                    <div><span class="badge badge-success"><?= _e('vulnerabilities.admin.credentials_stored') ?></span> <span class="text-muted small"><?= _e('vulnerabilities.admin.credentials_keep_hint') ?></span></div>
+                    <div><span class="badge badge-success"><?= _e('vulnerabilities.admin.credentials_stored') ?></span> <span class="text-muted text-sm"><?= _e('vulnerabilities.admin.credentials_keep_hint') ?></span></div>
                 <?php endif; ?>
 
                 <?php $keepCredPh = ($editScanner !== null && $editScanner->hasStoredCredentials()) ? _e('vulnerabilities.admin.credentials_keep_ph') : ''; ?>
-                <div class="form-group mb-0" data-scanner-auth="bearer">
+                <div class="form-group mb-none" data-scanner-auth="bearer">
                     <label for="sc_token">Bearer Token / API-Key</label>
                     <input type="password" id="sc_token" name="auth_bearer_token" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                 </div>
 
                 <div class="grid-two-col" data-scanner-auth="basic">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_user"><?= _e('vulnerabilities.admin.auth_username') ?></label>
                         <input type="text" id="sc_user" name="auth_username" class="form-control" autocomplete="off" placeholder="<?= $keepCredPh ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_pass"><?= _e('vulnerabilities.admin.auth_password') ?></label>
                         <input type="password" id="sc_pass" name="auth_password" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                     </div>
                 </div>
 
                 <div class="grid-two-col" data-scanner-auth="tenable">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_ak">Tenable Access Key</label>
                         <input type="password" id="sc_ak" name="auth_access_key" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_sk">Tenable Secret Key</label>
                         <input type="password" id="sc_sk" name="auth_secret_key" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                     </div>
                 </div>
 
                 <div class="grid-two-col" data-scanner-auth="defender">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_tid">Microsoft Tenant-ID</label>
                         <input type="text" id="sc_tid" name="auth_tenant_id" class="form-control text-mono" autocomplete="off" placeholder="<?= $keepCredPh ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_cid">Microsoft Client-ID</label>
                         <input type="text" id="sc_cid" name="auth_client_id" class="form-control text-mono" autocomplete="off" placeholder="<?= $keepCredPh ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sc_csec">Microsoft Client-Secret</label>
                         <input type="password" id="sc_csec" name="auth_client_secret" class="form-control" autocomplete="new-password" placeholder="<?= $keepCredPh ?>">
                     </div>
@@ -631,41 +631,41 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
             </div>
 
             <div class="form-stack" data-scanner-section="csv">
-                <h4 class="mb-0"><?= _e('vulnerabilities.admin.csv_mapping_title') ?></h4>
+                <h4 class="mb-none"><?= _e('vulnerabilities.admin.csv_mapping_title') ?></h4>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_title"><?= _e('vulnerabilities.admin.csv_col_title') ?></label>
                         <input type="text" id="csv_title" name="csv_map_title" class="form-control text-mono" placeholder="Title" value="<?= e($csvMap['title'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_host"><?= _e('vulnerabilities.admin.csv_col_hostname') ?></label>
                         <input type="text" id="csv_host" name="csv_map_hostname" class="form-control text-mono" placeholder="Hostname" value="<?= e($csvMap['hostname'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_ip"><?= _e('vulnerabilities.admin.csv_col_ip') ?></label>
                         <input type="text" id="csv_ip" name="csv_map_ip_address" class="form-control text-mono" placeholder="IP" value="<?= e($csvMap['ip_address'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_cve"><?= _e('vulnerabilities.admin.csv_col_cve') ?></label>
                         <input type="text" id="csv_cve" name="csv_map_cve_id" class="form-control text-mono" placeholder="CVE" value="<?= e($csvMap['cve_id'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_sev"><?= _e('vulnerabilities.admin.csv_col_severity') ?></label>
                         <input type="text" id="csv_sev" name="csv_map_severity" class="form-control text-mono" placeholder="Severity" value="<?= e($csvMap['severity'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_cvss"><?= _e('vulnerabilities.admin.csv_col_cvss') ?></label>
                         <input type="text" id="csv_cvss" name="csv_map_cvss_score" class="form-control text-mono" placeholder="CVSS" value="<?= e($csvMap['cvss_score'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_port"><?= _e('vulnerabilities.admin.csv_col_port') ?></label>
                         <input type="text" id="csv_port" name="csv_map_port" class="form-control text-mono" placeholder="Port" value="<?= e($csvMap['port'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_pkg"><?= _e('vulnerabilities.admin.csv_col_package') ?></label>
                         <input type="text" id="csv_pkg" name="csv_map_package_name" class="form-control text-mono" placeholder="Package" value="<?= e($csvMap['package_name'] ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="csv_fix"><?= _e('vulnerabilities.admin.csv_col_fixed') ?></label>
                         <input type="text" id="csv_fix" name="csv_map_fixed_version" class="form-control text-mono" placeholder="FixedVersion" value="<?= e($csvMap['fixed_version'] ?? '') ?>">
                     </div>
@@ -701,7 +701,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
     <div class="card">
         <div class="card-header"><h2><?= _e('vulnerabilities.admin.automation_title') ?></h2></div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.admin.col_name') ?></th>
@@ -717,8 +717,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                     <?php else: ?>
                         <?php foreach ($automationRules as $r): ?>
                             <tr>
-                                <td class="fw-bold"><?= e($r->name) ?></td>
-                                <td class="small">
+                                <td class="text-bold"><?= e($r->name) ?></td>
+                                <td class="text-sm">
                                     >= <?= e($r->minEffectiveRisk->label()) ?>
                                     <?= $r->requireKev ? ' + KEV' : '' ?>
                                     <?= $r->requireInternetExposed ? ' + Internet' : '' ?>
@@ -756,17 +756,17 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                     <input type="hidden" name="id" value="<?= (int) $editAutomationRule->id ?>">
                 <?php endif; ?>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="ar_name"><?= _e('vulnerabilities.admin.col_name') ?> *</label>
                         <input type="text" id="ar_name" name="name" class="form-control" required value="<?= e($editAutomationRule?->name ?? '') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="ar_prio"><?= _e('vulnerabilities.admin.priority_order') ?></label>
                         <input type="number" id="ar_prio" name="priority_order" class="form-control" min="1" max="9999" value="<?= (int) ($editAutomationRule?->priorityOrder ?? 100) ?>">
                     </div>
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="ar_risk"><?= _e('vulnerabilities.admin.min_risk') ?></label>
                         <select id="ar_risk" name="min_effective_risk" class="form-control">
                             <?php foreach ($severities as $sev): ?>
@@ -775,7 +775,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="ar_action"><?= _e('vulnerabilities.admin.col_action') ?></label>
                         <select id="ar_action" name="action_type" class="form-control">
                             <?php foreach ($automationActions as $aa): ?>
@@ -785,7 +785,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                     </div>
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="ar_src_sc"><?= _e('vulnerabilities.admin.source_sc') ?></label>
                         <select id="ar_src_sc" name="source_service_center_id" class="form-control">
                             <option value=""><?= _e('vulnerabilities.filter.all') ?></option>
@@ -794,7 +794,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="ar_tgt_sc"><?= _e('vulnerabilities.admin.target_sc') ?></label>
                         <select id="ar_tgt_sc" name="target_service_center_id" class="form-control">
                             <option value=""><?= _e('vulnerabilities.admin.target_sc_same') ?></option>
@@ -828,7 +828,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
     <div class="card">
         <div class="card-header"><h2><?= _e('vulnerabilities.mitigations.list_title') ?></h2></div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('vulnerabilities.admin.col_name') ?></th>
@@ -845,8 +845,8 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                         <?php foreach ($mitigationTemplates as $mt): ?>
                             <tr>
                                 <td>
-                                    <div class="fw-bold"><?= e($mt->name) ?></div>
-                                    <div class="text-muted small"><?= e($mt->compensatingControls) ?></div>
+                                    <div class="text-bold"><?= e($mt->name) ?></div>
+                                    <div class="text-muted text-sm"><?= e($mt->compensatingControls) ?></div>
                                 </td>
                                 <td>
                                     <?php if ($mt->exceptionType !== null): ?>
@@ -855,7 +855,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                                         <span class="badge badge-neutral"><?= _e('vulnerabilities.filter.all') ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-mono small">
+                                <td class="text-mono text-sm">
                                     <?= $mt->defaultDurationDays !== null ? _e('vulnerabilities.mitigations.days_value', ['days' => $mt->defaultDurationDays]) : '–' ?>
                                 </td>
                                 <td><span class="badge <?= $mt->isActive ? 'badge-success' : 'badge-neutral' ?>"><?= $mt->isActive ? _e('vulnerabilities.admin.enabled') : _e('vulnerabilities.admin.disabled') ?></span></td>
@@ -889,12 +889,12 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 <?php if ($editMitigation !== null): ?>
                     <input type="hidden" name="id" value="<?= (int) $editMitigation->id ?>">
                 <?php endif; ?>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="mt_name"><?= _e('vulnerabilities.admin.col_name') ?> *</label>
                     <input type="text" id="mt_name" name="name" class="form-control" required value="<?= e($editMitigation?->name ?? '') ?>">
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="mt_type"><?= _e('vulnerabilities.exceptions.col_type') ?></label>
                         <select id="mt_type" name="exception_type" class="form-control">
                             <option value=""><?= _e('vulnerabilities.mitigations.all_types_option') ?></option>
@@ -903,25 +903,25 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="mt_days"><?= _e('vulnerabilities.mitigations.col_duration') ?></label>
                         <input type="number" id="mt_days" name="default_duration_days" class="form-control" min="1" max="1095" placeholder="30" value="<?= $editMitigation?->defaultDurationDays !== null ? (int) $editMitigation->defaultDurationDays : '' ?>">
                     </div>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="mt_controls"><?= _e('vulnerabilities.exceptions.controls_label') ?> *</label>
                     <textarea id="mt_controls" name="compensating_controls" class="form-control" rows="3" required><?= e($editMitigation?->compensatingControls ?? '') ?></textarea>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="mt_just"><?= _e('vulnerabilities.mitigations.justification_template_label') ?></label>
                     <textarea id="mt_just" name="justification_template" class="form-control" rows="2"><?= e($editMitigation?->justificationTemplate ?? '') ?></textarea>
                 </div>
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="mt_sort"><?= _e('vulnerabilities.admin.priority_order') ?></label>
                         <input type="number" id="mt_sort" name="sort_order" class="form-control" min="0" max="9999" value="<?= (int) ($editMitigation?->sortOrder ?? 100) ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <input type="hidden" name="is_active" value="0">
                         <label class="checkbox-label"><input type="checkbox" name="is_active" value="1" <?= ($editMitigation === null || $editMitigation->isActive) ? 'checked' : '' ?>> <?= _e('vulnerabilities.admin.enabled') ?></label>
                     </div>

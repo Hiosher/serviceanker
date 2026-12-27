@@ -394,7 +394,7 @@ $selectedCategory = $selectedCategory ?? '';
                                         <span data-primary-requester-name="true"><?= e($primaryName) ?></span>
                                         <span class="badge badge-info"><?= _e('tickets.co_requesters.primary_label') ?></span>
                                     </div>
-                                    <div class="co-requester-item-meta<?= $primaryMetaParts === [] ? ' d-none' : '' ?>" data-primary-requester-meta="true">
+                                    <div class="co-requester-item-meta<?= $primaryMetaParts === [] ? ' is-hidden' : '' ?>" data-primary-requester-meta="true">
                                         <?= e(implode(' · ', $primaryMetaParts)) ?>
                                     </div>
                                 </div>
@@ -443,14 +443,14 @@ $selectedCategory = $selectedCategory ?? '';
                                                 <?= svg_icon('plus') ?> <?= _e('tickets.co_requesters.form_create_btn_add') ?>
                                             </button>
                                         </div>
-                                        <div class="co-requester-chips d-none" data-co-requester-chips="true"></div>
+                                        <div class="co-requester-chips is-hidden" data-co-requester-chips="true"></div>
                                         <small class="text-muted"><?= _e('tickets.co_requesters.form_create_hint') ?></small>
                                     </div>
                                 <?php endif; ?>
                             </div>
 
                             <?php if (!$isStaff): ?>
-                                <p class="text-muted ticket-create-sidebar-hint<?= $initialCenterAllowsCoReq ? ' d-none' : '' ?>" data-co-requester-restricted-hint="true">
+                                <p class="text-muted ticket-create-sidebar-hint<?= $initialCenterAllowsCoReq ? ' is-hidden' : '' ?>" data-co-requester-restricted-hint="true">
                                     <?= svg_icon('lock', ['class' => 'icon']) ?>
                                     <span><?= _e('js.co_requesters.center_restricted_hint') ?></span>
                                 </p>

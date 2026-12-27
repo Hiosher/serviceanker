@@ -109,19 +109,19 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
     <div class="irm-card-section">
         <form method="POST" action="<?= e($basePositionPath) ?>" class="irm-inline-create-grid">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="name"><?= _e('irm.positions_index.field_name') ?></label>
                 <input type="text" id="name" name="name" class="form-control" placeholder="<?= _e('irm.positions_index.field_name_ph') ?>" required>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="code"><?= _e('irm.positions_index.field_code') ?></label>
                 <input type="text" id="code" name="code" class="form-control" placeholder="<?= _e('irm.positions_index.field_code_ph') ?>" required>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="department"><?= _e('irm.positions_index.field_department') ?></label>
                 <input type="text" id="department" name="department" class="form-control" placeholder="<?= _e('irm.positions_index.field_department_ph') ?>">
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="supervisor_position_id"><?= _e('irm.positions_index.field_supervisor') ?></label>
                 <select id="supervisor_position_id" name="supervisor_position_id" class="form-control" data-searchable="true">
                     <option value=""><?= _e('irm.positions_index.supervisor_none') ?></option>
@@ -158,7 +158,7 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
                 <?php else: ?>
                     <?php foreach ($positions as $pos): ?>
                         <tr>
-                            <td><span class="text-mono fw-bold"><?= e($pos->code) ?></span></td>
+                            <td><span class="text-mono text-bold"><?= e($pos->code) ?></span></td>
                             <td>
                                 <a href="<?= e($basePositionPath) ?>/<?= (int) $pos->id ?>" class="irm-link-strong">
                                     <?= e($pos->name) ?>
@@ -203,14 +203,14 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
 <div id="modal-irm-mover" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmMoverModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="irmMoverModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.mover_modal_title') ?></h3>
+            <h3 id="irmMoverModalTitle" class="mt-none mb-none"><?= _e('irm.positions_jml.mover_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-mover" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form id="irm-mover-index-form" method="POST" action="<?= e($basePositionPath) ?>/mover" class="form-stack" data-user-positions-map="<?= e((string) $moverPositionsJson) ?>">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="mover_user_id"><?= _e('irm.positions_jml.mover_field_employee') ?></label>
                 <select id="mover_user_id" name="user_id" class="form-control" data-irm-mover-user-select="true" required>
                     <option value="">
@@ -224,14 +224,14 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="mover_old_position_id"><?= _e('irm.positions_jml.mover_field_old_position') ?></label>
                 <select id="mover_old_position_id" name="old_position_id" class="form-control" data-no-search="true" required disabled>
                     <option value=""><?= _e('irm.positions_jml.mover_select_employee_first') ?></option>
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="mover_new_position_id"><?= _e('irm.positions_jml.mover_field_new_position') ?></label>
                 <select id="mover_new_position_id" name="new_position_id" class="form-control" required>
                     <option value=""><?= _e('irm.positions_jml.mover_select_new_position') ?></option>
@@ -241,24 +241,24 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="mover_effective_date"><?= _e('irm.positions_jml.mover_field_effective_date') ?></label>
                 <input type="date" id="mover_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label class="irm-checkbox-label">
                     <input type="checkbox" id="mover_is_primary" name="is_primary" value="1" checked>
                     <span><?= _e('irm.positions_jml.mover_field_is_primary') ?></span>
                 </label>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="mover_comment"><?= _e('irm.positions_jml.mover_field_comment') ?></label>
                 <textarea id="mover_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.mover_field_comment_ph') ?>"></textarea>
             </div>
 
-            <p class="text-muted irm-subtext mb-0">
+            <p class="text-muted irm-subtext mb-none">
                 <?= $isIrmEnabled ? _e('irm.positions_jml.mover_hint_irm') : _e('irm.positions_jml.mover_hint_basic') ?>
             </p>
 
@@ -273,14 +273,14 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
 <div id="modal-irm-leaver" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmLeaverModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="irmLeaverModalTitle" class="mt-0 mb-0"><?= _e('irm.positions_jml.leaver_modal_title') ?></h3>
+            <h3 id="irmLeaverModalTitle" class="mt-none mb-none"><?= _e('irm.positions_jml.leaver_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-leaver" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form id="irm-leaver-index-form" method="POST" action="<?= e($basePositionPath) ?>/leaver" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="leaver_user_id"><?= _e('irm.positions_jml.leaver_field_employee') ?></label>
                 <select id="leaver_user_id" name="user_id" class="form-control" data-irm-leaver-user-select="true" required>
                     <option value=""><?= _e('irm.positions_jml.leaver_select_employee') ?></option>
@@ -294,12 +294,12 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="leaver_effective_date"><?= _e('irm.positions_jml.leaver_field_effective_date') ?></label>
                 <input type="date" id="leaver_effective_date" name="effective_date" class="form-control" value="<?= e($todayIso) ?>" max="<?= e($todayIso) ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label class="irm-checkbox-label">
                     <input type="checkbox"
                            id="leaver_deactivate_account"
@@ -309,17 +309,17 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
                            <?= $canDeactivateAccounts ? 'checked' : 'disabled' ?>>
                     <span><?= _e('irm.positions_jml.leaver_field_deactivate_account') ?></span>
                 </label>
-                <small id="leaver_deactivate_hint" class="text-muted<?= $canDeactivateAccounts ? ' d-none' : '' ?>">
+                <small id="leaver_deactivate_hint" class="text-muted<?= $canDeactivateAccounts ? ' is-hidden' : '' ?>">
                     <?= !$canDeactivateAccounts ? _e('irm.positions_jml.leaver_deactivate_no_permission_hint') : '' ?>
                 </small>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="leaver_comment"><?= _e('irm.positions_jml.leaver_field_comment') ?></label>
                 <textarea id="leaver_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.leaver_field_comment_ph') ?>"></textarea>
             </div>
 
-            <p class="text-muted irm-subtext mb-0">
+            <p class="text-muted irm-subtext mb-none">
                 <?= $isIrmEnabled ? _e('irm.positions_jml.leaver_hint_irm') : _e('irm.positions_jml.leaver_hint_basic') ?>
             </p>
 

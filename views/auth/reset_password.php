@@ -2,7 +2,7 @@
     <div class="auth-header">
         <div class="auth-logo"><?= svg_icon('anchor') ?></div>
         <h1><?= _e('auth.reset_password.heading') ?></h1>
-        <p class="text-muted small mt-xs mb-0">
+        <p class="text-muted text-sm mt-xs mb-none">
             <?= _e('auth.reset_password.for_account') ?> <strong><?= e($user->fullName()) ?> (<?= e($user->username) ?>)</strong>
         </p>
     </div>

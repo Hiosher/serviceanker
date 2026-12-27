@@ -62,7 +62,7 @@ export function enableScreenshotPaste(textareaId, fileInputId, previewContainerI
             countBadge.classList.toggle('badge-neutral', !hasFile);
         }
         if (emptyHint) {
-            emptyHint.classList.toggle('d-none', hasFile);
+            emptyHint.classList.toggle('is-hidden', hasFile);
         }
         if (hasFile && autoOpen && attachmentCard instanceof HTMLDetailsElement) {
             attachmentCard.open = true;
@@ -73,7 +73,7 @@ export function enableScreenshotPaste(textareaId, fileInputId, previewContainerI
         if (previewContainer) {
             previewContainer.innerHTML = '';
             if (isSidebarAttachmentCard) {
-                previewContainer.classList.add('d-none');
+                previewContainer.classList.add('is-hidden');
             } else {
                 previewContainer.style.display = 'none';
             }
@@ -119,7 +119,7 @@ export function enableScreenshotPaste(textareaId, fileInputId, previewContainerI
         const renderMarkup = (thumbHtml) => {
             if (isSidebarAttachmentCard) {
                 previewContainer.className = 'ticket-create-attachment-preview';
-                previewContainer.classList.remove('d-none');
+                previewContainer.classList.remove('is-hidden');
             } else {
                 previewContainer.className = 'screenshot-preview-box';
                 previewContainer.style.display = 'flex';
@@ -808,7 +808,7 @@ function initTicketList() {
             if (countEl) {
                 countEl.textContent = String(checkedCount);
             }
-            bulkForm.classList.toggle('d-none', checkedCount === 0);
+            bulkForm.classList.toggle('is-hidden', checkedCount === 0);
             if (selectAllCb) {
                 selectAllCb.checked = boxes.length > 0 && checkedCount === boxes.length;
                 selectAllCb.indeterminate = checkedCount > 0 && checkedCount < boxes.length;
@@ -818,8 +818,8 @@ function initTicketList() {
         function syncBulkActionFields() {
             if (!actionSelect) return;
             const isStatus = actionSelect.value === 'status';
-            if (agentWrap) agentWrap.classList.toggle('d-none', isStatus);
-            if (statusWrap) statusWrap.classList.toggle('d-none', !isStatus);
+            if (agentWrap) agentWrap.classList.toggle('is-hidden', isStatus);
+            if (statusWrap) statusWrap.classList.toggle('is-hidden', !isStatus);
         }
 
         if (selectAllCb) {
@@ -1291,11 +1291,11 @@ function initCreateChange() {
         if (!startEl || !endEl || !banner || !list) return;
 
         const hideBanner = () => {
-            banner.classList.add('d-none');
+            banner.classList.add('is-hidden');
             banner.style.display = 'none';
         };
         const showBanner = () => {
-            banner.classList.remove('d-none');
+            banner.classList.remove('is-hidden');
             banner.style.display = 'block';
         };
 

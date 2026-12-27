@@ -55,7 +55,7 @@ declare(strict_types=1);
                     </div>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sender_display_name"><?= _e('emails.admin.center_edit.sender_name_label') ?></label>
                     <input type="text" name="sender_display_name" id="sender_display_name" class="form-control"
                            placeholder="<?= _e('emails.admin.center_edit.sender_name_ph', ['center' => $center->name]) ?>"
@@ -74,7 +74,7 @@ declare(strict_types=1);
                     <textarea name="email_signature_html" id="email_signature_html" class="form-control text-mono" rows="4"><?= e($profile?->emailSignatureHtml ?? '') ?></textarea>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="email_signature_text"><?= _e('emails.admin.center_edit.text_signature_label') ?></label>
                     <textarea name="email_signature_text" id="email_signature_text" class="form-control text-mono" rows="3"><?= e($profile?->emailSignatureText ?? '') ?></textarea>
                 </div>
@@ -100,7 +100,7 @@ declare(strict_types=1);
                     <small class="text-muted"><?= _e('emails.admin.center_edit.placeholders_prefix') ?> <code>{ticket_number}</code>, <code>{subject}</code>, <code>{service_center}</code></small>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="auto_reply_body_template"><?= _e('emails.admin.center_edit.body_label') ?></label>
                     <textarea name="auto_reply_body_template" id="auto_reply_body_template" class="form-control" rows="4"
                               placeholder="<?= _e('emails.admin.center_edit.body_ph') ?>"><?= e($profile?->autoReplyBodyTemplate ?? '') ?></textarea>
@@ -135,7 +135,7 @@ declare(strict_types=1);
                 </div>
 
                 <div id="transfer-notification-email-wrap"
-                     class="form-group mb-0 adm-mail-transfer-email-wrap<?= $currentTransferMode === \App\Enums\TransferNotificationMode::DISTRIBUTION_EMAIL ? '' : ' d-none' ?>">
+                     class="form-group mb-none adm-mail-transfer-email-wrap<?= $currentTransferMode === \App\Enums\TransferNotificationMode::DISTRIBUTION_EMAIL ? '' : ' is-hidden' ?>">
                     <label for="transfer_notification_email">
                         <?= _e('emails.admin.center_edit.transfer_email_label') ?> <span class="text-danger">*</span>
                     </label>

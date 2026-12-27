@@ -556,7 +556,7 @@ $totalMetaLabel    = $selectedCenterObj !== null
     <?php endif; ?>
 
     <?php if ($canBulkEdit): ?>
-        <form id="ticket-bulk-form" method="POST" action="/tickets/bulk" class="ticket-bulk-bar d-none" data-ticket-bulk-bar>
+        <form id="ticket-bulk-form" method="POST" action="/tickets/bulk" class="ticket-bulk-bar is-hidden" data-ticket-bulk-bar>
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <input type="hidden" name="return_query" value="<?= e($returnQueryString) ?>">
             <div class="ticket-bulk-bar-info">
@@ -580,7 +580,7 @@ $totalMetaLabel    = $selectedCenterObj !== null
                     </select>
                 </div>
 
-                <div id="ticket-bulk-status-wrap" class="d-none">
+                <div id="ticket-bulk-status-wrap" class="is-hidden">
                     <label class="sr-only" for="ticket-bulk-status"><?= _e('tickets.index.bulk_status_label') ?></label>
                     <select id="ticket-bulk-status" name="target_status" class="form-control form-control-sm">
                         <?php foreach ([TicketStatus::ASSIGNED, TicketStatus::IN_PROGRESS, TicketStatus::PENDING_CUSTOMER, TicketStatus::PENDING_VENDOR] as $bulkSt): ?>

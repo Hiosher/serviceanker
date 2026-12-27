@@ -32,7 +32,7 @@ $attachmentCardId    = isset($attachmentCardId) && $attachmentCardId !== '' ? (s
                    data-attachment-input="true"
                    accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.json,.zip">
         </div>
-        <div id="<?= e($attachmentPreviewId) ?>" class="ticket-create-attachment-preview d-none" data-attachment-preview="true"></div>
+        <div id="<?= e($attachmentPreviewId) ?>" class="ticket-create-attachment-preview is-hidden" data-attachment-preview="true"></div>
         <p class="text-muted ticket-create-sidebar-hint" data-attachment-empty-hint="true">
             <?= svg_icon('paperclip', ['class' => 'icon']) ?>
             <span><?= _e('tickets.create_common.attachment_paste_hint') ?></span>

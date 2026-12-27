@@ -102,7 +102,7 @@ $canViewSettings = Session::hasPermission('system.settings');
         </div>
     </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('admin_settings.common.name') ?></th>
@@ -183,7 +183,7 @@ $canViewSettings = Session::hasPermission('system.settings');
         </div>
     </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('admin_settings.scim.col_idp_group') ?></th>
@@ -234,17 +234,17 @@ $canViewSettings = Session::hasPermission('system.settings');
 <div id="modal-create-scim-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createScimTokenModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createScimTokenModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.scim.modal_token_title') ?></h3>
+            <h3 id="createScimTokenModalTitle" class="mt-none mb-none"><?= _e('admin_settings.scim.modal_token_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-token" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form action="/admin/scim/tokens" method="POST" class="form-stack">
             <?= CsrfMiddleware::field() ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="token_name"><?= _e('admin_settings.scim.token_name_label') ?></label>
                 <input type="text" id="token_name" name="name" class="form-control" required placeholder="<?= _e('admin_settings.scim.token_name_placeholder') ?>" maxlength="100">
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="expires_days"><?= _e('admin_settings.scim.expires_days_label') ?></label>
                 <select id="expires_days" name="expires_days" class="form-control">
                     <option value="30"><?= _e('admin_settings.scim.expires_30') ?></option>
@@ -268,18 +268,18 @@ $canViewSettings = Session::hasPermission('system.settings');
 <div id="modal-create-scim-mapping" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createScimMappingModalTitle">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 id="createScimMappingModalTitle" class="mt-0 mb-0"><?= _e('admin_settings.scim.modal_mapping_title') ?></h3>
+            <h3 id="createScimMappingModalTitle" class="mt-none mb-none"><?= _e('admin_settings.scim.modal_mapping_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-scim-mapping" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
 
         <form action="/admin/scim/mappings" method="POST" class="form-stack">
             <?= CsrfMiddleware::field() ?>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="scim_group_name"><?= _e('admin_settings.scim.idp_group_label') ?></label>
                 <input type="text" id="scim_group_name" name="scim_group_name" class="form-control" required placeholder="<?= _e('admin_settings.scim.idp_group_placeholder') ?>" maxlength="150">
                 <small class="text-muted"><?= _e('admin_settings.scim.idp_group_hint') ?></small>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="target_role_id"><?= _e('admin_settings.scim.target_role_label') ?></label>
                 <select id="target_role_id" name="target_role_id" class="form-control" required>
                     <option value=""><?= _e('admin_settings.scim.select_role_placeholder') ?></option>
@@ -288,7 +288,7 @@ $canViewSettings = Session::hasPermission('system.settings');
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="target_service_center_id"><?= _e('admin_settings.scim.target_center_label') ?></label>
                 <select id="target_service_center_id" name="target_service_center_id" class="form-control">
                     <option value=""><?= _e('admin_settings.scim.no_center_option') ?></option>

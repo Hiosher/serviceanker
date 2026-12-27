@@ -269,11 +269,11 @@ $allPhase2AutoResolved = $isCombined
                 <h2 class="irm-heading-icon"><?= svg_icon('warning') ?> <?= _e('irm.combined.zero_soll_card_title') ?></h2>
             </div>
             <div class="card-body">
-                <p class="mt-0"><?= _e('irm.combined.zero_soll_card_desc') ?></p>
+                <p class="mt-none"><?= _e('irm.combined.zero_soll_card_desc') ?></p>
                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/confirm-zero-soll" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                     <?php if ($isCombined && !empty($ciSnapshots)): ?>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="zero_soll_snapshot_id"><?= _e('irm.combined.advance_snapshot_label') ?></label>
                             <select id="zero_soll_snapshot_id" name="target_snapshot_id" class="form-control">
                                 <?php foreach ($ciSnapshots as $snap): ?>
@@ -284,7 +284,7 @@ $allPhase2AutoResolved = $isCombined
                             </select>
                         </div>
                     <?php endif; ?>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="zero_soll_justification"><?= _e('irm.combined.zero_soll_field_justification') ?></label>
                         <textarea id="zero_soll_justification" name="justification" class="form-control" rows="2" required minlength="5"
                                   placeholder="<?= _e('irm.combined.zero_soll_field_justification_ph') ?>"></textarea>
@@ -303,11 +303,11 @@ $allPhase2AutoResolved = $isCombined
                 <h2 class="irm-heading-icon"><?= svg_icon('arrow-right') ?> <?= _e('irm.combined.advance_banner_title') ?></h2>
             </div>
             <div class="card-body">
-                <p class="mt-0"><?= _e('irm.combined.advance_banner_desc') ?></p>
+                <p class="mt-none"><?= _e('irm.combined.advance_banner_desc') ?></p>
                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/advance-phase" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                     <?php if (!empty($ciSnapshots)): ?>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="advance_snapshot_id"><?= _e('irm.combined.advance_snapshot_label') ?></label>
                             <select id="advance_snapshot_id" name="target_snapshot_id" class="form-control">
                                 <?php foreach ($ciSnapshots as $snap): ?>
@@ -336,7 +336,7 @@ $allPhase2AutoResolved = $isCombined
                 <h2 class="irm-heading-icon"><?= svg_icon('check-circle') ?> <?= _e('irm.combined.complete_banner_title') ?></h2>
             </div>
             <div class="card-body">
-                <p class="mt-0"><?= _e('irm.combined.complete_banner_desc') ?></p>
+                <p class="mt-none"><?= _e('irm.combined.complete_banner_desc') ?></p>
                 <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/complete" class="form-actions-end">
                     <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                     <button type="submit" class="btn btn-primary">
@@ -491,7 +491,7 @@ $allPhase2AutoResolved = $isCombined
                                             </button>
                                         </div>
 
-                                        <div id="regularize_form_<?= (int) $item->id ?>" class="irm-regularize-panel d-none">
+                                        <div id="regularize_form_<?= (int) $item->id ?>" class="irm-regularize-panel is-hidden">
                                             <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/regularize">
                                                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                 <input type="hidden" name="item_id" value="<?= (int) $item->id ?>">
@@ -870,7 +870,7 @@ $allPhase2AutoResolved = $isCombined
     </summary>
     <div class="card-body">
         <?php if ($campaign->zeroSollJustification !== null && $campaign->zeroSollJustification !== ''): ?>
-            <p class="mt-0">
+            <p class="mt-none">
                 <strong><?= _e('irm.combined.zero_soll_confirmed_label') ?></strong>
                 <?= e($campaign->zeroSollJustification) ?>
             </p>
@@ -1196,13 +1196,13 @@ $allPhase2AutoResolved = $isCombined
 <div id="modal-capture-soll" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('irm.combined.modal_capture_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('irm.combined.modal_capture_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-capture-soll" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/capture-soll" class="form-stack" data-irm-capture-soll-form="true">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('irm.combined.capture_recipient_type') ?></label>
                 <div class="irm-radio-group">
                     <label class="irm-radio-option">
@@ -1216,7 +1216,7 @@ $allPhase2AutoResolved = $isCombined
                 </div>
             </div>
 
-            <div class="form-group mb-0" data-capture-position-group="true">
+            <div class="form-group mb-none" data-capture-position-group="true">
                 <label for="capture_position_id"><?= _e('irm.combined.capture_field_position') ?></label>
                 <select id="capture_position_id" name="target_position_id" class="form-control" data-capture-position-select="true" required>
                     <option value=""><?= _e('irm.combined.capture_select_position') ?></option>
@@ -1228,7 +1228,7 @@ $allPhase2AutoResolved = $isCombined
                 </select>
             </div>
 
-            <div class="form-group mb-0 d-none" data-capture-user-group="true">
+            <div class="form-group mb-none is-hidden" data-capture-user-group="true">
                 <label for="capture_user_id"><?= _e('irm.combined.capture_field_user') ?></label>
                 <select id="capture_user_id" name="target_user_id" class="form-control" data-capture-user-select="true">
                     <option value=""><?= _e('irm.combined.capture_select_user') ?></option>
@@ -1241,10 +1241,10 @@ $allPhase2AutoResolved = $isCombined
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="capture_entitlement_id"><?= _e('irm.combined.capture_field_entitlement') ?></label>
                 <?php if (empty($ciEntitlements)): ?>
-                    <p class="text-muted mb-0"><?= _e('irm.combined.capture_no_entitlements_hint') ?></p>
+                    <p class="text-muted mb-none"><?= _e('irm.combined.capture_no_entitlements_hint') ?></p>
                 <?php else: ?>
                     <select id="capture_entitlement_id" name="entitlement_id" class="form-control" required>
                         <option value=""><?= _e('irm.combined.capture_select_entitlement') ?></option>
@@ -1257,7 +1257,7 @@ $allPhase2AutoResolved = $isCombined
                 <?php endif; ?>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="capture_provision_mode"><?= _e('irm.combined.capture_field_provision_mode') ?></label>
                 <select id="capture_provision_mode" name="provision_mode" class="form-control" required>
                     <?php foreach ($provisionModes as $pm): ?>
@@ -1266,13 +1266,13 @@ $allPhase2AutoResolved = $isCombined
                 </select>
             </div>
 
-            <div class="form-group mb-0 d-none" data-capture-valid-until-group="true">
+            <div class="form-group mb-none is-hidden" data-capture-valid-until-group="true">
                 <label for="capture_valid_until"><?= _e('irm.combined.capture_field_valid_until') ?></label>
                 <input type="date" id="capture_valid_until" name="valid_until" class="form-control">
                 <small class="text-muted"><?= _e('irm.combined.capture_field_valid_until_hint') ?></small>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="capture_justification"><?= _e('irm.combined.capture_field_justification') ?></label>
                 <textarea id="capture_justification" name="justification" class="form-control" rows="2" required minlength="5"
                           placeholder="<?= _e('irm.combined.capture_field_justification_ph') ?>"></textarea>
@@ -1291,24 +1291,24 @@ $allPhase2AutoResolved = $isCombined
 <div id="modal-add-ci-entitlement" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('irm.combined.modal_add_entitlement_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('irm.combined.modal_add_entitlement_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-add-ci-entitlement" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/add-entitlement" class="form-stack">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="add_ent_name"><?= _e('irm.entitlements.field_name') ?></label>
                 <input type="text" id="add_ent_name" name="name" class="form-control" required placeholder="<?= _e('irm.entitlements.field_name_ph') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="add_ent_identifier"><?= _e('irm.entitlements.field_identifier') ?></label>
                 <input type="text" id="add_ent_identifier" name="identifier" class="form-control text-mono" required placeholder="<?= _e('irm.entitlements.field_identifier_ph') ?>">
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="add_ent_risk"><?= _e('irm.common.col_risk_level') ?></label>
                     <select id="add_ent_risk" name="risk_level" class="form-control" required>
                         <?php foreach ($riskLevels as $rl): ?>
@@ -1316,7 +1316,7 @@ $allPhase2AutoResolved = $isCombined
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="add_ent_prov_type"><?= _e('irm.common.col_provisioning_type') ?></label>
                     <select id="add_ent_prov_type" name="provisioning_type" class="form-control" required>
                         <?php foreach ($provisioningTypes as $pt): ?>
@@ -1328,12 +1328,12 @@ $allPhase2AutoResolved = $isCombined
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="add_ent_target"><?= _e('irm.entitlements.field_target') ?></label>
                 <input type="text" id="add_ent_target" name="provisioning_target" class="form-control" placeholder="<?= _e('irm.entitlements.field_target_ph') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="add_ent_desc"><?= _e('irm.entitlements.field_description') ?></label>
                 <textarea id="add_ent_desc" name="description" class="form-control" rows="2"></textarea>
             </div>

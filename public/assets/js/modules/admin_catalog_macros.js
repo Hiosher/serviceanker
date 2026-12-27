@@ -54,7 +54,7 @@ function initCategoryForm() {
 
     if (globalCheckbox instanceof HTMLInputElement && scContainer) {
         globalCheckbox.addEventListener('change', () => {
-            scContainer.classList.toggle('d-none', globalCheckbox.checked);
+            scContainer.classList.toggle('is-hidden', globalCheckbox.checked);
         });
     }
 
@@ -147,7 +147,7 @@ function initMacroBuilder() {
                 opts +
                 '</select>' +
                 '</div>' +
-                '<div class="form-group mb-0">' +
+                '<div class="form-group mb-none">' +
                 '<label class="adm-macro-step-label">' +
                 esc(t('admin_macros.resolution_summary_label')) +
                 '</label>' +
@@ -180,7 +180,7 @@ function initMacroBuilder() {
             const isUnassign = stepVal.assign_to === 'unassign';
 
             return (
-                '<div class="form-group mb-0">' +
+                '<div class="form-group mb-none">' +
                 '<label class="adm-macro-step-label">' +
                 esc(t('admin_macros.assign_to')) +
                 ' ' +
@@ -210,7 +210,7 @@ function initMacroBuilder() {
             const urg = stepVal.urgency || 'medium';
             return (
                 '<div class="grid-two-col">' +
-                '<div class="form-group mb-0">' +
+                '<div class="form-group mb-none">' +
                 '<label class="adm-macro-step-label">' +
                 esc(t('admin_macros.impact')) +
                 '</label>' +
@@ -234,7 +234,7 @@ function initMacroBuilder() {
                 '</option>' +
                 '</select>' +
                 '</div>' +
-                '<div class="form-group mb-0">' +
+                '<div class="form-group mb-none">' +
                 '<label class="adm-macro-step-label">' +
                 esc(t('admin_macros.urgency')) +
                 '</label>' +
@@ -277,7 +277,7 @@ function initMacroBuilder() {
                 .join('');
 
             return (
-                '<div class="form-group mb-0">' +
+                '<div class="form-group mb-none">' +
                 '<label class="adm-macro-step-label">' +
                 esc(t('admin_macros.target_sc')) +
                 ' ' +
@@ -350,7 +350,7 @@ function initMacroBuilder() {
                 '</select>' +
                 '</div>' +
                 extraField +
-                '<div class="form-group mb-0">' +
+                '<div class="form-group mb-none">' +
                 '<label class="adm-macro-step-label">' +
                 esc(t('admin_macros.message_body_label')) +
                 '</label>' +

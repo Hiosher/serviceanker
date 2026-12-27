@@ -256,7 +256,7 @@ $bulkStatuses = [
                     <summary class="card-header flex-between vuln-vendor-summary">
                         <div class="action-group">
                             <?= svg_icon($vg->isUnmappedBucket ? 'package' : 'layers') ?>
-                            <span class="fw-bold"><?= e($displayVendor) ?></span>
+                            <span class="text-bold"><?= e($displayVendor) ?></span>
                             <span class="badge badge-neutral"><?= _e('vulnerabilities.triage.count_badge', ['count' => $vg->advisoryCount]) ?></span>
                             <span class="badge <?= e($vg->maxSeverity->badgeClass()) ?>"><?= e($vg->maxSeverity->label()) ?></span>
                             <?php if ($vg->kevCount > 0): ?>
@@ -289,7 +289,7 @@ $bulkStatuses = [
                     </summary>
                     <?php if (!$vg->isUnmappedBucket && !empty($vg->products)): ?>
                         <div class="table-responsive">
-                            <table class="table table-hover mb-0">
+                            <table class="table table-hover mb-none">
                                 <thead>
                                     <tr>
                                         <th><?= _e('vulnerabilities.triage.col_product') ?></th>
@@ -313,7 +313,7 @@ $bulkStatuses = [
                                         ?>
                                         <tr>
                                             <td>
-                                                <span class="fw-bold"><?= e($pg->productDisplay) ?></span>
+                                                <span class="text-bold"><?= e($pg->productDisplay) ?></span>
                                                 <?php if ($pg->coveredByExclusionRuleId !== null): ?>
                                                     <span class="badge badge-success"><?= _e('vulnerabilities.exclusions.badge_covered') ?></span>
                                                 <?php endif; ?>
@@ -323,7 +323,7 @@ $bulkStatuses = [
                                                 <?php if ($pg->kevCount > 0): ?>
                                                     <span class="badge badge-danger"><?= (int) $pg->kevCount ?></span>
                                                 <?php else: ?>
-                                                    <span class="text-muted small">0</span>
+                                                    <span class="text-muted text-sm">0</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td>
@@ -364,7 +364,7 @@ $bulkStatuses = [
     <div id="modal-bulk-triage" class="app-modal-overlay" data-modal-overlay="true">
         <div class="app-modal-dialog">
             <div class="flex-between mb-lg">
-                <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.triage.bulk_modal_title') ?></h3>
+                <h3 class="mt-none mb-none"><?= _e('vulnerabilities.triage.bulk_modal_title') ?></h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-bulk-triage" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
             </div>
             <form method="post" action="/vulnerabilities/triage/bulk" class="form-stack" data-vuln-bulk-modal-form="true">
@@ -380,10 +380,10 @@ $bulkStatuses = [
                 <input type="hidden" name="filter_severity" value="<?= e($filter->severity ?? '') ?>">
                 <input type="hidden" name="filter_only_kev" value="<?= $onlyKev ? '1' : '0' ?>">
 
-                <div class="fw-bold" id="bulk-triage-target-summary"></div>
+                <div class="text-bold" id="bulk-triage-target-summary"></div>
                 <div class="alert alert-warning is-hidden" id="bulk-triage-match-warning" role="status"></div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bulk_target_status"><?= _e('vulnerabilities.triage.col_triage_status') ?> *</label>
                     <select id="bulk_target_status" name="target_status" class="form-control" required data-bulk-status-select="true">
                         <?php foreach ($bulkStatuses as $bs): ?>
@@ -392,10 +392,10 @@ $bulkStatuses = [
                     </select>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="bulk_rationale"><?= _e('vulnerabilities.advisory.rationale_label') ?> *</label>
                     <textarea id="bulk_rationale" name="rationale" class="form-control" rows="3" required minlength="10" placeholder="<?= _e('vulnerabilities.triage.bulk_rationale_ph') ?>"></textarea>
-                    <div class="text-muted small"><?= _e('vulnerabilities.triage.bulk_rationale_hint') ?></div>
+                    <div class="text-muted text-sm"><?= _e('vulnerabilities.triage.bulk_rationale_hint') ?></div>
                 </div>
 
                 <div class="action-group" data-bulk-multi-wrap="true">
@@ -411,12 +411,12 @@ $bulkStatuses = [
                         <?= _e('vulnerabilities.triage.bulk_create_rule_label') ?>
                     </label>
                     <div class="form-stack is-hidden" data-bulk-rule-fields="true">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="bulk_rule_name"><?= _e('vulnerabilities.exclusions.col_name') ?></label>
                             <input type="text" id="bulk_rule_name" name="exclusion_rule_name" class="form-control">
                         </div>
                         <div class="grid-two-col">
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="bulk_review_days"><?= _e('vulnerabilities.exclusions.review_interval') ?> *</label>
                                 <select id="bulk_review_days" name="review_interval_days" class="form-control">
                                     <option value="90"><?= _e('vulnerabilities.exclusions.interval_90') ?></option>
@@ -425,7 +425,7 @@ $bulkStatuses = [
                                     <option value="730"><?= _e('vulnerabilities.exclusions.interval_730') ?></option>
                                 </select>
                             </div>
-                            <div class="form-group mb-0">
+                            <div class="form-group mb-none">
                                 <label for="bulk_review_due"><?= _e('vulnerabilities.exclusions.review_due_custom') ?></label>
                                 <input type="date" id="bulk_review_due" name="review_due_at" class="form-control">
                             </div>
@@ -454,14 +454,14 @@ $bulkStatuses = [
         <input type="hidden" name="return_view" value="list">
         <div class="card-body filter-bar">
             <span class="badge badge-info" id="bulk-selected-count">0</span>
-            <div class="form-group filter-field mb-0">
+            <div class="form-group filter-field mb-none">
                 <select name="target_status" class="form-control form-control-sm" data-list-bulk-status="true">
                     <?php foreach ($bulkStatuses as $bs): ?>
                         <option value="<?= e($bs->value) ?>"><?= e($bs->label()) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group filter-field-search mb-0">
+            <div class="form-group filter-field-search mb-none">
                 <input type="text" name="rationale" class="form-control form-control-sm" placeholder="<?= _e('vulnerabilities.triage.bulk_rationale_ph') ?>" data-list-bulk-rationale="true">
             </div>
             <div class="filter-actions">
@@ -470,7 +470,7 @@ $bulkStatuses = [
         </div>
     <?php endif; ?>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <?php if ($canTriage): ?>
@@ -496,10 +496,10 @@ $bulkStatuses = [
                             <?php if ($canTriage): ?>
                                 <td><input type="checkbox" name="advisory_ids[]" value="<?= (int) $adv->id ?>" data-bulk-row-checkbox="true"></td>
                             <?php endif; ?>
-                            <td class="text-mono fw-bold">
+                            <td class="text-mono text-bold">
                                 <a href="/vulnerabilities/advisories/<?= (int) $adv->id ?>"><?= e($adv->advisoryKey) ?></a>
                                 <?php if ($adv->cveId !== null && $adv->cveId !== $adv->advisoryKey): ?>
-                                    <div class="text-muted small"><?= e($adv->cveId) ?></div>
+                                    <div class="text-muted text-sm"><?= e($adv->cveId) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -510,11 +510,11 @@ $bulkStatuses = [
                                 <?php if ($adv->isReopened()): ?>
                                     <span class="badge badge-warning"><?= _e('vulnerabilities.triage.badge_reopened') ?></span>
                                     <?php if ($adv->reopenedReason !== null): ?>
-                                        <div class="text-muted small"><?= e($adv->reopenedReason) ?></div>
+                                        <div class="text-muted text-sm"><?= e($adv->reopenedReason) ?></div>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>
-                            <td class="small">
+                            <td class="text-sm">
                                 <?php if ($advProducts === []): ?>
                                     <span class="text-muted">–</span>
                                 <?php else: ?>
@@ -531,7 +531,7 @@ $bulkStatuses = [
                                 <?php endif; ?>
                             </td>
                             <td><span class="badge <?= e($adv->baseSeverity->badgeClass()) ?>"><?= e($adv->baseSeverity->label()) ?></span></td>
-                            <td class="text-mono small">
+                            <td class="text-mono text-sm">
                                 CVSS: <?= $adv->effectiveCvssScore() !== null ? e(format_number($adv->effectiveCvssScore(), 1)) : '–' ?>
                                 <?php if ($adv->epssScore !== null): ?>
                                     | EPSS: <?= e(format_number($adv->epssScore * 100, 1)) ?>%
@@ -543,7 +543,7 @@ $bulkStatuses = [
                             <td>
                                 <span class="badge <?= e($adv->triageStatus->badgeClass()) ?>"><?= e($adv->triageStatus->label()) ?></span>
                                 <?php if ($adv->exclusionRuleName !== null): ?>
-                                    <div class="text-muted small"><?= e($adv->exclusionRuleName) ?></div>
+                                    <div class="text-muted text-sm"><?= e($adv->exclusionRuleName) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td><?= $adv->publishedAt !== null ? e(format_date($adv->publishedAt)) : '–' ?></td>
@@ -575,7 +575,7 @@ $bulkStatuses = [
         </div>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('vulnerabilities.exclusions.col_name') ?></th>
@@ -609,12 +609,12 @@ $bulkStatuses = [
                         }
                         ?>
                         <tr>
-                            <td class="fw-bold"><?= e($rule->name) ?></td>
+                            <td class="text-bold"><?= e($rule->name) ?></td>
                             <td>
                                 <div><span class="badge badge-info"><?= e($rule->matchScope->label()) ?></span></div>
-                                <div class="text-mono small"><?= e($rule->targetSummary()) ?></div>
+                                <div class="text-mono text-sm"><?= e($rule->targetSummary()) ?></div>
                             </td>
-                            <td class="small"><?= e($rule->rationale) ?></td>
+                            <td class="text-sm"><?= e($rule->rationale) ?></td>
                             <td>
                                 <div>
                                     <span class="badge <?= $rBadge ?>"><?= e($rStatusLabel) ?></span>
@@ -622,12 +622,12 @@ $bulkStatuses = [
                                         <span class="badge badge-danger"><?= _e('vulnerabilities.exclusions.status_conflict') ?></span>
                                     <?php endif; ?>
                                 </div>
-                                <div class="text-muted small"><?= _e('vulnerabilities.exclusions.due_label') ?>: <?= e(format_date($rule->reviewDueAt)) ?></div>
+                                <div class="text-muted text-sm"><?= _e('vulnerabilities.exclusions.due_label') ?>: <?= e(format_date($rule->reviewDueAt)) ?></div>
                                 <?php if ($rule->hasConflict() && $rule->conflictDetails !== null): ?>
-                                    <div class="text-muted small"><?= e($rule->conflictDetails) ?></div>
+                                    <div class="text-muted text-sm"><?= e($rule->conflictDetails) ?></div>
                                 <?php endif; ?>
                                 <?php if ($rule->lastReviewedByName !== null): ?>
-                                    <div class="text-muted small"><?= e($rule->lastReviewedByName) ?> · <?= e(format_date($rule->lastReviewedAt)) ?></div>
+                                    <div class="text-muted text-sm"><?= e($rule->lastReviewedByName) ?> · <?= e(format_date($rule->lastReviewedAt)) ?></div>
                                 <?php endif; ?>
                             </td>
                             <td><span class="badge badge-neutral"><?= (int) $rule->appliedAdvisoriesCount ?></span></td>
@@ -650,7 +650,7 @@ $bulkStatuses = [
                                         <button type="submit" class="btn btn-outline btn-xs" data-confirm="<?= _e('vulnerabilities.admin.confirm_delete') ?>"><?= svg_icon('trash') ?></button>
                                     </form>
                                 <?php else: ?>
-                                    <span class="text-muted small">–</span>
+                                    <span class="text-muted text-sm">–</span>
                                 <?php endif; ?>
                                 </div>
                             </td>
@@ -677,11 +677,11 @@ $bulkStatuses = [
                 <input type="hidden" name="id" value="<?= (int) $editRule->id ?>">
             <?php endif; ?>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ex_name"><?= _e('vulnerabilities.exclusions.col_name') ?> *</label>
                     <input type="text" id="ex_name" name="name" class="form-control" required value="<?= e($editRule?->name ?? '') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ex_scope"><?= _e('vulnerabilities.exclusions.col_scope') ?> *</label>
                     <select id="ex_scope" name="match_scope" class="form-control" required data-exclusion-scope-select="true">
                         <?php foreach ($exclusionScopes as $sc): ?>
@@ -691,33 +691,33 @@ $bulkStatuses = [
                 </div>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0" data-exclusion-field="vendor">
+                <div class="form-group mb-none" data-exclusion-field="vendor">
                     <label for="ex_vendor"><?= _e('vulnerabilities.triage.col_vendor') ?></label>
                     <input type="text" id="ex_vendor" name="vendor" class="form-control" placeholder="Apple / Microsoft / Cisco" value="<?= e($editRule?->vendorDisplay ?? $editRule?->vendorNorm ?? '') ?>">
                 </div>
-                <div class="form-group mb-0" data-exclusion-field="product">
+                <div class="form-group mb-none" data-exclusion-field="product">
                     <label for="ex_product"><?= _e('vulnerabilities.triage.col_product') ?></label>
                     <input type="text" id="ex_product" name="product" class="form-control" placeholder="SharePoint Server / iOS" value="<?= e($editRule?->productDisplay ?? $editRule?->productNorm ?? '') ?>">
                 </div>
-                <div class="form-group mb-0" data-exclusion-field="cpe_prefix">
+                <div class="form-group mb-none" data-exclusion-field="cpe_prefix">
                     <label for="ex_cpe"><?= _e('vulnerabilities.exclusions.cpe_prefix_label') ?></label>
                     <input type="text" id="ex_cpe" name="cpe_prefix" class="form-control text-mono" placeholder="cpe:2.3:o:apple:" value="<?= e($editRule?->cpePrefix ?? '') ?>">
                 </div>
-                <div class="form-group mb-0" data-exclusion-field="purl_prefix">
+                <div class="form-group mb-none" data-exclusion-field="purl_prefix">
                     <label for="ex_purl"><?= _e('vulnerabilities.exclusions.purl_prefix_label') ?></label>
                     <input type="text" id="ex_purl" name="purl_prefix" class="form-control text-mono" placeholder="pkg:npm/" value="<?= e($editRule?->purlPrefix ?? '') ?>">
                 </div>
-                <div class="form-group mb-0" data-exclusion-field="ecosystem">
+                <div class="form-group mb-none" data-exclusion-field="ecosystem">
                     <label for="ex_eco"><?= _e('vulnerabilities.exclusions.ecosystem_label') ?></label>
                     <input type="text" id="ex_eco" name="ecosystem" class="form-control text-mono" placeholder="npm / pypi / maven / rubygems" value="<?= e($editRule?->ecosystem ?? '') ?>">
                 </div>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="ex_rat"><?= _e('vulnerabilities.advisory.rationale_label') ?> *</label>
                 <textarea id="ex_rat" name="rationale" class="form-control" rows="2" required minlength="10" placeholder="<?= _e('vulnerabilities.triage.bulk_rationale_ph') ?>"><?= e($editRule?->rationale ?? '') ?></textarea>
             </div>
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ex_days"><?= _e('vulnerabilities.exclusions.review_interval') ?> *</label>
                     <select id="ex_days" name="review_interval_days" class="form-control">
                         <?php $curDays = $editRule?->reviewIntervalDays ?? 365; ?>
@@ -727,7 +727,7 @@ $bulkStatuses = [
                         <option value="730" <?= $curDays === 730 ? 'selected' : '' ?>><?= _e('vulnerabilities.exclusions.interval_730') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ex_due"><?= _e('vulnerabilities.exclusions.review_due_custom') ?></label>
                     <input type="date" id="ex_due" name="review_due_at" class="form-control" value="<?= $editRule !== null ? e($editRule->reviewDueAt->format('Y-m-d')) : '' ?>">
                 </div>
@@ -759,14 +759,14 @@ $bulkStatuses = [
 <div id="modal-recorrelate-inventory" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('vulnerabilities.recorrelate.modal_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('vulnerabilities.recorrelate.modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-recorrelate-inventory" aria-label="<?= _e('vulnerabilities.common.close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/vulnerabilities/triage/recorrelate" class="form-stack">
             <?= \App\Core\Csrf::tokenField() ?>
             <input type="hidden" name="return_view" value="<?= e($filter->viewMode) ?>">
-            <p class="text-muted small mb-0"><?= _e('vulnerabilities.recorrelate.modal_desc') ?></p>
-            <div class="form-group mb-0">
+            <p class="text-muted text-sm mb-none"><?= _e('vulnerabilities.recorrelate.modal_desc') ?></p>
+            <div class="form-group mb-none">
                 <label for="rec_window"><?= _e('vulnerabilities.recorrelate.window_label') ?></label>
                 <select id="rec_window" name="window_days" class="form-control">
                     <option value="0"><?= _e('vulnerabilities.recorrelate.window_all') ?></option>
@@ -775,7 +775,7 @@ $bulkStatuses = [
                 </select>
             </div>
             <?php if ($latestCorrelationRun !== null): ?>
-                <div class="text-muted small">
+                <div class="text-muted text-sm">
                     <?= _e('vulnerabilities.recorrelate.last_run_summary', [
                         'date'     => format_datetime($latestCorrelationRun->finishedAt ?? $latestCorrelationRun->startedAt),
                         'scope'    => $latestCorrelationRun->scopeType->label(),

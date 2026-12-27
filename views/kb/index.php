@@ -64,7 +64,7 @@ $kbCategories = [
             <div class="text-primary"><?= svg_icon('book-open', ['class' => 'icon icon-lg']) ?></div>
             <div>
                 <h3 class="text-primary mb-xs"><?= _e('kb.index.doc_banner_title') ?></h3>
-                <p class="small text-muted mb-0"><?= _e('kb.index.doc_banner_desc') ?></p>
+                <p class="text-sm text-muted mb-none"><?= _e('kb.index.doc_banner_desc') ?></p>
             </div>
         </div>
         <div>
@@ -103,7 +103,7 @@ $kbCategories = [
                             <?= e($art->title) ?>
                         </a>
                     </h3>
-                    <p class="text-muted small mb-0">
+                    <p class="text-muted text-sm mb-none">
                         <?= e($excerpt) ?>...
                     </p>
                 </div>
@@ -127,7 +127,7 @@ $kbCategories = [
 <div id="modal-create-article" class="modal kb-modal-overlay" data-modal-overlay>
     <div class="kb-modal-dialog">
         <div class="flex-between mb-md">
-            <h3 class="mb-0"><?= _e('kb.modal.title') ?></h3>
+            <h3 class="mb-none"><?= _e('kb.modal.title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-article" aria-label="<?= _e('kb.modal.close_aria') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post" action="/kb" class="form-stack">

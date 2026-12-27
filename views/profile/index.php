@@ -75,7 +75,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                     <input type="text" class="form-control" value="<?= e(format_datetime($user->createdAt, true)) ?>" disabled>
                 </div>
             </div>
-            <p class="text-muted text-xs mt-md mb-0">
+            <p class="text-muted text-xs mt-md mb-none">
                 <?= _e('common.profile.master_data_hint_prefix') ?> <em><?= _e('common.profile.master_data_hint_path') ?></em> <?= _e('common.profile.master_data_hint_suffix') ?>
             </p>
         </fieldset>
@@ -89,7 +89,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                         <strong><?= _e('common.profile.active_mode') ?></strong>
                         <span class="badge badge-primary" id="profile-theme-active-badge"><?= e($themeLabels[$currentTheme] ?? $themeLabels['system']) ?></span>
                     </div>
-                    <p class="text-muted text-sm mb-0">
+                    <p class="text-muted text-sm mb-none">
                         <?= _e('common.profile.appearance_desc') ?>
                     </p>
                 </div>
@@ -122,7 +122,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                             <strong><?= _e('common.profile.active_language') ?></strong>
                             <span class="badge badge-primary"><?= e($activeLocaleManifest->nativeName) ?> (<?= e(strtoupper($activeLocaleManifest->code)) ?>)</span>
                         </div>
-                        <p class="text-muted text-sm mb-0">
+                        <p class="text-muted text-sm mb-none">
                             <?= _e('common.profile.language_desc') ?>
                         </p>
                     </div>
@@ -163,7 +163,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                             <span class="badge badge-neutral"><?= _e('common.disabled') ?></span>
                         <?php endif; ?>
                     </div>
-                    <p class="text-muted text-sm mb-0">
+                    <p class="text-muted text-sm mb-none">
                         <?= $user->totpEnabled ? _e('common.profile.mfa_enabled_desc') : _e('common.profile.mfa_disabled_desc') ?>
                     </p>
                 </div>
@@ -186,7 +186,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                         <strong><?= _e('common.profile.notifications_control') ?></strong>
                         <span class="badge badge-primary"><?= _e('common.profile.notifications_badge') ?></span>
                     </div>
-                    <p class="text-muted text-sm mb-0">
+                    <p class="text-muted text-sm mb-none">
                         <?= _e('common.profile.notifications_desc') ?>
                     </p>
                 </div>
@@ -209,7 +209,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
                         <strong><?= _e('common.profile.deputies_label') ?></strong>
                         <span class="badge badge-primary"><?= _e('common.profile.deputies_badge') ?></span>
                     </div>
-                    <p class="text-muted text-sm mb-0">
+                    <p class="text-muted text-sm mb-none">
                         <?= _e('common.profile.deputies_desc') ?>
                     </p>
                 </div>
@@ -226,7 +226,7 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
             <legend class="profile-legend"><?= _e('common.profile.password_legend') ?></legend>
 
             <?php if ($user->isManagedExternally()): ?>
-                <div class="alert alert-info mb-0">
+                <div class="alert alert-info mb-none">
                     <?= svg_icon('lock') ?>
                     <span><?= _e('common.profile.password_external_notice') ?></span>
                 </div>

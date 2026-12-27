@@ -45,11 +45,11 @@ $selectedMap = [
                     <?php endif; ?>
                 </a>.
                 <?php if (!empty($rejectionDetails)): ?>
-                    <div class="proc-banner proc-banner-danger mt-2 mb-0">
-                        <div class="small">
+                    <div class="proc-banner proc-banner-danger mt-sm mb-none">
+                        <div class="text-sm">
                             <strong><?= _e('procurement.wizard.predecessor_rejection_heading', ['gate' => (string) ($rejectionDetails['gate_title'] ?? '')]) ?></strong>
                         </div>
-                        <div class="small mt-1" style="white-space: pre-wrap;"><?= e((string) ($rejectionDetails['decision_comment'] ?? __('procurement.common.no_reason_provided'))) ?></div>
+                        <div class="text-sm mt-xs" style="white-space: pre-wrap;"><?= e((string) ($rejectionDetails['decision_comment'] ?? __('procurement.common.no_reason_provided'))) ?></div>
                     </div>
                 <?php endif; ?>
             </div>
@@ -57,7 +57,7 @@ $selectedMap = [
     </div>
 <?php endif; ?>
 
-<div class="card mb-4">
+<div class="card mb-lg">
     <div class="card-body">
         <div class="proc-banner proc-banner-info">
             <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -65,16 +65,16 @@ $selectedMap = [
                     <?= svg_icon($activeBlueprint->icon !== '' ? $activeBlueprint->icon : 'layers') ?>
                 </div>
                 <div>
-                    <h2 class="h5 mb-0"><?= e($activeBlueprint->name) ?></h2>
+                    <h2 class="mb-none"><?= e($activeBlueprint->name) ?></h2>
                     <?php if (!empty($activeBlueprint->description)): ?>
-                        <p class="text-muted small mb-0 mt-1"><?= e($activeBlueprint->description) ?></p>
+                        <p class="text-muted text-sm mb-none mt-xs"><?= e($activeBlueprint->description) ?></p>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
 
         <!-- Schrittnavigation -->
-        <div class="proc-wizard-steps mb-4" id="wizard-steps-nav" role="tablist" aria-label="<?= _e('procurement.wizard.steps_aria') ?>">
+        <div class="proc-wizard-steps mb-lg" id="wizard-steps-nav" role="tablist" aria-label="<?= _e('procurement.wizard.steps_aria') ?>">
             <button type="button" class="proc-wizard-step-btn is-active" data-step="1" aria-current="step">
                 <span class="proc-wizard-step-num">1</span>
                 <span><?= _e('procurement.wizard.step_1_short') ?></span>
@@ -95,7 +95,7 @@ $selectedMap = [
 
         <!-- Optionale KI-Vorbefüllung aus Herstellerunterlagen -->
         <?php if (!empty($aiModuleEnabled)): ?>
-            <details class="proc-accordion mb-4" id="step-1-ai-box" data-ai-available="<?= !empty($aiAvailable) ? '1' : '0' ?>"<?= empty($aiAvailable) ? ' hidden' : '' ?>>
+            <details class="proc-accordion mb-lg" id="step-1-ai-box" data-ai-available="<?= !empty($aiAvailable) ? '1' : '0' ?>"<?= empty($aiAvailable) ? ' hidden' : '' ?>>
                 <summary>
                     <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
                         <?= svg_icon('sparkles') ?>
@@ -105,7 +105,7 @@ $selectedMap = [
                     <span class="badge badge-info"><?= _e('procurement.wizard.ai_draft_badge') ?></span>
                 </summary>
                 <div class="proc-accordion-body">
-                    <p class="text-muted small mb-2">
+                    <p class="text-muted text-sm mb-sm">
                         <?= _e('procurement.wizard.ai_desc_edit') ?>
                     </p>
                     <div class="proc-toolbar-actions">
@@ -113,7 +113,7 @@ $selectedMap = [
                         <button type="button" id="btn_ai_prefill_intake" class="btn btn-secondary btn-sm">
                             <?= svg_icon('sparkles') ?> <?= _e('procurement.wizard.ai_btn_analyze') ?>
                         </button>
-                        <span id="ai_intake_status" class="small text-muted"></span>
+                        <span id="ai_intake_status" class="text-sm text-muted"></span>
                     </div>
                 </div>
             </details>
@@ -123,11 +123,11 @@ $selectedMap = [
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <input type="hidden" name="blueprint_id" id="blueprint_id" value="<?= e((string) $activeBlueprint->id) ?>">
 
-            <div id="duplicate-warning-box" class="alert alert-warning mb-3" style="display: none;"></div>
+            <div id="duplicate-warning-box" class="alert alert-warning mb-md" style="display: none;"></div>
 
             <!-- SCHRITT 1: Stammdaten -->
             <div class="wizard-pane" id="wizard-pane-1">
-                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_1_heading') ?></h3>
+                <h3 class="mb-md"><?= _e('procurement.wizard.step_1_heading') ?></h3>
                 <div class="grid-two-col">
                     <div class="form-group">
                         <label for="application_name"><?= _e('procurement.wizard.field_app_name') ?></label>
@@ -204,7 +204,7 @@ $selectedMap = [
 
             <!-- SCHRITT 2: Rollen, Mengengerüst & Budget -->
             <div class="wizard-pane" id="wizard-pane-2" style="display: none;">
-                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_2_heading') ?></h3>
+                <h3 class="mb-md"><?= _e('procurement.wizard.step_2_heading') ?></h3>
 
                 <?php foreach ($govSchema as $gf): ?>
                     <?php
@@ -235,19 +235,19 @@ $selectedMap = [
                         ?>
                         <?php if ($isSingleSc): ?>
                             <?php $singleSc = $filteredServiceCenters[0]; ?>
-                            <div class="form-group mb-3">
+                            <div class="form-group mb-md">
                                 <label><?= e($gLabel) ?> *</label>
                                 <?php if ($gHelp !== ''): ?>
-                                    <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
+                                    <small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small>
                                 <?php endif; ?>
                                 <input type="text" class="form-control" value="<?= e($singleSc->name) ?><?= $singleSc->codePrefix !== '' ? ' (' . e($singleSc->codePrefix) . ')' : '' ?>" readonly>
                                 <input type="hidden" id="service_center_id" name="service_center_id" value="<?= e((string) $singleSc->id) ?>" data-ai-enabled="<?= $singleSc->aiEnabled ? '1' : '0' ?>">
                             </div>
                         <?php else: ?>
-                            <div class="form-group mb-3">
+                            <div class="form-group mb-md">
                                 <label for="service_center_id"><?= e($gLabel) ?> *</label>
                                 <?php if ($gHelp !== ''): ?>
-                                    <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
+                                    <small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small>
                                 <?php endif; ?>
                                 <select id="service_center_id" name="service_center_id" class="form-control" required>
                                     <option value="" data-ai-enabled="0"><?= _e('procurement.common.select_service_center') ?></option>
@@ -262,10 +262,10 @@ $selectedMap = [
 
                     <?php elseif (in_array($gKey, ['business_owner', 'functional_admin', 'technical_owner'], true)): ?>
                         <?php $selKey = $selectedMap[$gKey] ?? ''; ?>
-                        <div class="form-group mb-3">
+                        <div class="form-group mb-md">
                             <label for="<?= e($gKey) ?>"><?= e($gLabel) ?><?= $gReq ? ' *' : '' ?></label>
                             <?php if ($gHelp !== ''): ?>
-                                <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
+                                <small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small>
                             <?php endif; ?>
                             <select id="<?= e($gKey) ?>" name="<?= e($gKey) ?>" class="form-control" <?= $gReq ? 'required' : '' ?>>
                                 <option value=""><?= _e('procurement.common.select_responsibility') ?></option>
@@ -290,9 +290,9 @@ $selectedMap = [
                         </div>
 
                     <?php elseif ($gKey === 'estimated_users_count'): ?>
-                        <div class="form-group mb-3">
+                        <div class="form-group mb-md">
                             <label for="estimated_users_count"><?= e($gLabel) ?><?= $gReq ? ' *' : '' ?></label>
-                            <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
+                            <?php if ($gHelp !== ''): ?><small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="number" min="1" id="estimated_users_count" name="estimated_users_count" class="form-control"
                                    value="<?= e((string) ($procurement->estimatedUsersCount ?? '')) ?>"
                                    placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_users_count')) ?>" <?= $gReq ? 'required' : '' ?>>
@@ -300,18 +300,18 @@ $selectedMap = [
                         </div>
 
                     <?php elseif ($gKey === 'cost_center'): ?>
-                        <div class="form-group mb-3">
+                        <div class="form-group mb-md">
                             <label for="cost_center"><?= e($gLabel) ?><?= $gReq ? ' *' : '' ?></label>
-                            <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
+                            <?php if ($gHelp !== ''): ?><small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="text" id="cost_center" name="cost_center" class="form-control"
                                    value="<?= e($procurement->costCenter ?? '') ?>"
                                    placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_cost_center')) ?>" <?= $gReq ? 'required' : '' ?>>
                         </div>
 
                     <?php elseif ($gKey === 'estimated_one_time_cost'): ?>
-                        <div class="form-group mb-3">
+                        <div class="form-group mb-md">
                             <label for="estimated_one_time_cost"><?= e($gLabel) ?><?= $gReq ? ' *' : '' ?></label>
-                            <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
+                            <?php if ($gHelp !== ''): ?><small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="number" step="0.01" min="0" id="estimated_one_time_cost" name="estimated_one_time_cost" class="form-control"
                                    value="<?= $procurement->estimatedOneTimeCost !== null ? e(number_format($procurement->estimatedOneTimeCost, 2, '.', '')) : '' ?>"
                                    placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_one_time_cost')) ?>" <?= $gReq ? 'required' : '' ?>>
@@ -319,9 +319,9 @@ $selectedMap = [
                         </div>
 
                     <?php elseif ($gKey === 'estimated_annual_cost'): ?>
-                        <div class="form-group mb-3">
+                        <div class="form-group mb-md">
                             <label for="estimated_annual_cost"><?= e($gLabel) ?><?= $gReq ? ' *' : '' ?></label>
-                            <?php if ($gHelp !== ''): ?><small class="text-muted d-block mb-1"><?= e($gHelp) ?></small><?php endif; ?>
+                            <?php if ($gHelp !== ''): ?><small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small><?php endif; ?>
                             <input type="number" step="0.01" min="0" id="estimated_annual_cost" name="estimated_annual_cost" class="form-control"
                                    value="<?= $procurement->estimatedAnnualCost !== null ? e(number_format($procurement->estimatedAnnualCost, 2, '.', '')) : '' ?>"
                                    placeholder="<?= e($gPlace ?: __('procurement.wizard.placeholder_annual_cost')) ?>" <?= $gReq ? 'required' : '' ?>>
@@ -330,12 +330,12 @@ $selectedMap = [
 
                     <?php else: ?>
                         <?php $val = (string) ($procurement->intakeData[$gKey] ?? ''); ?>
-                        <div class="form-group mb-3 intake-dynamic-group" data-field-key="<?= e($gKey) ?>">
+                        <div class="form-group mb-md intake-dynamic-group" data-field-key="<?= e($gKey) ?>">
                             <label for="intake_<?= e($gKey) ?>">
                                 <?= e($gLabel) ?><?= $gReq ? ' *' : '' ?>
                             </label>
                             <?php if ($gHelp !== ''): ?>
-                                <small class="text-muted d-block mb-1"><?= e($gHelp) ?></small>
+                                <small class="text-muted form-hint mb-xs"><?= e($gHelp) ?></small>
                             <?php endif; ?>
                             <?php if ($gType === 'textarea'): ?>
                                 <textarea id="intake_<?= e($gKey) ?>" name="intake_<?= e($gKey) ?>" class="form-control" rows="3" placeholder="<?= e($gPlace) ?>" <?= $gReq ? 'required' : '' ?>><?= e($val) ?></textarea>
@@ -384,7 +384,7 @@ $selectedMap = [
 
             <!-- SCHRITT 3: Fachlicher Fragebogen -->
             <div class="wizard-pane" id="wizard-pane-3" style="display: none;">
-                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_3_heading', ['blueprint' => $activeBlueprint->name]) ?></h3>
+                <h3 class="mb-md"><?= _e('procurement.wizard.step_3_heading', ['blueprint' => $activeBlueprint->name]) ?></h3>
                 <?php if ($activeBlueprint->intakeFormSchema !== []): ?>
                     <?php foreach ($activeBlueprint->intakeFormSchema as $field): ?>
                         <?php
@@ -453,9 +453,9 @@ $selectedMap = [
                                 <input type="<?= $fType === 'number' ? 'number' : 'text' ?>" id="intake_<?= e($fKey) ?>" name="intake_<?= e($fKey) ?>" class="form-control" value="<?= e((string) $currentVal) ?>" <?= $fReq ? 'required' : '' ?>>
                             <?php endif; ?>
                             <?php if ($fHelp !== ''): ?>
-                                <small class="text-muted d-block"><?= e($fHelp) ?></small>
+                                <small class="text-muted form-hint"><?= e($fHelp) ?></small>
                             <?php endif; ?>
-                            <small class="text-primary d-block" id="quote_<?= e($fKey) ?>"></small>
+                            <small class="text-primary form-hint" id="quote_<?= e($fKey) ?>"></small>
                         </div>
                     <?php endforeach; ?>
                 <?php else: ?>
@@ -465,14 +465,14 @@ $selectedMap = [
 
             <!-- SCHRITT 4: Zusammenfassung & Unterlagen -->
             <div class="wizard-pane" id="wizard-pane-4" style="display: none;">
-                <h3 class="h5 mb-3"><?= _e('procurement.wizard.step_4_heading_edit') ?></h3>
+                <h3 class="mb-md"><?= _e('procurement.wizard.step_4_heading_edit') ?></h3>
 
-                <div class="proc-subbox mb-4">
-                    <h4 class="h6 mb-2"><?= _e('procurement.wizard.summary_heading') ?></h4>
+                <div class="proc-subbox mb-lg">
+                    <h4 class="mb-sm"><?= _e('procurement.wizard.summary_heading') ?></h4>
                     <div id="wizard-summary-content"></div>
                 </div>
 
-                <h4 class="h6 mb-2"><?= _e('procurement.wizard.attachments_heading') ?></h4>
+                <h4 class="mb-sm"><?= _e('procurement.wizard.attachments_heading') ?></h4>
                 <div class="grid-two-col">
                     <div class="form-group">
                         <label for="initial_document_category"><?= _e('procurement.wizard.field_doc_category') ?></label>
@@ -490,7 +490,7 @@ $selectedMap = [
             </div>
 
             <!-- Wizard Navigation Buttons -->
-            <div class="proc-toolbar mt-4 pt-3" style="border-top: 1px solid var(--border-color); margin-bottom: 0;">
+            <div class="proc-toolbar mt-lg pt-md" style="border-top: 1px solid var(--border-color); margin-bottom: 0;">
                 <div class="proc-toolbar-actions">
                     <a href="/app-procurement/<?= e((string) $procurement->id) ?>" class="btn btn-outline btn-sm"><?= _e('procurement.common.cancel') ?></a>
                     <button type="button" class="btn btn-outline btn-sm" id="btn-wizard-prev" style="display: none;">

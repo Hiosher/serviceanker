@@ -75,9 +75,9 @@ $hasActiveFilters = $filter->dateFrom !== null
 </div>
 
 <!-- Chronologische Prüfschritt-Analyse -->
-<div class="card mb-4">
+<div class="card mb-lg">
     <div class="card-header">
-        <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+        <h2 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
             <?= svg_icon('layers') ?>
             <span><?= _e('procurement.reporting_blueprint.heading', ['name' => $detail->blueprintName]) ?></span>
         </h2>
@@ -89,7 +89,7 @@ $hasActiveFilters = $filter->dateFrom !== null
         </div>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('procurement.reporting_blueprint.col_stage') ?></th>
@@ -143,7 +143,7 @@ $hasActiveFilters = $filter->dateFrom !== null
                                 <?php else: ?>
                                     <?= e((string) $overdue) ?>
                                     <?php if ($overdue > 0): ?>
-                                        <span class="small text-muted">(<?= e(format_number((float) $ga['overdue_rate'], 0)) ?> %)</span>
+                                        <span class="text-sm text-muted">(<?= e(format_number((float) $ga['overdue_rate'], 0)) ?> %)</span>
                                     <?php endif; ?>
                                 <?php endif; ?>
                             </td>

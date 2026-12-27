@@ -21,17 +21,17 @@ $isLoggedIn = \App\Core\Session::has('user_id');
             <?= _e('errors.module_disabled.module_inactive', ['module' => $module->label()]) ?>
         </p>
 
-        <p class="small text-muted mb-lg">
+        <p class="text-sm text-muted mb-lg">
             <?= e($module->description()) ?><br>
             <?= _e('errors.module_disabled.contact_admin') ?>
         </p>
 
         <?php if ($isAdmin): ?>
             <div class="module-disabled-admin-box">
-                <div class="fw-bold small mb-xs">
+                <div class="text-bold text-sm mb-xs">
                     <?= _e('errors.module_disabled.admin_hint_title') ?>
                 </div>
-                <div class="small text-muted">
+                <div class="text-sm text-muted">
                     <?= _e('errors.module_disabled.admin_hint_body') ?>
                 </div>
                 <div class="mt-sm">
@@ -42,7 +42,7 @@ $isLoggedIn = \App\Core\Session::has('user_id');
             </div>
         <?php endif; ?>
 
-        <div class="d-flex gap-xs justify-center">
+        <div class="flex-row gap-xs justify-center">
             <a href="/" class="btn btn-primary">
                 <?= svg_icon('arrow-left') ?> <?= _e('errors.module_disabled.back_home_btn') ?>
             </a>

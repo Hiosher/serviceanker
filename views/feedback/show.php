@@ -13,7 +13,7 @@ declare(strict_types=1);
             <?= svg_icon('star', ['style' => 'width:28px;height:28px;']) ?>
         </div>
         <h1 class="guest-feedback-title"><?= _e('portal.feedback.heading') ?></h1>
-        <p class="text-muted small mb-0">
+        <p class="text-muted text-sm mb-none">
             <?= _e('portal.feedback.ticket_prefix') ?> <strong><?= e($feedback->ticketNumber) ?></strong>: <?= e($feedback->ticketTitle) ?>
         </p>
         <?php if ($feedback->serviceCenterName !== null): ?>
@@ -27,7 +27,7 @@ declare(strict_types=1);
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <fieldset class="form-group text-center mb-md csat-star-fieldset">
-            <legend class="fw-bold mb-sm">
+            <legend class="text-bold mb-sm">
                 <?= _e('portal.feedback.question_label') ?>
             </legend>
 
@@ -50,7 +50,7 @@ declare(strict_types=1);
                 <?php endfor; ?>
             </div>
 
-            <div id="rating-label" class="small mt-xs<?= isset([1 => true, 2 => true, 3 => true, 4 => true, 5 => true][$preselectedRating]) ? '' : ' text-muted' ?>" aria-live="polite">
+            <div id="rating-label" class="text-sm mt-xs<?= isset([1 => true, 2 => true, 3 => true, 4 => true, 5 => true][$preselectedRating]) ? '' : ' text-muted' ?>" aria-live="polite">
                 <?php
                 $labels = [
                     1 => __('portal.feedback.rating_1'),

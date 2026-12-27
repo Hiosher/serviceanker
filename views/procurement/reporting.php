@@ -105,11 +105,11 @@ $hasActiveFilters = $filter->dateFrom !== null
 </div>
 
 <!-- Kennzahlen-Karten -->
-<div class="grid-stats mb-4">
+<div class="grid-stats mb-lg">
     <div class="card stat-card">
         <div class="stat-label"><?= _e('procurement.reporting.kpi_total_requests') ?></div>
         <div class="stat-value"><?= e((string) $summary->totalRequests) ?></div>
-        <div class="text-muted small mt-1">
+        <div class="text-muted text-sm mt-xs">
             <span class="text-success"><?= e((string) $summary->activeRequests) ?></span> <?= _e('procurement.reporting.kpi_active_label') ?> ·
             <span><?= e((string) $summary->completedRequests) ?></span> <?= _e('procurement.reporting.kpi_completed_label') ?>
         </div>
@@ -119,7 +119,7 @@ $hasActiveFilters = $filter->dateFrom !== null
         <div class="stat-value <?= $summary->overallComplianceRate >= 85 ? 'text-success' : ($summary->overallComplianceRate >= 70 ? 'text-warning' : 'text-danger') ?>">
             <?= e(format_number($summary->overallComplianceRate, 1)) ?> %
         </div>
-        <div class="text-muted small mt-1">
+        <div class="text-muted text-sm mt-xs">
             <?php if ($summary->breachedRequests > 0): ?>
                 <span class="text-danger"><?= e((string) $summary->breachedRequests) ?></span> <?= _e('procurement.reporting.kpi_breached_suffix', ['count' => $summary->breachedRequests]) ?>
             <?php else: ?>
@@ -129,27 +129,27 @@ $hasActiveFilters = $filter->dateFrom !== null
     </div>
     <div class="card stat-card">
         <div class="stat-label"><?= _e('procurement.reporting.kpi_avg_cycle_time') ?></div>
-        <div class="stat-value"><?= e(format_number($summary->avgCompletionWorkdays, 1)) ?> <span class="small text-muted"><?= _e('procurement.common.days_unit') ?></span></div>
-        <div class="text-muted small mt-1"><?= _e('procurement.reporting.kpi_avg_cycle_hint') ?></div>
+        <div class="stat-value"><?= e(format_number($summary->avgCompletionWorkdays, 1)) ?> <span class="text-sm text-muted"><?= _e('procurement.common.days_unit') ?></span></div>
+        <div class="text-muted text-sm mt-xs"><?= _e('procurement.reporting.kpi_avg_cycle_hint') ?></div>
     </div>
     <div class="card stat-card">
         <div class="stat-label"><?= _e('procurement.reporting.kpi_avg_wait_time') ?></div>
-        <div class="stat-value text-primary"><?= e(format_number($summary->avgApplicantWaitWorkdays, 1)) ?> <span class="small text-muted"><?= _e('procurement.common.days_unit') ?></span></div>
-        <div class="text-muted small mt-1"><?= _e('procurement.reporting.kpi_avg_wait_hint') ?></div>
+        <div class="stat-value text-primary"><?= e(format_number($summary->avgApplicantWaitWorkdays, 1)) ?> <span class="text-sm text-muted"><?= _e('procurement.common.days_unit') ?></span></div>
+        <div class="text-muted text-sm mt-xs"><?= _e('procurement.reporting.kpi_avg_wait_hint') ?></div>
     </div>
 </div>
 
 <!-- Aktuell überfällige Beschaffungsanträge -->
-<div class="card mb-4">
+<div class="card mb-lg">
     <div class="card-header">
-        <h2 class="h5 mb-0 text-danger" style="display: flex; align-items: center; gap: 0.4rem;">
+        <h2 class="mb-none text-danger" style="display: flex; align-items: center; gap: 0.4rem;">
             <?= svg_icon('alert-triangle') ?>
             <span><?= _e('procurement.reporting.overdue_heading') ?></span>
         </h2>
         <span class="badge badge-danger"><?= _e('procurement.reporting.requests_count_badge', ['count' => count($summary->recentOverdueRequests)]) ?></span>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('procurement.reporting.col_request') ?></th>
@@ -173,7 +173,7 @@ $hasActiveFilters = $filter->dateFrom !== null
                                 <a href="/app-procurement/<?= e((string) $or['id']) ?>">
                                     <code><?= e((string) $or['request_number']) ?></code>
                                 </a>
-                                <div class="text-muted small"><?= e((string) $or['title']) ?></div>
+                                <div class="text-muted text-sm"><?= e((string) $or['title']) ?></div>
                             </td>
                             <td><strong><?= e((string) $or['application_name']) ?></strong></td>
                             <td><span class="badge badge-neutral"><?= e((string) ($or['blueprint_name'] ?? '–')) ?></span></td>
@@ -197,17 +197,17 @@ $hasActiveFilters = $filter->dateFrom !== null
     </div>
 </div>
 
-<div class="grid-two-col mb-4">
+<div class="grid-two-col mb-lg">
     <!-- Frist-Einhaltung nach Prozessvorlage -->
     <div class="card">
         <div class="card-header">
-            <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+            <h2 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
                 <?= svg_icon('layers') ?>
                 <span><?= _e('procurement.reporting.blueprints_heading') ?></span>
             </h2>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('procurement.reporting.col_blueprint') ?></th>
@@ -260,13 +260,13 @@ $hasActiveFilters = $filter->dateFrom !== null
     ?>
     <div class="card">
         <div class="card-header">
-            <h2 class="h5 mb-0" style="display: flex; align-items: center; gap: 0.4rem;">
+            <h2 class="mb-none" style="display: flex; align-items: center; gap: 0.4rem;">
                 <?= svg_icon('activity') ?>
                 <span><?= _e('procurement.reporting.bottlenecks_heading') ?></span>
             </h2>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('procurement.reporting.col_gate') ?></th>
@@ -288,7 +288,7 @@ $hasActiveFilters = $filter->dateFrom !== null
                                 <td class="text-right text-danger">
                                     <?= e((string) $gb['overdue_count']) ?>
                                     <?php if ($gb['overdue_rate'] > 0): ?>
-                                        <span class="small text-muted">(<?= e(format_number((float) $gb['overdue_rate'], 0)) ?> %)</span>
+                                        <span class="text-sm text-muted">(<?= e(format_number((float) $gb['overdue_rate'], 0)) ?> %)</span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-right"><?= _e('procurement.common.days_value', ['days' => format_number((float) $gb['avg_net_days'], 1)]) ?></td>

@@ -87,7 +87,7 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
                         ?>
                         <tr>
                             <td class="irm-queue-col-job">
-                                <div class="text-mono fw-bold">#<?= (int) $item->id ?></div>
+                                <div class="text-mono text-bold">#<?= (int) $item->id ?></div>
                                 <div class="irm-queue-meta-row">
                                     <span class="badge irm-queue-badge <?= $item->action === \App\Enums\IrmQueueAction::GRANT ? 'badge-success' : 'badge-danger' ?>">
                                         <?= e($item->action->label()) ?>
@@ -111,7 +111,7 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
                                 </span>
                                 <?php if ($item->manualTicketId !== null): ?>
                                     <div class="irm-queue-ticket-link">
-                                        <a href="<?= safe_href('/tickets/' . (int) $item->manualTicketId) ?>" class="text-mono fw-bold">
+                                        <a href="<?= safe_href('/tickets/' . (int) $item->manualTicketId) ?>" class="text-mono text-bold">
                                             <?= svg_icon('ticket') ?> <?= e($item->manualTicketNumber ?? ('#' . $item->manualTicketId)) ?>
                                         </a>
                                         <?php if ($ticketStatusEnum !== null): ?>

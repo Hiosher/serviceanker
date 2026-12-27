@@ -124,7 +124,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
 <!-- Modal: Routing-Regel anlegen / bearbeiten -->
 <?php if ($canEditSettings): ?>
-    <div id="modal-routing-rule" class="adm-rt-modal-overlay d-none" data-rt-modal-overlay>
+    <div id="modal-routing-rule" class="adm-rt-modal-overlay is-hidden" data-rt-modal-overlay>
         <div class="adm-rt-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-rule-heading">
             <div class="adm-rt-modal-header flex-between">
                 <h3 id="modal-rule-heading"><?= _e('admin.routing.modal.heading') ?></h3>
@@ -158,11 +158,11 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <div class="adm-rt-fieldset">
                     <h3 class="adm-rt-fieldset-title"><?= _e('admin.routing.modal.section_conditions') ?></h3>
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="rule-match-category"><?= _e('admin.routing.modal.field_category') ?></label>
                             <input type="text" id="rule-match-category" name="match_category" class="form-control" placeholder="<?= _e('admin.routing.modal.field_category_ph') ?>">
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="rule-match-catalog"><?= _e('admin.routing.modal.field_catalog') ?></label>
                             <select id="rule-match-catalog" name="match_catalog_slug" class="form-control" data-searchable="true">
                                 <option value=""><?= _e('admin.routing.modal.option_no_restriction') ?></option>
@@ -177,7 +177,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <div class="adm-rt-fieldset">
                     <h3 class="adm-rt-fieldset-title"><?= _e('admin.routing.modal.section_target') ?></h3>
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="rule-target-center"><?= _e('admin.routing.modal.field_target_center') ?></label>
                             <select id="rule-target-center" name="target_service_center_id" class="form-control" data-searchable="true">
                                 <option value=""><?= _e('admin.routing.modal.option_no_change') ?></option>
@@ -186,7 +186,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="rule-target-agent"><?= _e('admin.routing.modal.field_target_agent') ?></label>
                             <select id="rule-target-agent" name="target_agent_id" class="form-control" data-searchable="true">
                                 <option value=""><?= _e('admin.routing.modal.option_no_change') ?></option>

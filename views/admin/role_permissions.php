@@ -116,7 +116,7 @@ $moduleLabels = [
                         <span class="adm-rbac-search-icon"><?= svg_icon('search') ?></span>
                         <input type="text" id="perm-search-input" class="form-control form-control-sm adm-rbac-search-input" placeholder="<?= _e('admin.roles.matrix.search_ph') ?>">
                     </div>
-                    <button type="button" class="btn btn-sm btn-ghost d-none" id="btn-clear-search" title="<?= _e('admin.roles.matrix.clear_search') ?>">
+                    <button type="button" class="btn btn-sm btn-ghost is-hidden" id="btn-clear-search" title="<?= _e('admin.roles.matrix.clear_search') ?>">
                         <?= svg_icon('x') ?>
                     </button>
                 </div>

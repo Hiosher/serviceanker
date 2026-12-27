@@ -46,7 +46,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
 
     <div class="card mb-lg">
         <div class="card-body">
-            <div class="cmdb-kpi-grid mt-0">
+            <div class="cmdb-kpi-grid mt-none">
                 <div class="cmdb-kpi-box">
                     <small class="text-muted"><?= _e('cmdb.health.kpi_total_open') ?></small>
                     <div class="cmdb-kpi-value"><?= (int) $totalOpen ?></div>
@@ -162,7 +162,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                             <strong><?= e($r->name) ?></strong>
                             <span class="badge <?= e($r->severity->badgeClass()) ?>"><?= e($r->severity->label()) ?></span>
                         </div>
-                        <p class="text-muted mb-0"><small><?= e($r->description) ?></small></p>
+                        <p class="text-muted mb-none"><small><?= e($r->description) ?></small></p>
                         <div class="contract-rule-meta">
                             <span class="badge badge-neutral"><?= $r->isSystem ? _e('cmdb.health.rule_system_badge') : _e('cmdb.health.rule_custom_badge') ?></span>
                             <span class="badge badge-neutral">
@@ -231,7 +231,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                                 <?php if (!$r->isSystem): ?>
                                     <form method="post" action="/cmdb/health/rules/<?= (int) $r->id ?>/delete" class="inline-form" data-confirm="<?= _e('cmdb.health.confirm_delete_rule_msg') ?>" data-confirm-title="<?= _e('cmdb.health.confirm_delete_rule_title') ?>">
                                         <?= \App\Core\Csrf::tokenField() ?>
-                                        <button type="submit" class="btn btn-link text-danger btn-xs p-0"><?= _e('cmdb.common.btn_delete') ?></button>
+                                        <button type="submit" class="btn btn-link text-danger btn-xs p-none"><?= _e('cmdb.common.btn_delete') ?></button>
                                     </form>
                                 <?php endif; ?>
                             </div>
@@ -246,7 +246,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                 <h3><?= _e('cmdb.health.violations_heading') ?></h3>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover table-sm mb-0">
+                <table class="table table-hover table-sm mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('cmdb.health.col_severity') ?></th>
@@ -270,7 +270,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                                         </span>
                                     </td>
                                     <td>
-                                        <a href="/cmdb/<?= (int) $v->ciId ?>" class="text-mono fw-bold">
+                                        <a href="/cmdb/<?= (int) $v->ciId ?>" class="text-mono text-bold">
                                             <?= e($v->ciNumber) ?>
                                         </a>
                                         <div>
@@ -310,24 +310,24 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
     >
         <div class="app-modal-dialog cmdb-policy-modal-dialog">
             <div class="flex-between mb-lg">
-                <h3 id="cmdb-policy-rule-modal-title" class="mt-0 mb-0"><?= _e('cmdb.health.modal_title_create') ?></h3>
+                <h3 id="cmdb-policy-rule-modal-title" class="mt-none mb-none"><?= _e('cmdb.health.modal_title_create') ?></h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-cmdb-policy-rule" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
             </div>
             <form id="cmdb-policy-rule-form" method="post" action="/cmdb/health/rules" class="form-stack">
                 <?= \App\Core\Csrf::tokenField() ?>
                 <input type="hidden" id="cmdb_rule_type_hidden" name="rule_type" value="missing_field">
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cmdb_rule_name"><?= _e('cmdb.health.field_name') ?></label>
                     <input type="text" id="cmdb_rule_name" name="name" class="form-control" required maxlength="150" placeholder="<?= _e('cmdb.health.field_name_ph') ?>">
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cmdb_rule_code"><?= _e('cmdb.health.field_code') ?></label>
                         <input type="text" id="cmdb_rule_code" name="code" class="form-control text-mono" maxlength="64" placeholder="<?= _e('cmdb.health.field_code_ph') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cmdb_rule_severity"><?= _e('cmdb.health.field_severity') ?></label>
                         <select id="cmdb_rule_severity" name="severity" class="form-control" required>
                             <?php foreach ($severities as $sev): ?>
@@ -338,7 +338,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cmdb_rule_type"><?= _e('cmdb.health.field_rule_type') ?></label>
                         <select id="cmdb_rule_type" class="form-control" required>
                             <?php foreach ($ruleTypes as $rt): ?>
@@ -353,7 +353,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cmdb_rule_filter_status"><?= _e('cmdb.health.field_filter_status') ?></label>
                         <select id="cmdb_rule_filter_status" name="filter_ci_status" class="form-control">
                             <option value=""><?= _e('cmdb.health.field_filter_status_all') ?></option>
@@ -364,7 +364,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                     </div>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <span class="form-label-block"><?= _e('cmdb.health.field_filter_types') ?></span>
                     <div class="cmdb-policy-checkbox-grid" data-cmdb-filter-types-group="true">
                         <?php foreach ($ciTypes as $ct): ?>
@@ -377,14 +377,14 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                     <small class="text-muted"><?= _e('cmdb.health.field_filter_types_hint') ?></small>
                 </div>
 
-                <div class="form-group mb-0" data-cmdb-param-days="true" hidden>
+                <div class="form-group mb-none" data-cmdb-param-days="true" hidden>
                     <label for="cmdb_rule_param_max_days"><?= _e('cmdb.health.field_param_days') ?></label>
                     <input type="number" id="cmdb_rule_param_max_days" name="param_max_days" class="form-control" min="0" max="3650" value="180">
                     <small class="text-muted"><?= _e('cmdb.health.field_param_days_hint') ?></small>
                 </div>
 
                 <div class="form-stack" data-cmdb-param-field="true">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cmdb_rule_param_field"><?= _e('cmdb.health.field_param_field') ?></label>
                         <select id="cmdb_rule_param_field" name="param_field_key" class="form-control">
                             <optgroup label="<?= _e('cmdb.health.field_param_group_core') ?>">
@@ -402,14 +402,14 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                             <option value="__custom__"><?= _e('cmdb.health.field_param_custom_opt') ?></option>
                         </select>
                     </div>
-                    <div class="form-group mb-0" data-cmdb-param-custom-field="true" hidden>
+                    <div class="form-group mb-none" data-cmdb-param-custom-field="true" hidden>
                         <label for="cmdb_rule_param_custom_key"><?= _e('cmdb.health.field_param_custom_key') ?></label>
                         <input type="text" id="cmdb_rule_param_custom_key" name="param_custom_attr_key" class="form-control text-mono" maxlength="100" placeholder="<?= _e('cmdb.health.field_param_custom_ph') ?>">
                     </div>
                 </div>
 
                 <div class="form-stack" data-cmdb-param-exposure="true" hidden>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="cmdb_rule_param_min_crit"><?= _e('cmdb.health.field_param_min_crit') ?></label>
                         <select id="cmdb_rule_param_min_crit" name="param_min_criticality" class="form-control">
                             <?php foreach ($criticalities as $crit): ?>
@@ -417,7 +417,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <span class="form-label-block"><?= _e('cmdb.health.field_param_exposures') ?></span>
                         <div class="cmdb-policy-checkbox-grid" data-cmdb-param-exposures-group="true">
                             <?php foreach ($networkExposures as $exp): ?>
@@ -429,7 +429,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                         </div>
                         <small class="text-muted"><?= _e('cmdb.health.field_param_exposures_hint') ?></small>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <span class="form-label-block"><?= _e('cmdb.health.field_param_safeguards') ?></span>
                         <div class="cmdb-policy-checkbox-grid" data-cmdb-param-safeguards-group="true">
                             <?php foreach ($safeguards as $sg): ?>
@@ -442,7 +442,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                     </div>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="cmdb_rule_description"><?= _e('cmdb.health.field_description') ?></label>
                     <textarea id="cmdb_rule_description" name="description" rows="2" class="form-control" placeholder="<?= _e('cmdb.health.field_description_ph') ?>"></textarea>
                 </div>

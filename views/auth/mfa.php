@@ -2,7 +2,7 @@
     <div class="auth-header">
         <div class="auth-logo text-primary"><?= svg_icon('shield') ?></div>
         <h1><?= _e('auth.mfa.heading') ?></h1>
-        <p class="text-muted small mt-xs mb-0">
+        <p class="text-muted text-sm mt-xs mb-none">
             <?= $isSetup ? _e('auth.mfa.subtitle_setup') : _e('auth.mfa.subtitle_verify', ['username' => $user->username]) ?>
         </p>
     </div>
@@ -12,19 +12,19 @@
             <strong><?= _e('auth.mfa.mandatory_prefix') ?></strong> <?= _e('auth.mfa.mandatory_text', ['role' => $user->roleName ?: $user->role->label()]) ?>
         </div>
 
-        <div class="mfa-qr-card d-block text-center mb-md">
+        <div class="mfa-qr-card is-block text-center mb-md">
             <div class="mfa-qr-box">
                 <?= $qrSvg ?>
             </div>
             <div class="mt-sm">
-                <span class="text-muted small fw-bold"><?= _e('auth.mfa.manual_entry') ?></span>
+                <span class="text-muted text-sm text-bold"><?= _e('auth.mfa.manual_entry') ?></span>
                 <div class="mfa-secret-code mt-xs">
                     <?= chunk_split(e($secret ?? ''), 4, ' ') ?>
                 </div>
             </div>
         </div>
     <?php else: ?>
-        <p class="small text-center mb-md">
+        <p class="text-sm text-center mb-md">
             <?= _e('auth.mfa.verify_prompt') ?>
         </p>
     <?php endif; ?>
@@ -33,7 +33,7 @@
         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
         <div class="form-group">
-            <label for="code" class="text-center d-block">
+            <label for="code" class="text-center is-block">
                 <?= $isSetup ? _e('auth.mfa.code_label_setup') : _e('auth.mfa.code_label_verify') ?>
             </label>
             <input

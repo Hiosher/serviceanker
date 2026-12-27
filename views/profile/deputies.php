@@ -7,7 +7,7 @@
  */
 ?>
 <div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <a href="/profile" class="btn btn-secondary">
             &larr; <?= _e('portal.profile_deputies.back_to_profile') ?>
         </a>
@@ -71,13 +71,13 @@
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center whitespace-nowrap">
-                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/toggle" class="d-inline">
+                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/toggle" class="is-inline">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-outline" title="<?= $deputy->isActive ? _e('portal.profile_deputies.btn_deactivate_title') : _e('portal.profile_deputies.btn_activate') ?>">
                                                 <?= $deputy->isActive ? _e('portal.profile_deputies.btn_pause') : _e('portal.profile_deputies.btn_activate') ?>
                                             </button>
                                         </form>
-                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" class="d-inline" data-confirm="<?= _e('portal.profile_deputies.delete_confirm_msg') ?>" data-confirm-title="<?= _e('portal.profile_deputies.delete_confirm_title') ?>">
+                                        <form method="post" action="/profile/deputies/<?= e($deputy->id) ?>/delete" class="is-inline" data-confirm="<?= _e('portal.profile_deputies.delete_confirm_msg') ?>" data-confirm-title="<?= _e('portal.profile_deputies.delete_confirm_title') ?>">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                                             <button type="submit" class="btn btn-sm btn-danger" title="<?= _e('common.delete') ?>">
                                                 <?= svg_icon('trash') ?>
@@ -93,12 +93,12 @@
 
             <!-- Formular: Neuen Stellvertreter hinzufügen -->
             <div class="deputy-add-box">
-                <h3 class="text-sm fw-bold mt-0 mb-md"><?= _e('portal.profile_deputies.add_heading') ?></h3>
+                <h3 class="text-sm text-bold mt-none mb-md"><?= _e('portal.profile_deputies.add_heading') ?></h3>
                 <form method="post" action="/profile/deputies" class="form-stack">
                     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
                     <div class="deputy-form-grid">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="deputy_user_id"><?= _e('portal.profile_deputies.colleague_label') ?></label>
                             <select id="deputy_user_id" name="deputy_user_id" class="form-control form-control-sm" required>
                                 <option value=""><?= _e('portal.profile_deputies.select_user_option') ?></option>
@@ -110,12 +110,12 @@
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="valid_from"><?= _e('portal.profile_deputies.valid_from_label') ?></label>
                             <input type="date" id="valid_from" name="valid_from" class="form-control form-control-sm">
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="valid_until"><?= _e('portal.profile_deputies.valid_until_label') ?></label>
                             <input type="date" id="valid_until" name="valid_until" class="form-control form-control-sm">
                         </div>
@@ -135,7 +135,7 @@
             <legend class="profile-legend"><?= _e('portal.profile_deputies.represented_legend') ?></legend>
 
             <?php if (empty($representedByMe)): ?>
-                <p class="text-muted text-sm mb-0">
+                <p class="text-muted text-sm mb-none">
                     <?= _e('portal.profile_deputies.empty_represented') ?>
                 </p>
             <?php else: ?>

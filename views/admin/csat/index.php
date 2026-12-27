@@ -214,18 +214,18 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card-body">
                 <form method="get" action="/admin/csat" class="form-stack">
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="date_from"><?= _e('reports.csat.filter.date_from') ?></label>
                             <input type="date" id="date_from" name="date_from" class="form-control" value="<?= e((string) $dateFromStr) ?>">
                         </div>
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="date_to"><?= _e('reports.csat.filter.date_to') ?></label>
                             <input type="date" id="date_to" name="date_to" class="form-control" value="<?= e((string) $dateToStr) ?>">
                         </div>
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="service_center_id"><?= _e('reports.csat.filter.service_center') ?></label>
                             <select id="service_center_id" name="service_center_id" class="form-control">
                                 <option value=""><?= _e('reports.csat.filter.all_service_centers') ?></option>
@@ -237,7 +237,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="rating"><?= _e('reports.csat.filter.rating') ?></label>
                             <select id="rating" name="rating" class="form-control">
                                 <option value=""><?= _e('reports.csat.filter.all_stars') ?></option>
@@ -251,7 +251,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </div>
 
                     <div class="grid-two-col">
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="catalog_item_id"><?= _e('reports.csat.filter.catalog_item') ?></label>
                             <select id="catalog_item_id" name="catalog_item_id" class="form-control">
                                 <option value=""><?= _e('reports.csat.filter.all_catalog_items') ?></option>
@@ -263,7 +263,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                             </select>
                         </div>
 
-                        <div class="form-group mb-0">
+                        <div class="form-group mb-none">
                             <label for="agent_id"><?= _e('reports.csat.filter.agent') ?></label>
                             <select id="agent_id" name="agent_id" class="form-control">
                                 <option value=""><?= _e('reports.csat.filter.all_agents') ?></option>
@@ -291,7 +291,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
 
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('reports.csat.table.col_date') ?></th>
@@ -321,7 +321,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <a href="/tickets/<?= (int) $fb->ticketId ?>" class="text-mono fw-bold">
+                                    <a href="/tickets/<?= (int) $fb->ticketId ?>" class="text-mono text-bold">
                                         <?= e((string) ($fb->ticketNumber ?? '#' . $fb->ticketId)) ?>
                                     </a>
                                     <?php if ($fb->ticketTitle !== null): ?>

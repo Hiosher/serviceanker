@@ -209,10 +209,10 @@ $defUrgency   = $selectedTemplate?->defaultUrgency ?? Urgency::MEDIUM;
                     </div>
                 </div>
 
-                <div id="conflict-warning-banner" class="alert alert-warning mb-md d-none" role="alert">
+                <div id="conflict-warning-banner" class="alert alert-warning mb-md is-hidden" role="alert">
                     <div>
                         <strong><?= svg_icon('alert-triangle') ?> <?= _e('changes.create.conflict_warning_title') ?></strong>
-                        <ul id="conflict-warning-list" class="mb-0 mt-xs"></ul>
+                        <ul id="conflict-warning-list" class="mb-none mt-xs"></ul>
                     </div>
                 </div>
 

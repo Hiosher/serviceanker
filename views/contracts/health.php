@@ -39,7 +39,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
 
     <div class="card mb-lg">
         <div class="card-body">
-            <div class="cmdb-kpi-grid mt-0">
+            <div class="cmdb-kpi-grid mt-none">
                 <div class="cmdb-kpi-box">
                     <small class="text-muted"><?= _e('cmdb.contracts.health.kpi_total_open') ?></small>
                     <div class="cmdb-kpi-value"><?= (int) $totalOpen ?></div>
@@ -112,7 +112,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                             <strong><?= e($r->name) ?></strong>
                             <span class="badge <?= e($r->severity->badgeClass()) ?>"><?= e($r->severity->label()) ?></span>
                         </div>
-                        <p class="text-muted mb-0"><small><?= e($r->description) ?></small></p>
+                        <p class="text-muted mb-none"><small><?= e($r->description) ?></small></p>
                         <div class="contract-rule-meta">
                             <span class="badge badge-neutral"><?= $r->isSystem ? _e('cmdb.contracts.health.rule_system_badge') : _e('cmdb.contracts.health.rule_custom_badge') ?></span>
                             <span class="badge badge-neutral">
@@ -166,7 +166,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                                 <?php if (!$r->isSystem): ?>
                                     <form method="post" action="/contracts/health/rules/<?= (int) $r->id ?>/delete" class="inline-form" data-confirm="<?= _e('cmdb.contracts.health.confirm_delete_rule_msg') ?>" data-confirm-title="<?= _e('cmdb.contracts.health.confirm_delete_rule_title') ?>">
                                         <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                        <button type="submit" class="btn btn-link text-danger btn-xs p-0"><?= _e('cmdb.common.btn_delete') ?></button>
+                                        <button type="submit" class="btn btn-link text-danger btn-xs p-none"><?= _e('cmdb.common.btn_delete') ?></button>
                                     </form>
                                 <?php endif; ?>
                             </div>
@@ -181,7 +181,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                 <h3><?= _e('cmdb.contracts.health.violations_heading') ?></h3>
             </div>
             <div class="table-responsive">
-                <table class="table table-hover table-sm mb-0">
+                <table class="table table-hover table-sm mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('cmdb.contracts.health.col_severity') ?></th>
@@ -205,7 +205,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                                         </span>
                                     </td>
                                     <td>
-                                        <a href="/contracts/<?= (int) $v->contractId ?>" class="text-mono fw-bold">
+                                        <a href="/contracts/<?= (int) $v->contractId ?>" class="text-mono text-bold">
                                             <?= e($v->contractNumber) ?>
                                         </a>
                                         <div><small class="text-muted"><?= e($v->contractTitle) ?></small></div>
@@ -234,24 +234,24 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
     >
         <div class="app-modal-dialog">
             <div class="flex-between mb-lg">
-                <h3 id="contract-policy-rule-modal-title" class="mt-0 mb-0"><?= _e('cmdb.contracts.health.modal_title_create') ?></h3>
+                <h3 id="contract-policy-rule-modal-title" class="mt-none mb-none"><?= _e('cmdb.contracts.health.modal_title_create') ?></h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-contract-policy-rule" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
             </div>
             <form id="contract-policy-rule-form" method="post" action="/contracts/health/rules" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
                 <input type="hidden" id="rule_type_hidden" name="rule_type" value="missing_document">
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="rule_name"><?= _e('cmdb.contracts.health.field_name') ?></label>
                     <input type="text" id="rule_name" name="name" class="form-control" required maxlength="150" placeholder="<?= _e('cmdb.contracts.health.field_name_ph') ?>">
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="rule_code"><?= _e('cmdb.contracts.health.field_code') ?></label>
                         <input type="text" id="rule_code" name="code" class="form-control text-mono" maxlength="64" placeholder="<?= _e('cmdb.contracts.health.field_code_ph') ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="rule_severity"><?= _e('cmdb.contracts.health.field_severity') ?></label>
                         <select id="rule_severity" name="severity" class="form-control" required>
                             <?php foreach ($severities as $sev): ?>
@@ -262,7 +262,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="rule_type"><?= _e('cmdb.contracts.health.field_rule_type') ?></label>
                         <select id="rule_type" class="form-control" required>
                             <?php foreach ($ruleTypes as $rt): ?>
@@ -276,7 +276,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="rule_filter_contract_type"><?= _e('cmdb.contracts.health.field_filter_type') ?></label>
                         <select id="rule_filter_contract_type" name="filter_contract_type" class="form-control">
                             <option value=""><?= _e('cmdb.contracts.health.rule_type_all') ?></option>
@@ -287,13 +287,13 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                     </div>
                 </div>
 
-                <div class="form-group mb-0" data-rule-param-days="true" hidden>
+                <div class="form-group mb-none" data-rule-param-days="true" hidden>
                     <label for="rule_param_max_days"><?= _e('cmdb.contracts.health.field_param_days') ?></label>
                     <input type="number" id="rule_param_max_days" name="param_max_days" class="form-control" min="0" max="3650" value="30">
                     <small class="text-muted"><?= _e('cmdb.contracts.health.field_param_days_hint') ?></small>
                 </div>
 
-                <div class="form-group mb-0" data-rule-param-category="true">
+                <div class="form-group mb-none" data-rule-param-category="true">
                     <label for="rule_param_document_category"><?= _e('cmdb.contracts.health.field_param_category') ?></label>
                     <select id="rule_param_document_category" name="param_document_category" class="form-control">
                         <option value="any"><?= _e('cmdb.contracts.health.param_category_any') ?></option>
@@ -303,7 +303,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                     </select>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="rule_description"><?= _e('cmdb.contracts.health.field_description') ?></label>
                     <textarea id="rule_description" name="description" rows="2" class="form-control" placeholder="<?= _e('cmdb.contracts.health.field_description_ph') ?>"></textarea>
                 </div>

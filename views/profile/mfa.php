@@ -1,5 +1,5 @@
 <div class="card mb-lg">
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <a href="/profile" class="btn btn-secondary">
             &larr; <?= _e('portal.profile_mfa.back_to_profile') ?>
         </a>
@@ -27,13 +27,13 @@
 
         <?php if ($isTotpEnabled): ?>
             <div class="mfa-active-banner">
-                <div class="d-flex align-items-center gap-3">
+                <div class="flex-row items-center gap-md">
                     <div class="mfa-active-icon">
                         <?= svg_icon('check') ?>
                     </div>
                     <div>
-                        <h3 class="text-base mt-0 mb-xs text-success"><?= _e('portal.profile_mfa.active_title') ?></h3>
-                        <p class="text-sm mb-0">
+                        <h3 class="text-base mt-none mb-xs text-success"><?= _e('portal.profile_mfa.active_title') ?></h3>
+                        <p class="text-sm mb-none">
                             <?= _e('portal.profile_mfa.active_desc') ?>
                             <?php if ($remainingCodesCount > 0): ?>
                                 &bull; <?= _e('portal.profile_mfa.remaining_codes', ['count' => $remainingCodesCount]) ?>
@@ -65,14 +65,14 @@
             </div>
 
             <?php if (!empty($isMfaEnforced)): ?>
-                <div class="alert alert-info mb-0">
+                <div class="alert alert-info mb-none">
                     <?= svg_icon('shield') ?>
                     <span><?= _e('portal.messages.mfa_role_enforced') ?></span>
                 </div>
             <?php else: ?>
             <fieldset class="profile-fieldset">
                 <legend class="profile-legend profile-legend-danger"><?= _e('portal.profile_mfa.disable_legend') ?></legend>
-                <p class="text-muted text-sm mt-0">
+                <p class="text-muted text-sm mt-none">
                     <?= _e('portal.profile_mfa.disable_desc') ?>
                 </p>
 
@@ -112,7 +112,7 @@
                         <?= $qrSvg ?>
                     </div>
                     <div class="mt-md">
-                        <span class="text-muted text-xs fw-bold"><?= _e('portal.profile_mfa.secret_label') ?></span>
+                        <span class="text-muted text-xs text-bold"><?= _e('portal.profile_mfa.secret_label') ?></span>
                         <div class="mfa-secret-code">
                             <?= chunk_split(e($secret ?? ''), 4, ' ') ?>
                         </div>
@@ -120,7 +120,7 @@
                 </div>
 
                 <div>
-                    <h3 class="mt-0"><?= _e('portal.profile_mfa.finish_setup_title') ?></h3>
+                    <h3 class="mt-none"><?= _e('portal.profile_mfa.finish_setup_title') ?></h3>
                     <p class="text-muted text-sm">
                         <?= _e('portal.profile_mfa.finish_setup_desc') ?>
                     </p>

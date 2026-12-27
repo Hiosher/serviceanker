@@ -848,8 +848,7 @@ textarea.input {
     color: var(--primary-text-strong);
 }
 
-.badge-neutral,
-.badge-secondary {
+.badge-neutral {
     background: var(--neutral-badge-bg);
     color: var(--neutral-badge-text);
 }
@@ -6666,10 +6665,6 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
 
 .inline-form {
     display: inline;
-}
-
-.is-hidden {
-    display: none;
 }
 
 .vuln-vendor-summary {
@@ -15415,6 +15410,14 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     text-decoration: none;
 }
 
+.dashboard-involvement-pill.is-approval {
+    border-left: 3px solid var(--warning);
+}
+
+.dashboard-involvement-pill.is-collab {
+    border-left: 3px solid var(--primary);
+}
+
 /* =========================================================================
    Rollenadaptives ITIL-Dashboard & Approval-Hub (F-092)
    ========================================================================= */
@@ -15505,24 +15508,8 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     min-width: 0;
 }
 
-.flex-end {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-}
-
-.d-inline {
-    display: inline;
-}
-
 .justify-center {
     justify-content: center;
-}
-
-.gap-xs {
-    gap: 0.35rem;
 }
 
 .text-pre-wrap {

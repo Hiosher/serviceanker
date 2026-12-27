@@ -97,7 +97,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
 
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('cmdb.index.col_number') ?></th>
@@ -122,7 +122,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                     <?php foreach ($cis as $ci): ?>
                         <tr>
                             <td>
-                                <a href="/cmdb/<?= (int) $ci->id ?>" class="fw-bold text-mono">
+                                <a href="/cmdb/<?= (int) $ci->id ?>" class="text-bold text-mono">
                                     <?= e($ci->ciNumber) ?>
                                 </a>
                             </td>
@@ -171,7 +171,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
 <div id="modal-create-ci" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
-            <h3 class="mt-0 mb-0"><?= _e('cmdb.index.modal_create_title') ?></h3>
+            <h3 class="mt-none mb-none"><?= _e('cmdb.index.modal_create_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-ci" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="post"
@@ -186,7 +186,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="type"><?= _e('cmdb.form.type') ?></label>
                     <select id="type" name="type" class="form-control" data-cmdb-type-select="true" required>
                         <?php foreach ($ciTypes as $t): ?>
@@ -194,7 +194,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="status"><?= _e('cmdb.form.status') ?></label>
                     <select id="status" name="status" class="form-control" required>
                         <?php foreach ($ciStatuses as $s): ?>
@@ -205,7 +205,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ci_number" data-cmdb-ci-number-label="true"><?= _e('cmdb.form.ci_number') ?></label>
                     <input type="text"
                            id="ci_number"
@@ -215,16 +215,16 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                            data-cmdb-ci-number-input="true"
                            data-default-placeholder="<?= e(__('cmdb.form.ci_number_ph')) ?>"
                            placeholder="<?= _e('cmdb.form.ci_number_ph') ?>">
-                    <small class="form-hint text-muted d-none" data-cmdb-ci-number-hint="true"></small>
+                    <small class="form-hint text-muted is-hidden" data-cmdb-ci-number-hint="true"></small>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="name"><?= _e('cmdb.form.name') ?></label>
                     <input type="text" id="name" name="name" class="form-control" required placeholder="<?= _e('cmdb.form.name_ph') ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="asset_tag" data-cmdb-asset-tag-label="true"><?= _e('cmdb.form.asset_tag') ?></label>
                     <input type="text"
                            id="asset_tag"
@@ -234,15 +234,15 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                            data-cmdb-asset-tag-input="true"
                            data-default-placeholder="<?= e(__('cmdb.form.asset_tag_ph')) ?>"
                            placeholder="<?= _e('cmdb.form.asset_tag_ph') ?>">
-                    <small class="form-hint text-muted d-none" data-cmdb-asset-tag-hint="true"></small>
+                    <small class="form-hint text-muted is-hidden" data-cmdb-asset-tag-hint="true"></small>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="barcode_data"><?= _e('cmdb.form.barcode') ?></label>
                     <input type="text" id="barcode_data" name="barcode_data" class="form-control" placeholder="<?= _e('cmdb.form.barcode_ph') ?>">
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="create_access_control_status"><?= _e('cmdb.form.access_control_status') ?></label>
                 <select id="create_access_control_status" name="access_control_status" class="form-control">
                     <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
@@ -254,17 +254,17 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ip_address"><?= _e('cmdb.form.ip_address') ?></label>
                     <input type="text" id="ip_address" name="ip_address" class="form-control" placeholder="<?= _e('cmdb.form.ip_address_ph') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="location"><?= _e('cmdb.form.location') ?></label>
                     <input type="text" id="location" name="location" class="form-control" placeholder="<?= _e('cmdb.form.location_ph') ?>">
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="business_owner_position_id"><?= _e('cmdb.form.business_owner_org') ?></label>
                 <select id="business_owner_position_id" name="business_owner_position_id" class="form-control">
                     <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -279,7 +279,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="technical_owner_position_id"><?= _e('cmdb.form.technical_owner') ?></label>
                     <select id="technical_owner_position_id" name="technical_owner_position_id" class="form-control">
                         <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -292,7 +292,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                         <?php endif; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="access_manager_position_id"><?= _e('cmdb.form.access_manager') ?></label>
                     <select id="access_manager_position_id" name="access_manager_position_id" class="form-control">
                         <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -316,7 +316,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
 
             <details class="cmdb-extra-details" id="create-extra-attributes-details" data-cmdb-extra-details="true">
                 <summary><?= _e('cmdb.form.extra_attributes_summary') ?></summary>
-                <div class="form-group mt-lg mb-0">
+                <div class="form-group mt-lg mb-none">
                     <textarea id="attributes" name="attributes" class="form-control text-mono" data-cmdb-extra-textarea="true" rows="2" placeholder="<?= _e('cmdb.form.extra_attributes_ph') ?>"></textarea>
                 </div>
             </details>

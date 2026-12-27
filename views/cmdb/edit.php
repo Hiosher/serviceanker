@@ -51,18 +51,18 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ci_number"><?= _e('cmdb.form.ci_number') ?></label>
                     <input type="text" id="ci_number" name="ci_number" class="form-control" required value="<?= e($ci->ciNumber) ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="name"><?= _e('cmdb.form.name') ?></label>
                     <input type="text" id="name" name="name" class="form-control" required value="<?= e($ci->name) ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="asset_tag"><?= _e('cmdb.form.asset_tag_full') ?></label>
                     <input type="text"
                            id="asset_tag"
@@ -75,7 +75,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                            placeholder="<?= _e('cmdb.form.asset_tag_ph') ?>">
                     <?php if ($isAssetTagEmpty): ?>
                         <?php $showAssetGen = $currentTypePreview !== null && $currentTypePreview->assetTagHasPattern && $currentTypePreview->assetTagNext !== null; ?>
-                        <div class="cmdb-edit-gen-toggle<?= $showAssetGen ? '' : ' d-none' ?>" data-cmdb-edit-asset-gen-wrap="true">
+                        <div class="cmdb-edit-gen-toggle<?= $showAssetGen ? '' : ' is-hidden' ?>" data-cmdb-edit-asset-gen-wrap="true">
                             <label class="radio-inline-label">
                                 <input type="checkbox"
                                        id="generate_asset_tag"
@@ -91,14 +91,14 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                         </div>
                     <?php endif; ?>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="barcode_data"><?= _e('cmdb.form.barcode') ?></label>
                     <input type="text" id="barcode_data" name="barcode_data" class="form-control" value="<?= e($ci->barcodeData ?? '') ?>" placeholder="<?= _e('cmdb.form.barcode_ph') ?>">
                 </div>
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="type"><?= _e('cmdb.form.type') ?></label>
                     <select id="type" name="type" class="form-control" data-cmdb-type-select="true" required>
                         <?php foreach ($ciTypes as $t): ?>
@@ -108,7 +108,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="status"><?= _e('cmdb.form.status') ?></label>
                     <select id="status" name="status" class="form-control" required>
                         <?php foreach ($ciStatuses as $s): ?>
@@ -121,7 +121,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="access_control_status"><?= _e('cmdb.form.access_control_status') ?></label>
                     <select id="access_control_status" name="access_control_status" class="form-control" data-ac-status-select="true">
                         <?php foreach (($accessControlStatuses ?? \App\Enums\CiAccessControlStatus::cases()) as $acs): ?>
@@ -131,7 +131,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0 d-none" data-ac-reason-group="true">
+                <div class="form-group mb-none is-hidden" data-ac-reason-group="true">
                     <label for="access_control_change_reason" data-ac-reason-label="true"><?= _e('cmdb.form.access_control_change_reason') ?></label>
                     <input type="text" id="access_control_change_reason" name="access_control_change_reason" class="form-control"
                            data-ac-reason-input="true"
@@ -140,17 +140,17 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="ip_address"><?= _e('cmdb.form.ip_address') ?></label>
                     <input type="text" id="ip_address" name="ip_address" class="form-control" value="<?= e($ci->ipAddress ?? '') ?>" placeholder="<?= _e('cmdb.form.ip_address_ph') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="location"><?= _e('cmdb.form.location') ?></label>
                     <input type="text" id="location" name="location" class="form-control" value="<?= e($ci->location ?? '') ?>" placeholder="<?= _e('cmdb.form.location_ph') ?>">
                 </div>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="business_owner_position_id"><?= _e('cmdb.form.business_owner_org') ?></label>
                 <select id="business_owner_position_id" name="business_owner_position_id" class="form-control" data-searchable="true">
                     <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -165,7 +165,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
             </div>
 
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="technical_owner_position_id"><?= _e('cmdb.form.technical_owner_org') ?></label>
                     <select id="technical_owner_position_id" name="technical_owner_position_id" class="form-control" data-searchable="true">
                         <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -178,7 +178,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                         <?php endif; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="access_manager_position_id"><?= _e('cmdb.form.access_manager_org') ?></label>
                     <select id="access_manager_position_id" name="access_manager_position_id" class="form-control" data-searchable="true">
                         <option value=""><?= _e('cmdb.common.none_position') ?></option>
@@ -202,7 +202,7 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
 
             <details class="cmdb-extra-details" id="extra-attributes-details" data-cmdb-extra-details="true">
                 <summary><?= _e('cmdb.form.extra_attributes_summary') ?></summary>
-                <div class="form-group mt-lg mb-0">
+                <div class="form-group mt-lg mb-none">
                     <small class="text-muted"><?= _e('cmdb.form.extra_attributes_hint') ?></small>
                     <textarea id="attributes" name="attributes" class="form-control text-mono" data-cmdb-extra-textarea="true" rows="3" placeholder="<?= _e('cmdb.form.extra_attributes_ph') ?>"></textarea>
                 </div>

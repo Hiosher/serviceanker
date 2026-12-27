@@ -146,7 +146,7 @@ $isRequesterView = $profile === 'requester';
                 <span class="dashboard-role-hero-icon"><?= svg_icon($heroMeta['icon']) ?></span>
                 <div>
                     <h2 class="dashboard-role-hero-title"><?= e($heroMeta['title']) ?></h2>
-                    <p class="text-muted text-sm mb-0"><?= e($heroMeta['desc']) ?></p>
+                    <p class="text-muted text-sm mb-none"><?= e($heroMeta['desc']) ?></p>
                 </div>
             </div>
             <div class="dashboard-role-actions action-group">
@@ -506,7 +506,7 @@ $isRequesterView = $profile === 'requester';
         <a href="/audit" class="btn btn-outline btn-sm"><?= _e('portal.dashboard.show_all') ?> &rarr;</a>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('portal.dashboard.col_timestamp') ?></th>
@@ -527,7 +527,7 @@ $isRequesterView = $profile === 'requester';
                             <?php if (\App\Core\Session::hasPermission('audit.view_ip')): ?>
                                 <?= e($log->ipAddress ?? '–') ?>
                             <?php else: ?>
-                                <span class="text-muted small"><em><?= _e('portal.dashboard.ip_hidden') ?></em></span>
+                                <span class="text-muted text-sm"><em><?= _e('portal.dashboard.ip_hidden') ?></em></span>
                             <?php endif; ?>
                         </td>
                     </tr>

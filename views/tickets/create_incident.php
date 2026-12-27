@@ -123,7 +123,7 @@ $priorityMetaJson = json_encode(
             <section class="card form-stack">
                 <?php if ($templates !== []): ?>
                     <div class="form-group template-picker-box">
-                        <label for="template_selector" class="fw-bold"><?= _e('tickets.create_incident.template_label') ?></label>
+                        <label for="template_selector" class="text-bold"><?= _e('tickets.create_incident.template_label') ?></label>
                         <select id="template_selector" class="form-control" data-searchable="true">
                             <option value=""><?= _e('tickets.create_incident.template_none') ?></option>
                             <?php foreach ($templates as $tmpl): ?>
@@ -219,7 +219,7 @@ $priorityMetaJson = json_encode(
                                     <span data-primary-requester-name="true"><?= e($primaryName) ?></span>
                                     <span class="badge badge-info"><?= _e('tickets.co_requesters.primary_label') ?></span>
                                 </div>
-                                <div class="co-requester-item-meta<?= $primaryMetaParts === [] ? ' d-none' : '' ?>" data-primary-requester-meta="true">
+                                <div class="co-requester-item-meta<?= $primaryMetaParts === [] ? ' is-hidden' : '' ?>" data-primary-requester-meta="true">
                                     <?= e(implode(' · ', $primaryMetaParts)) ?>
                                 </div>
                             </div>
@@ -265,13 +265,13 @@ $priorityMetaJson = json_encode(
                                         <?= svg_icon('plus') ?> <?= _e('tickets.co_requesters.form_create_btn_add') ?>
                                     </button>
                                 </div>
-                                <div class="co-requester-chips d-none" data-co-requester-chips="true"></div>
+                                <div class="co-requester-chips is-hidden" data-co-requester-chips="true"></div>
                                 <small class="text-muted"><?= _e('tickets.co_requesters.form_create_hint') ?></small>
                             </div>
                         </div>
 
                         <?php if (!$isStaff): ?>
-                            <p class="text-muted ticket-create-sidebar-hint<?= $initialCenterAllowsCoReq ? ' d-none' : '' ?>" data-co-requester-restricted-hint="true">
+                            <p class="text-muted ticket-create-sidebar-hint<?= $initialCenterAllowsCoReq ? ' is-hidden' : '' ?>" data-co-requester-restricted-hint="true">
                                 <?= svg_icon('lock', ['class' => 'icon']) ?>
                                 <span><?= _e('js.co_requesters.center_restricted_hint') ?></span>
                             </p>
@@ -361,7 +361,7 @@ $priorityMetaJson = json_encode(
                                         <span class="attachment-link">
                                             <?= svg_icon('server') ?> <strong><?= e($selectedCi->name) ?></strong>
                                         </span>
-                                        <div class="text-muted small text-mono">
+                                        <div class="text-muted text-sm text-mono">
                                             <?= e($selectedCi->ciNumber) ?>
                                             <?php if ($selectedCi->assetTag): ?>
                                                 · <?= e($selectedCi->assetTag) ?>

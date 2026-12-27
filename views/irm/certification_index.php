@@ -83,7 +83,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <?php if ($canViewSchedules): ?>
-            <nav class="data-tabs-nav mb-0" aria-label="<?= _e('irm.certification_index.tabs_aria') ?>">
+            <nav class="data-tabs-nav mb-none" aria-label="<?= _e('irm.certification_index.tabs_aria') ?>">
                 <a href="/irm/certification" class="data-tab-link <?= $activeTab === 'campaigns' ? 'active' : '' ?>">
                     <?= svg_icon('shield') ?> <?= _e('irm.certification_index.tab_campaigns', ['count' => (int) $campaignsTotalCount]) ?>
                 </a>
@@ -302,7 +302,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                 </td>
                                 <td>
                                     <?php if ($interval->isScheduled() && $sched?->nextDueDate !== null): ?>
-                                        <span class="<?= $isOverdueRow ? 'text-danger fw-bold' : '' ?>">
+                                        <span class="<?= $isOverdueRow ? 'text-danger text-bold' : '' ?>">
                                             <?= e($sched->nextDueDate) ?>
                                         </span>
                                         <?php if ($campType->requiresSnapshot()): ?>
@@ -408,7 +408,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     <div id="modal-irm-schedule-edit" class="app-modal-overlay" data-modal-overlay="true">
         <div class="app-modal-dialog">
             <div class="flex-between mb-lg">
-                <h3 class="mt-0 mb-0" id="irm-schedule-modal-title"><?= _e('irm.schedules.modal_edit_title') ?></h3>
+                <h3 class="mt-none mb-none" id="irm-schedule-modal-title"><?= _e('irm.schedules.modal_edit_title') ?></h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-schedule-edit" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
             </div>
             <form method="POST" action="/irm/certification/schedules/0" class="form-stack" data-irm-schedule-form="true">
@@ -418,7 +418,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <div class="text-muted irm-subtext-xs" id="irm-schedule-modal-ci-label"></div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sched_edit_interval"><?= _e('irm.schedules.field_interval') ?></label>
                         <select id="sched_edit_interval" name="interval_type" class="form-control" data-schedule-interval="true" required>
                             <?php foreach ($scheduleIntervals as $iv): ?>
@@ -426,7 +426,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <div class="form-group mb-0" data-schedule-active-field="true">
+                    <div class="form-group mb-none" data-schedule-active-field="true">
                         <label for="sched_edit_type"><?= _e('irm.schedules.field_campaign_type') ?></label>
                         <select id="sched_edit_type" name="campaign_type" class="form-control" data-schedule-type="true">
                             <?php foreach ($scheduleCampaignTypes as $ct): ?>
@@ -437,19 +437,19 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </div>
 
                 <div class="grid-two-col" data-schedule-active-field="true">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sched_edit_next_due"><?= _e('irm.schedules.field_next_due_date') ?></label>
                         <input type="date" id="sched_edit_next_due" name="next_due_date" class="form-control" data-schedule-due="true">
                         <small class="text-muted"><?= _e('irm.schedules.field_next_due_hint') ?></small>
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="sched_edit_deadline_days"><?= _e('irm.schedules.field_deadline_override') ?></label>
                         <input type="number" id="sched_edit_deadline_days" name="deadline_days_override" class="form-control" min="1" max="365"
                                placeholder="<?= _e('irm.schedules.field_deadline_override_ph', ['days' => (int) $scheduleSettings->defaultDeadlineDays]) ?>">
                     </div>
                 </div>
 
-                <div class="form-group mb-0" data-schedule-active-field="true">
+                <div class="form-group mb-none" data-schedule-active-field="true">
                     <label for="sched_edit_reviewer"><?= _e('irm.schedules.field_default_reviewer') ?></label>
                     <select id="sched_edit_reviewer" name="default_reviewer_id" class="form-control">
                         <option value=""><?= _e('irm.schedules.field_default_reviewer_auto') ?></option>
@@ -459,14 +459,14 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </select>
                 </div>
 
-                <div class="form-group mb-0 d-none" data-schedule-soll-ist-only="true">
+                <div class="form-group mb-none is-hidden" data-schedule-soll-ist-only="true">
                     <label class="checkbox-label">
                         <input type="checkbox" id="sched_edit_auto_snapshot" name="auto_start_on_fresh_snapshot" value="1" checked>
                         <span><?= _e('irm.schedules.field_auto_start_snapshot') ?></span>
                     </label>
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="sched_edit_reason" data-schedule-reason-label="true"><?= _e('irm.schedules.field_change_reason') ?></label>
                     <textarea id="sched_edit_reason" name="change_reason" class="form-control" rows="2"
                               data-schedule-reason-input="true"
@@ -484,7 +484,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     <div id="modal-irm-access-control" class="app-modal-overlay" data-modal-overlay="true">
         <div class="app-modal-dialog">
             <div class="flex-between mb-lg">
-                <h3 class="mt-0 mb-0"><?= _e('irm.schedules.modal_access_control_title') ?></h3>
+                <h3 class="mt-none mb-none"><?= _e('irm.schedules.modal_access_control_title') ?></h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-access-control" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
             </div>
             <form method="POST" action="/cmdb/0/access-control" class="form-stack" data-access-control-form="true" data-original-ac-status="unknown">
@@ -493,7 +493,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
                 <div class="text-muted irm-subtext-xs" id="irm-ac-modal-ci-label"></div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="irm_ac_status_select"><?= _e('cmdb.form.access_control_status') ?></label>
                     <select id="irm_ac_status_select" name="access_control_status" class="form-control" data-ac-status-select="true" required>
                         <?php foreach ($accessControlStatuses as $acs): ?>
@@ -502,7 +502,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </select>
                 </div>
 
-                <div class="form-group mb-0 d-none" data-ac-reason-group="true">
+                <div class="form-group mb-none is-hidden" data-ac-reason-group="true">
                     <label for="irm_ac_reason_input" data-ac-reason-label="true"><?= _e('cmdb.form.access_control_change_reason') ?></label>
                     <textarea id="irm_ac_reason_input" name="reason" class="form-control" rows="2"
                               data-ac-reason-input="true"
@@ -521,29 +521,29 @@ $csrfToken = \App\Core\Session::getCsrfToken();
     <div id="modal-irm-schedule-settings" class="app-modal-overlay" data-modal-overlay="true">
         <div class="app-modal-dialog">
             <div class="flex-between mb-lg">
-                <h3 class="mt-0 mb-0"><?= _e('irm.schedules.modal_settings_title') ?></h3>
+                <h3 class="mt-none mb-none"><?= _e('irm.schedules.modal_settings_title') ?></h3>
                 <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-schedule-settings" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
             </div>
             <form method="POST" action="/irm/certification/schedules/settings" class="form-stack">
                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="global_deadline_days"><?= _e('irm.schedules.field_global_deadline_days') ?></label>
                         <input type="number" id="global_deadline_days" name="default_deadline_days" class="form-control" min="1" max="365" required value="<?= (int) $scheduleSettings->defaultDeadlineDays ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="global_reminder_days"><?= _e('irm.schedules.field_global_reminder_days') ?></label>
                         <input type="number" id="global_reminder_days" name="soll_ist_reminder_days" class="form-control" min="0" max="90" required value="<?= (int) $scheduleSettings->sollIstReminderDays ?>">
                     </div>
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="global_freshness_days"><?= _e('irm.schedules.field_global_freshness_days') ?></label>
                         <input type="number" id="global_freshness_days" name="snapshot_freshness_days" class="form-control" min="1" max="90" required value="<?= (int) $scheduleSettings->snapshotFreshnessDays ?>">
                     </div>
-                    <div class="form-group mb-0">
+                    <div class="form-group mb-none">
                         <label for="global_warning_days"><?= _e('irm.schedules.field_global_warning_days') ?></label>
                         <input type="number" id="global_warning_days" name="deadline_warning_days" class="form-control" min="1" max="60" required value="<?= (int) $scheduleSettings->deadlineWarningDays ?>">
                     </div>
@@ -567,7 +567,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <form method="POST" action="/irm/certification" class="irm-inline-create-grid" data-irm-campaign-form="true">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="campaign_type"><?= _e('irm.certification_index.field_type') ?></label>
                 <select id="campaign_type" name="campaign_type" class="form-control" required>
                     <option value="soll_soll" <?= $preSelectedType === 'soll_soll' ? 'selected' : '' ?>>
@@ -582,12 +582,12 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="name"><?= _e('irm.certification_index.field_name') ?></label>
                 <input type="text" id="name" name="name" class="form-control" placeholder="<?= _e('irm.certification_index.field_name_ph') ?>" required>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="ci_id"><?= _e('irm.common.ci_required') ?></label>
                 <select id="ci_id" name="ci_id" class="form-control" data-searchable="true" required>
                     <option value=""><?= _e('irm.common.select_ci') ?></option>
@@ -600,7 +600,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </div>
 
             <?php $preNeedsSnapshot = in_array($preSelectedType, ['soll_ist', 'combined'], true); ?>
-            <div class="form-group mb-0 <?= $preNeedsSnapshot ? '' : 'd-none' ?>" id="snapshot_field_group">
+            <div class="form-group mb-none <?= $preNeedsSnapshot ? '' : 'is-hidden' ?>" id="snapshot_field_group">
                 <label for="target_snapshot_id"><?= _e('irm.certification_index.field_snapshot') ?></label>
                 <select id="target_snapshot_id" name="target_snapshot_id" class="form-control" data-searchable="true" <?= $preNeedsSnapshot ? 'required' : '' ?>>
                     <option value=""><?= _e('irm.certification_index.select_snapshot') ?></option>
@@ -612,7 +612,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="reviewer_id"><?= _e('irm.certification_index.field_reviewer') ?></label>
                 <select id="reviewer_id" name="reviewer_id" class="form-control" data-searchable="true" required>
                     <option value=""><?= _e('irm.certification_index.select_reviewer') ?></option>
@@ -624,7 +624,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label for="deadline"><?= _e('irm.certification_index.field_deadline') ?></label>
                 <input type="date" id="deadline" name="deadline" class="form-control" value="<?= e(date('Y-m-d', strtotime('+' . (int) $scheduleSettings->defaultDeadlineDays . ' days'))) ?>" required>
             </div>
@@ -692,7 +692,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             <td><?= e($camp->reviewerName) ?></td>
                             <td>
                                 <?php $isOverdue = ($camp->status === \App\Enums\IrmCampaignStatus::ACTIVE && $camp->deadline < date('Y-m-d')); ?>
-                                <span class="<?= $isOverdue ? 'text-danger fw-bold' : '' ?>">
+                                <span class="<?= $isOverdue ? 'text-danger text-bold' : '' ?>">
                                     <?= e($camp->deadline) ?> <?= $isOverdue ? _e('irm.certification_index.overdue_suffix') : '' ?>
                                 </span>
                             </td>

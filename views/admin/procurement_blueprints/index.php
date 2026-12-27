@@ -68,7 +68,7 @@ $pdfSettings = is_array($procurementPdfSettings ?? null) ? $procurementPdfSettin
                            placeholder="<?= _e('admin_settings.procurement.subtitle_placeholder') ?>">
                 </div>
 
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label for="pdf_footer_text"><?= _e('admin_settings.procurement.footer_label') ?></label>
                     <input type="text" id="pdf_footer_text" name="footer_text" class="form-control"
                            value="<?= e((string) ($pdfSettings['footer_text'] ?? '')) ?>" required
@@ -91,7 +91,7 @@ $pdfSettings = is_array($procurementPdfSettings ?? null) ? $procurementPdfSettin
 <?php else: ?>
 <div class="card">
     <div class="table-responsive">
-        <table class="table table-hover mb-0">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('procurement.blueprints_index.col_blueprint') ?></th>

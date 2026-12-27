@@ -148,14 +148,22 @@ Das Layout gliedert sich in zwei Hauptbereiche:
   * Bei reduzierter Sidebar werden die Text-Unterpunkte innerhalb der Leiste ausgeblendet; beim Hovern oder Klicken auf ein Kategorie-Icon öffnet sich rechts daneben ein schwebendes Flyout-Menü (`.sidebar-flyout`) mit dem Kategorienamen und allen zugehörigen Unterpunkten.
   * Zustand wird im Browser-LocalStorage gespeichert.
 
-### 4.3 Spacing-Skala
+### 4.3 Spacing-Skala & Verbindliches ServiceAnker-Utility-Set
 Abstände zwischen Komponenten folgen festen Werten:
-* `0.25rem` (4px): Minimaler Abstand zwischen Label und Eingabefeld.
-* `0.50rem` (8px): Abstand zwischen Buttons oder Badges.
+* `0.25rem` (4px): Minimaler Abstand zwischen Label und Eingabefeld (Token `xs`).
+* `0.50rem` (8px): Abstand zwischen Buttons oder Badges (Token `sm`).
 * `0.75rem` (12px): Innenabstand (Padding) von Tabellenzellen und Inputs.
-* `1.00rem` (16px): Standard-Lücke in Formularen (`.form-stack`).
-* `1.25rem` – `1.50rem` (20–24px): Padding von Karten (`.card`) und Raster-Abstände (`gap: 1.25rem`).
-* `1.75rem` (28px): Hauptabstand der Arbeitsfläche (`.app-content`).
+* `1.00rem` (16px): Standard-Lücke in Formularen (`.form-stack`, Token `md`).
+* `1.25rem` – `1.50rem` (20–24px): Padding von Karten (`.card`) und Raster-Abstände (`gap: 1.25rem`, Token `lg`).
+* `1.75rem` – `2.00rem` (28–32px): Hauptabstand der Arbeitsfläche (`.app-content`, Token `xl`).
+
+**Verbindliche ServiceAnker-Utility-Klassen (`public/assets/css/main.css`):**
+Bootstrap-Utility-Klassen (`d-none`, `d-flex`, `d-inline-flex`, `d-block`, `d-inline`, `flex-wrap`, `align-items-*`, `justify-content-*`, `gap-0..5`, `m*-0..5`, `p*-0..5`, `fw-*`, `font-weight-bold`, `fs-1..6`, `small`, `h1..h6`, `row`, `col-*`, `badge-secondary`, `btn-warning/info/success`) sind in Views, JS und CSS strikt untersagt und werden durch `bin/verify_docs.php` sowie `DocumentationIntegrityTest` blockiert. Stattdessen sind ausschließlich folgende lokal definierte ServiceAnker-Utilities zulässig (und jede genutzte Utility-Klasse aus diesen Namensräumen muss als Selektor in `main.css` oder `components.css` existieren):
+* **Spacing:** `.m-none`, `.mt-none`, `.mt-xs`, `.mt-sm`, `.mt-md`, `.mt-lg`, `.mt-xl`, `.mb-none`, `.mb-xs`, `.mb-sm`, `.mb-md`, `.mb-lg`, `.mb-xl`, `.mr-xs`, `.mr-sm`, `.p-none`, `.p-xs`, `.p-sm`, `.p-md`, `.p-lg`, `.pt-xs`, `.pt-sm`, `.pt-md`, `.pb-xs`, `.pb-sm`, `.py-lg`.
+* **Layout, Flex & Gap:** `.flex-between`, `.flex-row`, `.flex-inline`, `.flex-wrap-items`, `.flex-center`, `.flex-end`, `.inline-cluster`, `.items-center`, `.items-start`, `.items-end`, `.gap-xs`, `.gap-sm`, `.gap-md`, `.gap-lg`.
+* **Sichtbarkeit & Display:** `.is-hidden` (einheitlich für HTML & JS statt `d-none`), `.is-block`, `.is-inline`.
+* **Typografie & Formularhinweise:** `.text-xs`, `.text-sm`, `.text-base`, `.text-bold`, `.text-muted`, `.text-mono`, `.text-center`, `.text-right`, `.text-pre-wrap`, `.text-danger`, `.text-success`, `.text-warning`, `.text-primary`, `.text-info`, `.bg-subtle`, `.form-hint`.
+* **Komponenten & Modifikatoren (ServiceAnker-Design-System):** `.card`, `.card-header`, `.card-body`, `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-outline`, `.btn-ghost`, `.btn-link`, `.btn-sm`, `.badge`, `.badge-*`, `.alert`, `.alert-*`, `.form-group`, `.form-control`, `.form-control-sm`, `.table-responsive`, `.table-sm`, `.page-toolbar`, `.filter-card`, `.action-group`, `.grid-*`.
 
 ### 4.4 Standard-Rasterklassen
 * `.grid-stats`: Dynamisches Kachel-Raster für Kennzahlen:

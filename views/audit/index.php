@@ -192,7 +192,7 @@ $exportQuery = $buildQuery(['limit' => null, 'page' => null]);
                         <td>
                             <span class="badge badge-neutral"><?= e($log->entityType) ?></span>
                             <?php if ($drillUrl !== null): ?>
-                                <a href="<?= safe_href($drillUrl) ?>" class="text-mono fw-bold">#<?= e($log->entityId) ?></a>
+                                <a href="<?= safe_href($drillUrl) ?>" class="text-mono text-bold">#<?= e($log->entityId) ?></a>
                             <?php else: ?>
                                 <span class="text-mono">#<?= e($log->entityId) ?></span>
                             <?php endif; ?>
@@ -216,7 +216,7 @@ $exportQuery = $buildQuery(['limit' => null, 'page' => null]);
                             <?php if ($canViewIp): ?>
                                 <div class="text-mono"><?= e($log->ipAddress ?? '–') ?></div>
                             <?php else: ?>
-                                <div class="text-muted small"><em><?= _e('reports.audit.table.ip_hidden') ?></em></div>
+                                <div class="text-muted text-sm"><em><?= _e('reports.audit.table.ip_hidden') ?></em></div>
                             <?php endif; ?>
                             <small class="text-muted"><?= e($log->userAgent ?? '') ?></small>
                         </td>

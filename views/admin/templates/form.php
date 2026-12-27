@@ -58,7 +58,7 @@ $initialWorkflowJson = (string) json_encode($item?->workflowDefinition ?? null, 
 $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON_UNESCAPED_UNICODE);
 ?>
 <div class="card">
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <a href="/admin/templates" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.common.back') ?>
         </a>
@@ -82,12 +82,12 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
             <fieldset class="schema-fieldset">
                 <legend><?= _e('admin_templates.templates.form.legend_type') ?></legend>
                 <div class="adm-tpl-radio-group">
-                    <label class="radio-inline-label fw-bold">
+                    <label class="radio-inline-label text-bold">
                         <input type="radio" name="template_type" value="service_request" id="type_request"
                                <?= $currentType === TicketType::SERVICE_REQUEST ? 'checked' : '' ?>>
                         <span><?= _e('admin_templates.templates.index.type_request') ?></span>
                     </label>
-                    <label class="radio-inline-label fw-bold">
+                    <label class="radio-inline-label text-bold">
                         <input type="radio" name="template_type" value="incident" id="type_incident"
                                <?= $currentType === TicketType::INCIDENT ? 'checked' : '' ?>>
                         <span><?= _e('admin_templates.templates.index.type_incident') ?></span>
@@ -200,7 +200,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         </span>
                     </label>
 
-                    <div id="section-approval" class="<?= $currentType === TicketType::INCIDENT ? 'd-none' : '' ?>">
+                    <div id="section-approval" class="<?= $currentType === TicketType::INCIDENT ? 'is-hidden' : '' ?>">
                         <label class="adm-tpl-check-card">
                             <input type="checkbox" name="requires_approval" id="requires_approval" value="1" <?= ($item?->requiresApproval ?? false) ? 'checked' : '' ?>>
                             <span class="adm-tpl-check-body">
@@ -263,7 +263,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 </div>
             </fieldset>
 
-            <fieldset class="schema-fieldset d-none" id="section-change-defaults">
+            <fieldset class="schema-fieldset is-hidden" id="section-change-defaults">
                 <legend><?= _e('admin_templates.templates.form.legend_change_defaults') ?></legend>
                 <div class="grid-two-col">
                     <div class="form-group">
@@ -357,7 +357,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 </div>
 
                 <div class="adm-tpl-priority-preview">
-                    <span class="fw-bold"><?= _e('admin_templates.templates.form.calculated_priority_label') ?></span>
+                    <span class="text-bold"><?= _e('admin_templates.templates.form.calculated_priority_label') ?></span>
                     <span id="priority-preview-badge" class="badge <?= e($initialPriorityClass) ?>"><?= e($initialPriority->label()) ?></span>
                 </div>
             </fieldset>
@@ -372,12 +372,12 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 
                 <div id="fields-container" class="adm-tpl-item-list"></div>
 
-                <div id="no-fields-notice" class="adm-tpl-empty-box d-none">
+                <div id="no-fields-notice" class="adm-tpl-empty-box is-hidden">
                     <?= _e('admin_templates.templates.form.empty_fields') ?>
                 </div>
             </fieldset>
 
-            <fieldset class="schema-fieldset <?= ($currentType === TicketType::INCIDENT || !($item?->requiresApproval ?? false)) ? 'd-none' : '' ?>" id="section-workflow-builder">
+            <fieldset class="schema-fieldset <?= ($currentType === TicketType::INCIDENT || !($item?->requiresApproval ?? false)) ? 'is-hidden' : '' ?>" id="section-workflow-builder">
                 <legend><?= _e('admin_templates.templates.form.legend_workflow') ?></legend>
                 <div class="adm-tpl-builder-toolbar">
                     <span class="form-hint text-muted"><?= _e('admin_templates.templates.form.workflow_hint') ?></span>
@@ -388,7 +388,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 
                 <div id="workflow-steps-container" class="adm-tpl-item-list"></div>
 
-                <div id="no-steps-notice" class="adm-tpl-empty-box d-none">
+                <div id="no-steps-notice" class="adm-tpl-empty-box is-hidden">
                     <?= _e('admin_templates.templates.form.empty_workflow') ?>
                 </div>
             </fieldset>
@@ -404,7 +404,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 
                 <div id="subtasks-container" class="adm-tpl-item-list"></div>
 
-                <div id="no-subtasks-notice" class="adm-tpl-empty-box d-none">
+                <div id="no-subtasks-notice" class="adm-tpl-empty-box is-hidden">
                     <?= _e('admin_templates.templates.form.empty_subtasks') ?>
                 </div>
             </fieldset>
@@ -428,11 +428,11 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 <template id="subtask-row-template">
     <div class="adm-tpl-subtask-item adm-tpl-item-card">
         <div class="adm-tpl-subtask-grid">
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.subtask_title_label') ?></label>
                 <input type="text" class="form-control form-control-sm subtask-title" placeholder="<?= _e('admin_templates.templates.form.subtask_title_ph') ?>" required>
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.subtask_group_label') ?></label>
                 <input type="text" class="form-control form-control-sm subtask-group" placeholder="<?= _e('admin_templates.templates.form.subtask_group_ph') ?>">
             </div>
@@ -453,13 +453,13 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         </div>
 
         <div class="grid-two-col">
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_label_label') ?></label>
                 <input type="text" class="form-control form-control-sm field-label" required
                        placeholder="<?= _e('admin_templates.templates.form.field_label_ph') ?>">
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_key_label') ?></label>
                 <input type="text" class="form-control form-control-sm text-mono field-key" required
                        placeholder="<?= _e('admin_templates.templates.form.field_key_ph') ?>"
@@ -468,7 +468,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         </div>
 
         <div class="grid-two-col">
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_type_label') ?></label>
                 <select class="form-control form-control-sm field-type">
                     <?php foreach ($customFieldTypes as $cft): ?>
@@ -477,22 +477,22 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 </select>
             </div>
 
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_placeholder_label') ?></label>
                 <input type="text" class="form-control form-control-sm field-placeholder"
                        placeholder="<?= _e('admin_templates.templates.form.field_placeholder_ph') ?>">
             </div>
         </div>
 
-        <div class="form-group mb-0 adm-tpl-subbox field-options-group d-none">
+        <div class="form-group mb-none adm-tpl-subbox field-options-group is-hidden">
             <label><?= _e('admin_templates.templates.form.field_options_label') ?></label>
             <textarea class="form-control form-control-sm field-options" rows="2"
                       placeholder="<?= _e('admin_templates.templates.form.field_options_ph') ?>"></textarea>
             <small class="text-muted"><?= _e('admin_templates.templates.form.field_options_hint') ?></small>
         </div>
 
-        <div class="adm-tpl-subbox adm-tpl-subbox-accent field-cmdb-ci-group d-none">
-            <div class="form-group mb-0">
+        <div class="adm-tpl-subbox adm-tpl-subbox-accent field-cmdb-ci-group is-hidden">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_ci_type_label') ?></label>
                 <select class="form-control form-control-sm field-ci-type">
                     <option value=""><?= _e('admin_templates.templates.form.ci_type_all') ?></option>
@@ -503,16 +503,16 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
             </div>
         </div>
 
-        <div class="adm-tpl-subbox adm-tpl-subbox-accent grid-two-col field-cmdb-attr-group d-none">
-            <div class="form-group mb-0">
+        <div class="adm-tpl-subbox adm-tpl-subbox-accent grid-two-col field-cmdb-attr-group is-hidden">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_source_ci_label') ?></label>
                 <input type="text" class="form-control form-control-sm text-mono field-source-ci" placeholder="<?= _e('admin_templates.templates.form.field_source_ci_ph') ?>">
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_ci_attr_label') ?></label>
                 <input type="text" class="form-control form-control-sm text-mono field-ci-attribute" placeholder="<?= _e('admin_templates.templates.form.field_ci_attr_ph') ?>">
             </div>
-            <div class="form-group mb-0 adm-tpl-span-full">
+            <div class="form-group mb-none adm-tpl-span-full">
                 <label class="radio-inline-label">
                     <input type="checkbox" class="field-read-only" value="1">
                     <span><?= _e('admin_templates.templates.form.field_read_only') ?></span>
@@ -525,14 +525,14 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 <input type="checkbox" class="field-depends-enabled" value="1">
                 <span><?= _e('admin_templates.templates.form.field_depends_toggle') ?></span>
             </label>
-            <div class="adm-tpl-subbox grid-two-col field-depends-group d-none">
-                <div class="form-group mb-0">
+            <div class="adm-tpl-subbox grid-two-col field-depends-group is-hidden">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.cond_field_label') ?></label>
                     <select class="form-control form-control-sm field-depends-field" data-no-search="true">
                         <option value=""><?= _e('admin_templates.templates.form.cond_field_select') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.cond_operator_label') ?></label>
                     <select class="form-control form-control-sm field-depends-operator" data-no-search="true">
                         <option value="equals"><?= _e('admin_templates.templates.form.cond_op_equals') ?></option>
@@ -541,7 +541,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <option value="in"><?= _e('admin_templates.templates.form.cond_op_in') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0 adm-tpl-span-full">
+                <div class="form-group mb-none adm-tpl-span-full">
                     <label><?= _e('admin_templates.templates.form.cond_value_label') ?></label>
                     <input type="text" class="form-control form-control-sm field-depends-value" placeholder="<?= _e('admin_templates.templates.form.cond_value_ph_field') ?>">
                 </div>
@@ -570,18 +570,18 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
         </div>
 
         <div class="grid-two-col">
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_label_label') ?></label>
                 <input type="text" class="form-control form-control-sm step-name" required placeholder="<?= _e('admin_templates.templates.form.step_name_ph') ?>">
             </div>
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_key_label') ?></label>
                 <input type="text" class="form-control form-control-sm text-mono step-key" required placeholder="<?= _e('admin_templates.templates.form.step_key_ph') ?>" pattern="^[a-z0-9_]{2,50}$">
             </div>
         </div>
 
         <div class="grid-two-col">
-            <div class="form-group mb-0">
+            <div class="form-group mb-none">
                 <label><?= _e('admin_templates.templates.form.field_type_label') ?></label>
                 <select class="form-control form-control-sm step-type" data-no-search="true">
                     <option value="approval"><?= _e('admin_templates.templates.form.step_type_approval') ?></option>
@@ -590,7 +590,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                     <option value="webhook"><?= _e('admin_templates.templates.form.step_type_webhook') ?></option>
                 </select>
             </div>
-            <div class="form-group mb-0 adm-tpl-align-bottom">
+            <div class="form-group mb-none adm-tpl-align-bottom">
                 <label class="radio-inline-label">
                     <input type="checkbox" class="step-visible-requester" value="1" checked>
                     <span><?= _e('admin_templates.templates.form.step_visible_requester') ?></span>
@@ -600,7 +600,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
 
         <div class="step-type-config-approval">
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.step_approver_source') ?></label>
                     <select class="form-control form-control-sm step-approver-source" data-no-search="true">
                         <option value="role"><?= _e('admin_templates.templates.form.approver_source_role') ?></option>
@@ -612,15 +612,15 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <option value="service_center_lead"><?= _e('admin_templates.templates.form.approver_source_service_center_lead') ?></option>
                     </select>
                 </div>
-                <div class="step-role-config form-group mb-0">
+                <div class="step-role-config form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.step_role_slug_label') ?></label>
                     <input type="text" class="form-control form-control-sm text-mono step-role-slug" placeholder="<?= _e('admin_templates.templates.form.step_role_slug_ph') ?>" value="approver">
                 </div>
-                <div class="step-ci-config form-group mb-0 d-none">
+                <div class="step-ci-config form-group mb-none is-hidden">
                     <label><?= _e('admin_templates.templates.form.step_source_ci_field_label') ?></label>
                     <input type="text" class="form-control form-control-sm text-mono step-source-ci-field" placeholder="<?= _e('admin_templates.templates.form.field_source_ci_ph') ?>">
                 </div>
-                <div class="step-user-config form-group mb-0 d-none">
+                <div class="step-user-config form-group mb-none is-hidden">
                     <label><?= _e('admin_templates.templates.form.step_user_label') ?></label>
                     <select class="form-control form-control-sm step-user-id">
                         <option value=""><?= _e('admin_templates.templates.form.step_user_select') ?></option>
@@ -629,7 +629,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="step-deputy-config form-group mb-0 d-none">
+                <div class="step-deputy-config form-group mb-none is-hidden">
                     <label><?= _e('admin_templates.templates.form.step_deputy_label') ?></label>
                     <select class="form-control form-control-sm step-deputy-user-id">
                         <option value=""><?= _e('admin_templates.templates.form.step_deputy_none') ?></option>
@@ -638,7 +638,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="step-position-config form-group mb-0 d-none">
+                <div class="step-position-config form-group mb-none is-hidden">
                     <label><?= _e('admin_templates.templates.form.step_position_label') ?></label>
                     <select class="form-control form-control-sm step-position-id">
                         <option value=""><?= _e('admin_templates.templates.form.step_position_select') ?></option>
@@ -647,7 +647,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="step-custom-group-config form-group mb-0 d-none">
+                <div class="step-custom-group-config form-group mb-none is-hidden">
                     <label><?= _e('admin_templates.templates.form.step_custom_group_label') ?></label>
                     <select class="form-control form-control-sm step-custom-group-id">
                         <option value=""><?= _e('admin_templates.templates.form.step_custom_group_select') ?></option>
@@ -656,7 +656,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="step-ldap-group-config form-group mb-0 d-none">
+                <div class="step-ldap-group-config form-group mb-none is-hidden">
                     <label><?= _e('admin_templates.templates.form.step_ldap_group_label') ?></label>
                     <input type="text" list="ldap-groups-datalist" class="form-control form-control-sm step-ldap-group-name" placeholder="<?= _e('admin_templates.templates.form.step_ldap_group_ph') ?>">
                 </div>
@@ -670,9 +670,9 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
             </div>
         </div>
 
-        <div class="step-type-config-subrequest d-none">
+        <div class="step-type-config-subrequest is-hidden">
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.step_subrequest_template_label') ?></label>
                     <select class="form-control form-control-sm step-subrequest-template">
                         <option value=""><?= _e('admin_templates.templates.form.step_subrequest_template_select') ?></option>
@@ -681,29 +681,29 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.step_subrequest_title_label') ?></label>
                     <input type="text" class="form-control form-control-sm step-subrequest-title" placeholder="<?= _e('admin_templates.templates.form.step_subrequest_title_ph') ?>">
                 </div>
             </div>
         </div>
 
-        <div class="step-type-config-subtask d-none">
+        <div class="step-type-config-subtask is-hidden">
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.subtask_title_label') ?></label>
                     <input type="text" class="form-control form-control-sm step-subtask-title" placeholder="<?= _e('admin_templates.templates.form.step_subtask_title_ph') ?>">
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.step_subtask_group_label') ?></label>
                     <input type="text" class="form-control form-control-sm step-subtask-group" placeholder="<?= _e('admin_templates.templates.form.step_subtask_group_ph') ?>">
                 </div>
             </div>
         </div>
 
-        <div class="step-type-config-webhook d-none">
+        <div class="step-type-config-webhook is-hidden">
             <div class="grid-two-col">
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.step_webhook_event_label') ?></label>
                     <input type="text" class="form-control form-control-sm text-mono step-webhook-event" placeholder="<?= _e('admin_templates.templates.form.step_webhook_event_ph') ?>">
                 </div>
@@ -725,14 +725,14 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 <input type="checkbox" class="step-cond-enabled" value="1">
                 <span><?= _e('admin_templates.templates.form.step_cond_toggle') ?></span>
             </label>
-            <div class="step-cond-group adm-tpl-subbox grid-two-col d-none">
-                <div class="form-group mb-0">
+            <div class="step-cond-group adm-tpl-subbox grid-two-col is-hidden">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.cond_field_label') ?></label>
                     <select class="form-control form-control-sm step-cond-field" data-no-search="true">
                         <option value=""><?= _e('admin_templates.templates.form.cond_field_select') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0">
+                <div class="form-group mb-none">
                     <label><?= _e('admin_templates.templates.form.cond_operator_label') ?></label>
                     <select class="form-control form-control-sm step-cond-operator" data-no-search="true">
                         <option value="equals"><?= _e('admin_templates.templates.form.cond_op_equals') ?></option>
@@ -741,7 +741,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <option value="in"><?= _e('admin_templates.templates.form.cond_op_in') ?></option>
                     </select>
                 </div>
-                <div class="form-group mb-0 adm-tpl-span-full">
+                <div class="form-group mb-none adm-tpl-span-full">
                     <label><?= _e('admin_templates.templates.form.cond_value_label') ?></label>
                     <input type="text" class="form-control form-control-sm step-cond-value" placeholder="<?= _e('admin_templates.templates.form.step_cond_value_ph') ?>">
                 </div>

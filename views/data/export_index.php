@@ -9,7 +9,7 @@ declare(strict_types=1);
 <?php $canManageExportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage'); ?>
 <div class="card">
     <?php if ($canManageExportTemplates): ?>
-    <div class="card-header flex-between justify-content-end">
+    <div class="card-header flex-between flex-end">
         <div class="action-group">
             <a href="/data/templates/export" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.export_index.btn_manage_templates') ?></a>
         </div>
@@ -20,7 +20,7 @@ declare(strict_types=1);
         <?php require __DIR__ . '/partials/tabs.php'; ?>
 
         <?php if (empty($templates)): ?>
-            <p class="text-muted mb-0">
+            <p class="text-muted mb-none">
                 <?= _e('admin_templates.data.export_index.empty_prefix') ?>
                 <?php if ($canManageExportTemplates): ?>
                     <a href="/data/templates/export"><?= _e('admin_templates.data.export_index.empty_link') ?></a>
