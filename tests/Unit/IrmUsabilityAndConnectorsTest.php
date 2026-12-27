@@ -13,6 +13,7 @@ use App\DTOs\UpdateIrmProvisioningConnectorDto;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Enums\Impact;
+use App\Enums\IrmAssignmentType;
 use App\Enums\IrmConnectorAuthType;
 use App\Enums\IrmEntitlementStatus;
 use App\Enums\IrmProvisioningType;
@@ -28,6 +29,7 @@ use App\Models\ConfigurationItem;
 use App\Models\IrmEntitlement;
 use App\Models\IrmProvisioningConnector;
 use App\Models\IrmProvisioningQueueItem;
+use App\Models\IrmUserEntitlement;
 use App\Models\OrgPosition;
 use App\Models\UserPosition;
 use App\Repositories\AuditLogRepository;
@@ -98,6 +100,7 @@ final class IrmUsabilityAndConnectorsTest
         $this->testProvisioningConnectorWebhookDispatchAndTest();
         $this->testWebhookQueueProcessingAndMissingConnectorFailClosed();
         $this->testConvertFailedQueueJobToManualAndDirectManualTicketLink();
+        $this->testStaleProcessingAutoRecoveryAndManualResetStuckJob();
         $this->testCertificationBulkCheckboxDeduplicationAndJsLoader();
         $this->testTemplatesEditUiDemoModeAndTransferOrder();
 
@@ -444,7 +447,12 @@ final class IrmUsabilityAndConnectorsTest
         $irmRepo = new class($this->pdo, [$qItem], $updatedStatuses) extends IrmRepository {
             public array $statusHistory = [];
             public function __construct(PDO $pdo, private array $pending, array &$ref) { parent::__construct($pdo); }
+            public function findStaleProcessingQueueItems(DateTimeImmutable $cutoffUtc, int $limit = 50): array { return []; }
             public function findPendingQueueItems(int $limit = 50): array { return $this->pending; }
+            public function claimQueueItemForProcessing(int $id, ?DateTimeImmutable $nowUtc = null): bool {
+                $this->statusHistory[] = ['id' => $id, 'status' => IrmQueueStatus::PROCESSING, 'attempts' => 0, 'error' => null];
+                return true;
+            }
             public function updateQueueItemStatus(int $id, IrmQueueStatus $status, int $attempts, ?string $errorMessage, ?DateTimeImmutable $processedAt = null): void {
                 $this->statusHistory[] = ['id' => $id, 'status' => $status, 'attempts' => $attempts, 'error' => $errorMessage];
             }
@@ -544,6 +552,204 @@ final class IrmUsabilityAndConnectorsTest
             'Ursprüngliche Fehlermeldung wird im manuellen Ticket dokumentiert'
         );
         $this->assertSame('irm_provisioning_converted_manual', $auditLogs[0]->action ?? null, 'Audit-Log irm_provisioning_converted_manual geschrieben');
+    }
+
+    private function testStaleProcessingAutoRecoveryAndManualResetStuckJob(): void
+    {
+        $now = $this->clock->now();
+        $oldScheduled = $now->modify('-30 minutes');
+
+        $stalePendingManual = new IrmProvisioningQueueItem(
+            id: 301, userEntitlementId: 901, action: IrmQueueAction::GRANT, status: IrmQueueStatus::PROCESSING,
+            attempts: 1, errorMessage: null, scheduledAt: $oldScheduled, processedAt: null, createdAt: $oldScheduled,
+            userId: 15, userName: 'Lena Test', userEmail: 'lena@example.org', userLdapDn: null,
+            entitlementName: 'SAP Zahlungsfreigabe', entitlementIdentifier: 'SAP_PAYMENT_RELEASE',
+            provisioningType: IrmProvisioningType::MANUAL_TICKET, provisioningTarget: null,
+            ciId: 20, ciName: 'SAP ERP', accessManagerId: 33
+        );
+        $staleAlreadyActive = new IrmProvisioningQueueItem(
+            id: 302, userEntitlementId: 902, action: IrmQueueAction::GRANT, status: IrmQueueStatus::PROCESSING,
+            attempts: 1, errorMessage: null, scheduledAt: $oldScheduled, processedAt: null, createdAt: $oldScheduled,
+            userId: 15, userName: 'Lena Test', userEmail: 'lena@example.org', userLdapDn: null,
+            entitlementName: 'SAP Anzeige', entitlementIdentifier: 'SAP_FI_DISPLAY',
+            provisioningType: IrmProvisioningType::MANUAL_TICKET, provisioningTarget: null,
+            ciId: 20, ciName: 'SAP ERP', accessManagerId: 33
+        );
+        $completedJob = new IrmProvisioningQueueItem(
+            id: 303, userEntitlementId: 902, action: IrmQueueAction::GRANT, status: IrmQueueStatus::COMPLETED,
+            attempts: 1, errorMessage: null, scheduledAt: $oldScheduled, processedAt: $now, createdAt: $oldScheduled
+        );
+
+        $uePending = new IrmUserEntitlement(
+            901, 15, 100, IrmAssignmentType::DIRECT_EXCEPTION, null, null,
+            IrmEntitlementStatus::PENDING_PROVISIONING, '2026-12-01', null, null, null, $oldScheduled, $oldScheduled
+        );
+        $ueActive = new IrmUserEntitlement(
+            902, 15, 101, IrmAssignmentType::DIRECT_EXCEPTION, null, null,
+            IrmEntitlementStatus::ACTIVE, '2026-12-01', null, null, null, $oldScheduled, $oldScheduled
+        );
+
+        $irmRepo = new class($this->pdo, [301 => $stalePendingManual, 302 => $staleAlreadyActive, 303 => $completedJob], [901 => $uePending, 902 => $ueActive]) extends IrmRepository {
+            /** @var array<int, array{status: IrmQueueStatus, error: ?string}> */
+            public array $resetResults = [];
+            /** @var array<int, IrmQueueStatus> */
+            public array $finalStatuses = [];
+            /** @var array<int, int> */
+            public array $linkedTickets = [];
+            /** @var array<int, IrmEntitlementStatus> */
+            public array $entStatuses = [];
+
+            /**
+             * @param array<int, IrmProvisioningQueueItem> $items
+             * @param array<int, IrmUserEntitlement> $ues
+             */
+            public function __construct(PDO $pdo, public array $items, private array $ues) { parent::__construct($pdo); }
+            public function findQueueItemById(int $id): ?IrmProvisioningQueueItem { return $this->items[$id] ?? null; }
+            public function findUserEntitlementById(int $id): ?IrmUserEntitlement { return $this->ues[$id] ?? null; }
+            public function findStaleProcessingQueueItems(DateTimeImmutable $cutoffUtc, int $limit = 50): array {
+                return array_values(array_filter(
+                    $this->items,
+                    static fn(IrmProvisioningQueueItem $i): bool => $i->status === IrmQueueStatus::PROCESSING && $i->scheduledAt <= $cutoffUtc
+                ));
+            }
+            public function findPendingQueueItems(int $limit = 50): array {
+                return array_values(array_filter(
+                    $this->items,
+                    static fn(IrmProvisioningQueueItem $i): bool => $i->status === IrmQueueStatus::PENDING
+                ));
+            }
+            public function claimQueueItemForProcessing(int $id, ?DateTimeImmutable $nowUtc = null): bool {
+                $item = $this->items[$id] ?? null;
+                if ($item === null || $item->status !== IrmQueueStatus::PENDING) {
+                    return false;
+                }
+                $this->items[$id] = new IrmProvisioningQueueItem(
+                    $item->id, $item->userEntitlementId, $item->action, IrmQueueStatus::PROCESSING,
+                    $item->attempts, null, $nowUtc ?? $item->scheduledAt, null, $item->createdAt,
+                    $item->userId, $item->userName, $item->userEmail, $item->userLdapDn,
+                    $item->entitlementName, $item->entitlementIdentifier, $item->provisioningType,
+                    $item->provisioningTarget, $item->ciId, $item->ciName, $item->accessManagerId
+                );
+                return true;
+            }
+            public function resetStuckProcessingQueueItem(int $id, IrmQueueStatus $targetStatus, ?string $errorMessage, ?DateTimeImmutable $nowUtc = null): int {
+                $item = $this->items[$id] ?? null;
+                if ($item === null || $item->status !== IrmQueueStatus::PROCESSING) {
+                    return 0;
+                }
+                $this->resetResults[$id] = ['status' => $targetStatus, 'error' => $errorMessage];
+                $this->items[$id] = new IrmProvisioningQueueItem(
+                    $item->id, $item->userEntitlementId, $item->action, $targetStatus,
+                    $item->attempts, $errorMessage, $nowUtc ?? $item->scheduledAt, null, $item->createdAt,
+                    $item->userId, $item->userName, $item->userEmail, $item->userLdapDn,
+                    $item->entitlementName, $item->entitlementIdentifier, $item->provisioningType,
+                    $item->provisioningTarget, $item->ciId, $item->ciName, $item->accessManagerId
+                );
+                return 1;
+            }
+            public function linkManualTicketToQueueItem(int $id, int $ticketId): void { $this->linkedTickets[$id] = $ticketId; }
+            public function updateQueueItemStatus(int $id, IrmQueueStatus $status, int $attempts, ?string $errorMessage, ?DateTimeImmutable $processedAt = null): void {
+                $this->finalStatuses[$id] = $status;
+            }
+            public function updateUserEntitlementStatus(int $id, IrmEntitlementStatus $status): void { $this->entStatuses[$id] = $status; }
+        };
+
+        $ticketRepo = new class($this->pdo) extends TicketRepository {
+            public int $count = 0;
+            public function __construct(PDO $pdo) { parent::__construct($pdo); }
+            public function insertTicket(
+                string $ticketNumber, TicketType $type, ?int $catalogItemId, int $requesterId, ?int $assignedAgentId,
+                string $title, string $description, string $category, TicketStatus $status, Impact $impact,
+                Urgency $urgency, Priority $priority, ?array $customFields, DateTimeImmutable $nowUtc, int $serviceCenterId = 1,
+                ?int $affectedCiId = null, ?int $problemId = null
+            ): int {
+                $this->count++;
+                return 1200 + $this->count;
+            }
+            public function nextTicketNumber(string $prefix, DateTimeImmutable $nowUtc): string { return 'IRM#2026-12-22-099'; }
+            public function updateTicketNumber(int $ticketId, string $ticketNumber): void {}
+        };
+
+        $auditLogs = [];
+        $provService = new IrmProvisioningService(
+            pdo:              $this->pdo,
+            irmRepository:    $irmRepo,
+            ticketRepository: $ticketRepo,
+            auditLogger:      new AuditLoggerService($this->createInMemoryAuditRepo($auditLogs), $this->clock),
+            clock:            $this->clock,
+        );
+
+        // 1. Automatische Stale-Recovery im processBatch(): #301 -> PENDING -> verarbeitet & COMPLETED; #302 (bereits ACTIVE) -> FAILED (SA-H06)
+        $res = $provService->processBatch(10);
+        $this->assertSame(IrmQueueStatus::PENDING, $irmRepo->resetResults[301]['status'] ?? null, 'Verwaister Job #301 mit pending_provisioning wird automatisch auf PENDING zurückgesetzt');
+        $this->assertSame(IrmQueueStatus::FAILED, $irmRepo->resetResults[302]['status'] ?? null, 'SA-H06: Verwaister Job #302 mit bereits aktiver Berechtigung wird auf FAILED statt PENDING gesetzt');
+        $this->assertSame(1, $res['processed'], 'Genau der gültige wiederhergestellte Job #301 wird verarbeitet');
+        $this->assertSame(1, $res['manual_tickets'], 'Manuelles Ticket für wiederhergestellten Job #301 erzeugt');
+        $this->assertSame(IrmQueueStatus::COMPLETED, $irmRepo->finalStatuses[301] ?? null, 'Job #301 schließt nach Ticket-Erstellung mit COMPLETED ab');
+        $this->assertSame(1201, $irmRepo->linkedTickets[301] ?? null, 'Manuelles Ticket #1201 an Job #301 verlinkt');
+
+        // 2. Manueller Reset: Zurücksetzen auf PROCESSING für gezielte Tests von resetStuckProcessingJob()
+        $irmRepo->items[301] = $stalePendingManual;
+        $irmRepo->items[302] = $staleAlreadyActive;
+        $tmpLockBase = sys_get_temp_dir() . '/sa_irm_reset_test_' . bin2hex(random_bytes(4));
+        @mkdir($tmpLockBase . '/storage/locks', 0775, true);
+
+        try {
+            // 2a. Abgeschlossener Job darf nicht zurückgesetzt werden
+            $blockedCompleted = false;
+            try {
+                $provService->resetStuckProcessingJob(303, 1, '127.0.0.1', 'Test', $tmpLockBase);
+            } catch (ValidationException) {
+                $blockedCompleted = true;
+            }
+            $this->assert($blockedCompleted, 'resetStuckProcessingJob blockiert abgeschlossene Jobs');
+
+            // 2b. Gültiger hängender Job -> PENDING + Audit-Log
+            $status301 = $provService->resetStuckProcessingJob(301, 1, '127.0.0.1', 'Test', $tmpLockBase);
+            $this->assertSame(IrmQueueStatus::PENDING, $status301, 'Manueller Reset setzt hängenden Job #301 auf PENDING zurück');
+
+            // 2c. Mismatch-Job (Berechtigung bereits ACTIVE) -> FAILED (SA-H06)
+            $status302 = $provService->resetStuckProcessingJob(302, 1, '127.0.0.1', 'Test', $tmpLockBase);
+            $this->assertSame(IrmQueueStatus::FAILED, $status302, 'SA-H06: Manueller Reset markiert Job #302 mit aktiver Berechtigung als FAILED');
+
+            // 2d. Aktiver Worker-Lock blockiert manuellen Reset fail-closed
+            $irmRepo->items[301] = $stalePendingManual;
+            $lockFile = $tmpLockBase . '/storage/locks/cron_irm_provision.lock';
+            $holderScript = sprintf(
+                '$f = fopen(%s, "c+"); flock($f, LOCK_EX); echo "LOCKED\n"; fflush(STDOUT); fgets(STDIN); flock($f, LOCK_UN); fclose($f);',
+                var_export($lockFile, true)
+            );
+            $proc = proc_open([PHP_BINARY ?: 'php', '-r', $holderScript], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            $this->assert(is_resource($proc) && fgets($pipes[1]) === "LOCKED\n", 'Test-Kindprozess hält cron_irm_provision.lock');
+            try {
+                $blockedRunning = false;
+                try {
+                    $provService->resetStuckProcessingJob(301, 1, '127.0.0.1', 'Test', $tmpLockBase);
+                } catch (ValidationException) {
+                    $blockedRunning = true;
+                }
+                $this->assert($blockedRunning, 'resetStuckProcessingJob verweigert Eingriff bei aktivem cron_irm_provision-Worker');
+            } finally {
+                fwrite($pipes[0], "DONE\n");
+                fclose($pipes[0]);
+                fclose($pipes[1]);
+                fclose($pipes[2]);
+                proc_close($proc);
+            }
+        } finally {
+            @unlink($tmpLockBase . '/storage/locks/cron_irm_provision.lock');
+            @rmdir($tmpLockBase . '/storage/locks');
+            @rmdir($tmpLockBase . '/storage');
+            @rmdir($tmpLockBase);
+        }
+
+        // 3. View-Prüfung: queue_index.php bietet reset-stuck für PROCESSING und keinen Retry-Button für PENDING
+        $queueView = (string) file_get_contents($this->rootDir . '/views/irm/queue_index.php');
+        $this->assert(str_contains($queueView, '/reset-stuck'), 'queue_index.php enthält Reset-Formular für hängende processing-Jobs');
+        $this->assert(
+            !str_contains($queueView, 'IrmQueueStatus::FAILED || $item->status === \App\Enums\IrmQueueStatus::PENDING'),
+            'queue_index.php zeigt keinen fehlerhaften Wiederholen-Button mehr bei Status PENDING'
+        );
     }
 
     private function testCertificationBulkCheckboxDeduplicationAndJsLoader(): void

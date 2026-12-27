@@ -11,7 +11,7 @@ declare(strict_types=1);
  * - Entitlements (SAP, Active Directory, Jira, HR)
  * - Soll-Berechtigungsmatrix
  * - Ist-Berechtigungen (inkl. Sonderrechte / Exceptions)
- * - Dual-Mode Provisionierungs-Queue (completed, pending, processing, failed)
+ * - Dual-Mode Provisionierungs-Queue (completed, pending [LDAP & manuell], failed)
  * - Periodische Access Reviews & Rezertifizierungs-Items
  *
  * Aufruf im Container: docker compose exec app php cli/seed_irm.php

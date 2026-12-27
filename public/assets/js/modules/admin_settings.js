@@ -19,6 +19,7 @@ const SVG_ICONS = {
     plug: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-plug" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 2v6"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg>',
     spinner: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-spinner icon-spin" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>',
     copy: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-copy" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    refresh: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-refresh" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
     warning: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-warning" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
 };
 
@@ -634,15 +635,24 @@ function initTabsAndMaintenance() {
             const cCount = Number(data.cli_processes?.active_count || 0);
             const queueRowsHtml = data.queues.items.map((q) => {
                 const inProg = Number(q.in_progress || 0);
+                const staleInProg = Number(q.stale_in_progress || 0);
                 const queued = Number(q.queued || 0);
+                const rawUrl = typeof q.manage_url === 'string' ? q.manage_url : '';
+                const safeUrl = rawUrl.startsWith('/') && !rawUrl.startsWith('//') && !rawUrl.startsWith('/\\') && !rawUrl.toLowerCase().startsWith('/%5c') ? rawUrl : '';
                 return `
                     <div class="adm-set-kv-row">
                         <span>${escapeHtmlText(q.name)}</span>
-                        <span>
+                        <span class="adm-set-queue-status">
                             ${inProg > 0
                                 ? `<strong class="text-warning">${escapeHtmlText(t('admin_settings.maint_queue_sending', { count: inProg }))}</strong>`
                                 : `<span class="text-success">${escapeHtmlText(t('admin_settings.maint_queue_zero_processing'))}</span>`}
-                            <span class="text-muted"> ${escapeHtmlText(t('admin_settings.maint_queue_waiting', { count: queued }))}</span>
+                            ${staleInProg > 0
+                                ? `<span class="badge badge-warning">${escapeHtmlText(t('admin_settings.maint_queue_stale_badge', { count: staleInProg }))}</span>`
+                                : ''}
+                            <span class="text-muted">${escapeHtmlText(t('admin_settings.maint_queue_waiting', { count: queued }))}</span>
+                            ${inProg > 0 && safeUrl !== ''
+                                ? `<a href="${escapeHtmlText(safeUrl)}" class="btn btn-xs btn-outline">${escapeHtmlText(t('admin_settings.maint_queue_open'))}</a>`
+                                : ''}
                         </span>
                     </div>
                 `;
@@ -662,6 +672,18 @@ function initTabsAndMaintenance() {
                 const cCount = Number(data.cli_processes.active_count || 0);
                 cliProcCount.innerHTML = formatCliProcHtml(cCount);
             }
+        }
+
+        const staleRecoveryBox = document.getElementById('maint-stale-recovery-box');
+        const staleRecoveryText = document.getElementById('maint-stale-recovery-text');
+        const staleTotal = Number(data.queues?.stale_in_progress_count || 0);
+        if (staleRecoveryBox) {
+            staleRecoveryBox.classList.toggle('is-hidden', staleTotal <= 0);
+        }
+        if (staleRecoveryText && staleTotal > 0) {
+            staleRecoveryText.textContent = staleTotal === 1
+                ? t('admin_settings.maint_recover_stale_hint_one')
+                : t('admin_settings.maint_recover_stale_hint_other', { count: staleTotal });
         }
 
         const dbBadge = document.getElementById('maint-db-badge');
@@ -842,6 +864,74 @@ function initTabsAndMaintenance() {
                 if (toggleBtn instanceof HTMLButtonElement) {
                     toggleBtn.disabled = false;
                 }
+                isMaintenanceRequestInFlight = false;
+            }
+        });
+    }
+
+    const recoverStaleBtn = document.getElementById('btn-maint-recover-stale');
+    if (recoverStaleBtn instanceof HTMLButtonElement) {
+        const defaultRecoverHtml = recoverStaleBtn.innerHTML;
+        recoverStaleBtn.addEventListener('click', async () => {
+            if (isMaintenanceRequestInFlight) {
+                return;
+            }
+
+            const ok = await modalConfirm(
+                t('admin_settings.maint_recover_stale_confirm_msg'),
+                {
+                    title: t('admin_settings.maint_recover_stale_confirm_title'),
+                    type: 'warning',
+                    confirmText: t('admin_settings.maint_recover_stale_confirm_btn'),
+                }
+            );
+            if (!ok) {
+                return;
+            }
+
+            isMaintenanceRequestInFlight = true;
+            recoverStaleBtn.disabled = true;
+            recoverStaleBtn.innerHTML = `${SVG_ICONS.spinner} ${escapeHtmlText(t('admin_settings.maint_recovering_stale'))}`;
+
+            try {
+                const res = await fetch('/api/admin/maintenance/recover-stale-queues', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': getCsrfToken(),
+                    },
+                    body: JSON.stringify({}),
+                });
+                const json = await res.json().catch(() => null);
+                if (!res.ok || !json || !json.success || !json.data) {
+                    const errMsg = json?.error?.message || `HTTP ${res.status}`;
+                    toast.error(t('admin_settings.maint_recover_stale_failed', { error: errMsg }));
+                    return;
+                }
+
+                if (json.data.status) {
+                    renderMaintenanceUi(json.data.status);
+                }
+
+                const recoveredCount = Number(json.data.recovery?.recovered_total || 0);
+                if (recoveredCount === 1) {
+                    toast.success(t('admin_settings.maint_recover_stale_success_one'));
+                } else if (recoveredCount > 1) {
+                    toast.success(t('admin_settings.maint_recover_stale_success_other', { count: recoveredCount }));
+                } else {
+                    toast.info(t('admin_settings.maint_recover_stale_none'));
+                }
+            } catch (err) {
+                toast.error(
+                    t('admin_settings.maint_recover_stale_network_error', {
+                        error: err?.message || t('admin_settings.connection_failed'),
+                    })
+                );
+            } finally {
+                recoverStaleBtn.innerHTML = defaultRecoverHtml;
+                recoverStaleBtn.disabled = false;
                 isMaintenanceRequestInFlight = false;
             }
         });

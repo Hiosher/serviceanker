@@ -265,6 +265,7 @@ Für geplante Updates oder Datenbankmigrationen kann der Wartungsmodus über das
 * **Auswirkungen:**
   * **Web-Benutzer:** Nicht-Administratoren erhalten HTTP 503 mit einer Wartungsansicht. Angemeldete Administratoren können weiterhin das System bedienen.
   * **Hintergrund-Worker (Drain-Guard):** Alle periodischen CLI-Skripte (`cron_sla_check.php`, `cron_mail_ingest.php` etc.) erkennen das Flag über `cli/bootstrap_cli.php` und pausieren sofort kontrolliert, um Dateninkonsistenzen während Wartungsarbeiten auszuschließen.
+  * **Verwaiste Queue-Jobs bereinigen:** Bleibt nach einem unsauberen Prozessabbruch ein Eintrag in einer der vier Warteschlangen (`mail_queue`, `webhook_queue`, `irm_provisioning_queue`, `cmdb_sync_queue`) länger als 15 Minuten im Status *In Verarbeitung* stehen, während der zugehörige Worker nachweislich ruht, markiert die Ruhe-Prüfung diesen als **verwaist**, verlinkt direkt in die betroffene Queue und bietet die revisionssichere Aktion **„Verwaiste Queue-Jobs zurücksetzen“** an, damit die Drain-Phase sauber abschließen kann.
 * **Deaktivierung:** Schalter in der GUI deaktivieren oder `rm storage/maintenance.flag`.
 
 ### 2.5 Nativer Bare-Metal- & On-Premises-Setup-Assistent (Linux & Windows Server IIS/FastCGI)
@@ -805,7 +806,7 @@ Beim Import eines Ist-Stand-Snapshots unter `/irm/actual-entitlements` (`TargetS
 * Führungskräfte und Prüfer bestätigen, entziehen oder legitimieren Berechtigungen einzeln oder gebündelt über die Sammelauswahl (`POST /irm/certification/{id}/decide`, `POST /irm/certification/{id}/bulk-decide` bzw. `POST /irm/certification/{id}/regularize`).
 
 ### 8.5 Provisioning-Queue & Fulfillment (`ProvisioningQueueController`)
-Unter `/irm/queue` (`ProvisioningQueueController`) sehen Administratoren und IT-Bearbeiter alle ausstehenden, abgeschlossenen und fehlgeschlagenen Bereitstellungs- und Entzugsaufgaben (`POST /irm/queue/{id}/retry`, `POST /irm/queue/run-batch`). Direkt erzeugte manuelle Aufträge verlinken ihr Service-Request-Ticket (`IRM#...`) unmittelbar in der Queue-Tabelle; fehlgeschlagene automatische Jobs (LDAP oder Webhook) lassen sich per **„Manuell beauftragen“** (`POST /irm/queue/{id}/convert-manual`) revisionssicher inkl. Fehlerkontext in ein manuelles Ticket an den Berechtigungsmanager überführen.
+Unter `/irm/queue` (`ProvisioningQueueController`) sehen Administratoren und IT-Bearbeiter alle ausstehenden, in Verarbeitung befindlichen, abgeschlossenen und fehlgeschlagenen Bereitstellungs- und Entzugsaufgaben (`POST /irm/queue/{id}/retry`, `POST /irm/queue/{id}/reset-stuck`, `POST /irm/queue/run-batch`). Direkt erzeugte manuelle Aufträge verlinken ihr Service-Request-Ticket (`IRM#...`) unmittelbar in der Queue-Tabelle; fehlgeschlagene automatische Jobs (LDAP oder Webhook) lassen sich per **„Manuell beauftragen“** (`POST /irm/queue/{id}/convert-manual`) revisionssicher inkl. Fehlerkontext in ein manuelles Ticket an den Berechtigungsmanager überführen. Verwaiste Einträge im Status *In Bearbeitung* (> 15 Minuten) bereinigt der Worker automatisch beim nächsten Lauf; zusätzlich lassen sie sich bei ruhendem Worker direkt in `/irm/queue` per **„Zurücksetzen“** sicher freigeben.
 
 ---
 

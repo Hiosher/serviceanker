@@ -49,8 +49,9 @@ Wird das IRM-Modul deaktiviert, blendet ServiceAnker alle IGA-spezifischen Menü
      * **Automatisch via LDAP/AD (`ldap_group`):** Hinterlege den Distinguished Name (`DN`) der Ziel-Active-Directory-Gruppe. Nach Freigabe fügt `cron_irm_provision.php` den Benutzer ohne manuellen Eingriff der Gruppe hinzu.
      * **REST Webhook / Externe Schnittstelle (`webhook`):** Verweist auf einen unter `/irm/entitlements/connectors` gepflegten, SSRF-/TLS-gehärteten Anwendungs-Konnektor (direkt an das CI gebunden oder global als Middleware-Gateway, mit optionalem *Bearer*-, *API-Key-Header*- oder *HMAC-SHA256*-Secret und Live-Verbindungstest). Auf der CMDB-CI-Detailseite (`/cmdb/{id}`) werden zugeordnete Konnektoren schreibgeschützt mit Direktlink angezeigt.
      * **Manuell / Ticket-Queue (`manual_ticket`):** Erzeugt ein strukturiertes Service-Request-Ticket an den Berechtigungsmanager und verlinkt es direkt im Eintrag unter `/irm/queue`.
-2. **Manueller Fallback in `/irm/queue`:**
+2. **Manueller Fallback & Bereinigung hängender Jobs in `/irm/queue`:**
    * Schlägt ein automatischer LDAP- oder Webhook-Auftrag dauerhaft fehl (`FAILED`), lässt sich der Eintrag in `/irm/queue` per **„Manuell beauftragen“** revisionssicher inkl. Fehlerkontext in ein verlinktes manuelles Ticket an den Berechtigungsmanager überführen.
+   * Verbleibt ein Auftrag nach einem Worker-Abbruch länger als 15 Minuten im Status *In Bearbeitung* (`processing`), bereinigt der Provisionierungs-Worker ihn automatisch; bei ruhendem Worker (z. B. während des Wartungsmodus) lässt sich der Eintrag auch direkt per **„Zurücksetzen“** sicher freigeben.
 
 ### 2.3 Zielsystem-Abgleich (`/irm/actual-entitlements`) & Rezertifizierung (`/irm/certification`)
 * **Soll-Ist-Abgleich & editierbare Import-Vorlagen:** Importiere regelmäßig CSV-Berechtigungslisten aus Zielsystemen; unter `/irm/actual-entitlements/templates` lassen sich bestehende Spalten-Mapping-Vorlagen jederzeit anlegen, bearbeiten und löschen. Das System markiert unautorisierte **Schatten-Rechte** und verwaiste Konten zur direkten Bereinigung.

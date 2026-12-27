@@ -101,6 +101,34 @@ final readonly class ProvisioningQueueController
         Response::redirect('/irm/queue');
     }
 
+    public function resetStuck(Request $request, string $id): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0 || Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
+            return;
+        }
+
+        $queueId = (int) $id;
+
+        try {
+            $newStatus = $this->provisioningService->resetStuckProcessingJob(
+                queueId:     $queueId,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            $flashKey = $newStatus === IrmQueueStatus::PENDING
+                ? 'irm.messages.queue_reset_pending_success'
+                : 'irm.messages.queue_reset_failed_success';
+            Session::flash('success', Translator::trans($flashKey, ['id' => $queueId]));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/irm/queue');
+    }
+
     public function runBatch(Request $request): void
     {
         $actorUserId = (int) Session::get('user_id', 0);

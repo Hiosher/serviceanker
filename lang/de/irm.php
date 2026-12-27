@@ -85,6 +85,12 @@ return [
         'position_blueprint_comment_required'     => 'Bitte gib einen aussagekräftigen Kommentar für die Änderung am Sollkonzept an (mind. 5 Zeichen).',
 
         'queue_retry_success'                     => 'Queue-Job #{id} wurde erneut zur Verarbeitung freigegeben.',
+        'queue_reset_pending_success'             => 'Hängender Queue-Job #{id} wurde zurück auf „Ausstehend“ gesetzt.',
+        'queue_reset_failed_success'              => 'Hängender Queue-Job #{id} wurde auf „Fehlgeschlagen“ gesetzt, da der Berechtigungsstatus keine erneute Ausführung mehr erlaubt.',
+        'queue_reset_only_processing'             => 'Nur Provisionierungsaufträge im Status „In Bearbeitung“ können zurückgesetzt werden.',
+        'queue_reset_worker_running'              => 'Der IRM-Provisionierungs-Worker läuft derzeit noch aktiv. Bitte warte den Abschluss des laufenden Durchlaufs ab.',
+        'queue_reset_entitlement_mismatch'        => 'Verwaister Auftrag bereinigt: Der aktuelle Status der zugehörigen Berechtigung erlaubt keine erneute Ausführung mehr.',
+        'queue_reset_conflict'                    => 'Der Provisionierungsauftrag wurde zwischenzeitlich bereits geändert oder abgeschlossen.',
         'queue_converted_manual'                  => 'Fehlgeschlagener Queue-Job #{id} wurde in den manuellen Auftrag {ticket} überführt.',
         'queue_item_not_found'                    => 'Provisionierungsauftrag #{id} wurde nicht gefunden.',
         'queue_convert_only_failed'               => 'Nur fehlgeschlagene Provisionierungsaufträge können in einen manuellen Auftrag überführt werden.',
@@ -750,6 +756,9 @@ return [
         'btn_convert_manual'      => 'Manuell beauftragen',
         'convert_manual_confirm'  => 'Möchtest du den fehlgeschlagenen Auftrag #{id} in ein manuelles Service-Request-Ticket für den Berechtigungsmanager überführen?',
         'convert_manual_title'    => 'In manuellen Auftrag überführen',
+        'btn_reset_stuck'         => 'Zurücksetzen',
+        'reset_stuck_title'       => 'Hängenden Auftrag zurücksetzen',
+        'reset_stuck_confirm'     => 'Möchtest du den Auftrag #{id} aus dem Status „In Bearbeitung“ freigeben? Sofern die Berechtigung noch auf Bereitstellung oder Entzug wartet, wird er zurück auf „Ausstehend“ gesetzt; andernfalls als fehlgeschlagen markiert.',
     ],
 
     'request' => [

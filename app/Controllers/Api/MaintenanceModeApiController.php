@@ -82,5 +82,38 @@ final class MaintenanceModeApiController
             Response::jsonError(Translator::trans('admin_settings.maintenance.api_disable_error', ['message' => $e->getMessage()]), 500);
         }
     }
+
+    /**
+     * Setzt verwaiste In-Progress-Einträge (`sending`/`processing` > 15 Min. bei ruhendem Worker)
+     * in den Warteschlangen revisionssicher zurück und liefert den aktualisierten Wartungsstatus.
+     */
+    public function recoverStaleQueues(Request $request): never
+    {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0 || Session::isReadOnlyRevisor()) {
+            Response::jsonError(Translator::trans('admin_settings.maintenance.api_unauthorized'), 403);
+        }
+
+        try {
+            $recovery = $this->maintenanceService->recoverStaleInProgressQueues(
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            $status = $this->maintenanceService->getReadinessStatus($userId);
+
+            Response::jsonSuccess([
+                'recovery' => $recovery,
+                'status'   => $status,
+            ]);
+        } catch (\App\Exceptions\DemoModeException $e) {
+            Response::jsonError($e->getMessage(), 403);
+        } catch (Throwable $e) {
+            Response::jsonError(
+                Translator::trans('admin_settings.maintenance.api_recover_stale_error', ['message' => $e->getMessage()]),
+                500
+            );
+        }
+    }
 }
 

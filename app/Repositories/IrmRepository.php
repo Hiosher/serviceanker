@@ -1182,6 +1182,96 @@ class IrmRepository
         ]);
     }
 
+    /**
+     * @return list<IrmProvisioningQueueItem>
+     */
+    public function findStaleProcessingQueueItems(DateTimeImmutable $cutoffUtc, int $limit = 50): array
+    {
+        $cutoffStr = $cutoffUtc->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        $safeLimit = max(1, min(500, $limit));
+
+        $stmt = $this->pdo->prepare("
+            SELECT q.*,
+                   ue.user_id, u.first_name, u.last_name, u.email AS user_email, u.ldap_dn,
+                   e.name AS entitlement_name, e.identifier AS entitlement_identifier,
+                   e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
+                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
+            FROM irm_provisioning_queue q
+            JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
+            JOIN users u ON ue.user_id = u.id
+            JOIN irm_entitlements e ON ue.entitlement_id = e.id
+            JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN tickets t ON q.manual_ticket_id = t.id
+            WHERE q.status = 'processing'
+              AND q.scheduled_at <= :cutoff_utc
+            ORDER BY q.id ASC
+            LIMIT :limit
+        ");
+        $stmt->bindValue(':cutoff_utc', $cutoffStr, PDO::PARAM_STR);
+        $stmt->bindValue(':limit', $safeLimit, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static fn(array $r) => IrmProvisioningQueueItem::fromDatabaseRow($r), $rows);
+    }
+
+    public function claimQueueItemForProcessing(int $id, ?DateTimeImmutable $nowUtc = null): bool
+    {
+        $ts = ($nowUtc ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))
+            ->setTimezone(new DateTimeZone('UTC'))
+            ->format('Y-m-d H:i:s');
+
+        // Atomare Übernahme pending -> processing; scheduled_at speichert den Verarbeitungsbeginn für Stale-Erkennung
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_provisioning_queue
+            SET status = 'processing',
+                scheduled_at = :now_utc,
+                error_message = NULL
+            WHERE id = :id
+              AND status = 'pending'
+        ");
+        $stmt->execute([
+            ':id'      => $id,
+            ':now_utc' => $ts,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    public function resetStuckProcessingQueueItem(
+        int $id,
+        IrmQueueStatus $targetStatus,
+        ?string $errorMessage,
+        ?DateTimeImmutable $nowUtc = null,
+    ): int {
+        if ($targetStatus !== IrmQueueStatus::PENDING && $targetStatus !== IrmQueueStatus::FAILED) {
+            throw new \InvalidArgumentException('Ungültiger Zielstatus für Reset eines hängenden Queue-Eintrags.');
+        }
+
+        $ts = ($nowUtc ?? new DateTimeImmutable('now', new DateTimeZone('UTC')))
+            ->setTimezone(new DateTimeZone('UTC'))
+            ->format('Y-m-d H:i:s');
+
+        // Atomarer Zustandsübergang ausschließlich aus status = 'processing'
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_provisioning_queue
+            SET status = :target_status,
+                scheduled_at = :now_utc,
+                error_message = :error_message
+            WHERE id = :id
+              AND status = 'processing'
+        ");
+        $stmt->execute([
+            ':id'            => $id,
+            ':target_status' => $targetStatus->value,
+            ':now_utc'       => $ts,
+            ':error_message' => $errorMessage,
+        ]);
+
+        return $stmt->rowCount();
+    }
+
     public function retryQueueItem(int $id, ?DateTimeImmutable $nowUtc = null): int
     {
         $ts = ($nowUtc ?? new DateTimeImmutable('now', new \DateTimeZone('UTC')))

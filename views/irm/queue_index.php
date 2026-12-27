@@ -136,7 +136,7 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
                                 <?php endif; ?>
                             </td>
                             <td class="text-right irm-queue-col-actions">
-                                <?php if ($canManage && ($item->status === \App\Enums\IrmQueueStatus::FAILED || $item->status === \App\Enums\IrmQueueStatus::PENDING)): ?>
+                                <?php if ($canManage && $item->status === \App\Enums\IrmQueueStatus::FAILED): ?>
                                     <div class="irm-queue-actions">
                                         <form method="POST" action="/irm/queue/<?= (int) $item->id ?>/retry" class="inline-form">
                                             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
@@ -156,6 +156,21 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
                                                 </button>
                                             </form>
                                         <?php endif; ?>
+                                    </div>
+                                <?php elseif ($canManage && $item->status === \App\Enums\IrmQueueStatus::PROCESSING): ?>
+                                    <div class="irm-queue-actions">
+                                        <form method="POST"
+                                              action="/irm/queue/<?= (int) $item->id ?>/reset-stuck"
+                                              class="inline-form"
+                                              data-confirm="<?= _e('irm.queue.reset_stuck_confirm', ['id' => (int) $item->id]) ?>"
+                                              data-confirm-title="<?= _e('irm.queue.reset_stuck_title') ?>"
+                                              data-confirm-type="warning"
+                                              data-confirm-btn="<?= _e('irm.queue.btn_reset_stuck') ?>">
+                                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                            <button type="submit" class="btn btn-xs btn-outline">
+                                                <?= svg_icon('refresh') ?> <?= _e('irm.queue.btn_reset_stuck') ?>
+                                            </button>
+                                        </form>
                                     </div>
                                 <?php else: ?>
                                     <span class="text-muted">–</span>

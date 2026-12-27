@@ -17,6 +17,12 @@ use Throwable;
  */
 final class MaintenanceModeService
 {
+    /**
+     * Zeitraum (in Sekunden), ab dem ein Queue-Eintrag im Status `sending`/`processing`
+     * bei ruhendem Worker als verwaist (z. B. nach hartem Prozessabbruch) eingestuft wird.
+     */
+    public const STALE_QUEUE_THRESHOLD_SECONDS = 900;
+
     private string $basePath;
     private string $flagFile;
 
@@ -204,7 +210,7 @@ final class MaintenanceModeService
      *     blockers_count: int,
      *     blockers: list<string>,
      *     workers: array{active_count: int, error_count: int, total_count: int, items: list<array{key: string, name: string, lock_file: string, is_running: bool, lock_error: ?string, last_activity: ?string}>},
-     *     queues: array{in_progress_count: int, items: list<array{key: string, name: string, in_progress: int, queued: int}>},
+     *     queues: array{in_progress_count: int, stale_in_progress_count: int, items: list<array{key: string, name: string, in_progress: int, stale_in_progress: int, queued: int, worker_running: bool, manage_url: string}>},
      *     cli_processes: array{active_count: int, items: list<array{pid: int, command: string}>},
      *     database: array{active_count: int, open_transactions: int, active_queries: int, items: list<array{id: string, state: string, info: string}>},
      *     ticket_locks: array{active_count: int, items: list<array{ticket_id: int, user_id: int, username: string, mode: string, last_heartbeat_at: string}>},
@@ -217,7 +223,7 @@ final class MaintenanceModeService
         $details           = $maintenanceActive ? $this->getDetails() : null;
 
         $workers       = $this->checkWorkerLocks();
-        $queues        = $this->checkInProgressQueues();
+        $queues        = $this->checkInProgressQueues($workers);
         $cliProcesses  = $this->checkCliProcesses();
         $database      = $this->checkDatabaseActivity();
         $ticketLocks   = $this->checkActiveTicketLocks($excludeAdminUserId);
@@ -260,10 +266,19 @@ final class MaintenanceModeService
         }
 
         if ($queues['in_progress_count'] > 0) {
-            $blockers[] = sprintf(
-                '%d Queue-Job(s) befinden sich aktuell mitten im Versand/Processing',
-                $queues['in_progress_count']
-            );
+            $staleCount = (int) ($queues['stale_in_progress_count'] ?? 0);
+            if ($staleCount > 0) {
+                $blockers[] = sprintf(
+                    '%d Queue-Job(s) befinden sich noch in Verarbeitung (davon %d verwaist > 15 Min. bei ruhendem Worker)',
+                    $queues['in_progress_count'],
+                    $staleCount
+                );
+            } else {
+                $blockers[] = sprintf(
+                    '%d Queue-Job(s) befinden sich aktuell mitten in der Verarbeitung',
+                    $queues['in_progress_count']
+                );
+            }
         }
 
         if ($database['active_count'] > 0) {
@@ -484,46 +499,86 @@ final class MaintenanceModeService
     }
 
     /**
-     * Prüft die asynchronen Warteschlangen auf Einträge, die gerade aktiv verarbeitet werden
-     * ('sending' bzw. 'processing').
+     * Zentrale Metadaten aller asynchronen Warteschlangen (Single Source of Truth für Prüfung & Recovery).
      *
-     * @return array{
-     *     in_progress_count: int,
-     *     items: list<array{key: string, name: string, in_progress: int, queued: int}>
-     * }
+     * @return array<string, array{name: string, in_progress_status: string, queued_status: string, worker_key: string, cli_script: string, manage_url: string}>
      */
-    public function checkInProgressQueues(): array
+    private function getQueueDefinitions(): array
     {
-        $queues = [
+        return [
             'mail_queue' => [
                 'name'               => 'E-Mail-Versand-Queue (mail_queue)',
                 'in_progress_status' => 'sending',
                 'queued_status'      => 'queued',
+                'worker_key'         => 'cron_mail_queue',
+                'cli_script'         => 'cron_mail_queue.php',
+                'manage_url'         => '/admin/mail/monitor',
             ],
             'webhook_queue' => [
                 'name'               => 'Webhook-Queue (webhook_queue)',
                 'in_progress_status' => 'sending',
                 'queued_status'      => 'queued',
+                'worker_key'         => 'cron_webhook_queue',
+                'cli_script'         => 'cron_webhook_queue.php',
+                'manage_url'         => '/admin/webhooks',
             ],
             'irm_provisioning_queue' => [
                 'name'               => 'IRM-Provisioning-Queue (irm_provisioning_queue)',
                 'in_progress_status' => 'processing',
                 'queued_status'      => 'pending',
+                'worker_key'         => 'cron_irm_provision',
+                'cli_script'         => 'cron_irm_provision.php',
+                'manage_url'         => '/irm/queue?status=processing',
             ],
             'cmdb_sync_queue' => [
                 'name'               => 'Externe CMDB-Sync-Queue (cmdb_sync_queue)',
                 'in_progress_status' => 'processing',
                 'queued_status'      => 'pending',
+                'worker_key'         => 'worker_cmdb_sync_queue',
+                'cli_script'         => 'worker_cmdb_sync_queue.php',
+                'manage_url'         => '/admin/cmdb/external',
             ],
         ];
+    }
+
+    /**
+     * Prüft die asynchronen Warteschlangen auf Einträge, die gerade aktiv verarbeitet werden
+     * ('sending' bzw. 'processing'), und kennzeichnet bei ruhendem Worker verwaiste Alt-Einträge (> 15 Min.).
+     *
+     * @param array{items?: list<array{key: string, is_running: bool, lock_error: ?string}>}|null $workersSnapshot
+     * @return array{
+     *     in_progress_count: int,
+     *     stale_in_progress_count: int,
+     *     items: list<array{key: string, name: string, in_progress: int, stale_in_progress: int, queued: int, worker_running: bool, manage_url: string}>
+     * }
+     */
+    public function checkInProgressQueues(?array $workersSnapshot = null): array
+    {
+        $queues = $this->getQueueDefinitions();
+        $workersData = $workersSnapshot ?? $this->checkWorkerLocks();
+
+        $workerRunningMap = [];
+        $workerErrorMap   = [];
+        foreach ($workersData['items'] ?? [] as $w) {
+            $wKey = (string) ($w['key'] ?? '');
+            if ($wKey !== '') {
+                $workerRunningMap[$wKey] = !empty($w['is_running']);
+                $workerErrorMap[$wKey]   = ($w['lock_error'] ?? null) !== null;
+            }
+        }
 
         $items = [];
-        $totalInProgress = 0;
+        $totalInProgress      = 0;
+        $totalStaleInProgress = 0;
+        $staleCutoffUtc       = gmdate('Y-m-d H:i:s', time() - self::STALE_QUEUE_THRESHOLD_SECONDS);
         $pdo = $this->getPdo();
 
         foreach ($queues as $table => $meta) {
-            $inProgress = 0;
-            $queued     = 0;
+            $inProgress      = 0;
+            $staleInProgress = 0;
+            $queued          = 0;
+            $workerRunning   = $workerRunningMap[$meta['worker_key']] ?? false;
+            $workerError     = $workerErrorMap[$meta['worker_key']] ?? false;
 
             if ($pdo !== null) {
                 try {
@@ -546,24 +601,223 @@ final class MaintenanceModeService
                             $queued = $cnt;
                         }
                     }
+
+                    // Verwaiste In-Progress-Jobs nur melden, wenn der zugehörige Worker nachweislich ruht
+                    if ($inProgress > 0 && !$workerRunning && !$workerError) {
+                        $staleStmt = $pdo->prepare("
+                            SELECT COUNT(*) AS `stale_cnt`
+                            FROM `{$table}`
+                            WHERE `status` = :in_prog
+                              AND `scheduled_at` <= :stale_cutoff
+                        ");
+                        $staleStmt->execute([
+                            ':in_prog'      => $meta['in_progress_status'],
+                            ':stale_cutoff' => $staleCutoffUtc,
+                        ]);
+                        $staleRow = $staleStmt->fetch(PDO::FETCH_ASSOC);
+                        if (is_array($staleRow) && array_key_exists('stale_cnt', $staleRow)) {
+                            $staleInProgress = min($inProgress, max(0, (int) $staleRow['stale_cnt']));
+                        }
+                    }
                 } catch (Throwable) {
                     // Tabelle existiert evtl. in minimalem Test-Schema nicht
                 }
             }
 
-            $totalInProgress += $inProgress;
+            $totalInProgress      += $inProgress;
+            $totalStaleInProgress += $staleInProgress;
             $items[] = [
-                'key'         => $table,
-                'name'        => $meta['name'],
-                'in_progress' => $inProgress,
-                'queued'      => $queued,
+                'key'               => $table,
+                'name'              => $meta['name'],
+                'in_progress'       => $inProgress,
+                'stale_in_progress' => $staleInProgress,
+                'queued'            => $queued,
+                'worker_running'    => $workerRunning,
+                'manage_url'        => $meta['manage_url'],
             ];
         }
 
         return [
-            'in_progress_count' => $totalInProgress,
-            'items'             => $items,
+            'in_progress_count'       => $totalInProgress,
+            'stale_in_progress_count' => $totalStaleInProgress,
+            'items'                   => $items,
         ];
+    }
+
+    /**
+     * Setzt verwaiste Queue-Einträge (`sending`/`processing` älter als Schwellwert) revisionssicher
+     * in ihren Wartestatus zurück – ausschließlich für Queues, deren Worker nachweislich nicht läuft.
+     * Für `irm_provisioning_queue` wird vor einem Reset auf `pending` SA-H06-konform geprüft, ob der
+     * zugehörige Berechtigungsstatus noch eine Ausführung erlaubt (andernfalls Status `failed`).
+     *
+     * @return array{recovered_total: int, by_queue: array<string, int>, skipped_active_workers: list<string>}
+     */
+    public function recoverStaleInProgressQueues(
+        ?int $actorUserId = null,
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+        int $staleThresholdSeconds = self::STALE_QUEUE_THRESHOLD_SECONDS,
+    ): array {
+        \App\Core\DemoMode::assertNotDemoMode('Verwaiste Queue-Jobs zurücksetzen');
+
+        $pdo = $this->getPdo();
+        if ($pdo === null) {
+            return [
+                'recovered_total'        => 0,
+                'by_queue'               => [],
+                'skipped_active_workers' => [],
+            ];
+        }
+
+        $workers      = $this->checkWorkerLocks();
+        $cliProcesses = $this->checkCliProcesses();
+
+        $workerStateMap = [];
+        foreach ($workers['items'] as $w) {
+            $workerStateMap[$w['key']] = [
+                'is_running' => $w['is_running'],
+                'lock_error' => $w['lock_error'] !== null,
+            ];
+        }
+
+        $nowUtc        = gmdate('Y-m-d H:i:s');
+        $staleCutoff   = gmdate('Y-m-d H:i:s', time() - max(60, $staleThresholdSeconds));
+        $recoveredByQ  = [];
+        $skippedActive = [];
+        $total         = 0;
+
+        foreach ($this->getQueueDefinitions() as $table => $meta) {
+            $wState = $workerStateMap[$meta['worker_key']] ?? ['is_running' => false, 'lock_error' => false];
+            $cliRunning = false;
+            foreach ($cliProcesses['items'] as $proc) {
+                if (str_contains($proc['command'], $meta['cli_script'])) {
+                    $cliRunning = true;
+                    break;
+                }
+            }
+
+            if ($wState['is_running'] || $wState['lock_error'] || $cliRunning) {
+                $skippedActive[] = $table;
+                continue;
+            }
+
+            try {
+                if ($table === 'irm_provisioning_queue') {
+                    $count = $this->recoverStaleIrmQueueRows($pdo, $staleCutoff, $nowUtc);
+                } else {
+                    $stmt = $pdo->prepare("
+                        UPDATE `{$table}`
+                        SET `status` = :queued_status,
+                            `scheduled_at` = :now_utc
+                        WHERE `status` = :in_prog
+                          AND `scheduled_at` <= :stale_cutoff
+                    ");
+                    $stmt->execute([
+                        ':queued_status' => $meta['queued_status'],
+                        ':now_utc'       => $nowUtc,
+                        ':in_prog'       => $meta['in_progress_status'],
+                        ':stale_cutoff'  => $staleCutoff,
+                    ]);
+                    $count = max(0, $stmt->rowCount());
+                }
+
+                if ($count > 0) {
+                    $recoveredByQ[$table] = $count;
+                    $total += $count;
+                }
+            } catch (Throwable) {
+                // Optionale Tabelle oder fehlendes Schema im minimalen Setup überspringen
+            }
+        }
+
+        if ($total > 0) {
+            $this->recordAudit(
+                actorUserId: $actorUserId,
+                action:      'system.maintenance_stale_queues_recovered',
+                oldValues:   ['stale_threshold_seconds' => max(60, $staleThresholdSeconds)],
+                newValues:   [
+                    'recovered_total' => $total,
+                    'by_queue'        => $recoveredByQ,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            );
+        }
+
+        return [
+            'recovered_total'        => $total,
+            'by_queue'               => $recoveredByQ,
+            'skipped_active_workers' => $skippedActive,
+        ];
+    }
+
+    /**
+     * SA-H06-konforme Bereinigung verwaister `processing`-Einträge in `irm_provisioning_queue`:
+     * Nur Jobs mit passendem offenen Berechtigungsstatus werden zurück auf `pending` gestellt;
+     * bereits anderweitig abgeschlossene/widerrufene Einträge wechseln fail-safe auf `failed`.
+     */
+    private function recoverStaleIrmQueueRows(PDO $pdo, string $staleCutoffUtc, string $nowUtc): int
+    {
+        $select = $pdo->prepare("
+            SELECT q.`id`, q.`action`, ue.`status` AS `entitlement_status`
+            FROM `irm_provisioning_queue` q
+            LEFT JOIN `irm_user_entitlements` ue ON ue.`id` = q.`user_entitlement_id`
+            WHERE q.`status` = 'processing'
+              AND q.`scheduled_at` <= :stale_cutoff
+        ");
+        $select->execute([':stale_cutoff' => $staleCutoffUtc]);
+        $rows = $select->fetchAll(PDO::FETCH_ASSOC);
+
+        if ($rows === []) {
+            return 0;
+        }
+
+        $updPending = $pdo->prepare("
+            UPDATE `irm_provisioning_queue`
+            SET `status` = 'pending',
+                `scheduled_at` = :now_utc,
+                `error_message` = NULL
+            WHERE `id` = :id
+              AND `status` = 'processing'
+        ");
+        $updFailed = $pdo->prepare("
+            UPDATE `irm_provisioning_queue`
+            SET `status` = 'failed',
+                `scheduled_at` = :now_utc,
+                `error_message` = :err_msg
+            WHERE `id` = :id
+              AND `status` = 'processing'
+        ");
+
+        $mismatchMsg = \App\Core\Translator::trans('irm.messages.queue_reset_entitlement_mismatch');
+        $recovered = 0;
+
+        foreach ($rows as $row) {
+            $id        = (int) ($row['id'] ?? 0);
+            $action    = (string) ($row['action'] ?? '');
+            $entStatus = isset($row['entitlement_status']) ? (string) $row['entitlement_status'] : null;
+            if ($id <= 0) {
+                continue;
+            }
+
+            $expected = $action === 'grant' ? 'pending_provisioning' : 'pending_revocation';
+            if ($entStatus === $expected) {
+                $updPending->execute([
+                    ':id'      => $id,
+                    ':now_utc' => $nowUtc,
+                ]);
+                $recovered += max(0, $updPending->rowCount());
+            } else {
+                $updFailed->execute([
+                    ':id'      => $id,
+                    ':now_utc' => $nowUtc,
+                    ':err_msg' => $mismatchMsg,
+                ]);
+                $recovered += max(0, $updFailed->rowCount());
+            }
+        }
+
+        return $recovered;
     }
 
     /**

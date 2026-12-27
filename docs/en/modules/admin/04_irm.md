@@ -49,8 +49,9 @@ When the IRM module is disabled, ServiceAnker hides all IGA-specific navigation 
      * **Automatic via LDAP/AD (`ldap_group`):** Specify the Distinguished Name (`DN`) of the target Active Directory group. After approval, `cron_irm_provision.php` adds the user to the group without manual intervention.
      * **REST Webhook / External Interface (`webhook`):** Points to an SSRF-/TLS-hardened application connector maintained under `/irm/entitlements/connectors` (bound to a specific CI or global middleware gateway, with optional *Bearer*, *API Key Header*, or *HMAC-SHA256* secret and live connection tests). Bound connectors are shown read-only with a direct link on the CMDB CI detail page (`/cmdb/{id}`).
      * **Manual / Ticket Queue (`manual_ticket`):** Creates a structured service request ticket for the access manager and links it directly on the job entry under `/irm/queue`.
-2. **Manual Fallback in `/irm/queue`:**
+2. **Manual Fallback & Recovery of Stuck Jobs in `/irm/queue`:**
    * If an automatic LDAP or webhook job permanently fails (`FAILED`), staff can click **"Convert to Manual"** in `/irm/queue` to create a linked manual service request ticket containing the failure context for the access manager.
+   * If a job remains stuck in *Processing* (`processing`) for more than 15 minutes after an unclean worker termination, the provisioning worker recovers it automatically; when the worker is idle (e.g. during maintenance mode), staff can also release the job safely via **"Reset"** in `/irm/queue`.
 
 ### 2.3 Target System Reconciliation (`/irm/actual-entitlements`) & Recertification (`/irm/certification`)
 * **Actual-vs.-Target Reconciliation & Editable Import Templates:** Regularly import CSV permission exports from target systems; under `/irm/actual-entitlements/templates`, existing column mapping templates can be created, edited, and deleted at any time. The system flags unauthorized **shadow permissions** and orphaned accounts for immediate cleanup.

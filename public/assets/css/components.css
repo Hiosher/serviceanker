@@ -12687,6 +12687,25 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     border-bottom: none;
 }
 
+.adm-set-queue-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-xs);
+}
+
+.adm-set-stale-recovery {
+    margin-top: var(--space-md);
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+}
+
 .adm-set-maint-footer {
     text-align: right;
     font-size: 0.8rem;

@@ -36,6 +36,7 @@ final class MaintenanceModeTest
         $this->testEnableDisableFlagLifecycle();
         $this->testWorkerFlockDetectionAndDrainToReadyTransition();
         $this->testInProgressQueuesAndTicketLocksBlockReadiness();
+        $this->testStaleInProgressQueueDetectionAndSafeRecovery();
         $this->testCliProcessScannerBlocksReadiness();
         $this->testMiddlewareRedirectsNonAdminsAndAllowsMaintenanceApi();
         $this->testCliBootstrapSkipsExecutionWhenFlagIsSet();
@@ -316,6 +317,258 @@ final class MaintenanceModeTest
         $service->disable(1);
     }
 
+    private function testStaleInProgressQueueDetectionAndSafeRecovery(): void
+    {
+        $staleTs = gmdate('Y-m-d H:i:s', time() - 1800); // 30 Min. alt
+        $freshTs = gmdate('Y-m-d H:i:s', time() - 60);   // 1 Min. alt
+
+        $state = [
+            'mail_queue' => [
+                1 => ['id' => 1, 'status' => 'sending', 'scheduled_at' => $staleTs],
+            ],
+            'webhook_queue' => [],
+            'cmdb_sync_queue' => [],
+            'irm_user_entitlements' => [
+                10 => 'pending_provisioning',
+                11 => 'active',
+                12 => 'pending_provisioning',
+            ],
+            'irm_provisioning_queue' => [
+                1 => ['id' => 1, 'user_entitlement_id' => 10, 'action' => 'grant', 'status' => 'processing', 'error_message' => null, 'scheduled_at' => $staleTs],
+                2 => ['id' => 2, 'user_entitlement_id' => 11, 'action' => 'grant', 'status' => 'processing', 'error_message' => null, 'scheduled_at' => $staleTs],
+                3 => ['id' => 3, 'user_entitlement_id' => 12, 'action' => 'grant', 'status' => 'processing', 'error_message' => null, 'scheduled_at' => $freshTs],
+            ],
+        ];
+
+        $pdo = new class($state) extends PDO {
+            /** @var array<string, mixed> */
+            private array $state;
+
+            /** @param array<string, mixed> $state */
+            public function __construct(array &$state)
+            {
+                $this->state = &$state;
+            }
+
+            public function getAttribute(int $attribute): mixed
+            {
+                return $attribute === PDO::ATTR_DRIVER_NAME ? 'mysql' : null;
+            }
+
+            public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false
+            {
+                return new class extends \PDOStatement {
+                    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+                    {
+                        return false;
+                    }
+                };
+            }
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                $stateRef = &$this->state;
+
+                return new class($query, $stateRef) extends \PDOStatement {
+                    private string $sql;
+                    /** @var array<string, mixed> */
+                    private array $state;
+                    /** @var list<array<string, mixed>> */
+                    private array $rows = [];
+                    private int $affected = 0;
+
+                    /** @param array<string, mixed> $state */
+                    public function __construct(string $sql, array &$state)
+                    {
+                        $this->sql   = $sql;
+                        $this->state = &$state;
+                    }
+
+                    public function execute(?array $params = null): bool
+                    {
+                        $this->rows     = [];
+                        $this->affected = 0;
+                        $params         = $params ?? [];
+
+                        if (str_contains($this->sql, 'GROUP BY `status`')) {
+                            foreach (['mail_queue', 'webhook_queue', 'irm_provisioning_queue', 'cmdb_sync_queue'] as $tbl) {
+                                if (str_contains($this->sql, "`{$tbl}`")) {
+                                    $counts = [];
+                                    $inProg = (string) ($params[':in_prog'] ?? '');
+                                    $queued = (string) ($params[':queued'] ?? '');
+                                    foreach ($this->state[$tbl] as $r) {
+                                        $st = (string) $r['status'];
+                                        if ($st === $inProg || $st === $queued) {
+                                            $counts[$st] = ($counts[$st] ?? 0) + 1;
+                                        }
+                                    }
+                                    foreach ($counts as $st => $cnt) {
+                                        $this->rows[] = ['status' => $st, 'cnt' => $cnt];
+                                    }
+                                    return true;
+                                }
+                            }
+                        }
+
+                        if (str_contains($this->sql, 'AS `stale_cnt`')) {
+                            foreach (['mail_queue', 'webhook_queue', 'irm_provisioning_queue', 'cmdb_sync_queue'] as $tbl) {
+                                if (str_contains($this->sql, "`{$tbl}`")) {
+                                    $inProg = (string) ($params[':in_prog'] ?? '');
+                                    $cutoff = (string) ($params[':stale_cutoff'] ?? '');
+                                    $cnt = 0;
+                                    foreach ($this->state[$tbl] as $r) {
+                                        if ((string) $r['status'] === $inProg && (string) $r['scheduled_at'] <= $cutoff) {
+                                            $cnt++;
+                                        }
+                                    }
+                                    $this->rows[] = ['stale_cnt' => $cnt];
+                                    return true;
+                                }
+                            }
+                        }
+
+                        if (str_contains($this->sql, 'LEFT JOIN `irm_user_entitlements`')) {
+                            $cutoff = (string) ($params[':stale_cutoff'] ?? '');
+                            foreach ($this->state['irm_provisioning_queue'] as $r) {
+                                if ($r['status'] === 'processing' && $r['scheduled_at'] <= $cutoff) {
+                                    $this->rows[] = [
+                                        'id'                 => $r['id'],
+                                        'action'             => $r['action'],
+                                        'entitlement_status' => $this->state['irm_user_entitlements'][$r['user_entitlement_id']] ?? null,
+                                    ];
+                                }
+                            }
+                            return true;
+                        }
+
+                        if (str_contains($this->sql, 'UPDATE `irm_provisioning_queue`')) {
+                            $id = (int) ($params[':id'] ?? 0);
+                            if (isset($this->state['irm_provisioning_queue'][$id]) && $this->state['irm_provisioning_queue'][$id]['status'] === 'processing') {
+                                $target = str_contains($this->sql, "SET `status` = 'failed'") ? 'failed' : 'pending';
+                                $this->state['irm_provisioning_queue'][$id]['status'] = $target;
+                                $this->state['irm_provisioning_queue'][$id]['scheduled_at'] = (string) ($params[':now_utc'] ?? '');
+                                if ($target === 'failed') {
+                                    $this->state['irm_provisioning_queue'][$id]['error_message'] = (string) ($params[':err_msg'] ?? '');
+                                } else {
+                                    $this->state['irm_provisioning_queue'][$id]['error_message'] = null;
+                                }
+                                $this->affected = 1;
+                            }
+                            return true;
+                        }
+
+                        if (str_contains($this->sql, 'UPDATE `')) {
+                            foreach (['mail_queue', 'webhook_queue', 'cmdb_sync_queue'] as $tbl) {
+                                if (str_contains($this->sql, "UPDATE `{$tbl}`")) {
+                                    $inProg = (string) ($params[':in_prog'] ?? '');
+                                    $queued = (string) ($params[':queued_status'] ?? '');
+                                    $cutoff = (string) ($params[':stale_cutoff'] ?? '');
+                                    $nowUtc = (string) ($params[':now_utc'] ?? '');
+                                    foreach ($this->state[$tbl] as $id => $r) {
+                                        if ((string) $r['status'] === $inProg && (string) $r['scheduled_at'] <= $cutoff) {
+                                            $this->state[$tbl][$id]['status'] = $queued;
+                                            $this->state[$tbl][$id]['scheduled_at'] = $nowUtc;
+                                            $this->affected++;
+                                        }
+                                    }
+                                    return true;
+                                }
+                            }
+                        }
+
+                        return true;
+                    }
+
+                    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+                    {
+                        return array_shift($this->rows) ?: false;
+                    }
+
+                    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array
+                    {
+                        $all = $this->rows;
+                        $this->rows = [];
+                        return $all;
+                    }
+
+                    public function rowCount(): int
+                    {
+                        return $this->affected;
+                    }
+                };
+            }
+        };
+
+        $flagFile = $this->tempBaseDir . '/storage/maintenance.flag';
+        $service = new MaintenanceModeService(
+            pdo:            $pdo,
+            auditLogger:    null,
+            basePath:       $this->tempBaseDir,
+            flagFile:       $flagFile,
+            processScanner: static fn(): array => []
+        );
+
+        $service->enable(1, 'Admin');
+
+        // 1. Erkennung verwaister vs. frischer Jobs bei ruhenden Workern
+        $status1 = $service->getReadinessStatus(1);
+        $this->assertSame('draining', $status1['state'], 'Aktive/verwaiste Queue-Jobs halten System in draining');
+        $this->assertSame(4, $status1['queues']['in_progress_count'], 'Insgesamt 4 Queue-Jobs in Verarbeitung (3 IRM + 1 Mail)');
+        $this->assertSame(3, $status1['queues']['stale_in_progress_count'], 'Genau 3 davon als verwaist (> 15 Min.) erkannt');
+
+        $irmQueueMeta = null;
+        foreach ($status1['queues']['items'] as $qItem) {
+            if ($qItem['key'] === 'irm_provisioning_queue') {
+                $irmQueueMeta = $qItem;
+                break;
+            }
+        }
+        $this->assertTrue($irmQueueMeta !== null, 'IRM-Provisioning-Queue in Status-Items enthalten');
+        $this->assertSame(3, $irmQueueMeta['in_progress'], 'IRM-Queue meldet 3 in Verarbeitung');
+        $this->assertSame(2, $irmQueueMeta['stale_in_progress'], 'IRM-Queue meldet 2 verwaist (> 15 Min.)');
+        $this->assertSame('/irm/queue?status=processing', $irmQueueMeta['manage_url'], 'IRM-Queue verlinkt direkt auf /irm/queue?status=processing');
+
+        // 2. Aktiver cron_irm_provision-Lock unterdrückt Stale-Kennzeichnung & überspringt IRM beim Recovery
+        $irmLockFile = $this->tempBaseDir . '/storage/locks/cron_irm_provision.lock';
+        $holderScript = sprintf(
+            '$f = fopen(%s, "c+"); flock($f, LOCK_EX); echo "LOCKED\n"; fflush(STDOUT); fgets(STDIN); flock($f, LOCK_UN); fclose($f);',
+            var_export($irmLockFile, true)
+        );
+        $proc = proc_open([PHP_BINARY ?: 'php', '-r', $holderScript], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertTrue(is_resource($proc) && fgets($pipes[1]) === "LOCKED\n", 'Kindprozess hält cron_irm_provision.lock');
+
+        try {
+            $statusWhileActive = $service->getReadinessStatus(1);
+            $this->assertSame(1, $statusWhileActive['queues']['stale_in_progress_count'], 'Bei aktivem IRM-Worker gilt nur Mail-Queue als verwaist');
+
+            $recoveryWhileActive = $service->recoverStaleInProgressQueues(1);
+            $this->assertTrue(in_array('irm_provisioning_queue', $recoveryWhileActive['skipped_active_workers'], true), 'Aktive IRM-Queue wird beim Recovery übersprungen');
+            $this->assertSame(1, $recoveryWhileActive['recovered_total'], 'Nur der verwaiste Mail-Queue-Job wurde zurückgesetzt');
+            $this->assertSame('queued', $state['mail_queue'][1]['status'], 'Mail-Queue #1 zurück auf queued');
+        } finally {
+            fwrite($pipes[0], "DONE\n");
+            fclose($pipes[0]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            proc_close($proc);
+        }
+
+        // 3. Nach Worker-Ende setzt recoverStaleInProgressQueues() die 2 verwaisten IRM-Jobs SA-H06-konform zurück, frischer Job #3 bleibt unberührt
+        $recoveryAfterIdle = $service->recoverStaleInProgressQueues(1);
+        $this->assertSame(2, $recoveryAfterIdle['recovered_total'], 'Beide verwaisten IRM-Jobs bereinigt');
+        $this->assertSame('pending', $state['irm_provisioning_queue'][1]['status'], 'IRM-Job #1 (pending_provisioning) zurück auf pending');
+        $this->assertSame('failed', $state['irm_provisioning_queue'][2]['status'], 'SA-H06: IRM-Job #2 (bereits active) fail-safe auf failed');
+        $this->assertSame('processing', $state['irm_provisioning_queue'][3]['status'], 'Frischer IRM-Job #3 (< 15 Min.) bleibt unberührt in processing');
+
+        // 4. Nach Abschluss von Job #3 wechselt Wartungsstatus sofort auf ready
+        $state['irm_provisioning_queue'][3]['status'] = 'completed';
+        $statusReady = $service->getReadinessStatus(1);
+        $this->assertSame('ready', $statusReady['state'], 'Nach Bereinigung aller In-Progress-Jobs wechselt Wartungsmodus auf ready');
+        $this->assertSame(0, $statusReady['queues']['stale_in_progress_count'], '0 verwaiste Jobs verbleiben');
+
+        $service->disable(1);
+    }
+
     private function testCliProcessScannerBlocksReadiness(): void
     {
         $queues = [];
@@ -440,11 +693,14 @@ final class MaintenanceModeTest
         $this->assertStringContains('id="maint-toggle-form"', $viewHtml, 'Toggle-Formular in Settings-View vorhanden');
         $this->assertStringContains('id="btn-maint-toggle"', $viewHtml, 'Aktivieren/Beenden-Button in Settings-View vorhanden');
         $this->assertStringContains('id="maint-queues-list"', $viewHtml, 'Queue-Liste mit ID für Live-Updates vorhanden');
+        $this->assertStringContains('id="maint-stale-recovery-box"', $viewHtml, 'Stale-Queue-Recovery-Box in Settings-View vorhanden');
+        $this->assertStringContains('id="btn-maint-recover-stale"', $viewHtml, 'Stale-Queue-Recovery-Button in Settings-View vorhanden');
 
         $this->assertStringContains('toast.error', $jsSource, 'admin_settings.js meldet Fehler per Toast');
         $this->assertStringContains('toast.success', $jsSource, 'admin_settings.js meldet Erfolge per Toast');
         $this->assertStringContains('X-Requested-With', $jsSource, 'admin_settings.js sendet X-Requested-With-Header');
         $this->assertStringContains('maint-queues-list', $jsSource, 'admin_settings.js aktualisiert Queue-Liste live');
+        $this->assertStringContains('/api/admin/maintenance/recover-stale-queues', $jsSource, 'admin_settings.js bindet Stale-Queue-Recovery-Endpunkt an');
     }
 
     private function cleanupDir(string $dir): void

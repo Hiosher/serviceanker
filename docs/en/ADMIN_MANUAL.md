@@ -272,6 +272,7 @@ For planned updates or database migrations, Maintenance Mode can be enabled thro
 * **Effects:**
   * **Web Users:** Non-administrators receive HTTP 503 with a maintenance notice page. Logged-in administrators can continue operating the system.
   * **Background Workers (Drain Guard):** All periodic CLI scripts (`cron_sla_check.php`, `cron_mail_ingest.php`, etc.) detect the flag via `cli/bootstrap_cli.php` and pause cleanly to prevent data inconsistencies during maintenance.
+  * **Recovering Stale Queue Jobs:** If an entry in any of the four queues (`mail_queue`, `webhook_queue`, `irm_provisioning_queue`, `cmdb_sync_queue`) remains in *processing*/*sending* state for more than 15 minutes after an unclean worker termination while its worker is confirmed idle, the drain check flags it as **stale**, links directly to the affected queue, and provides the audit-logged **“Reset stale queue jobs”** action so the drain phase can finish cleanly.
 * **Disable:** Turn off the toggle in the GUI or run `rm storage/maintenance.flag`.
 
 ### 2.5 Native Bare-Metal & On-Premises Setup Wizard (Linux & Windows Server IIS/FastCGI)
@@ -812,7 +813,7 @@ When an actual-state snapshot is imported at `/irm/actual-entitlements` (`Target
 * Managers and reviewers certify, revoke, or document time-bounded justified exceptions individually or in bulk via the bulk selection bar (`POST /irm/certification/{id}/decide`, `POST /irm/certification/{id}/bulk-decide`, or `POST /irm/certification/{id}/regularize`).
 
 ### 8.5 Provisioning Queue & Fulfillment (`ProvisioningQueueController`)
-Under `/irm/queue` (`ProvisioningQueueController`), Administrators and IT staff view all pending, completed, and failed grant and revocation tasks (`POST /irm/queue/{id}/retry`, `POST /irm/queue/run-batch`). Directly created manual tasks link their service request ticket (`IRM#...`) right inside the queue table; failed automatic jobs (LDAP or webhook) can be converted into a manual ticket for the access manager including full failure context via **"Convert to Manual"** (`POST /irm/queue/{id}/convert-manual`).
+Under `/irm/queue` (`ProvisioningQueueController`), Administrators and IT staff view all pending, processing, completed, and failed grant and revocation tasks (`POST /irm/queue/{id}/retry`, `POST /irm/queue/{id}/reset-stuck`, `POST /irm/queue/run-batch`). Directly created manual tasks link their service request ticket (`IRM#...`) right inside the queue table; failed automatic jobs (LDAP or webhook) can be converted into a manual ticket for the access manager including full failure context via **"Convert to Manual"** (`POST /irm/queue/{id}/convert-manual`). Orphaned jobs stuck in *Processing* (> 15 minutes) are recovered automatically by the worker on its next run and can also be released manually via **"Reset"** in `/irm/queue` whenever the worker is idle.
 
 ---
 

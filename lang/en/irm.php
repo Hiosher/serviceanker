@@ -85,6 +85,12 @@ return [
         'position_blueprint_comment_required'     => 'Please enter a meaningful comment justifying the target blueprint change (at least 5 characters).',
 
         'queue_retry_success'                     => 'Queue job #{id} has been re-queued for processing.',
+        'queue_reset_pending_success'             => 'Stuck queue job #{id} has been reset to "Pending".',
+        'queue_reset_failed_success'              => 'Stuck queue job #{id} was marked "Failed" because the entitlement status no longer permits execution.',
+        'queue_reset_only_processing'             => 'Only provisioning jobs in "Processing" status can be reset.',
+        'queue_reset_worker_running'              => 'The IRM provisioning worker is currently running. Please wait for the active run to finish.',
+        'queue_reset_entitlement_mismatch'        => 'Stale job cleaned up: The current status of the associated entitlement no longer permits execution.',
+        'queue_reset_conflict'                    => 'The provisioning job was already modified or completed in the meantime.',
         'queue_converted_manual'                  => 'Failed queue job #{id} has been converted into manual ticket {ticket}.',
         'queue_item_not_found'                    => 'Provisioning job #{id} was not found.',
         'queue_convert_only_failed'               => 'Only failed provisioning jobs can be converted into a manual task.',
@@ -750,6 +756,9 @@ return [
         'btn_convert_manual'      => 'Convert to Manual',
         'convert_manual_confirm'  => 'Do you want to convert failed job #{id} into a manual service request ticket for the access manager?',
         'convert_manual_title'    => 'Convert to Manual Task',
+        'btn_reset_stuck'         => 'Reset',
+        'reset_stuck_title'       => 'Reset Stuck Job',
+        'reset_stuck_confirm'     => 'Do you want to release job #{id} from "Processing" status? If the entitlement is still awaiting provisioning or revocation, it will be reset to "Pending"; otherwise it will be marked failed.',
     ],
 
     'request' => [

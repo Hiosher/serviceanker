@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\ProcessLock;
 use App\Core\Translator;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\Impact;
@@ -40,6 +41,12 @@ use Throwable;
  */
 final readonly class IrmProvisioningService
 {
+    /**
+     * Zeitraum (in Minuten), nach dem ein im Status `processing` verbliebener Queue-Job
+     * (z. B. nach hartem Worker-Absturz) als verwaist gilt und automatisch bereinigt wird.
+     */
+    public const STALE_PROCESSING_TIMEOUT_MINUTES = 15;
+
     public function __construct(
         private PDO $pdo,
         private IrmRepository $irmRepository,
@@ -54,11 +61,16 @@ final readonly class IrmProvisioningService
 
     /**
      * Verarbeitet einen Batch ausstehender Provisionierungs-Jobs aus `irm_provisioning_queue`.
+     * Verwaiste `processing`-Einträge (älter als STALE_PROCESSING_TIMEOUT_MINUTES) werden vorab
+     * SA-H06-konform geprüft und wieder in `pending` (oder bei Statusabweichung in `failed`) überführt.
      *
      * @return array{processed: int, granted: int, revoked: int, failed: int, manual_tickets: int}
      */
     public function processBatch(int $limit = 25): array
     {
+        $now = $this->clock->now();
+        $this->recoverStaleProcessingItems($now, $limit);
+
         $items = $this->irmRepository->findPendingQueueItems($limit);
 
         $counts = [
@@ -70,17 +82,14 @@ final readonly class IrmProvisioningService
         ];
 
         foreach ($items as $item) {
+            if (!$this->irmRepository->claimQueueItemForProcessing($item->id, $now)) {
+                continue;
+            }
+
             $counts['processed']++;
             $isManual = false;
             $manualTicketInfo = null;
             $webhookDispatchInfo = null;
-
-            $this->irmRepository->updateQueueItemStatus(
-                id:           $item->id,
-                status:       IrmQueueStatus::PROCESSING,
-                attempts:     $item->attempts,
-                errorMessage: null,
-            );
 
             try {
                 $ownTx = !$this->pdo->inTransaction();
@@ -567,6 +576,158 @@ final readonly class IrmProvisioningService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Setzt einen im Status `processing` hängenden Provisionierungsauftrag manuell, atomar und
+     * revisionssicher zurück (entweder erneut auf `pending` oder bei verändertem Berechtigungsstatus
+     * SA-H06-konform auf `failed`, um Replays auszuschließen).
+     */
+    public function resetStuckProcessingJob(
+        int $queueId,
+        int $actorUserId,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+        ?string $basePath = null,
+    ): IrmQueueStatus {
+        $item = $this->irmRepository->findQueueItemById($queueId);
+        if ($item === null) {
+            throw new NotFoundException(Translator::trans('irm.messages.queue_item_not_found', ['id' => $queueId]));
+        }
+
+        if ($item->status !== IrmQueueStatus::PROCESSING) {
+            throw new ValidationException(Translator::trans('irm.messages.queue_reset_only_processing'));
+        }
+
+        // Sicherheitsprüfung: Nicht eingreifen, solange cron_irm_provision aktiv läuft
+        $effectiveBasePath = $basePath ?? dirname(__DIR__, 2);
+        $lockPdo = ProcessLock::resolveBackend() === ProcessLock::BACKEND_DB ? $this->pdo : null;
+        $probe = ProcessLock::probe('cron_irm_provision', $effectiveBasePath, null, $lockPdo, true);
+        if ($probe['is_running']) {
+            throw new ValidationException(Translator::trans('irm.messages.queue_reset_worker_running'));
+        }
+
+        $userEntitlement = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
+        $expectedEntStatus = $item->action === IrmQueueAction::GRANT
+            ? IrmEntitlementStatus::PENDING_PROVISIONING
+            : IrmEntitlementStatus::PENDING_REVOCATION;
+
+        if ($userEntitlement !== null && $userEntitlement->status === $expectedEntStatus) {
+            $targetStatus = IrmQueueStatus::PENDING;
+            $errorMessage = null;
+        } else {
+            // SA-H06: Kein Replay, falls die Berechtigung bereits aktiv/widerrufen/gelöscht ist
+            $targetStatus = IrmQueueStatus::FAILED;
+            $errorMessage = Translator::trans('irm.messages.queue_reset_entitlement_mismatch');
+        }
+
+        $now = $this->clock->now();
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $affected = $this->irmRepository->resetStuckProcessingQueueItem(
+                id:           $queueId,
+                targetStatus: $targetStatus,
+                errorMessage: $errorMessage,
+                nowUtc:       $now,
+            );
+            if ($affected !== 1) {
+                throw new ValidationException(Translator::trans('irm.messages.queue_reset_conflict'));
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId > 0 ? $actorUserId : null,
+                entityType:  'irm_provisioning_queue',
+                entityId:    $queueId,
+                action:      'irm_provisioning_stuck_reset',
+                oldValues:   [
+                    'status'   => IrmQueueStatus::PROCESSING->value,
+                    'attempts' => $item->attempts,
+                ],
+                newValues:   [
+                    'status'              => $targetStatus->value,
+                    'action'              => $item->action->value,
+                    'user_entitlement_id' => $item->userEntitlementId,
+                    'user_id'             => $item->userId,
+                    'error_message'       => $errorMessage,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return $targetStatus;
+        } catch (Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Überführt verwaiste `processing`-Einträge vor dem regulären Batch-Lauf revisionssicher zurück.
+     */
+    private function recoverStaleProcessingItems(DateTimeImmutable $nowUtc, int $limit): int
+    {
+        $cutoff = $nowUtc->modify('-' . self::STALE_PROCESSING_TIMEOUT_MINUTES . ' minutes');
+        $staleItems = $this->irmRepository->findStaleProcessingQueueItems($cutoff, $limit);
+        $recovered = 0;
+
+        foreach ($staleItems as $staleItem) {
+            try {
+                $userEntitlement = $this->irmRepository->findUserEntitlementById($staleItem->userEntitlementId);
+                $expectedEntStatus = $staleItem->action === IrmQueueAction::GRANT
+                    ? IrmEntitlementStatus::PENDING_PROVISIONING
+                    : IrmEntitlementStatus::PENDING_REVOCATION;
+
+                if ($userEntitlement !== null && $userEntitlement->status === $expectedEntStatus) {
+                    $targetStatus = IrmQueueStatus::PENDING;
+                    $errorMessage = null;
+                } else {
+                    $targetStatus = IrmQueueStatus::FAILED;
+                    $errorMessage = Translator::trans('irm.messages.queue_reset_entitlement_mismatch');
+                }
+
+                $affected = $this->irmRepository->resetStuckProcessingQueueItem(
+                    id:           $staleItem->id,
+                    targetStatus: $targetStatus,
+                    errorMessage: $errorMessage,
+                    nowUtc:       $nowUtc,
+                );
+                if ($affected !== 1) {
+                    continue;
+                }
+
+                $recovered++;
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: null,
+                    entityType:  'irm_provisioning_queue',
+                    entityId:    $staleItem->id,
+                    action:      'irm_provisioning_stale_recovered',
+                    oldValues:   [
+                        'status'       => IrmQueueStatus::PROCESSING->value,
+                        'scheduled_at' => $staleItem->scheduledAt->format('Y-m-d H:i:s'),
+                    ],
+                    newValues:   [
+                        'status'        => $targetStatus->value,
+                        'error_message' => $errorMessage,
+                    ],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/IrmWorker',
+                ));
+            } catch (Throwable) {
+                // Einzelfehler bei Stale-Recovery darf reguläre Batch-Abarbeitung nicht blockieren
+            }
+        }
+
+        return $recovered;
     }
 
     private function resolveAccessManagerUserId(IrmProvisioningQueueItem $item): ?int

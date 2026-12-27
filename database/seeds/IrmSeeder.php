@@ -15,7 +15,7 @@ use PDO;
  * 4. Berechtigungen / Entitlements (unterschiedliche Risikostufen, LDAP- & Ticket-Bereitstellung)
  * 5. Sollkonzept (Stellen-Berechtigungsmatrix)
  * 6. Ist-Berechtigungen (stellenbasiert & befristete Sonderrechte / Exceptions)
- * 7. Dual-Mode Provisionierungs-Queue (completed, pending, processing, failed mit Error-Log)
+ * 7. Dual-Mode Provisionierungs-Queue (completed, pending [LDAP & manuell], failed mit Error-Log)
  * 8. Rezertifizierungs-Kampagnen & Items (Access Reviews: aktiv & abgeschlossen)
  */
 final class IrmSeeder
@@ -1347,12 +1347,13 @@ final class IrmSeeder
                 'scheduled_at'  => date('Y-m-d H:i:s', strtotime('-5 minutes')),
                 'processed_at'  => null,
             ],
-            // 3. Manuelle Zuweisung in Bearbeitung (Berechtigungsmanager-Ticket aktiv)
+            // 3. Offene manuelle Zuweisung (wartet auf Worker zur Erzeugung des Berechtigungsmanager-Tickets;
+            //    'processing' ist strikt ein flüchtiger Worker-Zustand und darf niemals statisch geseedet werden)
             [
                 'key'           => $requesterId . '_SAP_PAYMENT_RELEASE',
                 'action'        => 'grant',
-                'status'        => 'processing',
-                'attempts'      => 1,
+                'status'        => 'pending',
+                'attempts'      => 0,
                 'error_message' => null,
                 'scheduled_at'  => date('Y-m-d H:i:s', strtotime('-15 minutes')),
                 'processed_at'  => null,
@@ -1410,8 +1411,8 @@ final class IrmSeeder
             }
         }
         $log($isEn
-            ? "  [OK] Provisioning queue initialized with sample data (completed, pending, processing, failed)."
-            : "  [OK] Provisionierungs-Queue mit Beispieldaten initialisiert (completed, pending, processing, failed).");
+            ? "  [OK] Provisioning queue initialized with sample data (completed, pending [LDAP & manual], failed)."
+            : "  [OK] Provisionierungs-Queue mit Beispieldaten initialisiert (completed, pending [LDAP & manuell], failed).");
 
         // --------------------------------------------------------------------
         // 8. Rezertifizierungs-Kampagnen & Items (Access Reviews)

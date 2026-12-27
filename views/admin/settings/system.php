@@ -25,7 +25,7 @@ $maint = $maintenanceStatus ?? [
     'blockers_count'        => 0,
     'blockers'              => [],
     'workers'               => ['active_count' => 0, 'total_count' => 8, 'items' => []],
-    'queues'                => ['in_progress_count' => 0, 'items' => []],
+    'queues'                => ['in_progress_count' => 0, 'stale_in_progress_count' => 0, 'items' => []],
     'cli_processes'         => ['active_count' => 0, 'items' => []],
     'database'              => ['active_count' => 0, 'open_transactions' => 0, 'active_queries' => 0, 'items' => []],
     'ticket_locks'          => ['active_count' => 0, 'items' => []],
@@ -664,15 +664,26 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     <div class="card-body" id="maint-queues-box">
                         <div class="adm-set-kv-list" id="maint-queues-list">
                             <?php foreach ($maint['queues']['items'] ?? [] as $q): ?>
+                                <?php
+                                $qInProgress = (int) ($q['in_progress'] ?? 0);
+                                $qStale      = (int) ($q['stale_in_progress'] ?? 0);
+                                $qManageUrl  = is_string($q['manage_url'] ?? null) ? (string) $q['manage_url'] : '';
+                                ?>
                                 <div class="adm-set-kv-row">
                                     <span><?= e((string) $q['name']) ?></span>
-                                    <span>
-                                        <?php if ((int) ($q['in_progress'] ?? 0) > 0): ?>
-                                            <strong class="text-warning"><?= _e('admin_settings.maintenance.queues_sending_now', ['count' => (int) $q['in_progress']]) ?></strong>
+                                    <span class="adm-set-queue-status">
+                                        <?php if ($qInProgress > 0): ?>
+                                            <strong class="text-warning"><?= _e('admin_settings.maintenance.queues_sending_now', ['count' => $qInProgress]) ?></strong>
+                                            <?php if ($qStale > 0): ?>
+                                                <span class="badge badge-warning"><?= _e('admin_settings.maintenance.queues_stale_badge', ['count' => $qStale]) ?></span>
+                                            <?php endif; ?>
                                         <?php else: ?>
                                             <span class="text-success"><?= _e('admin_settings.maintenance.queues_zero_proc') ?></span>
                                         <?php endif; ?>
-                                        <span class="text-muted"> <?= _e('admin_settings.maintenance.queues_waiting_paren', ['count' => (int) ($q['queued'] ?? 0)]) ?></span>
+                                        <span class="text-muted"><?= _e('admin_settings.maintenance.queues_waiting_paren', ['count' => (int) ($q['queued'] ?? 0)]) ?></span>
+                                        <?php if ($qInProgress > 0 && $qManageUrl !== ''): ?>
+                                            <a href="<?= safe_href($qManageUrl) ?>" class="btn btn-xs btn-outline"><?= _e('admin_settings.maintenance.queues_open_btn') ?></a>
+                                        <?php endif; ?>
                                     </span>
                                 </div>
                             <?php endforeach; ?>
@@ -687,6 +698,17 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 </span>
                             </div>
                         </div>
+                        <?php $staleQueuesTotal = (int) ($maint['queues']['stale_in_progress_count'] ?? 0); ?>
+                        <?php if (!is_revisor()): ?>
+                            <div id="maint-stale-recovery-box" class="adm-set-stale-recovery <?= $staleQueuesTotal > 0 ? '' : 'is-hidden' ?>">
+                                <span id="maint-stale-recovery-text" class="text-sm text-muted">
+                                    <?= _e('admin_settings.maintenance.recover_stale_hint', ['count' => max(1, $staleQueuesTotal)]) ?>
+                                </span>
+                                <button type="button" id="btn-maint-recover-stale" class="btn btn-outline btn-sm">
+                                    <?= svg_icon('refresh') ?> <?= _e('admin_settings.maintenance.recover_stale_btn') ?>
+                                </button>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
 

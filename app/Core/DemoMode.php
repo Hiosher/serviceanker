@@ -88,6 +88,7 @@ final class DemoMode
         '/admin/settings/maintenance',
         '/api/admin/maintenance/enable',
         '/api/admin/maintenance/disable',
+        '/api/admin/maintenance/recover-stale-queues',
         '/api/admin/database/test-connection',
         '/api/admin/database/start-migration',
         '/api/admin/database/migrate-schema',

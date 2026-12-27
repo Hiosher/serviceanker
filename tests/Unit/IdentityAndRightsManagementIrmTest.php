@@ -502,6 +502,14 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
             return $this->state['pending_queue_items'] ?? [];
         }
 
+        public function findStaleProcessingQueueItems(DateTimeImmutable $cutoffUtc, int $limit = 50): array {
+            return $this->state['stale_queue_items'] ?? [];
+        }
+
+        public function claimQueueItemForProcessing(int $id, ?DateTimeImmutable $nowUtc = null): bool {
+            return true;
+        }
+
         public function updateQueueItemStatus(int $id, IrmQueueStatus $status, int $attempts, ?string $errorMessage, ?DateTimeImmutable $processedAt = null): void {}
 
         public function linkManualTicketToQueueItem(int $id, int $ticketId): void {
@@ -1865,6 +1873,12 @@ final class IdentityAndRightsManagementIrmTest
         $this->assertSame(41, $stats1['position_entitlements'], 'Erster Seeder-Lauf: 41 Soll-Berechtigungen in der Matrix');
         $this->assertSame(15, $stats1['user_entitlements'], 'Erster Seeder-Lauf: 15 Ist-Berechtigungen (inkl. Sonderrechte)');
         $this->assertSame(4, $stats1['queue_items'], 'Erster Seeder-Lauf: 4 Queue-Jobs angelegt');
+        foreach (array_keys($mockPdo->queue) as $queueKey) {
+            $this->assertFalse(
+                str_ends_with((string) $queueKey, '_processing'),
+                "IrmSeeder legt keine dauerhaft hängenden 'processing'-Queue-Einträge an (gefunden: {$queueKey})"
+            );
+        }
         $this->assertSame(3, $stats1['campaigns'], 'Erster Seeder-Lauf: 3 Rezertifizierungs-Kampagnen (inkl. Soll-Ist)');
         $this->assertSame(11, $stats1['campaign_items'], 'Erster Seeder-Lauf: 11 Rezertifizierungs-Items');
 

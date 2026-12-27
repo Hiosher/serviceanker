@@ -596,6 +596,7 @@ $router->post('/admin/settings/positions/{id}/leaver', [\App\Controllers\Irm\Pos
 $router->get('/api/admin/maintenance/status', [\App\Controllers\Api\MaintenanceModeApiController::class, 'status'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/api/admin/maintenance/enable', [\App\Controllers\Api\MaintenanceModeApiController::class, 'enable'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/api/admin/maintenance/disable', [\App\Controllers\Api\MaintenanceModeApiController::class, 'disable'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/api/admin/maintenance/recover-stale-queues', [\App\Controllers\Api\MaintenanceModeApiController::class, 'recoverStaleQueues'], [AuthMiddleware::class, 'can:system.settings']);
 
 // F-016: Externe Unternehmens-Datenbanken & Live-Migrationsassistent
 $router->post('/api/admin/database/test-connection', [\App\Controllers\Api\DatabaseMigrationApiController::class, 'testConnection'], [AuthMiddleware::class, 'can:admin.database.manage']);
@@ -670,6 +671,7 @@ $router->post('/irm/actual-entitlements/{id}/delete', [\App\Controllers\Irm\Targ
 $router->get('/irm/queue', [\App\Controllers\Irm\ProvisioningQueueController::class, 'index'], [AuthMiddleware::class, 'can:irm.fulfillment.process,irm.audit.view', 'module:irm']);
 $router->post('/irm/queue/{id}/retry', [\App\Controllers\Irm\ProvisioningQueueController::class, 'retry'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 $router->post('/irm/queue/{id}/convert-manual', [\App\Controllers\Irm\ProvisioningQueueController::class, 'convertToManual'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
+$router->post('/irm/queue/{id}/reset-stuck', [\App\Controllers\Irm\ProvisioningQueueController::class, 'resetStuck'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 $router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 
 // F-017: Konfigurierbares Import- & Export-Modul (Datenverwaltung)
