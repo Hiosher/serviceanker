@@ -95,9 +95,17 @@ final class UserService
             throw new ValidationException('Die ausgewählte Rolle existiert nicht.');
         }
 
-        // Privilege-Escalation-Schutz: Nicht-Administratoren mit `user.manage` dürfen weder privilegierte Konten bearbeiten noch privilegierte Rollen vergeben
+        // Privilege-Escalation-Schutz: Nur echte Systemadministratoren (`role_slug === 'admin'`) dürfen
+        // privilegierte Konten bearbeiten oder privilegierte Rollen vergeben (SEC-01).
         $dualControlSlugs = $this->resolveDualControlSlugs();
-        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+        $actorIsSystemAdmin = ($dto->actorBaseRole === null || $dto->actorBaseRole === UserRole::ADMIN);
+        if ($dto->actorBaseRole === UserRole::ADMIN && $dto->actorUserId > 0) {
+            $actorUser = $this->userRepository->findById($dto->actorUserId);
+            if ($actorUser !== null && $actorUser->id === $dto->actorUserId && !$actorUser->isSystemAdmin()) {
+                $actorIsSystemAdmin = false;
+            }
+        }
+        if (!$actorIsSystemAdmin) {
             if ($this->isPrivilegedAccount($existingUser, $dualControlSlugs)) {
                 throw new AuthorizationException(
                     'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) bearbeiten oder Kennwörter ändern.'
@@ -117,9 +125,9 @@ final class UserService
             );
         }
 
-        // Lockout- & 4AP-Schutz: Es müssen stets mindestens zwei aktive Admins verbleiben
-        $isAdmin = ($existingUser->role === UserRole::ADMIN && $existingUser->isActive);
-        $willRemainAdmin = ($targetRole->slug === 'admin' || $targetRole->baseRole === UserRole::ADMIN);
+        // Lockout- & 4AP-Schutz: Es müssen stets mindestens zwei aktive Systemadministratoren (`role_slug === 'admin'`) verbleiben (SEC-02)
+        $isAdmin = ($existingUser->isSystemAdmin() && $existingUser->isActive);
+        $willRemainAdmin = ($targetRole->slug === 'admin');
         if ($isAdmin && !$willRemainAdmin) {
             $activeAdmins = $this->userRepository->countActiveAdmins();
             if ($activeAdmins <= self::MIN_ACTIVE_ADMINS) {
@@ -286,7 +294,14 @@ final class UserService
 
         \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'die Aktivierung/Deaktivierung');
 
-        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+        $actorIsSystemAdmin = ($dto->actorBaseRole === null || $dto->actorBaseRole === UserRole::ADMIN);
+        if ($dto->actorBaseRole === UserRole::ADMIN && $dto->actorUserId > 0) {
+            $actorUser = $this->userRepository->findById($dto->actorUserId);
+            if ($actorUser !== null && $actorUser->id === $dto->actorUserId && !$actorUser->isSystemAdmin()) {
+                $actorIsSystemAdmin = false;
+            }
+        }
+        if (!$actorIsSystemAdmin) {
             if ($this->isPrivilegedAccount($user, $this->resolveDualControlSlugs())) {
                 throw new AuthorizationException(
                     'Zugriff verweigert: Nur Administratoren dürfen privilegierte Benutzerkonten (Admin/Revisor/4AP) aktivieren oder deaktivieren.'
@@ -299,8 +314,8 @@ final class UserService
                 return;
             }
 
-            // Lockout- & 4AP-Schutz: Es müssen stets mindestens zwei aktive Admins verbleiben
-            if ($user->role === UserRole::ADMIN) {
+            // Lockout- & 4AP-Schutz: Es müssen stets mindestens zwei aktive Systemadministratoren (`role_slug === 'admin'`) verbleiben (SEC-02)
+            if ($user->isSystemAdmin()) {
                 $activeAdmins = $this->userRepository->countActiveAdmins();
                 if ($activeAdmins <= self::MIN_ACTIVE_ADMINS) {
                     throw new ValidationException(
@@ -405,7 +420,7 @@ final class UserService
             ]);
         }
 
-        if (!password_verify($dto->currentPassword, $existingUser->passwordHash)) {
+        if (strlen($dto->currentPassword) > AuthService::MAX_PASSWORD_BYTES || !password_verify($dto->currentPassword, $existingUser->passwordHash)) {
             throw new ValidationException('Das aktuelle Kennwort ist nicht korrekt.', [
                 'current_password' => 'Aktuelles Kennwort ist falsch',
             ]);

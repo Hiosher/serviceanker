@@ -323,7 +323,8 @@ final class ModuleManagementDualControlTest
 
         $audits = [];
         $auditLogger = $this->createMockAuditLogger($audits);
-        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+        $userRepo = $this->createActiveAdminUserRepository([1, 2]);
+        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock, $userRepo);
 
         // 1. Kurze Begründung schlägt fehl (< 5 Zeichen)
         $shortReasonDto = new RequestModuleStateChangeDto(
@@ -465,7 +466,8 @@ final class ModuleManagementDualControlTest
 
         $audits = [];
         $auditLogger = $this->createMockAuditLogger($audits);
-        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+        $userRepo = $this->createActiveAdminUserRepository([1, 2]);
+        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock, $userRepo);
 
         // Zweitprüfer Admin 2 genehmigt
         $approveDto = new ReviewModuleStateChangeDto(
@@ -591,7 +593,8 @@ final class ModuleManagementDualControlTest
 
         $audits = [];
         $auditLogger = $this->createMockAuditLogger($audits);
-        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+        $userRepo = $this->createActiveAdminUserRepository([1, 2]);
+        $service = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock, $userRepo);
 
         $widgets = $service->getDashboardWidgets();
         $this->assert(count($widgets) === 6, 'Exakt 6 Standard-Dashboard-Widgets definiert (inkl. navigation_tiles, F-054).');
@@ -683,7 +686,8 @@ final class ModuleManagementDualControlTest
 
             $audits = [];
             $auditLogger = $this->createMockAuditLogger($audits);
-            $moduleService = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock);
+            $userRepo = $this->createActiveAdminUserRepository([10, 20]);
+            $moduleService = new ModuleManagementService($this->pdo, $repo, $auditLogger, $this->clock, $userRepo);
 
             $controller = new \App\Controllers\Admin\SystemSettingsController(
                 csatService: null,
@@ -818,6 +822,52 @@ final class ModuleManagementDualControlTest
         $this->assert(!str_contains($lastQuery, 'full_name'), 'SQL enthält kein u_req.full_name');
         $this->assert(str_contains($lastQuery, 'first_name'), 'SQL verwendet u_req.first_name');
         $this->assert(str_contains($lastQuery, 'last_name'), 'SQL verwendet u_req.last_name');
+    }
+
+    /**
+     * @param list<int> $adminUserIds
+     */
+    private function createActiveAdminUserRepository(array $adminUserIds): \App\Repositories\UserRepository
+    {
+        $now = $this->clock->now();
+        return new class($this->pdo, $adminUserIds, $now) extends \App\Repositories\UserRepository {
+            /**
+             * @param list<int> $adminIds
+             */
+            public function __construct(PDO $pdo, private array $adminIds, private DateTimeImmutable $now)
+            {
+                parent::__construct($pdo);
+            }
+
+            public function findById(int $id): ?\App\Models\User
+            {
+                if (!in_array($id, $this->adminIds, true)) {
+                    return null;
+                }
+                return new \App\Models\User(
+                    id: $id,
+                    roleId: 1,
+                    role: \App\Enums\UserRole::ADMIN,
+                    roleName: 'Administrator',
+                    username: 'admin_' . $id,
+                    email: "admin{$id}@example.org",
+                    passwordHash: 'hash',
+                    firstName: 'Admin',
+                    lastName: (string) $id,
+                    department: 'IT',
+                    phone: null,
+                    isActive: true,
+                    isAnonymized: false,
+                    anonymizedAt: null,
+                    failedLoginAttempts: 0,
+                    lockedUntil: null,
+                    lastLoginAt: null,
+                    createdAt: $this->now,
+                    updatedAt: $this->now,
+                    roleSlug: 'admin',
+                );
+            }
+        };
     }
 
     /**

@@ -676,6 +676,17 @@ final class OidcAndMfaIntegrationTest
                     new Role(id: 3, slug: 'admin', name: 'Admin', description: null, isSystem: true, baseRole: UserRole::ADMIN, createdAt: new DateTimeImmutable()),
                 ];
             }
+            public function findById(int $id): ?Role {
+                foreach ($this->findAll() as $r) {
+                    if ($r->id === $id) {
+                        return $r;
+                    }
+                }
+                return null;
+            }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return [];
+            }
         };
     }
 

@@ -3,11 +3,14 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\SystemClock;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\RecordAuditLogDto;
 use App\DTOs\ResolveConflictDto;
 use App\DTOs\SaveExternalConnectorDto;
 use App\Enums\CmdbConflictStatus;
@@ -15,12 +18,15 @@ use App\Enums\CmdbProviderType;
 use App\Enums\CmdbSyncMode;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Repositories\AuditLogRepository;
 use App\Repositories\CmdbExternalConnectorRepository;
 use App\Repositories\CmdbSyncConflictRepository;
 use App\Repositories\CmdbSyncQueueRepository;
+use App\Services\AuditLoggerService;
 use App\Services\Cmdb\ExternalCmdbAdapterFactory;
 use App\Services\ExternalCmdbConflictService;
 use App\Services\ExternalCmdbSyncService;
+use PDO;
 use Throwable;
 
 final readonly class ExternalCmdbController
@@ -32,6 +38,8 @@ final readonly class ExternalCmdbController
         private ExternalCmdbSyncService $syncService,
         private ExternalCmdbConflictService $conflictService,
         private ExternalCmdbAdapterFactory $adapterFactory,
+        private ?AuditLoggerService $auditLogger = null,
+        private ?PDO $pdo = null,
     ) {}
 
     public function index(Request $request): void
@@ -98,7 +106,17 @@ final readonly class ExternalCmdbController
                 webhookSecret: $webhookSecret !== '' ? $webhookSecret : null,
             );
 
-            $id = $this->connectorRepository->insert($dto);
+            $actorId = (int) Session::get('user_id', 0) ?: null;
+            $this->runTransactionalAudit(function () use ($dto, $name, $provider, $apiUrl, $syncMode, $isActive, $actorId, $request): void {
+                $id = $this->connectorRepository->insert($dto);
+                $this->recordConnectorAudit($actorId, $id, 'external_cmdb_connector_created', null, [
+                    'name'      => $name,
+                    'provider'  => $provider->value,
+                    'api_url'   => $apiUrl,
+                    'sync_mode' => $syncMode->value,
+                    'is_active' => $isActive,
+                ], $request);
+            });
 
             Session::flash('success', Translator::trans('cmdb.messages.external_created', ['name' => $name]));
             Response::redirect('/admin/cmdb/external');
@@ -184,7 +202,23 @@ final readonly class ExternalCmdbController
                 webhookSecret: $webhookSecret !== '' ? $webhookSecret : null,
             );
 
-            $this->connectorRepository->update($id, $dto);
+            $actorId = (int) Session::get('user_id', 0) ?: null;
+            $this->runTransactionalAudit(function () use ($id, $dto, $existingConnector, $name, $provider, $apiUrl, $syncMode, $isActive, $actorId, $request): void {
+                $this->connectorRepository->update($id, $dto);
+                $this->recordConnectorAudit($actorId, $id, 'external_cmdb_connector_updated', [
+                    'name'      => $existingConnector->name,
+                    'provider'  => $existingConnector->provider->value,
+                    'api_url'   => $existingConnector->apiUrl,
+                    'sync_mode' => $existingConnector->syncMode->value,
+                    'is_active' => $existingConnector->isActive,
+                ], [
+                    'name'      => $name,
+                    'provider'  => $provider->value,
+                    'api_url'   => $apiUrl,
+                    'sync_mode' => $syncMode->value,
+                    'is_active' => $isActive,
+                ], $request);
+            });
 
             Session::flash('success', Translator::trans('cmdb.messages.external_updated', ['name' => $name]));
             Response::redirect('/admin/cmdb/external');
@@ -197,7 +231,19 @@ final readonly class ExternalCmdbController
     public function toggle(Request $request): void
     {
         $id = (int) $request->param('id');
-        $this->connectorRepository->toggleActive($id);
+        $existing = $this->connectorRepository->findById($id);
+        $actorId = (int) Session::get('user_id', 0) ?: null;
+        $this->runTransactionalAudit(function () use ($id, $existing, $actorId, $request): void {
+            $this->connectorRepository->toggleActive($id);
+            $this->recordConnectorAudit(
+                $actorId,
+                $id,
+                'external_cmdb_connector_toggled',
+                $existing !== null ? ['is_active' => $existing->isActive] : null,
+                $existing !== null ? ['is_active' => !$existing->isActive] : null,
+                $request
+            );
+        });
 
         Session::flash('success', Translator::trans('cmdb.messages.external_toggled'));
         Response::redirect('/admin/cmdb/external');
@@ -206,10 +252,85 @@ final readonly class ExternalCmdbController
     public function delete(Request $request): void
     {
         $id = (int) $request->param('id');
-        $this->connectorRepository->delete($id);
+        $existing = $this->connectorRepository->findById($id);
+        $actorId = (int) Session::get('user_id', 0) ?: null;
+        $this->runTransactionalAudit(function () use ($id, $existing, $actorId, $request): void {
+            $this->connectorRepository->delete($id);
+            $this->recordConnectorAudit(
+                $actorId,
+                $id,
+                'external_cmdb_connector_deleted',
+                $existing !== null ? ['name' => $existing->name, 'provider' => $existing->provider->value, 'api_url' => $existing->apiUrl] : null,
+                null,
+                $request
+            );
+        });
 
         Session::flash('success', Translator::trans('cmdb.messages.external_deleted'));
         Response::redirect('/admin/cmdb/external');
+    }
+
+    private function runTransactionalAudit(callable $fn): void
+    {
+        $pdo = $this->resolvePdo();
+        $startedTx = ($pdo !== null && !$pdo->inTransaction());
+        if ($startedTx) {
+            $pdo->beginTransaction();
+        }
+        try {
+            $fn();
+            if ($startedTx && $pdo->inTransaction()) {
+                $pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<string, mixed>|null $oldValues
+     * @param array<string, mixed>|null $newValues
+     */
+    private function recordConnectorAudit(
+        ?int $actorUserId,
+        int $entityId,
+        string $action,
+        ?array $oldValues,
+        ?array $newValues,
+        Request $request
+    ): void {
+        $logger = $this->auditLogger;
+        if ($logger === null) {
+            $pdo = $this->resolvePdo();
+            if ($pdo !== null) {
+                $logger = new AuditLoggerService(new AuditLogRepository($pdo), new SystemClock());
+            }
+        }
+        $logger?->record(new RecordAuditLogDto(
+            actorUserId: $actorUserId,
+            entityType:  'external_cmdb_connector',
+            entityId:    $entityId,
+            action:      $action,
+            oldValues:   $oldValues,
+            newValues:   $newValues,
+            ipAddress:   $request->ip(),
+            userAgent:   $request->userAgent(),
+        ));
+    }
+
+    private function resolvePdo(): ?PDO
+    {
+        if ($this->pdo !== null) {
+            return $this->pdo;
+        }
+        try {
+            return Database::getConnection();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     public function testConnection(Request $request): void

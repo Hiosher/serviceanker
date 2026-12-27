@@ -91,6 +91,7 @@ $govSchema = $governanceSchema ?? ($activeBlueprint !== null ? $activeBlueprint-
         <form method="post" action="/app-procurement" enctype="multipart/form-data" id="procurement-create-form" data-procurement-wizard="1">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <input type="hidden" name="blueprint_id" id="blueprint_id" value="<?= e((string) ($activeBlueprint?->id ?? 1)) ?>">
+            <input type="hidden" name="ai_assisted" id="intake_ai_assisted" value="0">
 
             <div id="duplicate-warning-box" class="alert alert-warning mb-3" style="display: none;"></div>
 

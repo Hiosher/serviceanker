@@ -1038,6 +1038,7 @@ class IrmRepository
      */
     public function findPendingQueueItems(int $limit = 50): array
     {
+        $nowStr = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             SELECT q.*,
                    ue.user_id, u.first_name, u.last_name, u.email AS user_email, u.ldap_dn,
@@ -1052,10 +1053,11 @@ class IrmRepository
             JOIN configuration_items ci ON e.ci_id = ci.id
             LEFT JOIN tickets t ON q.manual_ticket_id = t.id
             WHERE q.status = 'pending'
-              AND q.scheduled_at <= CURRENT_TIMESTAMP
+              AND q.scheduled_at <= :now_utc
             ORDER BY q.id ASC
             LIMIT :limit
         ");
+        $stmt->bindValue(':now_utc', $nowStr, PDO::PARAM_STR);
         $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);

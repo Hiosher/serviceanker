@@ -29,7 +29,7 @@ IF NOT EXISTS (
 )
 BEGIN
     ALTER TABLE [permission_grant_requests] ADD [target_user_id] INT NULL;
-    ALTER TABLE [permission_grant_requests] ADD CONSTRAINT [fk_pgr_target_user] FOREIGN KEY ([target_user_id]) REFERENCES [users] ([id]) ON DELETE CASCADE ON UPDATE CASCADE;
+    ALTER TABLE [permission_grant_requests] ADD CONSTRAINT [fk_pgr_target_user] FOREIGN KEY ([target_user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION ON UPDATE NO ACTION;
 END;
 
 ALTER TABLE [permission_grant_requests] ALTER COLUMN [permission_slug] NVARCHAR(100) NULL;

@@ -1057,7 +1057,7 @@ if (!class_exists('Tests\Unit\InMemoryGateRepo')) {
             ?string $decisionComment,
             bool $aiAssisted,
             array $aiSourceAttachmentIds,
-            int $decidedByUserId,
+            ?int $decidedByUserId,
             ?int $onBehalfOfUserId,
             ?string $decidedAt,
             string $updatedAt,
@@ -1424,7 +1424,20 @@ final class AppProcurementServiceTest
 
         $mockScRepo = new class($this->pdo) extends ServiceCenterRepository {
             public function __construct(PDO $p) { parent::__construct($p); }
-            public function findById(int $id): ?\App\Models\ServiceCenter { return null; }
+            public function findById(int $id): ?\App\Models\ServiceCenter {
+                return new \App\Models\ServiceCenter(
+                    id: $id,
+                    slug: 'it',
+                    codePrefix: 'IT',
+                    name: 'IT Service Center',
+                    isConfidential: false,
+                    isActive: true,
+                    aiEnabled: true,
+                );
+            }
+            public function findAllActive(): array {
+                return [$this->findById(1)];
+            }
         };
 
         $this->aiAssistantService = new AppProcurementAiAssistantService(

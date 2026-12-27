@@ -367,8 +367,15 @@ final readonly class UserController
 
     private function resolveActorBaseRole(): UserRole
     {
-        $base = (string) Session::get('base_role', '');
+        // Nur die echte Systemrolle 'admin' gilt als Admin; Custom-Rollen mit base_role='admin' erhalten keine Admin-Sonderrechte (SEC-01)
         $slug = (string) Session::get('role_slug', '');
+        if ($slug === 'admin') {
+            return UserRole::ADMIN;
+        }
+        $base = (string) Session::get('base_role', '');
+        if ($base === 'admin') {
+            return UserRole::AGENT;
+        }
         return UserRole::tryFrom($base) ?? UserRole::tryFrom($slug) ?? UserRole::REQUESTER;
     }
 

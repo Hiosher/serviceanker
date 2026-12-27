@@ -57,7 +57,7 @@ BEGIN
         created_at DATETIME2 NOT NULL,
         updated_at DATETIME2 NOT NULL,
         CONSTRAINT fk_proc_pause_req FOREIGN KEY (procurement_id) REFERENCES app_procurement_requests (id) ON DELETE CASCADE,
-        CONSTRAINT fk_proc_pause_gate FOREIGN KEY (gate_instance_id) REFERENCES app_procurement_gate_instances (id) ON DELETE SET NULL
+        CONSTRAINT fk_proc_pause_gate FOREIGN KEY (gate_instance_id) REFERENCES app_procurement_gate_instances (id) ON DELETE NO ACTION
     );
     CREATE INDEX idx_proc_sla_pause ON app_procurement_sla_pauses (procurement_id, gate_instance_id);
 END;

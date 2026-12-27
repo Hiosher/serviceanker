@@ -30,6 +30,8 @@ final class DatabaseMigrationService
         'roles',
         'permissions',
         'role_permissions',
+        'sla_profiles',
+        'holidays',
         'service_centers',
         'users',
         'service_center_users',
@@ -38,16 +40,17 @@ final class DatabaseMigrationService
         'change_deployment_types',
         'change_templates',
         'service_catalog_items',
-        'sla_profiles',
-        'holidays',
         'tickets',
         'ticket_co_requesters',
+        'ticket_emails',
         'ticket_comments',
         'ticket_attachments',
         'ticket_locks',
         'sla_pauses',
         'routing_rules',
         'ticket_subtasks',
+        'org_positions',
+        'user_positions',
         'configuration_items',
         'ci_relationships',
         'ticket_asset_links',
@@ -72,7 +75,6 @@ final class DatabaseMigrationService
         'monitoring_api_tokens',
         'llm_configurations',
         'ticket_deflection_logs',
-        'ticket_emails',
         'mail_queue',
         'mail_ingest_logs',
         'ticket_feedback',
@@ -80,30 +82,25 @@ final class DatabaseMigrationService
         'custom_group_members',
         'service_center_groups',
         'password_resets',
-        'org_positions',
-        'user_positions',
         'irm_provisioning_connectors',
         'irm_entitlements',
         'irm_position_entitlements',
         'irm_user_entitlements',
         'irm_provisioning_queue',
-        'irm_certification_campaigns',
-        'irm_certification_schedules',
-        'irm_certification_items',
         'irm_target_import_templates',
         'irm_target_system_snapshots',
         'irm_target_system_snapshot_items',
+        'irm_certification_campaigns',
+        'irm_certification_schedules',
+        'irm_certification_items',
         'ticket_workflow_steps',
         'ticket_collaborations',
-        'data_transfer_profiles',
-        'data_transfer_logs',
         'cmdb_type_templates',
         'cmdb_number_sequences',
-        'system_modules',
         'ticket_user_reads',
         'ai_task_configurations',
-        'problems',
         'changes',
+        'problems',
         'change_asset_links',
         'change_ticket_links',
         'change_comments',
@@ -155,8 +152,8 @@ final class DatabaseMigrationService
         'app_procurement_clarifications',
         'app_procurement_comments',
         'app_procurement_emails',
-        'app_procurement_attachments',
         'app_procurement_test_cases',
+        'app_procurement_attachments',
         'app_procurement_sla_pauses',
         'ci_software_components',
         'vulnerability_exclusion_rules',
@@ -661,6 +658,11 @@ final class DatabaseMigrationService
         // Vorbereitung Zieldatenbank für Fremdschlüssel/Identity-Einfügungen
         if ($targetDriver === 'sqlsrv') {
             try {
+                // Ermöglicht zirkuläre Fremdschlüssel (z. B. service_centers <-> users) beim Chunk-Transfer (ARCH-07)
+                $target->exec("ALTER TABLE [{$table}] NOCHECK CONSTRAINT ALL;");
+            } catch (Throwable) {
+            }
+            try {
                 $target->exec("SET IDENTITY_INSERT [{$table}] ON;");
             } catch (Throwable) {
                 // Keine Identity-Spalte vorhanden, ignorieren
@@ -693,6 +695,10 @@ final class DatabaseMigrationService
             if ($targetDriver === 'sqlsrv') {
                 try {
                     $target->exec("SET IDENTITY_INSERT [{$table}] OFF;");
+                } catch (Throwable) {
+                }
+                try {
+                    $target->exec("ALTER TABLE [{$table}] WITH NOCHECK CHECK CONSTRAINT ALL;");
                 } catch (Throwable) {
                 }
             } elseif ($targetDriver === 'pgsql') {

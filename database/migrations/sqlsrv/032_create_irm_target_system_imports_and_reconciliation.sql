@@ -85,9 +85,9 @@ BEGIN
     ALTER TABLE [irm_certification_items] ADD [entitlement_id] INT NULL;
     ALTER TABLE [irm_certification_items] ADD [regularized_user_entitlement_id] INT NULL;
     ALTER TABLE [irm_certification_items] ADD CONSTRAINT [fk_cert_item_snap_item] FOREIGN KEY ([snapshot_item_id]) REFERENCES [irm_target_system_snapshot_items]([id]) ON DELETE SET NULL;
-    ALTER TABLE [irm_certification_items] ADD CONSTRAINT [fk_cert_item_user] FOREIGN KEY ([user_id]) REFERENCES [users]([id]) ON DELETE SET NULL;
+    ALTER TABLE [irm_certification_items] ADD CONSTRAINT [fk_cert_item_user] FOREIGN KEY ([user_id]) REFERENCES [users]([id]) ON DELETE NO ACTION;
     ALTER TABLE [irm_certification_items] ADD CONSTRAINT [fk_cert_item_ent_ci] FOREIGN KEY ([entitlement_id]) REFERENCES [irm_entitlements]([id]) ON DELETE SET NULL;
-    ALTER TABLE [irm_certification_items] ADD CONSTRAINT [fk_cert_item_reg_ue] FOREIGN KEY ([regularized_user_entitlement_id]) REFERENCES [irm_user_entitlements]([id]) ON DELETE SET NULL;
+    ALTER TABLE [irm_certification_items] ADD CONSTRAINT [fk_cert_item_reg_ue] FOREIGN KEY ([regularized_user_entitlement_id]) REFERENCES [irm_user_entitlements]([id]) ON DELETE NO ACTION;
 END
 
 IF NOT EXISTS (SELECT 1 FROM [permissions] WHERE [slug] = 'irm.target_systems.import')

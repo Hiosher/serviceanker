@@ -2935,6 +2935,7 @@ if ($catalogItem !== null) {
         <form method="post" action="/kb" style="padding:1.25rem;">
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
             <input type="hidden" name="is_public" value="0">
+            <input type="hidden" name="ai_assisted" value="1">
 
             <div class="alert alert-info" style="font-size:0.82rem;padding:0.5rem 0.75rem;margin-bottom:1rem;">
                 <strong><?= _e('tickets.show.ai_kb_modal_notice_prefix') ?></strong> <?= _e('tickets.show.ai_kb_modal_notice_before') ?> <strong><?= _e('tickets.show.ai_kb_modal_notice_bold') ?></strong> <?= _e('tickets.show.ai_kb_modal_notice_after') ?>

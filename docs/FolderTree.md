@@ -1230,6 +1230,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 094_add_ticket_auto_close.sql
 │   │   ├── 095_extend_cmdb_health_policies.sql
 │   │   ├── 096_add_ticket_co_requesters.sql
+│   │   ├── 097_add_users_last_totp_time_step.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1325,7 +1326,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 093_extend_contracts_documents_and_policies.sql
 │   │   │   ├── 094_add_ticket_auto_close.sql
 │   │   │   ├── 095_extend_cmdb_health_policies.sql
-│   │   │   └── 096_add_ticket_co_requesters.sql
+│   │   │   ├── 096_add_ticket_co_requesters.sql
+│   │   │   └── 097_add_users_last_totp_time_step.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1421,7 +1423,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 093_extend_contracts_documents_and_policies.sql
 │   │   │   ├── 094_add_ticket_auto_close.sql
 │   │   │   ├── 095_extend_cmdb_health_policies.sql
-│   │   │   └── 096_add_ticket_co_requesters.sql
+│   │   │   ├── 096_add_ticket_co_requesters.sql
+│   │   │   └── 097_add_users_last_totp_time_step.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1517,7 +1520,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 093_extend_contracts_documents_and_policies.sql
 │   │       ├── 094_add_ticket_auto_close.sql
 │   │       ├── 095_extend_cmdb_health_policies.sql
-│   │       └── 096_add_ticket_co_requesters.sql
+│   │       ├── 096_add_ticket_co_requesters.sql
+│   │       └── 097_add_users_last_totp_time_step.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1921,6 +1925,8 @@ serviceanker/                       # Repository-Root
 │       ├── CmdbTypeTemplatesTest.php
 │       ├── CollapsibleTicketHistoryTest.php
 │       ├── ComplexWorkflowOrchestrationTest.php
+│       ├── ComplianceAuditWave1HardeningTest.php
+│       ├── ComplianceAuditWave2HardeningTest.php
 │       ├── ConfigurableColorSchemesTest.php
 │       ├── ConfigurableImportExportModuleTest.php
 │       ├── ContractAndLicenseManagementTest.php

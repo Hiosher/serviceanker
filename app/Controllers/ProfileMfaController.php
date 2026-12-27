@@ -12,6 +12,7 @@ use App\Core\View;
 use App\Exceptions\ValidationException;
 use App\Repositories\OidcConfigRepository;
 use App\Repositories\UserRepository;
+use App\Services\AuthService;
 use App\Services\TotpService;
 
 final readonly class ProfileMfaController
@@ -129,7 +130,7 @@ final readonly class ProfileMfaController
         }
 
         $password = (string) $request->input('password', '');
-        if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
+        if ($user->authSource === 'local' && (strlen($password) > AuthService::MAX_PASSWORD_BYTES || !password_verify($password, $user->passwordHash))) {
             $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
             if ($locked) {
                 Session::destroy();
@@ -182,7 +183,7 @@ final readonly class ProfileMfaController
         }
 
         $password = (string) $request->input('password', '');
-        if ($user->authSource === 'local' && !password_verify($password, $user->passwordHash)) {
+        if ($user->authSource === 'local' && (strlen($password) > AuthService::MAX_PASSWORD_BYTES || !password_verify($password, $user->passwordHash))) {
             $locked = $this->totpService->recordFailedMfaAttempt($user, $request->ip(), $request->userAgent());
             if ($locked) {
                 Session::destroy();

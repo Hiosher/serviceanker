@@ -573,13 +573,17 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             }
 
             if ($type === 'role') {
+                // Eindeutige benannte PDO-Parameter für ATTR_EMULATE_PREPARES=false (ARCH-02)
                 $stmt = $this->pdo->prepare('
                     SELECT u.*, r.slug AS role_slug, r.name AS role_name, r.base_role, r.is_system
                     FROM users u
                     JOIN roles r ON r.id = u.role_id
-                    WHERE u.is_active = 1 AND (r.slug = :role OR r.base_role = :role)
+                    WHERE u.is_active = 1 AND (r.slug = :role_slug OR r.base_role = :role_base)
                 ');
-                $stmt->execute([':role' => $value]);
+                $stmt->execute([
+                    ':role_slug' => $value,
+                    ':role_base' => $value,
+                ]);
                 $users = [];
                 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                     $users[] = UserRepository::hydrateUser($row);
@@ -588,15 +592,35 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             }
 
             if ($type === 'group') {
-                $stmt = $this->pdo->prepare('
-                    SELECT u.*, r.slug AS role_slug, r.name AS role_name, r.base_role, r.is_system
-                    FROM users u
-                    JOIN roles r ON r.id = u.role_id
-                    JOIN custom_group_members cgm ON cgm.user_id = u.id
-                    JOIN custom_groups cg ON cg.id = cgm.group_id
-                    WHERE u.is_active = 1 AND (cg.id = :grp OR cg.slug = :grp OR cg.name = :grp)
-                ');
-                $stmt->execute([':grp' => $value]);
+                // Getrennte Integer-/String-Pfade verhindern PgSQL-/SQLSrv-Typfehler und doppelte PDO-Parameter (ARCH-02)
+                if (ctype_digit($value) && (int) $value > 0) {
+                    $stmt = $this->pdo->prepare('
+                        SELECT u.*, r.slug AS role_slug, r.name AS role_name, r.base_role, r.is_system
+                        FROM users u
+                        JOIN roles r ON r.id = u.role_id
+                        JOIN custom_group_members cgm ON cgm.user_id = u.id
+                        JOIN custom_groups cg ON cg.id = cgm.group_id
+                        WHERE u.is_active = 1 AND (cg.id = :grp_id OR cg.slug = :grp_slug OR cg.name = :grp_name)
+                    ');
+                    $stmt->execute([
+                        ':grp_id'   => (int) $value,
+                        ':grp_slug' => $value,
+                        ':grp_name' => $value,
+                    ]);
+                } else {
+                    $stmt = $this->pdo->prepare('
+                        SELECT u.*, r.slug AS role_slug, r.name AS role_name, r.base_role, r.is_system
+                        FROM users u
+                        JOIN roles r ON r.id = u.role_id
+                        JOIN custom_group_members cgm ON cgm.user_id = u.id
+                        JOIN custom_groups cg ON cg.id = cgm.group_id
+                        WHERE u.is_active = 1 AND (cg.slug = :grp_slug OR cg.name = :grp_name)
+                    ');
+                    $stmt->execute([
+                        ':grp_slug' => $value,
+                        ':grp_name' => $value,
+                    ]);
+                }
                 $users = [];
                 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                     $users[] = UserRepository::hydrateUser($row);
@@ -605,15 +629,48 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             }
 
             if ($type === 'position') {
-                $stmt = $this->pdo->prepare('
-                    SELECT u.*, r.slug AS role_slug, r.name AS role_name, r.base_role, r.is_system
-                    FROM users u
-                    JOIN roles r ON r.id = u.role_id
-                    JOIN irm_position_assignments pa ON pa.user_id = u.id
-                    JOIN irm_positions p ON p.id = pa.position_id
-                    WHERE u.is_active = 1 AND (p.id = :pos OR p.code = :pos OR p.name = :pos)
-                ');
-                $stmt->execute([':pos' => $value]);
+                // Reale IRM-Stellentabellen (`user_positions` / `org_positions`) + eindeutige PDO-Parameter (ARCH-02 / ARCH-03)
+                $todayUtc = gmdate('Y-m-d');
+                if (ctype_digit($value) && (int) $value > 0) {
+                    $stmt = $this->pdo->prepare('
+                        SELECT DISTINCT u.*, r.slug AS role_slug, r.name AS role_name, r.base_role, r.is_system
+                        FROM users u
+                        JOIN roles r ON r.id = u.role_id
+                        JOIN user_positions up ON up.user_id = u.id
+                        JOIN org_positions p ON p.id = up.position_id
+                        WHERE u.is_active = 1
+                          AND p.is_active = 1
+                          AND up.valid_from <= :today_from
+                          AND (up.valid_until IS NULL OR up.valid_until >= :today_until)
+                          AND (p.id = :pos_id OR p.code = :pos_code OR p.name = :pos_name)
+                    ');
+                    $stmt->execute([
+                        ':today_from'  => $todayUtc,
+                        ':today_until' => $todayUtc,
+                        ':pos_id'      => (int) $value,
+                        ':pos_code'    => $value,
+                        ':pos_name'    => $value,
+                    ]);
+                } else {
+                    $stmt = $this->pdo->prepare('
+                        SELECT DISTINCT u.*, r.slug AS role_slug, r.name AS role_name, r.base_role, r.is_system
+                        FROM users u
+                        JOIN roles r ON r.id = u.role_id
+                        JOIN user_positions up ON up.user_id = u.id
+                        JOIN org_positions p ON p.id = up.position_id
+                        WHERE u.is_active = 1
+                          AND p.is_active = 1
+                          AND up.valid_from <= :today_from
+                          AND (up.valid_until IS NULL OR up.valid_until >= :today_until)
+                          AND (p.code = :pos_code OR p.name = :pos_name)
+                    ');
+                    $stmt->execute([
+                        ':today_from'  => $todayUtc,
+                        ':today_until' => $todayUtc,
+                        ':pos_code'    => $value,
+                        ':pos_name'    => $value,
+                    ]);
+                }
                 $users = [];
                 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                     $users[] = UserRepository::hydrateUser($row);

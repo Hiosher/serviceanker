@@ -1032,7 +1032,7 @@ final readonly class IrmService
 
             if (
                 $user->isActive
-                && ($user->isSystemAdmin() || $user->role === UserRole::ADMIN)
+                && $user->isSystemAdmin()
                 && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS
             ) {
                 throw new ValidationException(

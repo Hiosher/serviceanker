@@ -103,7 +103,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </button>
             <?php endif; ?>
             <?php if ($canExportSchedules): ?>
-                <a href="<?= e(safe_href($scheduleExportUrl)) ?>" class="btn btn-sm btn-outline">
+                <a href="<?= safe_href($scheduleExportUrl) ?>" class="btn btn-sm btn-outline">
                     <?= svg_icon('download') ?> <?= _e('irm.schedules.btn_export_csv') ?>
                 </a>
             <?php endif; ?>
@@ -271,7 +271,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                             ?>
                             <tr>
                                 <td>
-                                    <a href="<?= e(safe_href('/cmdb/' . (int) $row->ci->id)) ?>" class="irm-link-strong">
+                                    <a href="<?= safe_href('/cmdb/' . (int) $row->ci->id) ?>" class="irm-link-strong">
                                         <?= e($row->ci->name) ?>
                                     </a>
                                     <div class="text-muted irm-subtext-xs">
@@ -338,7 +338,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                 </td>
                                 <td>
                                     <?php if ($row->latestCompletedCampaign !== null): ?>
-                                        <a href="<?= e(safe_href('/irm/certification/' . (int) $row->latestCompletedCampaign->id)) ?>" class="irm-subtext-xs">
+                                        <a href="<?= safe_href('/irm/certification/' . (int) $row->latestCompletedCampaign->id) ?>" class="irm-subtext-xs">
                                             <?= e(format_date($row->latestCompletedCampaign->completedAt ?? $row->latestCompletedCampaign->createdAt)) ?>
                                         </a>
                                     <?php elseif ($sched?->lastCompletedAt !== null): ?>
@@ -358,11 +358,11 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                 <td class="text-right">
                                     <div class="table-actions">
                                         <?php if ($row->activeCampaign !== null): ?>
-                                            <a href="<?= e(safe_href('/irm/certification/' . (int) $row->activeCampaign->id)) ?>" class="btn btn-xs btn-outline">
+                                            <a href="<?= safe_href('/irm/certification/' . (int) $row->activeCampaign->id) ?>" class="btn btn-xs btn-outline">
                                                 <?= _e('irm.schedules.btn_open_active') ?>
                                             </a>
                                         <?php elseif ($row->canQuickStart): ?>
-                                            <form method="POST" action="<?= e(safe_href('/irm/certification/schedules/' . (int) $row->ci->id . '/start')) ?>" class="inline-form">
+                                            <form method="POST" action="<?= safe_href('/irm/certification/schedules/' . (int) $row->ci->id . '/start') ?>" class="inline-form">
                                                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                                                 <input type="hidden" name="return_to" value="schedules">
                                                 <button type="submit"
@@ -373,7 +373,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                                 </button>
                                             </form>
                                         <?php elseif ($row->complianceStatus === \App\Enums\IrmScheduleComplianceStatus::AWAITING_SNAPSHOT && $canViewActualImports): ?>
-                                            <a href="<?= e(safe_href('/irm/actual-entitlements?ci_id=' . (int) $row->ci->id)) ?>" class="btn btn-xs btn-outline">
+                                            <a href="<?= safe_href('/irm/actual-entitlements?ci_id=' . (int) $row->ci->id) ?>" class="btn btn-xs btn-outline">
                                                 <?= svg_icon('upload') ?> <?= _e('irm.schedules.btn_upload_snapshot') ?>
                                             </a>
                                         <?php endif; ?>
@@ -661,7 +661,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     <?php foreach ($campaigns as $camp): ?>
                         <tr>
                             <td>
-                                <a href="<?= e(safe_href('/irm/certification/' . (int) $camp->id)) ?>" class="irm-link-strong">
+                                <a href="<?= safe_href('/irm/certification/' . (int) $camp->id) ?>" class="irm-link-strong">
                                     <?= e($camp->name) ?>
                                 </a>
                                 <?php if ($camp->targetSnapshotName): ?>
@@ -739,7 +739,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                                 <?php endif; ?>
                             </td>
                             <td class="text-right">
-                                <a href="<?= e(safe_href('/irm/certification/' . (int) $camp->id)) ?>" class="btn btn-xs btn-outline"><?= _e('irm.certification_index.btn_open_review') ?></a>
+                                <a href="<?= safe_href('/irm/certification/' . (int) $camp->id) ?>" class="btn btn-xs btn-outline"><?= _e('irm.certification_index.btn_open_review') ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

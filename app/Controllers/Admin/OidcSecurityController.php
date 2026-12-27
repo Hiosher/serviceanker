@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Admin;
 
 use App\Core\Crypto;
+use App\Core\Database;
 use App\Core\Env;
 use App\Core\Request;
 use App\Core\Response;
@@ -23,6 +24,7 @@ use App\Services\AuditLoggerService;
 use App\Services\OidcAuthService;
 use App\Services\RoleService;
 use App\Services\TotpService;
+use PDO;
 use Throwable;
 
 final readonly class OidcSecurityController
@@ -35,6 +37,7 @@ final readonly class OidcSecurityController
         private TotpService $totpService,
         private AuditLoggerService $auditLogger,
         private ?PermissionRepository $permissionRepository = null,
+        private ?PDO $pdo = null,
     ) {}
 
     public function index(Request $request): void
@@ -151,24 +154,48 @@ final readonly class OidcSecurityController
         );
 
         try {
-            $saved = $this->oidcConfigRepository->save($dto, $encryptedSecret);
+            $pdo = $this->pdo;
+            if ($pdo === null) {
+                try {
+                    $pdo = Database::getConnection();
+                } catch (Throwable) {
+                    $pdo = null;
+                }
+            }
+            $startedTx = ($pdo !== null && !$pdo->inTransaction());
+            if ($startedTx) {
+                $pdo->beginTransaction();
+            }
 
-            $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $userId,
-                entityType:  'security',
-                entityId:    $saved->id,
-                action:      'oidc_config_updated',
-                oldValues:   null,
-                newValues:   [
-                    'provider_name'     => $saved->providerName,
-                    'is_enabled'        => $saved->isEnabled,
-                    'discovery_url'     => $saved->discoveryUrl,
-                    'default_role_id'   => $saved->defaultRoleId,
-                    'enforce_mfa_roles' => $saved->enforceMfaRoles,
-                ],
-                ipAddress:   $request->ip(),
-                userAgent:   $request->userAgent(),
-            ));
+            try {
+                $saved = $this->oidcConfigRepository->save($dto, $encryptedSecret);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $userId,
+                    entityType:  'security',
+                    entityId:    $saved->id,
+                    action:      'oidc_config_updated',
+                    oldValues:   null,
+                    newValues:   [
+                        'provider_name'     => $saved->providerName,
+                        'is_enabled'        => $saved->isEnabled,
+                        'discovery_url'     => $saved->discoveryUrl,
+                        'default_role_id'   => $saved->defaultRoleId,
+                        'enforce_mfa_roles' => $saved->enforceMfaRoles,
+                    ],
+                    ipAddress:   $request->ip(),
+                    userAgent:   $request->userAgent(),
+                ));
+
+                if ($startedTx && $pdo->inTransaction()) {
+                    $pdo->commit();
+                }
+            } catch (Throwable $inner) {
+                if ($startedTx && $pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw $inner;
+            }
 
             Session::flash('success', Translator::trans('admin_settings.sso.flash.saved'));
         } catch (Throwable $e) {
@@ -188,9 +215,7 @@ final readonly class OidcSecurityController
 
         $result = $this->oidcAuthService->testConnection($discoveryUrl);
 
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode($result, JSON_THROW_ON_ERROR);
-        exit;
+        Response::json($result);
     }
 
     public function resetUserMfa(Request $request): void
@@ -256,7 +281,12 @@ final readonly class OidcSecurityController
         }
         $oldPort = (int) ($oldParts['port'] ?? ($oldScheme === 'https' ? 443 : 80));
         $newPort = (int) ($newParts['port'] ?? ($newScheme === 'https' ? 443 : 80));
-        return $oldPort === $newPort;
+        if ($oldPort !== $newPort) {
+            return false;
+        }
+        $oldPath = rtrim((string) ($oldParts['path'] ?? ''), '/');
+        $newPath = rtrim((string) ($newParts['path'] ?? ''), '/');
+        return $oldPath === $newPath;
     }
 }
 

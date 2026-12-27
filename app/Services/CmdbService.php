@@ -996,21 +996,37 @@ final readonly class CmdbService
             $validatedFields[] = CustomFieldDefinitionDto::fromArray($field);
         }
 
-        $template = $this->templateRepository->upsert($type, $validatedFields);
+        $startedTx = !$this->pdo->inTransaction();
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
+        }
 
-        $this->auditLogger->record(new RecordAuditLogDto(
-            actorUserId: $userId,
-            entityType:  'cmdb_type_template',
-            entityId:    $template->id,
-            action:      'cmdb_template_updated',
-            oldValues:   null,
-            newValues:   [
-                'ci_type'      => $type->value,
-                'fields_count' => count($template->fields),
-            ],
-        ));
+        try {
+            $template = $this->templateRepository->upsert($type, $validatedFields);
 
-        return $template;
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType:  'cmdb_type_template',
+                entityId:    $template->id,
+                action:      'cmdb_template_updated',
+                oldValues:   null,
+                newValues:   [
+                    'ci_type'      => $type->value,
+                    'fields_count' => count($template->fields),
+                ],
+            ));
+
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return $template;
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**

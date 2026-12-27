@@ -72,8 +72,8 @@ final readonly class AppProcurementApiController
         }
 
         $allowedCenterIds = null;
-        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        $hasGlobalView = in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all');
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasGlobalView = $roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all');
         if (!$hasGlobalView && $this->serviceCenterRepository !== null) {
             try {
                 $userId = (int) Session::get('user_id', 0);

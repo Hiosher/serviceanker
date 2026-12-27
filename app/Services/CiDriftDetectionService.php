@@ -201,14 +201,15 @@ class CiDriftDetectionService
 
     private function revertCiField(int $ciId, string $fieldName, string $expectedValue): void
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         if (str_starts_with($fieldName, 'attribut:')) {
             $attrKey = substr($fieldName, strlen('attribut:'));
             $ci = $this->cmdbRepository->findById($ciId);
             if ($ci) {
                 $attrs = $ci->attributes ?? [];
                 $attrs[$attrKey] = $expectedValue;
-                $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET attributes = :attrs, updated_at = NOW() WHERE id = :id");
-                $stmt->execute(['attrs' => json_encode($attrs), 'id' => $ciId]);
+                $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET attributes = :attrs, updated_at = :updated_at WHERE id = :id");
+                $stmt->execute(['attrs' => json_encode($attrs), 'updated_at' => $nowUtc, 'id' => $ciId]);
             }
             return;
         }
@@ -216,18 +217,18 @@ class CiDriftDetectionService
         // Standardfelder wie location, ip_address, asset_tag sowie validierte Enum-Spalten (status, type)
         $allowedColumns = ['name', 'location', 'ip_address', 'asset_tag', 'barcode_data'];
         if ($fieldName === 'status' && CiStatus::tryFrom($expectedValue) !== null) {
-            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `status` = :val, updated_at = NOW() WHERE id = :id");
-            $stmt->execute(['val' => $expectedValue, 'id' => $ciId]);
+            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `status` = :val, updated_at = :updated_at WHERE id = :id");
+            $stmt->execute(['val' => $expectedValue, 'updated_at' => $nowUtc, 'id' => $ciId]);
             return;
         }
         if ($fieldName === 'type' && (new CmdbTypeTemplateRepository($this->pdo))->resolveType($expectedValue) !== null) {
-            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `type` = :val, updated_at = NOW() WHERE id = :id");
-            $stmt->execute(['val' => strtolower(trim($expectedValue)), 'id' => $ciId]);
+            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `type` = :val, updated_at = :updated_at WHERE id = :id");
+            $stmt->execute(['val' => strtolower(trim($expectedValue)), 'updated_at' => $nowUtc, 'id' => $ciId]);
             return;
         }
         if (in_array($fieldName, $allowedColumns, true)) {
-            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$fieldName}` = :val, updated_at = NOW() WHERE id = :id");
-            $stmt->execute(['val' => $expectedValue, 'id' => $ciId]);
+            $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$fieldName}` = :val, updated_at = :updated_at WHERE id = :id");
+            $stmt->execute(['val' => $expectedValue, 'updated_at' => $nowUtc, 'id' => $ciId]);
         }
     }
 

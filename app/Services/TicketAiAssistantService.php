@@ -218,7 +218,7 @@ final readonly class TicketAiAssistantService
                 error:         Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
-        $this->assertActorCanAccessTicket($ticket, $actorUserId);
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         $global = $this->aiConfigService->getGlobalConfig();
         $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
@@ -544,7 +544,7 @@ final readonly class TicketAiAssistantService
                 error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
-        $this->assertActorCanAccessTicket($ticket, $actorUserId);
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         $global = $this->aiConfigService->getGlobalConfig();
         $endpoint = AiConfigurationService::resolveEndpointForTask($taskConfig, $global);
@@ -734,7 +734,7 @@ final readonly class TicketAiAssistantService
                 error:   Translator::trans('ai.errors.ticket_not_found', [], $effectiveLocale)
             );
         }
-        $this->assertActorCanAccessTicket($ticket, $actorUserId);
+        $this->assertActorCanAccessTicket($ticket, $actorUserId, true);
 
         $resolution = $ticket->resolutionSummary;
         if ($resolution === null || trim($resolution) === '') {
@@ -854,13 +854,11 @@ final readonly class TicketAiAssistantService
         }
 
         $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-        if ($center === null || !$center->isConfidential) {
-            return;
-        }
+        $isConfidential = ($center !== null && $center->isConfidential);
 
         $hasGlobalView = false;
         if ($actorInfo !== null) {
-            $actorSlug = $actorInfo['role_slug'] ?? $actorInfo['role']->value;
+            $actorSlug = strtolower(trim($actorInfo['role_slug'] ?? $actorInfo['role']->value));
             if ($actorSlug === 'admin' || $actorSlug === 'revisor') {
                 $hasGlobalView = true;
             } elseif (in_array('service_center.view_all', $actorInfo['perms'], true)) {
@@ -868,8 +866,18 @@ final readonly class TicketAiAssistantService
             }
         }
 
-        if (!$hasGlobalView && ($actorUserId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId))) {
-            throw new AuthorizationException(Translator::trans('ai.errors.confidential_center_forbidden'));
+        // Strikte Center-Mitgliedschaft bei vertraulichen Centern IMMER sowie bei Staff-KI-Aktionen auf allen Centern (AI-04)
+        if ($isConfidential) {
+            if (!$hasGlobalView && ($actorUserId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId))) {
+                throw new AuthorizationException(Translator::trans('ai.errors.confidential_center_forbidden'));
+            }
+            return;
+        }
+
+        if ($requireStaffCenterMembership && $actorInfo !== null && !$hasGlobalView) {
+            if ($actorUserId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId)) {
+                throw new AuthorizationException(Translator::trans('ai.errors.confidential_center_forbidden'));
+            }
         }
     }
 

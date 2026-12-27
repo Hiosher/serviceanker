@@ -17,7 +17,7 @@ final readonly class CreateCannedResponseDto
         public ?string $shortcut,
         public string $content,
         public int $actorUserId,
-        public UserRole $actorRole = UserRole::ADMIN,
+        public UserRole $actorRole = UserRole::REQUESTER,
         public bool $isActive = true,
         public ?string $ipAddress = null,
         public ?string $userAgent = null,

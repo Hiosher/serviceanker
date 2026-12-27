@@ -910,7 +910,7 @@ final class ApprovalAuthorizationHardeningTest
             public function updateDecision(
                 int $id, ProcurementGateStatus $status, array $formData, ?string $conditionsText,
                 ?string $decisionComment, bool $aiAssisted, array $aiSourceAttachmentIds,
-                int $decidedByUserId, ?int $onBehalfOfUserId, ?string $decidedAt, string $updatedAt,
+                ?int $decidedByUserId, ?int $onBehalfOfUserId, ?string $decidedAt, string $updatedAt,
                 int $approvalsReceivedCount = 1, bool $isOverride = false
             ): void {
                 $g = $this->gates[$id];

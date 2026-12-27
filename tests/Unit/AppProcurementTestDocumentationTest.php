@@ -718,7 +718,7 @@ class InMemoryTestGateRepo extends AppProcurementGateRepository
         ?string $decisionComment,
         bool $aiAssisted,
         array $aiSourceAttachmentIds,
-        int $decidedByUserId,
+        ?int $decidedByUserId,
         ?int $onBehalfOfUserId,
         ?string $decidedAt,
         string $updatedAt,

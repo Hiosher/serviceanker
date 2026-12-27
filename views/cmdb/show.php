@@ -787,11 +787,11 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <?= e($irmCertScheduleRow->complianceStatus->label()) ?>
             </span>
             <?php if ($irmCertScheduleRow->activeCampaign !== null): ?>
-                <a href="<?= e(safe_href('/irm/certification/' . (int) $irmCertScheduleRow->activeCampaign->id)) ?>" class="btn btn-sm btn-outline">
+                <a href="<?= safe_href('/irm/certification/' . (int) $irmCertScheduleRow->activeCampaign->id) ?>" class="btn btn-sm btn-outline">
                     <?= _e('irm.schedules.btn_open_active') ?>
                 </a>
             <?php elseif ($irmCertScheduleRow->canQuickStart && $ci->accessControlStatus->allowsRecertification()): ?>
-                <form method="POST" action="<?= e(safe_href('/irm/certification/schedules/' . (int) $ci->id . '/start')) ?>" class="inline-form">
+                <form method="POST" action="<?= safe_href('/irm/certification/schedules/' . (int) $ci->id . '/start') ?>" class="inline-form">
                     <?= \App\Core\Csrf::tokenField() ?>
                     <input type="hidden" name="return_to" value="cmdb">
                     <button type="submit"
@@ -860,7 +860,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <dt><?= _e('cmdb.show.irm_cert_schedule_meta_last_completed') ?></dt>
             <dd>
                 <?php if ($irmCertScheduleRow->latestCompletedCampaign !== null): ?>
-                    <a href="<?= e(safe_href('/irm/certification/' . (int) $irmCertScheduleRow->latestCompletedCampaign->id)) ?>">
+                    <a href="<?= safe_href('/irm/certification/' . (int) $irmCertScheduleRow->latestCompletedCampaign->id) ?>">
                         <?= e(format_date($irmCertScheduleRow->latestCompletedCampaign->completedAt ?? $irmCertScheduleRow->latestCompletedCampaign->createdAt)) ?>
                     </a>
                 <?php else: ?>
@@ -893,7 +893,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-cmdb-irm-schedule" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="POST"
-              action="<?= e(safe_href('/irm/certification/schedules/' . (int) $ci->id)) ?>"
+              action="<?= safe_href('/irm/certification/schedules/' . (int) $ci->id) ?>"
               class="form-stack"
               data-irm-schedule-form="true"
               data-original-interval="<?= e($ciSchedInterval->value) ?>"
@@ -981,7 +981,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-cmdb-access-control" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
         <form method="POST"
-              action="<?= e(safe_href('/cmdb/' . (int) $ci->id . '/access-control')) ?>"
+              action="<?= safe_href('/cmdb/' . (int) $ci->id . '/access-control') ?>"
               class="form-stack"
               data-access-control-form="true"
               data-original-ac-status="<?= e($ci->accessControlStatus->value) ?>">
@@ -1020,7 +1020,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
     <div class="card-header flex-between">
         <h3><?= svg_icon('plug') ?> <?= _e('cmdb.show.irm_connectors_heading', ['count' => count($irmConnectors ?? [])]) ?></h3>
         <?php if (!empty($canManageIrmConnectors)): ?>
-            <a href="<?= e(safe_href('/irm/entitlements/connectors?ci_id=' . (int) $ci->id)) ?>" class="btn btn-sm btn-outline">
+            <a href="<?= safe_href('/irm/entitlements/connectors?ci_id=' . (int) $ci->id) ?>" class="btn btn-sm btn-outline">
                 <?= svg_icon('external-link') ?> <?= _e('cmdb.show.irm_connectors_manage') ?>
             </a>
         <?php endif; ?>

@@ -142,9 +142,9 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
             return $id !== false ? (int) $id : null;
         }
         if ($matchingKey === 'serial_number') {
-            // Dialekt-agnostisch: ANSI-LIKE Vorfilter + exakter PHP-JSON-Vergleich (kein JSON_EXTRACT)
-            $escaped = strtr($cleanVal, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']);
-            $stmt = $this->pdo->prepare("SELECT id, `attributes` FROM `configuration_items` WHERE `attributes` LIKE :needle");
+            // Dialekt-agnostisch: ANSI-LIKE mit ESCAPE '!' Vorfilter + exakter PHP-JSON-Vergleich (kein JSON_EXTRACT)
+            $escaped = strtr($cleanVal, ['!' => '!!', '%' => '!%', '_' => '!_']);
+            $stmt = $this->pdo->prepare("SELECT id, `attributes` FROM `configuration_items` WHERE `attributes` LIKE :needle ESCAPE '!'");
             $stmt->execute([':needle' => '%' . $escaped . '%']);
             foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
                 $attrs = is_string($row['attributes'] ?? null) ? json_decode($row['attributes'], true) : null;

@@ -436,6 +436,7 @@ final readonly class AppProcurementController
                 targetCiType:         $targetCiType,
                 vendorContactName:    trim((string) $request->input('vendor_contact_name', '')) ?: null,
                 vendorContactEmail:   trim((string) $request->input('vendor_contact_email', '')) ?: null,
+                aiAssisted:           filter_var($request->input('ai_assisted', false), FILTER_VALIDATE_BOOL),
             );
 
             $created = $this->procurementService->createRequest($dto, $request->ip(), $request->userAgent());

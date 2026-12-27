@@ -19,7 +19,7 @@ final readonly class CreateTicketMacroDto
         public ?string $description,
         public array $actions,
         public int $actorUserId,
-        public UserRole $actorRole = UserRole::ADMIN,
+        public UserRole $actorRole = UserRole::REQUESTER,
         public bool $isActive = true,
         public ?string $ipAddress = null,
         public ?string $userAgent = null,

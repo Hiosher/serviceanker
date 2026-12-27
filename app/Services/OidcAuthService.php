@@ -349,8 +349,13 @@ final class OidcAuthService
         $roleClaimKey = $mapping['roles'] ?? 'roles';
         $idpRoles = (array) ($claims[$roleClaimKey] ?? $claims['groups'] ?? []);
 
+        $allRoles = $this->roleRepository->findAll();
+        $rolesById = [];
+        foreach ($allRoles as $r) {
+            $rolesById[$r->id] = $r;
+        }
+
         if (!empty($idpRoles)) {
-            $allRoles = $this->roleRepository->findAll();
             foreach ($allRoles as $r) {
                 $slugStr = is_string($r->slug) ? $r->slug : (isset($r->slug->value) ? $r->slug->value : '');
                 $rolePerms = $r->permissionSlugs;
@@ -358,7 +363,8 @@ final class OidcAuthService
                     try {
                         $rolePerms = $this->roleRepository->findPermissionSlugsByRoleId($r->id);
                     } catch (Throwable) {
-                        $rolePerms = [];
+                        // Fail-Closed: Rolle bei Fehler nicht als unprivilegiert annehmen
+                        continue;
                     }
                 }
                 $isPrivilegedRole = in_array($slugStr, ['admin', 'revisor'], true)
@@ -371,6 +377,31 @@ final class OidcAuthService
                     $roleId = $r->id;
                     break;
                 }
+            }
+        }
+
+        // Defense-in-Depth (SEC-08): Auch defaultRoleId zur Login-Zeit erneut gegen Live-4AP-Berechtigungen prüfen
+        $selectedRole = $rolesById[$roleId] ?? $this->roleRepository->findById($roleId);
+        if ($selectedRole !== null) {
+            $selectedSlug = is_string($selectedRole->slug) ? $selectedRole->slug : (isset($selectedRole->slug->value) ? $selectedRole->slug->value : '');
+            $selectedPerms = $selectedRole->permissionSlugs;
+            if ($selectedPerms === []) {
+                try {
+                    $selectedPerms = $this->roleRepository->findPermissionSlugsByRoleId($selectedRole->id);
+                } catch (Throwable) {
+                    throw new ValidationException('Standardrolle für OIDC-Provisioning konnte nicht gegen 4-Augen-Regeln verifiziert werden.');
+                }
+            }
+            $selectedIsPrivileged = in_array($selectedSlug, ['admin', 'revisor'], true)
+                || in_array($selectedRole->baseRole->value, ['admin', 'revisor'], true)
+                || array_intersect($selectedPerms, $dualControlSlugs) !== [];
+            if ($selectedIsPrivileged) {
+                // Fail-Safe auf unprivilegierte Requester-Rolle zurückfallen oder abbrechen
+                $fallbackRole = $this->roleRepository->findBySlug('requester');
+                if ($fallbackRole === null) {
+                    throw new ValidationException('Die konfigurierte OIDC-Standardrolle ist privilegiert und darf nicht per JIT-Provisioning vergeben werden.');
+                }
+                $roleId = $fallbackRole->id;
             }
         }
 
@@ -399,7 +430,7 @@ final class OidcAuthService
                     try {
                         $existingPerms = $this->roleRepository->findPermissionSlugsByRoleId($existingByIdentifier->roleId);
                     } catch (Throwable) {
-                        $existingPerms = [];
+                        throw new ValidationException('Berechtigungsprüfung für OIDC-Konto-Verknüpfung fehlgeschlagen (Fail-Closed).');
                     }
                     if (
                         in_array($existingByIdentifier->role->value, ['admin', 'revisor'], true)

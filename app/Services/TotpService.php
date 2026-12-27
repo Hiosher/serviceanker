@@ -263,6 +263,7 @@ final class TotpService
         $this->pdo->beginTransaction();
         try {
             $this->userRepository->updateTotp($userId, $secretEncrypted, true, $recoveryJson);
+            $this->userRepository->claimTotpTimeStep($userId, $matchedStep, $this->clock->now());
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
@@ -520,12 +521,22 @@ final class TotpService
                 }
 
                 try {
-                    $lastStep = $this->getLastVerifiedTimeStep($user->id);
-                    if ($lastStep !== null && $matchedStep <= $lastStep) {
+                    // Atomares DB-CAS auf `users.last_totp_time_step` verhindert TOCTOU-Replay bei parallelen Logins (SEC-05)
+                    $claimedAtomically = $this->userRepository->claimTotpTimeStep($user->id, $matchedStep, $this->clock->now());
+                    if ($claimedAtomically === false) {
                         if ($startedTx && $this->pdo->inTransaction()) {
                             $this->pdo->rollBack();
                         }
                         return false;
+                    }
+                    if ($claimedAtomically === null) {
+                        $lastStep = $this->getLastVerifiedTimeStep($user->id);
+                        if ($lastStep !== null && $matchedStep <= $lastStep) {
+                            if ($startedTx && $this->pdo->inTransaction()) {
+                                $this->pdo->rollBack();
+                            }
+                            return false;
+                        }
                     }
 
                     $this->auditLogger->record(new RecordAuditLogDto(
@@ -561,12 +572,66 @@ final class TotpService
             return false;
         }
 
-        // 2. Prüfung auf Notfall-Recovery-Code (mit Abwärtskompatibilität für Legacy-SHA-256-Hashes)
+        // 2. Prüfung auf Notfall-Recovery-Code (Transaktionshoheit & Matching strikt im Service, ARCH-10)
         $hash = $this->hashRecoveryCode($cleaned);
         $legacyHash = $this->hashLegacyRecoveryCode($cleaned);
-        $consumed = $this->userRepository->consumeRecoveryCode($user->id, $hash, $legacyHash);
+        $now = $this->clock->now();
 
-        if ($consumed) {
+        $startedTx = false;
+        try {
+            if (!$this->pdo->inTransaction()) {
+                $this->pdo->beginTransaction();
+                $startedTx = true;
+            }
+        } catch (Throwable) {
+            $startedTx = false;
+        }
+
+        try {
+            $rawJson = $this->userRepository->findRecoveryCodesHashJson($user->id);
+            if ($rawJson === null) {
+                if ($startedTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return false;
+            }
+
+            $codes = json_decode($rawJson, true);
+            if (!is_array($codes)) {
+                if ($startedTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return false;
+            }
+
+            $matchedKey = null;
+            foreach ($codes as $idx => $storedHash) {
+                if (!is_string($storedHash)) {
+                    continue;
+                }
+                if (hash_equals($storedHash, $hash) || hash_equals($storedHash, $legacyHash)) {
+                    $matchedKey = $idx;
+                    break;
+                }
+            }
+            if ($matchedKey === null) {
+                if ($startedTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return false;
+            }
+
+            unset($codes[$matchedKey]);
+            $newJson = json_encode(array_values($codes), JSON_THROW_ON_ERROR);
+            $consumed = $this->userRepository->compareAndSwapRecoveryCodesHash($user->id, $rawJson, $newJson, $now);
+
+            if (!$consumed) {
+                if ($startedTx && $this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                return false;
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $user->id,
                 entityType:  'auth',
@@ -577,10 +642,17 @@ final class TotpService
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
             ));
-            return true;
-        }
 
-        return false;
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+            return true;
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     private function getLastVerifiedTimeStep(int $userId): ?int
@@ -644,7 +716,8 @@ final class TotpService
                 return true;
             }
         } catch (Throwable) {
-            // Tolerieren falls Mock-Repository keine Rechte liefert
+            // Fail-Closed: bei Fehler Zielkonto konservativ als privilegiert einstufen
+            return true;
         }
 
         return false;

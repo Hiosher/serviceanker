@@ -73,12 +73,13 @@ class ExternalCmdbWriteBackService
             ]
         );
 
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `configuration_items`
-            SET `sync_status` = 'pending_writeback', `updated_at` = NOW()
+            SET `sync_status` = 'pending_writeback', `updated_at` = :updated_at
             WHERE `id` = :id
         ");
-        $stmt->execute(['id' => $ci->id]);
+        $stmt->execute(['updated_at' => $nowUtc, 'id' => $ci->id]);
 
         $this->auditLogger->record(new RecordAuditLogDto(
             actorUserId: $actorUserId,
@@ -130,12 +131,13 @@ class ExternalCmdbWriteBackService
             if ($success) {
                 $this->queueRepository->markCompleted($queueItemId);
 
+                $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
                 $stmt = $this->pdo->prepare("
                     UPDATE `configuration_items`
-                    SET `sync_status` = 'synced', `last_synced_at` = NOW(), `updated_at` = NOW()
+                    SET `sync_status` = 'synced', `last_synced_at` = :last_synced_at, `updated_at` = :updated_at
                     WHERE `id` = :id
                 ");
-                $stmt->execute(['id' => $ci->id]);
+                $stmt->execute(['last_synced_at' => $nowUtc, 'updated_at' => $nowUtc, 'id' => $ci->id]);
 
                 $this->auditLogger->record(new RecordAuditLogDto(
                     actorUserId: null,

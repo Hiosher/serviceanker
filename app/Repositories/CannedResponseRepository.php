@@ -154,8 +154,9 @@ class CannedResponseRepository
         }
 
         if ($searchQuery !== null && trim($searchQuery) !== '') {
-            $sql .= " AND (cr.`title` LIKE :q_title OR cr.`shortcut` LIKE :q_shortcut OR cr.`content` LIKE :q_content OR cr.`category` LIKE :q_cat)";
-            $like = '%' . trim($searchQuery) . '%';
+            $sql .= " AND (cr.`title` LIKE :q_title ESCAPE '!' OR cr.`shortcut` LIKE :q_shortcut ESCAPE '!' OR cr.`content` LIKE :q_content ESCAPE '!' OR cr.`category` LIKE :q_cat ESCAPE '!')";
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($searchQuery));
+            $like = '%' . $escaped . '%';
             $params[':q_title']    = $like;
             $params[':q_shortcut'] = $like;
             $params[':q_content']  = $like;

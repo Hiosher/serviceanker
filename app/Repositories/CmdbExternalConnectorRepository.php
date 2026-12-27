@@ -54,6 +54,7 @@ class CmdbExternalConnectorRepository
             ? Crypto::encrypt($dto->webhookSecret)
             : null;
 
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             INSERT INTO `cmdb_external_connectors` (
                 `name`, `provider`, `api_url`, `api_key_encrypted`, `webhook_secret_encrypted`, `tenant_id`,
@@ -62,7 +63,7 @@ class CmdbExternalConnectorRepository
             ) VALUES (
                 :name, :provider, :api_url, :api_key_encrypted, :webhook_secret_encrypted, :tenant_id,
                 :is_active, :sync_mode, :sync_interval_minutes,
-                :attribute_mapping_json, :filter_criteria_json, NOW(), NOW()
+                :attribute_mapping_json, :filter_criteria_json, :created_at, :updated_at
             )
         ");
 
@@ -78,6 +79,8 @@ class CmdbExternalConnectorRepository
             'sync_interval_minutes'    => $dto->syncIntervalMinutes,
             'attribute_mapping_json'   => $dto->attributeMapping !== null ? json_encode($dto->attributeMapping) : null,
             'filter_criteria_json'     => $dto->filterCriteria !== null ? json_encode($dto->filterCriteria) : null,
+            'created_at'               => $nowUtc,
+            'updated_at'               => $nowUtc,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -108,6 +111,7 @@ class CmdbExternalConnectorRepository
             $fields['webhook_secret_encrypted'] = Crypto::encrypt($dto->webhookSecret);
         }
 
+        $fields['updated_at'] = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_external_connectors` SET
                 `name` = :name,
@@ -120,7 +124,7 @@ class CmdbExternalConnectorRepository
                 `attribute_mapping_json` = :attribute_mapping_json,
                 `filter_criteria_json` = :filter_criteria_json
                 {$keyUpdate},
-                `updated_at` = NOW()
+                `updated_at` = :updated_at
             WHERE `id` = :id
         ");
 
@@ -129,30 +133,34 @@ class CmdbExternalConnectorRepository
 
     public function updateSyncRun(int $id, string $status, ?string $errorMessage = null): void
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_external_connectors` SET
-                `last_sync_run_at` = NOW(),
+                `last_sync_run_at` = :last_sync_run_at,
                 `last_sync_status` = :status,
                 `last_error_message` = :error,
-                `updated_at` = NOW()
+                `updated_at` = :updated_at
             WHERE `id` = :id
         ");
         $stmt->execute([
-            'status' => $status,
-            'error'  => $errorMessage,
-            'id'     => $id,
+            'last_sync_run_at' => $nowUtc,
+            'status'           => $status,
+            'error'            => $errorMessage,
+            'updated_at'       => $nowUtc,
+            'id'               => $id,
         ]);
     }
 
     public function toggleActive(int $id): bool
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_external_connectors`
             SET `is_active` = CASE WHEN `is_active` = 1 THEN 0 ELSE 1 END,
-                `updated_at` = NOW()
+                `updated_at` = :updated_at
             WHERE `id` = :id
         ");
-        return $stmt->execute(['id' => $id]);
+        return $stmt->execute(['updated_at' => $nowUtc, 'id' => $id]);
     }
 
     public function delete(int $id): bool

@@ -313,7 +313,8 @@ final class LdapIntegrationTest
             $userRepo,
             $auditLogger,
             $ldapClient,
-            $this->clock
+            $this->clock,
+            $this->createMockRoleRepository()
         );
 
         $authService = new \App\Services\AuthService(
@@ -471,7 +472,8 @@ final class LdapIntegrationTest
             $userRepo,
             $auditLogger,
             $client,
-            $this->clock
+            $this->clock,
+            $this->createMockRoleRepository()
         );
 
         $authResult = $ldapAuthService->attemptLdapLogin('anna.schmidt', 'ValidPassword123!', '127.0.0.1', 'CLI-Test');
@@ -630,7 +632,8 @@ final class LdapIntegrationTest
             $userRepo,
             $auditLogger,
             $client,
-            $this->clock
+            $this->clock,
+            $this->createMockRoleRepository()
         );
 
         $res = $ldapAuthService->attemptLdapLogin('max.mustermann', 'pass', '127.0.0.1', 'CLI');
@@ -786,7 +789,8 @@ final class LdapIntegrationTest
             $userRepo,
             $auditLogger,
             $client,
-            $this->clock
+            $this->clock,
+            $this->createMockRoleRepository()
         );
 
         $result = $syncService->sync(1);
@@ -856,6 +860,24 @@ final class LdapIntegrationTest
 
         $resolvedRole = $method->invoke($dummySyncService, $config, $mappings, $userInBoth);
         $this->assertSame(1, $resolvedRole, 'Höhere Priorität (50 = Admin) muss gewinnen');
+    }
+
+    private function createMockRoleRepository(): \App\Repositories\RoleRepository
+    {
+        $now = $this->clock->now();
+        return new class($this->pdo, $now) extends \App\Repositories\RoleRepository {
+            public function __construct(PDO $pdo, private DateTimeImmutable $now) { parent::__construct($pdo); }
+            public function findById(int $id): ?\App\Models\Role {
+                return match ($id) {
+                    1 => new \App\Models\Role(1, 'admin', 'Administrator', null, true, UserRole::ADMIN, $this->now, []),
+                    2 => new \App\Models\Role(2, 'teamlead', 'Teamlead', null, true, UserRole::TEAMLEAD, $this->now, ['ticket.work']),
+                    3 => new \App\Models\Role(3, 'agent', 'Bearbeiter', null, true, UserRole::AGENT, $this->now, ['ticket.work']),
+                    4 => new \App\Models\Role(4, 'requester', 'Melder', null, true, UserRole::REQUESTER, $this->now, ['ticket.create']),
+                    default => new \App\Models\Role($id, 'custom_' . $id, 'Custom', null, false, UserRole::AGENT, $this->now, ['ticket.work']),
+                };
+            }
+            public function findPermissionSlugsByRoleId(int $roleId): array { return []; }
+        };
     }
 
     private function createMockAuditLogRepo(array &$storage): AuditLogRepository

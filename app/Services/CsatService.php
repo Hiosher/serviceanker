@@ -381,20 +381,22 @@ final readonly class CsatService
 
         if ($userId !== null && $userId > 0) {
             $user = $this->userRepository->findById($userId);
-            if ($user !== null) {
-                if ($user->isSystemAdmin() || $user->role->isReadOnly()) {
-                    return null;
-                }
-                $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
-                if (in_array('service_center.view_all', $perms, true)) {
-                    return null;
-                }
-                if ($this->scopeService !== null) {
-                    return $this->scopeService->resolveLeadCenterIds($userId, $user->roleSlug, false) ?? [];
-                }
-                $centers = $this->serviceCenterRepository->findLeadCentersForUser($userId);
-                return array_map(fn($c) => $c->id, $centers);
+            if ($user === null) {
+                // Fail-Closed: unbekannter Akteur erhält keinen impliziten Admin-Wildcard
+                return [];
             }
+            if ($user->isSystemAdmin() || $user->role->isReadOnly()) {
+                return null;
+            }
+            $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+            if (in_array('service_center.view_all', $perms, true)) {
+                return null;
+            }
+            if ($this->scopeService !== null) {
+                return $this->scopeService->resolveLeadCenterIds($userId, $user->roleSlug, false) ?? [];
+            }
+            $centers = $this->serviceCenterRepository->findLeadCentersForUser($userId);
+            return array_map(fn($c) => $c->id, $centers);
         }
 
         if ($userRole === UserRole::ADMIN) {

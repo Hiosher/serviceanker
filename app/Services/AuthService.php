@@ -309,7 +309,14 @@ final readonly class AuthService
                 }
             }
 
-            if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN && $requiresDualControl) {
+            $actorIsSystemAdmin = ($dto->actorBaseRole === null || $dto->actorBaseRole === UserRole::ADMIN);
+            if ($dto->actorBaseRole === UserRole::ADMIN && $dto->actorUserId > 0) {
+                $actorUser = $this->userRepository->findById($dto->actorUserId);
+                if ($actorUser !== null && $actorUser->id === $dto->actorUserId && !$actorUser->isSystemAdmin()) {
+                    $actorIsSystemAdmin = false;
+                }
+            }
+            if (!$actorIsSystemAdmin && $requiresDualControl) {
                 throw new AuthorizationException(
                     'Zugriff verweigert: Nur Administratoren dürfen Benutzer mit privilegierten Zielrollen anlegen.'
                 );

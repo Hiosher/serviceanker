@@ -125,9 +125,9 @@ if ($withTestData === null) {
         $envSeedLower = strtolower(trim((string) $envSeed));
         $withTestData = in_array($envSeedLower, ['1', 'true', 'yes', 'on'], true);
     } else {
-        // Fallback anhand APP_ENV: in Produktion standardmäßig keine Testdaten
-        $appEnv = strtolower((string) \App\Core\Env::get('APP_ENV', 'production'));
-        $withTestData = ($appEnv !== 'production');
+        // Fail-Closed (SEC-10): Testdaten nur in expliziten Dev-/Test-Umgebungen automatisch anlegen (nicht auf staging/production)
+        $appEnv = strtolower(trim((string) \App\Core\Env::get('APP_ENV', 'production')));
+        $withTestData = in_array($appEnv, ['local', 'dev', 'development', 'testing'], true);
     }
 }
 
@@ -154,9 +154,10 @@ $db        = (string) \App\Core\Env::get('DB_DATABASE', 'serviceanker');
 $user      = (string) \App\Core\Env::get('DB_USERNAME', 'serviceanker_user');
 $pass      = (string) \App\Core\Env::get('DB_PASSWORD', !$isDevOrTest ? '' : 'secret_password');
 $socket    = \App\Core\Env::get('DB_SOCKET');
-$trustCert = \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true');
+$trustCert = \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', $isDevOrTest ? 'true' : 'false');
 $encrypt   = \App\Core\Env::get('DB_ENCRYPT', 'true');
-$sslMode   = \App\Core\Env::get('DB_SSL_MODE', 'prefer');
+$sslMode   = \App\Core\Env::get('DB_SSL_MODE', $isDevOrTest ? 'prefer' : 'require');
+$sslCa     = \App\Core\Env::get('DB_SSL_CA');
 
 if (!$isDevOrTest) {
     if ($pass === 'secret_password' || $pass === 'root_secret' || ($driver !== 'sqlite' && $pass === '')) {
@@ -181,6 +182,7 @@ $dbConfig = [
     'trust_server_certificate' => $trustCert,
     'encrypt'                  => $encrypt,
     'ssl_mode'                 => $sslMode,
+    'ssl_ca'                   => $sslCa,
 ];
 
 try {

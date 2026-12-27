@@ -154,25 +154,41 @@ class ScimProvisioningService
         $tokenHash      = hash('sha256', $plainTextToken);
         $tokenPrefix    = substr($plainTextToken, 0, 10) . '...';
 
-        $token = $this->scimTokenRepository->create($dto, $tokenHash, $tokenPrefix);
+        $startedTx = ($this->pdo !== null && !$this->pdo->inTransaction());
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
+        }
 
-        $this->auditLogger->record(new RecordAuditLogDto(
-            actorUserId: $dto->actorUserId,
-            entityType:  'scim_token',
-            entityId:    $token->id,
-            action:      'scim_token_created',
-            oldValues:   null,
-            newValues:   [
-                'name'         => $token->name,
-                'token_prefix' => $tokenPrefix,
-                'expires_at'   => $token->expiresAt?->format('Y-m-d H:i:s'),
-            ]
-        ));
+        try {
+            $token = $this->scimTokenRepository->create($dto, $tokenHash, $tokenPrefix);
 
-        return [
-            'token'          => $token,
-            'plainTextToken' => $plainTextToken,
-        ];
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId,
+                entityType:  'scim_token',
+                entityId:    $token->id,
+                action:      'scim_token_created',
+                oldValues:   null,
+                newValues:   [
+                    'name'         => $token->name,
+                    'token_prefix' => $tokenPrefix,
+                    'expires_at'   => $token->expiresAt?->format('Y-m-d H:i:s'),
+                ]
+            ));
+
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return [
+                'token'          => $token,
+                'plainTextToken' => $plainTextToken,
+            ];
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -185,16 +201,32 @@ class ScimProvisioningService
             throw new NotFoundException('SCIM-Token nicht gefunden.');
         }
 
-        $this->scimTokenRepository->revoke($tokenId);
+        $startedTx = ($this->pdo !== null && !$this->pdo->inTransaction());
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
+        }
 
-        $this->auditLogger->record(new RecordAuditLogDto(
-            actorUserId: $actorUserId,
-            entityType:  'scim_token',
-            entityId:    $tokenId,
-            action:      'scim_token_revoked',
-            oldValues:   ['is_active' => $token->isActive],
-            newValues:   ['is_active' => false]
-        ));
+        try {
+            $this->scimTokenRepository->revoke($tokenId);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'scim_token',
+                entityId:    $tokenId,
+                action:      'scim_token_revoked',
+                oldValues:   ['is_active' => $token->isActive],
+                newValues:   ['is_active' => false]
+            ));
+
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -630,10 +662,10 @@ class ScimProvisioningService
             : $user->roleId;
         $targetScId   = $this->resolveTargetServiceCenterId($payload);
 
-        // 4AP- & Lockout-Schutz auch bei Rollenherabstufung eines Admins via SCIM
-        if ($user->isActive && $user->role === UserRole::ADMIN && $targetRoleId !== $user->roleId) {
+        // 4AP- & Lockout-Schutz auch bei Rollenherabstufung eines echten Systemadministrators via SCIM (SEC-02)
+        if ($user->isActive && $user->isSystemAdmin() && $targetRoleId !== $user->roleId) {
             $newRole = $this->roleRepository->findById($targetRoleId);
-            if ($newRole === null || $newRole->baseRole !== UserRole::ADMIN) {
+            if ($newRole === null || $newRole->slug !== 'admin') {
                 if ($this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
                     throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
                 }
@@ -646,8 +678,8 @@ class ScimProvisioningService
         try {
             // Prüfung auf Statusänderung (Aktivierung / Deaktivierung)
             if ($user->isActive && !$targetActive) {
-                // 4AP- & Lockout-Schutz: Mindestens zwei aktive Admins erforderlich
-                if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                // 4AP- & Lockout-Schutz: Mindestens zwei aktive Systemadministratoren erforderlich
+                if ($user->isSystemAdmin() && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
                     throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
                 }
                 $this->userRepository->reassignOpenTickets($user->id, null);
@@ -867,8 +899,8 @@ class ScimProvisioningService
             // 1. Statuswechsel verarbeiten
             if ($newActive !== null) {
                 if ($user->isActive && !$newActive) {
-                    // 4AP- & Lockout-Schutz: Mindestens zwei aktive Admins erforderlich
-                    if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                    // 4AP- & Lockout-Schutz: Mindestens zwei aktive Systemadministratoren erforderlich
+                    if ($user->isSystemAdmin() && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
                         throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
                     }
                     $this->userRepository->reassignOpenTickets($user->id, null);
@@ -958,7 +990,7 @@ class ScimProvisioningService
             throw new ScimException("Benutzer mit ID {$id} wurde nicht gefunden.", 404);
         }
 
-        if ($user->role === UserRole::ADMIN && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+        if ($user->isSystemAdmin() && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
             throw new ScimException('Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip).', 400);
         }
 
@@ -1255,7 +1287,8 @@ class ScimProvisioningService
             try {
                 $perms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
             } catch (Throwable) {
-                $perms = [];
+                // Fail-Closed: bei Fehler Rolle konservativ als privilegiert werten
+                return true;
             }
         }
 

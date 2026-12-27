@@ -68,7 +68,7 @@ final readonly class LlmController
                 apiUrl:         trim((string) $request->input('api_url', 'http://localhost:11434')),
                 modelName:      trim((string) $request->input('model_name', 'llama3.2')),
                 apiKey:         trim((string) $request->input('api_key', '')) ?: null,
-                timeoutSeconds: max(1, min(30, (int) $request->input('timeout_seconds', 2))),
+                timeoutSeconds: max(1, min(AiConfigurationService::MAX_SYNC_TIMEOUT_SECONDS, (int) $request->input('timeout_seconds', 2))),
                 temperature:    max(0.0, min(2.0, (float) $request->input('temperature', 0.10))),
                 systemPrompt:   trim((string) $request->input('system_prompt', '')) ?: null,
             );
@@ -124,7 +124,7 @@ final readonly class LlmController
                 modelName:      trim((string) $request->input('model_name', $task->defaultModel())),
                 temperature:    max(0.0, min(1.0, (float) $request->input('temperature', $task->defaultTemperature()))),
                 maxTokens:      max(10, min(4096, (int) $request->input('max_tokens', $task->defaultMaxTokens()))),
-                timeoutSeconds: max(1, min(30, (int) $request->input('timeout_seconds', $task->defaultTimeoutSeconds()))),
+                timeoutSeconds: max(1, min(AiConfigurationService::MAX_SYNC_TIMEOUT_SECONDS, (int) $request->input('timeout_seconds', $task->defaultTimeoutSeconds()))),
                 systemPrompt:   trim((string) $request->input('system_prompt', $task->defaultSystemPrompt())),
             );
 

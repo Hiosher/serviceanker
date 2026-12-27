@@ -89,8 +89,9 @@ class AppProcurementRepository
             $params[':req_id'] = $requesterUserId;
         }
         if ($search !== null && trim($search) !== '') {
-            $like = '%' . trim($search) . '%';
-            $sql .= ' AND (r.request_number LIKE :q1 OR r.title LIKE :q2 OR r.application_name LIKE :q3 OR r.vendor_name LIKE :q4)';
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
+            $like = '%' . $escaped . '%';
+            $sql .= " AND (r.request_number LIKE :q1 ESCAPE '!' OR r.title LIKE :q2 ESCAPE '!' OR r.application_name LIKE :q3 ESCAPE '!' OR r.vendor_name LIKE :q4 ESCAPE '!')";
             $params[':q1'] = $like;
             $params[':q2'] = $like;
             $params[':q3'] = $like;
@@ -749,15 +750,15 @@ class AppProcurementRepository
      */
     public function findSimilarApplications(string $query, ?array $allowedServiceCenterIds = null): array
     {
-        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($query));
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($query));
         $q = '%' . $escaped . '%';
         $cmdbMatches = [];
         try {
             $stmtCi = $this->pdo->prepare(
-                'SELECT id, ci_number, name, type AS ci_type, status
+                "SELECT id, ci_number, name, type AS ci_type, status
                  FROM configuration_items
-                 WHERE name LIKE :q
-                 ORDER BY name ASC LIMIT 5'
+                 WHERE name LIKE :q ESCAPE '!'
+                 ORDER BY name ASC LIMIT 5"
             );
             $stmtCi->execute([':q' => $q]);
             while ($r = $stmtCi->fetch(PDO::FETCH_ASSOC)) {
@@ -776,10 +777,10 @@ class AppProcurementRepository
                 : ' AND (service_center_id IS NULL OR service_center_id IN (' . implode(',', $ids) . '))';
         }
         $stmtProc = $this->pdo->prepare(
-            'SELECT id, request_number, application_name, vendor_name, status, deployment_model
+            "SELECT id, request_number, application_name, vendor_name, status, deployment_model
              FROM app_procurement_requests
-             WHERE (application_name LIKE :q1 OR title LIKE :q2)' . $scClause . '
-             ORDER BY id DESC LIMIT 5'
+             WHERE (application_name LIKE :q1 ESCAPE '!' OR title LIKE :q2 ESCAPE '!')" . $scClause . "
+             ORDER BY id DESC LIMIT 5"
         );
         $stmtProc->execute([':q1' => $q, ':q2' => $q]);
         while ($r = $stmtProc->fetch(PDO::FETCH_ASSOC)) {

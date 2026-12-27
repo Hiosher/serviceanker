@@ -94,7 +94,7 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                             </td>
                             <td>
                                 <?php if ($conn->ciId !== null && $conn->ciName !== null): ?>
-                                    <a href="<?= e(safe_href('/cmdb/' . (int) $conn->ciId)) ?>">
+                                    <a href="<?= safe_href('/cmdb/' . (int) $conn->ciId) ?>">
                                         <strong><?= e($conn->ciName) ?></strong>
                                     </a>
                                     <?php if ($conn->ciNumber): ?>

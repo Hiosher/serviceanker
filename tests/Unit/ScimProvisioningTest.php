@@ -1042,6 +1042,7 @@ final class ScimProvisioningTest
             public function findById(int $id): ?Role {
                 return new Role($id, 'agent', 'Agent', null, true, UserRole::AGENT, new DateTimeImmutable(), []);
             }
+            public function findPermissionSlugsByRoleId(int $roleId): array { return []; }
         };
 
         $scRepo = new class extends ServiceCenterRepository {

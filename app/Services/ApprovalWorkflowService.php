@@ -1840,7 +1840,7 @@ final class ApprovalWorkflowService
             throw new AuthorizationException(Translator::trans('tickets.adhoc_approval.errors.unauthorized'));
         }
 
-        if ($actor->role === UserRole::ADMIN) {
+        if ($actor->isSystemAdmin()) {
             return $actor;
         }
 

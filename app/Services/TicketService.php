@@ -124,7 +124,7 @@ final readonly class TicketService
         $user = $this->userRepository->findById($viewerUserId);
         $hasGlobalView = false;
         if ($user !== null) {
-            if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+            if ($user->isSystemAdmin() || $user->role === UserRole::REVISOR) {
                 $hasGlobalView = true;
             } else {
                 $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
@@ -611,13 +611,6 @@ final readonly class TicketService
             ));
 
             $createdTicket = $this->requireTicketById($ticketId);
-            $this->eventDispatcher->dispatch(new TicketCreatedEvent(
-                ticket:      $createdTicket,
-                actorUserId: $effectiveCreatorId,
-                occurredAt:  $now,
-                ipAddress:   $dto->ipAddress,
-                userAgent:   $dto->userAgent,
-            ));
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -629,6 +622,15 @@ final readonly class TicketService
             }
             throw $e;
         }
+
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        $this->eventDispatcher->dispatch(new TicketCreatedEvent(
+            ticket:      $createdTicket,
+            actorUserId: $effectiveCreatorId,
+            occurredAt:  $now,
+            ipAddress:   $dto->ipAddress,
+            userAgent:   $dto->userAgent,
+        ));
 
         return $this->requireTicketById($ticketId);
     }
@@ -809,13 +811,6 @@ final readonly class TicketService
             ));
 
             $createdTicket = $this->requireTicketById($ticketId);
-            $this->eventDispatcher->dispatch(new TicketCreatedEvent(
-                ticket:      $createdTicket,
-                actorUserId: $effectiveCreatorId,
-                occurredAt:  $now,
-                ipAddress:   $dto->ipAddress,
-                userAgent:   $dto->userAgent,
-            ));
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -827,6 +822,15 @@ final readonly class TicketService
             }
             throw $e;
         }
+
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        $this->eventDispatcher->dispatch(new TicketCreatedEvent(
+            ticket:      $createdTicket,
+            actorUserId: $effectiveCreatorId,
+            occurredAt:  $now,
+            ipAddress:   $dto->ipAddress,
+            userAgent:   $dto->userAgent,
+        ));
 
         return $this->requireTicketById($ticketId);
     }
@@ -974,16 +978,6 @@ final readonly class TicketService
             ));
 
             $updatedTicket = $this->requireTicketById($ticket->id);
-            $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
-                ticket:         $updatedTicket,
-                previousStatus: $ticket->status,
-                newStatus:      $dto->targetStatus,
-                actorUserId:    $dto->actorUserId,
-                comment:        $cleanComment !== '' ? $cleanComment : null,
-                occurredAt:     $now,
-                ipAddress:      $dto->ipAddress,
-                userAgent:      $dto->userAgent,
-            ));
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -992,6 +986,18 @@ final readonly class TicketService
             }
             throw $e;
         }
+
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
+            ticket:         $updatedTicket,
+            previousStatus: $ticket->status,
+            newStatus:      $dto->targetStatus,
+            actorUserId:    $dto->actorUserId,
+            comment:        $cleanComment !== '' ? $cleanComment : null,
+            occurredAt:     $now,
+            ipAddress:      $dto->ipAddress,
+            userAgent:      $dto->userAgent,
+        ));
 
         return $this->requireTicketById($ticket->id);
     }
@@ -1481,18 +1487,9 @@ final readonly class TicketService
                 userAgent:   $dto->userAgent,
             ));
 
+            $resumedTicket = null;
             if ($autoResumed && $previousPendingStatus !== null) {
                 $resumedTicket = $this->requireTicketById($ticket->id);
-                $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
-                    ticket:         $resumedTicket,
-                    previousStatus: $previousPendingStatus,
-                    newStatus:      TicketStatus::IN_PROGRESS,
-                    actorUserId:    $dto->authorId,
-                    comment:        $body,
-                    occurredAt:     $now,
-                    ipAddress:      $dto->ipAddress,
-                    userAgent:      $dto->userAgent,
-                ));
             }
 
             $this->pdo->commit();
@@ -1504,6 +1501,20 @@ final readonly class TicketService
                 $this->attachmentService->deletePhysicalFile($storedAttachment->storedUuidFilename);
             }
             throw $e;
+        }
+
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        if ($autoResumed && $previousPendingStatus !== null && $resumedTicket !== null) {
+            $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
+                ticket:         $resumedTicket,
+                previousStatus: $previousPendingStatus,
+                newStatus:      TicketStatus::IN_PROGRESS,
+                actorUserId:    $dto->authorId,
+                comment:        $body,
+                occurredAt:     $now,
+                ipAddress:      $dto->ipAddress,
+                userAgent:      $dto->userAgent,
+            ));
         }
 
         $comments = $this->ticketRepository->findCommentsByTicketId($ticket->id, true);
@@ -1700,22 +1711,25 @@ final readonly class TicketService
             ));
 
             $createdTicket = $this->requireTicketById($ticketId);
-            $this->eventDispatcher->dispatch(new TicketCreatedEvent(
-                ticket:      $createdTicket,
-                actorUserId: $dto->creatorId,
-                occurredAt:  $now,
-                ipAddress:   $ipAddress,
-                userAgent:   $userAgent,
-            ));
 
             $this->pdo->commit();
-            return $createdTicket;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        $this->eventDispatcher->dispatch(new TicketCreatedEvent(
+            ticket:      $createdTicket,
+            actorUserId: $dto->creatorId,
+            occurredAt:  $now,
+            ipAddress:   $ipAddress,
+            userAgent:   $userAgent,
+        ));
+
+        return $createdTicket;
     }
 
     /**
@@ -1810,22 +1824,27 @@ final readonly class TicketService
         if (!$actorRole->isStaff()) {
             return false;
         }
-        if ($actorRole === UserRole::ADMIN || $this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
+        if ($this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
             return true;
         }
         if ($actorUserId <= 0) {
             return false;
         }
-        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-        if ($center === null) {
-            return true;
-        }
         $user = $this->userRepository->findById($actorUserId);
         if ($user !== null && $user->isActive) {
+            if ($user->isSystemAdmin()) {
+                return true;
+            }
             $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
             if (in_array('service_center.view_all', $perms, true)) {
                 return true;
             }
+        } elseif ($user === null && $actorRole === UserRole::ADMIN) {
+            return true;
+        }
+        $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
+        if ($center === null) {
+            return true;
         }
 
         return $this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId);
@@ -1848,7 +1867,7 @@ final readonly class TicketService
 
         $user = $this->userRepository->findById($actorUserId);
         if ($user !== null && $user->isActive) {
-            if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
+            if ($user->isSystemAdmin() || $user->role === UserRole::REVISOR) {
                 return true;
             }
             $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);

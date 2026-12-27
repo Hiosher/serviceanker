@@ -585,7 +585,7 @@ final readonly class ProblemController
 
     private function hasGlobalConfidentialAccess(): bool
     {
-        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
+        $roleSlug = (string) Session::get('role_slug', 'requester');
         return $roleSlug === 'admin'
             || Session::isReadOnlyRevisor()
             || Session::hasPermission('service_center.view_all');

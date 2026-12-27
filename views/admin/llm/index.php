@@ -143,8 +143,8 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
                     <div class="grid-two-col">
                         <div class="form-group mb-0">
                             <label for="timeout_seconds"><?= _e('admin_settings.llm.timeout_label') ?></label>
-                            <input type="number" id="timeout_seconds" name="timeout_seconds" class="form-control" min="1" max="30" required
-                                   value="<?= (int) $config->timeoutSeconds ?>"<?= $disabledAttr ?>>
+                            <input type="number" id="timeout_seconds" name="timeout_seconds" class="form-control" min="1" max="5" required
+                                   value="<?= (int) min(5, max(1, $config->timeoutSeconds)) ?>"<?= $disabledAttr ?>>
                             <small class="form-hint text-muted"><?= _e('admin_settings.llm.timeout_hint') ?></small>
                         </div>
 
@@ -313,8 +313,8 @@ $disabledAttr = $canManageLlm ? '' : ' disabled';
 
                             <div class="form-group mb-0">
                                 <label for="timeout_<?= e($task->value) ?>"><?= _e('admin_settings.llm.task_timeout_label') ?></label>
-                                <input type="number" id="timeout_<?= e($task->value) ?>" name="timeout_seconds" class="form-control" min="1" max="30" required
-                                       value="<?= (int) $timeout ?>"<?= $disabledAttr ?>>
+                                <input type="number" id="timeout_<?= e($task->value) ?>" name="timeout_seconds" class="form-control" min="1" max="5" required
+                                       value="<?= (int) min(5, max(1, $timeout)) ?>"<?= $disabledAttr ?>>
                             </div>
                         </div>
 

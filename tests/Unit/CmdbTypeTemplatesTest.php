@@ -230,7 +230,12 @@ final class CmdbTypeTemplatesTest
         };
 
         $mockPdo = new class extends PDO {
+            private bool $tx = false;
             public function __construct() {}
+            public function beginTransaction(): bool { $this->tx = true; return true; }
+            public function commit(): bool { $this->tx = false; return true; }
+            public function rollBack(): bool { $this->tx = false; return true; }
+            public function inTransaction(): bool { return $this->tx; }
         };
 
         $mockCmdbRepo = new class($mockPdo) extends CmdbRepository {

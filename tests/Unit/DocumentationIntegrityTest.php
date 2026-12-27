@@ -667,8 +667,73 @@ final class DocumentationIntegrityTest
             'views/feedback/show.php',
             'views/feedback/success.php',
             'views/maintenance.php',
-            'views/procurement/export_dossier.php',
         ]);
+
+        // Legacy-Ratchets (Zero-New-Violations, DOC-07)
+        $legacyProcToolbarAllowed = array_flip([
+            'views/admin/procurement_blueprints/form.php',
+            'views/admin/procurement_blueprints/index.php',
+            'views/procurement/_test_matrix.php',
+            'views/procurement/create.php',
+            'views/procurement/edit.php',
+            'views/procurement/show.php',
+        ]);
+
+        $legacyMissingStrictTypesViews = array_flip([
+            'views/auth/forgot_password.php',
+            'views/auth/login.php',
+            'views/auth/mfa.php',
+            'views/auth/reset_invalid.php',
+            'views/auth/reset_password.php',
+            'views/dashboard/partials/navigation_tiles.php',
+            'views/errors/http_error.php',
+            'views/errors/module_disabled.php',
+            'views/feedback/invalid.php',
+            'views/feedback/success.php',
+            'views/kb/index.php',
+            'views/kb/show.php',
+            'views/layouts/app.php',
+            'views/layouts/guest.php',
+            'views/maintenance.php',
+            'views/partials/broadcast_banner.php',
+            'views/partials/sidebar.php',
+            'views/partials/status_badge.php',
+            'views/profile/deputies.php',
+            'views/profile/index.php',
+            'views/profile/mfa.php',
+            'views/requester/dashboard.php',
+            'views/status/index.php',
+            'views/tickets/create_incident.php',
+            'views/tickets/create_request.php',
+            'views/tickets/index.php',
+            'views/tickets/partials/create_attachments_card.php',
+            'views/tickets/show.php',
+        ]);
+
+        $legacyInlineStyleCaps = [
+            'views/cmdb/topology.php' => 2,
+            'views/contracts/show.php' => 1,
+            'views/layouts/app.php' => 3,
+            'views/licenses/index.php' => 1,
+            'views/licenses/show.php' => 2,
+            'views/major_incidents/index.php' => 39,
+            'views/major_incidents/pir.php' => 36,
+            'views/major_incidents/war_room.php' => 68,
+            'views/problems/create.php' => 16,
+            'views/problems/index.php' => 20,
+            'views/problems/show.php' => 109,
+            'views/procurement/_test_matrix.php' => 13,
+            'views/procurement/create.php' => 10,
+            'views/procurement/edit.php' => 13,
+            'views/procurement/index.php' => 2,
+            'views/procurement/reporting.php' => 3,
+            'views/procurement/reporting_blueprint.php' => 2,
+            'views/procurement/select_blueprint.php' => 2,
+            'views/procurement/show.php' => 68,
+            'views/tickets/create_request.php' => 7,
+            'views/tickets/show.php' => 282,
+            'views/vulnerabilities/show.php' => 1,
+        ];
 
         $viewIter = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($this->rootDir . '/views', \FilesystemIterator::SKIP_DOTS)
@@ -689,7 +754,7 @@ final class DocumentationIntegrityTest
                     throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.3) in '$relView': Unerlaubtes <script>-Tag.");
                 }
             }
-            if ($relView !== 'views/procurement/export_dossier.php' && stripos($viewContent, '<style') !== false) {
+            if (stripos($viewContent, '<style') !== false) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 2) in '$relView': Unerlaubtes <style>-Tag.");
             }
             if (!isset($standaloneH1Allowed[$relView]) && stripos($viewContent, '<h1') !== false) {
@@ -698,7 +763,7 @@ final class DocumentationIntegrityTest
             if (preg_match('/[\s\/]on[a-z]{2,}\s*=/i', $viewContent, $mEv)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.3) in '$relView': Inline-Event-Handler '" . trim($mEv[0]) . "'.");
             }
-            if ($relView !== 'views/procurement/export_dossier.php' && $relView !== 'views/layouts/app.php') {
+            if ($relView !== 'views/layouts/app.php') {
                 if (preg_match_all('/(?<!&)#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/', $viewContent, $hexMatches, PREG_OFFSET_CAPTURE)) {
                     foreach ($hexMatches[0] as [$hexVal, $offset]) {
                         $prefix = substr($viewContent, max(0, $offset - 8), 8);
@@ -707,6 +772,21 @@ final class DocumentationIntegrityTest
                         }
                     }
                 }
+            }
+            if (preg_match('/\be\s*\(\s*safe_href\s*\(/', $viewContent)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.2, GUI-01) in '$relView': Doppeltes Escaping e(safe_href(...)).");
+            }
+            if (!isset($legacyProcToolbarAllowed[$relView]) && preg_match('/\bproc-toolbar(?:-actions)?\b/', $viewContent, $mProcTb)) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.6, DOC-07) in '$relView': Verbotene Toolbar-Klasse '{$mProcTb[0]}'.");
+            }
+            $viewHead = implode("\n", array_slice(explode("\n", $viewContent), 0, 5));
+            if (!isset($legacyMissingStrictTypesViews[$relView]) && !str_contains($viewHead, 'declare(strict_types=1);')) {
+                throw new RuntimeException("Architekturverstoß (ADR § 1, DOC-07) in '$relView': Fehlende declare(strict_types=1);-Deklaration.");
+            }
+            $inlineStyleCount = preg_match_all('/\bstyle\s*=\s*["\']/', $viewContent);
+            $inlineStyleCap = $legacyInlineStyleCaps[$relView] ?? 0;
+            if ($inlineStyleCount > $inlineStyleCap) {
+                throw new RuntimeException("GUI-Richtlinienverstoß (§ 7.3, DOC-07) in '$relView': Neue Inline-style=\"...\"-Attribute ({$inlineStyleCount} > {$inlineStyleCap}).");
             }
             if (preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2190}-\x{21FF}]/u', $viewContent)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.7) in '$relView': Emoji oder Unicode-Pfeil/Symbol.");
@@ -756,7 +836,14 @@ final class DocumentationIntegrityTest
             $this->assertions++;
         }
 
-        // Einheitliches Toast-System über App & JS-Module verifizieren (F-111)
+        // Einheitliches Toast-System & Du-Tonalität über App & JS-Module verifizieren (F-111, DOC-07)
+        $legacyFormalToneServices = array_flip([
+            'app/Services/AppProcurementService.php',
+            'app/Services/AppProcurementBlueprintService.php',
+            'app/Services/AppProcurementTestService.php',
+            'app/Services/UserQuickLinkService.php',
+        ]);
+
         $appIter = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($this->rootDir . '/app', \FilesystemIterator::SKIP_DOTS)
         );
@@ -771,6 +858,17 @@ final class DocumentationIntegrityTest
             }
             if ($relApp !== 'app/Core/Session.php' && preg_match("/Session::getFlash\(\s*['\"](?:success|error|danger|warning|info)['\"]/", $appContent)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relApp': Manuelles Session::getFlash() für Standard-Meldungen.");
+            }
+            if (str_starts_with($relApp, 'app/Services/') && !isset($legacyFormalToneServices[$relApp])) {
+                foreach (explode("\n", $appContent) as $svcLine) {
+                    $trimmedSvc = ltrim($svcLine);
+                    if (str_starts_with($trimmedSvc, '//') || str_starts_with($trimmedSvc, '*') || str_starts_with($trimmedSvc, '/*')) {
+                        continue;
+                    }
+                    if (preg_match('/[\'\"][^\'\"]*\b(Sie|Ihnen|Ihre|Ihrer|Ihren|Ihrem|Ihr)\b[^\'\"]*[\'\"]/u', $svcLine, $mSvcSie)) {
+                        throw new RuntimeException("GUI-Richtlinienverstoß (§ 6, DOC-07) in '$relApp': Formelle Anrede '{$mSvcSie[1]}' in Service-String.");
+                    }
+                }
             }
             $this->assertions++;
         }
@@ -841,8 +939,44 @@ final class DocumentationIntegrityTest
             if (str_starts_with($relApp, 'app/Controllers/') && preg_match('/\$_FILES\s*\[/', $appContent)) {
                 throw new RuntimeException("Security-Verstoß in '$relApp': Direkter \$_FILES-Zugriff im Controller gefunden (stets \$request->file() nutzen).");
             }
+            if (preg_match('/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+[`"\[]?(?:irm_positions|irm_position_assignments)\b/i', $appContent, $mGhostTbl)) {
+                throw new RuntimeException("Architekturverstoß (ARCH-03) in '$relApp': SQL-Verweis auf nicht-existierende Tabelle '{$mGhostTbl[0]}'.");
+            }
             $this->assertions++;
         }
+
+        // System-Admin-Isolation (`SEC-01`/`SEC-02`), Session-Schutz (`SEC-06`) & strenge KI-Timeouts (`AI-09`)
+        $userRepoContent = (string) file_get_contents($this->rootDir . '/app/Repositories/UserRepository.php');
+        if (preg_match('/function\s+countActiveAdmins\b.*?return\s+\(int\)/s', $userRepoContent, $mAdminCnt)) {
+            $countAdminCode = (string) preg_replace('/\/\/[^\n]*|\/\*.*?\*\//s', '', $mAdminCnt[0]);
+            if (str_contains($countAdminCode, 'base_role')) {
+                throw new RuntimeException("Security-Verstoß (SEC-02): UserRepository::countActiveAdmins() darf niemals base_role zählen.");
+            }
+        }
+        $userCtrlContent = (string) file_get_contents($this->rootDir . '/app/Controllers/Admin/UserController.php');
+        if (preg_match('/function\s+resolveActorBaseRole\b.*?\n    \}/s', $userCtrlContent, $mActorRole)
+            && !str_contains($mActorRole[0], "=== 'admin'")) {
+            throw new RuntimeException("Security-Verstoß (SEC-01): UserController::resolveActorBaseRole() muss role_slug === 'admin' erzwingen.");
+        }
+        $indexPhpContent = (string) file_get_contents($this->rootDir . '/public/index.php');
+        if (!str_contains($indexPhpContent, 'topology|blast-radius')) {
+            throw new RuntimeException("Security-Verstoß (SEC-06): public/index.php darf /api/v1/cmdb/{id}/(topology|blast-radius) nicht von Session::start() ausschließen.");
+        }
+        require_once $this->rootDir . '/app/Core/Autoloader.php';
+        \App\Core\Autoloader::register($this->rootDir);
+        if (\App\Services\AiConfigurationService::MAX_SYNC_TIMEOUT_SECONDS > 5) {
+            throw new RuntimeException("KI-Richtlinienverstoß (AI-09): MAX_SYNC_TIMEOUT_SECONDS darf maximal 5 Sekunden betragen.");
+        }
+        foreach (\App\Enums\AiTask::cases() as $aiTaskCase) {
+            if ($aiTaskCase->defaultTimeoutSeconds() > 5) {
+                throw new RuntimeException("KI-Richtlinienverstoß (AI-09): Standard-Timeout für '{$aiTaskCase->value}' überschreitet 5 Sekunden.");
+            }
+        }
+        $llmViewContent = (string) file_get_contents($this->rootDir . '/views/admin/llm/index.php');
+        if (preg_match('/name="timeout_seconds"[^>]*max="30"/', $llmViewContent)) {
+            throw new RuntimeException("KI-Richtlinienverstoß (AI-09): views/admin/llm/index.php enthält noch max=\"30\" für timeout_seconds.");
+        }
+        $this->assertions += 6;
 
         foreach ([
             'app/Core/Response.php',
@@ -861,6 +995,63 @@ final class DocumentationIntegrityTest
             }
             $this->assertions++;
         }
+
+        // Welle-2-CI-Guardrails: kein NOW() in Repos/Services, kein UserRole::ADMIN DTO-Default,
+        // keine TX in UserRepository, RateLimiter auf LlmApi & PasswordReset, keine Geistertabellen in TRANSFER_ORDER
+        foreach (['app/Repositories', 'app/Services'] as $nowDir) {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->rootDir . '/' . $nowDir));
+            foreach ($it as $f) {
+                if (!$f->isFile() || $f->getExtension() !== 'php') {
+                    continue;
+                }
+                $rel = str_replace($this->rootDir . '/', '', $f->getPathname());
+                $stripped = (string) preg_replace('/\/\/[^\n]*|\/\*.*?\*\//s', '', (string) file_get_contents($f->getPathname()));
+                if (preg_match('/\bNOW\s*\(\s*\)/', $stripped)) {
+                    throw new RuntimeException("Multi-DBMS-Verstoß in '$rel': NOW() gefunden (parametrisierten UTC-Zeitstempel verwenden, ARCH-09).");
+                }
+            }
+            $this->assertions++;
+        }
+
+        $dtoIt = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->rootDir . '/app/DTOs'));
+        foreach ($dtoIt as $f) {
+            if (!$f->isFile() || $f->getExtension() !== 'php') {
+                continue;
+            }
+            $rel = str_replace($this->rootDir . '/', '', $f->getPathname());
+            if (preg_match('/=\s*UserRole::ADMIN\b/', (string) file_get_contents($f->getPathname()))) {
+                throw new RuntimeException("Security-Verstoß in '$rel': Unsicherer Default-Parameter '= UserRole::ADMIN' in DTO (SEC-03).");
+            }
+        }
+        $this->assertions++;
+
+        if (preg_match('/->beginTransaction\s*\(/', (string) file_get_contents($this->rootDir . '/app/Repositories/UserRepository.php'))) {
+            throw new RuntimeException('Architektur-Verstoß: UserRepository darf keine beginTransaction()-Steuerung enthalten (ARCH-10).');
+        }
+        $this->assertions++;
+
+        if (!str_contains((string) file_get_contents($this->rootDir . '/app/Controllers/Api/LlmApiController.php'), 'RateLimiter::attempt(')) {
+            throw new RuntimeException('Security-Verstoß: LlmApiController vermisst RateLimiter::attempt() (AI-05).');
+        }
+        if (!str_contains((string) file_get_contents($this->rootDir . '/app/Controllers/PasswordResetController.php'), "RateLimiter::attempt('auth_reset_password'")) {
+            throw new RuntimeException('Security-Verstoß: PasswordResetController::submitResetPassword vermisst RateLimiter::attempt() (SEC-12).');
+        }
+        if (preg_match('/echo\s+json_encode\s*\(/', (string) file_get_contents($this->rootDir . '/app/Controllers/Admin/OidcSecurityController.php'))) {
+            throw new RuntimeException('Architektur-Verstoß: OidcSecurityController darf kein rohes echo json_encode() nutzen (ARCH-11).');
+        }
+        $bareMetalContent = (string) file_get_contents($this->rootDir . '/app/Services/BareMetalSetupService.php');
+        if (str_contains($bareMetalContent, 'value="SAMEORIGIN"') || str_contains($bareMetalContent, "frame-ancestors 'self'")) {
+            throw new RuntimeException("Security-Verstoß: BareMetalSetupService IIS-Fallback enthält veraltetes SAMEORIGIN/frame-ancestors 'self' (SEC-13).");
+        }
+        require_once $this->rootDir . '/app/Core/Autoloader.php';
+        \App\Core\Autoloader::register($this->rootDir);
+        $transferOrder = (new \App\Services\DatabaseMigrationService())->getTableTransferOrder();
+        foreach (['data_transfer_profiles', 'data_transfer_logs', 'system_modules'] as $ghostTbl) {
+            if (in_array($ghostTbl, $transferOrder, true)) {
+                throw new RuntimeException("Multi-DBMS-Verstoß: Geistertabelle '{$ghostTbl}' in DatabaseMigrationService::TRANSFER_ORDER gefunden (ARCH-07).");
+            }
+        }
+        $this->assertions += 5;
 
         foreach ([
             'deploy.sh',

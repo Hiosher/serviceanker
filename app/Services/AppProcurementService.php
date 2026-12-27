@@ -217,58 +217,86 @@ class AppProcurementService
         }
 
         $nowStr = $this->clock->now()->format('Y-m-d H:i:s.v');
-        $this->procurementRepository->markSubmitted($procurementId, $nowStr, $nowStr);
-
-        $scGate = $this->gateRepository->findByKey($procurementId, 'gate_triage_sc');
-        if ($scGate !== null) {
-            $this->gateRepository->updateStatus($scGate->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
+        $inTx = $this->pdo->inTransaction();
+        if (!$inTx) {
+            $this->pdo->beginTransaction();
         }
 
-        $this->reconcileDagAndRequestStatus($procurementId, $nowStr);
-
+        /** @var list<object> $eventsToDispatch */
+        $eventsToDispatch = [];
         try {
-            $this->slaService->initializeRequestSla($procurementId, $actorUserId);
-            $freshGates = $this->gateRepository->findByProcurementId($procurementId);
-            foreach ($freshGates as $fg) {
-                if ($fg->status === ProcurementGateStatus::PENDING) {
-                    $this->slaService->initializeGateSla($fg->id);
-                }
-            }
-        } catch (\Throwable) {
-            // SLA-Berechnung tolerieren
-        }
+            $this->procurementRepository->markSubmitted($procurementId, $nowStr, $nowStr);
 
-        if ($this->eventDispatcher !== null) {
-            $freshReq = $this->procurementRepository->findById($procurementId);
-            if ($freshReq !== null) {
-                $allGates = $this->gateRepository->findByProcurementId($procurementId);
-                foreach ($allGates as $g) {
-                    if ($g->status === ProcurementGateStatus::PENDING) {
-                        $this->eventDispatcher->dispatch(new ProcurementGateAssignedEvent(
-                            procurement: $freshReq,
-                            gate:        $g,
-                            occurredAt:  $this->clock->now(),
-                            actorUserId: $actorUserId,
-                        ));
+            $scGate = $this->gateRepository->findByKey($procurementId, 'gate_triage_sc');
+            if ($scGate !== null) {
+                $this->gateRepository->updateStatus($scGate->id, ProcurementGateStatus::PENDING, $nowStr, $nowStr);
+            }
+
+            $this->reconcileDagAndRequestStatus($procurementId, $nowStr);
+
+            try {
+                $this->slaService->initializeRequestSla($procurementId, $actorUserId);
+                $freshGates = $this->gateRepository->findByProcurementId($procurementId);
+                foreach ($freshGates as $fg) {
+                    if ($fg->status === ProcurementGateStatus::PENDING) {
+                        $this->slaService->initializeGateSla($fg->id);
+                    }
+                }
+            } catch (\Throwable) {
+                // SLA-Berechnung tolerieren
+            }
+
+            if ($this->eventDispatcher !== null) {
+                $freshReq = $this->procurementRepository->findById($procurementId);
+                if ($freshReq !== null) {
+                    $allGates = $this->gateRepository->findByProcurementId($procurementId);
+                    foreach ($allGates as $g) {
+                        if ($g->status === ProcurementGateStatus::PENDING) {
+                            $eventsToDispatch[] = new ProcurementGateAssignedEvent(
+                                procurement: $freshReq,
+                                gate:        $g,
+                                occurredAt:  $this->clock->now(),
+                                actorUserId: $actorUserId,
+                            );
+                        }
                     }
                 }
             }
+
+            $this->auditLogRepository->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'app_procurement_request',
+                entityId:    $procurementId,
+                action:      'procurement.submitted',
+                oldValues:   ['status' => ProcurementStatus::DRAFT->value],
+                newValues:   [
+                    'request_number' => $req->requestNumber,
+                    'application'    => $req->applicationName,
+                    'status'         => ProcurementStatus::IN_REVIEW->value,
+                ],
+                ipAddress:   $ip,
+                userAgent:   $userAgent
+            ));
+
+            if (!$inTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if (!$inTx && $this->pdo->inTransaction()) {
+                try {
+                    $this->pdo->rollBack();
+                } catch (\Throwable) {
+                }
+            }
+            throw $e;
         }
 
-        $this->auditLogRepository->record(new RecordAuditLogDto(
-            actorUserId: $actorUserId,
-            entityType:  'app_procurement_request',
-            entityId:    $procurementId,
-            action:      'procurement.submitted',
-            oldValues:   ['status' => ProcurementStatus::DRAFT->value],
-            newValues:   [
-                'request_number' => $req->requestNumber,
-                'application'    => $req->applicationName,
-                'status'         => ProcurementStatus::IN_REVIEW->value,
-            ],
-            ipAddress:   $ip,
-            userAgent:   $userAgent
-        ));
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        if ($this->eventDispatcher !== null) {
+            foreach ($eventsToDispatch as $event) {
+                $this->eventDispatcher->dispatch($event);
+            }
+        }
 
         return $this->getRequestById($procurementId);
     }
@@ -794,18 +822,20 @@ class AppProcurementService
                 }
             }
 
+            /** @var list<object> $eventsToDispatch */
+            $eventsToDispatch = [];
             if ($dto->submitImmediately && $this->eventDispatcher !== null) {
                 $freshReq = $this->procurementRepository->findById($procurementId);
                 if ($freshReq !== null) {
                     $allGates = $this->gateRepository->findByProcurementId($procurementId);
                     foreach ($allGates as $g) {
                         if ($g->status === ProcurementGateStatus::PENDING) {
-                            $this->eventDispatcher->dispatch(new ProcurementGateAssignedEvent(
+                            $eventsToDispatch[] = new ProcurementGateAssignedEvent(
                                 procurement: $freshReq,
                                 gate:        $g,
                                 occurredAt:  $this->clock->now(),
                                 actorUserId: $dto->requesterUserId,
-                            ));
+                            );
                         }
                     }
                 }
@@ -824,6 +854,7 @@ class AppProcurementService
                     'blueprint_id'     => $blueprint->id,
                     'deployment_model' => $dto->deploymentModel->value,
                     'status'           => $initialStatus->value,
+                    'ai_assisted'      => $dto->aiAssisted,
                 ],
                 ipAddress:   $ip,
                 userAgent:   $ua,
@@ -832,8 +863,6 @@ class AppProcurementService
             if (!$inTx && $this->pdo->inTransaction()) {
                 $this->pdo->commit();
             }
-
-            return $this->getRequestById($procurementId);
         } catch (Throwable $e) {
             if (!$inTx && $this->pdo->inTransaction()) {
                 try {
@@ -844,6 +873,15 @@ class AppProcurementService
             }
             throw $e;
         }
+
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        if ($this->eventDispatcher !== null) {
+            foreach ($eventsToDispatch as $event) {
+                $this->eventDispatcher->dispatch($event);
+            }
+        }
+
+        return $this->getRequestById($procurementId);
     }
 
     // =========================================================================
@@ -2976,6 +3014,7 @@ class AppProcurementService
                     && !$this->conditionReferencesUndecidedGate($autoCond, $byKey)
                     && $this->evaluateGateCondition($autoCond, $evalContext)
                 ) {
+                    $autoActorUserId = ($currentReq !== null && $currentReq->requesterUserId > 0) ? $currentReq->requesterUserId : null;
                     $this->gateRepository->updateDecision(
                         id:                     $g->id,
                         status:                 ProcurementGateStatus::APPROVED,
@@ -2984,21 +3023,23 @@ class AppProcurementService
                         decisionComment:        'Automatisch freigegeben gemäß Blueprint-Regel.',
                         aiAssisted:             false,
                         aiSourceAttachmentIds:  [],
-                        decidedByUserId:        $currentReq?->requesterUserId ?? 1,
+                        decidedByUserId:        $autoActorUserId,
                         onBehalfOfUserId:       null,
                         decidedAt:              $nowStr,
                         updatedAt:              $nowStr,
                         approvalsReceivedCount: $g->requiredApprovalsCount
                     );
-                    $this->procurementRepository->insertComment(
-                        procurementId:  $procurementId,
-                        gateInstanceId: $g->id,
-                        userId:         $currentReq?->requesterUserId ?? 1,
-                        commentType:    'system_event',
-                        isInternal:     false,
-                        body:           sprintf('Gate „%s“ wurde automatisch freigegeben gemäß Blueprint-Regel.', $g->gateTitle),
-                        createdAt:      $nowStr
-                    );
+                    if ($autoActorUserId !== null) {
+                        $this->procurementRepository->insertComment(
+                            procurementId:  $procurementId,
+                            gateInstanceId: $g->id,
+                            userId:         $autoActorUserId,
+                            commentType:    'system_event',
+                            isInternal:     false,
+                            body:           sprintf('Gate „%s“ wurde automatisch freigegeben gemäß Blueprint-Regel.', $g->gateTitle),
+                            createdAt:      $nowStr
+                        );
+                    }
                     $this->auditLogRepository->record(new RecordAuditLogDto(
                         actorUserId: null,
                         entityType:  'app_procurement_gate',

@@ -729,28 +729,30 @@ final readonly class TicketAutoCloseService
                 $this->enqueueClosureMail($updatedTicket, $config, $now);
             }
 
-            if ($this->eventDispatcher !== null) {
-                $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
-                    ticket:         $updatedTicket,
-                    previousStatus: $ticket->status,
-                    newStatus:      TicketStatus::CLOSED,
-                    actorUserId:    null,
-                    comment:        $commentBody,
-                    occurredAt:     $now,
-                    ipAddress:      null,
-                    userAgent:      'CLI/cron_ticket_auto_close',
-                    isAutoClose:    true,
-                ));
-            }
-
             $this->pdo->commit();
-            return 'closed';
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+
+        // Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        if ($this->eventDispatcher !== null) {
+            $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
+                ticket:         $updatedTicket,
+                previousStatus: $ticket->status,
+                newStatus:      TicketStatus::CLOSED,
+                actorUserId:    null,
+                comment:        $commentBody,
+                occurredAt:     $now,
+                ipAddress:      null,
+                userAgent:      'CLI/cron_ticket_auto_close',
+                isAutoClose:    true,
+            ));
+        }
+
+        return 'closed';
     }
 
     // =========================================================================

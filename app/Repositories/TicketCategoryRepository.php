@@ -212,6 +212,7 @@ class TicketCategoryRepository
 
     public function insert(SaveCategoryDto $dto): int
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             INSERT INTO `ticket_categories` (
                 `name`, `slug`, `description`, `icon`, `color`,
@@ -220,7 +221,7 @@ class TicketCategoryRepository
             ) VALUES (
                 :name, :slug, :description, :icon, :color,
                 :is_global, :applies_to_tickets, :applies_to_kb,
-                :is_active, :sort_order, NOW(), NOW()
+                :is_active, :sort_order, :created_at, :updated_at
             )
         ");
 
@@ -235,6 +236,8 @@ class TicketCategoryRepository
             ':applies_to_kb'      => $dto->appliesToKb ? 1 : 0,
             ':is_active'          => $dto->isActive ? 1 : 0,
             ':sort_order'         => $dto->sortOrder,
+            ':created_at'         => $nowUtc,
+            ':updated_at'         => $nowUtc,
         ]);
 
         $id = (int) $this->pdo->lastInsertId();
@@ -248,6 +251,7 @@ class TicketCategoryRepository
 
     public function update(int $id, SaveCategoryDto $dto): bool
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `ticket_categories`
             SET `name` = :name,
@@ -260,7 +264,7 @@ class TicketCategoryRepository
                 `applies_to_kb` = :applies_to_kb,
                 `is_active` = :is_active,
                 `sort_order` = :sort_order,
-                `updated_at` = NOW()
+                `updated_at` = :updated_at
             WHERE `id` = :id
         ");
 
@@ -276,6 +280,7 @@ class TicketCategoryRepository
             ':applies_to_kb'      => $dto->appliesToKb ? 1 : 0,
             ':is_active'          => $dto->isActive ? 1 : 0,
             ':sort_order'         => $dto->sortOrder,
+            ':updated_at'         => $nowUtc,
         ]);
 
         if ($updated) {
@@ -287,14 +292,15 @@ class TicketCategoryRepository
 
     public function toggleActive(int $id): bool
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `ticket_categories`
             SET `is_active` = CASE WHEN `is_active` = 1 THEN 0 ELSE 1 END,
-                `updated_at` = NOW()
+                `updated_at` = :updated_at
             WHERE `id` = :id
         ");
 
-        return $stmt->execute([':id' => $id]);
+        return $stmt->execute([':updated_at' => $nowUtc, ':id' => $id]);
     }
 
     public function delete(int $id): bool

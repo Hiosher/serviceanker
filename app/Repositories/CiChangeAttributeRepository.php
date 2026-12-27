@@ -19,11 +19,12 @@ class CiChangeAttributeRepository
         string $plannedValue,
         ?string $previousValue = null
     ): int {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             INSERT INTO `ci_change_attributes` (
                 change_id, ci_id, attribute_key, planned_value, previous_value, created_at
             ) VALUES (
-                :change_id, :ci_id, :attribute_key, :planned_value, :previous_value, NOW()
+                :change_id, :ci_id, :attribute_key, :planned_value, :previous_value, :created_at
             )
         ");
         $stmt->execute([
@@ -32,6 +33,7 @@ class CiChangeAttributeRepository
             'attribute_key'  => $attributeKey,
             'planned_value'  => $plannedValue,
             'previous_value' => $previousValue,
+            'created_at'     => $nowUtc,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -87,15 +89,17 @@ class CiChangeAttributeRepository
 
     public function markApplied(int $id, string $previousValue): void
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `ci_change_attributes`
             SET previous_value = :previous_value,
-                applied_at = NOW()
+                applied_at = :applied_at
             WHERE id = :id
         ");
         $stmt->execute([
             'id'             => $id,
             'previous_value' => $previousValue,
+            'applied_at'     => $nowUtc,
         ]);
     }
 }

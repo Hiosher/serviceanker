@@ -266,7 +266,13 @@ final readonly class LicenseController
 
         try {
             $actorUserId = (int) Session::get('user_id', 0) ?: null;
-            $this->licenseService->unassignLicense($assignmentId, $actorUserId, $request->ip(), $request->userAgent());
+            $this->licenseService->unassignLicense(
+                assignmentId:      $assignmentId,
+                actorUserId:       $actorUserId,
+                ip:                $request->ip(),
+                ua:                $request->userAgent(),
+                expectedLicenseId: $licenseId,
+            );
             Session::flash('success', Translator::trans('cmdb.messages.license_unassigned'));
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('cmdb.messages.license_unassign_error', ['message' => $e->getMessage()]));

@@ -189,13 +189,14 @@ final readonly class KnowledgeBaseController
 
         try {
             $dto = new CreateKbArticleDto(
-                title:     trim((string) $request->input('title', '')),
-                category:  trim((string) $request->input('category', 'Allgemein')),
-                content:   trim((string) $request->input('content', '')),
-                solution:  trim((string) $request->input('solution', '')) ?: null,
-                isPublic:  (bool) $request->input('is_public', 1),
-                authorId:  $userId,
-                keywords:  trim((string) $request->input('keywords', '')) ?: null,
+                title:      trim((string) $request->input('title', '')),
+                category:   trim((string) $request->input('category', 'Allgemein')),
+                content:    trim((string) $request->input('content', '')),
+                solution:   trim((string) $request->input('solution', '')) ?: null,
+                isPublic:   (bool) $request->input('is_public', 1),
+                authorId:   $userId,
+                keywords:   trim((string) $request->input('keywords', '')) ?: null,
+                aiAssisted: filter_var($request->input('ai_assisted', false), FILTER_VALIDATE_BOOL),
             );
 
             $article = $this->kbService->createArticle($dto);

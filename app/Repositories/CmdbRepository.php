@@ -12,6 +12,7 @@ use App\Enums\CiSecurityCriticality;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Enums\KedbStatus;
+use App\Exceptions\ConflictException;
 use App\Models\CiRelationship;
 use App\Models\ConfigurationItem;
 use App\Models\CustomCiType;
@@ -174,12 +175,12 @@ class CmdbRepository
 
     public function findBySerialNumber(string $serialNumber): ?ConfigurationItem
     {
-        $needle = '%' . strtr($serialNumber, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+        $needle = '%' . strtr($serialNumber, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $stmt = $this->pdo->prepare("
             SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
             " . self::CI_JOINS . "
-            WHERE ci.attributes LIKE :serial_number_needle
+            WHERE ci.attributes LIKE :serial_number_needle ESCAPE '!'
         ");
         $stmt->execute([':serial_number_needle' => $needle]);
 
@@ -195,12 +196,12 @@ class CmdbRepository
 
     public function findByMacAddress(string $macAddress): ?ConfigurationItem
     {
-        $needle = '%' . strtr($macAddress, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+        $needle = '%' . strtr($macAddress, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
         $stmt = $this->pdo->prepare("
             SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
             " . self::CI_JOINS . "
-            WHERE ci.attributes LIKE :mac_address_needle
+            WHERE ci.attributes LIKE :mac_address_needle ESCAPE '!'
         ");
         $stmt->execute([':mac_address_needle' => $needle]);
 
@@ -1584,6 +1585,7 @@ class CmdbRepository
                 `cancellation_reason` = :cancellation_reason,
                 `cancelled_at` = :cancelled_at
             WHERE `id` = :id
+              AND `status` = :expected_status
         ");
         $stmt->execute([
             ':status'               => ApprovalStatus::CANCELLED->value,
@@ -1591,7 +1593,11 @@ class CmdbRepository
             ':cancellation_reason'  => $reason,
             ':cancelled_at'         => $ts,
             ':id'                   => $approvalId,
+            ':expected_status'      => ApprovalStatus::PENDING->value,
         ]);
+        if ($stmt->rowCount() === 0) {
+            throw new ConflictException('Die Genehmigungsanfrage wurde bereits entschieden oder zurückgezogen.');
+        }
     }
 
     public function insertApprovalVote(
@@ -1725,6 +1731,7 @@ class CmdbRepository
                     `is_override` = :is_override,
                     `decided_at` = :decided_at
                 WHERE `id` = :id
+                  AND `status` = :expected_status
             ");
             $stmt->execute([
                 ':status'             => $status->value,
@@ -1734,7 +1741,13 @@ class CmdbRepository
                 ':is_override'        => $isOverride ? 1 : 0,
                 ':decided_at'         => $decidedAtUtc->format('Y-m-d H:i:s'),
                 ':id'                 => $approvalId,
+                ':expected_status'    => ApprovalStatus::PENDING->value,
             ]);
+            if ($stmt->rowCount() === 0) {
+                throw new ConflictException('Die Genehmigungsanfrage wurde bereits parallel bearbeitet.');
+            }
+        } catch (ConflictException $e) {
+            throw $e;
         } catch (\Throwable) {
             try {
                 $stmt = $this->pdo->prepare("
@@ -1745,6 +1758,7 @@ class CmdbRepository
                         `decided_by_user_id` = :decided_by_user_id,
                         `decided_at` = :decided_at
                     WHERE `id` = :id
+                      AND `status` = :expected_status
                 ");
                 $stmt->execute([
                     ':status'             => $status->value,
@@ -1753,7 +1767,13 @@ class CmdbRepository
                     ':decided_by_user_id' => $decidedBy,
                     ':decided_at'         => $decidedAtUtc->format('Y-m-d H:i:s'),
                     ':id'                 => $approvalId,
+                    ':expected_status'    => ApprovalStatus::PENDING->value,
                 ]);
+                if ($stmt->rowCount() === 0) {
+                    throw new ConflictException('Die Genehmigungsanfrage wurde bereits parallel bearbeitet.');
+                }
+            } catch (ConflictException $e) {
+                throw $e;
             } catch (\Throwable) {
                 $stmt = $this->pdo->prepare("
                     UPDATE `ticket_approvals`
@@ -1762,14 +1782,19 @@ class CmdbRepository
                         `approver_id` = :approver_id,
                         `decided_at` = :decided_at
                     WHERE `id` = :id
+                      AND `status` = :expected_status
                 ");
                 $stmt->execute([
-                    ':status'      => $status->value,
-                    ':comment'     => $comment,
-                    ':approver_id' => $approverId,
-                    ':decided_at'  => $decidedAtUtc->format('Y-m-d H:i:s'),
-                    ':id'          => $approvalId,
+                    ':status'          => $status->value,
+                    ':comment'         => $comment,
+                    ':approver_id'     => $approverId,
+                    ':decided_at'      => $decidedAtUtc->format('Y-m-d H:i:s'),
+                    ':id'              => $approvalId,
+                    ':expected_status' => ApprovalStatus::PENDING->value,
                 ]);
+                if ($stmt->rowCount() === 0) {
+                    throw new ConflictException('Die Genehmigungsanfrage wurde bereits parallel bearbeitet.');
+                }
             }
         }
     }

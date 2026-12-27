@@ -991,7 +991,7 @@ return [
         'api_key_stored'            => 'API-Schlüssel hinterlegt (leer lassen zum Beibehalten)',
         'api_key_placeholder'       => 'Nur bei externen APIs erforderlich',
         'timeout_label'             => 'Zeitlimit in Sekunden *',
-        'timeout_hint'              => '1 bis 30 Sekunden',
+        'timeout_hint'              => '1 bis 5 Sekunden',
         'temperature_label'         => 'Temperatur *',
         'temperature_hint'          => '0.00 bis 1.00',
         'system_prompt_label'       => 'Standard-Prompt (Fallback)',
@@ -1041,6 +1041,7 @@ return [
             'models_fetch_failed'   => 'Modellliste konnte nicht abgerufen werden: {message}',
             'sample_input_required' => 'Die Testeingabe darf nicht leer sein.',
             'task_test_failed'      => 'Task-Testlauf fehlgeschlagen: {message}',
+            'internal_error'        => 'Interner Serverfehler bei der KI-Verarbeitung. Bitte prüfe das Serverprotokoll.',
         ],
     ],
 ];

@@ -75,37 +75,53 @@ final readonly class WebhookQueueService
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
         $now = $this->clock->now();
 
-        $subId = $this->webhookRepository->insertSubscription(
-            name:                  $name,
-            targetUrl:             $url,
-            httpMethod:            $httpMethod,
-            secretToken:           $dto->secretToken,
-            subscribedEvents:      $events,
-            filterServiceCenterId: $dto->filterServiceCenterId,
-            payloadFormat:         $dto->payloadFormat,
-            isActive:              $dto->isActive,
-            nowUtc:                $now,
-        );
-
-        if ($this->auditLogger !== null) {
-            $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $actorUserId,
-                entityType:  'webhook_subscription',
-                entityId:    $subId,
-                action:      'webhook_subscription_created',
-                oldValues:   null,
-                newValues:   [
-                    'name'           => $name,
-                    'target_url'     => $url,
-                    'payload_format' => $dto->payloadFormat->value,
-                    'events'         => $events,
-                ],
-                ipAddress:   '127.0.0.1',
-                userAgent:   'CLI/App',
-            ));
+        $startedTx = ($this->pdo !== null && !$this->pdo->inTransaction());
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
         }
 
-        return $subId;
+        try {
+            $subId = $this->webhookRepository->insertSubscription(
+                name:                  $name,
+                targetUrl:             $url,
+                httpMethod:            $httpMethod,
+                secretToken:           $dto->secretToken,
+                subscribedEvents:      $events,
+                filterServiceCenterId: $dto->filterServiceCenterId,
+                payloadFormat:         $dto->payloadFormat,
+                isActive:              $dto->isActive,
+                nowUtc:                $now,
+            );
+
+            if ($this->auditLogger !== null) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId,
+                    entityType:  'webhook_subscription',
+                    entityId:    $subId,
+                    action:      'webhook_subscription_created',
+                    oldValues:   null,
+                    newValues:   [
+                        'name'           => $name,
+                        'target_url'     => $url,
+                        'payload_format' => $dto->payloadFormat->value,
+                        'events'         => $events,
+                    ],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/App',
+                ));
+            }
+
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return $subId;
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function updateSubscription(UpdateWebhookSubscriptionDto $dto, int $actorUserId = 0): void
@@ -141,38 +157,54 @@ final readonly class WebhookQueueService
 
         $events = !empty($dto->subscribedEvents) ? $dto->subscribedEvents : ['*'];
 
-        $this->webhookRepository->updateSubscription(
-            id:                    $dto->id,
-            name:                  $name,
-            targetUrl:             $url,
-            httpMethod:            $httpMethod,
-            secretToken:           $preservedSecret,
-            subscribedEvents:      $events,
-            filterServiceCenterId: $dto->filterServiceCenterId,
-            payloadFormat:         $dto->payloadFormat,
-            isActive:              $dto->isActive,
-        );
+        $startedTx = ($this->pdo !== null && !$this->pdo->inTransaction());
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
+        }
 
-        if ($this->auditLogger !== null) {
-            $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $actorUserId,
-                entityType:  'webhook_subscription',
-                entityId:    $dto->id,
-                action:      'webhook_subscription_updated',
-                oldValues:   [
-                    'name'           => $sub->name,
-                    'target_url'     => $sub->targetUrl,
-                    'payload_format' => $sub->payloadFormat->value,
-                ],
-                newValues:   [
-                    'name'           => $name,
-                    'target_url'     => $url,
-                    'payload_format' => $dto->payloadFormat->value,
-                    'events'         => $events,
-                ],
-                ipAddress:   '127.0.0.1',
-                userAgent:   'CLI/App',
-            ));
+        try {
+            $this->webhookRepository->updateSubscription(
+                id:                    $dto->id,
+                name:                  $name,
+                targetUrl:             $url,
+                httpMethod:            $httpMethod,
+                secretToken:           $preservedSecret,
+                subscribedEvents:      $events,
+                filterServiceCenterId: $dto->filterServiceCenterId,
+                payloadFormat:         $dto->payloadFormat,
+                isActive:              $dto->isActive,
+            );
+
+            if ($this->auditLogger !== null) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId,
+                    entityType:  'webhook_subscription',
+                    entityId:    $dto->id,
+                    action:      'webhook_subscription_updated',
+                    oldValues:   [
+                        'name'           => $sub->name,
+                        'target_url'     => $sub->targetUrl,
+                        'payload_format' => $sub->payloadFormat->value,
+                    ],
+                    newValues:   [
+                        'name'           => $name,
+                        'target_url'     => $url,
+                        'payload_format' => $dto->payloadFormat->value,
+                        'events'         => $events,
+                    ],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/App',
+                ));
+            }
+
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
     }
 
@@ -184,19 +216,35 @@ final readonly class WebhookQueueService
         }
 
         $newActive = !$sub->isActive;
-        $this->webhookRepository->toggleSubscription($id, $newActive);
+        $startedTx = ($this->pdo !== null && !$this->pdo->inTransaction());
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
+        }
 
-        if ($this->auditLogger !== null) {
-            $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $actorUserId,
-                entityType:  'webhook_subscription',
-                entityId:    $id,
-                action:      'webhook_subscription_toggled',
-                oldValues:   ['is_active' => $sub->isActive ? 1 : 0],
-                newValues:   ['is_active' => $newActive ? 1 : 0],
-                ipAddress:   '127.0.0.1',
-                userAgent:   'CLI/App',
-            ));
+        try {
+            $this->webhookRepository->toggleSubscription($id, $newActive);
+
+            if ($this->auditLogger !== null) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId,
+                    entityType:  'webhook_subscription',
+                    entityId:    $id,
+                    action:      'webhook_subscription_toggled',
+                    oldValues:   ['is_active' => $sub->isActive ? 1 : 0],
+                    newValues:   ['is_active' => $newActive ? 1 : 0],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/App',
+                ));
+            }
+
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
     }
 
@@ -207,19 +255,35 @@ final readonly class WebhookQueueService
             throw new NotFoundException("Webhook-Abonnement #{$id} nicht gefunden.");
         }
 
-        $this->webhookRepository->deleteSubscription($id);
+        $startedTx = ($this->pdo !== null && !$this->pdo->inTransaction());
+        if ($startedTx) {
+            $this->pdo->beginTransaction();
+        }
 
-        if ($this->auditLogger !== null) {
-            $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: $actorUserId,
-                entityType:  'webhook_subscription',
-                entityId:    $id,
-                action:      'webhook_subscription_deleted',
-                oldValues:   ['name' => $sub->name, 'target_url' => $sub->targetUrl],
-                newValues:   null,
-                ipAddress:   '127.0.0.1',
-                userAgent:   'CLI/App',
-            ));
+        try {
+            $this->webhookRepository->deleteSubscription($id);
+
+            if ($this->auditLogger !== null) {
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId,
+                    entityType:  'webhook_subscription',
+                    entityId:    $id,
+                    action:      'webhook_subscription_deleted',
+                    oldValues:   ['name' => $sub->name, 'target_url' => $sub->targetUrl],
+                    newValues:   null,
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/App',
+                ));
+            }
+
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($startedTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
         }
     }
 

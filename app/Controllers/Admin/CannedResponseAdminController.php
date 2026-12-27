@@ -104,7 +104,7 @@ final readonly class CannedResponseAdminController
     public function store(Request $request): void
     {
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
@@ -144,7 +144,7 @@ final readonly class CannedResponseAdminController
     {
         $itemId      = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
@@ -189,7 +189,7 @@ final readonly class CannedResponseAdminController
     {
         $itemId      = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         try {
             $existing = $this->cannedResponseService->requireById($itemId);
@@ -227,7 +227,7 @@ final readonly class CannedResponseAdminController
     {
         $itemId      = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         try {
             $this->cannedResponseService->deleteCannedResponse(
@@ -247,6 +247,16 @@ final readonly class CannedResponseAdminController
         }
 
         Response::redirect('/admin/canned-responses');
+    }
+
+    private function resolveActorRole(): UserRole
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $baseSlug = (string) Session::get('base_role', $roleSlug);
+        if ($baseSlug === 'admin' && $roleSlug !== 'admin') {
+            return UserRole::TEAMLEAD;
+        }
+        return UserRole::tryFrom($baseSlug) ?? UserRole::REQUESTER;
     }
 }
 

@@ -35,6 +35,7 @@ final readonly class LdapAuthService
         private AuditLoggerService $auditLogger,
         private LdapClientInterface $ldapClient,
         private ClockInterface $clock,
+        private ?\App\Repositories\RoleRepository $roleRepository = null,
     ) {}
 
     /**
@@ -367,7 +368,7 @@ final readonly class LdapAuthService
     private function isPrivilegedRoleId(int $roleId): bool
     {
         try {
-            $repo = new \App\Repositories\RoleRepository($this->pdo);
+            $repo = $this->roleRepository ?? new \App\Repositories\RoleRepository($this->pdo);
             $role = $repo->findById($roleId);
             if ($role === null) {
                 return false;
@@ -394,7 +395,8 @@ final readonly class LdapAuthService
             $perms = $role->permissionSlugs !== [] ? $role->permissionSlugs : $repo->findPermissionSlugsByRoleId($role->id);
             return array_intersect($perms, $dualControlSlugs) !== [];
         } catch (Throwable) {
-            return false;
+            // Fail-Closed: bei DB-/Abfragefehler Rolle konservativ als privilegiert einstufen
+            return true;
         }
     }
 }

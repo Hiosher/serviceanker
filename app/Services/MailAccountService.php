@@ -67,7 +67,7 @@ final class MailAccountService
     public function saveAccount(
         SaveMailAccountDto $dto,
         ?int $existingId = null,
-        int $userId = 1,
+        ?int $userId = null,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'WebGUI',
     ): int {
@@ -172,7 +172,7 @@ final class MailAccountService
 
     public function deleteAccount(
         int $id,
-        int $userId = 1,
+        ?int $userId = null,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'WebGUI',
     ): void {
@@ -210,7 +210,7 @@ final class MailAccountService
     public function toggleStatus(
         int $id,
         string $field,
-        int $userId = 1,
+        ?int $userId = null,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'WebGUI',
     ): void {
@@ -323,7 +323,7 @@ final class MailAccountService
      *
      * @return array{success: bool, message: string}
      */
-    public function sendTestEmail(int $accountId, string $recipientEmail, int $userId = 1): array
+    public function sendTestEmail(int $accountId, string $recipientEmail, ?int $userId = null): array
     {
         $account = $this->mailAccountRepository->findById($accountId);
         if ($account === null) {

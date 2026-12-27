@@ -991,7 +991,7 @@ return [
         'api_key_stored'            => 'API key stored (leave blank to keep)',
         'api_key_placeholder'       => 'Only required for external APIs',
         'timeout_label'             => 'Timeout in seconds *',
-        'timeout_hint'              => '1 to 30 seconds',
+        'timeout_hint'              => '1 to 5 seconds',
         'temperature_label'         => 'Temperature *',
         'temperature_hint'          => '0.00 to 1.00',
         'system_prompt_label'       => 'Default prompt (fallback)',
@@ -1041,6 +1041,7 @@ return [
             'models_fetch_failed'   => 'Failed to retrieve model list: {message}',
             'sample_input_required' => 'Sample input must not be empty.',
             'task_test_failed'      => 'Task test run failed: {message}',
+            'internal_error'        => 'Internal server error during AI processing. Please check the server log.',
         ],
     ],
 ];

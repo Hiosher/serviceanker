@@ -1725,17 +1725,23 @@ class AppProcurementPdfService
             return;
         }
 
-        try {
-            if (empty($this->assigneeLookups['service_centers'])) {
+        // Jede Lookup-Tabelle wird isoliert geladen, damit fehlende optionale Tabellen keine anderen Lookups abbrechen (ARCH-03).
+        if (empty($this->assigneeLookups['service_centers'])) {
+            try {
                 $stmt = $this->pdo->query("SELECT `id`, `name` FROM `service_centers`");
                 if ($stmt !== false) {
                     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                         $this->assigneeLookups['service_centers'][(int) $row['id']] = (string) $row['name'];
                     }
                 }
+            } catch (Throwable) {
+                // Optionale Tabelle in isolierten Test-Fixtures tolerieren
             }
-            if (empty($this->assigneeLookups['positions'])) {
-                $stmt = $this->pdo->query("SELECT `id`, `name`, `code`, `department` FROM `irm_positions`");
+        }
+
+        if (empty($this->assigneeLookups['positions'])) {
+            try {
+                $stmt = $this->pdo->query("SELECT `id`, `name`, `code`, `department` FROM `org_positions`");
                 if ($stmt !== false) {
                     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                         $code = trim((string) ($row['code'] ?? ''));
@@ -1749,16 +1755,26 @@ class AppProcurementPdfService
                         $this->assigneeLookups['positions'][(int) $row['id']] = ((string) $row['name']) . $suffix;
                     }
                 }
+            } catch (Throwable) {
+                // Optionale IRM-Tabelle in isolierten Test-Fixtures tolerieren
             }
-            if (empty($this->assigneeLookups['roles'])) {
+        }
+
+        if (empty($this->assigneeLookups['roles'])) {
+            try {
                 $stmt = $this->pdo->query("SELECT `slug`, `name` FROM `roles`");
                 if ($stmt !== false) {
                     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                         $this->assigneeLookups['roles'][(string) $row['slug']] = (string) $row['name'];
                     }
                 }
+            } catch (Throwable) {
+                // Fallback auf Übersetzungsschlüssel
             }
-            if (empty($this->assigneeLookups['users'])) {
+        }
+
+        if (empty($this->assigneeLookups['users'])) {
+            try {
                 $stmt = $this->pdo->query("SELECT `id`, `first_name`, `last_name` FROM `users`");
                 if ($stmt !== false) {
                     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
@@ -1770,9 +1786,9 @@ class AppProcurementPdfService
                             : Translator::trans('pdf.procurement.values.user_fallback', ['id' => (int) $row['id']]);
                     }
                 }
+            } catch (Throwable) {
+                // Fallback auf Benutzer-ID
             }
-        } catch (Throwable) {
-            // Silently ignore DB errors on lookups fallback
         }
     }
 

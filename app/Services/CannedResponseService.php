@@ -655,7 +655,9 @@ final readonly class CannedResponseService
         }
 
         $actorUser     = ($this->userRepository !== null && $actorUserId > 0) ? $this->userRepository->findById($actorUserId) : null;
-        $isSystemAdmin = $actorUser !== null ? $actorUser->isSystemAdmin() : ($actorRole === UserRole::ADMIN);
+        $isSystemAdmin = $actorUser !== null
+            ? $actorUser->isSystemAdmin()
+            : ($this->userRepository === null && $actorRole === UserRole::ADMIN);
         if ($actorUser !== null && $actorUser->role->isReadOnly()) {
             throw new AuthorizationException('Schreibschutz aktiv: Prüfer dürfen keine Textbausteine verwalten.');
         }
@@ -720,18 +722,19 @@ final readonly class CannedResponseService
             return;
         }
 
-        if ($role === UserRole::ADMIN || $role === UserRole::REVISOR) {
-            return;
-        }
-
         if ($this->userRepository !== null && $userId > 0) {
             $user = $this->userRepository->findById($userId);
             if ($user !== null && $user->isActive) {
+                if ($user->isSystemAdmin() || $user->role === UserRole::REVISOR) {
+                    return;
+                }
                 $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
                 if (in_array('service_center.view_all', $perms, true)) {
                     return;
                 }
             }
+        } elseif ($role === UserRole::ADMIN || $role === UserRole::REVISOR) {
+            return;
         }
 
         if ($userId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenterId, $userId)) {

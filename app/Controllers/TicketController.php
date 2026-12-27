@@ -155,10 +155,9 @@ final readonly class TicketController
             : null;
 
         $roleSlug = (string) Session::get('role_slug', '');
-        $baseRole = (string) Session::get('base_role', '');
         $hasGlobalCenterView = Session::hasPermission('service_center.view_all')
-            || in_array($baseRole, ['admin', 'revisor'], true)
-            || in_array($roleSlug, ['admin', 'revisor'], true);
+            || $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor();
 
         $userCenters = [];
         if ($this->serviceCenterService !== null) {
@@ -971,14 +970,15 @@ final readonly class TicketController
             }
         }
 
+        $isSystemAdmin = ((string) Session::get('role_slug', 'requester') === 'admin');
         $canCollaborate = $hasStaffCenterAccess
             && !$role->isReadOnly()
             && $ticketIsOpen
-            && ($role === UserRole::ADMIN || Session::hasPermission('ticket.collaborate'));
+            && ($isSystemAdmin || Session::hasPermission('ticket.collaborate'));
         $canRequestApproval = $hasStaffCenterAccess
             && !$role->isReadOnly()
             && $ticketIsOpen
-            && ($role === UserRole::ADMIN || Session::hasPermission('ticket.approval.request'));
+            && ($isSystemAdmin || Session::hasPermission('ticket.approval.request'));
 
         $isConfidentialCenter = false;
         if ($this->serviceCenterService !== null) {
@@ -1063,7 +1063,7 @@ final readonly class TicketController
         }
 
         $canViewAuditTrail = Session::isReadOnlyRevisor()
-            || $role === UserRole::ADMIN
+            || $isSystemAdmin
             || Session::hasPermission('audit.view');
         $ticketAuditLogs = [];
         if ($canViewAuditTrail) {
@@ -2275,7 +2275,15 @@ final readonly class TicketController
 
     private function currentUserRole(): UserRole
     {
-        $slug = (string) Session::get('base_role', Session::get('role_slug', UserRole::REQUESTER->value));
-        return UserRole::tryFrom($slug) ?? UserRole::REQUESTER;
+        $roleSlug = (string) Session::get('role_slug', UserRole::REQUESTER->value);
+        if ($roleSlug === 'admin') {
+            return UserRole::ADMIN;
+        }
+        $baseSlug = (string) Session::get('base_role', $roleSlug);
+        if ($baseSlug === 'admin') {
+            // Custom-Rollen mit base_role='admin' erhalten niemals Admin-Wildcard-Rechte
+            return UserRole::TEAMLEAD;
+        }
+        return UserRole::tryFrom($baseSlug) ?? UserRole::REQUESTER;
     }
 }

@@ -66,7 +66,14 @@ class PasswordResetService
         \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'der Kennwort-Reset');
         \App\Core\DemoMode::assertOutboundAllowed('Kennwort-Reset-E-Mails');
 
-        if ($actorUserId !== null && $actorBaseRole !== null && $actorBaseRole !== UserRole::ADMIN) {
+        $actorIsSystemAdmin = ($actorBaseRole === null || $actorBaseRole === UserRole::ADMIN);
+        if ($actorUserId !== null && $actorUserId > 0 && $actorBaseRole === UserRole::ADMIN) {
+            $actorUser = $this->userRepository->findById($actorUserId);
+            if ($actorUser !== null && $actorUser->id === $actorUserId && !$actorUser->isSystemAdmin()) {
+                $actorIsSystemAdmin = false;
+            }
+        }
+        if ($actorUserId !== null && !$actorIsSystemAdmin) {
             if ($user->role === UserRole::ADMIN || $user->role === UserRole::REVISOR) {
                 throw new AuthorizationException(
                     'Zugriff verweigert: Nur Administratoren dürfen einen Kennwort-Reset für privilegierte Konten auslösen.'

@@ -226,11 +226,19 @@ class LicenseComplianceService
         }
     }
 
-    public function unassignLicense(int $assignmentId, ?int $actorUserId = null, ?string $ip = null, ?string $ua = null): void
-    {
+    public function unassignLicense(
+        int $assignmentId,
+        ?int $actorUserId = null,
+        ?string $ip = null,
+        ?string $ua = null,
+        ?int $expectedLicenseId = null,
+    ): void {
         $assignment = $this->licenseRepository->getAssignmentById($assignmentId);
         if ($assignment === null) {
             throw new NotFoundException("Lizenzzuweisung mit ID {$assignmentId} nicht gefunden.");
+        }
+        if ($expectedLicenseId !== null && $assignment->licenseId !== $expectedLicenseId) {
+            throw new NotFoundException("Lizenzzuweisung mit ID {$assignmentId} gehört nicht zur Software-Lizenz #{$expectedLicenseId}.");
         }
 
         $this->beginTransaction();

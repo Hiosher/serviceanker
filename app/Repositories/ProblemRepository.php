@@ -360,9 +360,9 @@ class ProblemRepository
         }
 
         if (!empty($filters['search'])) {
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim((string) $filters['search']));
+            $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim((string) $filters['search']));
             $search = '%' . $escaped . '%';
-            $conditions[] = "(p.`problem_number` LIKE :search1 OR p.`title` LIKE :search2 OR p.`description` LIKE :search3 OR p.`root_cause` LIKE :search4)";
+            $conditions[] = "(p.`problem_number` LIKE :search1 ESCAPE '!' OR p.`title` LIKE :search2 ESCAPE '!' OR p.`description` LIKE :search3 ESCAPE '!' OR p.`root_cause` LIKE :search4 ESCAPE '!')";
             $params[':search1'] = $search;
             $params[':search2'] = $search;
             $params[':search3'] = $search;

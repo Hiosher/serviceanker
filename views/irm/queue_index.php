@@ -111,7 +111,7 @@ $canViewEntitlements = \App\Core\Session::hasPermission('irm.ci.manage_entitleme
                                 </span>
                                 <?php if ($item->manualTicketId !== null): ?>
                                     <div class="irm-queue-ticket-link">
-                                        <a href="<?= e(safe_href('/tickets/' . (int) $item->manualTicketId)) ?>" class="text-mono fw-bold">
+                                        <a href="<?= safe_href('/tickets/' . (int) $item->manualTicketId) ?>" class="text-mono fw-bold">
                                             <?= svg_icon('ticket') ?> <?= e($item->manualTicketNumber ?? ('#' . $item->manualTicketId)) ?>
                                         </a>
                                         <?php if ($ticketStatusEnum !== null): ?>

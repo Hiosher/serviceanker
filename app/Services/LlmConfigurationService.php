@@ -74,12 +74,12 @@ final readonly class LlmConfigurationService
             throw new ValidationException('Der Modellname darf nicht leer sein.');
         }
 
-        if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > 30) {
-            throw new ValidationException('Der Timeout muss zwischen 1 und 30 Sekunden liegen.');
+        if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > AiConfigurationService::MAX_SYNC_TIMEOUT_SECONDS) {
+            throw new ValidationException(\App\Core\Translator::trans('ai.validation.timeout_range'));
         }
 
         if ($dto->temperature < 0.0 || $dto->temperature > 2.0) {
-            throw new ValidationException('Die Temperatur muss zwischen 0.00 und 2.00 liegen.');
+            throw new ValidationException(\App\Core\Translator::trans('ai.validation.temperature_range_global'));
         }
 
         $existing = $this->repository->findConfig();
@@ -89,11 +89,16 @@ final readonly class LlmConfigurationService
         } elseif ($existing !== null && $existing->apiKey !== null && $existing->apiKey !== '') {
             $oldUrl = parse_url($existing->apiUrl);
             $newUrl = parse_url(trim($dto->apiUrl));
-            $sameEndpoint = strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
-                && (int) ($oldUrl['port'] ?? 0) === (int) ($newUrl['port'] ?? 0)
-                && !(strtolower((string) ($oldUrl['scheme'] ?? '')) === 'https' && strtolower((string) ($newUrl['scheme'] ?? '')) !== 'https');
+            $oldScheme = strtolower((string) ($oldUrl['scheme'] ?? ''));
+            $newScheme = strtolower((string) ($newUrl['scheme'] ?? ''));
+            $oldPort = (int) ($oldUrl['port'] ?? ($oldScheme === 'https' ? 443 : 80));
+            $newPort = (int) ($newUrl['port'] ?? ($newScheme === 'https' ? 443 : 80));
+            $sameEndpoint = $existing->provider === $dto->provider
+                && strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
+                && $oldPort === $newPort
+                && !($oldScheme === 'https' && $newScheme !== 'https');
             if (!$sameEndpoint) {
-                throw new ValidationException('Bei Änderung der API-URL (Host/Port/Protokoll) muss ein vorhandener API-Schlüssel aus Sicherheitsgründen neu eingegeben werden.');
+                throw new ValidationException(\App\Core\Translator::trans('ai.validation.api_key_reentry_required'));
             }
             $effectiveApiKey = $existing->apiKey;
         }

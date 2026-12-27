@@ -376,6 +376,9 @@ final class CsatFeedbackLoopTest
             public function findById(int $id): ?User {
                 return $this->test->users[$id] ?? null;
             }
+            public function findPermissionSlugsByRoleId(int $roleId): array {
+                return [];
+            }
         };
 
         $this->slaRepo = new class($this->pdo, $test) extends SlaRepository {
@@ -409,6 +412,50 @@ final class CsatFeedbackLoopTest
 
         // Standard-Nutzer einrichten
         $now = $this->clock->now();
+        $this->users[1] = new User(
+            id:                  1,
+            roleId:              1,
+            role:                UserRole::ADMIN,
+            roleName:            'Administrator',
+            username:            'admin',
+            email:               'admin@example.com',
+            passwordHash:        'hash',
+            firstName:           'System',
+            lastName:            'Admin',
+            department:          'IT',
+            phone:               null,
+            isActive:            true,
+            isAnonymized:        false,
+            anonymizedAt:        null,
+            failedLoginAttempts: 0,
+            lockedUntil:         null,
+            lastLoginAt:         null,
+            createdAt:           $now,
+            updatedAt:           $now,
+            roleSlug:            'admin',
+        );
+        $this->users[50] = new User(
+            id:                  50,
+            roleId:              2,
+            role:                UserRole::TEAMLEAD,
+            roleName:            'Teamlead',
+            username:            'teamlead',
+            email:               'teamlead@example.com',
+            passwordHash:        'hash',
+            firstName:           'Lisa',
+            lastName:            'Leitung',
+            department:          'IT',
+            phone:               null,
+            isActive:            true,
+            isAnonymized:        false,
+            anonymizedAt:        null,
+            failedLoginAttempts: 0,
+            lockedUntil:         null,
+            lastLoginAt:         null,
+            createdAt:           $now,
+            updatedAt:           $now,
+            roleSlug:            'teamlead',
+        );
         $this->users[100] = new User(
             id:                  100,
             roleId:              1,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Enums\ProcurementGateStatus;
+use App\Exceptions\ConflictException;
 use App\Models\AppProcurementClarification;
 use App\Models\AppProcurementGateInstance;
 use App\Models\AppProcurementGateVote;
@@ -173,7 +174,7 @@ class AppProcurementGateRepository
         ?string $decisionComment,
         bool $aiAssisted,
         array $aiSourceAttachmentIds,
-        int $decidedByUserId,
+        ?int $decidedByUserId,
         ?int $onBehalfOfUserId,
         ?string $decidedAt,
         string $updatedAt,
@@ -196,7 +197,7 @@ class AppProcurementGateRepository
         ];
         try {
             $stmt = $this->pdo->prepare(
-                'UPDATE app_procurement_gate_instances
+                "UPDATE app_procurement_gate_instances
                  SET status = :status,
                      form_data_json = :form_data,
                      conditions_text = :conditions,
@@ -209,12 +210,18 @@ class AppProcurementGateRepository
                      decided_at = :decided_at,
                      approvals_received_count = :approvals_count,
                      updated_at = :updated_at
-                 WHERE id = :id'
+                 WHERE id = :id
+                   AND status IN ('pending', 'in_review', 'clarification_requested', 'locked')"
             );
             $stmt->execute($params + [':is_override' => $isOverride ? 1 : 0]);
+            if ($stmt->rowCount() === 0) {
+                throw new ConflictException('Dieses Prüf-Gate wurde bereits parallel entschieden.');
+            }
+        } catch (ConflictException $e) {
+            throw $e;
         } catch (\Throwable) {
             $stmt = $this->pdo->prepare(
-                'UPDATE app_procurement_gate_instances
+                "UPDATE app_procurement_gate_instances
                  SET status = :status,
                      form_data_json = :form_data,
                      conditions_text = :conditions,
@@ -226,9 +233,13 @@ class AppProcurementGateRepository
                      decided_at = :decided_at,
                      approvals_received_count = :approvals_count,
                      updated_at = :updated_at
-                 WHERE id = :id'
+                 WHERE id = :id
+                   AND status IN ('pending', 'in_review', 'clarification_requested', 'locked')"
             );
             $stmt->execute($params);
+            if ($stmt->rowCount() === 0) {
+                throw new ConflictException('Dieses Prüf-Gate wurde bereits parallel entschieden.');
+            }
         }
     }
 

@@ -106,7 +106,7 @@ final readonly class MacroAdminController
     public function store(Request $request): void
     {
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
@@ -147,7 +147,7 @@ final readonly class MacroAdminController
     {
         $macroId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         $scRaw = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && is_numeric($scRaw) && (int) $scRaw > 0)
@@ -190,7 +190,7 @@ final readonly class MacroAdminController
     {
         $macroId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         try {
             $existing = $this->macroExecutionService->requireById($macroId);
@@ -228,7 +228,7 @@ final readonly class MacroAdminController
     {
         $macroId     = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
 
         try {
             $this->macroExecutionService->deleteMacro(
@@ -320,6 +320,16 @@ final readonly class MacroAdminController
         }
 
         return $definitions;
+    }
+
+    private function resolveActorRole(): UserRole
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $baseSlug = (string) Session::get('base_role', $roleSlug);
+        if ($baseSlug === 'admin' && $roleSlug !== 'admin') {
+            return UserRole::TEAMLEAD;
+        }
+        return UserRole::tryFrom($baseSlug) ?? UserRole::REQUESTER;
     }
 }
 

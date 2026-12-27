@@ -468,13 +468,13 @@ LOGROTATE;
         <httpProtocol>
             <customHeaders>
                 <remove name="X-Powered-By" />
-                <add name="X-Frame-Options" value="SAMEORIGIN" />
+                <add name="X-Frame-Options" value="DENY" />
                 <add name="X-Content-Type-Options" value="nosniff" />
                 <add name="Referrer-Policy" value="strict-origin-when-cross-origin" />
-                <add name="Permissions-Policy" value="camera=(), microphone=(), geolocation=()" />
+                <add name="Permissions-Policy" value="geolocation=(), microphone=(), camera=(), payment=(), usb=()" />
                 <add name="Cross-Origin-Opener-Policy" value="same-origin" />
                 <add name="Cross-Origin-Resource-Policy" value="same-origin" />
-                <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" />
+                <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" />
             </customHeaders>
         </httpProtocol>
     </system.webServer>

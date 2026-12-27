@@ -42,5 +42,6 @@ final readonly class CreateProcurementRequestDto
         public ?int $replacesProcurementId = null,
         public ?string $vendorContactName = null,
         public ?string $vendorContactEmail = null,
+        public bool $aiAssisted = false,
     ) {}
 }

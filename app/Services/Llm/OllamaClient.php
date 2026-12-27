@@ -620,9 +620,12 @@ final class OllamaClient
             $headers
         ));
 
+        // Harte synchrone Timeout-Obergrenze gemäß Leitplanke 3 (1–5 s, AI-09) – greift auch für Altwerte in der DB
+        $effectiveTimeout = max(1, min(\App\Services\AiConfigurationService::MAX_SYNC_TIMEOUT_SECONDS, $timeoutSeconds));
+
         if ($this->httpTransport !== null) {
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: $allowPrivate, resolveDns: false, contextLabel: 'LLM API-URL');
-            return ($this->httpTransport)($method, $url, $headers, $payload, $timeoutSeconds);
+            return ($this->httpTransport)($method, $url, $headers, $payload, $effectiveTimeout);
         }
 
         $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: $allowPrivate, resolveDns: true, contextLabel: 'LLM API-URL', requireDnsResolution: true);
@@ -638,8 +641,8 @@ final class OllamaClient
 
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_TIMEOUT, $timeoutSeconds);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(2, $timeoutSeconds));
+        curl_setopt($ch, CURLOPT_TIMEOUT, $effectiveTimeout);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, min(2, $effectiveTimeout));
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 

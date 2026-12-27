@@ -186,8 +186,12 @@ final readonly class TicketEmailService
         if ($this->serviceCenterRepository !== null) {
             $center = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
             if ($center !== null && $center->isConfidential) {
-                $hasGlobalView = in_array($dto->authorRole, [UserRole::ADMIN, UserRole::REVISOR], true)
-                    || in_array('service_center.view_all', $this->userRepository->findPermissionSlugsByRoleId($this->userRepository->findById($dto->authorId)?->roleId ?? 0), true);
+                $authorUser = $this->userRepository->findById($dto->authorId);
+                $hasGlobalView = $authorUser !== null
+                    ? ($authorUser->isSystemAdmin()
+                        || $authorUser->role === UserRole::REVISOR
+                        || in_array('service_center.view_all', $this->userRepository->findPermissionSlugsByRoleId($authorUser->roleId), true))
+                    : false;
                 if (!$hasGlobalView && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->authorId)) {
                     throw new AuthorizationException('Du besitzt keine Berechtigung zum Versenden von E-Mails für vertrauliche Service-Center-Tickets.');
                 }

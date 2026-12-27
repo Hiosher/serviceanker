@@ -479,6 +479,9 @@ final readonly class MacroExecutionService
             $this->pdo->beginTransaction();
         }
 
+        /** @var list<object> $eventsToDispatch */
+        $eventsToDispatch = [];
+
         try {
             foreach ($macro->actions as $action) {
                 switch ($action->actionType) {
@@ -577,7 +580,7 @@ final readonly class MacroExecutionService
 
                         $currentTicket = $this->requireTicketById($currentTicket->id);
 
-                        $this->eventDispatcher->dispatch(new TicketStatusChangedEvent(
+                        $eventsToDispatch[] = new TicketStatusChangedEvent(
                             ticket:         $currentTicket,
                             previousStatus: $previousStatus,
                             newStatus:      $targetStatus,
@@ -586,7 +589,7 @@ final readonly class MacroExecutionService
                             occurredAt:     $now,
                             ipAddress:      $dto->ipAddress,
                             userAgent:      $dto->userAgent,
-                        ));
+                        );
 
                         $newValues['status'] = $targetStatus->value;
                         if ($resolutionSummary !== $oldValues['resolution_summary']) {
@@ -943,6 +946,11 @@ final readonly class MacroExecutionService
             throw $e;
         }
 
+        // Gesammelte Domain-Events erst nach erfolgreichem Commit dispatchen (ARCH-05)
+        foreach ($eventsToDispatch as $event) {
+            $this->eventDispatcher->dispatch($event);
+        }
+
         return $this->requireTicketById($ticket->id);
     }
 
@@ -1098,7 +1106,7 @@ final readonly class MacroExecutionService
         }
 
         $actorUser     = ($actorUserId > 0) ? $this->userRepository->findById($actorUserId) : null;
-        $isSystemAdmin = $actorUser !== null ? $actorUser->isSystemAdmin() : ($actorRole === UserRole::ADMIN);
+        $isSystemAdmin = $actorUser !== null && $actorUser->isSystemAdmin();
         if ($actorUser !== null && $actorUser->role->isReadOnly()) {
             throw new AuthorizationException('Schreibschutz aktiv: Prüfer dürfen keine Aktions-Makros verwalten.');
         }

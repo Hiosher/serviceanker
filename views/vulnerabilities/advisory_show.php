@@ -113,6 +113,7 @@ $newCiIdList = array_keys($newCiIds);
         <div class="card-body">
             <form method="post" action="/vulnerabilities/advisories/<?= (int) $advisory->id ?>/triage" class="form-stack">
                 <?= \App\Core\Csrf::tokenField() ?>
+                <input type="hidden" name="ai_assisted" id="tr_ai_assisted" value="0">
                 <div class="grid-two-col">
                     <div class="form-group mb-0">
                         <label for="tr_decision"><?= _e('vulnerabilities.triage.col_triage_status') ?> *</label>

@@ -79,6 +79,16 @@ final readonly class PasswordResetController
 
     public function submitResetPassword(Request $request, string $token): void
     {
+        $limit = RateLimiter::attempt('auth_reset_password', $request->ip(), maxAttempts: 10, windowSeconds: 900);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect('/password-reset/' . urlencode($token));
+            return;
+        }
+
         $password = (string) $request->input('password', '');
         $passwordConfirmation = (string) $request->input('password_confirmation', '');
 

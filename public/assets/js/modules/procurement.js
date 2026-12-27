@@ -237,6 +237,13 @@ function initWizardForm() {
                         }
                     });
 
+                    if (filledCount > 0) {
+                        const aiFlag = document.getElementById('intake_ai_assisted');
+                        if (aiFlag) {
+                            aiFlag.value = '1';
+                        }
+                    }
+
                     updateConditionalFields();
                     const modelLabel = payload.model_used || t('procurement.ai_intake_model_fallback', {}, 'KI');
                     statusAi.textContent =

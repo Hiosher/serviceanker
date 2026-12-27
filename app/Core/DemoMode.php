@@ -63,6 +63,7 @@ final class DemoMode
         '/admin/llm',
         '/admin/settings/ai',
         '/admin/gdpr',
+        '/admin/vulnerabilities',
     ];
 
     /** @var list<string> Zusätzliche schreibende Infrastruktur-/Integrations-Endpunkte (POST/PUT/PATCH/DELETE gesperrt) */
@@ -71,6 +72,10 @@ final class DemoMode
         '/api/scim',
         '/api/cmdb/external',
         '/api/v1/cmdb/ingest',
+        '/api/v1/cmdb/sbom/ingest',
+        '/api/v1/cmdb/cis',
+        '/api/v1/vulnerabilities/ingest',
+        '/api/admin/vulnerabilities',
         '/api/v1/inbound/monitoring-alert',
         '/api/admin/mail-accounts',
         '/api/admin/mail',
@@ -319,8 +324,14 @@ final class DemoMode
             return false;
         }
 
-        return self::matchesAnyPrefix($path, self::READ_ONLY_INTEGRATION_PREFIXES)
-            || self::matchesAnyPrefix($path, self::BLOCKED_WRITE_PREFIXES);
+        if (self::matchesAnyPrefix($path, self::READ_ONLY_INTEGRATION_PREFIXES)
+            || self::matchesAnyPrefix($path, self::BLOCKED_WRITE_PREFIXES)) {
+            return true;
+        }
+
+        // Dynamische Outbound-Sync-Endpunkte (z. B. OSV-Sync pro CI) im Demo-Modus blockieren (SEC-11)
+        $normalized = '/' . ltrim(trim($path), '/');
+        return preg_match('#^/cmdb/\d+/sbom/osv-sync/?$#', $normalized) === 1;
     }
 
     /**

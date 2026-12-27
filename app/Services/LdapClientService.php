@@ -535,7 +535,15 @@ class LdapClientService implements LdapClientInterface
 
     private function configureTls(mixed $conn, bool $verifyCert, ?string $caCertPath): void
     {
-        $reqCertOpt = $verifyCert
+        $appEnv = strtolower(trim((string) \App\Core\Env::get('APP_ENV', 'production')));
+        $isDevOrTest = in_array($appEnv, ['local', 'dev', 'development', 'testing'], true);
+        if (!$verifyCert && !$isDevOrTest) {
+            throw new \App\Exceptions\ValidationException(
+                'Das Deaktivieren der LDAP-TLS-Zertifikatsprüfung ist außerhalb expliziter Entwicklungs-/Testumgebungen unzulässig.'
+            );
+        }
+
+        $reqCertOpt = ($verifyCert || !$isDevOrTest)
             ? (defined('LDAP_OPT_X_TLS_DEMAND') ? LDAP_OPT_X_TLS_DEMAND : 2)
             : (defined('LDAP_OPT_X_TLS_NEVER') ? LDAP_OPT_X_TLS_NEVER : 0);
 

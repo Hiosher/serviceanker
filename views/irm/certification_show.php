@@ -130,7 +130,7 @@ $allPhase2AutoResolved = $isCombined
             </button>
         <?php endif; ?>
         <?php if ($canExportCsv): ?>
-            <a href="<?= e(safe_href('/irm/certification/' . (int) $campaign->id . '/export')) ?>" class="btn btn-sm btn-outline">
+            <a href="<?= safe_href('/irm/certification/' . (int) $campaign->id . '/export') ?>" class="btn btn-sm btn-outline">
                 <?= svg_icon('download') ?> <?= _e('irm.certification_show.btn_export_csv') ?>
             </a>
         <?php endif; ?>

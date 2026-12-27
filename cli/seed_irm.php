@@ -83,9 +83,10 @@ try {
         'username'                 => $dbUser,
         'password'                 => $dbPass,
         'socket'                   => \App\Core\Env::get('DB_SOCKET'),
-        'trust_server_certificate' => \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', 'true'),
+        'trust_server_certificate' => \App\Core\Env::get('DB_TRUST_SERVER_CERTIFICATE', $isDevOrTest ? 'true' : 'false'),
         'encrypt'                  => \App\Core\Env::get('DB_ENCRYPT', 'true'),
-        'ssl_mode'                 => \App\Core\Env::get('DB_SSL_MODE', 'prefer'),
+        'ssl_mode'                 => \App\Core\Env::get('DB_SSL_MODE', $isDevOrTest ? 'prefer' : 'require'),
+        'ssl_ca'                   => \App\Core\Env::get('DB_SSL_CA'),
     ]);
 } catch (Throwable $e) {
     fwrite(STDERR, "[FEHLER] Datenbankverbindung fehlgeschlagen ({$driver}): " . $e->getMessage() . PHP_EOL);
@@ -107,10 +108,10 @@ echo " ServiceAnker - Database Seeder: Identity & Rights Management" . PHP_EOL;
 echo " (Feature 014: IRM / IGA - Stellen, Rechte, Soll, Reviews)   " . PHP_EOL;
 echo "=============================================================" . PHP_EOL;
 
-// Prüfen ob IRM-Tabellen existieren (dialektunabhängig)
+// Prüfen ob IRM-Tabellen existieren (dialektunabhängig über MySQL, PgSQL, SQLSrv & SQLite, ARCH-04)
 $hasIrmTables = false;
 try {
-    $hasIrmTables = $pdo->query("SELECT 1 FROM \"org_positions\" WHERE 1 = 0") !== false;
+    $hasIrmTables = $pdo->query('SELECT 1 FROM org_positions WHERE 1 = 0') !== false;
 } catch (Throwable) {
     $hasIrmTables = false;
 }

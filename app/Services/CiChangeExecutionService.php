@@ -138,14 +138,15 @@ class CiChangeExecutionService
                 $val = $item->plannedValue;
                 $prev = null;
 
+                $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
                 if (str_starts_with($key, 'attribut:')) {
                     $attrKey = substr($key, strlen('attribut:'));
                     $attrs = $ci->attributes ?? [];
                     $prev = isset($attrs[$attrKey]) ? (string) $attrs[$attrKey] : '';
                     $attrs[$attrKey] = $val;
 
-                    $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET attributes = :attrs, updated_at = NOW() WHERE id = :id");
-                    $stmt->execute(['attrs' => json_encode($attrs), 'id' => $ci->id]);
+                    $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET attributes = :attrs, updated_at = :updated_at WHERE id = :id");
+                    $stmt->execute(['attrs' => json_encode($attrs), 'updated_at' => $nowUtc, 'id' => $ci->id]);
                 } else {
                     $allowedCols = ['name', 'location', 'ip_address', 'status', 'asset_tag'];
                     if (!in_array($key, $allowedCols, true)) {
@@ -160,8 +161,8 @@ class CiChangeExecutionService
                         default      => '',
                     };
 
-                    $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$key}` = :val, updated_at = NOW() WHERE id = :id");
-                    $stmt->execute(['val' => $val, 'id' => $ci->id]);
+                    $stmt = $this->pdo->prepare("UPDATE `configuration_items` SET `{$key}` = :val, updated_at = :updated_at WHERE id = :id");
+                    $stmt->execute(['val' => $val, 'updated_at' => $nowUtc, 'id' => $ci->id]);
                 }
 
                 $this->changeAttributeRepository->markApplied($item->id, $prev ?? '');

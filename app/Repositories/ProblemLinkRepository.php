@@ -246,7 +246,7 @@ class ProblemLinkRepository
      */
     public function searchIncidentsForProblem(string $query, int $limit = 10, ?array $allowedServiceCenterIds = null): array
     {
-        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($query));
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($query));
         $search = '%' . $escaped . '%';
         $scCondition = '';
         if ($allowedServiceCenterIds !== null) {
@@ -258,7 +258,7 @@ class ProblemLinkRepository
             FROM `tickets`
             WHERE `type` = 'incident'
               {$scCondition}
-              AND (`ticket_number` LIKE :s1 OR `title` LIKE :s2)
+              AND (`ticket_number` LIKE :s1 ESCAPE '!' OR `title` LIKE :s2 ESCAPE '!')
             ORDER BY id DESC
             LIMIT " . (int) $limit);
 
@@ -272,7 +272,7 @@ class ProblemLinkRepository
      */
     public function searchProblems(string $query, int $limit = 10, ?array $allowedServiceCenterIds = null): array
     {
-        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], trim($query));
+        $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($query));
         $search = '%' . $escaped . '%';
         $scCondition = '';
         if ($allowedServiceCenterIds !== null) {
@@ -282,7 +282,7 @@ class ProblemLinkRepository
         $stmt = $this->pdo->prepare("
             SELECT id, problem_number, title, status, priority
             FROM `problems`
-            WHERE (`problem_number` LIKE :s1 OR `title` LIKE :s2)
+            WHERE (`problem_number` LIKE :s1 ESCAPE '!' OR `title` LIKE :s2 ESCAPE '!')
               {$scCondition}
             ORDER BY id DESC
             LIMIT " . (int) $limit);

@@ -408,15 +408,45 @@ final readonly class ChangeController
 
             $change = $this->changeService->createChange($dto);
 
-            // Falls Change aus einem Problem heraus erstellt wurde, Problem verknüpfen (nur bei Problem-Berechtigung)
+            // Falls Change aus einem Problem heraus erstellt wurde, Problem verknüpfen
+            // (SEC-04 + ARCH-06: vertrauliche SC-Prüfung auf dem Ziel-Problem + atomare Transaktion & Audit-Trail)
             $canLinkProblem = $isSystemAdmin
                 || Session::hasPermission('problem.edit')
                 || Session::hasPermission('problem.create');
             if ($problemId > 0 && $canLinkProblem && $this->problemRepository !== null) {
                 try {
-                    $this->problemRepository->update($problemId, ['change_id' => $change->id], new DateTimeImmutable('now', $utc));
+                    $problem = $this->problemRepository->findById($problemId);
+                    if ($problem !== null && $this->canAccessChangeServiceCenter($problem->serviceCenterId, $userId)) {
+                        $nowUtc = new DateTimeImmutable('now', $utc);
+                        $pdo = Database::getConnection();
+                        $startedTx = !$pdo->inTransaction();
+                        if ($startedTx) {
+                            $pdo->beginTransaction();
+                        }
+                        try {
+                            $this->problemRepository->update($problemId, ['change_id' => $change->id], $nowUtc);
+                            $this->auditLogRepository->insert(new \App\DTOs\RecordAuditLogDto(
+                                actorUserId: $userId > 0 ? $userId : null,
+                                entityType:  'problem',
+                                entityId:    $problemId,
+                                action:      'problem_linked_to_change',
+                                oldValues:   ['change_id' => $problem->changeId],
+                                newValues:   ['change_id' => $change->id, 'change_number' => $change->changeNumber],
+                                ipAddress:   $request->ip(),
+                                userAgent:   $request->userAgent(),
+                            ), $nowUtc);
+                            if ($startedTx && $pdo->inTransaction()) {
+                                $pdo->commit();
+                            }
+                        } catch (Throwable $linkErr) {
+                            if ($startedTx && $pdo->inTransaction()) {
+                                $pdo->rollBack();
+                            }
+                            throw $linkErr;
+                        }
+                    }
                 } catch (Throwable) {
-                    // Kein Blocker
+                    // Kein Blocker für bereits angelegten Change
                 }
             }
 

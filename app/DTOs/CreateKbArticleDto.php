@@ -16,5 +16,6 @@ final readonly class CreateKbArticleDto
         public bool $isPublic,
         public int $authorId,
         public ?string $keywords = null,
+        public bool $aiAssisted = false,
     ) {}
 }

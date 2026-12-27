@@ -23,7 +23,7 @@ final class AiPromptSanitizer
      * Interne XML-Delimiter-Tags, die ausschließlich für die Prompt-Isolation genutzt werden
      * und niemals als generierte Endanwender-Antwort zurückgegeben oder gecacht werden dürfen.
      */
-    private const INTERNAL_DELIMITER_PATTERN = '/<\/?(?:ticket_stream|ticket_context|ticket_data|resolved_ticket|ticket_title|ticket_number|ticket_status|customer_name|initial_description|conversation_history|task_instructions|resolution_summary|problem_description|resolution_notes|user_search_query|vendor_document|target_form_schema|agent_guidance|sample_input)\b[^>]*>/i';
+    private const INTERNAL_DELIMITER_PATTERN = '/<\/?(?:ticket_stream|ticket_context|ticket_data|resolved_ticket|ticket_title|ticket_number|ticket_status|customer_name|initial_description|conversation_history|task_instructions|resolution_summary|problem_description|resolution_notes|user_search_query|vendor_document|target_form_schema|agent_guidance|sample_input|untrusted_advisory|inventory_summary)\b[^>]*>/i';
 
     /**
      * Bereinigt unvertrauenswürdigen Kontext (optional inkl. PII-Maskierung & Namens-Redaktion) vor Übergabe an ein LLM.

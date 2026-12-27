@@ -562,8 +562,73 @@ $standaloneH1Allowed = array_flip([
     'views/feedback/show.php',
     'views/feedback/success.php',
     'views/maintenance.php',
-    'views/procurement/export_dossier.php',
 ]);
+
+// Legacy-Ratchets (Zero-New-Violations): Bestehende Altlasten sind gedeckelt; neue Verstöße schlagen sofort fehl (DOC-07)
+$legacyProcToolbarAllowed = array_flip([
+    'views/admin/procurement_blueprints/form.php',
+    'views/admin/procurement_blueprints/index.php',
+    'views/procurement/_test_matrix.php',
+    'views/procurement/create.php',
+    'views/procurement/edit.php',
+    'views/procurement/show.php',
+]);
+
+$legacyMissingStrictTypesViews = array_flip([
+    'views/auth/forgot_password.php',
+    'views/auth/login.php',
+    'views/auth/mfa.php',
+    'views/auth/reset_invalid.php',
+    'views/auth/reset_password.php',
+    'views/dashboard/partials/navigation_tiles.php',
+    'views/errors/http_error.php',
+    'views/errors/module_disabled.php',
+    'views/feedback/invalid.php',
+    'views/feedback/success.php',
+    'views/kb/index.php',
+    'views/kb/show.php',
+    'views/layouts/app.php',
+    'views/layouts/guest.php',
+    'views/maintenance.php',
+    'views/partials/broadcast_banner.php',
+    'views/partials/sidebar.php',
+    'views/partials/status_badge.php',
+    'views/profile/deputies.php',
+    'views/profile/index.php',
+    'views/profile/mfa.php',
+    'views/requester/dashboard.php',
+    'views/status/index.php',
+    'views/tickets/create_incident.php',
+    'views/tickets/create_request.php',
+    'views/tickets/index.php',
+    'views/tickets/partials/create_attachments_card.php',
+    'views/tickets/show.php',
+]);
+
+$legacyInlineStyleCaps = [
+    'views/cmdb/topology.php' => 2,
+    'views/contracts/show.php' => 1,
+    'views/layouts/app.php' => 3,
+    'views/licenses/index.php' => 1,
+    'views/licenses/show.php' => 2,
+    'views/major_incidents/index.php' => 39,
+    'views/major_incidents/pir.php' => 36,
+    'views/major_incidents/war_room.php' => 68,
+    'views/problems/create.php' => 16,
+    'views/problems/index.php' => 20,
+    'views/problems/show.php' => 109,
+    'views/procurement/_test_matrix.php' => 13,
+    'views/procurement/create.php' => 10,
+    'views/procurement/edit.php' => 13,
+    'views/procurement/index.php' => 2,
+    'views/procurement/reporting.php' => 3,
+    'views/procurement/reporting_blueprint.php' => 2,
+    'views/procurement/select_blueprint.php' => 2,
+    'views/procurement/show.php' => 68,
+    'views/tickets/create_request.php' => 7,
+    'views/tickets/show.php' => 282,
+    'views/vulnerabilities/show.php' => 1,
+];
 
 $viewIter = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($rootDir . '/views', FilesystemIterator::SKIP_DOTS)
@@ -590,7 +655,7 @@ foreach ($viewFiles as $viewPath) {
         }
     }
 
-    if ($relView !== 'views/procurement/export_dossier.php' && stripos($viewContent, '<style') !== false) {
+    if (stripos($viewContent, '<style') !== false) {
         $guiViolations[] = "$relView: Unerlaubtes <style>-Tag gefunden (§ 2)";
     }
 
@@ -602,7 +667,7 @@ foreach ($viewFiles as $viewPath) {
         $guiViolations[] = "$relView: Inline-Event-Handler '" . trim($mEv[0]) . "' gefunden (§ 7.3)";
     }
 
-    if ($relView !== 'views/procurement/export_dossier.php' && $relView !== 'views/layouts/app.php') {
+    if ($relView !== 'views/layouts/app.php') {
         if (preg_match_all('/(?<!&)#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/', $viewContent, $hexMatches, PREG_OFFSET_CAPTURE)) {
             foreach ($hexMatches[0] as [$hexVal, $offset]) {
                 $prefix = substr($viewContent, max(0, $offset - 8), 8);
@@ -612,6 +677,25 @@ foreach ($viewFiles as $viewPath) {
                 }
             }
         }
+    }
+
+    if (preg_match('/\be\s*\(\s*safe_href\s*\(/', $viewContent)) {
+        $guiViolations[] = "$relView: Doppeltes Escaping e(safe_href(...)) gefunden – safe_href() escaped bereits HTML-sicher (§ 7.2, GUI-01)";
+    }
+
+    if (!isset($legacyProcToolbarAllowed[$relView]) && preg_match('/\bproc-toolbar(?:-actions)?\b/', $viewContent, $mProcTb)) {
+        $guiViolations[] = "$relView: Verbotene modul-spezifische Toolbar-Klasse '{$mProcTb[0]}' gefunden – bitte .page-toolbar / .action-group verwenden (§ 4.6, DOC-07)";
+    }
+
+    $viewHead = implode("\n", array_slice(explode("\n", $viewContent), 0, 5));
+    if (!isset($legacyMissingStrictTypesViews[$relView]) && !str_contains($viewHead, 'declare(strict_types=1);')) {
+        $guiViolations[] = "$relView: Fehlende declare(strict_types=1);-Deklaration im View-Kopf (ADR § 1, DOC-07)";
+    }
+
+    $inlineStyleCount = preg_match_all('/\bstyle\s*=\s*["\']/', $viewContent);
+    $inlineStyleCap = $legacyInlineStyleCaps[$relView] ?? 0;
+    if ($inlineStyleCount > $inlineStyleCap) {
+        $guiViolations[] = "$relView: Neue Inline-style=\"...\"-Attribute gefunden ({$inlineStyleCount} > erlaubtes Altbestand-Limit {$inlineStyleCap}, § 7.3, DOC-07)";
     }
 
     if (preg_match('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{2190}-\x{21FF}]/u', $viewContent)) {
@@ -671,7 +755,14 @@ foreach ($viewFiles as $viewPath) {
     }
 }
 
-// 11b. Verbindliches Toast-System über Controller/App & Frontend-JS-Module prüfen (F-111)
+// 11b. Verbindliches Toast-System & Du-Tonalität über Controller/App & Frontend-JS-Module prüfen (F-111, DOC-07)
+$legacyFormalToneServices = array_flip([
+    'app/Services/AppProcurementService.php',
+    'app/Services/AppProcurementBlueprintService.php',
+    'app/Services/AppProcurementTestService.php',
+    'app/Services/UserQuickLinkService.php',
+]);
+
 $appToastIter = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($rootDir . '/app', FilesystemIterator::SKIP_DOTS)
 );
@@ -686,6 +777,18 @@ foreach ($appToastIter as $appFile) {
     }
     if ($relApp !== 'app/Core/Session.php' && preg_match("/Session::getFlash\(\s*['\"](?:success|error|danger|warning|info)['\"]/", $appContent)) {
         $guiViolations[] = "$relApp: Manuelles Session::getFlash() für Standard-Meldungen umgeht das einheitliche Toast-System (§ 5.9.2, F-111)";
+    }
+    if (str_starts_with($relApp, 'app/Services/') && !isset($legacyFormalToneServices[$relApp])) {
+        foreach (explode("\n", $appContent) as $svcLine) {
+            $trimmedSvc = ltrim($svcLine);
+            if (str_starts_with($trimmedSvc, '//') || str_starts_with($trimmedSvc, '*') || str_starts_with($trimmedSvc, '/*')) {
+                continue;
+            }
+            if (preg_match('/[\'\"][^\'\"]*\b(Sie|Ihnen|Ihre|Ihrer|Ihren|Ihrem|Ihr)\b[^\'\"]*[\'\"]/u', $svcLine, $mSvcSie)) {
+                $guiViolations[] = "$relApp: Formelle Anrede '{$mSvcSie[1]}' in Service-String gefunden – bitte informelles 'Du' verwenden (§ 6, DOC-07)";
+                break;
+            }
+        }
     }
 }
 
@@ -763,6 +866,103 @@ foreach ($appIter as $appFile) {
     if (str_starts_with($relApp, 'app/Controllers/') && preg_match('/\$_FILES\s*\[/', $appContent)) {
         $securityViolations[] = "$relApp: Direkter \$_FILES-Zugriff im Controller gefunden (stets \$request->file() nutzen)";
     }
+    if (preg_match('/\b(?:FROM|JOIN|INTO|UPDATE|TABLE)\s+[`"\[]?(?:irm_positions|irm_position_assignments)\b/i', $appContent, $mGhostTbl)) {
+        $securityViolations[] = "$relApp: SQL-Verweis auf nicht-existierende Tabelle '{$mGhostTbl[0]}' gefunden (korrekt: org_positions / user_positions, ARCH-03)";
+    }
+}
+
+// 12b-2. System-Admin-Isolation (`SEC-01`/`SEC-02`), Session-Schutz (`SEC-06`) & strenge KI-Timeouts (`AI-09`)
+$userRepoContent = (string) file_get_contents($rootDir . '/app/Repositories/UserRepository.php');
+if (preg_match('/function\s+countActiveAdmins\b.*?return\s+\(int\)/s', $userRepoContent, $mAdminCnt)) {
+    $countAdminCode = (string) preg_replace('/\/\/[^\n]*|\/\*.*?\*\//s', '', $mAdminCnt[0]);
+    if (str_contains($countAdminCode, 'base_role')) {
+        $securityViolations[] = "app/Repositories/UserRepository.php: countActiveAdmins() darf ausschließlich r.slug = 'admin' zählen, niemals base_role (SEC-02)";
+    }
+}
+
+$userCtrlContent = (string) file_get_contents($rootDir . '/app/Controllers/Admin/UserController.php');
+if (preg_match('/function\s+resolveActorBaseRole\b.*?\n    \}/s', $userCtrlContent, $mActorRole)
+    && !str_contains($mActorRole[0], "=== 'admin'")) {
+    $securityViolations[] = "app/Controllers/Admin/UserController.php: resolveActorBaseRole() muss role_slug === 'admin' erzwingen und Custom-Rollen mit base_role='admin' herabstufen (SEC-01)";
+}
+
+$indexPhpContent = (string) file_get_contents($rootDir . '/public/index.php');
+if (!str_contains($indexPhpContent, 'topology|blast-radius')) {
+    $securityViolations[] = "public/index.php: Session-geschützte Browser-API /api/v1/cmdb/{id}/(topology|blast-radius) darf nicht vom Session-Start ausgeschlossen werden (SEC-06)";
+}
+
+require_once $rootDir . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register($rootDir);
+if (\App\Services\AiConfigurationService::MAX_SYNC_TIMEOUT_SECONDS > 5) {
+    $securityViolations[] = "app/Services/AiConfigurationService.php: MAX_SYNC_TIMEOUT_SECONDS darf maximal 5 Sekunden betragen (Leitplanke 3, AI-09)";
+}
+foreach (\App\Enums\AiTask::cases() as $aiTaskCase) {
+    if ($aiTaskCase->defaultTimeoutSeconds() > 5) {
+        $securityViolations[] = "app/Enums/AiTask.php: Standard-Timeout für '{$aiTaskCase->value}' ({$aiTaskCase->defaultTimeoutSeconds()}s) überschreitet das strenge Limit von 5s (AI-09)";
+    }
+}
+$llmViewContent = (string) file_get_contents($rootDir . '/views/admin/llm/index.php');
+if (preg_match('/name="timeout_seconds"[^>]*max="30"/', $llmViewContent)) {
+    $securityViolations[] = "views/admin/llm/index.php: timeout_seconds darf maximal max=\"5\" zulassen (Leitplanke 3, AI-09)";
+}
+
+// 12b-3. Welle-2-Guardrails: Portabilität (kein NOW(), keine Geistertabellen in TRANSFER_ORDER),
+// keine UserRole::ADMIN-DTO-Defaults, keine TX im UserRepository, Rate-Limits & IIS-Header
+foreach (['app/Repositories', 'app/Services'] as $nowScanDir) {
+    $nowIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootDir . '/' . $nowScanDir));
+    foreach ($nowIt as $f) {
+        if (!$f->isFile() || $f->getExtension() !== 'php') {
+            continue;
+        }
+        $rel = str_replace($rootDir . '/', '', $f->getPathname());
+        $srcNoComments = (string) preg_replace('/\/\/[^\n]*|\/\*.*?\*\//s', '', (string) file_get_contents($f->getPathname()));
+        if (preg_match('/\bNOW\s*\(\s*\)/', $srcNoComments)) {
+            $securityViolations[] = "$rel: MySQL-spezifisches NOW() gefunden – parametrisierten UTC-Zeitstempel verwenden (ARCH-09)";
+        }
+    }
+}
+
+$dtoIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rootDir . '/app/DTOs'));
+foreach ($dtoIt as $f) {
+    if (!$f->isFile() || $f->getExtension() !== 'php') {
+        continue;
+    }
+    $rel = str_replace($rootDir . '/', '', $f->getPathname());
+    $src = (string) file_get_contents($f->getPathname());
+    if (preg_match('/=\s*UserRole::ADMIN\b/', $src)) {
+        $securityViolations[] = "$rel: Unsicherer Default-Parameter '= UserRole::ADMIN' in DTO gefunden (SEC-03)";
+    }
+}
+
+if (preg_match('/->beginTransaction\s*\(/', $userRepoContent)) {
+    $securityViolations[] = "app/Repositories/UserRepository.php: Repositories dürfen keine beginTransaction()-Steuerung enthalten (ARCH-10)";
+}
+
+$llmApiCtrlContent = (string) file_get_contents($rootDir . '/app/Controllers/Api/LlmApiController.php');
+if (!str_contains($llmApiCtrlContent, 'RateLimiter::attempt(')) {
+    $securityViolations[] = "app/Controllers/Api/LlmApiController.php: Rate-Limiting via RateLimiter::attempt() fehlt auf KI-Admin-API-Endpunkten (AI-05)";
+}
+
+$pwResetCtrlContent = (string) file_get_contents($rootDir . '/app/Controllers/PasswordResetController.php');
+if (!str_contains($pwResetCtrlContent, "RateLimiter::attempt('auth_reset_password'")) {
+    $securityViolations[] = "app/Controllers/PasswordResetController.php: Rate-Limiting fehlt auf submitResetPassword() (SEC-12)";
+}
+
+$oidcCtrlContent = (string) file_get_contents($rootDir . '/app/Controllers/Admin/OidcSecurityController.php');
+if (preg_match('/echo\s+json_encode\s*\(/', $oidcCtrlContent)) {
+    $securityViolations[] = "app/Controllers/Admin/OidcSecurityController.php: Direkte JSON-Ausgabe via echo json_encode() statt Response::json() (ARCH-11)";
+}
+
+$transferOrder = (new \App\Services\DatabaseMigrationService())->getTableTransferOrder();
+foreach (['data_transfer_profiles', 'data_transfer_logs', 'system_modules'] as $ghostTable) {
+    if (in_array($ghostTable, $transferOrder, true)) {
+        $securityViolations[] = "app/Services/DatabaseMigrationService.php: Nicht-existierende Geistertabelle '{$ghostTable}' in TRANSFER_ORDER gefunden (ARCH-07)";
+    }
+}
+
+$bareMetalContent = (string) file_get_contents($rootDir . '/app/Services/BareMetalSetupService.php');
+if (str_contains($bareMetalContent, 'value="SAMEORIGIN"') || str_contains($bareMetalContent, "frame-ancestors 'self'")) {
+    $securityViolations[] = "app/Services/BareMetalSetupService.php: Fallback-IIS-web.config nutzt veraltetes SAMEORIGIN/frame-ancestors 'self' statt DENY/'none' (SEC-13)";
 }
 
 // 12c. Strikte CSP ohne 'unsafe-inline' in script-src sowie Apache Header setifempty (Schutz von CSP: sandbox)
@@ -1061,7 +1261,7 @@ if (!empty($errors)) {
     foreach ($errors as $error) {
         echo $error . PHP_EOL . PHP_EOL;
     }
-    echo "Bitte aktualisieren Sie 'docs/TECHNICAL_DOCUMENTATION.md', 'docs/ADMIN_MANUAL.md', 'docs/USER_MANUAL.md' bzw. 'docs/roadmap.md', bevor Sie Änderungen committen." . PHP_EOL;
+    echo "Bitte aktualisiere 'docs/TECHNICAL_DOCUMENTATION.md', 'docs/ADMIN_MANUAL.md', 'docs/USER_MANUAL.md' bzw. 'docs/roadmap.md', bevor du Änderungen committest." . PHP_EOL;
     exit(1);
 }
 

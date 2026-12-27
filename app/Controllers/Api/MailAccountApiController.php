@@ -47,7 +47,8 @@ final readonly class MailAccountApiController
     {
         $id             = (int) $request->param('id');
         $recipientEmail = trim((string) $request->input('recipient_email', ''));
-        $userId         = (int) (Session::get('user_id') ?? 0);
+        $rawUserId      = (int) (Session::get('user_id') ?? 0);
+        $userId         = $rawUserId > 0 ? $rawUserId : null;
 
         if ($id <= 0) {
             Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_account_id'), 400);

@@ -29,7 +29,7 @@ use Throwable;
  * und aufgabenspezifische KI-Profile (AiTask, F-025 / F-046).
  *
  * Setzt die KI-Leitplanken aus docs/ai_guidelines.md technisch durch:
- * - Leitplanke 3 (Resilienz & Graceful Degradation): Strikte Timeout-Begrenzung (1–30s) und
+ * - Leitplanke 3 (Resilienz & Graceful Degradation): Strikte synchrone Timeout-Begrenzung (1–5 s) und
  *   sofortiger Null-Rückfall bei deaktiviertem SystemModule::AI_ASSISTANT.
  * - Leitplanke 5 (Revisionssicherheit): Alle Konfigurations- und System-Prompt-Änderungen
  *   werden atomar im Audit-Log protokolliert (ohne API-Keys im Klartext zu exponieren).
@@ -182,13 +182,18 @@ final readonly class AiConfigurationService
     }
 
     /**
+     * Harte Obergrenze für synchrone Web-LLM-Aufrufe gemäß Leitplanke 3 (`docs/ai_guidelines.md`, AI-09).
+     */
+    public const MAX_SYNC_TIMEOUT_SECONDS = 5;
+
+    /**
      * Löst effektiven Provider, Ziel-URL und API-Key für einen Task auf.
      *
      * Sicherheits- & Protokollinvarianten:
      * - Besitzt der Task keine eigene `apiUrl`, erbt er sowohl URL als auch Provider-Protokoll (`ollama` vs.
      *   `openai_compatible`) der globalen Konfiguration – verhindert 404/Protokollfehler bei globalem OpenAI-Backend.
      * - Anti-Credential-Rebinding: Der globale API-Key wird bei abweichender Task-URL nur dann weitergegeben,
-     *   wenn Host, Port und TLS-Niveau identisch zur globalen Konfiguration sind.
+     *   wenn Provider, Host, Port und TLS-Niveau identisch zur globalen Konfiguration sind.
      *
      * @return array{provider: \App\Enums\LlmProvider, apiUrl: string, apiKey: ?string}
      */
@@ -204,7 +209,12 @@ final readonly class AiConfigurationService
         }
 
         $apiKey = null;
-        if ($global->apiKey !== null && $global->apiKey !== '' && self::isSameEndpoint($global->apiUrl, $customUrl)) {
+        if (
+            $global->apiKey !== null
+            && $global->apiKey !== ''
+            && $global->provider === $taskConfig->provider
+            && self::isSameEndpoint($global->apiUrl, $customUrl)
+        ) {
             $apiKey = $global->apiKey;
         }
 
@@ -288,7 +298,7 @@ final readonly class AiConfigurationService
             throw new ValidationException(Translator::trans('ai.validation.model_name_required'));
         }
 
-        if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > 30) {
+        if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > self::MAX_SYNC_TIMEOUT_SECONDS) {
             throw new ValidationException(Translator::trans('ai.validation.timeout_range'));
         }
 
@@ -307,11 +317,8 @@ final readonly class AiConfigurationService
 
         $effectiveApiKey = ($dto->apiKey !== null && trim($dto->apiKey) !== '') ? trim($dto->apiKey) : null;
         if ($effectiveApiKey === null && $existing !== null && $existing->apiKey !== null && $existing->apiKey !== '') {
-            $oldUrl = parse_url($existing->apiUrl);
-            $newUrl = parse_url(trim($dto->apiUrl));
-            $sameEndpoint = strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
-                && (int) ($oldUrl['port'] ?? 0) === (int) ($newUrl['port'] ?? 0)
-                && !(strtolower((string) ($oldUrl['scheme'] ?? '')) === 'https' && strtolower((string) ($newUrl['scheme'] ?? '')) !== 'https');
+            $sameEndpoint = $existing->provider === $dto->provider
+                && self::isSameEndpoint($existing->apiUrl, trim($dto->apiUrl));
             if (!$sameEndpoint) {
                 throw new ValidationException(Translator::trans('ai.validation.api_key_reentry_required'));
             }
@@ -385,7 +392,7 @@ final readonly class AiConfigurationService
             throw new ValidationException(Translator::trans('ai.validation.max_tokens_range'));
         }
 
-        if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > 30) {
+        if ($dto->timeoutSeconds < 1 || $dto->timeoutSeconds > self::MAX_SYNC_TIMEOUT_SECONDS) {
             throw new ValidationException(Translator::trans('ai.validation.timeout_range'));
         }
 
@@ -532,7 +539,12 @@ final readonly class AiConfigurationService
         }
 
         $endpoint = self::resolveEndpointForTask($taskConfig, $global);
-        $isJson = ($task === AiTask::SMART_SEARCH || $task === AiTask::TICKET_TRIAGE || $task === AiTask::PROCUREMENT_DOC_ANALYSIS);
+        $isJson = in_array($task, [
+            AiTask::SMART_SEARCH,
+            AiTask::TICKET_TRIAGE,
+            AiTask::PROCUREMENT_DOC_ANALYSIS,
+            AiTask::VULNERABILITY_TRIAGE_DRAFT,
+        ], true);
         $effectiveSystemPrompt = self::resolveEffectiveSystemPrompt($taskConfig->systemPrompt, $task, $effectiveLocale);
         $boundedSample = AiPromptSanitizer::truncateBudget($sampleInput, 4000);
         $safeSampleInput = AiPromptSanitizer::sanitizeUntrustedInput(

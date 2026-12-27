@@ -499,22 +499,38 @@ final readonly class StatusPageService
         }
 
         try {
-            $stmt = $this->pdo->prepare("
-                SELECT sib.id
-                FROM service_incidents_broadcasts sib
-                LEFT JOIN tickets t ON (sib.title LIKE CONCAT('%', t.ticket_number, '%') OR sib.title LIKE CONCAT('%', t.title, '%'))
-                WHERE t.id = :ticket_id
-                  AND sib.status != 'resolved'
-            ");
-            $stmt->execute([':ticket_id' => $ticketId]);
-            $extraIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
-            foreach ($extraIds as $extraId) {
-                $bId = (int) $extraId;
-                if (!in_array($bId, $resolvedIds, true)) {
-                    try {
-                        $this->resolveBroadcast($bId, $actorUserId, enforceScope: false);
-                    } catch (Throwable) {
-                        // Resilient
+            $tStmt = $this->pdo->prepare("SELECT `ticket_number`, `title` FROM `tickets` WHERE `id` = :ticket_id LIMIT 1");
+            $tStmt->execute([':ticket_id' => $ticketId]);
+            $ticketRow = $tStmt->fetch(PDO::FETCH_ASSOC);
+            if (is_array($ticketRow)) {
+                $tNum = trim((string) ($ticketRow['ticket_number'] ?? ''));
+                $tTitle = trim((string) ($ticketRow['title'] ?? ''));
+                $likeClauses = [];
+                $likeParams = [];
+                if ($tNum !== '') {
+                    $likeClauses[] = "sib.title LIKE :tnum ESCAPE '!'";
+                    $likeParams[':tnum'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $tNum) . '%';
+                }
+                if ($tTitle !== '') {
+                    $likeClauses[] = "sib.title LIKE :ttitle ESCAPE '!'";
+                    $likeParams[':ttitle'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $tTitle) . '%';
+                }
+                if ($likeClauses !== []) {
+                    $stmt = $this->pdo->prepare(
+                        "SELECT sib.id FROM service_incidents_broadcasts sib WHERE sib.status != 'resolved' AND ("
+                        . implode(' OR ', $likeClauses) . ")"
+                    );
+                    $stmt->execute($likeParams);
+                    $extraIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                    foreach ($extraIds as $extraId) {
+                        $bId = (int) $extraId;
+                        if (!in_array($bId, $resolvedIds, true)) {
+                            try {
+                                $this->resolveBroadcast($bId, $actorUserId, enforceScope: false);
+                            } catch (Throwable) {
+                                // Resilient
+                            }
+                        }
                     }
                 }
             }

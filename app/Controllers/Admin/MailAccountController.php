@@ -54,7 +54,8 @@ final readonly class MailAccountController
 
     public function store(Request $request): void
     {
-        $userId    = (int) (Session::get('user_id') ?? 0);
+        $rawUserId = (int) (Session::get('user_id') ?? 0);
+        $userId    = $rawUserId > 0 ? $rawUserId : null;
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -99,7 +100,8 @@ final readonly class MailAccountController
     public function update(Request $request): void
     {
         $id        = (int) $request->param('id');
-        $userId    = (int) (Session::get('user_id') ?? 0);
+        $rawUserId = (int) (Session::get('user_id') ?? 0);
+        $userId    = $rawUserId > 0 ? $rawUserId : null;
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -128,7 +130,8 @@ final readonly class MailAccountController
     {
         $id        = (int) $request->param('id');
         $field     = (string) $request->input('field', 'is_ingest_enabled');
-        $userId    = (int) (Session::get('user_id') ?? 0);
+        $rawUserId = (int) (Session::get('user_id') ?? 0);
+        $userId    = $rawUserId > 0 ? $rawUserId : null;
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
@@ -145,7 +148,8 @@ final readonly class MailAccountController
     public function delete(Request $request): void
     {
         $id        = (int) $request->param('id');
-        $userId    = (int) (Session::get('user_id') ?? 0);
+        $rawUserId = (int) (Session::get('user_id') ?? 0);
+        $userId    = $rawUserId > 0 ? $rawUserId : null;
         $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 

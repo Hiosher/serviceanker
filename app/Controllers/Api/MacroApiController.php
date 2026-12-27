@@ -46,7 +46,7 @@ final readonly class MacroApiController
         }
 
         $userId = (int) Session::get('user_id', 0);
-        $role   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $role   = $this->resolveActorRole();
         if (!$role->isStaff() && $role !== UserRole::REVISOR) {
             Response::jsonError(Translator::trans('admin_templates.api.macros.forbidden_canned'), 403);
         }
@@ -124,7 +124,7 @@ final readonly class MacroApiController
         }
 
         $userId = (int) Session::get('user_id', 0);
-        $role = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $role = $this->resolveActorRole();
         if (!$role->isStaff() && $role !== UserRole::REVISOR) {
             Response::jsonError(Translator::trans('admin_templates.api.macros.forbidden_macros'), 403);
         }
@@ -168,7 +168,7 @@ final readonly class MacroApiController
         }
 
         $actorUserId = (int) Session::get('user_id', 0);
-        $actorRole   = UserRole::tryFrom((string) Session::get('base_role', Session::get('role_slug', 'requester'))) ?? UserRole::REQUESTER;
+        $actorRole   = $this->resolveActorRole();
         $macroId     = (int) $request->input('macro_id', 0);
 
         $versionRaw = $request->input('expected_version') ?? $request->input('version');
@@ -256,6 +256,19 @@ final readonly class MacroApiController
             Session::flash('error', Translator::trans('admin_templates.api.macros.error', ['message' => $e->getMessage()]));
             Response::redirect('/tickets/' . $ticketId);
         }
+    }
+
+    private function resolveActorRole(): UserRole
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin') {
+            return UserRole::ADMIN;
+        }
+        $baseSlug = (string) Session::get('base_role', $roleSlug);
+        if ($baseSlug === 'admin') {
+            return UserRole::TEAMLEAD;
+        }
+        return UserRole::tryFrom($baseSlug) ?? UserRole::REQUESTER;
     }
 }
 

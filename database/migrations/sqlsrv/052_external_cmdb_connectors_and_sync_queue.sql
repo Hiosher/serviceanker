@@ -106,7 +106,7 @@ BEGIN
         [created_at] DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         [resolved_at] DATETIME2 NULL,
         CONSTRAINT [fk_conflict_ci] FOREIGN KEY ([ci_id]) REFERENCES [configuration_items] ([id]) ON DELETE CASCADE,
-        CONSTRAINT [fk_conflict_queue] FOREIGN KEY ([queue_id]) REFERENCES [cmdb_sync_queue] ([id]) ON DELETE SET NULL,
+        CONSTRAINT [fk_conflict_queue] FOREIGN KEY ([queue_id]) REFERENCES [cmdb_sync_queue] ([id]) ON DELETE NO ACTION,
         CONSTRAINT [fk_conflict_resolver] FOREIGN KEY ([resolved_by]) REFERENCES [users] ([id]) ON DELETE SET NULL
     );
 END;

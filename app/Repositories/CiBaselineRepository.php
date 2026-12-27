@@ -42,11 +42,12 @@ class CiBaselineRepository
         string $status,
         int $createdBy
     ): int {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             INSERT INTO `ci_baselines` (
                 baseline_number, name, description, service_ci_id, status, created_by, created_at, updated_at
             ) VALUES (
-                :baseline_number, :name, :description, :service_ci_id, :status, :created_by, NOW(), NOW()
+                :baseline_number, :name, :description, :service_ci_id, :status, :created_by, :created_at, :updated_at
             )
         ");
         $stmt->execute([
@@ -56,6 +57,8 @@ class CiBaselineRepository
             'service_ci_id'   => $serviceCiId,
             'status'          => $status,
             'created_by'      => $createdBy,
+            'created_at'      => $nowUtc,
+            'updated_at'      => $nowUtc,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -212,12 +215,13 @@ class CiBaselineRepository
 
     public function updateStatus(int $id, string $status, ?int $approvedBy = null, ?string $approvedAt = null): void
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `ci_baselines`
             SET status = :status,
                 approved_by = COALESCE(:approved_by, approved_by),
                 approved_at = COALESCE(:approved_at, approved_at),
-                updated_at = NOW()
+                updated_at = :updated_at
             WHERE id = :id
         ");
         $stmt->execute([
@@ -225,6 +229,7 @@ class CiBaselineRepository
             'status'      => $status,
             'approved_by' => $approvedBy,
             'approved_at' => $approvedAt,
+            'updated_at'  => $nowUtc,
         ]);
     }
 

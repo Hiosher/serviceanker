@@ -22,11 +22,12 @@ class CiDriftRepository
         ?string $actualValue,
         string $status = 'detected'
     ): int {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             INSERT INTO `ci_drifts` (
                 ci_id, baseline_id, change_id, drift_type, field_name, expected_value, actual_value, status, detected_at
             ) VALUES (
-                :ci_id, :baseline_id, :change_id, :drift_type, :field_name, :expected_value, :actual_value, :status, NOW()
+                :ci_id, :baseline_id, :change_id, :drift_type, :field_name, :expected_value, :actual_value, :status, :detected_at
             )
         ");
         $stmt->execute([
@@ -38,6 +39,7 @@ class CiDriftRepository
             'expected_value' => $expectedValue,
             'actual_value'   => $actualValue,
             'status'         => $status,
+            'detected_at'    => $nowUtc,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -215,12 +217,13 @@ class CiDriftRepository
 
     public function resolve(int $id, string $status, int $resolvedBy, ?string $resolutionNotes): void
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `ci_drifts`
             SET status = :status,
                 resolved_by = :resolved_by,
                 resolution_notes = :resolution_notes,
-                resolved_at = NOW()
+                resolved_at = :resolved_at
             WHERE id = :id
         ");
         $stmt->execute([
@@ -228,6 +231,7 @@ class CiDriftRepository
             'status'           => $status,
             'resolved_by'      => $resolvedBy,
             'resolution_notes' => $resolutionNotes,
+            'resolved_at'      => $nowUtc,
         ]);
     }
 }

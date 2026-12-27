@@ -460,7 +460,7 @@ class LdapSyncService
                     );
                 } else {
                     foreach ($candidatesToDeactivate as $eu) {
-                        if ($eu->role->value === 'admin' && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+                        if ($eu->isSystemAdmin() && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
                             $warnings[] = "Systemadministrator '{$eu->username}' wird trotz Abwesenheit im LDAP nicht deaktiviert (mindestens zwei aktive Administratoren für 4AP erforderlich).";
                             continue;
                         }
@@ -715,8 +715,8 @@ class LdapSyncService
             $perms = $role->permissionSlugs !== [] ? $role->permissionSlugs : $repo->findPermissionSlugsByRoleId($role->id);
             return array_intersect($perms, $dualControlSlugs) !== [];
         } catch (Throwable) {
-            // In isolierten Tests mit Mock-PDO ohne roles-Tabelle tolerieren
-            return false;
+            // Fail-Closed: bei DB-/Abfragefehler Rolle konservativ als privilegiert einstufen
+            return true;
         }
     }
 

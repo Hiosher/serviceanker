@@ -1122,9 +1122,12 @@ final class UserRoleManagementTest
                 return new Role(12, 'special_agent', 'Special Agent', null, false, UserRole::AGENT, $this->now);
             }
             public function countAssignedUsers(int $roleId): int { return 5; /* 5 Benutzer verknüpft! */ }
+            public function findPermissionSlugsByRoleId(int $roleId): array { return []; }
         };
 
-        $permRepo = new class($this->pdo) extends PermissionRepository {};
+        $permRepo = new class($this->pdo) extends PermissionRepository {
+            public function findDualControlSlugs(): array { return []; }
+        };
         $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
 
         $caught = false;
@@ -1151,12 +1154,15 @@ final class UserRoleManagementTest
                 return new Role(15, 'temp_role', 'Temp Role', null, false, UserRole::REQUESTER, $this->now);
             }
             public function countAssignedUsers(int $roleId): int { return 0; }
+            public function findPermissionSlugsByRoleId(int $roleId): array { return []; }
             public function delete(int $id): void {
                 $this->delRef = $id;
             }
         };
 
-        $permRepo = new class($this->pdo) extends PermissionRepository {};
+        $permRepo = new class($this->pdo) extends PermissionRepository {
+            public function findDualControlSlugs(): array { return []; }
+        };
         $service = new RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
 
         $service->deleteRole(15, 1, '127.0.0.1', 'Test');

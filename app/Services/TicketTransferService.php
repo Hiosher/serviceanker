@@ -59,12 +59,12 @@ final readonly class TicketTransferService
         }
 
         $permissions = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
-        $hasTransferPerm = in_array('ticket.transfer_center', $permissions, true) || $actor->role === UserRole::ADMIN;
+        $hasTransferPerm = in_array('ticket.transfer_center', $permissions, true) || $actor->isSystemAdmin();
         if (!$hasTransferPerm) {
             throw new AuthorizationException('Du besitzt keine Berechtigung zum Verschieben von Tickets (ticket.transfer_center fehlt).');
         }
 
-        $hasViewAllPerm = in_array('service_center.view_all', $permissions, true) || $actor->role === UserRole::ADMIN;
+        $hasViewAllPerm = in_array('service_center.view_all', $permissions, true) || $actor->isSystemAdmin();
         if (!$hasViewAllPerm && !$this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $dto->actorUserId)) {
             throw new AuthorizationException('Du bist nicht Mitglied des Quell-Service-Centers dieses Tickets.');
         }

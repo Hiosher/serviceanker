@@ -21,6 +21,6 @@ CREATE TABLE [password_resets] (
     INDEX [idx_password_resets_user] ([user_id]),
     INDEX [idx_password_resets_expires] ([expires_at], [used_at]),
     CONSTRAINT [fk_password_resets_user] FOREIGN KEY ([user_id]) REFERENCES [users] ([id]) ON DELETE CASCADE,
-    CONSTRAINT [fk_password_resets_creator] FOREIGN KEY ([created_by_user_id]) REFERENCES [users] ([id]) ON DELETE SET NULL
+    CONSTRAINT [fk_password_resets_creator] FOREIGN KEY ([created_by_user_id]) REFERENCES [users] ([id]) ON DELETE NO ACTION
 ) ;
 

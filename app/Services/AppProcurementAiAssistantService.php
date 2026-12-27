@@ -84,9 +84,25 @@ class AppProcurementAiAssistantService
 
         if ($serviceCenterId !== null && $serviceCenterId > 0) {
             $sc = $this->serviceCenterRepository->findById($serviceCenterId);
-            if ($sc !== null && !$sc->aiEnabled) {
+            if ($sc === null || !$sc->aiEnabled) {
                 return false;
             }
+            return true;
+        }
+
+        // Fail-Closed ohne explizite Service-Center-ID (AI-03): mindestens ein aktives Center muss KI erlauben
+        try {
+            $activeCenters = $this->serviceCenterRepository->findAllActive();
+            if ($activeCenters !== []) {
+                foreach ($activeCenters as $center) {
+                    if ($center->aiEnabled) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        } catch (Throwable) {
+            return false;
         }
 
         return true;
@@ -202,10 +218,27 @@ class AppProcurementAiAssistantService
             $apiUrl   = $endpoint['apiUrl'];
             $provider = $endpoint['provider'];
 
-            // Vertrauliche Service-Center dürfen keine Hersteller-/AVV-/TOM-Dokumente an externe Cloud-LLMs senden (HIGH-06)
-            if ($provider !== LlmProvider::OLLAMA && $serviceCenterId !== null && $serviceCenterId > 0) {
-                $scObj = $this->serviceCenterRepository->findById($serviceCenterId);
-                if ($scObj !== null && $scObj->isConfidential) {
+            // Vertrauliche Service-Center (sowie unbestimmter SC-Kontext ohne öffentliches KI-Center, AI-03)
+            // dürfen keine Hersteller-/AVV-/TOM-Dokumente an externe Cloud-LLMs senden (HIGH-06)
+            if ($provider !== LlmProvider::OLLAMA) {
+                $cloudAllowed = false;
+                if ($serviceCenterId !== null && $serviceCenterId > 0) {
+                    $scObj = $this->serviceCenterRepository->findById($serviceCenterId);
+                    $cloudAllowed = ($scObj !== null && $scObj->aiEnabled && !$scObj->isConfidential);
+                } else {
+                    try {
+                        $activeCenters = $this->serviceCenterRepository->findAllActive();
+                        foreach ($activeCenters as $activeCenter) {
+                            if ($activeCenter->aiEnabled && !$activeCenter->isConfidential) {
+                                $cloudAllowed = true;
+                                break;
+                            }
+                        }
+                    } catch (Throwable) {
+                        $cloudAllowed = false;
+                    }
+                }
+                if (!$cloudAllowed) {
                     return new ProcurementAiPrefillResultDto(
                         success:             false,
                         suggestedFields:     [],

@@ -33,8 +33,9 @@ final readonly class TemplateApiController
         try {
             $template = $this->templateService->getTemplateById($templateId);
 
-            $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-            $isAdminOrTemplateMgr = in_array($baseRole, ['admin', 'revisor'], true)
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $isSystemAdminOrRevisor = $roleSlug === 'admin' || Session::isReadOnlyRevisor();
+            $isAdminOrTemplateMgr = $isSystemAdminOrRevisor
                 || Session::hasPermission('template.view')
                 || Session::hasPermission('template.manage');
 
@@ -52,7 +53,7 @@ final readonly class TemplateApiController
                 $template->defaultServiceCenterId !== null
                 && $template->defaultServiceCenterId > 0
                 && $this->serviceCenterRepository !== null
-                && !in_array($baseRole, ['admin', 'revisor'], true)
+                && !$isSystemAdminOrRevisor
                 && !Session::hasPermission('service_center.view_all')
             ) {
                 $sc = $this->serviceCenterRepository->findById($template->defaultServiceCenterId);

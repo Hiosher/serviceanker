@@ -594,8 +594,8 @@ final readonly class ProcurementEmailService
                 return true;
             }
         } catch (Throwable) {
-            // In Minimaltests ohne service_centers-Tabelle fortfahren
-            return true;
+            // Fail-Closed: bei Vertraulichkeitsprüfung im Fehlerfall Inbound nicht zulassen
+            return false;
         }
 
         if ($matchedViaHeader) {

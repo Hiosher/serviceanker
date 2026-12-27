@@ -504,13 +504,15 @@ class UserRepository
 
     public function countActiveAdmins(): int
     {
+        // Nur die eingebaute System-Admin-Rolle (`roles.slug = 'admin'`) zählt gegen MIN_ACTIVE_ADMINS,
+        // da Custom-Rollen mit `base_role = 'admin'` keine 4AP-/System-Admin-Sonderrechte besitzen (SEC-02).
         $stmt = $this->pdo->query("
             SELECT COUNT(DISTINCT u.`id`)
             FROM `users` u
             INNER JOIN `roles` r ON r.`id` = u.`role_id`
             WHERE u.`is_active` = 1
               AND u.`is_anonymized` = 0
-              AND (r.`slug` = 'admin' OR r.`base_role` = 'admin')
+              AND r.`slug` = 'admin'
         ");
 
         return (int) $stmt->fetchColumn();
@@ -1142,6 +1144,15 @@ class UserRepository
             ':updated_at'     => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
             ':id'             => $userId,
         ]);
+
+        if (!$enabled) {
+            try {
+                $stmtReset = $this->pdo->prepare("UPDATE `users` SET `last_totp_time_step` = NULL WHERE `id` = :id");
+                $stmtReset->execute([':id' => $userId]);
+            } catch (\Throwable) {
+                // Tolerieren falls Minimal-/Mock-Schema Migration 097 noch nicht enthält
+            }
+        }
     }
 
     public function resetTotp(int $userId): void
@@ -1149,84 +1160,66 @@ class UserRepository
         $this->updateTotp($userId, null, false, null);
     }
 
-    public function consumeRecoveryCode(int $userId, string $codeHash, ?string $legacyHash = null): bool
+    /**
+     * Reserviert atomar einen TOTP-Zeitschritt (floor(epoch/30)) direkt auf `users.last_totp_time_step` (SEC-05).
+     *
+     * @return bool|null true = Zeitschritt atomar beansprucht, false = Replay abgelehnt, null = Spalte/Tabelle fehlt (Legacy-Mock)
+     */
+    public function claimTotpTimeStep(int $userId, int $timeStep, DateTimeImmutable $nowUtc): ?bool
     {
-        $startedTx = false;
-        if (!$this->pdo->inTransaction()) {
-            $this->pdo->beginTransaction();
-            $startedTx = true;
-        }
-
         try {
-            $stmtSelect = $this->pdo->prepare("SELECT `totp_recovery_codes_hash` FROM `users` WHERE `id` = :id");
-            $stmtSelect->execute([':id' => $userId]);
-            $rawJson = $stmtSelect->fetchColumn();
-            if (!is_string($rawJson) || $rawJson === '') {
-                if ($startedTx) {
-                    $this->pdo->rollBack();
-                }
-                return false;
-            }
-
-            $codes = json_decode($rawJson, true);
-            if (!is_array($codes)) {
-                if ($startedTx) {
-                    $this->pdo->rollBack();
-                }
-                return false;
-            }
-
-            $matchedKey = null;
-            foreach ($codes as $idx => $storedHash) {
-                if (!is_string($storedHash)) {
-                    continue;
-                }
-                if (hash_equals($storedHash, $codeHash) || ($legacyHash !== null && hash_equals($storedHash, $legacyHash))) {
-                    $matchedKey = $idx;
-                    break;
-                }
-            }
-            if ($matchedKey === null) {
-                if ($startedTx) {
-                    $this->pdo->rollBack();
-                }
-                return false;
-            }
-
-            unset($codes[$matchedKey]);
-            $newJson = json_encode(array_values($codes), JSON_THROW_ON_ERROR);
-
-            // Optimistische Compare-and-Swap-Entwertung gegen parallele Mehrfachverwendung
             $stmt = $this->pdo->prepare("
                 UPDATE `users`
-                SET `totp_recovery_codes_hash` = :recovery_codes,
+                SET `last_totp_time_step` = :step_new,
                     `updated_at` = :updated_at
                 WHERE `id` = :id
-                  AND `totp_recovery_codes_hash` = :expected_codes
+                  AND (`last_totp_time_step` IS NULL OR `last_totp_time_step` < :step_cmp)
             ");
             $stmt->execute([
-                ':recovery_codes' => $newJson,
-                ':updated_at'     => (new DateTimeImmutable('now', $this->utc))->format('Y-m-d H:i:s'),
-                ':id'             => $userId,
-                ':expected_codes' => $rawJson,
+                ':step_new'   => $timeStep,
+                ':updated_at' => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+                ':id'         => $userId,
+                ':step_cmp'   => $timeStep,
             ]);
 
-            $consumed = $stmt->rowCount() === 1;
-            if ($startedTx) {
-                if ($consumed) {
-                    $this->pdo->commit();
-                } else {
-                    $this->pdo->rollBack();
-                }
-            }
-
-            return $consumed;
-        } catch (\Throwable $e) {
-            if ($startedTx && $this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $e;
+            return $stmt->rowCount() === 1;
+        } catch (\Throwable) {
+            return null;
         }
+    }
+
+    public function findRecoveryCodesHashJson(int $userId): ?string
+    {
+        $stmt = $this->pdo->prepare("SELECT `totp_recovery_codes_hash` FROM `users` WHERE `id` = :id");
+        $stmt->execute([':id' => $userId]);
+        $rawJson = $stmt->fetchColumn();
+        return (is_string($rawJson) && $rawJson !== '') ? $rawJson : null;
+    }
+
+    /**
+     * Atomares Compare-and-Swap-Update für Recovery-Code-Hashes ohne Transaktionssteuerung im Repository (ARCH-10).
+     */
+    public function compareAndSwapRecoveryCodesHash(
+        int $userId,
+        string $expectedJson,
+        string $newJson,
+        DateTimeImmutable $nowUtc
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `users`
+            SET `totp_recovery_codes_hash` = :recovery_codes,
+                `updated_at` = :updated_at
+            WHERE `id` = :id
+              AND `totp_recovery_codes_hash` = :expected_codes
+        ");
+        $stmt->execute([
+            ':recovery_codes' => $newJson,
+            ':updated_at'     => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'             => $userId,
+            ':expected_codes' => $expectedJson,
+        ]);
+
+        return $stmt->rowCount() === 1;
     }
 
     public function findLocaleById(int $userId): ?string

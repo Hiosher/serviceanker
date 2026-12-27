@@ -87,9 +87,11 @@ if (file_exists($routesFile)) {
 }
 
 // 6. Gehärtete Session nur bei zustandsbehafteten Routen (oder bestehendem Session-Cookie) starten
-// Verhindert Session-Datei-Floods in /tmp durch zustandslose APIs (/api/v1/*, /api/scim/*) oder 404-Scanner.
+// Verhindert Session-Datei-Floods in /tmp durch zustandslose Maschinen-APIs (/api/v1/*, /api/scim/*) oder 404-Scanner.
+// Ausnahme: Session-geschützte Browser-API-Endpunkte unter /api/v1/cmdb/{id}/(topology|blast-radius) benötigen Session-Auth (SEC-06).
 $requestPath = $request->path();
-$isStatelessMachineApi = str_starts_with($requestPath, '/api/v1/')
+$isSessionBrowserV1Api = preg_match('#^/api/v1/cmdb/\d+/(?:topology|blast-radius)$#', $requestPath) === 1;
+$isStatelessMachineApi = (str_starts_with($requestPath, '/api/v1/') && !$isSessionBrowserV1Api)
     || str_starts_with($requestPath, '/api/scim/')
     || $requestPath === '/api/cmdb/external/webhook'
     || $requestPath === '/api/demo/reset';

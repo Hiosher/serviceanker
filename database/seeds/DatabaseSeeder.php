@@ -648,9 +648,22 @@ final class DatabaseSeeder
             }
             $mustChangeAdmin2Password = !$isDemoMode && ($generatedAdmin2Password !== null);
 
-            $effectiveTestPassword = ($testUserPassword !== null && $testUserPassword !== '')
-                ? $testUserPassword
-                : ($isDemoMode ? 'Demo!' . bin2hex(\random_bytes(16)) : 'Password123!');
+            $seedAppEnv = strtolower(trim((string) (\App\Core\Env::get('APP_ENV', getenv('APP_ENV') ?: 'production'))));
+            $isSeedDevOrTest = in_array($seedAppEnv, ['local', 'dev', 'development', 'testing'], true);
+            $generatedTestPassword = null;
+            if ($testUserPassword !== null && $testUserPassword !== '') {
+                $effectiveTestPassword = $testUserPassword;
+            } elseif ($isDemoMode) {
+                $generatedTestPassword = 'Demo!' . bin2hex(\random_bytes(16));
+                $effectiveTestPassword = $generatedTestPassword;
+            } elseif ($isSeedDevOrTest) {
+                $effectiveTestPassword = 'Password123!';
+            } else {
+                // Fail-Closed (SEC-10): Außerhalb lokaler Dev-/Test-Umgebungen niemals statische Test-Passwörter seeden
+                $generatedTestPassword = 'Init!' . bin2hex(\random_bytes(16));
+                $effectiveTestPassword = $generatedTestPassword;
+            }
+            $mustChangeTestPasswords = !$isDemoMode && ($generatedTestPassword !== null);
 
             $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
             $adminPasswordHash = password_hash($defaultPassword, $algo);
@@ -778,9 +791,10 @@ final class DatabaseSeeder
                 ]);
 
                 $isSeededAdmin = in_array($u['username'], ['admin', 'admin2'], true);
-                $mustChangeThisAdmin = ($u['username'] === 'admin' && $mustChangeAdminPassword)
-                    || ($u['username'] === 'admin2' && $mustChangeAdmin2Password);
-                if ($mustChangeThisAdmin) {
+                $mustChangeThisUser = ($u['username'] === 'admin' && $mustChangeAdminPassword)
+                    || ($u['username'] === 'admin2' && $mustChangeAdmin2Password)
+                    || (!$isSeededAdmin && $mustChangeTestPasswords);
+                if ($mustChangeThisUser) {
                     try {
                         $pdo->prepare("UPDATE `users` SET `must_change_password` = 1 WHERE `id` = :id")
                             ->execute([':id' => $newUserId]);
@@ -1611,14 +1625,14 @@ final class DatabaseSeeder
                 $log($isEn
                     ? "[SUCCESS] Full seeding (including test/demo data) completed!"
                     : "[ERFOLG] Vollständiges Seeding (inkl. Testdaten) abgeschlossen!");
-                if ($isDemoMode || ($testUserPassword !== null && $testUserPassword !== '')) {
+                if ($isDemoMode || ($testUserPassword !== null && $testUserPassword !== '') || $generatedTestPassword !== null) {
                     $log($isEn
-                        ? "Demo/custom password mode active: test accounts initialized without default password."
-                        : "Demo-/Custom-Passwortmodus aktiv: Test-Accounts wurden ohne Standardpasswort initialisiert.");
+                        ? "Demo/custom/non-dev password mode active: test accounts initialized without default password."
+                        : "Demo-/Custom-/Nicht-Dev-Passwortmodus aktiv: Test-Accounts wurden ohne Standardpasswort initialisiert.");
                 } else {
                     $log($isEn
-                        ? "Default password for test accounts: Password123!"
-                        : "Standard-Passwort für Test-Accounts: Password123!");
+                        ? "Default password for test accounts (dev/test only): Password123!"
+                        : "Standard-Passwort für Test-Accounts (nur Dev/Test): Password123!");
                 }
             } else {
                 $log($isEn

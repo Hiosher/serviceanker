@@ -13,10 +13,12 @@ use App\DTOs\Module\ReviewModuleStateChangeDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\ModuleRequestStatus;
 use App\Enums\SystemModule;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\ModuleActivationRequest;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ModuleRepository;
+use App\Repositories\UserRepository;
 use DateTimeImmutable;
 use DomainException;
 use PDO;
@@ -40,12 +42,14 @@ class ModuleManagementService
     private ?ModuleRepository $repository;
     private ?AuditLoggerService $auditLogger;
     private ClockInterface $clock;
+    private ?UserRepository $userRepository;
 
     public function __construct(
         ?PDO $pdo = null,
         ?ModuleRepository $repository = null,
         ?AuditLoggerService $auditLogger = null,
-        ?ClockInterface $clock = null
+        ?ClockInterface $clock = null,
+        ?UserRepository $userRepository = null
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -55,10 +59,11 @@ class ModuleManagementService
                 $resolvedPdo = null;
             }
         }
-        $this->pdo         = $resolvedPdo;
-        $this->repository  = $repository ?? ($this->pdo !== null ? new ModuleRepository($this->pdo) : null);
-        $this->clock       = $clock ?? new SystemClock();
-        $this->auditLogger = $auditLogger ?? ($this->pdo !== null ? new AuditLoggerService(new AuditLogRepository($this->pdo), $this->clock) : null);
+        $this->pdo            = $resolvedPdo;
+        $this->repository     = $repository ?? ($this->pdo !== null ? new ModuleRepository($this->pdo) : null);
+        $this->clock          = $clock ?? new SystemClock();
+        $this->auditLogger    = $auditLogger ?? ($this->pdo !== null ? new AuditLoggerService(new AuditLogRepository($this->pdo), $this->clock) : null);
+        $this->userRepository = $userRepository ?? ($this->pdo !== null ? new UserRepository($this->pdo) : null);
     }
 
     // =========================================================================
@@ -265,6 +270,9 @@ class ModuleManagementService
             );
         }
 
+        // Defense-in-Depth (SEC-07): Freigeber-Berechtigung und Aktivitätsstatus gegen die Datenbank verifizieren
+        $this->assertReviewerAuthorized($dto->reviewerUserId);
+
         if ($dto->decision === ModuleRequestStatus::PENDING) {
             throw new ValidationException(
                 'Bitte wähle Genehmigen oder Ablehnen.',
@@ -324,6 +332,43 @@ class ModuleManagementService
 
         return $this->repository->findRequestById($request->id)
             ?? throw new DomainException("Freigabeantrag ID #{$request->id} konnte nicht geladen werden.");
+    }
+
+    /**
+     * Stellt im Service-Layer sicher, dass der Freigeber eines 4AP-Modulantrags
+     * ein aktives Benutzerkonto mit System-Admin-Rolle oder `system.settings`-Recht besitzt.
+     */
+    private function assertReviewerAuthorized(int $reviewerUserId): void
+    {
+        if ($reviewerUserId <= 0 || $this->userRepository === null) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Der Freigeber konnte nicht als autorisierter Benutzer verifiziert werden.'
+            );
+        }
+
+        $reviewer = $this->userRepository->findById($reviewerUserId);
+        if ($reviewer === null || !$reviewer->isActive || $reviewer->isAnonymized) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Der Freigeber ist kein aktives Benutzerkonto.'
+            );
+        }
+
+        if ($reviewer->role->isReadOnly()) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Prüfer im Schreibschutz-Modus dürfen keine Moduländerungen freigeben.'
+            );
+        }
+
+        if ($reviewer->isSystemAdmin()) {
+            return;
+        }
+
+        $perms = $this->userRepository->findPermissionSlugsByRoleId($reviewer->roleId);
+        if (!in_array('system.settings', $perms, true)) {
+            throw new AuthorizationException(
+                'Zugriff verweigert: Fehlende Berechtigung (system.settings) zur Freigabe von Moduländerungen.'
+            );
+        }
     }
 
     /**

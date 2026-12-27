@@ -49,21 +49,25 @@ final readonly class ProblemApiController
      */
     private function resolveAllowedCenterIds(): ?array
     {
-        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        if (in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return null;
         }
         if ($this->serviceCenterRepository === null) {
-            return null;
+            return []; // Fail-Closed (SEC-08)
         }
 
-        $userId = (int) Session::get('user_id', 0);
-        $allowed = [];
-        foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
-            if (!$sc->isConfidential || ($userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId))) {
-                $allowed[] = $sc->id;
+        try {
+            $userId = (int) Session::get('user_id', 0);
+            $allowed = [];
+            foreach ($this->serviceCenterRepository->findAllActive() as $sc) {
+                if (!$sc->isConfidential || ($userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId))) {
+                    $allowed[] = $sc->id;
+                }
             }
+            return $allowed;
+        } catch (\Throwable) {
+            return [];
         }
-        return $allowed;
     }
 }

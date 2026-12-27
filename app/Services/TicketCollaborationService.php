@@ -658,7 +658,7 @@ final readonly class TicketCollaborationService
 
     private function hasStaffCollaborationPermission(Ticket $ticket, User $actor, bool $allowTicketWork): bool
     {
-        if ($actor->role === UserRole::ADMIN) {
+        if ($actor->isSystemAdmin()) {
             return true;
         }
 

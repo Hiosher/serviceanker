@@ -43,8 +43,8 @@ final readonly class MajorIncidentController
     public function index(Request $request): void
     {
         $userId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
+        $isSystemAdmin = ((string) Session::get('role_slug', 'requester') === 'admin');
+        $hasGlobalView = Session::hasPermission('major_incident.view') || $isSystemAdmin;
         $isResponder = $this->majorIncidentRepository->isUserResponderInAnyMajorIncident($userId);
 
         if (!$hasGlobalView && !$isResponder) {
@@ -156,8 +156,8 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $userId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        $hasGlobalView = Session::hasPermission('major_incident.view') || $roleSlug === 'admin';
+        $isSystemAdmin = ((string) Session::get('role_slug', 'requester') === 'admin');
+        $hasGlobalView = Session::hasPermission('major_incident.view') || $isSystemAdmin;
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $userId) !== null;
 
         if (!$hasGlobalView && !$isResponder) {
@@ -219,8 +219,8 @@ final readonly class MajorIncidentController
     {
         $miId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
-        $roleSlug = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        $hasContribute = Session::hasPermission('major_incident.contribute') || $roleSlug === 'admin';
+        $isSystemAdmin = ((string) Session::get('role_slug', 'requester') === 'admin');
+        $hasContribute = Session::hasPermission('major_incident.contribute') || $isSystemAdmin;
         $isResponder = $this->majorIncidentRepository->findResponder($miId, $actorUserId) !== null;
 
         if (!$hasContribute && !$isResponder) {
@@ -236,7 +236,7 @@ final readonly class MajorIncidentController
         $message = trim((string) $request->input('message', ''));
         $eventTypeStr = (string) $request->input('event_type', MajorIncidentEventType::STATUS_UPDATE->value);
         $eventType = MajorIncidentEventType::tryFrom($eventTypeStr) ?? MajorIncidentEventType::STATUS_UPDATE;
-        $canPin = Session::hasPermission('major_incident.manage') || $roleSlug === 'admin';
+        $canPin = Session::hasPermission('major_incident.manage') || $isSystemAdmin;
         $isPinned = $canPin && $request->input('is_pinned') !== null;
 
         try {
@@ -509,26 +509,29 @@ final readonly class MajorIncidentController
     {
         $mi = $this->majorIncidentService->getMajorIncident($miId);
         if ($mi === null) {
-            return true;
+            return false;
         }
         return $this->canAccessTicketCenter($mi->ticketId, $userId);
     }
 
     private function canAccessTicketCenter(int $ticketId, int $userId): bool
     {
-        $baseRole = (string) Session::get('base_role', Session::get('role_slug', 'requester'));
-        if (in_array($baseRole, ['admin', 'revisor'], true) || Session::hasPermission('service_center.view_all')) {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
             return true;
         }
         if ($this->ticketRepository === null || $this->serviceCenterRepository === null) {
-            return true;
+            return false;
         }
         $ticket = $this->ticketRepository->findById($ticketId);
         if ($ticket === null || $ticket->serviceCenterId <= 0) {
-            return true;
+            return false;
         }
         $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-        if ($sc === null || !$sc->isConfidential) {
+        if ($sc === null) {
+            return false;
+        }
+        if (!$sc->isConfidential) {
             return true;
         }
         return $userId > 0 && $this->serviceCenterRepository->isUserAssignedToCenter($sc->id, $userId);

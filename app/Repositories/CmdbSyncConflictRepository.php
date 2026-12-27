@@ -24,6 +24,7 @@ class CmdbSyncConflictRepository
         ?int $queueId = null,
         string $type = 'attribute_mismatch'
     ): int {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             INSERT INTO `cmdb_sync_conflicts` (
                 `queue_id`, `ci_id`, `conflict_type`,
@@ -32,7 +33,7 @@ class CmdbSyncConflictRepository
             ) VALUES (
                 :queue_id, :ci_id, :conflict_type,
                 :local_payload_json, :remote_payload_json,
-                'open', NOW()
+                'open', :created_at
             )
         ");
 
@@ -42,6 +43,7 @@ class CmdbSyncConflictRepository
             'conflict_type'       => $type,
             'local_payload_json'  => json_encode($localPayload),
             'remote_payload_json' => json_encode($remotePayload),
+            'created_at'          => $nowUtc,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -93,12 +95,13 @@ class CmdbSyncConflictRepository
 
     public function resolve(int $id, CmdbConflictStatus $status, int $resolvedBy, ?string $notes = null): bool
     {
+        $nowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_sync_conflicts`
             SET `status` = :status,
                 `resolved_by` = :resolved_by,
                 `resolution_notes` = :notes,
-                `resolved_at` = NOW()
+                `resolved_at` = :resolved_at
             WHERE `id` = :id
         ");
 
@@ -106,6 +109,7 @@ class CmdbSyncConflictRepository
             'status'      => $status->value,
             'resolved_by' => $resolvedBy,
             'notes'       => $notes,
+            'resolved_at' => $nowUtc,
             'id'          => $id,
         ]);
     }

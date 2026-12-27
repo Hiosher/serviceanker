@@ -777,10 +777,9 @@ final class RoleService
                     if (
                         $targetUser !== null
                         && $targetUser->isActive
-                        && $targetUser->role === UserRole::ADMIN
+                        && $targetUser->isSystemAdmin()
                         && $targetRole !== null
                         && $targetRole->slug !== 'admin'
-                        && $targetRole->baseRole !== UserRole::ADMIN
                         && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS
                     ) {
                         throw new ValidationException(
@@ -1003,6 +1002,16 @@ final class RoleService
 
         if ($role->isSystem) {
             throw new ValidationException('Systemrollen können nicht gelöscht werden.');
+        }
+
+        // Defense-in-Depth (SEC-07): Privilegierte oder 4AP-geschützte Custom-Rollen dürfen nur von aktiven System-Admins gelöscht werden
+        if ($this->isRolePrivileged($role)) {
+            $actor = $this->userRepository->findById($actorUserId);
+            if ($actor === null || !$actor->isActive || $actor->isAnonymized || !$actor->isSystemAdmin()) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Nur aktive Systemadministratoren dürfen privilegierte oder 4-Augen-geschützte Rollen löschen.'
+                );
+            }
         }
 
         $assignedCount = $this->roleRepository->countAssignedUsers($roleId);
