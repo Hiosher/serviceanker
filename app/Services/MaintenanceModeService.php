@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Core\Database;
 use App\Core\DatabaseConnection;
+use App\Core\ProcessLock;
 use App\DTOs\RecordAuditLogDto;
 use PDO;
 use Throwable;
@@ -202,7 +203,7 @@ final class MaintenanceModeService
      *     state_label: string,
      *     blockers_count: int,
      *     blockers: list<string>,
-     *     workers: array{active_count: int, total_count: int, items: list<array{key: string, name: string, lock_file: string, is_running: bool, last_activity: ?string}>},
+     *     workers: array{active_count: int, error_count: int, total_count: int, items: list<array{key: string, name: string, lock_file: string, is_running: bool, lock_error: ?string, last_activity: ?string}>},
      *     queues: array{in_progress_count: int, items: list<array{key: string, name: string, in_progress: int, queued: int}>},
      *     cli_processes: array{active_count: int, items: list<array{pid: int, command: string}>},
      *     database: array{active_count: int, open_transactions: int, active_queries: int, items: list<array{id: string, state: string, info: string}>},
@@ -234,6 +235,20 @@ final class MaintenanceModeService
                 '%d Hintergrund-Worker noch aktiv (%s)',
                 $workers['active_count'],
                 implode(', ', $runningNames)
+            );
+        }
+
+        if (($workers['error_count'] ?? 0) > 0) {
+            $errorNames = [];
+            foreach ($workers['items'] as $w) {
+                if (($w['lock_error'] ?? null) !== null) {
+                    $errorNames[] = $w['name'];
+                }
+            }
+            $blockers[] = sprintf(
+                '%d Worker-Lock(s) nicht prüfbar – Dateirechte/Backend prüfen (%s)',
+                (int) $workers['error_count'],
+                implode(', ', $errorNames)
             );
         }
 
@@ -299,132 +314,170 @@ final class MaintenanceModeService
     }
 
     /**
-     * Prüft alle 8 CLI-Worker über einen nicht-blockierenden exklusiven flock()-Test.
-     * Hält ein Prozess einen Lock, schlägt LOCK_EX | LOCK_NB fehl -> Worker arbeitet gerade.
+     * Prüft alle 19 CLI-Worker nicht-blockierend über `App\Core\ProcessLock::probe()` (OS-`flock` oder DB-Advisory-Lock).
+     * Hält ein Prozess einen Lock, gilt der Worker als aktiv; Öffnungs-/Berechtigungsfehler werden explizit als
+     * `lock_error` (Blocker) gemeldet statt still als „ruhig“ maskiert zu werden.
      *
      * @return array{
      *     active_count: int,
+     *     error_count: int,
      *     total_count: int,
-     *     items: list<array{key: string, name: string, lock_file: string, is_running: bool, last_activity: ?string}>
+     *     items: list<array{key: string, name: string, lock_file: string, is_running: bool, lock_error: ?string, last_activity: ?string}>
      * }
      */
     public function checkWorkerLocks(): array
     {
         $workerDefinitions = [
             'cron_sla_check' => [
-                'name' => 'SLA-Überwachung (cron_sla_check)',
-                'path' => $this->basePath . '/storage/logs/cron_sla_check.lock',
-                'rel'  => '/storage/logs/cron_sla_check.lock',
+                'name'       => 'SLA-Überwachung (cron_sla_check)',
+                'lock_name'  => 'cron_sla_check',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_sla_check.lock',
+                'allow_db'   => true,
             ],
             'cron_ticket_auto_close' => [
-                'name' => 'Ticket-Auto-Close (cron_ticket_auto_close)',
-                'path' => $this->basePath . '/storage/logs/cron_ticket_auto_close.lock',
-                'rel'  => '/storage/logs/cron_ticket_auto_close.lock',
+                'name'       => 'Ticket-Auto-Close (cron_ticket_auto_close)',
+                'lock_name'  => 'cron_ticket_auto_close',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_ticket_auto_close.lock',
+                'allow_db'   => true,
             ],
             'cron_mail_ingest' => [
-                'name' => 'E-Mail-Ingest IMAP/Graph (cron_mail_ingest)',
-                'path' => $this->basePath . '/storage/logs/cron_mail_ingest.lock',
-                'rel'  => '/storage/logs/cron_mail_ingest.lock',
+                'name'       => 'E-Mail-Ingest IMAP/Graph (cron_mail_ingest)',
+                'lock_name'  => 'cron_mail_ingest',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_mail_ingest.lock',
+                'allow_db'   => true,
             ],
             'cron_mail_queue' => [
-                'name' => 'E-Mail-Ausgangs-Queue (cron_mail_queue)',
-                'path' => $this->basePath . '/storage/logs/cron_mail_queue.lock',
-                'rel'  => '/storage/logs/cron_mail_queue.lock',
+                'name'       => 'E-Mail-Ausgangs-Queue (cron_mail_queue)',
+                'lock_name'  => 'cron_mail_queue',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_mail_queue.lock',
+                'allow_db'   => true,
             ],
             'cron_webhook_queue' => [
-                'name' => 'Webhook-Dispatch-Queue (cron_webhook_queue)',
-                'path' => $this->basePath . '/storage/logs/cron_webhook_queue.lock',
-                'rel'  => '/storage/logs/cron_webhook_queue.lock',
+                'name'       => 'Webhook-Dispatch-Queue (cron_webhook_queue)',
+                'lock_name'  => 'cron_webhook_queue',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_webhook_queue.lock',
+                'allow_db'   => true,
             ],
             'cron_gdpr_cleanup' => [
-                'name' => 'DSGVO-Bereinigung (cron_gdpr_cleanup)',
-                'path' => $this->basePath . '/storage/logs/cron_gdpr_cleanup.lock',
-                'rel'  => '/storage/logs/cron_gdpr_cleanup.lock',
+                'name'       => 'DSGVO-Bereinigung (cron_gdpr_cleanup)',
+                'lock_name'  => 'cron_gdpr_cleanup',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_gdpr_cleanup.lock',
+                'allow_db'   => true,
             ],
             'cron_irm_provision' => [
-                'name' => 'IRM-Provisionierung (cron_irm_provision)',
-                'path' => $this->basePath . '/storage/locks/cron_irm_provision.lock',
-                'rel'  => '/storage/locks/cron_irm_provision.lock',
+                'name'       => 'IRM-Provisionierung (cron_irm_provision)',
+                'lock_name'  => 'cron_irm_provision',
+                'legacy_log' => null,
+                'allow_db'   => true,
             ],
             'cron_irm_lifecycle' => [
-                'name' => 'IRM-Lifecycle & Ablaufprüfung (cron_irm_lifecycle)',
-                'path' => $this->basePath . '/storage/locks/cron_irm_lifecycle.lock',
-                'rel'  => '/storage/locks/cron_irm_lifecycle.lock',
+                'name'       => 'IRM-Lifecycle & Ablaufprüfung (cron_irm_lifecycle)',
+                'lock_name'  => 'cron_irm_lifecycle',
+                'legacy_log' => null,
+                'allow_db'   => true,
             ],
             'ldap_sync' => [
-                'name' => 'LDAP/AD-Synchronisation (ldap_sync)',
-                'path' => $this->basePath . '/storage/locks/ldap_sync.lock',
-                'rel'  => '/storage/locks/ldap_sync.lock',
+                'name'       => 'LDAP/AD-Synchronisation (ldap_sync)',
+                'lock_name'  => 'ldap_sync',
+                'legacy_log' => null,
+                'allow_db'   => true,
             ],
             'cron_procurement_sla_check' => [
-                'name' => 'App-Procurement SLA-Überwachung (cron_procurement_sla_check)',
-                'path' => $this->basePath . '/storage/logs/cron_procurement_sla_check.lock',
-                'rel'  => '/storage/logs/cron_procurement_sla_check.lock',
+                'name'       => 'App-Procurement SLA-Überwachung (cron_procurement_sla_check)',
+                'lock_name'  => 'cron_procurement_sla_check',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_procurement_sla_check.lock',
+                'allow_db'   => true,
             ],
             'cron_contract_monitor' => [
-                'name' => 'Vertrags-Überwachung (cron_contract_monitor)',
-                'path' => $this->basePath . '/storage/logs/cron_contract_monitor.lock',
-                'rel'  => '/storage/logs/cron_contract_monitor.lock',
+                'name'       => 'Vertrags-Überwachung (cron_contract_monitor)',
+                'lock_name'  => 'cron_contract_monitor',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_contract_monitor.lock',
+                'allow_db'   => true,
             ],
             'cron_external_cmdb_sync' => [
-                'name' => 'Externe CMDB-Synchronisation (cron_external_cmdb_sync)',
-                'path' => $this->basePath . '/storage/logs/cron_external_cmdb_sync.lock',
-                'rel'  => '/storage/logs/cron_external_cmdb_sync.lock',
+                'name'       => 'Externe CMDB-Synchronisation (cron_external_cmdb_sync)',
+                'lock_name'  => 'cron_external_cmdb_sync',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_external_cmdb_sync.lock',
+                'allow_db'   => true,
             ],
             'worker_cmdb_sync_queue' => [
-                'name' => 'CMDB Sync-Queue Worker (worker_cmdb_sync_queue)',
-                'path' => $this->basePath . '/storage/logs/worker_cmdb_sync_queue.lock',
-                'rel'  => '/storage/logs/worker_cmdb_sync_queue.lock',
+                'name'       => 'CMDB Sync-Queue Worker (worker_cmdb_sync_queue)',
+                'lock_name'  => 'worker_cmdb_sync_queue',
+                'legacy_log' => $this->basePath . '/storage/logs/worker_cmdb_sync_queue.lock',
+                'allow_db'   => true,
             ],
             'cron_sacm_policy_audit' => [
-                'name' => 'SACM Policy-Audit (cron_sacm_policy_audit)',
-                'path' => $this->basePath . '/storage/logs/cron_sacm_policy_audit.lock',
-                'rel'  => '/storage/logs/cron_sacm_policy_audit.lock',
+                'name'       => 'SACM Policy-Audit (cron_sacm_policy_audit)',
+                'lock_name'  => 'cron_sacm_policy_audit',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_sacm_policy_audit.lock',
+                'allow_db'   => true,
+            ],
+            'cron_vulnerability_sla_check' => [
+                'name'       => 'Schwachstellen-SLA-Monitor (cron_vulnerability_sla_check)',
+                'lock_name'  => 'vulnerability_sla_check',
+                'legacy_log' => null,
+                'allow_db'   => true,
+            ],
+            'cron_vulnerability_feed_sync' => [
+                'name'       => 'Schwachstellen-Feed-Sync (cron_vulnerability_feed_sync)',
+                'lock_name'  => 'vulnerability_feed_sync',
+                'legacy_log' => null,
+                'allow_db'   => true,
+            ],
+            'cron_vulnerability_scanner_sync' => [
+                'name'       => 'Schwachstellen-Scanner-Sync (cron_vulnerability_scanner_sync)',
+                'lock_name'  => 'vulnerability_scanner_sync',
+                'legacy_log' => null,
+                'allow_db'   => true,
+            ],
+            'cron_vulnerability_recorrelate' => [
+                'name'       => 'Schwachstellen-Bestandsabgleich (cron_vulnerability_recorrelate)',
+                'lock_name'  => 'vulnerability_recorrelate',
+                'legacy_log' => null,
+                'allow_db'   => true,
             ],
             'cron_log_rotation' => [
-                'name' => 'Log-Rotation & Überlaufschutz (cron_log_rotation)',
-                'path' => $this->basePath . '/storage/logs/cron_log_rotation.lock',
-                'rel'  => '/storage/logs/cron_log_rotation.lock',
+                'name'       => 'Log-Rotation & Überlaufschutz (cron_log_rotation)',
+                'lock_name'  => 'cron_log_rotation',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_log_rotation.lock',
+                'allow_db'   => false,
             ],
         ];
 
-        $items = [];
+        $items       = [];
         $activeCount = 0;
+        $errorCount  = 0;
+        $pdo         = ProcessLock::resolveBackend() === ProcessLock::BACKEND_DB ? $this->getPdo() : null;
 
         foreach ($workerDefinitions as $key => $def) {
-            $filePath = $def['path'];
-            $isRunning = false;
-            $lastActivity = null;
+            $probe = ProcessLock::probe(
+                name:           $def['lock_name'],
+                basePath:       $this->basePath,
+                legacyLogPath:  $def['legacy_log'],
+                pdo:            $pdo,
+                allowDbBackend: $def['allow_db'],
+            );
 
-            if (file_exists($filePath)) {
-                $mtime = @filemtime($filePath);
-                if ($mtime !== false && $mtime > 0) {
-                    $lastActivity = gmdate('d.m.Y H:i:s', $mtime) . ' UTC';
-                }
-
-                $handle = @fopen($filePath, 'r+');
-                if ($handle !== false) {
-                    if (!@flock($handle, LOCK_EX | LOCK_NB)) {
-                        $isRunning = true;
-                        $activeCount++;
-                    } else {
-                        @flock($handle, LOCK_UN);
-                    }
-                    @fclose($handle);
-                }
+            if ($probe['is_running']) {
+                $activeCount++;
+            }
+            if ($probe['error'] !== null) {
+                $errorCount++;
             }
 
             $items[] = [
                 'key'           => $key,
                 'name'          => $def['name'],
-                'lock_file'     => $def['rel'],
-                'is_running'    => $isRunning,
-                'last_activity' => $lastActivity,
+                'lock_file'     => $probe['lock_file'],
+                'is_running'    => $probe['is_running'],
+                'lock_error'    => $probe['error'],
+                'last_activity' => $probe['last_activity'],
             ];
         }
 
         return [
             'active_count' => $activeCount,
+            'error_count'  => $errorCount,
             'total_count'  => count($items),
             'items'        => $items,
         ];
@@ -557,6 +610,11 @@ final class MaintenanceModeService
             'cron_external_cmdb_sync.php',
             'worker_cmdb_sync_queue.php',
             'cron_sacm_policy_audit.php',
+            'cron_vulnerability_sla_check.php',
+            'cron_vulnerability_feed_sync.php',
+            'cron_vulnerability_scanner_sync.php',
+            'cron_vulnerability_recorrelate.php',
+            'cron_log_rotation.php',
             'ldap_sync.php',
             'bin/worker.php',
         ];

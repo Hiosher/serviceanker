@@ -603,8 +603,19 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             <div class="card">
                 <div class="card-header flex-between">
                     <h3 class="adm-set-card-title"><?= svg_icon('hourglass') ?> <?= _e('admin_settings.maintenance.workers_heading') ?></h3>
-                    <span id="maint-workers-badge" class="badge <?= ((int) ($maint['workers']['active_count'] ?? 0)) === 0 ? 'badge-success' : 'badge-warning' ?>">
-                        <?= ((int) ($maint['workers']['active_count'] ?? 0)) === 0 ? _e('admin_settings.maintenance.workers_all_quiet') : _e('admin_settings.maintenance.workers_active_count', ['count' => (int) $maint['workers']['active_count']]) ?>
+                    <?php
+                    $wActive = (int) ($maint['workers']['active_count'] ?? 0);
+                    $wErrors = (int) ($maint['workers']['error_count'] ?? 0);
+                    $wBadgeClass = $wErrors > 0 ? 'badge-danger' : ($wActive > 0 ? 'badge-warning' : 'badge-success');
+                    ?>
+                    <span id="maint-workers-badge" class="badge <?= $wBadgeClass ?>">
+                        <?php if ($wErrors > 0): ?>
+                            <?= _e('admin_settings.maintenance.workers_error_count', ['count' => $wErrors]) ?>
+                        <?php elseif ($wActive > 0): ?>
+                            <?= _e('admin_settings.maintenance.workers_active_count', ['count' => $wActive]) ?>
+                        <?php else: ?>
+                            <?= _e('admin_settings.maintenance.workers_all_quiet') ?>
+                        <?php endif; ?>
                     </span>
                 </div>
                 <div class="card-body p-0">
@@ -623,7 +634,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                         <td><?= e((string) $w['name']) ?></td>
                                         <td class="text-mono text-muted"><?= e((string) ($w['last_activity'] ?? __('admin_settings.maintenance.workers_never'))) ?></td>
                                         <td class="text-right">
-                                            <?php if (!empty($w['is_running'])): ?>
+                                            <?php if (!empty($w['lock_error'])): ?>
+                                                <span class="badge badge-danger" title="<?= e((string) $w['lock_error']) ?>"><?= svg_icon('warning') ?> <?= _e('admin_settings.maintenance.workers_lock_error') ?></span>
+                                            <?php elseif (!empty($w['is_running'])): ?>
                                                 <span class="badge badge-warning"><?= svg_icon('hourglass') ?> <?= _e('admin_settings.maintenance.workers_running') ?></span>
                                             <?php else: ?>
                                                 <span class="badge badge-success"><?= _e('admin_settings.maintenance.workers_quiet') ?></span>

@@ -218,6 +218,7 @@ DB_AUDIT_READONLY_PASSWORD=StrongAuditorPassword123!
 - [ ] Restrict API endpoints (`X-API-Key`) via IP allowlisting on the reverse proxy (e.g., to internal monitoring/ERP subnets).
 - [ ] Add rate limiting for `/login` and `/forgot-password` on the reverse proxy (protects against DoS/brute-force attacks before hitting the database).
 - [ ] Set up automated backups of `db_data` (using `mysqldump --single-transaction`) and `app_storage`.
+- [ ] For multi-node setups, Kubernetes, or shared network storage (`storage/` on NFS/SMB/CIFS or clustered shared webhosting), set `LOCK_BACKEND=db` in `.env` (session-scoped database advisory locks instead of `flock` on network mounts) and verify lock hygiene with `php bin/worker.php locks:check --prune --strict`.
 - [ ] Rebuild and scan container images regularly (e.g., with Trivy).
 
 ### Verification

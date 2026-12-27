@@ -15,6 +15,7 @@ use App\Core\Container;
 use App\Core\Database;
 use App\Core\Env;
 use App\Core\EventDispatcher;
+use App\Core\ProcessLock;
 use App\Core\SystemClock;
 use App\Services\Contracts\LdapClientInterface;
 use App\Services\LdapClientService;
@@ -23,19 +24,16 @@ use App\Services\LdapSyncService;
 require_once __DIR__ . '/bootstrap_cli.php';
 
 $basePath = dirname(__DIR__);
-$lockDir  = $basePath . '/storage/locks';
-if (!is_dir($lockDir)) {
-    mkdir($lockDir, 0775, true);
-}
-
-$lockFile   = $lockDir . '/ldap_sync.lock';
-$lockHandle = fopen($lockFile, 'c+');
-if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
-    echo "[SKIP] ldap_sync: Eine andere Instanz läuft bereits (Überlappungsschutz aktiv)." . PHP_EOL;
-    exit(0);
-}
+$lock     = null;
+$exitCode = 0;
 
 try {
+    $lock = ProcessLock::acquire('ldap_sync', $basePath);
+    if ($lock === null) {
+        echo "[SKIP] ldap_sync: Eine andere Instanz läuft bereits (Überlappungsschutz aktiv)." . PHP_EOL;
+        exit(0);
+    }
+
     require_once $basePath . '/app/Core/Autoloader.php';
     Autoloader::register($basePath);
     Env::load($basePath . '/.env');
@@ -82,20 +80,17 @@ try {
 
     $exitCode = $result->status === \App\Enums\LdapSyncStatus::FAILED ? 1 : 0;
 } catch (Throwable $e) {
-    echo sprintf(
+    fwrite(STDERR, sprintf(
         "[%s UTC] [FATAL] ldap_sync abgebrochen: %s in %s:%d%s",
         gmdate('Y-m-d H:i:s'),
         $e->getMessage(),
         $e->getFile(),
         $e->getLine(),
         PHP_EOL
-    );
+    ));
     $exitCode = 1;
 } finally {
-    if (is_resource($lockHandle)) {
-        flock($lockHandle, LOCK_UN);
-        fclose($lockHandle);
-    }
+    $lock?->release();
 }
 
 exit($exitCode);

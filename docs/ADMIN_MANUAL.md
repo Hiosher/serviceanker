@@ -1133,7 +1133,7 @@ Liefert Administratoren eine Echtzeit-Übersicht des Gesamtsystems:
 * **Migrations-Status:** Anzeige ausstehender Datenbankmigrationen.
 
 ### 17.2 Hintergrund-Worker & Lockfile-Management
-Die Hintergrundverarbeitung läuft über CLI-Skripte mit exklusiven Locks (`storage/locks/cron_*.lock`).
+Die Hintergrundverarbeitung läuft über CLI-Skripte mit zentral verwalteten exklusiven Prozess-Sperren unter `storage/locks/*.lock` (standardmäßig über OS-Kernel-`flock`).
 
 Diagnose-Befehle im laufenden Docker-Container:
 ```bash
@@ -1150,20 +1150,24 @@ docker compose logs -f app
 docker compose exec app php cli/cron_sla_check.php
 docker compose exec app php cli/cron_mail_ingest.php
 
+# Lock-Verzeichnis, Schreibrechte & Hygiene prüfen (auch im Wartungsmodus ausführbar)
+docker compose exec app php bin/worker.php locks:check --prune
+
 # Log-Rotation manuell auslösen (ohne Container-Neustart, copytruncate + Gzip)
 docker compose exec app php bin/worker.php logs:rotate --force
 ```
 
 **Automatische Log-Rotation & Überlaufschutz:**
-* Der Hintergrund-Worker prüft `storage/logs/*.log` (u. a. `php_error.log`, `worker.log`, `cron.log`) datenbankunabhängig in jedem Zyklus (`cron_log_rotation.php`) und rotiert Dateien ab `LOG_MAX_SIZE_MB` (Standard: `20` MiB) im laufenden Betrieb per `copytruncate` in bis zu `LOG_MAX_FILES` (Standard: `5`) Gzip-komprimierte Generationen (`LOG_COMPRESS=true`). Ältere Installationsbericht-Archive (`install_report_*.{md,json}`) werden gemäß `LOG_INSTALL_REPORT_RETENTION` (Standard: `10`) bereinigt.
+* Der Hintergrund-Worker prüft `storage/logs/*.log` (u. a. `php_error.log`, `worker.log`, `cron.log`) datenbankunabhängig in jedem Zyklus (`cron_log_rotation.php`), rotiert Dateien ab `LOG_MAX_SIZE_MB` (Standard: `20` MiB) im laufenden Betrieb per `copytruncate` in bis zu `LOG_MAX_FILES` (Standard: `5`) Gzip-komprimierte Generationen (`LOG_COMPRESS=true`) und bereinigt ungesperrte veraltete Einmal-Locks (`osv_ci_sync_*.lock`) sowie abgelöste Alt-Locks. Ältere Installationsbericht-Archive (`install_report_*.{md,json}`) werden gemäß `LOG_INSTALL_REPORT_RETENTION` (Standard: `10`) bereinigt.
 * Im Docker-Betrieb sind zusätzlich die Container-Logs (`stdout`/`stderr`) aller Dienste über `DOCKER_LOG_MAX_SIZE` (Standard: `10m`) und `DOCKER_LOG_MAX_FILE` (Standard: `5`) begrenzt; für Linux Bare-Metal enthält die generierte `serviceanker-logrotate.conf` sowohl `maxsize 25M` als auch `copytruncate`.
 
-Hängt ein Worker-Lockfile nach einem unerwarteten Systemneustart:
-```bash
-# Lockfiles prüfen und bereinigen
-docker compose exec app ls -la storage/locks/
-docker compose exec app rm storage/locks/cron_*.lock
-```
+**Verhalten nach unsauberem Neustart & Cluster-/NFS-Betrieb:**
+* **Automatische Freigabe bei Absturz/Neustart:** Auf lokalen Dateisystemen (Docker, Linux Bare-Metal, Windows Server NTFS) werden aktive `flock`-Sperren beim Beenden oder Absturz eines Prozesses bzw. Neustart sofort vom Betriebssystem-Kernel freigegeben. Das Vorhandensein einer `.lock`-Datei auf der Platte blockiert keinen Folgelauf – **lösche `.lock`-Dateien daher niemals manuell im laufenden Betrieb** (ein `rm` würde den Überlappungsschutz zwischen altem und neuem Inode aushebeln).
+* **Rechtefehler diagnostizieren:** Meldet ein Worker einen Lock-Fehler (`STDERR` / Exit-Code `1`) oder zeigt die Wartungsmodus-Ruheprüfung ein rotes Badge *„Lock-Fehler“*, liegt in der Regel ein Eigentümer- oder Rechtekonflikt vor (z. B. nach einem manuellen Aufruf als `root` statt `www-data`). Prüfe den Zustand mit:
+  ```bash
+  docker compose exec app php bin/worker.php locks:check --prune --strict
+  ```
+* **Netzlaufwerke (NFS/SMB), Shared-Webhosting-Cluster & Multi-Node:** Wenn `storage/` über ein Netzwerkdateisystem geteilt wird oder mehrere Knoten parallel auf dieselbe Datenbank zugreifen, setze in `.env` explizit `LOCK_BACKEND=db`. Dadurch nutzt ServiceAnker verbindungsgebundene Datenbank-Advisory-Locks (MySQL/MariaDB, PostgreSQL, MS SQL Server), die bei einem Knotenabsturz sofort mit dem Abbau der DB-Verbindung freigegeben werden und keine verwaisten NFS-Locks erzeugen.
 
 ### 17.3 Audit-Trail & Revisions-Inspektion
 Unter **Revisor-Prüfcockpit** (`/revisor`) sowie **Änderungsprotokoll / Audit-Log** (`/audit`, `AuditLogController`):

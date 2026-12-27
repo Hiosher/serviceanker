@@ -14,6 +14,7 @@ declare(strict_types=1);
  */
 
 use App\Core\Env;
+use App\Core\ProcessLock;
 use App\DTOs\LogRotationConfigDto;
 use App\Services\LogRotationService;
 
@@ -25,14 +26,16 @@ if (!is_dir($logDir)) {
     @mkdir($logDir, 0770, true);
 }
 
-$lockFile   = $logDir . '/cron_log_rotation.lock';
-$lockHandle = @fopen($lockFile, 'c+');
-if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
-    echo "[SKIP] cron_log_rotation: Eine andere Instanz läuft bereits (Überlappungsschutz aktiv)." . PHP_EOL;
-    exit(0);
-}
+$lock = null;
 
 try {
+    // Log-Rotation muss zwingend datenbankunabhängig bleiben (F-096) -> strikt lokaler OS-flock
+    $lock = ProcessLock::acquire('cron_log_rotation', $basePath, allowDbBackend: false);
+    if ($lock === null) {
+        echo "[SKIP] cron_log_rotation: Eine andere Instanz läuft bereits (Überlappungsschutz aktiv)." . PHP_EOL;
+        exit(0);
+    }
+
     Env::load($basePath . '/.env');
     date_default_timezone_set('UTC');
 
@@ -60,12 +63,11 @@ try {
         );
     }
 
-    // Lock-Datei aktualisieren, damit Health-/Drain-Checks den letzten Lauf erkennen
-    @touch($lockFile);
+    // Veraltete ungesperrte Einmal-Locks (osv_ci_sync_*.lock) & abgelöste Legacy-Locks sicher bereinigen
+    ProcessLock::pruneStaleEphemeralLocks($basePath);
 } catch (Throwable $e) {
     fwrite(STDERR, "[FEHLER] cron_log_rotation: " . $e->getMessage() . PHP_EOL);
     exit(1);
 } finally {
-    flock($lockHandle, LOCK_UN);
-    fclose($lockHandle);
+    $lock?->release();
 }

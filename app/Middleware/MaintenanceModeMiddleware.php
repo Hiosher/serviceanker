@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Core\ProcessLock;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -38,6 +39,12 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
         }
 
         if (!$isMaintenance) {
+            return true;
+        }
+
+        // Selbstheilung nach unsauberem Abbruch eines Demo-Resets VOR der ersten DB-Änderung (phase=pre_db)
+        $recovered = ProcessLock::inspectOrRecoverOrphanedDemoMaintenanceFlag(dirname($this->flagFile, 2));
+        if ($recovered['action'] === 'auto_removed') {
             return true;
         }
 

@@ -213,7 +213,7 @@ final class MaintenanceModeTest
 
         // Simuliere laufenden Hintergrund-Worker durch exklusiven Dateisperr-Lock (flock)
         // in einem separaten Kindprozess, da flock() innerhalb desselben Prozesses auf manchen Kerneln reentrant ist
-        $mailQueueLockFile = $this->tempBaseDir . '/storage/logs/cron_mail_queue.lock';
+        $mailQueueLockFile = $this->tempBaseDir . '/storage/locks/cron_mail_queue.lock';
         $holderScript = sprintf(
             '$f = fopen(%s, "c+"); flock($f, LOCK_EX); echo "LOCKED\n"; fflush(STDOUT); fgets(STDIN); flock($f, LOCK_UN); fclose($f);',
             var_export($mailQueueLockFile, true)

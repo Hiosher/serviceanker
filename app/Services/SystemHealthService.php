@@ -1049,22 +1049,26 @@ final class SystemHealthService
             'cron_sla_check' => [
                 'name'        => 'SLA-Überwachung & Vorwarnung',
                 'description' => 'Prüft zyklisch Reaktions- & Lösungsfristen nach ITIL v4',
-                'file'        => $this->basePath . '/storage/logs/cron_sla_check.lock',
+                'file'        => $this->basePath . '/storage/locks/cron_sla_check.lock',
+                'legacy_file' => $this->basePath . '/storage/logs/cron_sla_check.lock',
             ],
             'cron_mail_ingest' => [
                 'name'        => 'E-Mail Ingest (IMAP)',
                 'description' => 'Holt neue Tickets und Antworten aus Postfächern ab',
-                'file'        => $this->basePath . '/storage/logs/cron_mail_ingest.lock',
+                'file'        => $this->basePath . '/storage/locks/cron_mail_ingest.lock',
+                'legacy_file' => $this->basePath . '/storage/logs/cron_mail_ingest.lock',
             ],
             'cron_mail_queue' => [
                 'name'        => 'E-Mail Ausgangs-Queue (SMTP)',
                 'description' => 'Versendet asynchrone System- & Ticket-Benachrichtigungen',
-                'file'        => $this->basePath . '/storage/logs/cron_mail_queue.lock',
+                'file'        => $this->basePath . '/storage/locks/cron_mail_queue.lock',
+                'legacy_file' => $this->basePath . '/storage/logs/cron_mail_queue.lock',
             ],
             'cron_gdpr_cleanup' => [
                 'name'        => 'DSGVO-Bereinigung & Retention',
                 'description' => 'Tägliche Lösch- & Anonymisierungsroutine für Altdaten',
-                'file'        => $this->basePath . '/storage/logs/cron_gdpr_cleanup.lock',
+                'file'        => $this->basePath . '/storage/locks/cron_gdpr_cleanup.lock',
+                'legacy_file' => $this->basePath . '/storage/logs/cron_gdpr_cleanup.lock',
             ],
         ];
 
@@ -1072,7 +1076,7 @@ final class SystemHealthService
         $now = time();
 
         foreach ($workers as $key => $meta) {
-            $file = $meta['file'];
+            $file = file_exists($meta['file']) ? $meta['file'] : $meta['legacy_file'];
             $lastRun = null;
             $minutesAgo = null;
             $status = 'idle';

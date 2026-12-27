@@ -356,7 +356,11 @@ final class LogRotationAndOverflowProtectionTest
 
         $cronSrc = (string) file_get_contents($this->rootDir . '/cli/cron_log_rotation.php');
         $this->assertTrue(str_contains($cronSrc, 'bootstrap_cli.php'), 'cli/cron_log_rotation.php nutzt bootstrap_cli.php (CliGuard)');
-        $this->assertTrue(str_contains($cronSrc, 'LOCK_EX | LOCK_NB'), 'cli/cron_log_rotation.php nutzt exklusiven Überlappungs-Lock');
+        $this->assertTrue(
+            str_contains($cronSrc, 'ProcessLock::acquire') || str_contains($cronSrc, 'LOCK_EX | LOCK_NB'),
+            'cli/cron_log_rotation.php nutzt exklusiven Überlappungs-Lock'
+        );
+        $this->assertTrue(str_contains($cronSrc, 'allowDbBackend: false'), 'cli/cron_log_rotation.php bleibt strikt datenbankunabhängig');
 
         // 4. BareMetalSetupService logrotate-Vorlage enthält maxsize & copytruncate
         $tmpDir = $this->createTempDir();

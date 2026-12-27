@@ -154,6 +154,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── LocaleRegistry.php
 │   │   ├── MarkdownHelper.php
 │   │   ├── NativeDiagramRenderer.php
+│   │   ├── ProcessLock.php
 │   │   ├── QueryNormalizer.php
 │   │   ├── RateLimiter.php
 │   │   ├── Request.php
@@ -1972,6 +1973,7 @@ serviceanker/                       # Repository-Root
 │       ├── PriorityMatrixTest.php
 │       ├── ProblemManagementTest.php
 │       ├── ProcessExcellenceAndRevisorHubTest.php
+│       ├── ProcessLockAndRestartResilienceTest.php
 │       ├── ProcurementEmailCommunicationTest.php
 │       ├── ProcurementSlaAndReportingTest.php
 │       ├── ProcurementStandardizedDossierPdfTest.php

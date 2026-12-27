@@ -156,6 +156,11 @@ if [ "$(id -u)" = "0" ]; then
     find /var/www/html/storage/ssl -type f -exec chmod 600 {} + 2>/dev/null || true
 fi
 
+# Non-Root-sicherer Lock- & Restart-Hygiene-Check (Rechteprüfung, Stale-Lock-Bereinigung & Demo-Reset-Self-Healing)
+if [ -s /var/www/html/bin/worker.php ]; then
+    php /var/www/html/bin/worker.php locks:check --prune || echo "⚠️  [ServiceAnker] Lock-Diagnose meldete Auffälligkeiten (siehe Meldungen oben)."
+fi
+
 # Socket-Check für konfigurierte Datenbank (DB_HOST:DB_PORT) ohne Shell-zu-PHP-Interpolation
 DB_H="${DB_HOST:-db}"
 DB_P="${DB_PORT:-3306}"

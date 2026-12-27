@@ -1135,7 +1135,7 @@ Provides Administrators with a real-time overview of overall system health:
 * **Migration Status:** Displays pending database migrations.
 
 ### 17.2 Background Workers & Lockfile Management
-Background processing runs via CLI scripts guarded by exclusive locks (`storage/locks/cron_*.lock`).
+Background processing runs via CLI scripts guarded by centralized exclusive process locks under `storage/locks/*.lock` (OS kernel `flock` by default).
 
 Diagnostic commands inside a running Docker deployment:
 ```bash
@@ -1152,20 +1152,24 @@ docker compose logs -f app
 docker compose exec app php cli/cron_sla_check.php
 docker compose exec app php cli/cron_mail_ingest.php
 
+# Inspect lock directory, permissions & stale-lock hygiene (works even during maintenance mode)
+docker compose exec app php bin/worker.php locks:check --prune
+
 # Trigger log rotation manually (without container restart, copytruncate + gzip)
 docker compose exec app php bin/worker.php logs:rotate --force
 ```
 
 **Automatic Log Rotation & Overflow Protection:**
-* The background worker inspects `storage/logs/*.log` (including `php_error.log`, `worker.log`, `cron.log`) independently of the database on every cycle (`cron_log_rotation.php`) and rotates files reaching `LOG_MAX_SIZE_MB` (default: `20` MiB) in place via `copytruncate` into up to `LOG_MAX_FILES` (default: `5`) gzip-compressed generations (`LOG_COMPRESS=true`). Older archived installation reports (`install_report_*.{md,json}`) are pruned according to `LOG_INSTALL_REPORT_RETENTION` (default: `10`).
+* The background worker inspects `storage/logs/*.log` (including `php_error.log`, `worker.log`, `cron.log`) independently of the database on every cycle (`cron_log_rotation.php`), rotates files reaching `LOG_MAX_SIZE_MB` (default: `20` MiB) in place via `copytruncate` into up to `LOG_MAX_FILES` (default: `5`) gzip-compressed generations (`LOG_COMPRESS=true`), and safely prunes unlocked stale ephemeral locks (`osv_ci_sync_*.lock`) as well as superseded legacy locks. Older archived installation reports (`install_report_*.{md,json}`) are pruned according to `LOG_INSTALL_REPORT_RETENTION` (default: `10`).
 * In Docker deployments, container `stdout`/`stderr` logs are additionally capped via `DOCKER_LOG_MAX_SIZE` (default: `10m`) and `DOCKER_LOG_MAX_FILE` (default: `5`); on Linux bare-metal systems, the generated `serviceanker-logrotate.conf` includes both `maxsize 25M` and `copytruncate`.
 
-If a worker lockfile remains stuck after an unexpected system reboot:
-```bash
-# Inspect and clean up lockfiles
-docker compose exec app ls -la storage/locks/
-docker compose exec app rm storage/locks/cron_*.lock
-```
+**Behavior After Unclean Restarts & Cluster / NFS Deployments:**
+* **Automatic kernel release on crash/reboot:** On local filesystems (Docker, Linux bare-metal, Windows Server NTFS), active `flock` locks are immediately released by the OS kernel whenever a process crashes, is killed, or the host reboots. The mere presence of a `.lock` file on disk never blocks subsequent runs — **do not manually delete `.lock` files while workers may be running**, as `rm` breaks mutual exclusion across inodes.
+* **Diagnosing permission conflicts:** If a worker reports a lock error (`STDERR` / exit code `1`) or the maintenance drain view displays a red *“Lock error”* badge, the cause is typically a file ownership or permission mismatch (e.g., after manually running a CLI script as `root` instead of `www-data`). Verify lock health with:
+  ```bash
+  docker compose exec app php bin/worker.php locks:check --prune --strict
+  ```
+* **Network filesystems (NFS/SMB), shared-hosting clusters & multi-node setups:** When `storage/` resides on network storage or multiple nodes share a database, set `LOCK_BACKEND=db` in `.env`. ServiceAnker then uses session-scoped database advisory locks (MySQL/MariaDB, PostgreSQL, MS SQL Server) that are automatically released by the database server as soon as a crashed node disconnects, preventing stale NFS locks.
 
 ### 17.3 Audit Trail & Auditor Inspection
 Under **Auditor Review Cockpit** (`/revisor`) and **Reports & Audit → Audit Log** (`/audit`, `AuditLogController`):

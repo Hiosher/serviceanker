@@ -7,6 +7,7 @@ use App\Core\ClockInterface;
 use App\Core\Database;
 use App\Core\DemoMode;
 use App\Core\Env;
+use App\Core\ProcessLock;
 use App\DTOs\DemoLoginRequestDto;
 use App\DTOs\DemoResetResultDto;
 use App\DTOs\RecordAuditLogDto;
@@ -186,11 +187,12 @@ final class DemoModeService
         $preexistingMaintenanceFlags = $this->countExistingMaintenanceFlags($baseDir);
 
         try {
-            // Temporäres Wartungs-Flag setzen, damit aktive Besucher während Drop/Migrate keinen 500-Fehler sehen
+            // Temporäres Wartungs-Flag setzen (Phase pre_db -> bei hartem Absturz vor DB-Änderung sicher selbstheilend)
             $this->writeTemporaryMaintenanceFlag(
                 $baseDir,
                 $triggerSource,
-                'Automatischer Demo-Reset läuft – die Demo ist in wenigen Sekunden wieder verfügbar.'
+                'Automatischer Demo-Reset läuft – die Demo ist in wenigen Sekunden wieder verfügbar.',
+                'pre_db'
             );
 
             // 1. Temporäre Demo-Dateien unter storage/ sowie benutzerdefiniertes Farbschema zurücksetzen
@@ -206,12 +208,24 @@ final class DemoModeService
             $migrationsExecuted = 0;
 
             if ($driver === 'sqlite') {
+                $this->writeTemporaryMaintenanceFlag(
+                    $baseDir,
+                    $triggerSource,
+                    'Automatischer Demo-Reset läuft – die Demo ist in wenigen Sekunden wieder verfügbar.',
+                    'db_modifying'
+                );
                 $dbModified = true;
                 $tablesCleared = $this->truncateAllTablesSqlite();
             } else {
                 if (!in_array($driver, ['mysql', 'pgsql', 'sqlsrv'], true)) {
                     throw new RuntimeException("Automatisierter Demo-Reset unterstützt den Treiber '{$driver}' nicht.");
                 }
+                $this->writeTemporaryMaintenanceFlag(
+                    $baseDir,
+                    $triggerSource,
+                    'Automatischer Demo-Reset läuft – die Demo ist in wenigen Sekunden wieder verfügbar.',
+                    'db_modifying'
+                );
                 $dbModified = true;
                 $tablesCleared = $this->dropAllTablesAndMigrate($driver, $baseDir, $log, $migrationsExecuted);
             }
@@ -269,7 +283,8 @@ final class DemoModeService
                 $this->writeTemporaryMaintenanceFlag(
                     $baseDir,
                     $triggerSource,
-                    'Der Demo-Reset wurde unterbrochen. Ein erneuter Reset-Lauf stellt die Demo-Instanz automatisch wieder her.'
+                    'Der Demo-Reset wurde unterbrochen. Ein erneuter Reset-Lauf stellt die Demo-Instanz automatisch wieder her.',
+                    'interrupted'
                 );
             }
             throw $e;
@@ -282,48 +297,21 @@ final class DemoModeService
     }
 
     /**
-     * Erwirbt einen exklusiven, nicht-blockierenden Datei-Lock gegen parallele Demo-Resets.
-     *
-     * @return resource|null
+     * Erwirbt einen exklusiven, nicht-blockierenden Prozess-Lock gegen parallele Demo-Resets.
      */
-    private function acquireResetLock(string $baseDir)
+    private function acquireResetLock(string $baseDir): ProcessLock
     {
-        $lockDir = rtrim($baseDir, '/\\') . '/storage/locks';
-        if (!is_dir($lockDir)) {
-            @mkdir($lockDir, 0775, true);
-        }
-
-        $lockPath = is_dir($lockDir) && is_writable($lockDir)
-            ? $lockDir . '/demo_reset.lock'
-            : rtrim(sys_get_temp_dir(), '/\\') . '/serviceanker_demo_reset.lock';
-
-        $handle = @fopen($lockPath, 'c+');
-        if ($handle === false) {
-            return null;
-        }
-
-        if (!@flock($handle, LOCK_EX | LOCK_NB)) {
-            fclose($handle);
+        $lock = ProcessLock::acquire('demo_reset', $baseDir);
+        if ($lock === null) {
             throw new ValidationException('Ein Demo-Reset läuft bereits. Bitte kurz warten.');
         }
 
-        @ftruncate($handle, 0);
-        @rewind($handle);
-        @fwrite($handle, (string) getmypid() . ' ' . $this->clock->now()->format('Y-m-d\TH:i:s\Z') . PHP_EOL);
-        @fflush($handle);
-
-        return $handle;
+        return $lock;
     }
 
-    /**
-     * @param resource|null $handle
-     */
-    private function releaseResetLock($handle): void
+    private function releaseResetLock(?ProcessLock $lock): void
     {
-        if (is_resource($handle)) {
-            @flock($handle, LOCK_UN);
-            @fclose($handle);
-        }
+        $lock?->release();
     }
 
     private function countExistingMaintenanceFlags(string $baseDir): int
@@ -339,8 +327,12 @@ final class DemoModeService
         return $count;
     }
 
-    private function writeTemporaryMaintenanceFlag(string $baseDir, string $triggerSource, string $reason): void
-    {
+    private function writeTemporaryMaintenanceFlag(
+        string $baseDir,
+        string $triggerSource,
+        string $reason,
+        string $phase = 'pre_db'
+    ): void {
         $storageRoot = rtrim($baseDir, '/\\') . '/storage';
         if (!is_dir($storageRoot)) {
             return;
@@ -352,6 +344,8 @@ final class DemoModeService
             'trigger_source'  => $triggerSource,
             'reason'          => $reason,
             'temporary_reset' => true,
+            'phase'           => $phase,
+            'pid'             => getmypid() ?: 0,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 
         if (is_string($payload)) {

@@ -16,6 +16,7 @@ use App\Core\Container;
 use App\Core\Database;
 use App\Core\Env;
 use App\Core\EventDispatcher;
+use App\Core\ProcessLock;
 use App\Core\SystemClock;
 use App\Enums\SystemModule;
 use App\Services\ModuleManagementService;
@@ -24,19 +25,15 @@ use App\Services\TicketAutoCloseService;
 require_once __DIR__ . '/bootstrap_cli.php';
 
 $basePath = dirname(__DIR__);
-$lockDir  = $basePath . '/storage/logs';
-if (!is_dir($lockDir)) {
-    mkdir($lockDir, 0775, true);
-}
-
-$lockFile   = $lockDir . '/cron_ticket_auto_close.lock';
-$lockHandle = fopen($lockFile, 'c+');
-if ($lockHandle === false || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
-    echo "[SKIP] cron_ticket_auto_close: Eine andere Instanz läuft bereits (Überlappungsschutz aktiv)." . PHP_EOL;
-    exit(0);
-}
+$lock     = null;
 
 try {
+    $lock = ProcessLock::acquire('cron_ticket_auto_close', $basePath);
+    if ($lock === null) {
+        echo "[SKIP] cron_ticket_auto_close: Eine andere Instanz läuft bereits (Überlappungsschutz aktiv)." . PHP_EOL;
+        exit(0);
+    }
+
     require_once $basePath . '/app/Core/Autoloader.php';
     Autoloader::register($basePath);
     Env::load($basePath . '/.env');
@@ -76,6 +73,5 @@ try {
     fwrite(STDERR, "[FEHLER] cron_ticket_auto_close: " . $e->getMessage() . PHP_EOL);
     exit(1);
 } finally {
-    flock($lockHandle, LOCK_UN);
-    fclose($lockHandle);
+    $lock?->release();
 }

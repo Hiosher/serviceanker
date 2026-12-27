@@ -26,12 +26,18 @@ declare(strict_types=1);
  *   php bin/worker.php vuln:scanners
  *   php bin/worker.php vuln:recorrelate
  *   php bin/worker.php logs:rotate [--force]
+ *   php bin/worker.php locks:check [--prune] [--strict]
  *   php bin/worker.php gdpr:cleanup
  */
 
+$action = $argv[1] ?? 'help';
+if ($action === 'locks:check') {
+    // Diagnose- & Bereinigungs-Check muss auch während aktivem Wartungsmodus ausführbar sein
+    putenv('ALLOW_DURING_MAINTENANCE=1');
+}
+
 require_once dirname(__DIR__) . '/cli/bootstrap_cli.php';
 
-$action = $argv[1] ?? 'help';
 $basePath = dirname(__DIR__);
 
 $isMaintenanceActive = static function () use ($basePath): bool {
@@ -207,6 +213,46 @@ switch ($action) {
         require $basePath . '/cli/cron_log_rotation.php';
         break;
 
+    case 'locks:check':
+        $args   = array_slice($argv ?? [], 2);
+        $prune  = in_array('--prune', $args, true);
+        $strict = in_array('--strict', $args, true);
+        $health = \App\Core\ProcessLock::inspectHealth($basePath, $prune);
+
+        echo sprintf(
+            "[ServiceAnker Locks] Backend: %s | Verzeichnis: %s (%s)%s",
+            $health['backend'],
+            $health['lock_dir'],
+            $health['dir_writable'] ? 'beschreibbar' : 'NICHT beschreibbar',
+            PHP_EOL
+        );
+
+        if ($prune && ($health['pruned']['ephemeral_removed'] > 0 || $health['pruned']['legacy_removed'] > 0)) {
+            echo sprintf(
+                "[ServiceAnker Locks] Bereinigt: %d veraltete Einmal-Locks (osv_ci_sync_*), %d abgelöste Legacy-Locks (storage/logs/).%s",
+                $health['pruned']['ephemeral_removed'],
+                $health['pruned']['legacy_removed'],
+                PHP_EOL
+            );
+        }
+
+        if ($health['orphaned_temp_maintenance']['found']) {
+            $tag = $health['orphaned_temp_maintenance']['action'] === 'auto_removed' ? '[OK]' : '[WARN]';
+            echo "{$tag} {$health['orphaned_temp_maintenance']['message']}" . PHP_EOL;
+        }
+
+        if (!$health['dir_writable']) {
+            fwrite(STDERR, "[WARN] Lock-Verzeichnis '{$health['lock_dir']}' ist nicht beschreibbar. Bitte Eigentümer/Rechte prüfen (z. B. chown -R www-data:www-data storage/locks)." . PHP_EOL);
+        }
+        foreach ($health['unwritable_files'] as $brokenFile) {
+            fwrite(STDERR, "[WARN] Lock-Datei nicht beschreibbar (Eigentümer-/Rechtekonflikt): {$brokenFile}" . PHP_EOL);
+        }
+        foreach ($health['pruned']['errors'] as $pruneErr) {
+            fwrite(STDERR, "[WARN] {$pruneErr}" . PHP_EOL);
+        }
+
+        exit(($strict && !$health['ok']) ? 1 : 0);
+
     case 'gdpr:cleanup':
         require $basePath . '/cli/cron_gdpr_cleanup.php';
         break;
@@ -234,6 +280,7 @@ switch ($action) {
         echo "  vuln:scanners     Externe Schwachstellenscanner (Pull-Connectoren) synchronisieren" . PHP_EOL;
         echo "  vuln:recorrelate  Vollabgleich aller Advisories gegen CMDB, SBOM, SAM & Watchlists ausführen" . PHP_EOL;
         echo "  logs:rotate       Logdateien unter storage/logs/ rotieren & Alt-Archive bereinigen (--force erzwingt Rotation)" . PHP_EOL;
+        echo "  locks:check       Lock-Verzeichnis (storage/locks/) prüfen, Rechtefehler erkennen & veraltete Einmal-Locks bereinigen (--prune, --strict)" . PHP_EOL;
         echo "  gdpr:cleanup      DSGVO-Bereinigung und Pseudonymisierung ausführen" . PHP_EOL;
         break;
 }

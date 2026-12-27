@@ -584,11 +584,17 @@ function initTabsAndMaintenance() {
         const workersTbody = document.getElementById('maint-workers-tbody');
         if (workersBadge && data.workers) {
             const wCount = Number(data.workers.active_count || 0);
-            workersBadge.className = 'badge ' + (wCount === 0 ? 'badge-success' : 'badge-warning');
-            workersBadge.textContent =
-                wCount === 0
-                    ? t('admin_settings.maint_workers_idle')
-                    : t('admin_settings.maint_count_active', { count: wCount });
+            const wErrCount = Number(data.workers.error_count || 0);
+            if (wErrCount > 0) {
+                workersBadge.className = 'badge badge-danger';
+                workersBadge.textContent = t('admin_settings.maint_count_error', { count: wErrCount });
+            } else if (wCount > 0) {
+                workersBadge.className = 'badge badge-warning';
+                workersBadge.textContent = t('admin_settings.maint_count_active', { count: wCount });
+            } else {
+                workersBadge.className = 'badge badge-success';
+                workersBadge.textContent = t('admin_settings.maint_workers_idle');
+            }
         }
         if (workersTbody && data.workers && Array.isArray(data.workers.items)) {
             workersTbody.innerHTML = data.workers.items.map((w) => `
@@ -596,9 +602,11 @@ function initTabsAndMaintenance() {
                     <td>${escapeHtmlText(w.name)}</td>
                     <td class="text-mono text-muted">${escapeHtmlText(w.last_activity || t('admin_settings.maint_never'))}</td>
                     <td class="text-right">
-                        ${w.is_running
-                            ? `<span class="badge badge-warning">${SVG_ICONS.hourglass} ${escapeHtmlText(t('admin_settings.maint_working'))}</span>`
-                            : `<span class="badge badge-success">${escapeHtmlText(t('admin_settings.maint_idle'))}</span>`}
+                        ${w.lock_error
+                            ? `<span class="badge badge-danger" title="${escapeHtmlText(w.lock_error)}">${SVG_ICONS.warning} ${escapeHtmlText(t('admin_settings.maint_lock_error'))}</span>`
+                            : (w.is_running
+                                ? `<span class="badge badge-warning">${SVG_ICONS.hourglass} ${escapeHtmlText(t('admin_settings.maint_working'))}</span>`
+                                : `<span class="badge badge-success">${escapeHtmlText(t('admin_settings.maint_idle'))}</span>`)}
                     </td>
                 </tr>
             `).join('');

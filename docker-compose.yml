@@ -35,6 +35,7 @@ services:
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
       AUTO_SEED: ${AUTO_SEED:-true}
       SEED_TEST_DATA: ${SEED_TEST_DATA:-false}
+      LOCK_BACKEND: ${LOCK_BACKEND:-file}
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
       DB_DRIVER: ${DB_DRIVER:-mysql}
       DB_HOST: ${DB_HOST:-db}
@@ -88,6 +89,7 @@ services:
       CONTAINER_ROLE: worker
       APP_ENV: ${APP_ENV:-production}
       WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-60}
+      LOCK_BACKEND: ${LOCK_BACKEND:-file}
       DB_DRIVER: ${DB_DRIVER:-mysql}
       DB_HOST: ${DB_HOST:-db}
       DB_PORT: ${DB_PORT:-3306}

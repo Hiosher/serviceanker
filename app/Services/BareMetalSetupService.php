@@ -376,6 +376,7 @@ Type=simple
 User={$unixUser}
 Group={$unixUser}
 WorkingDirectory={$unixBasePath}
+ExecStartPre=/usr/bin/php {$unixBasePath}/bin/worker.php locks:check --prune
 ExecStart=/usr/bin/php {$unixBasePath}/bin/worker.php daemon
 Restart=always
 RestartSec=10
@@ -384,7 +385,7 @@ KillMode=mixed
 StandardOutput=append:{$unixBasePath}/storage/logs/worker.log
 StandardError=append:{$unixBasePath}/storage/logs/worker-error.log
 
-# Sicherheits-Härtung (Systemd Sandboxing)
+# Sicherheits-Härtung (Systemd Sandboxing; Locks liegen strikt unter storage/locks/ statt /tmp)
 ProtectSystem=full
 ProtectHome=true
 PrivateTmp=true
@@ -622,9 +623,11 @@ if (-not \$allowedVar) {
 
 # 6. Strikte NTFS-Berechtigungen (Least Privilege via icacls, inkl. Entzug geerbter Leserechte auf .env & storage\ssl, MED-16)
 Write-Host "{$iisStep6}" -ForegroundColor Cyan
+New-Item -ItemType Directory -Path (Join-Path \$BasePath "storage\\locks") -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path \$BasePath "storage\\logs") -Force | Out-Null
 # Lese- und Ausführungsrechte auf den Anwendungscode
 & icacls.exe "\$BasePath" /grant "\${AclIdentity}:(OI)(CI)RX" /T /C /Q | Out-Null
-# Schreib-/Änderungsrechte ausschließlich auf storage\\ und var\\run\\
+# Schreib-/Änderungsrechte ausschließlich auf storage\\ und var\\run\\ (inkl. storage\\locks\\ fuer Web- & Worker-Locks)
 & icacls.exe "\$BasePath\\storage" /grant "\${AclIdentity}:(OI)(CI)M" /T /C /Q | Out-Null
 if (Test-Path "\$BasePath\\.env") {
     & icacls.exe "\$BasePath\\.env" /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" "\${AclIdentity}:(R)" /C /Q | Out-Null
@@ -691,7 +694,9 @@ Write-Host "=========================================================" -Foregrou
 Write-Host "{$taskBanner}" -ForegroundColor Cyan
 Write-Host "=========================================================" -ForegroundColor Cyan
 
-# Schreibrechte für den Worker-Account auf storage\\ sicherstellen
+# Schreibrechte für den Worker-Account auf storage\\ (inkl. storage\\locks\\ & storage\\logs\\) sicherstellen
+New-Item -ItemType Directory -Path (Join-Path \$BasePath "storage\\locks") -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path \$BasePath "storage\\logs") -Force | Out-Null
 & icacls.exe "\$BasePath" /grant "\${ServiceUser}:(OI)(CI)RX" /T /C /Q | Out-Null
 & icacls.exe "\$BasePath\\storage" /grant "\${ServiceUser}:(OI)(CI)M" /T /C /Q | Out-Null
 
