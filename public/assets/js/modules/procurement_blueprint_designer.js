@@ -1475,7 +1475,7 @@ export function initProcurementBlueprintDesigner() {
                         Array.isArray(g.depends_on_gate_keys) && g.depends_on_gate_keys.includes(curGate.gate_key);
 
                     html +=
-                        '<div class="bp-dep-item modal-dep-item' + (isSelected ? ' is-selected' : '')" data-key="' +
+                        '<div class="bp-dep-item modal-dep-item' + (isSelected ? ' is-selected' : '') + '" data-key="' +
                         esc(g.gate_key) +
                         '" data-stage="' +
                         item.sIdx +

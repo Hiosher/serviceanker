@@ -605,6 +605,7 @@ final class SecurityAuditPhase4Wave3Test
         $this->assertTrue(str_contains($jsSrc, 'parseInt(String(g.required_approvals_count'), 'SA-M19: JS zwingt required_approvals_count zu Ganzzahl + esc()');
         $this->assertTrue(str_contains($jsSrc, 'parseInt(String(g.sla_target_minutes'), 'SA-M19: JS zwingt sla_target_minutes zu Ganzzahl + esc()');
         $this->assertFalse(str_contains($jsSrc, "safeContext '-cond-val-select"), 'SA-I02: Syntaxfehler in procurement_blueprint_designer.js behoben');
+        $this->assertFalse(str_contains($jsSrc, "(isSelected ? ' is-selected' : '')\" data-key=\""), 'SA-I02: Modal-Dependency-String-Konkatenation in procurement_blueprint_designer.js ist syntaktisch korrekt');
     }
 
     private function testSaM20AndSaM21WebserverAndCicdHardening(): void
