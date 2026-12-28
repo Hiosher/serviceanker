@@ -168,17 +168,21 @@ final class MsGraphClientService implements MsGraphClientInterface
                 $bodyText = $bodyContent !== '' ? $bodyContent : (string) ($item['bodyPreview'] ?? '');
             }
 
-            // Normalisierte Header parsen
+            // Normalisierte Header parsen (inkl. geordneter Multi-Value-Liste für Authentication-Results, F-118)
             $normalizedHeaders = [];
-            $inReplyTo = null;
-            $references = null;
+            $headerLines       = [];
+            $inReplyTo         = null;
+            $references        = null;
 
             if (isset($item['internetMessageHeaders']) && is_array($item['internetMessageHeaders'])) {
                 foreach ($item['internetMessageHeaders'] as $hdr) {
                     if (is_array($hdr) && isset($hdr['name'], $hdr['value'])) {
                         $hdrKey = strtolower(trim((string) $hdr['name']));
                         $hdrVal = trim((string) $hdr['value']);
-                        $normalizedHeaders[$hdrKey] = $hdrVal;
+                        $headerLines[$hdrKey][] = $hdrVal;
+                        if (!isset($normalizedHeaders[$hdrKey])) {
+                            $normalizedHeaders[$hdrKey] = $hdrVal;
+                        }
 
                         if ($hdrKey === 'in-reply-to') {
                             $inReplyTo = $hdrVal;
@@ -222,6 +226,7 @@ final class MsGraphClientService implements MsGraphClientInterface
                 headers:     $normalizedHeaders,
                 receivedAt:  $receivedAt,
                 attachments: $attachments,
+                headerLines: $headerLines,
             );
         }
 

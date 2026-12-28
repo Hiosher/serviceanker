@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTOs\SaveMailAccountDto;
+use App\Enums\MailAuthCheckMode;
 use App\Enums\MailPostProcessAction;
 use App\Enums\MailProviderType;
 use App\Enums\MailSyncStatus;
@@ -159,7 +160,8 @@ class MailAccountRepository
                 graph_mailbox_upn, graph_folder, graph_post_action, graph_archive_folder,
                 imap_host, imap_port, imap_encryption, imap_username, imap_password_encrypted,
                 smtp_host, smtp_port, smtp_encryption, smtp_username, smtp_password_encrypted,
-                is_ingest_enabled, is_outbound_enabled, is_default_outbound, import_attachments
+                is_ingest_enabled, is_outbound_enabled, is_default_outbound, import_attachments,
+                auth_check_mode, trusted_authserv_id
             ) VALUES (
                 :name, :email_address, :from_name, :provider_type,
                 :target_service_center_id, :default_category,
@@ -167,7 +169,8 @@ class MailAccountRepository
                 :graph_mailbox_upn, :graph_folder, :graph_post_action, :graph_archive_folder,
                 :imap_host, :imap_port, :imap_encryption, :imap_username, :imap_password_encrypted,
                 :smtp_host, :smtp_port, :smtp_encryption, :smtp_username, :smtp_password_encrypted,
-                :is_ingest_enabled, :is_outbound_enabled, :is_default_outbound, :import_attachments
+                :is_ingest_enabled, :is_outbound_enabled, :is_default_outbound, :import_attachments,
+                :auth_check_mode, :trusted_authserv_id
             )
         ");
 
@@ -199,6 +202,8 @@ class MailAccountRepository
             ':is_outbound_enabled'      => $dto->isOutboundEnabled ? 1 : 0,
             ':is_default_outbound'      => $dto->isDefaultOutbound ? 1 : 0,
             ':import_attachments'       => $dto->importAttachments ? 1 : 0,
+            ':auth_check_mode'          => $dto->authCheckMode->value,
+            ':trusted_authserv_id'      => $dto->trustedAuthservId !== null && trim($dto->trustedAuthservId) !== '' ? strtolower(trim($dto->trustedAuthservId)) : null,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -239,7 +244,9 @@ class MailAccountRepository
                 is_ingest_enabled        = :is_ingest_enabled,
                 is_outbound_enabled      = :is_outbound_enabled,
                 is_default_outbound      = :is_default_outbound,
-                import_attachments       = :import_attachments
+                import_attachments       = :import_attachments,
+                auth_check_mode          = :auth_check_mode,
+                trusted_authserv_id      = :trusted_authserv_id
             WHERE id = :id
         ");
 
@@ -272,6 +279,8 @@ class MailAccountRepository
             ':is_outbound_enabled'      => $dto->isOutboundEnabled ? 1 : 0,
             ':is_default_outbound'      => $dto->isDefaultOutbound ? 1 : 0,
             ':import_attachments'       => $dto->importAttachments ? 1 : 0,
+            ':auth_check_mode'          => $dto->authCheckMode->value,
+            ':trusted_authserv_id'      => $dto->trustedAuthservId !== null && trim($dto->trustedAuthservId) !== '' ? strtolower(trim($dto->trustedAuthservId)) : null,
         ]);
     }
 
@@ -436,6 +445,8 @@ class MailAccountRepository
             createdAt:                  new DateTimeImmutable((string) $row['created_at'], $this->utc),
             updatedAt:                  new DateTimeImmutable((string) $row['updated_at'], $this->utc),
             serviceCenterName:          isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
+            authCheckMode:              MailAuthCheckMode::tryFrom((string) ($row['auth_check_mode'] ?? 'off')) ?? MailAuthCheckMode::OFF,
+            trustedAuthservId:          isset($row['trusted_authserv_id']) && trim((string) $row['trusted_authserv_id']) !== '' ? (string) $row['trusted_authserv_id'] : null,
         );
     }
 }

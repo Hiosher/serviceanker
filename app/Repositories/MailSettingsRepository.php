@@ -90,6 +90,7 @@ class MailSettingsRepository
             fallbackSenderEmail:    !empty($all['mail_fallback_sender_email']) ? $all['mail_fallback_sender_email'] : 'servicedesk@serviceanker.local',
             loopProtectionEnabled:  ($all['mail_loop_protection_enabled'] ?? '1') === '1',
             autoReplyEnabled:       ($all['mail_auto_reply_enabled'] ?? '1') === '1',
+            quarantineRetentionDays: isset($all['mail_quarantine_retention_days']) ? max(1, (int) $all['mail_quarantine_retention_days']) : 30,
         );
     }
 
@@ -104,5 +105,6 @@ class MailSettingsRepository
         $this->set('mail_fallback_sender_email', $dto->fallbackSenderEmail, $nowUtc);
         $this->set('mail_loop_protection_enabled', $dto->loopProtectionEnabled ? '1' : '0', $nowUtc);
         $this->set('mail_auto_reply_enabled', $dto->autoReplyEnabled ? '1' : '0', $nowUtc);
+        $this->set('mail_quarantine_retention_days', (string) max(1, $dto->quarantineRetentionDays), $nowUtc);
     }
 }

@@ -83,6 +83,14 @@ class AppProcurementEmailRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    public function markEmailInternal(int $emailId, bool $isInternal = true): void
+    {
+        $stmt = $this->pdo->prepare('UPDATE `app_procurement_emails` SET `is_internal` = :internal WHERE `id` = :id');
+        if ($stmt instanceof \PDOStatement) {
+            $stmt->execute([':internal' => $isInternal ? 1 : 0, ':id' => $emailId]);
+        }
+    }
+
     public function findById(int $id): ?AppProcurementEmail
     {
         $stmt = $this->pdo->prepare('
@@ -194,6 +202,7 @@ class AppProcurementEmailRepository
             mailAccountId:    isset($row['mail_account_id']) && $row['mail_account_id'] !== null ? (int) $row['mail_account_id'] : null,
             createdAt:        new DateTimeImmutable((string) ($row['created_at'] ?? 'now'), $this->utc),
             gateTitle:        isset($row['gate_title']) && $row['gate_title'] !== '' ? (string) $row['gate_title'] : null,
+            isInternal:       ((int) ($row['is_internal'] ?? 0)) === 1,
         );
     }
 }

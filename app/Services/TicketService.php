@@ -1364,11 +1364,13 @@ final readonly class TicketService
             throw new AuthorizationException('Du bist nicht berechtigt, dieses Ticket zu kommentieren.');
         }
 
-        if (!$dto->isEmail && $hasInvolvementAccess && !$hasRegularStaffAccess && !$isAnyRequester && !$dto->isInternal) {
+        $effectiveIsInternal = $dto->isInternal || ($dto->isEmail && $dto->participantRole === 'third_party');
+
+        if (!$dto->isEmail && $hasInvolvementAccess && !$hasRegularStaffAccess && !$isAnyRequester && !$effectiveIsInternal) {
             throw new AuthorizationException(\App\Core\Translator::trans('tickets.collaboration.errors.internal_only_for_collaborator'));
         }
 
-        if ($dto->isInternal && !$hasRegularStaffAccess && !$hasInvolvementAccess) {
+        if ($dto->isInternal && !$dto->isEmail && !$hasRegularStaffAccess && !$hasInvolvementAccess) {
             throw new AuthorizationException('Nur IT-Support-Bearbeiter mit Center-Berechtigung dürfen interne Agenten-Notizen verfassen.');
         }
 
@@ -1392,7 +1394,7 @@ final readonly class TicketService
                 ticketId:   $ticket->id,
                 authorId:   $dto->authorId,
                 body:       $body,
-                isInternal: $dto->isInternal,
+                isInternal: $effectiveIsInternal,
                 nowUtc:     $now,
             );
 
@@ -1406,27 +1408,31 @@ final readonly class TicketService
                     commentId:        $commentId,
                     uploadedByUserId: $dto->authorId,
                     file:             $dto->attachment,
-                    isInternal:       $dto->isInternal,
+                    isInternal:       $effectiveIsInternal,
                 );
             }
 
-            if ($dto->authorRole->isStaff() && !$dto->isInternal && $ticket->firstRespondedAt === null) {
+            if ($dto->authorRole->isStaff() && !$effectiveIsInternal && $ticket->firstRespondedAt === null) {
                 $this->ticketRepository->markFirstResponded($ticket->id, $now);
             }
 
-            // Wenn der Melder oder ein externer Dritter (per E-Mail) antwortet, wechselt das Ticket automatisch zurück in "In Bearbeitung"
-            // (gilt für Pending-Status sowie für RESOLVED sofern die Melder-Matrix Gelöst -> In Bearbeitung zulässt, F-112)
+            // Auto-Resume nur für verifizierte Teilnehmer (F-118):
+            // - PENDING_CUSTOMER / RESOLVED ausschließlich durch Melder oder Mitmelder
+            // - PENDING_VENDOR zusätzlich durch aktiv angeschriebene Thread-Kontakte (known_contact)
+            // - Unbekannte Dritte (third_party / interne Notiz) ändern niemals den Ticketstatus
+            $isVerifiedRequesterRole = $isAnyRequester || ($dto->isEmail && in_array($dto->participantRole, ['requester', 'co_requester', null], true));
+            $canResumeVendorRole     = $dto->isEmail && $dto->participantRole !== 'third_party';
             $autoResumed = false;
             $previousPendingStatus = null;
             $resetResolutionTimestamps = false;
-            if (!$dto->isInternal) {
-                if ($ticket->status === TicketStatus::PENDING_CUSTOMER && ($isAnyRequester || $dto->isEmail)) {
+            if (!$effectiveIsInternal) {
+                if ($ticket->status === TicketStatus::PENDING_CUSTOMER && $isVerifiedRequesterRole) {
                     $previousPendingStatus = TicketStatus::PENDING_CUSTOMER;
-                } elseif ($ticket->status === TicketStatus::PENDING_VENDOR && $dto->isEmail) {
+                } elseif ($ticket->status === TicketStatus::PENDING_VENDOR && $canResumeVendorRole) {
                     $previousPendingStatus = TicketStatus::PENDING_VENDOR;
                 } elseif (
                     $ticket->status === TicketStatus::RESOLVED
-                    && ($isAnyRequester || $dto->isEmail)
+                    && $isVerifiedRequesterRole
                     && $this->stateMachine->canTransition(TicketStatus::RESOLVED, TicketStatus::IN_PROGRESS, UserRole::REQUESTER)
                 ) {
                     $previousPendingStatus = TicketStatus::RESOLVED;
@@ -1451,7 +1457,7 @@ final readonly class TicketService
             }
 
             $isStaffAuthor = $dto->authorRole->isStaff();
-            $isRequesterAction = !$isStaffAuthor || $dto->isEmail || $isAnyRequester;
+            $isRequesterAction = ($dto->participantRole !== 'third_party') && (!$isStaffAuthor || $dto->isEmail || $isAnyRequester);
             $authorName = null;
             if ($dto->authorId > 0) {
                 try {
@@ -1480,13 +1486,14 @@ final readonly class TicketService
                 actorUserId: $dto->authorId,
                 entityType:  'ticket',
                 entityId:    $ticket->id,
-                action:      $dto->isInternal ? 'internal_note_added' : 'public_comment_added',
+                action:      $effectiveIsInternal ? 'internal_note_added' : 'public_comment_added',
                 oldValues:   $autoResumed && $previousPendingStatus !== null ? ['status' => $previousPendingStatus->value] : null,
                 newValues:   [
                     'comment_id'          => $commentId,
-                    'is_internal'         => $dto->isInternal,
+                    'is_internal'         => $effectiveIsInternal,
                     'is_email'            => $dto->isEmail,
                     'email_id'            => $dto->emailId,
+                    'participant_role'    => $dto->participantRole,
                     'attachment_filename' => $storedAttachment?->originalFilename,
                     'auto_resumed_status' => $autoResumed ? TicketStatus::IN_PROGRESS->value : null,
                 ],

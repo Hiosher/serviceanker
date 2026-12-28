@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTOs\MailMonitorStatsDto;
+use App\Enums\MailQuarantineStatus;
 use App\Enums\MailQueueStatus;
 use App\Models\MailIngestLog;
+use App\Models\MailQuarantineAttachment;
 use App\Models\MailQueueItem;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -386,7 +388,9 @@ class MailMonitorRepository
 
         if ($actionTaken !== null && $actionTaken !== '') {
             if ($actionTaken === 'suppressed') {
-                $where[] = "mil.`action_taken` LIKE 'suppressed_%'";
+                $where[] = "(mil.`action_taken` LIKE 'suppressed_%' OR mil.`action_taken` = 'quarantined')";
+            } elseif ($actionTaken === 'quarantine_pending') {
+                $where[] = "mil.`quarantine_status` = 'pending'";
             } else {
                 $where[] = "mil.`action_taken` = :action_taken";
                 $params[':action_taken'] = $actionTaken;
@@ -466,7 +470,9 @@ class MailMonitorRepository
 
         if ($actionTaken !== null && $actionTaken !== '') {
             if ($actionTaken === 'suppressed') {
-                $where[] = "mil.`action_taken` LIKE 'suppressed_%'";
+                $where[] = "(mil.`action_taken` LIKE 'suppressed_%' OR mil.`action_taken` = 'quarantined')";
+            } elseif ($actionTaken === 'quarantine_pending') {
+                $where[] = "mil.`quarantine_status` = 'pending'";
             } else {
                 $where[] = "mil.`action_taken` = :action_taken";
                 $params[':action_taken'] = $actionTaken;
@@ -551,7 +557,9 @@ class MailMonitorRepository
 
         if ($actionTaken !== null && $actionTaken !== '') {
             if ($actionTaken === 'suppressed') {
-                $where[] = "mil.`action_taken` LIKE 'suppressed_%'";
+                $where[] = "(mil.`action_taken` LIKE 'suppressed_%' OR mil.`action_taken` = 'quarantined')";
+            } elseif ($actionTaken === 'quarantine_pending') {
+                $where[] = "mil.`quarantine_status` = 'pending'";
             } else {
                 $where[] = "mil.`action_taken` = :action_taken";
                 $params[':action_taken'] = $actionTaken;
@@ -605,7 +613,9 @@ class MailMonitorRepository
 
         if ($actionTaken !== null && $actionTaken !== '') {
             if ($actionTaken === 'suppressed') {
-                $where[] = "mil.`action_taken` LIKE 'suppressed_%'";
+                $where[] = "(mil.`action_taken` LIKE 'suppressed_%' OR mil.`action_taken` = 'quarantined')";
+            } elseif ($actionTaken === 'quarantine_pending') {
+                $where[] = "mil.`quarantine_status` = 'pending'";
             } else {
                 $where[] = "mil.`action_taken` = :action_taken";
                 $params[':action_taken'] = $actionTaken;
@@ -659,11 +669,28 @@ class MailMonitorRepository
 
     public function markIngestReprocessed(int $logId, int $ticketId, int $userId, DateTimeImmutable $nowUtc): bool
     {
+        return $this->markIngestReleased($logId, 'ticket', $ticketId, $ticketId, $userId, $nowUtc);
+    }
+
+    public function markIngestReleased(
+        int $logId,
+        string $releasedEntityType,
+        int $releasedEntityId,
+        ?int $ticketId,
+        int $userId,
+        DateTimeImmutable $nowUtc,
+    ): bool {
+        $ts = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
         $stmt = $this->pdo->prepare("
             UPDATE `mail_ingest_logs`
             SET
                 `ticket_id`               = :ticket_id,
                 `action_taken`            = 'reprocessed',
+                `quarantine_status`       = CASE WHEN `quarantine_status` IS NOT NULL THEN 'released' ELSE `quarantine_status` END,
+                `quarantine_body_text`    = NULL,
+                `quarantine_purged_at`    = CASE WHEN `quarantine_status` IS NOT NULL THEN :purged_at ELSE `quarantine_purged_at` END,
+                `matched_entity_type`     = :entity_type,
+                `matched_entity_id`       = :entity_id,
                 `reprocessed_at`          = :reprocessed_at,
                 `reprocessed_by_user_id`  = :user_id
             WHERE `id` = :id
@@ -671,9 +698,149 @@ class MailMonitorRepository
 
         return $stmt->execute([
             ':ticket_id'      => $ticketId,
-            ':reprocessed_at' => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':purged_at'      => $ts,
+            ':entity_type'    => $releasedEntityType,
+            ':entity_id'      => $releasedEntityId,
+            ':reprocessed_at' => $ts,
             ':user_id'        => $userId,
             ':id'             => $logId,
+        ]);
+    }
+
+    public function markQuarantineDiscarded(int $logId, int $userId, DateTimeImmutable $nowUtc): bool
+    {
+        $ts = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            UPDATE `mail_ingest_logs`
+            SET
+                `quarantine_status`      = 'discarded',
+                `quarantine_body_text`   = NULL,
+                `quarantine_purged_at`   = :purged_at,
+                `reprocessed_at`         = :reprocessed_at,
+                `reprocessed_by_user_id` = :user_id
+            WHERE `id` = :id
+        ");
+
+        return $stmt->execute([
+            ':purged_at'      => $ts,
+            ':reprocessed_at' => $ts,
+            ':user_id'        => $userId,
+            ':id'             => $logId,
+        ]);
+    }
+
+    public function insertQuarantineAttachment(
+        int $ingestLogId,
+        string $originalFilename,
+        string $storageFilename,
+        string $mimeType,
+        int $fileSizeBytes,
+        string $sha256Hash,
+        DateTimeImmutable $createdAtUtc,
+    ): int {
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `mail_quarantine_attachments` (
+                `ingest_log_id`, `original_filename`, `storage_filename`,
+                `mime_type`, `file_size_bytes`, `sha256_hash`, `is_purged`, `created_at`
+            ) VALUES (
+                :ingest_log_id, :orig_name, :storage_name,
+                :mime, :size_bytes, :sha256, 0, :created_at
+            )
+        ");
+
+        $stmt->execute([
+            ':ingest_log_id' => $ingestLogId,
+            ':orig_name'     => substr(trim($originalFilename), 0, 255),
+            ':storage_name'  => substr(trim($storageFilename), 0, 255),
+            ':mime'          => substr(trim($mimeType), 0, 100),
+            ':size_bytes'    => max(0, $fileSizeBytes),
+            ':sha256'        => substr(trim($sha256Hash), 0, 64),
+            ':created_at'    => $createdAtUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+        ]);
+
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /**
+     * @return list<MailQuarantineAttachment>
+     */
+    public function findQuarantineAttachmentsByLogId(int $ingestLogId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT * FROM `mail_quarantine_attachments`
+            WHERE `ingest_log_id` = :ingest_log_id
+              AND `is_purged` = 0
+            ORDER BY `id` ASC
+        ");
+        $stmt->execute([':ingest_log_id' => $ingestLogId]);
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = new MailQuarantineAttachment(
+                id:               (int) $row['id'],
+                ingestLogId:      (int) $row['ingest_log_id'],
+                originalFilename: (string) $row['original_filename'],
+                storageFilename:  (string) $row['storage_filename'],
+                mimeType:         (string) $row['mime_type'],
+                fileSizeBytes:    (int) $row['file_size_bytes'],
+                sha256Hash:       (string) $row['sha256_hash'],
+                isPurged:         ((int) ($row['is_purged'] ?? 0)) === 1,
+                createdAt:        new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            );
+        }
+
+        return $items;
+    }
+
+    public function markQuarantineAttachmentPurged(int $attachmentId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE `mail_quarantine_attachments`
+            SET `is_purged` = 1
+            WHERE `id` = :id
+        ");
+        $stmt->execute([':id' => $attachmentId]);
+    }
+
+    /**
+     * @return list<MailIngestLog>
+     */
+    public function findExpiredQuarantineLogs(DateTimeImmutable $nowUtc, int $limit = 100): array
+    {
+        $safeLimit = max(1, min(500, $limit));
+        $stmt = $this->pdo->prepare("
+            SELECT *
+            FROM `mail_ingest_logs`
+            WHERE `quarantine_purged_at` IS NULL
+              AND `quarantine_expires_at` IS NOT NULL
+              AND `quarantine_expires_at` <= :now_utc
+            ORDER BY `quarantine_expires_at` ASC
+            LIMIT {$safeLimit}
+        ");
+        $stmt->execute([':now_utc' => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s')]);
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = $this->hydrateIngestLog($row);
+        }
+
+        return $items;
+    }
+
+    public function purgeExpiredQuarantineLogPayload(int $logId, DateTimeImmutable $nowUtc): void
+    {
+        $ts = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            UPDATE `mail_ingest_logs`
+            SET
+                `quarantine_status`    = CASE WHEN `quarantine_status` = 'pending' THEN 'expired' ELSE `quarantine_status` END,
+                `quarantine_body_text` = NULL,
+                `quarantine_purged_at` = :purged_at
+            WHERE `id` = :id
+        ");
+        $stmt->execute([
+            ':purged_at' => $ts,
+            ':id'        => $logId,
         ]);
     }
 
@@ -716,7 +883,7 @@ class MailMonitorRepository
         $sqlIngest = "
             SELECT
                 COUNT(*) AS total_24h,
-                SUM(CASE WHEN `action_taken` LIKE 'suppressed_%' THEN 1 ELSE 0 END) AS suppressed_24h,
+                SUM(CASE WHEN `action_taken` LIKE 'suppressed_%' OR `action_taken` = 'quarantined' THEN 1 ELSE 0 END) AS suppressed_24h,
                 SUM(CASE WHEN `action_taken` IN ('ticket_created', 'reprocessed') THEN 1 ELSE 0 END) AS created_24h
             FROM `mail_ingest_logs`
             WHERE {$milWhereClause}
@@ -809,7 +976,7 @@ class MailMonitorRepository
         $sqlIngest = "
             SELECT
                 COUNT(*) AS total_24h,
-                SUM(CASE WHEN mil.`action_taken` LIKE 'suppressed_%' THEN 1 ELSE 0 END) AS suppressed_24h,
+                SUM(CASE WHEN mil.`action_taken` LIKE 'suppressed_%' OR mil.`action_taken` = 'quarantined' THEN 1 ELSE 0 END) AS suppressed_24h,
                 SUM(CASE WHEN mil.`action_taken` IN ('ticket_created', 'reprocessed') THEN 1 ELSE 0 END) AS created_24h
             FROM `mail_ingest_logs` mil
             LEFT JOIN `service_centers` sc ON sc.id = mil.service_center_id
@@ -927,6 +1094,10 @@ class MailMonitorRepository
      */
     private function hydrateIngestLog(array $row): MailIngestLog
     {
+        $quarantineStatus = !empty($row['quarantine_status'])
+            ? MailQuarantineStatus::tryFrom((string) $row['quarantine_status'])
+            : null;
+
         return new MailIngestLog(
             id:                     (int) $row['id'],
             messageId:              (string) $row['message_id'],
@@ -946,6 +1117,17 @@ class MailMonitorRepository
             mailAccountName:        isset($row['mail_account_name']) ? (string) $row['mail_account_name'] : null,
             serviceCenterName:      isset($row['service_center_name']) ? (string) $row['service_center_name'] : null,
             reprocessedByUserName:  isset($row['reprocessed_by_user_name']) ? (string) $row['reprocessed_by_user_name'] : null,
+            quarantineStatus:       $quarantineStatus,
+            quarantineReason:       isset($row['quarantine_reason']) ? (string) $row['quarantine_reason'] : null,
+            matchedEntityType:      isset($row['matched_entity_type']) ? (string) $row['matched_entity_type'] : null,
+            matchedEntityId:        isset($row['matched_entity_id']) ? (int) $row['matched_entity_id'] : null,
+            matchedVia:             isset($row['matched_via']) ? (string) $row['matched_via'] : null,
+            authVerificationStatus: isset($row['auth_verification_status']) ? (string) $row['auth_verification_status'] : null,
+            quarantineBodyText:     isset($row['quarantine_body_text']) ? (string) $row['quarantine_body_text'] : null,
+            quarantineFromName:     isset($row['quarantine_from_name']) ? (string) $row['quarantine_from_name'] : null,
+            quarantineCcEmails:     isset($row['quarantine_cc_emails']) ? (string) $row['quarantine_cc_emails'] : null,
+            quarantineExpiresAt:    !empty($row['quarantine_expires_at']) ? new DateTimeImmutable((string) $row['quarantine_expires_at'], $this->utc) : null,
+            quarantinePurgedAt:     !empty($row['quarantine_purged_at']) ? new DateTimeImmutable((string) $row['quarantine_purged_at'], $this->utc) : null,
         );
     }
 }

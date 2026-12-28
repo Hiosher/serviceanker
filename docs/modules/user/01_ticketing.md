@@ -41,17 +41,17 @@ stateDiagram-v2
     in_progress --> pending_vendor : Warten auf Lieferant (SLA pausiert)
     in_progress --> pending_approval : Genehmigung angefordert (SLA pausiert)
     pending_customer --> in_progress : Melder antwortet (Auto-Resume)
-    pending_vendor --> in_progress : Rückmeldung eingetroffen
+    pending_vendor --> in_progress : Verifizierter Thread-Kontakt antwortet
     pending_approval --> in_progress : Genehmigt
     pending_approval --> rejected : Abgelehnt
     in_progress --> resolved : Lösung dokumentiert
     resolved --> closed : Lösung bestätigt (Melder/Auto)
-    resolved --> in_progress : Wiedereröffnet (Reopen)
+    resolved --> in_progress : Wiedereröffnet (Reopen durch Melder)
 ```
 
 ### 2.3 Netto-SLA-Zeiten & Fristen-Pausierung
 * **Reaktionszeit (First Response)** und **Lösungszeit (Resolution Time)** zählen ausschließlich innerhalb der Geschäftszeiten des zuständigen Service-Centers (abzüglich Wochenenden und regionaler Feiertage).
-* **Automatische SLA-Pause:** Sobald ein Ticket im Status `pending_customer`, `pending_vendor`, `pending_approval` steht oder ein verknüpftes CMDB-Asset sich in einem aktiven Wartungsfenster befindet, wird die SLA-Uhr sekundengenau angehalten.
+* **Automatische SLA-Pause:** Sobald ein Ticket im Status `pending_customer`, `pending_vendor`, `pending_approval` steht oder ein verknüpftes CMDB-Asset sich in einem aktiven Wartungsfenster befindet, wird die SLA-Uhr sekundengenau angehalten. Eingehende E-Mails unbekannter Dritter bei nicht-vertraulichen Service-Centern werden ausschließlich als interne Notiz und interner Anhang dokumentiert, ohne Ticketstatus oder Benachrichtigungen auszulösen; im Status `pending_vendor` setzen ausschließlich aktiv angeschriebene Thread-Kontakte oder Melder den Vorgang automatisch fort.
 * **Fristfreie Vorlagen (`is_sla_exempt`):** Bestimmte Katalog-Vorlagen können vom Administrator als fristfrei gekennzeichnet sein und zeigen in der Seitenleiste das Badge *„Keine Frist (SLA deaktiviert)“*.
 
 ---

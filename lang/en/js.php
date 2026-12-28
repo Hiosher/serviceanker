@@ -789,6 +789,12 @@ return [
         'reprocess_success'               => 'Email has been released as a ticket.',
         'reprocess_failed'                => 'Release failed.',
         'reprocess_btn'                   => 'Release',
+        'discard_confirm_msg'             => 'Do you want to permanently discard quarantined email #{id} and delete its stored attachments?',
+        'discard_confirm_title'           => 'Discard Quarantined Email',
+        'discard_btn'                     => 'Discard',
+        'discarding'                      => 'Discarding...',
+        'discard_success'                 => 'Quarantined email discarded.',
+        'discard_failed'                  => 'Discard failed.',
     ],
     'admin_integrations' => [
         'cmdb_field_badge'                => 'Field #{num}',

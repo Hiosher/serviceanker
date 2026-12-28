@@ -789,6 +789,12 @@ return [
         'reprocess_success'               => 'E-Mail wurde als Ticket freigegeben.',
         'reprocess_failed'                => 'Freigabe fehlgeschlagen.',
         'reprocess_btn'                   => 'Freigeben',
+        'discard_confirm_msg'             => 'Möchtest du die Quarantäne-E-Mail #{id} endgültig verwerfen und gespeicherte Anhänge löschen?',
+        'discard_confirm_title'           => 'Quarantäne-E-Mail verwerfen',
+        'discard_btn'                     => 'Verwerfen',
+        'discarding'                      => 'Wird verworfen...',
+        'discard_success'                 => 'Quarantäne-E-Mail verworfen.',
+        'discard_failed'                  => 'Verwerfen fehlgeschlagen.',
     ],
     'admin_integrations' => [
         'cmdb_field_badge'                => 'Feld #{num}',

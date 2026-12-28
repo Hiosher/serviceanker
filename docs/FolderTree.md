@@ -261,6 +261,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── DocumentationVisibilityItemDto.php
 │   │   │   ├── ResolvedDocumentationFileDto.php
 │   │   │   └── SaveDocumentationVisibilityDto.php
+│   │   ├── EmailAuthEvaluationDto.php
 │   │   ├── EndUserPositionDto.php
 │   │   ├── EnqueueMailDto.php
 │   │   ├── EvaluateCiPolicyResultDto.php
@@ -281,6 +282,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ImportRowPreviewDto.php
 │   │   ├── InboundEmailAttachmentDto.php
 │   │   ├── InboundEmailDto.php
+│   │   ├── InboundThreadActionResultDto.php
 │   │   ├── InstallationReportDto.php
 │   │   ├── IrmDeltaResultDto.php
 │   │   ├── KpiDashboardDto.php
@@ -578,8 +580,10 @@ serviceanker/                       # Repository-Root
 │   │   ├── LicenseModel.php
 │   │   ├── LlmProvider.php
 │   │   ├── MacroActionType.php
+│   │   ├── MailAuthCheckMode.php
 │   │   ├── MailPostProcessAction.php
 │   │   ├── MailProviderType.php
+│   │   ├── MailQuarantineStatus.php
 │   │   ├── MailQueueStatus.php
 │   │   ├── MailSyncStatus.php
 │   │   ├── MajorIncidentEventType.php
@@ -760,6 +764,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── MailAccount.php
 │   │   ├── MailCenterProfile.php
 │   │   ├── MailIngestLog.php
+│   │   ├── MailQuarantineAttachment.php
 │   │   ├── MailQueueItem.php
 │   │   ├── MajorIncident.php
 │   │   ├── MajorIncidentResponder.php
@@ -973,6 +978,7 @@ serviceanker/                       # Repository-Root
 │       ├── DemoModeService.php
 │       ├── DocumentationLocaleService.php
 │       ├── DocumentationVisibilityService.php
+│       ├── EmailAuthenticationService.php
 │       ├── EmailTemplateService.php
 │       ├── ExportService.php
 │       ├── ExternalCmdbConflictService.php
@@ -1239,6 +1245,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 096_add_ticket_co_requesters.sql
 │   │   ├── 097_add_users_last_totp_time_step.sql
 │   │   ├── 098_add_service_center_users_source.sql
+│   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1336,7 +1343,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 095_extend_cmdb_health_policies.sql
 │   │   │   ├── 096_add_ticket_co_requesters.sql
 │   │   │   ├── 097_add_users_last_totp_time_step.sql
-│   │   │   └── 098_add_service_center_users_source.sql
+│   │   │   ├── 098_add_service_center_users_source.sql
+│   │   │   └── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1434,7 +1442,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 095_extend_cmdb_health_policies.sql
 │   │   │   ├── 096_add_ticket_co_requesters.sql
 │   │   │   ├── 097_add_users_last_totp_time_step.sql
-│   │   │   └── 098_add_service_center_users_source.sql
+│   │   │   ├── 098_add_service_center_users_source.sql
+│   │   │   └── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1532,7 +1541,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 095_extend_cmdb_health_policies.sql
 │   │       ├── 096_add_ticket_co_requesters.sql
 │   │       ├── 097_add_users_last_totp_time_step.sql
-│   │       └── 098_add_service_center_users_source.sql
+│   │       ├── 098_add_service_center_users_source.sql
+│   │       └── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1718,6 +1728,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 115-unified-ticket-create-layout.md
 │   │   ├── 116-corporate-design-studio-and-white-labeling.md
 │   │   ├── 117-ticket-reclassification-and-escalation-entry.md
+│   │   ├── 118-secure-inbound-email-threading-and-quarantine.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2007,6 +2018,7 @@ serviceanker/                       # Repository-Root
 │       ├── RoutingRuleServiceTest.php
 │       ├── SacmServiceTest.php
 │       ├── ScimProvisioningTest.php
+│       ├── SecureInboundMailThreadingTest.php
 │       ├── SecurityAndPortabilityRegressionTest.php
 │       ├── SecurityAuditPhase1HardeningTest.php
 │       ├── SecurityAuditPhase2HardeningTest.php

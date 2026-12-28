@@ -23,5 +23,6 @@ final readonly class ProcurementEmailReceivedEvent
         public ?int $parentSentByUserId,
         public array $importedAttachmentNames,
         public DateTimeImmutable $occurredAt,
+        public bool $isInternal = false,
     ) {}
 }

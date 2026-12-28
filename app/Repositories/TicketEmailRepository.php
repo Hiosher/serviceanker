@@ -228,6 +228,41 @@ class TicketEmailRepository
     }
 
     /**
+     * Liefert alle aktiv über ausgehende Ticket-E-Mails (An / CC) kontaktierten Adressen in Kleinschreibung (F-118).
+     *
+     * @return list<string>
+     */
+    public function findOutboundRecipientEmailsByTicketId(int $ticketId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT `recipient_email`, `cc_emails`
+            FROM `ticket_emails`
+            WHERE `ticket_id` = :ticket_id
+              AND `direction` = 'outbound'
+        ");
+        $stmt->execute([':ticket_id' => $ticketId]);
+
+        $addresses = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $primary = strtolower(trim((string) ($row['recipient_email'] ?? '')));
+            if ($primary !== '') {
+                $addresses[$primary] = true;
+            }
+            $ccRaw = trim((string) ($row['cc_emails'] ?? ''));
+            if ($ccRaw !== '') {
+                foreach (preg_split('/[,;]+/', $ccRaw) ?: [] as $part) {
+                    $cleanCc = strtolower(trim($part));
+                    if ($cleanCc !== '') {
+                        $addresses[$cleanCc] = true;
+                    }
+                }
+            }
+        }
+
+        return array_keys($addresses);
+    }
+
+    /**
      * @param array<string, mixed> $row
      */
     public function hydrate(array $row): TicketEmail

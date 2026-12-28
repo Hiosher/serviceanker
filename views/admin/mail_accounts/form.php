@@ -260,6 +260,28 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
                         <span><?= _e('emails.admin.account_form.opt_attachments') ?></span>
                     </label>
                 </div>
+
+                <?php $currentAuthMode = $account?->authCheckMode->value ?? 'off'; ?>
+                <div class="adm-mail-form-grid-2 mt-md">
+                    <div class="form-group mb-none">
+                        <label for="auth_check_mode"><?= _e('emails.admin.account_form.auth_check_mode_label') ?></label>
+                        <select id="auth_check_mode" name="auth_check_mode" class="form-control">
+                            <?php foreach (\App\Enums\MailAuthCheckMode::cases() as $modeCase): ?>
+                                <option value="<?= e($modeCase->value) ?>" <?= ($currentAuthMode === $modeCase->value) ? 'selected' : '' ?>>
+                                    <?= e($modeCase->label()) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <small class="form-hint"><?= _e('emails.admin.account_form.auth_check_mode_help') ?></small>
+                    </div>
+                    <div class="form-group mb-none">
+                        <label for="trusted_authserv_id"><?= _e('emails.admin.account_form.trusted_authserv_label') ?></label>
+                        <input type="text" id="trusted_authserv_id" name="trusted_authserv_id" class="form-control"
+                               value="<?= e($account?->trustedAuthservId ?? '') ?>"
+                               placeholder="<?= _e('emails.admin.account_form.trusted_authserv_ph') ?>">
+                        <small class="form-hint"><?= _e('emails.admin.account_form.trusted_authserv_help') ?></small>
+                    </div>
+                </div>
             </div>
         </div>
 

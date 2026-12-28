@@ -820,11 +820,35 @@ final class TicketEmailCommunicationTest
             auditLogRepository: $auditRepo,
         );
 
+        // Vorherige Ausgangsmail an techniker@dell.com macht ihn zum verifizierten Thread-Kontakt (known_contact, F-118)
+        $ticketEmailRepo->insert(new TicketEmail(
+            id: 0,
+            ticketId: 70,
+            commentId: null,
+            direction: EmailDirection::OUTBOUND,
+            recipientType: EmailRecipientType::THIRD_PARTY,
+            senderEmail: 'support@firma.de',
+            senderName: 'Support',
+            recipientEmail: 'techniker@dell.com',
+            recipientName: 'Dell Service Techniker',
+            ccEmails: null,
+            subject: 'Re: [INC-2026-00070] Rückfrage Hardware',
+            bodyText: 'Wann kommt der Techniker?',
+            bodyHtml: null,
+            messageId: '<outbound-dell-00@firma.de>',
+            inReplyTo: null,
+            referencesHeader: null,
+            mailAccountId: 1,
+            serviceCenterId: 1,
+            createdByUserId: 2,
+            createdAt: $this->fixedTime,
+        ));
+
         $inbound = new InboundEmailDto(
             messageId: '<inbound-dell-01@dell.com>',
-            inReplyTo: null,
+            inReplyTo: '<outbound-dell-00@firma.de>',
             references: null,
-            fromEmail: 'techniker@dell.com', // Dritter Lieferant
+            fromEmail: 'techniker@dell.com', // Verifizierter Thread-Kontakt
             fromName: 'Dell Service Techniker',
             subject: 'Re: [INC-2026-00070] Mainboard-Tausch Termin',
             bodyText: 'Der Techniker kommt am Montag zwischen 09:00 und 12:00 Uhr vorbei.',
@@ -833,20 +857,40 @@ final class TicketEmailCommunicationTest
         $res = $ingest->processInboundEmail($inbound);
         $this->assertSame('comment_added', $res['action'], 'Inbound vendor comment added');
 
-        // Auto-Resume von PENDING_VENDOR auf IN_PROGRESS
+        // Auto-Resume von PENDING_VENDOR auf IN_PROGRESS für known_contact
         $resumedTicket = $ticketRepo->findById(70);
-        $this->assertSame(TicketStatus::IN_PROGRESS, $resumedTicket->status, 'Auto-resumed from PENDING_VENDOR to IN_PROGRESS');
+        $this->assertSame(TicketStatus::IN_PROGRESS, $resumedTicket->status, 'Auto-resumed from PENDING_VENDOR to IN_PROGRESS for known_contact');
 
         // Prüfe ticket_emails Eintrag
         $inboundEmail = $ticketEmailRepo->findByMessageId('<inbound-dell-01@dell.com>');
         $this->assertSame(EmailDirection::INBOUND, $inboundEmail?->direction, 'Inbound direction stored');
         $this->assertSame(EmailRecipientType::THIRD_PARTY, $inboundEmail?->recipientType, 'RecipientType is third_party');
 
-        // Prüfe formatierte Drittanbieter-Kennzeichnung
+        // Prüfe formatierte Thread-Kontakt-Kennzeichnung
         $comments = $ticketRepo->findCommentsByTicketId(70, true);
         $this->assertSame(1, count($comments), 'Comment created');
-        $this->assertTrue(str_contains($comments[0]->body, '[E-Mail-Antwort von externem Dritten: techniker@dell.com]'), 'Formatted comment header for third party');
+        $this->assertTrue(!$comments[0]->isInternal, 'Verified known_contact reply is visible (not internal)');
+        $this->assertTrue(str_contains($comments[0]->body, '[E-Mail-Antwort von Thread-Kontakt: techniker@dell.com]'), 'Formatted comment header for known_contact');
         $this->assertTrue($comments[0]->isEmail, 'Comment flagged as isEmail');
+
+        // F-118: Unbekannter Dritter ohne vorigen Ausgangskontakt darf PENDING_VENDOR NICHT fortsetzen und wird intern markiert
+        $ticket71 = $this->createSampleTicket(71, ticketNumber: 'INC-2026-00071', status: TicketStatus::PENDING_VENDOR, requesterEmail: 'melder@firma.de');
+        $ticketRepo->tickets[71] = $ticket71;
+        $strangerInbound = new InboundEmailDto(
+            messageId: '<inbound-stranger-71@unbekannt.test>',
+            inReplyTo: null,
+            references: null,
+            fromEmail: 'fremder@unbekannt.test',
+            fromName: 'Unbekannt',
+            subject: 'Re: [INC-2026-00071] Info',
+            bodyText: 'Unangeforderte Antwort eines unbeteiligten Dritten.',
+        );
+        $strangerRes = $ingest->processInboundEmail($strangerInbound);
+        $this->assertSame('comment_added', $strangerRes['action'], 'Unknown third party on non-confidential center attaches as internal note');
+        $this->assertSame(TicketStatus::PENDING_VENDOR, $ticketRepo->findById(71)->status, 'Unknown third party must NOT auto-resume PENDING_VENDOR');
+        $strangerComments = $ticketRepo->findCommentsByTicketId(71, true);
+        $this->assertTrue(count($strangerComments) === 1 && $strangerComments[0]->isInternal, 'Unknown third party reply stored strictly as internal');
+        $this->assertTrue(str_contains($strangerComments[0]->body, '[E-Mail-Antwort von externem Dritten (intern): fremder@unbekannt.test]'), 'Internal third-party header formatted');
     }
 
     public function testTicketRequesterEmailHydrationAndModel(): void
@@ -1627,6 +1671,26 @@ final class TicketEmailCommunicationTest
                     if ($e->ticketId === $ticketId) $res[] = $e;
                 }
                 return $res;
+            }
+            public function findOutboundRecipientEmailsByTicketId(int $ticketId): array {
+                $addrs = [];
+                foreach ($this->emails as $e) {
+                    if ($e->ticketId === $ticketId && $e->direction === EmailDirection::OUTBOUND) {
+                        $primary = strtolower(trim($e->recipientEmail));
+                        if ($primary !== '') {
+                            $addrs[$primary] = true;
+                        }
+                        if ($e->ccEmails !== null && trim($e->ccEmails) !== '') {
+                            foreach (preg_split('/[,;]+/', $e->ccEmails) ?: [] as $cc) {
+                                $clean = strtolower(trim($cc));
+                                if ($clean !== '') {
+                                    $addrs[$clean] = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                return array_keys($addrs);
             }
         };
     }

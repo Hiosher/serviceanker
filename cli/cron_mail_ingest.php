@@ -69,13 +69,30 @@ try {
     $ingestService = $container->get(ImapIngestService::class);
     $result        = $ingestService->pollAllActiveMailboxes();
 
+    $purgedInfo = '';
+    try {
+        /** @var \App\Services\MailMonitorService $monitorService */
+        $monitorService = $container->get(\App\Services\MailMonitorService::class);
+        $purgeRes       = $monitorService->purgeExpiredQuarantine();
+        if (($purgeRes['logs_purged'] ?? 0) > 0 || ($purgeRes['files_deleted'] ?? 0) > 0) {
+            $purgedInfo = sprintf(
+                ' | Quarantäne-Bereinigung: %d Einträge (%d Dateien)',
+                (int) $purgeRes['logs_purged'],
+                (int) $purgeRes['files_deleted']
+            );
+        }
+    } catch (Throwable) {
+        // Bereinigungsfehler darf den regulären Mail-Ingest-Exit nicht abbrechen
+    }
+
     echo sprintf(
-        "[%s UTC] [OK] cron_mail_ingest: %d Mails abgerufen | %d neue Tickets | %d Thread-Antworten | %d Loop/Duplikat-Filter.%s",
+        "[%s UTC] [OK] cron_mail_ingest: %d Mails abgerufen | %d neue Tickets | %d Thread-Antworten | %d Loop/Duplikat-Filter%s.%s",
         gmdate('Y-m-d H:i:s'),
         $result['polled'],
         $result['created'],
         $result['commented'],
         $result['suppressed'],
+        $purgedInfo,
         PHP_EOL
     );
 } catch (Throwable $e) {

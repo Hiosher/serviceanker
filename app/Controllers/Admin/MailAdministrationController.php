@@ -395,15 +395,16 @@ final readonly class MailAdministrationController
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         $dto = new SaveGlobalMailSettingsDto(
-            rateLimitWindowMinutes: (int) $request->input('rate_limit_window_minutes', 15),
-            rateLimitMaxEmails:     (int) $request->input('rate_limit_max_emails', 5),
-            maxAttachmentSizeMb:    (int) $request->input('max_attachment_size_mb', 10),
-            globalDisclaimerHtml:   trim((string) $request->input('global_disclaimer_html', '')) ?: null,
-            globalDisclaimerText:   trim((string) $request->input('global_disclaimer_text', '')) ?: null,
-            fallbackSenderName:     trim((string) $request->input('fallback_sender_name', 'ServiceAnker Service Desk')),
-            fallbackSenderEmail:    trim((string) $request->input('fallback_sender_email', 'servicedesk@serviceanker.local')),
-            loopProtectionEnabled:  $request->input('loop_protection_enabled') === '1',
-            autoReplyEnabled:       $request->input('auto_reply_enabled') === '1',
+            rateLimitWindowMinutes:  (int) $request->input('rate_limit_window_minutes', 15),
+            rateLimitMaxEmails:      (int) $request->input('rate_limit_max_emails', 5),
+            maxAttachmentSizeMb:     (int) $request->input('max_attachment_size_mb', 10),
+            globalDisclaimerHtml:    trim((string) $request->input('global_disclaimer_html', '')) ?: null,
+            globalDisclaimerText:    trim((string) $request->input('global_disclaimer_text', '')) ?: null,
+            fallbackSenderName:      trim((string) $request->input('fallback_sender_name', 'ServiceAnker Service Desk')),
+            fallbackSenderEmail:     trim((string) $request->input('fallback_sender_email', 'servicedesk@serviceanker.local')),
+            loopProtectionEnabled:   $request->input('loop_protection_enabled') === '1',
+            autoReplyEnabled:        $request->input('auto_reply_enabled') === '1',
+            quarantineRetentionDays: (int) $request->input('quarantine_retention_days', 30),
         );
 
         try {

@@ -1341,6 +1341,9 @@ $emailTotalCount     = count($emailsList);
                         <summary class="proc-email-summary">
                             <div class="proc-email-summary-left">
                                 <span class="badge <?= $isInbound ? 'badge-success' : 'badge-info' ?>"><?= e($em->actionLabel()) ?></span>
+                                <?php if ($em->isInternal): ?>
+                                    <span class="badge badge-warning"><?= _e('emails.admin.queue.badge_internal_third_party') ?></span>
+                                <?php endif; ?>
                                 <strong><?= e($em->subject) ?></strong>
                                 <?php if ($em->gateTitle !== null): ?>
                                     <span class="badge badge-neutral"><?= e($em->gateTitle) ?></span>

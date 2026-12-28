@@ -16,6 +16,7 @@ final readonly class SaveGlobalMailSettingsDto
         public string $fallbackSenderEmail = 'servicedesk@serviceanker.local',
         public bool $loopProtectionEnabled = true,
         public bool $autoReplyEnabled = true,
+        public int $quarantineRetentionDays = 30,
     ) {}
 
     /**
@@ -33,6 +34,7 @@ final readonly class SaveGlobalMailSettingsDto
             'fallback_sender_email'     => $this->fallbackSenderEmail,
             'loop_protection_enabled'   => $this->loopProtectionEnabled,
             'auto_reply_enabled'        => $this->autoReplyEnabled,
+            'quarantine_retention_days' => $this->quarantineRetentionDays,
         ];
     }
 }

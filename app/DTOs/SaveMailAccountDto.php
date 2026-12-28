@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\DTOs;
 
+use App\Enums\MailAuthCheckMode;
 use App\Enums\MailPostProcessAction;
 use App\Enums\MailProviderType;
 
@@ -40,5 +41,7 @@ final readonly class SaveMailAccountDto
         public bool $isOutboundEnabled = true,
         public bool $isDefaultOutbound = false,
         public bool $importAttachments = true,
+        public MailAuthCheckMode $authCheckMode = MailAuthCheckMode::OFF,
+        public ?string $trustedAuthservId = null,
     ) {}
 }

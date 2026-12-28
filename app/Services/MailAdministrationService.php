@@ -143,6 +143,10 @@ final readonly class MailAdministrationService
             throw new ValidationException('Das globale Dateianhangs-Größenlimit muss zwischen 1 und 100 MB liegen.');
         }
 
+        if ($dto->quarantineRetentionDays < 1 || $dto->quarantineRetentionDays > 3650) {
+            throw new ValidationException('Die Aufbewahrungsfrist für Quarantäne-E-Mails muss zwischen 1 und 3650 Tagen liegen.');
+        }
+
         $cleanEmail = trim($dto->fallbackSenderEmail);
         if (!filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
             throw new ValidationException('Die Fallback-Absender-E-Mail-Adresse ist ungültig.');

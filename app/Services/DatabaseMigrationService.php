@@ -77,6 +77,7 @@ final class DatabaseMigrationService
         'ticket_deflection_logs',
         'mail_queue',
         'mail_ingest_logs',
+        'mail_quarantine_attachments',
         'ticket_feedback',
         'custom_groups',
         'custom_group_members',

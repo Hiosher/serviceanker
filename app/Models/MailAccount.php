@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\MailAuthCheckMode;
 use App\Enums\MailPostProcessAction;
 use App\Enums\MailProviderType;
 use App\Enums\MailSyncStatus;
@@ -51,6 +52,8 @@ final readonly class MailAccount
         public DateTimeImmutable $createdAt,
         public DateTimeImmutable $updatedAt,
         public ?string $serviceCenterName = null,
+        public MailAuthCheckMode $authCheckMode = MailAuthCheckMode::OFF,
+        public ?string $trustedAuthservId = null,
     ) {}
 
     public function hasClientSecret(): bool
@@ -126,6 +129,9 @@ final readonly class MailAccount
             'is_outbound_enabled'      => $this->isOutboundEnabled,
             'is_default_outbound'      => $this->isDefaultOutbound,
             'import_attachments'       => $this->importAttachments,
+            'auth_check_mode'          => $this->authCheckMode->value,
+            'auth_check_mode_label'    => $this->authCheckMode->label(),
+            'trusted_authserv_id'      => $this->trustedAuthservId,
             'last_polled_at'           => $this->lastPolledAt?->format('Y-m-d H:i:s'),
             'last_poll_status'         => $this->lastPollStatus?->value,
             'last_poll_status_label'   => $this->lastPollStatus?->label(),

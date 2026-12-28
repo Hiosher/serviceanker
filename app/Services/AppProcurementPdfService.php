@@ -254,7 +254,8 @@ class AppProcurementPdfService
         array $testCases = [],
         array $auditLogs = [],
         array $emails = [],
-        ?string $locale = null
+        ?string $locale = null,
+        bool $excludeInternal = false
     ): string {
         if ($locale !== null) {
             return LocaleContext::runWithLocale(
@@ -268,7 +269,9 @@ class AppProcurementPdfService
                     $assigneeLookups,
                     $testCases,
                     $auditLogs,
-                    $emails
+                    $emails,
+                    null,
+                    $excludeInternal
                 )
             );
         }
@@ -290,7 +293,7 @@ class AppProcurementPdfService
             }
         }
 
-        if ($attachments === [] && $this->pdo !== null) {
+        if (!$excludeInternal && $attachments === [] && $this->pdo !== null) {
             try {
                 $procRepo = new \App\Repositories\AppProcurementRepository($this->pdo);
                 $attachments = $procRepo->findAttachmentsByProcurementId($request->id);
@@ -299,13 +302,18 @@ class AppProcurementPdfService
             }
         }
 
-        if ($emails === [] && $this->pdo !== null) {
+        if (!$excludeInternal && $emails === [] && $this->pdo !== null) {
             try {
                 $emailRepo = new \App\Repositories\AppProcurementEmailRepository($this->pdo);
                 $emails = $emailRepo->findByProcurementId($request->id);
             } catch (Throwable) {
                 $emails = [];
             }
+        }
+
+        if ($excludeInternal) {
+            $attachments = array_values(array_filter($attachments, static fn($a): bool => !$a->isInternal));
+            $emails      = array_values(array_filter($emails, static fn($e): bool => !$e->isInternal));
         }
 
         if ($votes === [] && $this->pdo !== null) {

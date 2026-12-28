@@ -10,6 +10,7 @@ use App\Core\Translator;
 use App\DTOs\EnqueueMailDto;
 use App\Enums\NotificationEvent;
 use App\Enums\SystemEmailTemplate;
+use App\Enums\UserRole;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\ProcurementClarificationAnsweredEvent;
 use App\Events\ProcurementClarificationRequestedEvent;
@@ -421,11 +422,15 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
             }
         }
 
-        if ($recipientsById === []) {
+        if (!$event->isInternal && !$email->isInternal && $recipientsById === []) {
             $requester = $this->userRepository->findById($procurement->requesterUserId);
             if ($requester !== null && $requester->isActive) {
                 $recipientsById[$requester->id] = $requester;
             }
+        }
+
+        if ($recipientsById === []) {
+            return;
         }
 
         $baseUrl = $this->getBaseUrl();
@@ -441,6 +446,10 @@ final readonly class QueueProcurementNotificationMailListener implements EventLi
         foreach ($recipientsById as $user) {
             // Niemanden über seine eigene E-Mail benachrichtigen
             if (strtolower(trim($user->email)) === $senderLower) {
+                continue;
+            }
+            // Interne Dritt-Mails (F-118) niemals an reine Antragsteller benachrichtigen
+            if (($event->isInternal || $email->isInternal) && $user->id === $procurement->requesterUserId && $user->role === UserRole::REQUESTER) {
                 continue;
             }
 

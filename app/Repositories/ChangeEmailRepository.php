@@ -75,6 +75,14 @@ class ChangeEmailRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    public function markEmailInternal(int $emailId, bool $isInternal = true): void
+    {
+        $stmt = $this->pdo->prepare("UPDATE `change_emails` SET `is_internal` = :internal WHERE `id` = :id");
+        if ($stmt instanceof \PDOStatement) {
+            $stmt->execute([':internal' => $isInternal ? 1 : 0, ':id' => $emailId]);
+        }
+    }
+
     /**
      * @return list<ChangeEmail>
      */
@@ -141,6 +149,7 @@ class ChangeEmailRepository
             sentByUserName:   $senderName !== '' ? $senderName : null,
             mailAccountId:    isset($row['mail_account_id']) && $row['mail_account_id'] !== null ? (int) $row['mail_account_id'] : null,
             createdAt:        new DateTimeImmutable((string) $row['created_at'], $this->utc),
+            isInternal:       ((int) ($row['is_internal'] ?? 0)) === 1,
         );
     }
 }

@@ -54,14 +54,25 @@ try {
         triggeredByUserId:  0,
     ));
 
+    $quarantinePurged = 0;
+    try {
+        /** @var \App\Services\MailMonitorService $mailMonitorService */
+        $mailMonitorService = $container->get(\App\Services\MailMonitorService::class);
+        $qRes               = $mailMonitorService->purgeExpiredQuarantine();
+        $quarantinePurged   = (int) ($qRes['logs_purged'] ?? 0);
+    } catch (Throwable) {
+        // Isoliert absichern, damit DSGVO-Lauf unabhängig bleibt
+    }
+
     $statusTag = $result->success ? '[OK]' : '[WARN]';
     echo sprintf(
-        "[%s UTC] %s cron_gdpr_cleanup: %d Benutzer pseudonymisiert | %d Tickets bereinigt | %d Anhänge gelöscht.%s",
+        "[%s UTC] %s cron_gdpr_cleanup: %d Benutzer pseudonymisiert | %d Tickets bereinigt | %d Anhänge gelöscht | %d Quarantäne-Mails bereinigt.%s",
         gmdate('Y-m-d H:i:s'),
         $statusTag,
         $result->usersAnonymized,
         $result->ticketsScrubbed,
         $result->attachmentsDeleted,
+        $quarantinePurged,
         PHP_EOL
     );
 } catch (Throwable $e) {

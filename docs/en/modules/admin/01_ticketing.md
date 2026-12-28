@@ -55,9 +55,9 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 * **Routing Rules:** Automatically route incoming tickets to the appropriate Service Center or team based on category, keywords, email sender domain, or priority.
 
 ### 2.4 Email Integration & Mail Monitor (`/admin/mail*`)
-* **Mailboxes (`/admin/mail-accounts`):** Integration via **Microsoft Graph API** (Tenant ID, Client ID, Client Secret) or **IMAP/SMTP**.
-* **Email Administration (`/admin/mail`):** Assignment of sender addresses, HTML/plain-text signatures, auto-reply templates, and all editable system email templates per Service Center (including *Added as Co-Requester* `ticket.co_requester_added` and *New Public Comment* `ticket.commented`).
-* **Mail Monitor (`/admin/mail-monitor`):** Real-time monitoring of `mail_queue` (outbound) and `mail_ingest_logs` (inbound including loop detection) with 1-click actions for **Retry**, **Cancel**, and **Reprocess**.
+* **Mailboxes (`/admin/mail-accounts`):** Integration via **Microsoft Graph API** (Tenant ID, Client ID, Client Secret) or **IMAP/SMTP**, including configurable sender verification (`Authentication-Results` in **Off**, **Soft**, or **Strict** mode plus optional `Authserv ID` allowlist).
+* **Email Administration (`/admin/mail`):** Assignment of sender addresses, HTML/plain-text signatures, auto-reply templates, all editable system email templates per Service Center, and the ingest quarantine retention period.
+* **Mail Monitor (`/admin/mail-monitor`):** Real-time monitoring of `mail_queue` (outbound) and `mail_ingest_logs` (inbound including loop detection & quarantine queue) with 1-click actions for **Retry**, **Cancel**, **Release** to Ticket/Change/Procurement, and **Discard**.
 
 ---
 
@@ -79,7 +79,7 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 
 | CLI Script | Recommended Interval | Task & Functionality |
 | :--- | :--- | :--- |
-| `cli/cron_mail_ingest.php` | Every 1–2 minutes | Fetches incoming emails via MS Graph / IMAP, evaluates thread headers (`In-Reply-To`, ticket number in subject), and creates new tickets or comments. |
+| `cli/cron_mail_ingest.php` | Every 1–2 minutes | Fetches incoming emails via MS Graph / IMAP, checks sender authentication, thread permissions, and confidentiality isolation, quarantines suspicious entries, and purges expired quarantine payloads. |
 | `cli/cron_mail_queue.php` | Every minute | Processes outbound emails from `mail_queue` using the mail account assigned to the respective Service Center. |
 | `cli/cron_sla_check.php` | Every 5 minutes | Calculates remaining net SLA times accounting for business hours/pauses and sends pre-warnings (80%) as well as SLA breach escalations. |
 | `cli/cron_ticket_auto_close.php` | Periodic (`bin/worker.php ticket:auto-close`) | Checks resolved tickets against the configured auto-close period, sends one-time pre-closure warning emails (including a grace period for legacy tickets), and atomically closes due tickets with a public system comment and audit entry. |

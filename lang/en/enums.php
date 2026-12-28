@@ -736,6 +736,21 @@ return [
             'failed'  => 'Failed',
         ],
     ],
+    'mail_auth_check_mode' => [
+        'label' => [
+            'off'    => 'Disabled (No Header Check)',
+            'soft'   => 'Soft Warning (Warn in Log & Record)',
+            'strict' => 'Strict (Quarantine on Auth Failure/Spoofing)',
+        ],
+    ],
+    'mail_quarantine_status' => [
+        'label' => [
+            'pending'   => 'Pending',
+            'released'  => 'Released',
+            'discarded' => 'Discarded',
+            'expired'   => 'Expired',
+        ],
+    ],
     'transfer_notification_mode' => [
         'label' => [
             'agents'             => 'All active agents',

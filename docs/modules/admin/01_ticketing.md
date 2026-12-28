@@ -55,9 +55,9 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 * **Routing-Regeln:** Automatische Zuweisung eingehender Tickets anhand von Kategorie, Schlagworten, E-Mail-Absenderdomain oder Priorität an das richtige Service-Center bzw. Team.
 
 ### 2.4 E-Mail-Integration & Mail-Monitor (`/admin/mail*`)
-* **Postfächer (`/admin/mail-accounts`):** Anbindung via **Microsoft Graph API** (Tenant-ID, Client-ID, Client-Secret) oder **IMAP/SMTP**.
-* **Mail-Administration (`/admin/mail`):** Zuordnung von Absenderadressen, HTML-/Text-Signaturen, Auto-Reply-Vorlagen sowie allen bearbeitbaren System-E-Mail-Vorlagen je Service-Center (inkl. *Als Mitmelder hinzugefügt* `ticket.co_requester_added` und *Neuer öffentlicher Kommentar* `ticket.commented`).
-* **Mail-Monitor (`/admin/mail-monitor`):** Echtzeit-Überwachung von `mail_queue` (Ausgang) und `mail_ingest_logs` (Eingang inkl. Loop-Detection) mit 1-Klick-Aktionen für **Retry**, **Cancel** und **Reprocess**.
+* **Postfächer (`/admin/mail-accounts`):** Anbindung via **Microsoft Graph API** (Tenant-ID, Client-ID, Client-Secret) oder **IMAP/SMTP** inkl. konfigurierbarer Absenderprüfung (`Authentication-Results` im Modus **Aus**, **Weich** oder **Strikt** sowie optionaler `Authserv-ID`-Allowlist).
+* **Mail-Administration (`/admin/mail`):** Zuordnung von Absenderadressen, HTML-/Text-Signaturen, Auto-Reply-Vorlagen, allen bearbeitbaren System-E-Mail-Vorlagen je Service-Center sowie der Aufbewahrungsfrist für die Ingest-Quarantäne.
+* **Mail-Monitor (`/admin/mail-monitor`):** Echtzeit-Überwachung von `mail_queue` (Ausgang) und `mail_ingest_logs` (Eingang inkl. Loop-Detection & Quarantäne-Queue) mit 1-Klick-Aktionen für **Retry**, **Cancel**, **Freigabe** an Ticket/Change/Beschaffung und **Verwerfen**.
 
 ---
 
@@ -79,7 +79,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 
 | CLI-Skript | Empfohlenes Intervall | Aufgabe & Funktionsweise |
 | :--- | :--- | :--- |
-| `cli/cron_mail_ingest.php` | Alle 1–2 Minuten | Ruft eingehende E-Mails via MS Graph / IMAP ab, prüft Thread-Header (`In-Reply-To`, Ticketnummer im Betreff) und legt neue Tickets oder Kommentare an. |
+| `cli/cron_mail_ingest.php` | Alle 1–2 Minuten | Ruft neue E-Mails via MS Graph / IMAP ab, prüft Absender-Authentifizierung, Thread-Berechtigungen und Vertraulichkeitsschutz, quarantäniert verdächtige Eingänge und bereinigt abgelaufene Quarantäne-Inhalte. |
 | `cli/cron_mail_queue.php` | Jede Minute | Verarbeitet ausgehende E-Mails aus `mail_queue` über das jeweils dem Service-Center zugeordnete Konto. |
 | `cli/cron_sla_check.php` | Alle 5 Minuten | Berechnet Netto-SLA-Restzeiten unter Berücksichtigung von Geschäftszeiten/Pausen und versendet Vorwarnungen (80 %) sowie SLA-Breach-Eskalationen. |
 | `cli/cron_ticket_auto_close.php` | Zyklisch (`bin/worker.php ticket:auto-close`) | Prüft gelöste Tickets gegen die konfigurierte Auto-Close-Frist, versendet einmalige Vorwarn-E-Mails (inkl. Schonfrist für Alttickets) und schließt fällige Tickets atomar mit Systemkommentar und Audit-Log. |

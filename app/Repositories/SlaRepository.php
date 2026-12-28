@@ -985,6 +985,57 @@ class SlaRepository
         return (int) $this->pdo->lastInsertId();
     }
 
+    /**
+     * Ergänzt an einem bestehenden mail_ingest_logs-Datensatz Sicherheits-, Match- und Quarantäne-Metadaten (F-118).
+     */
+    public function updateIngestSecurityMetadata(
+        int $ingestLogId,
+        ?string $quarantineStatus = null,
+        ?string $quarantineReason = null,
+        ?string $matchedEntityType = null,
+        ?int $matchedEntityId = null,
+        ?string $matchedVia = null,
+        ?string $authVerificationStatus = null,
+        ?string $quarantineBodyText = null,
+        ?string $quarantineFromName = null,
+        ?string $quarantineCcEmails = null,
+        ?DateTimeImmutable $quarantineExpiresAtUtc = null,
+    ): void {
+        if ($ingestLogId <= 0) {
+            return;
+        }
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `mail_ingest_logs`
+            SET
+                `quarantine_status`        = :quarantine_status,
+                `quarantine_reason`        = :quarantine_reason,
+                `matched_entity_type`      = :matched_entity_type,
+                `matched_entity_id`        = :matched_entity_id,
+                `matched_via`              = :matched_via,
+                `auth_verification_status` = :auth_verification_status,
+                `quarantine_body_text`     = :quarantine_body_text,
+                `quarantine_from_name`     = :quarantine_from_name,
+                `quarantine_cc_emails`     = :quarantine_cc_emails,
+                `quarantine_expires_at`    = :quarantine_expires_at
+            WHERE `id` = :id
+        ");
+
+        $stmt->execute([
+            ':quarantine_status'        => $quarantineStatus,
+            ':quarantine_reason'        => $quarantineReason !== null ? substr(trim($quarantineReason), 0, 80) : null,
+            ':matched_entity_type'      => $matchedEntityType,
+            ':matched_entity_id'        => $matchedEntityId,
+            ':matched_via'              => $matchedVia,
+            ':auth_verification_status' => $authVerificationStatus,
+            ':quarantine_body_text'     => $quarantineBodyText,
+            ':quarantine_from_name'     => $quarantineFromName !== null ? substr(trim($quarantineFromName), 0, 255) : null,
+            ':quarantine_cc_emails'     => $quarantineCcEmails,
+            ':quarantine_expires_at'    => $quarantineExpiresAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                       => $ingestLogId,
+        ]);
+    }
+
     public function findTicketIdByMessageReference(string $refMessageId): ?int
     {
         $cleanRef = trim($refMessageId);

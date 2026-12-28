@@ -849,8 +849,9 @@ Email functions are consolidated under **Administration → Email** (`/admin/mai
 ### 10.1 Connecting IMAP & POP3 Mailboxes
 In the **Mailboxes** tab (`/admin/mail?tab=accounts`), configure mailboxes for automated ticket import:
 * Server address, port (993 for IMAP-SSL), encryption, and credentials.
-* Assigned Service Center and default priority for imported emails.
+* Assigned Service Center, default priority, and per-mailbox **Sender Authentication (`Authentication-Results` / DMARC / DKIM / SPF)** in mode **Off**, **Soft** (logs an in-item warning), or **Strict** (quarantines failed or missing proofs on known users and blocks spoofing even on new ticket creation), optionally pinned to a comma-separated allowlist of trusted **Authserv IDs** (e.g., `mx1.company.com`).
 * Mailbox polling is driven by the CLI worker `cron_mail_ingest.php` (or triggered manually via *"Fetch Now"*). In addition to tickets, fetching processes incoming replies to Change Requests (`[CHG#...]`) and Application Procurement dossiers (`[APP#...]`, including automatic import of attached vendor documents via both Microsoft Graph and IMAP) — even when the Ticketing module is disabled.
+* **Thread Protection & Confidentiality:** Unknown third parties on non-confidential Service Centers are recorded strictly as internal notes and internal attachments without status/SLA changes or AI text extraction; on confidential Service Centers, unauthorized senders are consistently intercepted into the ingest quarantine even when matching `In-Reply-To`/`References` headers.
 
 ### 10.2 Microsoft 365 / MS Graph API (OAuth2)
 For modern cloud mailboxes without insecure Basic Auth:
@@ -866,10 +867,10 @@ For modern cloud mailboxes without insecure Basic Auth:
 In the **Queue & Ingest** tab (`/admin/mail?tab=queue`), you can monitor:
 * Connection status of all mailboxes and pending outbound delivery jobs in real time.
 * Failed emails can be requeued individually or in bulk (*"Retry All Failed"*).
-* Log of imported emails with ticket mapping and the option to release suppressed emails as tickets.
+* Log of imported emails as well as the **Unified Ingest Quarantine** (filter *"Quarantine (Pending)"*): Suspicious, spoofed, or confidentially unauthorized inbound messages are listed along with their body text and safely stored attachments and can be released directly to the detected target record (Ticket, Change, Procurement dossier), created as a new Incident ticket, or explicitly discarded with audit trail.
 
 ### 10.4 SMTP Delivery & Email Templates
-* In the **Settings** tab (`/admin/mail?tab=settings`), manage global sender settings (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) and system-wide disclaimers.
+* In the **Settings** tab (`/admin/mail?tab=settings`), manage global sender settings (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`), system-wide disclaimers, and the **Ingest Quarantine retention period in days** (default: 30 days; expired payloads and attachments are purged automatically).
 * Outbound emails are dispatched asynchronously via `mail_queue` by `cron_mail_queue.php`.
 
 ### 10.5 Modular Notification Preferences & Email Controls

@@ -513,6 +513,8 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                     <option value="comment_added" <?= ($actionTaken === 'comment_added') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_comment_added') ?></option>
                                     <option value="commented_change" <?= ($actionTaken === 'commented_change') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_commented_change') ?></option>
                                     <option value="commented_procurement" <?= ($actionTaken === 'commented_procurement') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_commented_procurement') ?></option>
+                                    <option value="quarantine_pending" <?= ($actionTaken === 'quarantine_pending') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_quarantine_pending') ?></option>
+                                    <option value="quarantined" <?= ($actionTaken === 'quarantined') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_quarantined') ?></option>
                                     <option value="suppressed_loop" <?= ($actionTaken === 'suppressed_loop') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_suppressed_loop') ?></option>
                                     <option value="suppressed_rate_limit" <?= ($actionTaken === 'suppressed_rate_limit') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_suppressed_rate_limit') ?></option>
                                     <option value="reprocessed" <?= ($actionTaken === 'reprocessed') ? 'selected' : '' ?>><?= _e('emails.admin.queue.action_reprocessed') ?></option>
@@ -699,6 +701,11 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                                     <span class="badge badge-info"><?= _e('emails.admin.queue.action_commented_procurement') ?></span>
                                                 <?php elseif ($log->actionTaken === 'reprocessed'): ?>
                                                     <span class="badge badge-primary"><?= _e('emails.admin.queue.action_reprocessed') ?></span>
+                                                <?php elseif ($log->actionTaken === 'quarantined'): ?>
+                                                    <span class="badge badge-warning"><?= _e('emails.admin.queue.badge_quarantined') ?></span>
+                                                    <?php if ($log->quarantineStatus !== null): ?>
+                                                        <span class="badge <?= e($log->quarantineStatus->badgeClass()) ?>"><?= e($log->quarantineStatus->label()) ?></span>
+                                                    <?php endif; ?>
                                                 <?php elseif (str_starts_with($log->actionTaken, 'suppressed_')): ?>
                                                     <span class="badge badge-danger"><?= _e('emails.admin.queue.badge_suppressed') ?></span>
                                                 <?php else: ?>
@@ -712,6 +719,18 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                                 <?php if ($log->ticketId): ?>
                                                     <a href="/tickets/<?= (int) $log->ticketId ?>" class="text-mono">
                                                         #<?= e((string) ($log->ticketNumber ?? $log->ticketId)) ?>
+                                                    </a>
+                                                <?php elseif ($log->matchedEntityType === 'change' && $log->matchedEntityId): ?>
+                                                    <a href="/changes/<?= (int) $log->matchedEntityId ?>" class="text-mono">
+                                                        CHG #<?= (int) $log->matchedEntityId ?>
+                                                    </a>
+                                                <?php elseif ($log->matchedEntityType === 'app_procurement' && $log->matchedEntityId): ?>
+                                                    <a href="/app-procurement/<?= (int) $log->matchedEntityId ?>" class="text-mono">
+                                                        APP #<?= (int) $log->matchedEntityId ?>
+                                                    </a>
+                                                <?php elseif ($log->matchedEntityType === 'ticket' && $log->matchedEntityId): ?>
+                                                    <a href="/tickets/<?= (int) $log->matchedEntityId ?>" class="text-mono">
+                                                        #<?= (int) $log->matchedEntityId ?>
                                                     </a>
                                                 <?php else: ?>
                                                     <span class="text-muted">–</span>
@@ -730,20 +749,39 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                             </td>
                                             <td class="adm-mail-actions-cell">
                                                 <div class="action-group">
-                                                    <?php if ($canManageQueue && $log->isSuppressed() && !$log->isReprocessed()): ?>
+                                                    <?php
+                                                    $canReleaseRow = $canManageQueue
+                                                        && $log->isSuppressed()
+                                                        && !$log->isReprocessed()
+                                                        && $log->quarantineStatus !== \App\Enums\MailQuarantineStatus::DISCARDED;
+                                                    $hasActiveTargetModule = ($log->matchedEntityType === 'change' && $changeEnabled)
+                                                        || ($log->matchedEntityType === 'app_procurement' && $procurementEnabled)
+                                                        || $ticketingEnabled;
+                                                    ?>
+                                                    <?php if ($canReleaseRow): ?>
                                                         <button type="button" class="btn btn-sm btn-secondary action-reprocess-ingest"
                                                                 data-id="<?= (int) $log->id ?>"
                                                                 data-sender="<?= e($log->senderEmail) ?>"
                                                                 data-subject="<?= e($log->subject) ?>"
                                                                 data-sc="<?= e((string) ($log->serviceCenterId ?? '')) ?>"
-                                                                title="<?= $ticketingEnabled ? _e('emails.admin.queue.reprocess_title_active') : _e('emails.admin.queue.reprocess_title_disabled') ?>"<?= !$ticketingEnabled ? ' disabled' : '' ?>>
+                                                                data-entity-type="<?= e((string) ($log->matchedEntityType ?? '')) ?>"
+                                                                data-entity-id="<?= e((string) ($log->matchedEntityId ?? $log->ticketId ?? '')) ?>"
+                                                                data-body="<?= e((string) ($log->quarantineBodyText ?? '')) ?>"
+                                                                title="<?= $hasActiveTargetModule ? _e('emails.admin.queue.reprocess_title_active') : _e('emails.admin.queue.reprocess_title_disabled') ?>"<?= !$hasActiveTargetModule ? ' disabled' : '' ?>>
                                                             <?= _e('emails.admin.queue.btn_reprocess') ?>
+                                                        </button>
+                                                    <?php endif; ?>
+                                                    <?php if ($canManageQueue && $log->isQuarantinePending()): ?>
+                                                        <button type="button" class="btn btn-sm btn-outline action-discard-quarantine"
+                                                                data-id="<?= (int) $log->id ?>">
+                                                            <?= _e('emails.admin.queue.btn_discard') ?>
                                                         </button>
                                                     <?php endif; ?>
                                                     <button type="button" class="btn btn-sm btn-outline action-details-ingest"
                                                             data-id="<?= (int) $log->id ?>"
                                                             data-sender="<?= e($log->senderEmail) ?>"
                                                             data-subject="<?= e($log->subject) ?>"
+                                                            data-body="<?= e((string) ($log->quarantineBodyText ?? '')) ?>"
                                                             data-headers="<?= e($log->rawHeaders ?? __('emails.admin.queue.no_raw_headers')) ?>">
                                                         <?= _e('emails.admin.queue.btn_headers') ?>
                                                     </button>
@@ -806,11 +844,19 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                             <h2><?= _e('emails.admin.settings.card_attachments') ?></h2>
                         </div>
                         <div class="card-body">
-                            <div class="form-group mb-none">
-                                <label for="max_attachment_size_mb"><?= _e('emails.admin.settings.max_attachment_label') ?></label>
-                                <input type="number" min="1" max="100" name="max_attachment_size_mb" id="max_attachment_size_mb" class="form-control adm-mail-narrow-input"
-                                       value="<?= (int) $globalSettings->maxAttachmentSizeMb ?>" required>
-                                <small class="text-muted"><?= _e('emails.admin.settings.max_attachment_help') ?></small>
+                            <div class="adm-mail-form-grid-2">
+                                <div class="form-group mb-none">
+                                    <label for="max_attachment_size_mb"><?= _e('emails.admin.settings.max_attachment_label') ?></label>
+                                    <input type="number" min="1" max="100" name="max_attachment_size_mb" id="max_attachment_size_mb" class="form-control adm-mail-narrow-input"
+                                           value="<?= (int) $globalSettings->maxAttachmentSizeMb ?>" required>
+                                    <small class="text-muted"><?= _e('emails.admin.settings.max_attachment_help') ?></small>
+                                </div>
+                                <div class="form-group mb-none">
+                                    <label for="quarantine_retention_days"><?= _e('emails.admin.settings.quarantine_retention_label') ?></label>
+                                    <input type="number" min="1" max="3650" name="quarantine_retention_days" id="quarantine_retention_days" class="form-control adm-mail-narrow-input"
+                                           value="<?= (int) $globalSettings->quarantineRetentionDays ?>" required>
+                                    <small class="text-muted"><?= _e('emails.admin.settings.quarantine_retention_help') ?></small>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1048,6 +1094,17 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                     <div class="form-group">
                         <label><?= _e('emails.admin.modals.reprocess_sender_subject') ?></label>
                         <div id="reprocess-info" class="adm-mail-info-pill"></div>
+                    </div>
+                    <div class="form-group is-hidden" id="reprocess-body-group">
+                        <label><?= _e('emails.admin.modals.reprocess_body_label') ?></label>
+                        <div id="reprocess-body-preview" class="adm-mail-info-pill text-pre-wrap"></div>
+                    </div>
+                    <div class="form-group is-hidden" id="reprocess-release-mode-group">
+                        <label for="reprocess-release-mode"><?= _e('emails.admin.modals.reprocess_mode_label') ?></label>
+                        <select id="reprocess-release-mode" class="form-control">
+                            <option value="auto_target"><?= _e('emails.admin.modals.reprocess_mode_auto_target') ?></option>
+                            <option value="new_ticket"><?= _e('emails.admin.modals.reprocess_mode_new_ticket') ?></option>
+                        </select>
                     </div>
                     <div class="form-group">
                         <label for="reprocess-center-id"><?= _e('emails.admin.modals.reprocess_center_label') ?></label>

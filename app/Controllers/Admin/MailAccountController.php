@@ -10,6 +10,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\SaveMailAccountDto;
+use App\Enums\MailAuthCheckMode;
 use App\Enums\MailPostProcessAction;
 use App\Enums\MailProviderType;
 use App\Exceptions\ValidationException;
@@ -171,6 +172,10 @@ final readonly class MailAccountController
         $graphPostAction = MailPostProcessAction::tryFrom((string) $request->input('graph_post_action', 'mark_read'))
             ?? MailPostProcessAction::MARK_READ;
 
+        $authCheckMode = MailAuthCheckMode::tryFrom((string) $request->input('auth_check_mode', 'off'))
+            ?? MailAuthCheckMode::OFF;
+        $trustedAuthservId = trim((string) $request->input('trusted_authserv_id', '')) ?: null;
+
         $defaultCategoryFallback = Translator::trans('emails.admin.account_form.default_category_default');
         $targetServiceCenterId   = (int) $request->input('target_service_center_id', 1);
         $defaultCategory         = trim((string) $request->input('default_category', $defaultCategoryFallback));
@@ -203,6 +208,8 @@ final readonly class MailAccountController
             isOutboundEnabled:     $request->has('is_outbound_enabled'),
             isDefaultOutbound:     $request->has('is_default_outbound'),
             importAttachments:     $request->has('import_attachments'),
+            authCheckMode:         $authCheckMode,
+            trustedAuthservId:     $trustedAuthservId,
         );
     }
 }

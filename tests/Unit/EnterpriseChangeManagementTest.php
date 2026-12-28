@@ -342,6 +342,33 @@ final class EnterpriseChangeManagementTest
                 foreach ($this->emails as $e) { if ($e->messageId === $messageId) return $e->changeId; }
                 return null;
             }
+            public function markEmailInternal(int $emailId, bool $isInternal = true): void
+            {
+                $e = $this->emails[$emailId] ?? null;
+                if ($e === null) {
+                    return;
+                }
+                $this->emails[$emailId] = new ChangeEmail(
+                    id: $e->id,
+                    changeId: $e->changeId,
+                    commentId: $e->commentId,
+                    direction: $e->direction,
+                    recipientType: $e->recipientType,
+                    fromEmail: $e->fromEmail,
+                    toEmail: $e->toEmail,
+                    ccEmails: $e->ccEmails,
+                    subject: $e->subject,
+                    bodyText: $e->bodyText,
+                    messageId: $e->messageId,
+                    inReplyTo: $e->inReplyTo,
+                    referencesHeader: $e->referencesHeader,
+                    sentByUserId: $e->sentByUserId,
+                    sentByUserName: $e->sentByUserName,
+                    mailAccountId: $e->mailAccountId,
+                    createdAt: $e->createdAt,
+                    isInternal: $isInternal,
+                );
+            }
         };
 
         return [
@@ -580,8 +607,11 @@ final class EnterpriseChangeManagementTest
         );
 
         $this->assert($matchedId === $chg->id, 'Eingehende Antwort auf [CHG#...] wird automatisch dem Change zugeordnet');
-        $this->assert(count($emailService->listEmailsForChange($chg->id)) === 1, 'Eingehende Antwort wurde in change_emails gespeichert');
-        $this->assert(count($service->listComments($chg->id, true)) === 1, 'Eingehende Antwort wurde als öffentlicher Kommentar ergänzt');
+        $emails = $emailService->listEmailsForChange($chg->id);
+        $this->assert(count($emails) === 1 && $emails[0]->isInternal, 'Eingehende Antwort unbekannter Dritter wird intern in change_emails gespeichert (F-118)');
+        $allComments = $service->listComments($chg->id, true);
+        $this->assert(count($allComments) === 1 && $allComments[0]->isInternal, 'Eingehende Antwort unbekannter Dritter wird strikt als interner Kommentar ergänzt');
+        $this->assert($service->listComments($chg->id, false) === [], 'Eingehende Antwort unbekannter Dritter bleibt für Endanwender verborgen');
     }
 
     private function testMigrationsExistForAllDialects(): void

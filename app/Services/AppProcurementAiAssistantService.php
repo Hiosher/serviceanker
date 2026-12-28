@@ -162,7 +162,7 @@ class AppProcurementAiAssistantService
                 if ($dto->attachmentIds !== [] && !in_array($att->id, $dto->attachmentIds, true)) {
                     continue;
                 }
-                if ($att->hasExtractedText()) {
+                if ($att->hasExtractedText() && !$att->isInternal) {
                     $docBlocks[] = [
                         'id'       => $att->id,
                         'name'     => $att->originalFilename,

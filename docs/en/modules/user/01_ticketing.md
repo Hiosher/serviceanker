@@ -41,17 +41,17 @@ stateDiagram-v2
     in_progress --> pending_vendor : Waiting on vendor (SLA paused)
     in_progress --> pending_approval : Approval requested (SLA paused)
     pending_customer --> in_progress : Requester replies (Auto-Resume)
-    pending_vendor --> in_progress : Vendor response received
+    pending_vendor --> in_progress : Verified thread contact replies
     pending_approval --> in_progress : Approved
     pending_approval --> rejected : Rejected
     in_progress --> resolved : Solution documented
     resolved --> closed : Solution confirmed (Requester/Auto)
-    resolved --> in_progress : Reopened
+    resolved --> in_progress : Reopened (by Requester)
 ```
 
 ### 2.3 Net SLA Times & Clock Pausing
 * **First Response Time** and **Resolution Time** count exclusively within the business hours of the responsible Service Center (excluding weekends and regional public holidays).
-* **Automatic SLA Pause:** Whenever a ticket is in `pending_customer`, `pending_vendor`, or `pending_approval` status — or when a linked CMDB asset is inside an active maintenance window — the SLA clock pauses down to the exact second.
+* **Automatic SLA Pause:** Whenever a ticket is in `pending_customer`, `pending_vendor`, or `pending_approval` status — or when a linked CMDB asset is inside an active maintenance window — the SLA clock pauses down to the exact second. Inbound emails from unknown third parties on non-confidential Service Centers are stored strictly as internal notes and attachments without changing status or triggering notifications; in `pending_vendor`, only actively contacted thread participants or requesters automatically resume the ticket.
 * **SLA-Exempt Templates (`is_sla_exempt`):** Specific catalog templates can be marked as SLA-exempt by an Administrator and display the badge *"No SLA Target (SLA disabled)"* in the sidebar.
 
 ---

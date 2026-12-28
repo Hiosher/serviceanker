@@ -870,6 +870,11 @@ final readonly class AppProcurementController
                 $emails = [];
             }
 
+            if (!$canSeeInternalComments) {
+                $attachments = array_values(array_filter($attachments, static fn($a): bool => !$a->isInternal));
+                $emails      = array_values(array_filter($emails, static fn($e): bool => !$e->isInternal));
+            }
+
             $emailAttachmentsMap = [];
             foreach ($attachments as $att) {
                 if ($att->procurementEmailId !== null) {
@@ -1651,6 +1656,11 @@ final readonly class AppProcurementController
             return;
         }
 
+        if ($att->isInternal && !$this->canSeeInternalProcurementEntries($proc, $gates)) {
+            Response::abort($request, 403, Translator::trans('procurement.messages.download_forbidden'));
+            return;
+        }
+
         $baseReal = realpath($this->procurementService->getStorageBaseDir());
         $fileReal = realpath($att->storagePath);
         if ($baseReal === false || $fileReal === false || !str_starts_with($fileReal, $baseReal . DIRECTORY_SEPARATOR)) {
@@ -1765,7 +1775,24 @@ final readonly class AppProcurementController
             } catch (Throwable) {
                 $emails = [];
             }
-            $pdfBytes  = $this->pdfService->generateDossierPdf($proc, $gates, $attachments, $votes, $clarifications, $assigneeLookups, $testCases, [], $emails);
+            $canSeeInternal = $this->canSeeInternalProcurementEntries($proc, $gates);
+            if (!$canSeeInternal) {
+                $attachments = array_values(array_filter($attachments, static fn($a): bool => !$a->isInternal));
+                $emails      = array_values(array_filter($emails, static fn($e): bool => !$e->isInternal));
+            }
+            $pdfBytes = $this->pdfService->generateDossierPdf(
+                $proc,
+                $gates,
+                $attachments,
+                $votes,
+                $clarifications,
+                $assigneeLookups,
+                $testCases,
+                [],
+                $emails,
+                null,
+                !$canSeeInternal
+            );
             $safeNum   = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
             $filename  = Translator::trans('procurement.common.pdf_filename_prefix') . "_{$safeNum}.pdf";
 
@@ -2063,6 +2090,28 @@ final readonly class AppProcurementController
             $ctx = $this->accessService->buildContext($userId, $roleSlug, $perms);
         }
         return $this->accessService->canViewProcurement($proc, $gates, $ctx);
+    }
+
+    /**
+     * @param list<\App\Models\AppProcurementGateInstance> $gates
+     */
+    private function canSeeInternalProcurementEntries(
+        \App\Models\AppProcurementRequest $proc,
+        array $gates,
+    ): bool {
+        $ctx = $this->accessService->buildContextFromSession();
+        if ($ctx->isAdmin || $ctx->isRevisor || $ctx->hasManagePermission || $ctx->hasViewAllPermission) {
+            return true;
+        }
+        if ($this->accessService->canLeadProcurementCenter($proc, $ctx)) {
+            return true;
+        }
+        foreach ($gates as $gate) {
+            if ($this->accessService->isAuthorizedForGate($gate, $proc, $ctx)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

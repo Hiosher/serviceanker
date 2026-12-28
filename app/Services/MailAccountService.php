@@ -421,6 +421,18 @@ final class MailAccountService
             throw new ValidationException('Das ausgewählte Ziel-Service-Center existiert nicht.');
         }
 
+        if ($dto->trustedAuthservId !== null && trim($dto->trustedAuthservId) !== '') {
+            foreach (preg_split('/[\s,;]+/', trim($dto->trustedAuthservId)) ?: [] as $servToken) {
+                $cleanToken = trim($servToken);
+                if ($cleanToken === '') {
+                    continue;
+                }
+                if (preg_match('/^[a-zA-Z0-9._-]{1,191}$/', $cleanToken) !== 1) {
+                    throw new ValidationException('Die vertrauenswürdige Authserv-ID darf nur gültige Hostnamen (kommagetrennt) enthalten.');
+                }
+            }
+        }
+
         if ($dto->providerType === MailProviderType::MS_GRAPH) {
             if (empty($dto->tenantId)) {
                 throw new ValidationException('Für Microsoft Graph muss eine Tenant-ID hinterlegt werden.');

@@ -27,5 +27,6 @@ final readonly class ChangeEmail
         public ?string $sentByUserName,
         public ?int $mailAccountId,
         public DateTimeImmutable $createdAt,
+        public bool $isInternal = false,
     ) {}
 }

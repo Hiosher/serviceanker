@@ -842,8 +842,9 @@ Die E-Mail-Funktionen sind in der Sidebar unter **Administration → E-Mail** (`
 ### 10.1 IMAP- & POP3-Postfächer anbinden
 Im Tab **Postfächer** (`/admin/mail?tab=accounts`) richtest du Postfächer für den automatischen Ticket-Import ein:
 * Serveradresse, Port (993 für IMAP-SSL), Verschlüsselung und Zugangsdaten.
-* Zugeordnetes Service-Center und Standard-Priorität für importierte E-Mails.
+* Zugeordnetes Service-Center, Standard-Priorität sowie **Absenderprüfung (`Authentication-Results` / DMARC / DKIM / SPF)** je Postfach im Modus **Aus**, **Weich** (Warnhinweis im Vorgang) oder **Strikt** (Quarantäne bei fehlgeschlagenem oder fehlendem Nachweis bekannter Benutzer bzw. bei Neueröffnung gegen Spoofing), optional gebunden an eine kommagetrennte Liste vertrauenswürdiger **Authserv-IDs** (z. B. `mx1.firma.de`).
 * Postfach-Polling wird durch den CLI-Worker `cron_mail_ingest.php` gesteuert (oder manuell über die Schaltfläche *„Abrufen“* ausgelöst). Der Abruf verarbeitet neben Tickets auch eingehende Antworten zu Change Requests (`[CHG#...]`) sowie Beschaffungsakten (`[APP#...]`, inkl. automatischem Import angehängter Herstellerunterlagen via Microsoft Graph und IMAP) – auch bei deaktiviertem Modul Ticketing.
+* **Thread-Schutz & Vertraulichkeit:** Unbeteiligte Dritte erhalten bei nicht-vertraulichen Service-Centern ausschließlich interne Notizen und Anhänge ohne Status-/SLA-Änderung oder KI-Textextraktion; bei vertraulichen Service-Centern werden fremde Absender auch bei passendem `In-Reply-To`-/`References`-Header konsequent abgefangen und in die Ingest-Quarantäne geleitet.
 
 ### 10.2 Microsoft 365 / MS Graph API (OAuth2)
 Für moderne Cloud-Postfächer ohne unsicheres Basic-Auth:
@@ -859,11 +860,11 @@ Für moderne Cloud-Postfächer ohne unsicheres Basic-Auth:
 Im Tab **Warteschlange & Ingest** (`/admin/mail?tab=queue`) siehst du:
 * Verbindungsstatus aller Postfächer und ausstehende Versandaufträge in Echtzeit.
 * Fehlerhafte E-Mails können einzeln oder per Batch (*„Alle Fehlerhaften wiederholen“*) erneut eingereiht werden.
-* Protokoll importierter E-Mails mit Ticket-Zuordnung sowie Möglichkeit zur Freigabe unterdrückter E-Mails als Ticket.
+* Protokoll importierter E-Mails sowie die **einheitliche Ingest-Quarantäne** (Filter *„Quarantäne (offen)“*): Verdächtige, gespoofte oder bei vertraulichen Service-Centern unautorisierte Eingänge werden inklusive Textkörper und sicher zwischengespeicherten Anhängen angezeigt und lassen sich gezielt an den erkannten Zielvorgang (Ticket, Change, Beschaffungsakte) oder als neues Incident-Ticket freigeben bzw. revisionssicher verwerfen.
 * **Schutz sensibler Einmal-Tokens & vertraulicher Service-Center:** Der Textkörper sicherheitsrelevanter Versandaufträge (insbesondere Kennwort-Reset-Links und Feedback-Einmallinks) wird im Mail-Monitor für alle Rollen verborgen und nach erfolgreichem Versand automatisch aus der Warteschlange entfernt. E-Mails vertraulicher Service-Center sind ausschließlich für berechtigte Mitglieder bzw. Rollen mit globaler Service-Center-Sicht einsehbar.
 
 ### 10.4 SMTP-Versand & E-Mail-Templates
-* Im Tab **Einstellungen** (`/admin/mail?tab=settings`) verwaltest du globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`) sowie systemweite Disclaimer.
+* Im Tab **Einstellungen** (`/admin/mail?tab=settings`) verwaltest du globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`), systemweite Disclaimer sowie die **Aufbewahrungsfrist für die Ingest-Quarantäne in Tagen** (Standard: 30 Tage; abgelaufene Payloads und Quarantäne-Anhänge werden automatisiert bereinigt).
 * Ausgehende E-Mails werden asynchron über die `mail_queue` durch `cron_mail_queue.php` versendet.
 
 ### 10.5 Modulare Benachrichtigungs-Präferenzen & E-Mail-Steuerung

@@ -736,6 +736,21 @@ return [
             'failed' => 'Fehlgeschlagen',
         ],
     ],
+    'mail_auth_check_mode' => [
+        'label' => [
+            'off'    => 'Deaktiviert (Keine Header-Prüfung)',
+            'soft'   => 'Soft-Warnung (Im Log & Vorgang warnen)',
+            'strict' => 'Strikt (Bei Auth-Fail/Spoofing in Quarantäne)',
+        ],
+    ],
+    'mail_quarantine_status' => [
+        'label' => [
+            'pending'   => 'Ausstehend',
+            'released'  => 'Freigegeben',
+            'discarded' => 'Verworfen',
+            'expired'   => 'Abgelaufen',
+        ],
+    ],
     'transfer_notification_mode' => [
         'label' => [
             'agents'             => 'Alle aktiven Bearbeiter',

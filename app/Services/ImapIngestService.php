@@ -9,14 +9,18 @@ use App\Core\Env;
 use App\Core\EventDispatcher;
 use App\DTOs\AddTicketCommentDto;
 use App\DTOs\CreateIncidentDto;
+use App\DTOs\EmailAuthEvaluationDto;
 use App\DTOs\InboundEmailAttachmentDto;
 use App\DTOs\InboundEmailDto;
+use App\DTOs\InboundThreadActionResultDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\EmailDirection;
 use App\Enums\EmailRecipientType;
 use App\Enums\Impact;
+use App\Enums\MailAuthCheckMode;
 use App\Enums\MailPostProcessAction;
 use App\Enums\MailProviderType;
+use App\Enums\MailQuarantineStatus;
 use App\Enums\MailSyncStatus;
 use App\Enums\TicketStatus;
 use App\Enums\Urgency;
@@ -28,13 +32,16 @@ use App\Models\TicketEmail;
 use App\Models\User;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\MailAccountRepository;
+use App\Repositories\MailMonitorRepository;
 use App\Repositories\SlaRepository;
 use App\Repositories\TicketCoRequesterRepository;
 use App\Repositories\TicketEmailRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use App\Services\Contracts\MsGraphClientInterface;
+use DateTimeImmutable;
 use DateTimeZone;
+use finfo;
 use Throwable;
 
 /**
@@ -52,8 +59,19 @@ use Throwable;
  */
 final readonly class ImapIngestService
 {
-    private const RATE_LIMIT_WINDOW_MINUTES = 15;
-    private const RATE_LIMIT_MAX_EMAILS     = 5;
+    private const RATE_LIMIT_WINDOW_MINUTES       = 15;
+    private const RATE_LIMIT_MAX_EMAILS           = 5;
+    private const QUARANTINE_MAX_FILE_BYTES       = 10_485_760;
+    private const QUARANTINE_ALLOWED_MIME_TYPES   = [
+        'application/pdf'  => 'pdf',
+        'image/png'        => 'png',
+        'image/jpeg'       => 'jpg',
+        'image/webp'       => 'webp',
+        'text/plain'       => 'txt',
+        'text/csv'         => 'csv',
+        'application/json' => 'json',
+        'application/zip'  => 'zip',
+    ];
 
     public function __construct(
         private TicketService $ticketService,
@@ -74,6 +92,9 @@ final readonly class ImapIngestService
         private ?\App\Repositories\ServiceCenterRepository $serviceCenterRepository = null,
         private ?ProcurementEmailService $procurementEmailService = null,
         private ?TicketCoRequesterRepository $coRequesterRepository = null,
+        private ?EmailAuthenticationService $emailAuthService = null,
+        private ?MailMonitorRepository $mailMonitorRepository = null,
+        private ?string $quarantineStorageDir = null,
     ) {}
 
     // =========================================================================
@@ -278,13 +299,21 @@ final readonly class ImapIngestService
             ];
         }
 
-        // 4. Absender einem bekannten Benutzer zuordnen (oder Fallback auf Standard-Requester)
-        $senderUser = $this->resolveSenderUser($email->fromEmail);
+        // 4. MailAccount & RFC-8601 Authentication-Results prüfen (F-118)
+        $mailAccount = ($email->mailAccountId !== null && $this->mailAccountRepository !== null)
+            ? $this->mailAccountRepository->findById($email->mailAccountId)
+            : null;
+        $authEval = ($this->emailAuthService ?? new EmailAuthenticationService())->evaluate($email, $mailAccount);
+        $authMode = $mailAccount?->authCheckMode ?? MailAuthCheckMode::OFF;
 
-        // 4b. Change-Management-Antworten ([CHG#...] / In-Reply-To) auch bei deaktiviertem Ticketing zuordnen (F-071)
+        // Absender im System suchen (noch kein harter Fallback-Wurf vor Match-Prüfung, F-118)
+        $activeSenderUser     = $this->findActiveUserByIdentifier($email->fromEmail);
+        $fallbackUserId       = $activeSenderUser?->id ?? $this->tryResolveFallbackRequesterUserId();
+
+        // 4b. Change-Management-Antworten ([CHG#...] / In-Reply-To) auch bei deaktiviertem Ticketing zuordnen (F-071 / F-118)
         $moduleService = $this->moduleService ?? new ModuleManagementService();
         if ($moduleService->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT) && $this->changeEmailService !== null) {
-            $matchedChangeId = $this->changeEmailService->ingestInboundReply(
+            $changeResult = $this->changeEmailService->ingestInboundReplyWithResult(
                 fromEmail:            $email->fromEmail,
                 toEmail:              (string) ($email->headers['to'] ?? 'changes@serviceanker.local'),
                 subject:              $email->subject,
@@ -293,21 +322,45 @@ final readonly class ImapIngestService
                 inReplyTo:            $email->inReplyTo,
                 referencesHeader:     $email->references,
                 mailAccountId:        $email->mailAccountId,
-                fallbackAuthorUserId: $senderUser->id,
+                fallbackAuthorUserId: $fallbackUserId,
+                mailAccount:          $mailAccount,
+                authEvaluation:       $authEval,
             );
-            if ($matchedChangeId !== null) {
-                $this->slaRepository->insertIngestLog(
+            if ($changeResult !== null) {
+                if ($changeResult->action === InboundThreadActionResultDto::ACTION_QUARANTINED) {
+                    return $this->quarantineInboundEmail(
+                        email:             $email,
+                        messageId:         $messageId,
+                        rawHeaders:        $rawHeaders,
+                        nowUtc:            $nowUtc,
+                        quarantineReason:  $changeResult->quarantineReason ?? 'confidential_unauthorized',
+                        matchedEntityType: 'change',
+                        matchedEntityId:   $changeResult->entityId,
+                        matchedVia:        $changeResult->matchedVia,
+                        authEval:          $authEval,
+                        serviceCenterId:   $changeResult->serviceCenterId ?? $email->targetServiceCenterId,
+                    );
+                }
+
+                $logId = $this->slaRepository->insertIngestLog(
                     messageId:         $messageId,
                     inReplyTo:         $email->inReplyTo,
                     senderEmail:       $email->fromEmail,
                     subject:           $email->subject,
                     ticketId:          null,
                     actionTaken:       'commented_change',
-                    suppressionReason: "Change #{$matchedChangeId} zugeordnet",
+                    suppressionReason: "Change #{$changeResult->entityId} zugeordnet",
                     processedAtUtc:    $nowUtc,
                     mailAccountId:     $email->mailAccountId,
-                    serviceCenterId:   $email->targetServiceCenterId,
+                    serviceCenterId:   $changeResult->serviceCenterId ?? $email->targetServiceCenterId,
                     rawHeaders:        $rawHeaders,
+                );
+                $this->tryUpdateIngestSecurityMetadata(
+                    logId:             $logId,
+                    matchedEntityType: 'change',
+                    matchedEntityId:   $changeResult->entityId,
+                    matchedVia:        $changeResult->matchedVia,
+                    authStatus:        $authEval->status,
                 );
                 return [
                     'action'   => 'commented_change',
@@ -317,9 +370,9 @@ final readonly class ImapIngestService
             }
         }
 
-        // 4c. Anwendungsbeschaffung-Antworten ([APP#...] / In-Reply-To / References) inkl. Anhängen auch bei deaktiviertem Ticketing zuordnen (F-072)
+        // 4c. Anwendungsbeschaffung-Antworten ([APP#...] / In-Reply-To / References) inkl. Anhängen (F-072 / F-118)
         if ($moduleService->isEnabled(\App\Enums\SystemModule::APP_PROCUREMENT) && $this->procurementEmailService !== null) {
-            $matchedProc = $this->procurementEmailService->ingestInboundReply(
+            $procResult = $this->procurementEmailService->ingestInboundReplyWithResult(
                 fromEmail:            $email->fromEmail,
                 toEmail:              (string) ($email->headers['to'] ?? 'procurement@serviceanker.local'),
                 subject:              $email->subject,
@@ -330,25 +383,49 @@ final readonly class ImapIngestService
                 referencesHeader:     $email->references,
                 ccEmails:             !empty($email->headers['cc']) ? trim((string) $email->headers['cc']) : null,
                 mailAccountId:        $email->mailAccountId,
-                fallbackAuthorUserId: $senderUser->id,
+                fallbackAuthorUserId: $fallbackUserId,
                 attachments:          $email->attachments,
+                mailAccount:          $mailAccount,
+                authEvaluation:       $authEval,
             );
-            if ($matchedProc !== null) {
-                $attNote = $matchedProc['attachmentsImported'] > 0
-                    ? sprintf(' (%d Anhänge importiert)', $matchedProc['attachmentsImported'])
+            if ($procResult !== null) {
+                if ($procResult->action === InboundThreadActionResultDto::ACTION_QUARANTINED) {
+                    return $this->quarantineInboundEmail(
+                        email:             $email,
+                        messageId:         $messageId,
+                        rawHeaders:        $rawHeaders,
+                        nowUtc:            $nowUtc,
+                        quarantineReason:  $procResult->quarantineReason ?? 'confidential_unauthorized',
+                        matchedEntityType: 'app_procurement',
+                        matchedEntityId:   $procResult->entityId,
+                        matchedVia:        $procResult->matchedVia,
+                        authEval:          $authEval,
+                        serviceCenterId:   $procResult->serviceCenterId ?? $email->targetServiceCenterId,
+                    );
+                }
+
+                $attNote = $procResult->attachmentsImported > 0
+                    ? sprintf(' (%d Anhänge importiert)', $procResult->attachmentsImported)
                     : '';
-                $this->slaRepository->insertIngestLog(
+                $logId = $this->slaRepository->insertIngestLog(
                     messageId:         $messageId,
                     inReplyTo:         $email->inReplyTo,
                     senderEmail:       $email->fromEmail,
                     subject:           $email->subject,
                     ticketId:          null,
                     actionTaken:       'commented_procurement',
-                    suppressionReason: "Beschaffung #{$matchedProc['procurementId']} zugeordnet{$attNote}",
+                    suppressionReason: "Beschaffung #{$procResult->entityId} zugeordnet{$attNote}",
                     processedAtUtc:    $nowUtc,
                     mailAccountId:     $email->mailAccountId,
-                    serviceCenterId:   $email->targetServiceCenterId,
+                    serviceCenterId:   $procResult->serviceCenterId ?? $email->targetServiceCenterId,
                     rawHeaders:        $rawHeaders,
+                );
+                $this->tryUpdateIngestSecurityMetadata(
+                    logId:             $logId,
+                    matchedEntityType: 'app_procurement',
+                    matchedEntityId:   $procResult->entityId,
+                    matchedVia:        $procResult->matchedVia,
+                    authStatus:        $authEval->status,
                 );
                 return [
                     'action'   => 'commented_procurement',
@@ -381,26 +458,64 @@ final readonly class ImapIngestService
             ];
         }
 
-        // 5. Thread-Matching: Bestehendes Ticket über Betreff-Tag oder In-Reply-To / References suchen
-        $matchedTicket = $this->matchExistingTicket($email);
+        // 5. Thread-Matching: Bestehendes Ticket über In-Reply-To, References oder Betreff-Tag suchen
+        $ticketMatch = $this->matchExistingTicketWithDetails($email);
 
         $cleanBody = trim($email->bodyText);
         if (strlen($cleanBody) < 10) {
             $cleanBody = str_pad($cleanBody !== '' ? $cleanBody : 'E-Mail-Nachricht ohne Textkörper.', 12, '.');
         }
 
-        // 6a. Wenn ein offenes Ticket gefunden wurde -> Öffentlichen Kommentar anhängen (inkl. Auto-Resume aus Pending)
-        if ($matchedTicket !== null && $matchedTicket->status !== TicketStatus::CLOSED) {
-            $reqUser = $this->userRepository->findById($matchedTicket->requesterId);
-            $isPrimaryRequester = ($reqUser !== null && strtolower(trim($email->fromEmail)) === strtolower(trim($reqUser->email)));
-            $isCoRequester = !$isPrimaryRequester
-                && $this->coRequesterRepository !== null
-                && $this->coRequesterRepository->isEmailCoRequesterOnTicket($matchedTicket->id, $email->fromEmail);
-            $isRequester = $isPrimaryRequester || $isCoRequester;
+        $authWarningPrefix = '';
+        if ($authMode === MailAuthCheckMode::SOFT && !$authEval->isPassing() && $authEval->status !== EmailAuthEvaluationDto::STATUS_NOT_CHECKED) {
+            $authWarningPrefix = "[Warnung E-Mail-Auth: {$authEval->status}" . ($authEval->detailNote ? " – {$authEval->detailNote}" : '') . "]\n";
+        }
 
-            $recipientType = $isRequester ? EmailRecipientType::REQUESTER : EmailRecipientType::THIRD_PARTY;
-            $senderLabel   = $isPrimaryRequester ? 'Melder' : ($isCoRequester ? 'Mitmelder' : 'externem Dritten');
-            $commentBody   = sprintf("[E-Mail-Antwort von %s: %s]\n\n%s", $senderLabel, $email->fromEmail, $cleanBody);
+        // 6a. Wenn ein offenes Ticket gefunden wurde -> Vertraulichkeit, Auth & Teilnehmerrolle prüfen (F-118)
+        if ($ticketMatch !== null && $ticketMatch['ticket']->status !== TicketStatus::CLOSED) {
+            $matchedTicket    = $ticketMatch['ticket'];
+            $matchedVia       = $ticketMatch['matchedVia'];
+            $participantRole  = $this->classifyTicketParticipant($matchedTicket, $email->fromEmail);
+            $isConfidential   = $this->isConfidentialServiceCenterFailClosed($matchedTicket->serviceCenterId);
+            $knownInSystem    = $activeSenderUser !== null;
+
+            $quarantineReason = $this->evaluateTicketQuarantineReason(
+                isConfidential:  $isConfidential,
+                participantRole: $participantRole,
+                knownInSystem:   $knownInSystem,
+                matchedVia:      $matchedVia,
+                authMode:        $authMode,
+                authEval:        $authEval,
+            );
+
+            if ($quarantineReason !== null) {
+                return $this->quarantineInboundEmail(
+                    email:             $email,
+                    messageId:         $messageId,
+                    rawHeaders:        $rawHeaders,
+                    nowUtc:            $nowUtc,
+                    quarantineReason:  $quarantineReason,
+                    matchedEntityType: 'ticket',
+                    matchedEntityId:   $matchedTicket->id,
+                    matchedVia:        $matchedVia,
+                    authEval:          $authEval,
+                    serviceCenterId:   $matchedTicket->serviceCenterId,
+                );
+            }
+
+            $senderUser    = $activeSenderUser ?? $this->resolveFallbackRequesterUser();
+            $isThirdParty  = ($participantRole === 'third_party');
+            $recipientType = in_array($participantRole, ['requester', 'co_requester'], true)
+                ? EmailRecipientType::REQUESTER
+                : EmailRecipientType::THIRD_PARTY;
+            $senderLabel   = match ($participantRole) {
+                'requester'     => 'Melder',
+                'co_requester'  => 'Mitmelder',
+                'staff'         => 'Bearbeiter',
+                'known_contact' => 'Thread-Kontakt',
+                default         => 'externem Dritten (intern)',
+            };
+            $commentBody = $authWarningPrefix . sprintf("[E-Mail-Antwort von %s: %s]\n\n%s", $senderLabel, $email->fromEmail, $cleanBody);
 
             $cleanFromName = $email->fromName !== null && trim($email->fromName) !== ''
                 ? trim(trim($email->fromName), '"\'')
@@ -438,16 +553,17 @@ final readonly class ImapIngestService
             }
 
             $comment = $this->ticketService->addComment(new AddTicketCommentDto(
-                ticketId:   $matchedTicket->id,
-                authorId:   $senderUser->id,
-                authorRole: UserRole::REQUESTER,
-                body:       $commentBody,
-                isInternal: false,
-                attachment: null,
-                ipAddress:  '127.0.0.1',
-                userAgent:  'CLI/ImapIngestService',
-                isEmail:    true,
-                emailId:    $emailId,
+                ticketId:        $matchedTicket->id,
+                authorId:        $senderUser->id,
+                authorRole:      UserRole::REQUESTER,
+                body:            $commentBody,
+                isInternal:      $isThirdParty,
+                attachment:      null,
+                ipAddress:       '127.0.0.1',
+                userAgent:       'CLI/ImapIngestService',
+                isEmail:         true,
+                emailId:         $emailId,
+                participantRole: $participantRole,
             ));
 
             if ($emailId !== null && $this->ticketEmailRepository !== null) {
@@ -463,7 +579,7 @@ final readonly class ImapIngestService
                         uploadedByUserId: $senderUser->id,
                         originalFilename: $att->fileName,
                         contentBytes:     $att->contentBytes,
-                        isInternal:       false,
+                        isInternal:       $isThirdParty,
                     );
                 }
             }
@@ -479,6 +595,9 @@ final readonly class ImapIngestService
                         'email_id'          => $emailId,
                         'direction'         => EmailDirection::INBOUND->value,
                         'recipient_type'    => $recipientType->value,
+                        'participant_role'  => $participantRole,
+                        'is_internal'       => $isThirdParty,
+                        'auth_status'       => $authEval->status,
                         'sender_email'      => $email->fromEmail,
                         'sender_name'       => $email->fromName,
                         'subject'           => $email->subject,
@@ -491,7 +610,7 @@ final readonly class ImapIngestService
                 ), $nowUtc);
             }
 
-            if ($this->eventDispatcher !== null && $persistedEmail !== null) {
+            if (!$isThirdParty && $this->eventDispatcher !== null && $persistedEmail !== null) {
                 $this->eventDispatcher->dispatch(new TicketEmailReceivedEvent(
                     ticket:     $matchedTicket,
                     email:      $persistedEmail,
@@ -500,18 +619,25 @@ final readonly class ImapIngestService
                 ));
             }
 
-            $this->slaRepository->insertIngestLog(
+            $logId = $this->slaRepository->insertIngestLog(
                 messageId:         $messageId,
                 inReplyTo:         $email->inReplyTo,
                 senderEmail:       $email->fromEmail,
                 subject:           $email->subject,
                 ticketId:          $matchedTicket->id,
                 actionTaken:       'comment_added',
-                suppressionReason: null,
+                suppressionReason: $authWarningPrefix !== '' ? trim($authWarningPrefix) : null,
                 processedAtUtc:    $nowUtc,
                 mailAccountId:     $email->mailAccountId,
-                serviceCenterId:   $email->targetServiceCenterId,
+                serviceCenterId:   $matchedTicket->serviceCenterId,
                 rawHeaders:        $rawHeaders,
+            );
+            $this->tryUpdateIngestSecurityMetadata(
+                logId:             $logId,
+                matchedEntityType: 'ticket',
+                matchedEntityId:   $matchedTicket->id,
+                matchedVia:        $matchedVia,
+                authStatus:        $authEval->status,
             );
 
             return [
@@ -521,7 +647,26 @@ final readonly class ImapIngestService
             ];
         }
 
-        // 6b. Kein offenes Ticket gefunden -> Neues Incident-Ticket eröffnen
+        // 6b. Kein offenes Ticket gefunden -> Anti-Spoofing im Strict-Modus auch bei Neueröffnung prüfen (F-118)
+        if ($authMode === MailAuthCheckMode::STRICT) {
+            if (($activeSenderUser !== null && $authEval->isRejectedInStrictMode()) || $authEval->isExplicitFailure()) {
+                return $this->quarantineInboundEmail(
+                    email:             $email,
+                    messageId:         $messageId,
+                    rawHeaders:        $rawHeaders,
+                    nowUtc:            $nowUtc,
+                    quarantineReason:  $activeSenderUser !== null ? 'auth_failed_new_ticket' : 'spoofing_suspected',
+                    matchedEntityType: null,
+                    matchedEntityId:   null,
+                    matchedVia:        'new_ticket',
+                    authEval:          $authEval,
+                    serviceCenterId:   $email->targetServiceCenterId,
+                );
+            }
+        }
+
+        $senderUser = $activeSenderUser ?? $this->resolveFallbackRequesterUser();
+
         $cleanSubject = trim($email->subject);
         if (strlen($cleanSubject) < 5) {
             $cleanSubject = 'E-Mail-Störungsmeldung: ' . ($cleanSubject !== '' ? $cleanSubject : 'Ohne Betreff');
@@ -532,7 +677,7 @@ final readonly class ImapIngestService
 
         $ticket = $this->ticketService->createIncident(new CreateIncidentDto(
             title:           function_exists('mb_substr') ? mb_substr($cleanSubject, 0, 250) : substr($cleanSubject, 0, 250),
-            description:     "[E-Mail-Import von {$email->fromName} <{$email->fromEmail}>]\n\n" . $cleanBody,
+            description:     $authWarningPrefix . "[E-Mail-Import von {$email->fromName} <{$email->fromEmail}>]\n\n" . $cleanBody,
             category:        $category,
             impact:          Impact::MEDIUM,
             urgency:         Urgency::MEDIUM,
@@ -591,18 +736,25 @@ final readonly class ImapIngestService
             $this->ticketEmailRepository->insert($emailModel);
         }
 
-        $this->slaRepository->insertIngestLog(
+        $logId = $this->slaRepository->insertIngestLog(
             messageId:         $messageId,
             inReplyTo:         $email->inReplyTo,
             senderEmail:       $email->fromEmail,
             subject:           $email->subject,
             ticketId:          $ticket->id,
             actionTaken:       'ticket_created',
-            suppressionReason: null,
+            suppressionReason: $authWarningPrefix !== '' ? trim($authWarningPrefix) : null,
             processedAtUtc:    $nowUtc,
             mailAccountId:     $email->mailAccountId,
-            serviceCenterId:   $email->targetServiceCenterId,
+            serviceCenterId:   $targetServiceCenterId ?? $email->targetServiceCenterId,
             rawHeaders:        $rawHeaders,
+        );
+        $this->tryUpdateIngestSecurityMetadata(
+            logId:             $logId,
+            matchedEntityType: 'ticket',
+            matchedEntityId:   $ticket->id,
+            matchedVia:        'new_ticket',
+            authStatus:        $authEval->status,
         );
 
         return [
@@ -717,6 +869,7 @@ final readonly class ImapIngestService
                     targetServiceCenterId: $account->targetServiceCenterId,
                     defaultCategory:       $account->defaultCategory,
                     attachments:           $account->importAttachments ? $msg->attachments : [],
+                    headerLines:           $msg->headerLines,
                 );
 
                 $result = $this->processInboundEmail($enrichedMsg);
@@ -845,7 +998,8 @@ final readonly class ImapIngestService
                 $overview   = imap_headerinfo($inbox, (int) $msgNum);
                 $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, $account->importAttachments);
 
-                $parsedHeaders = $this->parseRawHeaderLines($rawHeaders);
+                $parsedHeaders      = $this->parseRawHeaderLines($rawHeaders);
+                $parsedMultiHeaders = $this->parseMultiHeaderLines($rawHeaders);
                 $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
                     ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
                     : 'requester@serviceanker.local';
@@ -872,6 +1026,7 @@ final readonly class ImapIngestService
                     targetServiceCenterId: $account->targetServiceCenterId,
                     defaultCategory:       $account->defaultCategory,
                     attachments:           $extracted['attachments'],
+                    headerLines:           $parsedMultiHeaders,
                 ));
 
                 if ($result['action'] === 'ticket_created') {
@@ -956,7 +1111,8 @@ final readonly class ImapIngestService
                 $overview   = imap_headerinfo($inbox, (int) $msgNum);
                 $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, true);
 
-                $parsedHeaders = $this->parseRawHeaderLines($rawHeaders);
+                $parsedHeaders      = $this->parseRawHeaderLines($rawHeaders);
+                $parsedMultiHeaders = $this->parseMultiHeaderLines($rawHeaders);
                 $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
                     ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
                     : 'requester@serviceanker.local';
@@ -980,6 +1136,7 @@ final readonly class ImapIngestService
                     bodyText:    $extracted['bodyText'],
                     headers:     $parsedHeaders,
                     attachments: $extracted['attachments'],
+                    headerLines: $parsedMultiHeaders,
                 ));
 
                 if ($result['action'] === 'ticket_created') {
@@ -1010,6 +1167,30 @@ final readonly class ImapIngestService
 
     private function matchExistingTicket(InboundEmailDto $email): ?Ticket
     {
+        $match = $this->matchExistingTicketWithDetails($email);
+        if ($match === null) {
+            return null;
+        }
+
+        $ticket = $match['ticket'];
+        $isConfidential = $this->isConfidentialServiceCenterFailClosed($ticket->serviceCenterId);
+        if ($isConfidential === null) {
+            return null;
+        }
+        if ($isConfidential && $this->classifyTicketParticipant($ticket, $email->fromEmail) === 'third_party') {
+            return null;
+        }
+
+        return $ticket;
+    }
+
+    /**
+     * Sucht ein bestehendes Ticket anhand von `In-Reply-To`, `References` oder Betreff-Tag ohne stille Umgehung.
+     *
+     * @return array{ticket: Ticket, matchedVia: string}|null
+     */
+    private function matchExistingTicketWithDetails(InboundEmailDto $email): ?array
+    {
         // 1. Primär: ticket_emails.message_id über In-Reply-To oder References
         if ($email->inReplyTo !== null && trim($email->inReplyTo) !== '') {
             $cleanInReplyTo = trim($email->inReplyTo);
@@ -1017,8 +1198,8 @@ final readonly class ImapIngestService
                 $te = $this->ticketEmailRepository->findByMessageId($cleanInReplyTo);
                 if ($te !== null) {
                     $t = $this->ticketRepository->findById($te->ticketId);
-                    if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
-                        return $t;
+                    if ($t !== null) {
+                        return ['ticket' => $t, 'matchedVia' => 'in_reply_to'];
                     }
                 }
             }
@@ -1031,8 +1212,8 @@ final readonly class ImapIngestService
                         $te = $this->ticketEmailRepository->findByMessageId($refId);
                         if ($te !== null) {
                             $t = $this->ticketRepository->findById($te->ticketId);
-                            if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
-                                return $t;
+                            if ($t !== null) {
+                                return ['ticket' => $t, 'matchedVia' => 'references'];
                             }
                         }
                     }
@@ -1045,8 +1226,8 @@ final readonly class ImapIngestService
             $ticketId = $this->slaRepository->findTicketIdByMessageReference($email->inReplyTo);
             if ($ticketId !== null) {
                 $t = $this->ticketRepository->findById($ticketId);
-                if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
-                    return $t;
+                if ($t !== null) {
+                    return ['ticket' => $t, 'matchedVia' => 'in_reply_to'];
                 }
             }
         }
@@ -1057,20 +1238,20 @@ final readonly class ImapIngestService
                     $ticketId = $this->slaRepository->findTicketIdByMessageReference($refId);
                     if ($ticketId !== null) {
                         $t = $this->ticketRepository->findById($ticketId);
-                        if ($t !== null && $this->isInboundSenderAuthorizedForTicket($t, $email)) {
-                            return $t;
+                        if ($t !== null) {
+                            return ['ticket' => $t, 'matchedVia' => 'references'];
                         }
                     }
                 }
             }
         }
 
-        // 3. Tertiär: Betreff-Tag [INC-2026-00001] oder [SRQ-...] (nicht für fremde Absender bei vertraulichen Centern)
+        // 3. Tertiär: Betreff-Tag [INC-2026-00001] oder [SRQ-...]
         $ticketNumber = $this->extractTicketNumberFromSubject($email->subject);
         if ($ticketNumber !== null) {
             $ticket = $this->ticketRepository->findByTicketNumber($ticketNumber);
-            if ($ticket !== null && $this->isInboundSenderAuthorizedForTicket($ticket, $email)) {
-                return $ticket;
+            if ($ticket !== null) {
+                return ['ticket' => $ticket, 'matchedVia' => 'subject_tag'];
             }
         }
 
@@ -1078,64 +1259,313 @@ final readonly class ImapIngestService
     }
 
     /**
-     * Erzwingt für alle Thread-Matching-Pfade (In-Reply-To, References, Betreff-Tag), dass unbeteiligte
-     * Absender keine Kommentare in Tickets vertraulicher Service-Center einschleusen können (SA-H11, Fail-Closed).
+     * Klassifiziert den Absender eines eingehenden Ticket-Kommentars für F-118 (Teilnehmer- vs. Drittrolle).
      */
-    private function isInboundSenderAuthorizedForTicket(Ticket $ticket, InboundEmailDto $email): bool
+    private function classifyTicketParticipant(Ticket $ticket, string $fromEmail): string
     {
-        if ($this->serviceCenterRepository === null || $ticket->serviceCenterId <= 0) {
-            return true;
+        $fromLower = strtolower(trim($fromEmail));
+        if ($fromLower === '') {
+            return 'third_party';
         }
 
-        try {
-            $sc = $this->serviceCenterRepository->findById($ticket->serviceCenterId);
-            if ($sc === null || !$sc->isConfidential) {
-                return true;
-            }
+        $reqUser = $this->userRepository->findById($ticket->requesterId);
+        if ($reqUser !== null && strtolower(trim($reqUser->email)) === $fromLower) {
+            return 'requester';
+        }
 
-            $fromLower = strtolower(trim($email->fromEmail));
-            if ($fromLower === '') {
-                return false;
-            }
+        if (
+            $this->coRequesterRepository !== null
+            && $this->coRequesterRepository->isEmailCoRequesterOnTicket($ticket->id, $fromEmail)
+        ) {
+            return 'co_requester';
+        }
 
-            $reqUser = $this->userRepository->findById($ticket->requesterId);
-            if ($reqUser !== null && $fromLower === strtolower(trim($reqUser->email))) {
-                return true;
-            }
-
+        $senderUser = $this->findActiveUserByIdentifier($fromLower);
+        if ($senderUser !== null) {
             if (
-                $this->coRequesterRepository !== null
-                && $this->coRequesterRepository->isEmailCoRequesterOnTicket($ticket->id, $email->fromEmail)
+                $senderUser->isSystemAdmin()
+                || ($this->serviceCenterRepository !== null && $ticket->serviceCenterId > 0
+                    && $this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $senderUser->id))
             ) {
-                return true;
+                return 'staff';
             }
+        }
 
-            // Aktive System-Admins oder explizit diesem vertraulichen Service-Center zugeordnete Bearbeiter zulassen
-            $senderUser = $this->userRepository->findByIdentifier($fromLower);
-            if ($senderUser !== null && $senderUser->isActive && !$senderUser->isAnonymized) {
-                if (
-                    $senderUser->isSystemAdmin()
-                    || $this->serviceCenterRepository->isUserAssignedToCenter($ticket->serviceCenterId, $senderUser->id)
-                ) {
-                    return true;
-                }
+        if ($this->ticketEmailRepository !== null) {
+            $outboundContacts = $this->ticketEmailRepository->findOutboundRecipientEmailsByTicketId($ticket->id);
+            if (in_array($fromLower, $outboundContacts, true)) {
+                return 'known_contact';
             }
+        }
 
+        return 'third_party';
+    }
+
+    private function isConfidentialServiceCenterFailClosed(int $serviceCenterId): ?bool
+    {
+        if ($this->serviceCenterRepository === null || $serviceCenterId <= 0) {
             return false;
+        }
+        try {
+            $sc = $this->serviceCenterRepository->findById($serviceCenterId);
+            return $sc !== null && $sc->isConfidential;
         } catch (Throwable) {
-            // Fail-Closed bei fehlgeschlagener Vertraulichkeits- oder Zugehörigkeitsprüfung
-            return false;
+            return null;
         }
     }
 
-    private function resolveSenderUser(string $fromEmail): User
+    private function evaluateTicketQuarantineReason(
+        ?bool $isConfidential,
+        string $participantRole,
+        bool $knownInSystem,
+        string $matchedVia,
+        MailAuthCheckMode $authMode,
+        EmailAuthEvaluationDto $authEval,
+    ): ?string {
+        if ($isConfidential === null) {
+            return 'confidential_unauthorized';
+        }
+
+        // Vertrauliche Center blockieren fremde Absender auch bei In-Reply-To / References (kein Header-Bypass)
+        if ($isConfidential && $participantRole === 'third_party') {
+            return in_array($matchedVia, ['in_reply_to', 'references'], true)
+                ? 'header_bypass_blocked'
+                : 'confidential_unauthorized';
+        }
+
+        if ($authMode === MailAuthCheckMode::STRICT) {
+            if ($isConfidential && !$authEval->isPassing()) {
+                return 'spoofing_suspected';
+            }
+            if (($participantRole !== 'third_party' || $knownInSystem) && $authEval->isRejectedInStrictMode()) {
+                return 'spoofing_suspected';
+            }
+            if ($authEval->isExplicitFailure()) {
+                return 'spoofing_suspected';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Speichert abgewiesene/verdächtige Mails inkl. Text-Body & Anhängen revisionssicher in der Quarantäne (F-118).
+     *
+     * @return array{action: string, ticketId: ?int, reason: ?string}
+     */
+    private function quarantineInboundEmail(
+        InboundEmailDto $email,
+        string $messageId,
+        ?string $rawHeaders,
+        DateTimeImmutable $nowUtc,
+        string $quarantineReason,
+        ?string $matchedEntityType,
+        ?int $matchedEntityId,
+        ?string $matchedVia,
+        EmailAuthEvaluationDto $authEval,
+        ?int $serviceCenterId,
+    ): array {
+        $retentionDays = 30;
+        if ($this->mailSettingsRepository !== null) {
+            try {
+                $settings = $this->mailSettingsRepository->loadGlobalMailSettings();
+                if ($settings->quarantineRetentionDays > 0) {
+                    $retentionDays = $settings->quarantineRetentionDays;
+                }
+            } catch (Throwable) {
+                // Fallback 30 Tage
+            }
+        }
+
+        $expiresAtUtc = $nowUtc->modify('+' . $retentionDays . ' days');
+        $reasonText   = sprintf(
+            'Quarantäne (%s | Auth: %s%s)',
+            $quarantineReason,
+            $authEval->status,
+            $authEval->detailNote !== null ? ' – ' . $authEval->detailNote : ''
+        );
+
+        $ccHeader = !empty($email->headers['cc']) ? trim((string) $email->headers['cc']) : null;
+        $logId = $this->slaRepository->insertIngestLog(
+            messageId:         $messageId,
+            inReplyTo:         $email->inReplyTo,
+            senderEmail:       $email->fromEmail,
+            subject:           $email->subject,
+            ticketId:          null,
+            actionTaken:       'quarantined',
+            suppressionReason: $reasonText,
+            processedAtUtc:    $nowUtc,
+            mailAccountId:     $email->mailAccountId,
+            serviceCenterId:   $serviceCenterId,
+            rawHeaders:        $rawHeaders,
+        );
+
+        if ($logId > 0) {
+            $this->tryUpdateIngestSecurityMetadata(
+                logId:                 $logId,
+                quarantineStatus:      MailQuarantineStatus::PENDING->value,
+                quarantineReason:      $quarantineReason,
+                matchedEntityType:     $matchedEntityType,
+                matchedEntityId:       $matchedEntityId,
+                matchedVia:            $matchedVia,
+                authStatus:            $authEval->status,
+                quarantineBodyText:    $email->bodyText,
+                quarantineFromName:    $email->fromName,
+                quarantineCcEmails:    $ccHeader,
+                quarantineExpiresAtUtc: $expiresAtUtc,
+            );
+
+            $this->storeQuarantineAttachments($logId, $email->attachments, $nowUtc);
+        }
+
+        if ($this->auditLogRepository !== null && $logId > 0) {
+            try {
+                $this->auditLogRepository->insert(new RecordAuditLogDto(
+                    actorUserId: null,
+                    entityType:  'mail_ingest_log',
+                    entityId:    $logId,
+                    action:      'quarantined',
+                    oldValues:   null,
+                    newValues:   [
+                        'quarantine_reason'   => $quarantineReason,
+                        'matched_entity_type' => $matchedEntityType,
+                        'matched_entity_id'   => $matchedEntityId,
+                        'matched_via'         => $matchedVia,
+                        'auth_status'         => $authEval->status,
+                        'sender_email'        => $email->fromEmail,
+                    ],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/ImapIngestService',
+                ), $nowUtc);
+            } catch (Throwable) {
+                // Audit-Ausfall in Minimaltests ignorieren
+            }
+        }
+
+        return [
+            'action'   => 'quarantined',
+            'ticketId' => null,
+            'reason'   => $reasonText,
+        ];
+    }
+
+    private function tryUpdateIngestSecurityMetadata(
+        int $logId,
+        ?string $quarantineStatus = null,
+        ?string $quarantineReason = null,
+        ?string $matchedEntityType = null,
+        ?int $matchedEntityId = null,
+        ?string $matchedVia = null,
+        ?string $authStatus = null,
+        ?string $quarantineBodyText = null,
+        ?string $quarantineFromName = null,
+        ?string $quarantineCcEmails = null,
+        ?DateTimeImmutable $quarantineExpiresAtUtc = null,
+    ): void {
+        if ($logId <= 0) {
+            return;
+        }
+        try {
+            $this->slaRepository->updateIngestSecurityMetadata(
+                ingestLogId:            $logId,
+                quarantineStatus:       $quarantineStatus,
+                quarantineReason:       $quarantineReason,
+                matchedEntityType:      $matchedEntityType,
+                matchedEntityId:        $matchedEntityId,
+                matchedVia:             $matchedVia,
+                authVerificationStatus: $authStatus,
+                quarantineBodyText:     $quarantineBodyText,
+                quarantineFromName:     $quarantineFromName,
+                quarantineCcEmails:     $quarantineCcEmails,
+                quarantineExpiresAtUtc: $quarantineExpiresAtUtc,
+            );
+        } catch (Throwable) {
+            // Kompatibilität mit Minimal-Mocks ohne Quarantäne-Spalten wahren
+        }
+    }
+
+    /**
+     * @param list<InboundEmailAttachmentDto> $attachments
+     */
+    private function storeQuarantineAttachments(int $ingestLogId, array $attachments, DateTimeImmutable $nowUtc): void
     {
-        $user = $this->userRepository->findByIdentifier(strtolower(trim($fromEmail)));
+        if ($attachments === [] || $this->mailMonitorRepository === null) {
+            return;
+        }
+
+        $storageDir = $this->quarantineStorageDir ?? (dirname(__DIR__, 2) . '/storage/mail_quarantine');
+        $finfo      = new finfo(FILEINFO_MIME_TYPE);
+
+        foreach ($attachments as $att) {
+            $sizeBytes = strlen($att->contentBytes);
+            if ($sizeBytes <= 0 || $sizeBytes > self::QUARANTINE_MAX_FILE_BYTES) {
+                continue;
+            }
+            $detectedMime = $finfo->buffer($att->contentBytes);
+            if (!is_string($detectedMime) || !isset(self::QUARANTINE_ALLOWED_MIME_TYPES[$detectedMime])) {
+                continue;
+            }
+            if (!is_dir($storageDir) && !@mkdir($storageDir, 0750, true) && !is_dir($storageDir)) {
+                continue;
+            }
+
+            $ext         = self::QUARANTINE_ALLOWED_MIME_TYPES[$detectedMime];
+            $bytes       = random_bytes(16);
+            $bytes[6]    = chr((ord($bytes[6]) & 0x0f) | 0x40);
+            $bytes[8]    = chr((ord($bytes[8]) & 0x3f) | 0x80);
+            $uuidName    = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4)) . '.' . $ext;
+            $targetPath  = rtrim($storageDir, '/') . '/' . $uuidName;
+
+            if (@file_put_contents($targetPath, $att->contentBytes) === false) {
+                continue;
+            }
+            @chmod($targetPath, 0640);
+
+            $origName = basename(str_replace(['\\', "\0"], ['/', ''], trim($att->fileName)));
+            if ($origName === '' || $origName === '.' || $origName === '..') {
+                $origName = 'anhang.' . $ext;
+            }
+
+            try {
+                $this->mailMonitorRepository->insertQuarantineAttachment(
+                    ingestLogId:      $ingestLogId,
+                    originalFilename: $origName,
+                    storageFilename:  $uuidName,
+                    mimeType:         $detectedMime,
+                    fileSizeBytes:    $sizeBytes,
+                    sha256Hash:       hash('sha256', $att->contentBytes),
+                    createdAtUtc:     $nowUtc,
+                );
+            } catch (Throwable) {
+                @unlink($targetPath);
+            }
+        }
+    }
+
+    private function findActiveUserByIdentifier(string $identifier): ?User
+    {
+        $clean = strtolower(trim($identifier));
+        if ($clean === '') {
+            return null;
+        }
+        $user = $this->userRepository->findByIdentifier($clean);
         if ($user !== null && $user->isActive && !$user->isAnonymized) {
             return $user;
         }
+        return null;
+    }
 
-        // Fallback ausschließlich auf nicht-privilegierten Requester-Account (niemals auf Admin/Staff!)
+    private function tryResolveFallbackRequesterUserId(): ?int
+    {
+        try {
+            return $this->resolveFallbackRequesterUser()->id;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function resolveFallbackRequesterUser(): User
+    {
         $fallback = $this->userRepository->findByIdentifier('requester');
         if ($fallback !== null && $fallback->isActive && $fallback->role === UserRole::REQUESTER) {
             return $fallback;
@@ -1151,10 +1581,30 @@ final readonly class ImapIngestService
         throw new \RuntimeException('Kein nicht-privilegierter Requester-Fallback-Benutzer für den E-Mail-Ingest in der Datenbank gefunden.');
     }
 
+    private function resolveSenderUser(string $fromEmail): User
+    {
+        return $this->findActiveUserByIdentifier($fromEmail) ?? $this->resolveFallbackRequesterUser();
+    }
+
     /**
      * @return array<string, string>
      */
     private function parseRawHeaderLines(string $rawHeaders): array
+    {
+        $multi   = $this->parseMultiHeaderLines($rawHeaders);
+        $headers = [];
+        foreach ($multi as $k => $values) {
+            if ($values !== []) {
+                $headers[$k] = $values[0];
+            }
+        }
+        return $headers;
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private function parseMultiHeaderLines(string $rawHeaders): array
     {
         // RFC 5322 Header-Folding (Fortsetzungszeilen mit führendem Leerzeichen/Tab) zusammenführen
         $unfolded = preg_replace('/\r?\n[ \t]+/', ' ', $rawHeaders) ?? $rawHeaders;
@@ -1163,7 +1613,7 @@ final readonly class ImapIngestService
         foreach ($lines as $line) {
             if (str_contains($line, ':')) {
                 [$k, $v] = explode(':', $line, 2);
-                $headers[strtolower(trim($k))] = trim($v);
+                $headers[strtolower(trim($k))][] = trim($v);
             }
         }
         return $headers;

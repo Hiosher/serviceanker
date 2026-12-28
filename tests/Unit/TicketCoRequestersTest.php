@@ -1533,6 +1533,26 @@ final class TicketCoRequestersTest
                 }
                 return null;
             }
+            public function findOutboundRecipientEmailsByTicketId(int $ticketId): array {
+                $addrs = [];
+                foreach ($this->s->ticketEmails as $e) {
+                    if ($e->ticketId === $ticketId && $e->direction === EmailDirection::OUTBOUND) {
+                        $primary = strtolower(trim($e->recipientEmail));
+                        if ($primary !== '') {
+                            $addrs[$primary] = true;
+                        }
+                        if ($e->ccEmails !== null && trim($e->ccEmails) !== '') {
+                            foreach (preg_split('/[,;]+/', $e->ccEmails) ?: [] as $cc) {
+                                $clean = strtolower(trim($cc));
+                                if ($clean !== '') {
+                                    $addrs[$clean] = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                return array_keys($addrs);
+            }
         };
 
         $imapService = new ImapIngestService(

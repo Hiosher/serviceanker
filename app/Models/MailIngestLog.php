@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\MailQuarantineStatus;
 use DateTimeImmutable;
 
 final readonly class MailIngestLog
@@ -27,6 +28,17 @@ final readonly class MailIngestLog
         public ?string $mailAccountName = null,
         public ?string $serviceCenterName = null,
         public ?string $reprocessedByUserName = null,
+        public ?MailQuarantineStatus $quarantineStatus = null,
+        public ?string $quarantineReason = null,
+        public ?string $matchedEntityType = null,
+        public ?int $matchedEntityId = null,
+        public ?string $matchedVia = null,
+        public ?string $authVerificationStatus = null,
+        public ?string $quarantineBodyText = null,
+        public ?string $quarantineFromName = null,
+        public ?string $quarantineCcEmails = null,
+        public ?DateTimeImmutable $quarantineExpiresAt = null,
+        public ?DateTimeImmutable $quarantinePurgedAt = null,
     ) {}
 
     public function isReprocessed(): bool
@@ -36,7 +48,12 @@ final readonly class MailIngestLog
 
     public function isSuppressed(): bool
     {
-        return str_starts_with($this->actionTaken, 'suppressed_');
+        return str_starts_with($this->actionTaken, 'suppressed_') || $this->actionTaken === 'quarantined';
+    }
+
+    public function isQuarantinePending(): bool
+    {
+        return $this->quarantineStatus === MailQuarantineStatus::PENDING;
     }
 
     /**
@@ -63,6 +80,17 @@ final readonly class MailIngestLog
             'mail_account_name'     => $this->mailAccountName,
             'service_center_name'   => $this->serviceCenterName,
             'reprocessed_by_user_name' => $this->reprocessedByUserName,
+            'quarantine_status'     => $this->quarantineStatus?->value,
+            'quarantine_reason'     => $this->quarantineReason,
+            'matched_entity_type'   => $this->matchedEntityType,
+            'matched_entity_id'     => $this->matchedEntityId,
+            'matched_via'           => $this->matchedVia,
+            'auth_verification_status' => $this->authVerificationStatus,
+            'quarantine_body_text'  => $this->quarantineBodyText,
+            'quarantine_from_name'  => $this->quarantineFromName,
+            'quarantine_cc_emails'  => $this->quarantineCcEmails,
+            'quarantine_expires_at' => $this->quarantineExpiresAt?->format('Y-m-d H:i:s'),
+            'quarantine_purged_at'  => $this->quarantinePurgedAt?->format('Y-m-d H:i:s'),
         ];
     }
 }

@@ -321,6 +321,21 @@ final class ProcurementEmailCommunicationTest
             {
                 return array_values(array_filter($this->state->attachments, static fn(AppProcurementAttachment $a): bool => $a->procurementId === $procurementId));
             }
+            public function markAttachmentInternal(int $attachmentId, bool $isInternal = true): void
+            {
+                $a = $this->state->attachments[$attachmentId] ?? null;
+                if ($a === null) { return; }
+                $this->state->attachments[$attachmentId] = new AppProcurementAttachment(
+                    id: $a->id, procurementId: $a->procurementId, gateInstanceId: $a->gateInstanceId,
+                    uploadedByUserId: $a->uploadedByUserId, documentCategory: $a->documentCategory,
+                    originalFilename: $a->originalFilename, storagePath: $a->storagePath,
+                    mimeType: $a->mimeType, fileSizeBytes: $a->fileSizeBytes, sha256Hash: $a->sha256Hash,
+                    extractedText: $a->extractedText, extractionStatus: $a->extractionStatus,
+                    createdAt: $a->createdAt, uploadedByName: $a->uploadedByName,
+                    gateTitle: $a->gateTitle, testCaseId: $a->testCaseId,
+                    procurementEmailId: $a->procurementEmailId, isInternal: $isInternal,
+                );
+            }
             public function ensureEnterpriseGovernanceSchema(): void {}
             public function cloneReq(AppProcurementRequest $r, array $overrides): AppProcurementRequest
             {
@@ -429,6 +444,20 @@ final class ProcurementEmailCommunicationTest
             {
                 $matches = array_values(array_filter($this->state->emails, static fn(AppProcurementEmail $e): bool => $e->procurementId === $procurementId && $e->direction === $direction));
                 return $matches !== [] ? end($matches) : null;
+            }
+            public function markEmailInternal(int $emailId, bool $isInternal = true): void
+            {
+                $e = $this->state->emails[$emailId] ?? null;
+                if ($e === null) { return; }
+                $this->state->emails[$emailId] = new AppProcurementEmail(
+                    id: $e->id, procurementId: $e->procurementId, gateInstanceId: $e->gateInstanceId,
+                    direction: $e->direction, recipientType: $e->recipientType, actionType: $e->actionType,
+                    fromEmail: $e->fromEmail, fromName: $e->fromName, toEmail: $e->toEmail, toName: $e->toName,
+                    ccEmails: $e->ccEmails, subject: $e->subject, bodyText: $e->bodyText, messageId: $e->messageId,
+                    inReplyTo: $e->inReplyTo, referencesHeader: $e->referencesHeader, replyToEmailId: $e->replyToEmailId,
+                    sentByUserId: $e->sentByUserId, sentByUserName: $e->sentByUserName, mailAccountId: $e->mailAccountId,
+                    createdAt: $e->createdAt, gateTitle: $e->gateTitle, isInternal: $isInternal,
+                );
             }
         };
 
@@ -722,11 +751,11 @@ final class ProcurementEmailCommunicationTest
             pauseSlaForVendor: true,
         ));
 
-        // 2 Stunden später (11:00 UTC): Hersteller antwortet per In-Reply-To mit 1 validem Text-Anhang + 1 blockierter PHP-Datei
+        // 2 Stunden später (11:00 UTC): Verifizierter Hersteller-Kontakt antwortet per In-Reply-To mit 1 validem Text-Anhang + 1 blockierter PHP-Datei
         $this->currentTime = new DateTimeImmutable('2026-12-04 11:00:00', new DateTimeZone('UTC'));
 
         $res = $s['emailService']->ingestInboundReply(
-            fromEmail:            'compliance@secure.example',
+            fromEmail:            'info@secure.example',
             toEmail:              'beschaffung@example.test',
             subject:              'AW: Ihre Anfrage (ohne Tag im Betreff)',
             bodyText:             'Anbei erhalten Sie unsere aktuellen TOMs.',

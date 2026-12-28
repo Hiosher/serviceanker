@@ -35,6 +35,7 @@ final readonly class AppProcurementEmail
         public ?int $mailAccountId,
         public DateTimeImmutable $createdAt,
         public ?string $gateTitle = null,
+        public bool $isInternal = false,
     ) {}
 
     public function actionLabel(): string

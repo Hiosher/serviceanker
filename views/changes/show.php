@@ -718,7 +718,12 @@ $conflicts = $conflicts ?? [];
                     <tbody>
                         <?php foreach ($emails as $em): ?>
                             <tr>
-                                <td><span class="badge badge-info"><?= e($em->direction->label()) ?></span></td>
+                                <td>
+                                    <span class="badge badge-info"><?= e($em->direction->label()) ?></span>
+                                    <?php if ($em->isInternal): ?>
+                                        <span class="badge badge-warning"><?= _e('emails.admin.queue.badge_internal_third_party') ?></span>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?= e($em->fromEmail) ?> / <?= e($em->toEmail) ?></td>
                                 <td>
                                     <div class="text-bold"><?= e($em->subject) ?></div>

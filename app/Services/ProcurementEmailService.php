@@ -6,18 +6,22 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Env;
 use App\Core\EventDispatcher;
+use App\DTOs\EmailAuthEvaluationDto;
 use App\DTOs\EnqueueMailDto;
 use App\DTOs\InboundEmailAttachmentDto;
+use App\DTOs\InboundThreadActionResultDto;
 use App\DTOs\Procurement\SendProcurementEmailDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\EmailDirection;
 use App\Enums\EmailRecipientType;
+use App\Enums\MailAuthCheckMode;
 use App\Enums\ProcurementDocumentCategory;
 use App\Events\ProcurementEmailReceivedEvent;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\AppProcurementEmail;
 use App\Models\AppProcurementRequest;
+use App\Models\MailAccount;
 use App\Repositories\AppProcurementEmailRepository;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
@@ -353,9 +357,7 @@ final readonly class ProcurementEmailService
     }
 
     /**
-     * Ordnet eine eingehende E-Mail (via `[APP#YYYY-MM-DD-XXXX]` oder `In-Reply-To`/`References`)
-     * einer Beschaffungsakte zu, importiert Anhänge als Herstellerunterlagen, beendet ggf. offene
-     * Hersteller-SLA-Pausen und löst Benachrichtigungen aus.
+     * Abwärtskompatibler Wrapper für Bestandsaufrufer/Tests: gibt Array oder `null` (auch bei Quarantäne) zurück.
      *
      * @param list<InboundEmailAttachmentDto> $attachments
      * @return array{procurementId: int, emailId: int, attachmentsImported: int}|null
@@ -373,7 +375,59 @@ final readonly class ProcurementEmailService
         ?int $mailAccountId = null,
         ?int $fallbackAuthorUserId = null,
         array $attachments = [],
+        ?MailAccount $mailAccount = null,
+        ?EmailAuthEvaluationDto $authEvaluation = null,
     ): ?array {
+        $res = $this->ingestInboundReplyWithResult(
+            fromEmail:            $fromEmail,
+            toEmail:              $toEmail,
+            subject:              $subject,
+            bodyText:             $bodyText,
+            fromName:             $fromName,
+            messageId:            $messageId,
+            inReplyTo:            $inReplyTo,
+            referencesHeader:     $referencesHeader,
+            ccEmails:             $ccEmails,
+            mailAccountId:        $mailAccountId,
+            fallbackAuthorUserId: $fallbackAuthorUserId,
+            attachments:          $attachments,
+            mailAccount:          $mailAccount,
+            authEvaluation:       $authEvaluation,
+        );
+
+        if ($res === null || $res->action !== InboundThreadActionResultDto::ACTION_COMMENTED) {
+            return null;
+        }
+
+        return [
+            'procurementId'       => $res->entityId,
+            'emailId'             => (int) ($res->emailId ?? 0),
+            'attachmentsImported' => $res->attachmentsImported,
+        ];
+    }
+
+    /**
+     * Ordnet eine eingehende E-Mail (`[APP#YYYY-MM-DD-XXXX]` oder `In-Reply-To`/`References`)
+     * einer Beschaffungsakte zu und erzwingt F-118-Teilnehmer-, Vertraulichkeits- und Auth-Schutz.
+     *
+     * @param list<InboundEmailAttachmentDto> $attachments
+     */
+    public function ingestInboundReplyWithResult(
+        string $fromEmail,
+        string $toEmail,
+        string $subject,
+        string $bodyText,
+        ?string $fromName = null,
+        ?string $messageId = null,
+        ?string $inReplyTo = null,
+        ?string $referencesHeader = null,
+        ?string $ccEmails = null,
+        ?int $mailAccountId = null,
+        ?int $fallbackAuthorUserId = null,
+        array $attachments = [],
+        ?MailAccount $mailAccount = null,
+        ?EmailAuthEvaluationDto $authEvaluation = null,
+    ): ?InboundThreadActionResultDto {
         $match = $this->matchProcurementAndThread($subject, $inReplyTo, $referencesHeader);
         if ($match === null) {
             return null;
@@ -386,18 +440,65 @@ final readonly class ProcurementEmailService
 
         $parentEmail      = $match['parentEmail'];
         $matchedViaHeader = $match['matchedViaHeader'];
+        $matchedVia       = $match['matchedVia'] ?? ($matchedViaHeader ? 'in_reply_to' : 'subject_tag');
+        $fromLower        = strtolower(trim($fromEmail));
 
-        // Vertrauliche Service-Center dürfen nicht allein über erratenen Betreff-Tag [APP#...] von Unbekannten bespielt werden
-        if (!$this->isInboundAllowedForConfidentialCenter($procurement, $fromEmail, $matchedViaHeader)) {
-            return null;
+        [$participantRole, $knownInSystem] = $this->classifyParticipant($procurement, $fromLower);
+        $isConfidential = $this->isConfidentialServiceCenterFailClosed($procurement->serviceCenterId);
+
+        if ($isConfidential === null) {
+            return new InboundThreadActionResultDto(
+                action:           InboundThreadActionResultDto::ACTION_QUARANTINED,
+                entityId:         $procurement->id,
+                entityType:       'app_procurement',
+                serviceCenterId:  $procurement->serviceCenterId,
+                matchedVia:       $matchedVia,
+                quarantineReason: 'confidential_unauthorized',
+            );
         }
 
-        $requester = $this->userRepository?->findById($procurement->requesterUserId);
-        $isRequester = ($requester !== null && strtolower(trim($fromEmail)) === strtolower(trim($requester->email)));
-        $recipientType = $isRequester ? EmailRecipientType::REQUESTER : EmailRecipientType::THIRD_PARTY;
+        // Vertrauliche Service-Center: In-Reply-To umgeht niemals Teilnehmerprüfung (F-118)
+        if ($isConfidential && $participantRole === 'third_party') {
+            return new InboundThreadActionResultDto(
+                action:           InboundThreadActionResultDto::ACTION_QUARANTINED,
+                entityId:         $procurement->id,
+                entityType:       'app_procurement',
+                serviceCenterId:  $procurement->serviceCenterId,
+                matchedVia:       $matchedVia,
+                quarantineReason: $matchedViaHeader ? 'header_bypass_blocked' : 'confidential_unauthorized',
+            );
+        }
+
+        $authMode = $mailAccount?->authCheckMode ?? MailAuthCheckMode::OFF;
+        if ($authMode === MailAuthCheckMode::STRICT && $authEvaluation !== null) {
+            $mustBlock = ($isConfidential && !$authEvaluation->isPassing())
+                || (($participantRole !== 'third_party' || $knownInSystem) && $authEvaluation->isRejectedInStrictMode())
+                || $authEvaluation->isExplicitFailure();
+
+            if ($mustBlock) {
+                return new InboundThreadActionResultDto(
+                    action:           InboundThreadActionResultDto::ACTION_QUARANTINED,
+                    entityId:         $procurement->id,
+                    entityType:       'app_procurement',
+                    serviceCenterId:  $procurement->serviceCenterId,
+                    matchedVia:       $matchedVia,
+                    quarantineReason: 'spoofing_suspected',
+                );
+            }
+        }
+
+        $isInternal    = ($participantRole === 'third_party');
+        $recipientType = $participantRole === 'requester'
+            ? EmailRecipientType::REQUESTER
+            : EmailRecipientType::THIRD_PARTY;
+
+        $authWarning = '';
+        if ($authMode === MailAuthCheckMode::SOFT && $authEvaluation !== null && !$authEvaluation->isPassing() && $authEvaluation->status !== EmailAuthEvaluationDto::STATUS_NOT_CHECKED) {
+            $authWarning = "[Warnung E-Mail-Auth: {$authEvaluation->status}" . ($authEvaluation->detailNote ? " – {$authEvaluation->detailNote}" : '') . "]\n\n";
+        }
 
         $inheritedGateId = $parentEmail?->gateInstanceId;
-        $cleanBody       = trim($bodyText) !== '' ? trim($bodyText) : 'E-Mail-Nachricht ohne Textkörper.';
+        $cleanBody       = $authWarning . (trim($bodyText) !== '' ? trim($bodyText) : 'E-Mail-Nachricht ohne Textkörper.');
         $cleanFromName   = $fromName !== null ? trim(trim($fromName), '"\'') : null;
         if ($cleanFromName === '') {
             $cleanFromName = null;
@@ -436,7 +537,11 @@ final readonly class ProcurementEmailService
                 now:              $nowUtc,
             );
 
-            // Eingehende Dateianhänge sicher als Herstellerunterlage (Kategorie general) inkl. Text-Extraktion ablegen
+            if ($isInternal) {
+                $this->emailRepository->markEmailInternal($emailId, true);
+            }
+
+            // Eingehende Dateianhänge ablegen; bei unbekannten Dritten (isInternal) intern markieren & KI-Textextraktion deaktivieren (F-118)
             foreach ($attachments as $att) {
                 $importResult = $this->persistInboundAttachment(
                     procurement:        $procurement,
@@ -445,6 +550,8 @@ final readonly class ProcurementEmailService
                     uploadedByUserId:   $uploaderUserId,
                     attachment:         $att,
                     nowUtc:             $nowUtc,
+                    skipTextExtraction: $isInternal,
+                    isInternal:         $isInternal,
                 );
                 if ($importResult['imported']) {
                     $importedAttachmentNames[] = $importResult['filename'];
@@ -456,9 +563,9 @@ final readonly class ProcurementEmailService
                 }
             }
 
-            // Offene „Warten auf Hersteller“-SLA-Pausen automatisch fortsetzen
+            // Hersteller-SLA-Pausen nur durch verifizierte Teilnehmer fortsetzen (niemals durch unbekannte Dritte, F-118)
             $resumedPauses = 0;
-            if ($this->slaService !== null) {
+            if (!$isInternal && $this->slaService !== null) {
                 $resumedPauses = $this->slaService->resumeVendorWaitPauses(
                     procurementId:  $procurement->id,
                     gateInstanceId: $inheritedGateId,
@@ -477,14 +584,16 @@ final readonly class ProcurementEmailService
                     action:      'procurement.email.received',
                     oldValues:   null,
                     newValues:   [
-                        'procurement_email_id' => $emailId,
-                        'from_email'           => trim($fromEmail),
-                        'subject'              => $subject,
-                        'gate_instance_id'     => $inheritedGateId,
-                        'reply_to_email_id'    => $parentEmail?->id,
-                        'attachments_imported' => count($importedAttachmentNames),
-                        'skipped_attachments'  => $skippedAttachments,
-                        'vendor_pauses_resumed'=> $resumedPauses,
+                        'procurement_email_id'  => $emailId,
+                        'from_email'            => trim($fromEmail),
+                        'subject'               => $subject,
+                        'gate_instance_id'      => $inheritedGateId,
+                        'reply_to_email_id'     => $parentEmail?->id,
+                        'attachments_imported'  => count($importedAttachmentNames),
+                        'skipped_attachments'   => $skippedAttachments,
+                        'vendor_pauses_resumed' => $resumedPauses,
+                        'is_internal'           => $isInternal,
+                        'participant'           => $participantRole,
                     ],
                     ipAddress:   '127.0.0.1',
                     userAgent:   'CLI/ImapIngestService',
@@ -515,22 +624,147 @@ final readonly class ProcurementEmailService
                     parentSentByUserId:      $parentEmail?->sentByUserId,
                     importedAttachmentNames: $importedAttachmentNames,
                     occurredAt:              $nowUtc,
+                    isInternal:              $isInternal,
                 ));
             }
         }
 
-        return [
-            'procurementId'       => $procurement->id,
-            'emailId'             => $emailId,
-            'attachmentsImported' => count($importedAttachmentNames),
-        ];
+        return new InboundThreadActionResultDto(
+            action:              InboundThreadActionResultDto::ACTION_COMMENTED,
+            entityId:            $procurement->id,
+            entityType:          'app_procurement',
+            serviceCenterId:     $procurement->serviceCenterId,
+            emailId:             $emailId,
+            attachmentsImported: count($importedAttachmentNames),
+            matchedVia:          $matchedVia,
+            isInternal:          $isInternal,
+        );
+    }
+
+    /**
+     * Gibt eine zuvor in Quarantäne gestellte E-Mail manuell an eine Beschaffungsakte frei (F-118).
+     *
+     * @param list<InboundEmailAttachmentDto> $attachments
+     * @return array{procurementId: int, emailId: int, attachmentsImported: int}
+     */
+    public function releaseQuarantinedReplyToProcurement(
+        int $procurementId,
+        string $fromEmail,
+        string $toEmail,
+        string $subject,
+        string $bodyText,
+        ?string $fromName,
+        ?string $messageId,
+        ?string $inReplyTo,
+        ?string $referencesHeader,
+        ?string $ccEmails,
+        ?int $mailAccountId,
+        int $releasedByUserId,
+        array $attachments = [],
+        ?string $adminComment = null,
+        bool $markInternal = true,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'WebGUI',
+    ): array {
+        $procurement = $this->procurementRepository->findById($procurementId);
+        if ($procurement === null) {
+            throw new NotFoundException("Beschaffungsakte #{$procurementId} wurde nicht gefunden.");
+        }
+
+        $nowUtc       = $this->clock->now()->setTimezone($this->utc);
+        $cleanBody    = trim($bodyText) !== '' ? trim($bodyText) : 'E-Mail-Nachricht ohne Textkörper.';
+        $fullBody     = $adminComment ? "[Hinweis bei Quarantäne-Freigabe: {$adminComment}]\n\n{$cleanBody}" : $cleanBody;
+        $storedPaths  = [];
+        $importedCnt  = 0;
+
+        $this->pdo->beginTransaction();
+        try {
+            $emailId = $this->emailRepository->insert(
+                procurementId:    $procurement->id,
+                gateInstanceId:   null,
+                direction:        EmailDirection::INBOUND,
+                recipientType:    EmailRecipientType::THIRD_PARTY,
+                actionType:       'inbound',
+                fromEmail:        trim($fromEmail),
+                fromName:         $fromName,
+                toEmail:          trim($toEmail),
+                toName:           null,
+                ccEmails:         $ccEmails,
+                subject:          trim($subject) !== '' ? trim($subject) : "[{$procurement->requestNumber}] Freigegebene E-Mail",
+                bodyText:         $fullBody,
+                messageId:        $messageId,
+                inReplyTo:        $inReplyTo,
+                referencesHeader: $referencesHeader,
+                replyToEmailId:   null,
+                sentByUserId:     null,
+                mailAccountId:    $mailAccountId,
+                now:              $nowUtc,
+            );
+
+            if ($markInternal) {
+                $this->emailRepository->markEmailInternal($emailId, true);
+            }
+
+            foreach ($attachments as $att) {
+                $importResult = $this->persistInboundAttachment(
+                    procurement:        $procurement,
+                    emailId:            $emailId,
+                    gateInstanceId:     null,
+                    uploadedByUserId:   $releasedByUserId,
+                    attachment:         $att,
+                    nowUtc:             $nowUtc,
+                    skipTextExtraction: $markInternal,
+                    isInternal:         $markInternal,
+                );
+                if ($importResult['imported']) {
+                    $importedCnt++;
+                    if ($importResult['storedPath'] !== null) {
+                        $storedPaths[] = $importResult['storedPath'];
+                    }
+                }
+            }
+
+            $this->auditLogRepository->insert(
+                new RecordAuditLogDto(
+                    actorUserId: $releasedByUserId,
+                    entityType:  'app_procurement_request',
+                    entityId:    $procurement->id,
+                    action:      'procurement.quarantined_email_released',
+                    oldValues:   null,
+                    newValues:   [
+                        'procurement_email_id' => $emailId,
+                        'from_email'           => trim($fromEmail),
+                        'attachments_imported' => $importedCnt,
+                        'is_internal'          => $markInternal,
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ),
+                $nowUtc
+            );
+
+            $this->pdo->commit();
+            return [
+                'procurementId'       => $procurement->id,
+                'emailId'             => $emailId,
+                'attachmentsImported' => $importedCnt,
+            ];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            foreach ($storedPaths as $path) {
+                @unlink($path);
+            }
+            throw $e;
+        }
     }
 
     /**
      * Sucht einen Beschaffungsvorgang anhand von `APP#YYYY-MM-DD-NNNN` im Betreff
      * sowie `In-Reply-To` / `References` gegen `app_procurement_emails.message_id`.
      *
-     * @return array{procurementId: int, parentEmail: ?AppProcurementEmail, matchedViaHeader: bool}|null
+     * @return array{procurementId: int, parentEmail: ?AppProcurementEmail, matchedViaHeader: bool, matchedVia: string}|null
      */
     public function matchProcurementAndThread(
         string $subject,
@@ -538,6 +772,7 @@ final readonly class ProcurementEmailService
         ?string $referencesHeader = null
     ): ?array {
         $parentByHeader = null;
+        $headerVia      = 'in_reply_to';
 
         if ($inReplyTo !== null && trim($inReplyTo) !== '') {
             $parentByHeader = $this->emailRepository->findByMessageId(trim($inReplyTo));
@@ -549,6 +784,7 @@ final readonly class ProcurementEmailService
                 $found = $this->emailRepository->findByMessageId($ref);
                 if ($found !== null) {
                     $parentByHeader = $found;
+                    $headerVia      = 'references';
                     break;
                 }
             }
@@ -564,6 +800,7 @@ final readonly class ProcurementEmailService
                     'procurementId'    => $proc->id,
                     'parentEmail'      => $sameParent,
                     'matchedViaHeader' => $sameParent !== null,
+                    'matchedVia'       => $sameParent !== null ? $headerVia : 'subject_tag',
                 ];
             }
         }
@@ -573,52 +810,99 @@ final readonly class ProcurementEmailService
                 'procurementId'    => $parentByHeader->procurementId,
                 'parentEmail'      => $parentByHeader,
                 'matchedViaHeader' => true,
+                'matchedVia'       => $headerVia,
             ];
         }
 
         return null;
     }
 
-    private function isInboundAllowedForConfidentialCenter(
-        AppProcurementRequest $procurement,
-        string $fromEmail,
-        bool $matchedViaHeader
-    ): bool {
-        if ($procurement->serviceCenterId === null || $procurement->serviceCenterId <= 0 || $this->serviceCenterRepository === null) {
-            return true;
+    /**
+     * @return array{0: string, 1: bool} [participantRole, knownInSystem]
+     */
+    private function classifyParticipant(AppProcurementRequest $procurement, string $fromLower): array
+    {
+        if ($fromLower === '') {
+            return ['third_party', false];
         }
 
-        try {
-            $sc = $this->serviceCenterRepository->findById($procurement->serviceCenterId);
-            if ($sc === null || !$sc->isConfidential) {
-                return true;
+        $knownInSystem = false;
+        $requester     = $this->userRepository?->findById($procurement->requesterUserId);
+        if ($requester !== null && strtolower(trim($requester->email)) === $fromLower) {
+            return ['requester', true];
+        }
+
+        if ($this->userRepository !== null) {
+            $senderUser = $this->userRepository->findByIdentifier($fromLower);
+            if ($senderUser !== null && $senderUser->isActive && !$senderUser->isAnonymized) {
+                $knownInSystem = true;
+                if ($senderUser->isSystemAdmin()) {
+                    return ['staff', true];
+                }
+                if (
+                    $procurement->serviceCenterId !== null
+                    && $procurement->serviceCenterId > 0
+                    && $this->serviceCenterRepository !== null
+                    && $this->serviceCenterRepository->isUserAssignedToCenter($procurement->serviceCenterId, $senderUser->id)
+                ) {
+                    return ['staff', true];
+                }
             }
-        } catch (Throwable) {
-            // Fail-Closed: bei Vertraulichkeitsprüfung im Fehlerfall Inbound nicht zulassen
-            return false;
         }
 
-        if ($matchedViaHeader) {
-            return true;
-        }
-
-        $senderLower = strtolower(trim($fromEmail));
-        if ($procurement->vendorContactEmail !== null && strtolower(trim($procurement->vendorContactEmail)) === $senderLower) {
-            return true;
-        }
-
-        $requester = $this->userRepository?->findById($procurement->requesterUserId);
-        if ($requester !== null && strtolower(trim($requester->email)) === $senderLower) {
-            return true;
+        if ($procurement->vendorContactEmail !== null && strtolower(trim($procurement->vendorContactEmail)) === $fromLower) {
+            return ['known_contact', $knownInSystem];
         }
 
         foreach ($this->emailRepository->findByProcurementId($procurement->id) as $prevEmail) {
-            if (strtolower(trim($prevEmail->toEmail)) === $senderLower || strtolower(trim($prevEmail->fromEmail)) === $senderLower) {
-                return true;
+            if ($prevEmail->isInternal) {
+                continue;
+            }
+            if (
+                strtolower(trim($prevEmail->toEmail)) === $fromLower
+                || strtolower(trim($prevEmail->fromEmail)) === $fromLower
+                || in_array($fromLower, $this->splitCcAddresses($prevEmail->ccEmails), true)
+            ) {
+                return ['known_contact', $knownInSystem];
             }
         }
 
-        return false;
+        return ['third_party', $knownInSystem];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function splitCcAddresses(?string $rawCc): array
+    {
+        if ($rawCc === null || trim($rawCc) === '') {
+            return [];
+        }
+        $list = [];
+        foreach (preg_split('/[,;]+/', $rawCc) ?: [] as $part) {
+            $clean = strtolower(trim($part));
+            if ($clean !== '') {
+                $list[] = $clean;
+            }
+        }
+        return $list;
+    }
+
+    /**
+     * @return ?bool null bei DB-/Vertraulichkeitsfehler (Fail-Closed Quarantäne)
+     */
+    private function isConfidentialServiceCenterFailClosed(?int $serviceCenterId): ?bool
+    {
+        if ($serviceCenterId === null || $serviceCenterId <= 0 || $this->serviceCenterRepository === null) {
+            return false;
+        }
+
+        try {
+            $sc = $this->serviceCenterRepository->findById($serviceCenterId);
+            return $sc !== null && $sc->isConfidential;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     private function validateAndNormalizeCc(?string $ccEmails): ?string
@@ -656,7 +940,9 @@ final readonly class ProcurementEmailService
         ?int $gateInstanceId,
         int $uploadedByUserId,
         InboundEmailAttachmentDto $attachment,
-        \DateTimeImmutable $nowUtc
+        \DateTimeImmutable $nowUtc,
+        bool $skipTextExtraction = false,
+        bool $isInternal = false
     ): array {
         $origName = basename(str_replace(['\\', "\0"], ['/', ''], trim($attachment->fileName)));
         if ($origName === '' || $origName === '.' || $origName === '..') {
@@ -747,9 +1033,11 @@ final readonly class ProcurementEmailService
         @chmod($targetPath, 0640);
 
         $sha256    = (string) hash_file('sha256', $targetPath);
-        $extracted = $this->extractorService->extractFromFile($targetPath, $detectedMime, $origName);
+        $extracted = $skipTextExtraction
+            ? ['text' => '', 'status' => 'skipped_untrusted']
+            : $this->extractorService->extractFromFile($targetPath, $detectedMime, $origName);
 
-        $this->procurementRepository->insertAttachment(
+        $attachmentId = $this->procurementRepository->insertAttachment(
             procurementId:      $procurement->id,
             gateInstanceId:     $gateInstanceId,
             uploadedByUserId:   $uploadedByUserId,
@@ -765,6 +1053,10 @@ final readonly class ProcurementEmailService
             testCaseId:         null,
             procurementEmailId: $emailId,
         );
+
+        if ($isInternal && $attachmentId > 0) {
+            $this->procurementRepository->markAttachmentInternal($attachmentId, true);
+        }
 
         return ['imported' => true, 'filename' => $origName, 'reason' => null, 'storedPath' => $targetPath];
     }

@@ -487,6 +487,7 @@ $router->post('/api/admin/mail/queue/{id}/retry', [\App\Controllers\Api\MailMoni
 $router->post('/api/admin/mail/queue/retry-failed', [\App\Controllers\Api\MailMonitorApiController::class, 'retryFailedBatch'], [AuthMiddleware::class, 'can:mail_queue.manage']);
 $router->post('/api/admin/mail/queue/{id}/cancel', [\App\Controllers\Api\MailMonitorApiController::class, 'cancelQueue'], [AuthMiddleware::class, 'can:mail_queue.manage']);
 $router->post('/api/admin/mail/ingest/{id}/reprocess', [\App\Controllers\Api\MailMonitorApiController::class, 'reprocessIngest'], [AuthMiddleware::class, 'can:mail_queue.manage']);
+$router->post('/api/admin/mail/ingest/{id}/discard', [\App\Controllers\Api\MailMonitorApiController::class, 'discardIngest'], [AuthMiddleware::class, 'can:mail_queue.manage']);
 
 // F-009: Service-Status-Page, Wartungsfenster & Incident-Broadcast-Banner
 $router->get('/status', [\App\Controllers\StatusPageController::class, 'index'], ['module:status_page']);

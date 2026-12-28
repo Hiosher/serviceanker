@@ -139,13 +139,17 @@ final readonly class MailMonitorApiController
         $scRaw                 = $request->input('target_service_center_id');
         $targetServiceCenterId = ($scRaw !== null && $scRaw !== '') ? (int) $scRaw : null;
         $customComment         = trim((string) $request->input('custom_comment', '')) ?: null;
+        $releaseMode           = (string) $request->input('release_mode', 'auto_target');
+        if (!in_array($releaseMode, ['auto_target', 'new_ticket'], true)) {
+            $releaseMode = 'auto_target';
+        }
 
         if ($id <= 0) {
             Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_ingest_id'), 400);
         }
 
         try {
-            $ticketId = $this->mailMonitorService->reprocessSuppressedMail(
+            $result = $this->mailMonitorService->releaseOrReprocessMail(
                 logId:                 $id,
                 actingUserId:          $userId,
                 targetServiceCenterId: $targetServiceCenterId,
@@ -153,17 +157,68 @@ final readonly class MailMonitorApiController
                 userRole:              $userRole,
                 ipAddress:             $ipAddress,
                 userAgent:             $userAgent,
+                releaseMode:           $releaseMode,
             );
+
+            $entityId = $result['entity_id'];
+            $msgKey   = match ($result['entity_type']) {
+                'change'          => 'emails.admin.messages.api_ingest_released_change',
+                'app_procurement' => 'emails.admin.messages.api_ingest_released_procurement',
+                default           => 'emails.admin.messages.api_ingest_reprocessed',
+            };
 
             Response::jsonSuccess([
                 'ingest_log_id' => $id,
-                'ticket_id'     => $ticketId,
-                'message'       => Translator::trans('emails.admin.messages.api_ingest_reprocessed', ['ticketId' => $ticketId]),
+                'entity_type'   => $result['entity_type'],
+                'entity_id'     => $entityId,
+                'ticket_id'     => $result['ticket_id'] ?? $entityId,
+                'message'       => Translator::trans($msgKey, [
+                    'ticketId' => $entityId,
+                    'entityId' => $entityId,
+                ]),
             ]);
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
             Response::jsonError(Translator::trans('emails.admin.messages.api_reprocess_error', ['message' => $e->getMessage()]), 500);
+        }
+    }
+
+    public function discardIngest(Request $request): void
+    {
+        $id     = (int) $request->param('id');
+        $userId = (int) (Session::get('user_id') ?? 0);
+        if ($userId <= 0) {
+            Response::jsonError(Translator::trans('errors.http.401_message'), 401);
+        }
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
+        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+        $reason    = trim((string) $request->input('reason', '')) ?: null;
+
+        if ($id <= 0) {
+            Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_ingest_id'), 400);
+        }
+
+        try {
+            $this->mailMonitorService->discardQuarantineMail(
+                logId:        $id,
+                actingUserId: $userId,
+                reason:       $reason,
+                userRole:     $userRole,
+                ipAddress:    $ipAddress,
+                userAgent:    $userAgent,
+            );
+
+            Response::jsonSuccess([
+                'ingest_log_id' => $id,
+                'discarded'     => true,
+                'message'       => Translator::trans('emails.admin.messages.api_ingest_discarded', ['id' => $id]),
+            ]);
+        } catch (ValidationException $e) {
+            Response::jsonError($e->getMessage(), 422);
+        } catch (Throwable $e) {
+            Response::jsonError(Translator::trans('emails.admin.messages.api_discard_error', ['message' => $e->getMessage()]), 500);
         }
     }
 }

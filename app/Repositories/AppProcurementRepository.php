@@ -471,6 +471,8 @@ class AppProcurementRepository
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "vendor_contact_name" VARCHAR(255) NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "vendor_contact_email" VARCHAR(255) NULL',
                 'ALTER TABLE "app_procurement_attachments" ADD COLUMN IF NOT EXISTS "procurement_email_id" INTEGER NULL',
+                'ALTER TABLE "app_procurement_attachments" ADD COLUMN IF NOT EXISTS "is_internal" SMALLINT NOT NULL DEFAULT 0',
+                'ALTER TABLE "app_procurement_emails" ADD COLUMN IF NOT EXISTS "is_internal" SMALLINT NOT NULL DEFAULT 0',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "completion_recipients_json" TEXT NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_profile_id" INTEGER NULL',
                 'ALTER TABLE "app_procurement_requests" ADD COLUMN IF NOT EXISTS "sla_paused_at" TIMESTAMP(3) WITHOUT TIME ZONE NULL',
@@ -528,6 +530,8 @@ class AppProcurementRepository
                 "IF COL_LENGTH('app_procurement_requests', 'vendor_contact_name') IS NULL ALTER TABLE app_procurement_requests ADD vendor_contact_name NVARCHAR(255) NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'vendor_contact_email') IS NULL ALTER TABLE app_procurement_requests ADD vendor_contact_email NVARCHAR(255) NULL",
                 "IF COL_LENGTH('app_procurement_attachments', 'procurement_email_id') IS NULL ALTER TABLE app_procurement_attachments ADD procurement_email_id INT NULL",
+                "IF COL_LENGTH('app_procurement_attachments', 'is_internal') IS NULL ALTER TABLE app_procurement_attachments ADD is_internal BIT NOT NULL DEFAULT 0",
+                "IF COL_LENGTH('app_procurement_emails', 'is_internal') IS NULL ALTER TABLE app_procurement_emails ADD is_internal BIT NOT NULL DEFAULT 0",
                 "IF COL_LENGTH('app_procurement_requests', 'completion_recipients_json') IS NULL ALTER TABLE app_procurement_requests ADD completion_recipients_json NVARCHAR(MAX) NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_profile_id') IS NULL ALTER TABLE app_procurement_requests ADD sla_profile_id INT NULL",
                 "IF COL_LENGTH('app_procurement_requests', 'sla_paused_at') IS NULL ALTER TABLE app_procurement_requests ADD sla_paused_at DATETIME2 NULL",
@@ -556,6 +560,8 @@ class AppProcurementRepository
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `vendor_contact_name` VARCHAR(255) NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `vendor_contact_email` VARCHAR(255) NULL',
                 'ALTER TABLE `app_procurement_attachments` ADD COLUMN `procurement_email_id` INT UNSIGNED NULL',
+                'ALTER TABLE `app_procurement_attachments` ADD COLUMN `is_internal` TINYINT(1) NOT NULL DEFAULT 0',
+                'ALTER TABLE `app_procurement_emails` ADD COLUMN `is_internal` TINYINT(1) NOT NULL DEFAULT 0',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `completion_recipients_json` TEXT NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_profile_id` INT UNSIGNED NULL',
                 'ALTER TABLE `app_procurement_requests` ADD COLUMN `sla_paused_at` DATETIME(3) NULL',
@@ -963,6 +969,27 @@ class AppProcurementRepository
         }
     }
 
+    public function markAttachmentInternal(int $attachmentId, bool $isInternal = true): void
+    {
+        try {
+            $stmt = $this->pdo->prepare('UPDATE `app_procurement_attachments` SET `is_internal` = :internal WHERE `id` = :id');
+            if ($stmt instanceof \PDOStatement) {
+                $stmt->execute([':internal' => $isInternal ? 1 : 0, ':id' => $attachmentId]);
+            }
+        } catch (\PDOException $e) {
+            if ((string) $e->getCode() === '42S22' || str_contains($e->getMessage(), 'is_internal')) {
+                self::$enterpriseSchemaEnsured = false;
+                $this->ensureEnterpriseGovernanceSchema();
+                $stmt = $this->pdo->prepare('UPDATE `app_procurement_attachments` SET `is_internal` = :internal WHERE `id` = :id');
+                if ($stmt instanceof \PDOStatement) {
+                    $stmt->execute([':internal' => $isInternal ? 1 : 0, ':id' => $attachmentId]);
+                }
+                return;
+            }
+            throw $e;
+        }
+    }
+
     private function resolvePositionLabel(string $posVal): string
     {
         $id = (int) $posVal;
@@ -1119,6 +1146,7 @@ class AppProcurementRepository
             gateTitle:          isset($row['gate_title']) ? (string) $row['gate_title'] : null,
             testCaseId:         isset($row['test_case_id']) && $row['test_case_id'] !== null ? (int) $row['test_case_id'] : null,
             procurementEmailId: isset($row['procurement_email_id']) && $row['procurement_email_id'] !== null ? (int) $row['procurement_email_id'] : null,
+            isInternal:         ((int) ($row['is_internal'] ?? 0)) === 1,
         );
     }
 }

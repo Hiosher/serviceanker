@@ -301,9 +301,14 @@ export function initAdminMail() {
             if (modalDetailsTitle) {
                 modalDetailsTitle.textContent = t('admin_mail.ingest_headers_title', { id: btn.dataset.id || '' });
             }
+            const bodyPreview = (btn.dataset.body || '').trim();
+            const bodySection = bodyPreview !== ''
+                ? `\n\n${t('admin_mail.detail_body_header')}\n${bodyPreview}`
+                : '';
             const out =
                 `${t('admin_mail.detail_sender', { value: btn.dataset.sender || '' })}\n` +
-                `${t('admin_mail.detail_subject', { value: btn.dataset.subject || '' })}\n\n` +
+                `${t('admin_mail.detail_subject', { value: btn.dataset.subject || '' })}` +
+                `${bodySection}\n\n` +
                 `${t('admin_mail.detail_raw_headers')}\n${btn.dataset.headers || ''}`;
             if (modalDetailsContent) {
                 modalDetailsContent.textContent = out;
@@ -432,11 +437,15 @@ export function initAdminMail() {
         });
     }
 
-    // 10. Modal für Ingest-Freigabe (Reprozessieren)
+    // 10. Modal für Ingest-Freigabe (Reprozessieren / Quarantäne-Release & Verwerfen)
     const modalReprocess = document.getElementById('modal-reprocess');
     const formReprocess = document.getElementById('form-reprocess');
     const reprocessLogId = document.getElementById('reprocess-log-id');
     const reprocessInfo = document.getElementById('reprocess-info');
+    const reprocessBodyGroup = document.getElementById('reprocess-body-group');
+    const reprocessBodyPreview = document.getElementById('reprocess-body-preview');
+    const reprocessModeGroup = document.getElementById('reprocess-release-mode-group');
+    const reprocessModeSelect = document.getElementById('reprocess-release-mode');
     const reprocessCenterSelect = document.getElementById('reprocess-center-id');
     const reprocessComment = document.getElementById('reprocess-comment');
     const btnReprocessSubmit = document.getElementById('btn-reprocess-submit');
@@ -448,6 +457,25 @@ export function initAdminMail() {
             if (reprocessInfo) {
                 reprocessInfo.textContent = `${btn.dataset.sender || ''} – ${btn.dataset.subject || ''}`;
             }
+            const bodyVal = (btn.dataset.body || '').trim();
+            if (reprocessBodyGroup && reprocessBodyPreview) {
+                if (bodyVal !== '') {
+                    reprocessBodyPreview.textContent = bodyVal.slice(0, 600);
+                    reprocessBodyGroup.classList.remove('is-hidden');
+                } else {
+                    reprocessBodyPreview.textContent = '';
+                    reprocessBodyGroup.classList.add('is-hidden');
+                }
+            }
+            const hasEntity = Boolean((btn.dataset.entityType || '') !== '' && (btn.dataset.entityId || '') !== '');
+            if (reprocessModeGroup && reprocessModeSelect) {
+                reprocessModeSelect.value = hasEntity ? 'auto_target' : 'new_ticket';
+                if (hasEntity) {
+                    reprocessModeGroup.classList.remove('is-hidden');
+                } else {
+                    reprocessModeGroup.classList.add('is-hidden');
+                }
+            }
             if (reprocessCenterSelect && btn.dataset.sc) {
                 reprocessCenterSelect.value = btn.dataset.sc;
             }
@@ -455,6 +483,42 @@ export function initAdminMail() {
                 reprocessComment.value = '';
             }
             openModal(modalReprocess);
+        });
+    });
+
+    document.querySelectorAll('.action-discard-quarantine').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const id = btn.dataset.id;
+            if (!id) return;
+
+            const ok = await confirm(t('admin_mail.discard_confirm_msg', { id }), {
+                title: t('admin_mail.discard_confirm_title'),
+                type: 'danger',
+                confirmText: t('admin_mail.discard_btn'),
+            });
+            if (!ok) return;
+
+            btn.disabled = true;
+            btn.textContent = t('admin_mail.discarding');
+
+            try {
+                const data = await apiRequest(`/api/admin/mail/ingest/${encodeURIComponent(id)}/discard`, {
+                    method: 'POST',
+                });
+                const msg = data?.message || t('admin_mail.discard_success');
+                showFeedback('monitor-alert', true, msg);
+                toast.success(msg);
+                setTimeout(() => {
+                    window.ServiceAnker?.preserveScroll?.();
+                    window.location.reload();
+                }, 900);
+            } catch (err) {
+                const errMsg = err.message || t('admin_mail.discard_failed');
+                showFeedback('monitor-alert', false, errMsg);
+                toast.error(errMsg);
+                btn.disabled = false;
+                btn.textContent = t('admin_mail.discard_btn');
+            }
         });
     });
 
@@ -466,6 +530,7 @@ export function initAdminMail() {
 
             const centerVal = reprocessCenterSelect?.value || '';
             const commentVal = reprocessComment?.value || '';
+            const releaseModeVal = reprocessModeSelect?.value || 'auto_target';
 
             if (btnReprocessSubmit) {
                 btnReprocessSubmit.disabled = true;
@@ -478,6 +543,7 @@ export function initAdminMail() {
                     body: {
                         target_service_center_id: centerVal ? parseInt(centerVal, 10) : null,
                         custom_comment: commentVal,
+                        release_mode: releaseModeVal,
                     },
                 });
                 closeModal(modalReprocess);
