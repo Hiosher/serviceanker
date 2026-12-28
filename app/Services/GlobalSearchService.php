@@ -213,10 +213,35 @@ final readonly class GlobalSearchService
                 || in_array('service_center.view_all', $userPermissions, true);
             $needsCenterScope = !$onlyOwn && !$hasGlobalCenterView && $this->serviceCenterRepository !== null;
 
+            $aliasMatchCond = "LOWER(tna_m.alias_number) LIKE :alias_match_q ESCAPE '!'";
+            $aliasWhereCond = "LOWER(tna_s.alias_number) LIKE :alias_q ESCAPE '!'";
+            $params = [
+                ':alias_match_q' => $likeQuery,
+                ':q1'            => $likeQuery,
+                ':q2'            => $likeQuery,
+                ':q3'            => $likeQuery,
+                ':alias_q'       => $likeQuery,
+            ];
+
+            if ($numQuery !== '' && $numQuery !== $query) {
+                $numLike = '%' . $this->escapeLike($lowerNumQuery) . '%';
+                $aliasMatchCond = "(" . $aliasMatchCond . " OR LOWER(tna_m.alias_number) LIKE :alias_match_num_q ESCAPE '!')";
+                $aliasWhereCond = "(" . $aliasWhereCond . " OR LOWER(tna_s.alias_number) LIKE :alias_num_q ESCAPE '!')";
+                $params[':alias_match_num_q'] = $numLike;
+                $params[':alias_num_q']       = $numLike;
+            }
+
             // `type` und `requester_id` sind die realen Spalten in `tickets`; die Aliase sichern Abwärtskompatibilität.
+            // F-117: Historische Ticketnummern-Aliase in derselben Query mit auflösen (Multi-DBMS-portabel ohne Extra-Roundtrip).
             $sql = "
                 SELECT t.id, t.ticket_number, t.title, t.status, t.type AS ticket_type,
-                       u.first_name AS creator_first_name, u.last_name AS creator_last_name
+                       u.first_name AS creator_first_name, u.last_name AS creator_last_name,
+                       (
+                           SELECT MAX(tna_m.alias_number)
+                           FROM ticket_number_aliases tna_m
+                           WHERE tna_m.ticket_id = t.id
+                             AND {$aliasMatchCond}
+                       ) AS matched_alias_number
                 FROM tickets t
                 LEFT JOIN users u ON u.id = t.requester_id
             ";
@@ -231,12 +256,13 @@ final readonly class GlobalSearchService
                       LOWER(t.ticket_number) LIKE :q1 ESCAPE '!'
                       OR LOWER(t.title) LIKE :q2 ESCAPE '!'
                       OR LOWER(t.description) LIKE :q3 ESCAPE '!'
+                      OR EXISTS (
+                          SELECT 1
+                          FROM ticket_number_aliases tna_s
+                          WHERE tna_s.ticket_id = t.id
+                            AND {$aliasWhereCond}
+                      )
             ";
-            $params = [
-                ':q1' => $likeQuery,
-                ':q2' => $likeQuery,
-                ':q3' => $likeQuery,
-            ];
 
             if ($numQuery !== '' && $numQuery !== $query) {
                 $sql .= " OR LOWER(t.ticket_number) LIKE :num_q ESCAPE '!'";
@@ -282,8 +308,14 @@ final readonly class GlobalSearchService
                 $status = (string) ($row['status'] ?? 'new');
                 $type = (string) ($row['ticket_type'] ?? $row['type'] ?? 'incident');
                 $creator = trim(($row['creator_first_name'] ?? '') . ' ' . ($row['creator_last_name'] ?? ''));
+                $matchedAlias = isset($row['matched_alias_number']) && is_string($row['matched_alias_number'])
+                    ? trim($row['matched_alias_number'])
+                    : '';
 
                 $subtitleParts = [];
+                if ($matchedAlias !== '' && strcasecmp($matchedAlias, $num) !== 0) {
+                    $subtitleParts[] = Translator::trans('portal.global_search.sub_previous_number', ['number' => $matchedAlias]);
+                }
                 $subtitleParts[] = Translator::trans('portal.global_search.sub_status', ['value' => $status]);
                 $subtitleParts[] = Translator::trans('portal.global_search.sub_type', ['value' => $type]);
                 if ($creator !== '') {

@@ -21,6 +21,7 @@ use App\Events\TicketCollaborationCompletedEvent;
 use App\Events\TicketCommentedEvent;
 use App\Events\TicketCoRequesterAddedEvent;
 use App\Events\TicketCreatedEvent;
+use App\Events\TicketReclassifiedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
 use App\Models\Ticket;
@@ -79,6 +80,11 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
 
         if ($event instanceof TicketTransferredEvent) {
             $this->queueTicketTransferredMail($event);
+            return;
+        }
+
+        if ($event instanceof TicketReclassifiedEvent) {
+            $this->queueTicketReclassifiedMail($event);
             return;
         }
 
@@ -853,6 +859,69 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
                 subject:         $rendered['subject'],
                 bodyText:        $rendered['body'],
                 eventName:       'ticket.commented',
+                messageIdHeader: $messageId,
+                inReplyToHeader: $inReplyTo,
+                serviceCenterId: $ticket->serviceCenterId,
+            ), $event->occurredAt);
+        }
+    }
+
+    private function queueTicketReclassifiedMail(TicketReclassifiedEvent $event): void
+    {
+        if (!$event->notifyRequester) {
+            return;
+        }
+
+        $ticket = $event->ticket;
+        $recipients = $this->resolveAllActiveRequesterUsers($ticket);
+        if ($recipients === []) {
+            return;
+        }
+
+        $ticketUrl = $this->buildTicketDeepLink($ticket->id);
+        $inReplyTo = $ticket->externalMessageId ?? $this->buildOpaqueMessageId(sprintf('ticket-%d-created', $ticket->id));
+
+        foreach ($recipients as $recipient) {
+            if ($this->notificationPreferenceService !== null
+                && !$this->notificationPreferenceService->shouldSendEmail($recipient->id, NotificationEvent::TICKET_RECLASSIFIED)) {
+                continue;
+            }
+
+            $targetLocale = $this->resolveRecipientLocale($recipient->locale);
+            $rendered = LocaleContext::runWithLocale($targetLocale, function () use ($ticket, $recipient, $event, $ticketUrl, $targetLocale): array {
+                $vars = [
+                    'recipient_name'    => $recipient->fullName(),
+                    'old_ticket_number' => $event->oldTicketNumber,
+                    'ticket_number'     => $event->newTicketNumber,
+                    'old_type_label'    => $event->oldType->label($targetLocale),
+                    'new_type_label'    => $event->newType->label($targetLocale),
+                    'ticket_title'      => $ticket->title,
+                    'reason'            => $event->reason,
+                    'actor_name'        => $event->actorName,
+                    'ticket_url'        => $ticketUrl,
+                ];
+
+                return $this->renderTemplate(SystemEmailTemplate::TICKET_RECLASSIFIED, $vars, $ticket->serviceCenterId, $targetLocale);
+            });
+
+            if (!$rendered['shouldSend']) {
+                continue;
+            }
+
+            $messageId = $this->buildOpaqueMessageId(sprintf(
+                'ticket-%d-reclassified-u%d-%s',
+                $ticket->id,
+                $recipient->id,
+                $event->occurredAt->format('U')
+            ));
+
+            $this->slaRepository->enqueueMail(new EnqueueMailDto(
+                ticketId:        $ticket->id,
+                recipientEmail:  $recipient->email,
+                recipientName:   $recipient->fullName(),
+                subject:         $rendered['subject'],
+                bodyText:        $rendered['body'],
+                eventName:       'ticket.reclassified',
                 messageIdHeader: $messageId,
                 inReplyToHeader: $inReplyTo,
                 serviceCenterId: $ticket->serviceCenterId,

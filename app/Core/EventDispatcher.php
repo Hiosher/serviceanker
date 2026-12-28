@@ -30,6 +30,7 @@ use App\Events\TicketCommentedEvent;
 use App\Events\TicketCoRequesterAddedEvent;
 use App\Events\TicketCreatedEvent;
 use App\Events\TicketFullyApprovedEvent;
+use App\Events\TicketReclassifiedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
 
@@ -68,6 +69,10 @@ final class EventDispatcher
 
         $dispatcher->listen(TicketTransferredEvent::class, QueueNotificationMailListener::class);
         $dispatcher->listen(TicketTransferredEvent::class, QueueWebhookEventListener::class);
+
+        // Ticket-Umklassifizierung (Anfrage <-> Störung) mit Nummern-Alias (F-117)
+        $dispatcher->listen(TicketReclassifiedEvent::class, QueueNotificationMailListener::class);
+        $dispatcher->listen(TicketReclassifiedEvent::class, QueueWebhookEventListener::class);
 
         // Ticket-Kollaboration & Ad-hoc-Genehmigungen (F-077)
         $dispatcher->listen(TicketCollaborationAddedEvent::class, QueueNotificationMailListener::class);

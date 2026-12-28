@@ -24,6 +24,9 @@ use App\DTOs\DecideApprovalDto;
 use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\LinkTicketAssetDto;
 use App\DTOs\PaginationDto;
+use App\DTOs\ReclassifyAndDeclareMajorDto;
+use App\DTOs\ReclassifyAndLinkProblemDto;
+use App\DTOs\ReclassifyTicketDto;
 use App\DTOs\RemoveTicketCoRequesterDto;
 use App\DTOs\RemoveTicketCollaborationDto;
 use App\DTOs\RequestAdhocApprovalDto;
@@ -46,6 +49,7 @@ use App\Exceptions\InvalidStateTransitionException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Services\ApprovalWorkflowService;
+use App\Services\CategoryService;
 use App\Services\ChangeManagementService;
 use App\Services\CmdbService;
 use App\Services\ServiceCenterService;
@@ -56,6 +60,7 @@ use App\Services\TicketCollaborationService;
 use App\Services\TicketCoRequesterService;
 use App\Services\TicketCustomFieldFormatterService;
 use App\Services\TicketEmailService;
+use App\Services\TicketReclassificationService;
 use App\Services\TicketService;
 use App\Services\TicketTransferService;
 use App\Services\UserUiPreferenceService;
@@ -95,6 +100,8 @@ final readonly class TicketController
         private ?TicketCustomFieldFormatterService $customFieldFormatter = null,
         private ?TicketAutoCloseService $ticketAutoCloseService = null,
         private ?TicketCoRequesterService $coRequesterService = null,
+        private ?TicketReclassificationService $reclassificationService = null,
+        private ?CategoryService $categoryService = null,
     ) {}
 
     public function index(Request $request): void
@@ -1101,7 +1108,7 @@ final readonly class TicketController
             );
 
         $formattedCustomFields = null;
-        if ($ticket->isServiceRequest() && $ticket->customFields !== null && $ticket->customFields !== []) {
+        if ($ticket->customFields !== null && $ticket->customFields !== []) {
             try {
                 $formatter = $this->customFieldFormatter ?? new TicketCustomFieldFormatterService(
                     cmdbRepository: null,
@@ -1115,6 +1122,94 @@ final readonly class TicketController
                 );
             } catch (Throwable) {
                 $formattedCustomFields = null;
+            }
+        }
+
+        // F-117: Historische Ticketnummern-Aliase, Umklassifizierungs-Eignung & verknüpfte Changes
+        $ticketAliases = [];
+        $reclassificationEligibility = null;
+        if ($this->reclassificationService !== null) {
+            try {
+                $ticketAliases = $this->reclassificationService->listAliasesForTicket($ticketId);
+                $reclassificationEligibility = $this->reclassificationService->evaluateEligibility($ticket);
+            } catch (Throwable) {
+                $ticketAliases = [];
+                $reclassificationEligibility = null;
+            }
+        }
+
+        $canReclassifyPermission = $hasStaffCenterAccess
+            && !$role->isReadOnly()
+            && ($isSystemAdmin || Session::hasPermission('ticket.reclassify'));
+        $canReclassify = $canReclassifyPermission
+            && $reclassificationEligibility !== null
+            && $reclassificationEligibility->canReclassify;
+
+        $reclassificationCategories = [];
+        $reclassificationCatalogItems = [];
+        if ($canReclassify) {
+            if ($this->categoryService !== null) {
+                try {
+                    $reclassificationCategories = $this->categoryService->getCategoriesForServiceCenter(
+                        serviceCenterId: $ticket->serviceCenterId,
+                        scope:           'tickets',
+                        onlyActive:      true,
+                    );
+                } catch (Throwable) {
+                    $reclassificationCategories = [];
+                }
+            }
+            if ($ticket->isIncident()) {
+                try {
+                    $allActiveSrqTemplates = $this->ticketService->listActiveCatalogItems();
+                    foreach ($allActiveSrqTemplates as $tpl) {
+                        if ($tpl->templateType !== TicketType::SERVICE_REQUEST) {
+                            continue;
+                        }
+                        // Nur Vorlagen anbieten, die keine unausgefüllten Pflichtfelder verlangen (oder bereits zugeordnet sind)
+                        $hasUnmetRequired = false;
+                        if ($tpl->id !== $ticket->catalogItemId && $tpl->formSchema !== []) {
+                            $existingCf = $ticket->customFields ?? [];
+                            foreach ($tpl->formSchema as $fDef) {
+                                $fName = (string) ($fDef['name'] ?? $fDef['key'] ?? '');
+                                $fReq = (bool) ($fDef['required'] ?? false);
+                                if ($fReq && $fName !== '' && (!isset($existingCf[$fName]) || (is_string($existingCf[$fName]) && trim($existingCf[$fName]) === ''))) {
+                                    $hasUnmetRequired = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!$hasUnmetRequired) {
+                            $reclassificationCatalogItems[] = $tpl;
+                        }
+                    }
+                } catch (Throwable) {
+                    $reclassificationCatalogItems = [];
+                }
+            }
+        }
+
+        $isChangeModuleEnabled = (new \App\Services\ModuleManagementService())->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
+        $canViewChanges = $isChangeModuleEnabled
+            && $hasStaffCenterAccess
+            && ($isSystemAdmin || Session::hasPermission('change.view') || Session::isReadOnlyRevisor());
+        $canCreateChange = $isChangeModuleEnabled
+            && $hasStaffCenterAccess
+            && !$role->isReadOnly()
+            && ($isSystemAdmin || Session::hasPermission('change.create'));
+
+        $linkedChanges = [];
+        if ($canViewChanges && $this->changeManagementService !== null) {
+            try {
+                $allowedChangeScIds = $this->resolveAllowedServiceCenterIdsForUser($userId);
+                $linkedChanges = $this->changeManagementService->listChangesForTicket(
+                    ticketId:                $ticketId,
+                    allowedServiceCenterIds: $allowedChangeScIds,
+                    viewerUserId:            $userId,
+                );
+            } catch (Throwable) {
+                // Fail-Closed bei Fehler im Vertraulichkeits-Scope
+                $linkedChanges = [];
             }
         }
 
@@ -1206,7 +1301,296 @@ final readonly class TicketController
             'hasPendingApprovals'        => $hasPendingApprovals,
             'canViewAuditTrail'          => $canViewAuditTrail,
             'ticketAuditLogs'            => $ticketAuditLogs,
+            'ticketAliases'              => $ticketAliases,
+            'reclassificationEligibility'=> $reclassificationEligibility,
+            'canReclassifyPermission'    => $canReclassifyPermission,
+            'canReclassify'              => $canReclassify,
+            'reclassificationCategories' => $reclassificationCategories,
+            'reclassificationCatalogItems' => $reclassificationCatalogItems,
+            'linkedChanges'              => $linkedChanges,
+            'canViewChanges'             => $canViewChanges,
+            'canCreateChange'            => $canCreateChange,
         ]);
+    }
+
+    /**
+     * Löst aktuelle Ticketnummern und historische Nummern-Aliase fail-closed auf `/tickets/{id}` auf (F-117).
+     */
+    public function resolveByNumber(Request $request, string $number): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+
+        if ($this->reclassificationService === null) {
+            Response::abort($request, 404, Translator::trans('errors.http.404_message'));
+            return;
+        }
+
+        $resolved = $this->reclassificationService->resolveTicketByNumberOrAlias($number);
+        if ($resolved === null) {
+            Response::abort($request, 404, Translator::trans('errors.http.404_message'));
+            return;
+        }
+
+        $ticket = $resolved['ticket'];
+        $role = $this->currentUserRole();
+        $roleSlug = (string) Session::get('role_slug', $role->value);
+        $canViewAll = Session::hasPermission('ticket.view.all');
+
+        // Vollständige Zugriffs-, Melder-, Mitmelder- und Vertraulichkeitsprüfung über den Service-Layer
+        try {
+            $this->ticketService->getTicketDetailsForUser($ticket->id, $userId, $role, $canViewAll, $roleSlug);
+        } catch (NotFoundException|AuthorizationException) {
+            // Einheitliches 404 verhindert Existenz-Enumeration vertraulicher/fremder Aliase
+            Response::abort($request, 404, Translator::trans('errors.http.404_message'));
+            return;
+        }
+
+        if ($resolved['matchedByAlias'] && $resolved['matchedAlias'] !== null) {
+            Session::flash('info', Translator::trans('tickets.reclassify.alias_redirect_notice', [
+                'old_number' => $resolved['matchedAlias']->aliasNumber,
+                'new_type'   => $ticket->type->label(),
+                'new_number' => $ticket->ticketNumber,
+            ]));
+        }
+
+        Response::redirect('/tickets/' . $ticket->id);
+    }
+
+    /**
+     * Führt eine manuelle Ticket-Umklassifizierung (Anfrage <-> Störung) durch (F-117).
+     */
+    public function reclassify(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+        if ($this->reclassificationService === null) {
+            Response::abort($request, 500, 'TicketReclassificationService ist nicht verfügbar.');
+            return;
+        }
+
+        $targetType = TicketType::tryFrom(trim((string) $request->input('target_type', '')));
+        if ($targetType === null || !in_array($targetType, [TicketType::INCIDENT, TicketType::SERVICE_REQUEST], true)) {
+            Session::flash('error', Translator::trans('tickets.reclassify.errors.invalid_target_type'));
+            Response::redirect('/tickets/' . $ticketId);
+            return;
+        }
+
+        $expectedVersion = max(1, (int) $request->input('version', 1));
+        $reason          = (string) $request->input('reason', '');
+        $categoryRaw     = trim((string) $request->input('category', ''));
+        $catalogRaw      = $request->input('catalog_item_id');
+        $catalogItemId   = (is_numeric($catalogRaw) && (int) $catalogRaw > 0) ? (int) $catalogRaw : null;
+
+        $impactRaw  = trim((string) $request->input('impact', ''));
+        $urgencyRaw = trim((string) $request->input('urgency', ''));
+        $impact     = $impactRaw !== '' ? Impact::tryFrom($impactRaw) : null;
+        $urgency    = $urgencyRaw !== '' ? Urgency::tryFrom($urgencyRaw) : null;
+
+        $notifyRequester  = (string) $request->input('notify_requester', '0') === '1';
+        $addPublicComment = (string) $request->input('add_public_comment', '0') === '1';
+
+        try {
+            $result = $this->reclassificationService->reclassify(new ReclassifyTicketDto(
+                ticketId:         $ticketId,
+                targetType:       $targetType,
+                reason:           $reason,
+                actorUserId:      $userId,
+                actorRole:        $this->currentUserRole(),
+                expectedVersion:  $expectedVersion,
+                category:         $categoryRaw !== '' ? $categoryRaw : null,
+                catalogItemId:    $catalogItemId,
+                impact:           $impact,
+                urgency:          $urgency,
+                notifyRequester:  $notifyRequester,
+                addPublicComment: $addPublicComment,
+                aiAssisted:       false,
+                ipAddress:        $request->ip(),
+                userAgent:        $request->userAgent(),
+            ));
+
+            $msgKey = $result->slaActivated
+                ? 'tickets.reclassify.flash.success_sla_activated'
+                : 'tickets.reclassify.flash.success';
+            Session::flash('success', Translator::trans($msgKey, [
+                'old_number' => $result->oldTicketNumber,
+                'new_number' => $result->newTicketNumber,
+                'new_type'   => $result->newType->label(),
+            ]));
+        } catch (ValidationException|ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+            return;
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * 1-Klick-Eskalation: Service-Anfrage atomar in Störung umwandeln & Major Incident ausrufen (F-117).
+     */
+    public function reclassifyAndDeclareMajor(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+        if ($this->reclassificationService === null) {
+            Response::abort($request, 500, 'TicketReclassificationService ist nicht verfügbar.');
+            return;
+        }
+
+        $expectedVersion = max(1, (int) $request->input('version', 1));
+        $reason          = (string) $request->input('reason', '');
+        $businessImpact  = (string) $request->input('business_impact', '');
+        $bridgeUrlRaw    = trim((string) $request->input('bridge_url', ''));
+        $intervalRaw     = (int) $request->input('broadcast_interval_minutes', 30);
+        $nextMinutes     = in_array($intervalRaw, [15, 30, 60], true) ? $intervalRaw : 30;
+        $syncStatusPage  = (string) $request->input('sync_status_page', '0') === '1';
+        $broadcastHook   = (string) $request->input('broadcast_webhook', '0') === '1';
+        $notifyRequester = (string) $request->input('notify_requester', '1') === '1';
+
+        try {
+            $outcome = $this->reclassificationService->reclassifyAndDeclareMajor(new ReclassifyAndDeclareMajorDto(
+                reclassify: new ReclassifyTicketDto(
+                    ticketId:         $ticketId,
+                    targetType:       TicketType::INCIDENT,
+                    reason:           $reason,
+                    actorUserId:      $userId,
+                    actorRole:        $this->currentUserRole(),
+                    expectedVersion:  $expectedVersion,
+                    notifyRequester:  $notifyRequester,
+                    addPublicComment: true,
+                    aiAssisted:       false,
+                    ipAddress:        $request->ip(),
+                    userAgent:        $request->userAgent(),
+                ),
+                businessImpact:       $businessImpact,
+                bridgeUrl:            $bridgeUrlRaw !== '' ? $bridgeUrlRaw : null,
+                commanderUserId:      $userId,
+                nextBroadcastMinutes: $nextMinutes,
+                syncStatusPage:       $syncStatusPage,
+                broadcastWebhook:     $broadcastHook,
+            ));
+
+            $reclass = $outcome['reclassification'];
+            $mi      = $outcome['majorIncident'];
+
+            Session::flash('success', Translator::trans('tickets.reclassify.flash.reclassified_and_major', [
+                'old_number' => $reclass->oldTicketNumber,
+                'new_number' => $reclass->newTicketNumber,
+            ]));
+
+            if (Session::hasPermission('major_incident.view')) {
+                Response::redirect('/major-incidents/' . $mi->id . '/war-room');
+                return;
+            }
+        } catch (ValidationException|ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+            return;
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * 1-Klick-Eskalation: Service-Anfrage in Störung umwandeln & Problem anlegen oder verknüpfen (F-117).
+     */
+    public function reclassifyAndProblem(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+        if ($this->reclassificationService === null) {
+            Response::abort($request, 500, 'TicketReclassificationService ist nicht verfügbar.');
+            return;
+        }
+
+        $mode = trim((string) $request->input('mode', 'create'));
+        if (!in_array($mode, ['create', 'link'], true)) {
+            Session::flash('error', Translator::trans('tickets.reclassify.errors.invalid_problem_mode'));
+            Response::redirect('/tickets/' . $ticketId);
+            return;
+        }
+
+        $requiredPerm = $mode === 'create' ? 'problem.create' : 'problem.link_incident';
+        if ((string) Session::get('role_slug', 'requester') !== 'admin' && !Session::hasPermission($requiredPerm)) {
+            Response::abort($request, 403, Translator::trans('tickets.reclassify.errors.problem_permission_denied'));
+            return;
+        }
+
+        $expectedVersion = max(1, (int) $request->input('version', 1));
+        $reason          = (string) $request->input('reason', '');
+        $problemRef      = trim((string) $request->input('problem_number', ''));
+        $notifyRequester = (string) $request->input('notify_requester', '1') === '1';
+
+        try {
+            $outcome = $this->reclassificationService->reclassifyAndLinkProblem(new ReclassifyAndLinkProblemDto(
+                reclassify: new ReclassifyTicketDto(
+                    ticketId:         $ticketId,
+                    targetType:       TicketType::INCIDENT,
+                    reason:           $reason,
+                    actorUserId:      $userId,
+                    actorRole:        $this->currentUserRole(),
+                    expectedVersion:  $expectedVersion,
+                    notifyRequester:  $notifyRequester,
+                    addPublicComment: true,
+                    aiAssisted:       false,
+                    ipAddress:        $request->ip(),
+                    userAgent:        $request->userAgent(),
+                ),
+                mode:             $mode,
+                problemReference: $problemRef !== '' ? $problemRef : null,
+            ));
+
+            $reclass = $outcome['reclassification'];
+            $problem = $outcome['problem'];
+
+            if ($mode === 'create') {
+                Session::flash('info', Translator::trans('tickets.reclassify.flash.reclassified_for_problem_create', [
+                    'old_number' => $reclass->oldTicketNumber,
+                    'new_number' => $reclass->newTicketNumber,
+                ]));
+                Response::redirect('/problems/create?incident_id=' . $ticketId);
+                return;
+            }
+
+            Session::flash('success', Translator::trans('tickets.reclassify.flash.reclassified_and_problem_linked', [
+                'old_number'     => $reclass->oldTicketNumber,
+                'new_number'     => $reclass->newTicketNumber,
+                'problem_number' => $problem?->problemNumber ?? $problemRef,
+            ]));
+        } catch (ValidationException|ConflictException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (NotFoundException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
     }
 
     public function sendEmail(Request $request, string $id): void
@@ -2228,6 +2612,38 @@ final readonly class TicketController
         }
 
         return $ids;
+    }
+
+    /**
+     * Ermittelt die zulässigen Service-Center-IDs für vertraulichkeitsgefilterte Abfragen (Fail-Closed).
+     *
+     * @return list<int>|null null = globaler Lesezugriff (System-Admin, Revisor, service_center.view_all)
+     */
+    private function resolveAllowedServiceCenterIdsForUser(int $userId): ?array
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('service_center.view_all')) {
+            return null;
+        }
+        if ($this->serviceCenterService === null) {
+            return [];
+        }
+        try {
+            $ids = [];
+            foreach ($this->serviceCenterService->listActiveCenters() as $sc) {
+                if (!$sc->isConfidential) {
+                    $ids[$sc->id] = $sc->id;
+                }
+            }
+            if ($userId > 0) {
+                foreach ($this->serviceCenterService->getCentersForUser($userId) as $assigned) {
+                    $ids[$assigned->id] = $assigned->id;
+                }
+            }
+            return array_values($ids);
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     private function canAccessConfidentialServiceCenter(?int $serviceCenterId, int $userId): bool

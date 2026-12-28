@@ -45,8 +45,8 @@ stateDiagram-v2
 ## 3. Step-by-Step Workflows by Role
 
 ### 3.1 Declaring a Major Incident (`/tickets/{id}`)
-1. Open the affected Incident ticket (`/tickets/{id}`).
-2. In the sidebar under **Major Incident**, click **"Declare as Major Incident"**.
+1. Open the affected Incident ticket (`/tickets/{id}`). If the report was mistakenly logged as a **Service Request (`SRQ#`)**, the **"Escalation & Links"** card also provides the combined single-step action **"Reclassify as Incident & Declare Major Incident"** (`/tickets/{id}/reclassify-and-declare-major`) when both `ticket.reclassify` and `major_incident.declare` (with an active Team Lead mandate) are present.
+2. In the sidebar under **Major Incident**, click **"Declare as Major Incident"** or open the combined escalation form.
 3. In the modal dialog, confirm the responsible **Incident Commander**, optionally enter a direct link to the audio/video crisis bridge (e.g., Microsoft Teams / Webex conference URL) as well as the estimated business impact, and open the War Room.
 
 ### 3.2 Coordination in the Live War Room (`/major-incidents/{id}/war-room`)

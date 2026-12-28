@@ -87,6 +87,7 @@ export function initTicketActions() {
         collaborate: document.getElementById('drawer-panel-collaborate'),
         approval: document.getElementById('drawer-panel-approval'),
         transfer: document.getElementById('drawer-panel-transfer'),
+        reclassify: document.getElementById('drawer-panel-reclassify'),
         macro: document.getElementById('drawer-panel-macro'),
     };
     const toggles = {
@@ -134,8 +135,12 @@ export function initTicketActions() {
         activePanel = panelKey;
 
         Object.entries(panels).forEach(([key, panelEl]) => {
-            if (panelEl) {
-                panelEl.style.display = key === panelKey ? 'block' : 'none';
+            if (!panelEl) return;
+            const isTarget = key === panelKey;
+            if (panelEl.dataset.useHiddenClass === '1') {
+                panelEl.classList.toggle('is-hidden', !isTarget);
+            } else {
+                panelEl.style.display = isTarget ? 'block' : 'none';
             }
         });
 
@@ -154,7 +159,10 @@ export function initTicketActions() {
         activePanel = null;
 
         Object.values(panels).forEach((panelEl) => {
-            if (panelEl) {
+            if (!panelEl) return;
+            if (panelEl.dataset.useHiddenClass === '1') {
+                panelEl.classList.add('is-hidden');
+            } else {
                 panelEl.style.display = 'none';
             }
         });

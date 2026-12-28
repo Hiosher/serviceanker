@@ -364,6 +364,10 @@ serviceanker/                       # Repository-Root
 │   │   │   └── UploadProcurementAttachmentDto.php
 │   │   ├── QuickLinkCreateDto.php
 │   │   ├── QuickLinkUpdateDto.php
+│   │   ├── ReclassifyAndDeclareMajorDto.php
+│   │   ├── ReclassifyAndLinkProblemDto.php
+│   │   ├── ReclassifyTicketDto.php
+│   │   ├── ReclassifyTicketResultDto.php
 │   │   ├── RecordAuditLogDto.php
 │   │   ├── RegularizeCertificationItemDto.php
 │   │   ├── RemoveTicketCollaborationDto.php
@@ -429,6 +433,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketCustomFieldsViewDto.php
 │   │   ├── TicketFilterDto.php
 │   │   ├── TicketHeartbeatDto.php
+│   │   ├── TicketReclassificationEligibilityDto.php
 │   │   ├── TicketStateMachineConfigDto.php
 │   │   ├── TrackDeflectionEventDto.php
 │   │   ├── TransferTicketServiceCenterDto.php
@@ -671,6 +676,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketEmailReceivedEvent.php
 │   │   ├── TicketEmailSentEvent.php
 │   │   ├── TicketFullyApprovedEvent.php
+│   │   ├── TicketReclassifiedEvent.php
 │   │   ├── TicketStatusChangedEvent.php
 │   │   └── TicketTransferredEvent.php
 │   ├── Exceptions/                         # Domänenspezifische Fehlerklassen
@@ -806,6 +812,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketLock.php
 │   │   ├── TicketMacro.php
 │   │   ├── TicketMacroAction.php
+│   │   ├── TicketNumberAlias.php
 │   │   ├── TicketSubtask.php
 │   │   ├── TicketWorkflowStep.php
 │   │   ├── User.php
@@ -910,6 +917,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketDeflectionLogRepository.php
 │   │   ├── TicketEmailRepository.php
 │   │   ├── TicketMacroRepository.php
+│   │   ├── TicketNumberAliasRepository.php
 │   │   ├── TicketRepository.php
 │   │   ├── UserDeputyRepository.php
 │   │   ├── UserQuickLinkRepository.php
@@ -1053,6 +1061,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketCustomFieldFormatterService.php
 │       ├── TicketDeflectionService.php
 │       ├── TicketEmailService.php
+│       ├── TicketReclassificationService.php
 │       ├── TicketService.php
 │       ├── TicketStateMachine.php
 │       ├── TicketTransferService.php
@@ -1247,6 +1256,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 098_add_service_center_users_source.sql
 │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   ├── 100_harden_machine_api_scopes.sql
+│   │   ├── 101_add_ticket_number_aliases.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1346,7 +1356,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 097_add_users_last_totp_time_step.sql
 │   │   │   ├── 098_add_service_center_users_source.sql
 │   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
-│   │   │   └── 100_harden_machine_api_scopes.sql
+│   │   │   ├── 100_harden_machine_api_scopes.sql
+│   │   │   └── 101_add_ticket_number_aliases.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1446,7 +1457,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 097_add_users_last_totp_time_step.sql
 │   │   │   ├── 098_add_service_center_users_source.sql
 │   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
-│   │   │   └── 100_harden_machine_api_scopes.sql
+│   │   │   ├── 100_harden_machine_api_scopes.sql
+│   │   │   └── 101_add_ticket_number_aliases.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1546,7 +1558,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 097_add_users_last_totp_time_step.sql
 │   │       ├── 098_add_service_center_users_source.sql
 │   │       ├── 099_secure_inbound_mail_threading_and_quarantine.sql
-│   │       └── 100_harden_machine_api_scopes.sql
+│   │       ├── 100_harden_machine_api_scopes.sql
+│   │       └── 101_add_ticket_number_aliases.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1887,6 +1900,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── ticket_actions.js
 │   │       │   ├── ticket_collaboration.js
 │   │       │   ├── ticket_co_requesters.js
+│   │       │   ├── ticket_reclassification.js
 │   │       │   ├── topbar.js
 │   │       │   ├── user_menu.js
 │   │       │   └── vulnerability.js
@@ -2060,6 +2074,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketEmailCommunicationTest.php
 │       ├── TicketListErgonomicsTest.php
 │       ├── TicketNumberingSchemeTest.php
+│       ├── TicketReclassificationTest.php
 │       ├── TopbarQuickAccessAndGlobalSearchTest.php
 │       ├── UnifiedTablePaginationTest.php
 │       ├── UnifiedTicketCreateLayoutTest.php

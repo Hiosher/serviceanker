@@ -53,6 +53,12 @@ return [
         'confidential_center_forbidden'   => 'You do not have permission to access confidential tickets in this service center.',
         'confidential_cloud_llm_blocked'  => 'External cloud LLMs are blocked for confidential service centers for privacy reasons (local Ollama only).',
         'rate_limited'                    => 'AI request rate limit reached. Please wait a moment and try again.',
+        'reclassify_permission_denied'    => 'You do not have permission to change the ticket type via AI triage (ticket.reclassify missing).',
+        'reclassification_service_unavailable' => 'The reclassification service is currently unavailable.',
+    ],
+
+    'triage' => [
+        'default_reclassify_reason' => 'AI triage classification reviewed and applied by agent.',
     ],
 
     'pii' => [

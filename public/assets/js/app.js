@@ -92,6 +92,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     ) {
         importModule('./modules/ticket_co_requesters.js').then((m) => m.initTicketCoRequesters());
     }
+    if (
+        document.getElementById('drawer-panel-reclassify')
+        || document.querySelector('[data-reclassify-escalation="true"]')
+    ) {
+        importModule('./modules/ticket_reclassification.js').then((m) => m.initTicketReclassification());
+    }
     if (document.getElementById('war-room-root')) {
         importModule('./modules/major_incidents.js').then((m) => m.initMajorIncidents());
     }

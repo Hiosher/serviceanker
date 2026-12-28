@@ -41,6 +41,7 @@ final class DatabaseMigrationService
         'change_templates',
         'service_catalog_items',
         'tickets',
+        'ticket_number_aliases',
         'ticket_co_requesters',
         'ticket_emails',
         'ticket_comments',

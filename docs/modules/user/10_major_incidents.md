@@ -45,8 +45,8 @@ stateDiagram-v2
 ## 3. Schritt-für-Schritt-Workflows je Rolle
 
 ### 3.1 Großstörung deklarieren (`/tickets/{id}`)
-1. Öffne das betroffene Störungsticket (`/tickets/{id}`).
-2. Klicke in der Seitenleiste im Bereich **Großstörung (Major Incident)** auf **„Als Major Incident deklarieren“**.
+1. Öffne das betroffene Störungsticket (`/tickets/{id}`). Wurde die Meldung versehentlich als **Service-Anfrage (`SRQ#`)** erfasst, bietet die Karte **„Eskalation & Verknüpfungen“** zusätzlich die kombinierte 1-Schritt-Aktion **„Als Störung umklassifizieren & Großstörung ausrufen“** (`/tickets/{id}/reclassify-and-declare-major`), sofern neben `major_incident.declare` (inkl. Teamleitungs-Mandat) auch `ticket.reclassify` vorliegt.
+2. Klicke in der Seitenleiste im Bereich **Großstörung (Major Incident)** auf **„Als Major Incident deklarieren“** bzw. starte das kombinierte Eskalationsformular.
 3. Bestätige im modalen Dialog den verantwortlichen **Incident Commander**, hinterlege optional den Direktlink zur Audio-/Video-Krisenbrücke (z. B. Microsoft Teams / Webex Konferenz-URL) sowie den geschätzten geschäftlichen Impact und eröffne den War-Room.
 
 ### 3.2 Koordination im Live-War-Room (`/major-incidents/{id}/war-room`)

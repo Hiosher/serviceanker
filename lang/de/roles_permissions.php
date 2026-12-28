@@ -46,6 +46,7 @@ return [
         'ticket__assign'                     => 'Tickets Agenten oder Gruppen zuweisen',
         'ticket__link_master'                => 'Incidents zu Master/Child-Tickets bündeln',
         'ticket__transfer_center'            => 'Tickets an ein anderes Service-Center verschieben/übertragen',
+        'ticket__reclassify'                 => 'Tickets zwischen Störung (Incident) und Service-Anfrage umklassifizieren',
         'ticket__collaborate'                => 'Weitere Personen, Gruppen, IRM-Stellen oder Service-Center zur Zuarbeit an Tickets hinzuziehen',
         'ticket__approval__request'          => 'Ad-hoc-Genehmigungen während der Ticketbearbeitung anfordern und offene Anfragen stornieren',
         'ticket__email__send'                => 'Verfassen und Versenden von E-Mails aus Incidents und Requests an Melder und Dritte',

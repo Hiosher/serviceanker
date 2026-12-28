@@ -151,12 +151,16 @@ $router->get('/admin/change-templates/{id}/edit', [\App\Controllers\Admin\Change
 $router->post('/admin/change-templates/{id}', [\App\Controllers\Admin\ChangeTemplateController::class, 'update'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
 $router->post('/admin/change-templates/{id}/toggle', [\App\Controllers\Admin\ChangeTemplateController::class, 'toggle'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
 $router->post('/admin/change-templates/{id}/delete', [\App\Controllers\Admin\ChangeTemplateController::class, 'delete'], [AuthMiddleware::class, 'can:change.manage', 'module:change_management']);
+$router->get('/tickets/ref/{number}', [TicketController::class, 'resolveByNumber'], [AuthMiddleware::class, 'module:ticketing']);
 $router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/auto-close-exempt', [TicketController::class, 'toggleAutoCloseExempt'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign', 'module:ticketing']);
 $router->post('/tickets/{id}/priority', [TicketController::class, 'overridePriority'], [AuthMiddleware::class, 'can:sla.override', 'module:ticketing']);
 $router->post('/tickets/{id}/transfer-center', [TicketController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center', 'module:ticketing']);
+$router->post('/tickets/{id}/reclassify', [TicketController::class, 'reclassify'], [AuthMiddleware::class, 'can:ticket.reclassify', 'module:ticketing']);
+$router->post('/tickets/{id}/reclassify-and-declare-major', [TicketController::class, 'reclassifyAndDeclareMajor'], [AuthMiddleware::class, 'can:ticket.reclassify', 'can:major_incident.declare', 'module:ticketing', 'module:major_incidents']);
+$router->post('/tickets/{id}/reclassify-and-problem', [TicketController::class, 'reclassifyAndProblem'], [AuthMiddleware::class, 'can:ticket.reclassify', 'module:ticketing', 'module:problem_management']);
 $router->post('/tickets/{id}/subtasks/{subtaskId}/toggle', [TicketController::class, 'toggleSubtask'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/comments', [TicketController::class, 'addComment'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/co-requesters', [TicketController::class, 'addCoRequester'], [AuthMiddleware::class, 'module:ticketing']);

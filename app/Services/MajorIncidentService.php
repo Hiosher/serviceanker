@@ -180,7 +180,8 @@ class MajorIncidentService
         DeclareMajorIncidentDto $dto,
         int $actorUserId,
         ?string $ip = null,
-        ?string $ua = null
+        ?string $ua = null,
+        bool $inExternalTransaction = false,
     ): MajorIncident {
         $impact = trim($dto->businessImpact);
         $impactLen = function_exists('mb_strlen') ? mb_strlen($impact) : strlen($impact);
@@ -207,7 +208,10 @@ class MajorIncidentService
             ? $now->modify("+{$dto->nextBroadcastMinutes} minutes")
             : null;
 
-        $this->pdo->beginTransaction();
+        $ownTx = !$inExternalTransaction && !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
         try {
             // Optionales Hochstufen des Basis-Tickets auf P1 Critical
             if ($dto->autoSetP1) {
@@ -288,15 +292,39 @@ class MajorIncidentService
                 userAgent:   $ua,
             ), $now);
 
-            $this->pdo->commit();
+            if ($ownTx) {
+                $this->pdo->commit();
+            }
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
 
-        // Externe Benachrichtigungen nach erfolgreichem Commit (vertrauliche Center niemals auf öffentliche Status-Page syncen)
+        $majorIncident = $this->majorIncidentRepository->findById($miId)
+            ?? throw new NotFoundException("Major Incident #{$miId} konnte nach der Erstellung nicht gefunden werden.");
+
+        // Externe Benachrichtigungen strikt erst nach erfolgreichem Commit ausführen
+        if ($ownTx) {
+            $this->dispatchPostDeclareSideEffects($majorIncident, $ticket, $dto, $actorUserId, $now);
+        }
+
+        return $majorIncident;
+    }
+
+    /**
+     * Führt externe Side-Effects nach erfolgreichem Commit einer Major-Incident-Deklaration aus
+     * (Status-Page-Sync nur für nicht-vertrauliche Center sowie Webhook-Queueing).
+     */
+    public function dispatchPostDeclareSideEffects(
+        MajorIncident $majorIncident,
+        \App\Models\Ticket $ticket,
+        DeclareMajorIncidentDto $dto,
+        int $actorUserId,
+        DateTimeImmutable $now,
+    ): void {
+        $impact = trim($dto->businessImpact);
         $isConfidential = $this->isTicketInConfidentialCenter($ticket->serviceCenterId);
         if ($dto->syncStatusPage && !$isConfidential && $this->statusPageService !== null) {
             try {
@@ -327,7 +355,7 @@ class MajorIncidentService
         if ($dto->broadcastWebhook && $this->webhookQueueService !== null) {
             try {
                 $this->webhookQueueService->enqueueEvent('major_incident.declared', [
-                    'major_incident_id' => $miId,
+                    'major_incident_id' => $majorIncident->id,
                     'ticket_id'         => $ticket->id,
                     'ticket_number'     => $ticket->ticketNumber,
                     'title'             => $ticket->title,
@@ -340,9 +368,6 @@ class MajorIncidentService
                 // Webhook-Fehler tolerieren
             }
         }
-
-        return $this->majorIncidentRepository->findById($miId)
-            ?? throw new NotFoundException("Major Incident #{$miId} konnte nach der Erstellung nicht gefunden werden.");
     }
 
     public function addTimelineEntry(

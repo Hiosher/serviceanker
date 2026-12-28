@@ -199,7 +199,10 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(153, count($order), 'Genau 153 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(154, count($order), 'Genau 154 Tabellen im geordneten ETL-Transfer');
+        $idxTicketsF117 = array_search('tickets', $order, true);
+        $idxTicketAliases = array_search('ticket_number_aliases', $order, true);
+        $this->assertTrue($idxTicketsF117 !== false && $idxTicketAliases !== false && $idxTicketsF117 < $idxTicketAliases, 'tickets muss vor ticket_number_aliases übertragen werden');
         $idxMailIngestLogs = array_search('mail_ingest_logs', $order, true);
         $idxMailQuarAtt = array_search('mail_quarantine_attachments', $order, true);
         $this->assertTrue($idxMailIngestLogs !== false && $idxMailQuarAtt !== false && $idxMailIngestLogs < $idxMailQuarAtt, 'mail_ingest_logs muss vor mail_quarantine_attachments übertragen werden');

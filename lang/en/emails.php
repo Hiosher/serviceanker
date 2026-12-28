@@ -177,6 +177,29 @@ return [
             'signature' => "-- \nServiceAnker IT Service Desk",
         ],
 
+        'ticket_reclassified' => [
+            'subject' => '[{ticket_number}] Your ticket {old_ticket_number} was reclassified: {ticket_title}',
+            'body' => implode("\n", [
+                'Hello {recipient_name},',
+                '',
+                'your ticket "{ticket_title}" was reclassified by {actor_name}:',
+                '',
+                'Previous Number: {old_ticket_number} ({old_type_label})',
+                'New Number:      {ticket_number} ({new_type_label})',
+                '',
+                'Reason:',
+                '{reason}',
+                '',
+                'Note: Replies to earlier emails referencing the previous number {old_ticket_number} will continue to be routed automatically to this ticket.',
+                '',
+                'Open ticket:',
+                '{ticket_url}',
+                '',
+                '{signature}',
+            ]),
+            'signature' => "-- \nServiceAnker IT Service Desk",
+        ],
+
         'ticket_co_requester_added' => [
             'subject' => '[{ticket_number}] You were added as a co-requester: {ticket_title}',
             'body' => implode("\n", [
@@ -681,6 +704,11 @@ return [
         'recipient_name_user'           => 'User name',
         'ticket_number_example'         => 'Ticket number (e.g. INC#...)',
         'ticket_number'                 => 'Ticket number',
+        'old_ticket_number'             => 'Previous ticket number (alias)',
+        'old_type_label'                => 'Previous ticket type (e.g. Service Request)',
+        'new_type_label'                => 'New ticket type (e.g. Incident)',
+        'reclassification_reason'       => 'Reclassification reason',
+        'actor_name'                    => 'Name of the executing agent',
         'ticket_title'                  => 'Ticket subject',
         'ticket_type_example'           => 'Process type (Incident / Service Request)',
         'ticket_type'                   => 'Process type',

@@ -7,6 +7,7 @@ use App\Events\ApprovalRequestedEvent;
 use App\Events\Contracts\EventListenerInterface;
 use App\Events\SlaBreachedEvent;
 use App\Events\TicketCreatedEvent;
+use App\Events\TicketReclassifiedEvent;
 use App\Events\TicketStatusChangedEvent;
 use App\Events\TicketTransferredEvent;
 use App\Models\Ticket;
@@ -51,6 +52,24 @@ final readonly class QueueWebhookEventListener implements EventListenerInterface
                 'transfer_reason'            => $event->transferReason,
             ];
             $this->webhookQueueService->enqueueEvent('ticket.transferred', $data, $ticket->serviceCenterId);
+            return;
+        }
+
+        if ($event instanceof TicketReclassifiedEvent) {
+            $ticket = $event->ticket;
+            $data = [
+                'ticket'            => $this->serializeTicket($ticket),
+                'old_ticket_number' => $event->oldTicketNumber,
+                'new_ticket_number' => $event->newTicketNumber,
+                'old_type'          => $event->oldType->value,
+                'new_type'          => $event->newType->value,
+                'reason'            => $event->reason,
+                'sla_recalculated'  => $event->slaRecalculated,
+                'sla_activated'     => $event->slaActivated,
+                'ai_assisted'       => $event->aiAssisted,
+                'service_center_id' => $ticket->serviceCenterId,
+            ];
+            $this->webhookQueueService->enqueueEvent('ticket.reclassified', $data, $ticket->serviceCenterId);
             return;
         }
 

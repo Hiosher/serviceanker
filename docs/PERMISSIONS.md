@@ -2,7 +2,7 @@
 
 > **Version:** 1.4.0  
 > **Zielgruppe:** Systemadministratoren, Sicherheitsbeauftragte, Revisoren & Entwickler  
-> **Gültigkeitsbereich:** RBAC-Berechtigungsmodell (139 aktive Berechtigungen in 22 Funktionsmodulen, 7 ITIL-Basistypen & 4-Augen-Prinzip)  
+> **Gültigkeitsbereich:** RBAC-Berechtigungsmodell (140 aktive Berechtigungen in 22 Funktionsmodulen, 7 ITIL-Basistypen & 4-Augen-Prinzip)  
 > **Verwandte Dokumente:** [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Administrator-Handbuch](ADMIN_MANUAL.md) · [Benutzer-Handbuch](USER_MANUAL.md) · [Sicherheits- & Härtungsleitfaden](hardening.md)
 
 ---
@@ -15,7 +15,7 @@
    - [1.3 Sicherheitsinvarianten & Governance-Schutzmechanismen](#13-sicherheitsinvarianten--governance-schutzmechanismen)
 2. [Die 7 ITIL-Basistypen (`UserRole`) & Standard-Systemrollen](#2-die-7-itil-basistypen-userrole--standard-systemrollen)
 3. [Übersicht der 22 Berechtigungs-Module](#3-übersicht-der-22-berechtigungs-module)
-4. [Detaillierte Referenz aller 139 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-139-berechtigungen-nach-modulen)
+4. [Detaillierte Referenz aller 140 Berechtigungen nach Modulen](#4-detaillierte-referenz-aller-140-berechtigungen-nach-modulen)
    - [4.1 Modul `ticket` – Tickets (Störungen, Anfragen & Bearbeitung)](#41-modul-ticket--tickets-störungen-anfragen--bearbeitung)
    - [4.2 Modul `approval` – Genehmigungswesen (Service Requests & CAB)](#42-modul-approval--genehmigungswesen-service-requests--cab)
    - [4.3 Modul `sla` – Fristen, Service-Level & Prioritätsübersteuerung](#43-modul-sla--fristen-service-level--prioritätsübersteuerung)
@@ -115,11 +115,11 @@ Jede Rolle in ServiceAnker basiert auf einem der 7 in [`App\Enums\UserRole`](../
 
 ## 3. Übersicht der 22 Berechtigungs-Module
 
-In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **139 Berechtigungen** in folgende **22 Funktionsmodule** gegliedert:
+In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matrix (`/admin/roles/{id}/permissions`) sind die **140 Berechtigungen** in folgende **22 Funktionsmodule** gegliedert:
 
 | Nr. | Modul-Schlüssel (`module`) | Anzeigename in der Berechtigungs-Matrix | Anzahl Rechte | Gekoppeltes Systemmodul (`SystemModule`) | Kurzbeschreibung des Funktionsbereichs |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| **1** | `ticket` | Tickets (Störungen, Anfragen, Änderungen) | **12** | `ticketing` | Erstellen, Einsehen, Bearbeiten, Zuweisen, Bündeln, Kollaboration, Ad-hoc-Genehmigungen, Weiterleiten und Beantworten von Tickets. |
+| **1** | `ticket` | Tickets (Störungen, Anfragen, Änderungen) | **13** | `ticketing` | Erstellen, Einsehen, Bearbeiten, Zuweisen, Umklassifizieren, Bündeln, Kollaboration, Ad-hoc-Genehmigungen, Weiterleiten und Beantworten von Tickets. |
 | **2** | `approval` | Genehmigungen | **2** | `ticketing` | Fachliche und finanzielle Freigabe oder Ablehnung zugewiesener Vorgänge sowie optionales 4AP-Sonderrecht für übergeordnete Ausnahmefreigaben. |
 | **3** | `sla` | Fristen & Prioritäten | **1** | `sla_escalation` | Manuelle Übersteuerung berechneter Prioritäten und SLA-Ziele mit Pflichtbegründung. |
 | **4** | `change` | Change Management (RfC & CAB) | **7** | `change_management` | Planung, Einreichung, Bearbeitung, CAB-Freigabe, Implementierung und Notfall-Freigabe von Infrastruktur-Changes. |
@@ -141,13 +141,13 @@ In der Datenbank (`permissions.module`) und in der grafischen Berechtigungs-Matr
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, rollenbasierte MFA-Erzwingung und persönliche TOTP-Zweitfaktor-Verwaltung. |
 | **21** | `contract_and_license_management` | IT-Vertrags- & Lizenzmanagement (SAM) | **9** | `contract_and_license_management` | Wartungsverträge, Fristen-Monitoring, Software-Lizenzpools, Zuweisungen und Entsorgungsnachweise. |
 | **22** | `app_procurement` | Anwendungsbeschaffung & Software-Onboarding | **13** | `app_procurement` | Bedarfsanträge für neue Software/SaaS, WebGUI-Blueprints, Fachbereichs-Gates (ISB, DSB, Architektur), E-Mail-Dialog, Go-Live-Transition und PDF-Dossier. |
-| **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **139** | | |
+| **$\sum$** | **22 Module** | **Gesamtbestand aktiver Berechtigungen** | **140** | | |
 
 ---
 
-## 4. Detaillierte Referenz aller 139 Berechtigungen nach Modulen
+## 4. Detaillierte Referenz aller 140 Berechtigungen nach Modulen
 
-Nachfolgend sind sämtliche **139 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
+Nachfolgend sind sämtliche **140 aktiven Berechtigungen** nach ihrem jeweiligen Funktionsmodul gruppiert beschrieben. Jede Tabelle dokumentiert den exakten technischen Slug, die offizielle Kurzbeschreibung, den konkreten fachlichen und technischen Zweck (inklusive geschützter Routen und Controller-Aktionen) sowie die Standard-Rollenzuweisung.
 
 ---
 
@@ -164,6 +164,7 @@ Steuert den gesamten operativen Lebenszyklus von **Incidents** (Störungen) und 
 | **`ticket.assign`** | Tickets Agenten oder Gruppen zuweisen | Erlaubt das Zuweisen eines Tickets an einen konkreten Bearbeiter (`assigned_agent_id`) oder eine Bearbeitergruppe (`assigned_group`) über `POST /tickets/{id}/assign` sowie über die Sticky-Action-Bar in der Ticket-Detailansicht. | `agent`, `teamlead`, `admin` |
 | **`ticket.link_master`** | Incidents zu Master/Child-Tickets bündeln | Erlaubt bei Massenstörungen das Verknüpfen einzelner Incidents (Child-Tickets) mit einem übergeordneten Master-Incident (`parent_ticket_id`), sodass Statusänderungen und Lösungen zentral über das Master-Ticket gesteuert werden können. | `agent`, `teamlead`, `admin` |
 | **`ticket.transfer_center`** | Tickets an ein anderes Service-Center verschieben/übertragen | Erlaubt die fachbereichsübergreifende Weiterleitung (Enterprise Service Management, `F-002`) eines Tickets an ein anderes Service-Center (z. B. von *IT-Service* an *Personal/HR* oder *Organisation*) über `POST /tickets/{id}/transfer-center` bzw. `POST /api/tickets/{id}/transfer-center` inklusive automatischer SLA- und Nummerierungsanpassung. | `agent`, `teamlead`, `admin` |
+| **`ticket.reclassify`** | Tickets zwischen Störung (Incident) und Service-Anfrage umklassifizieren | Erlaubt die revisionssichere In-Place-Umklassifizierung zwischen Service-Anfrage (`SRQ#`) und Störung (`INC#`) über `POST /tickets/{id}/reclassify`, die KI-Triage (`POST /api/tickets/{id}/ai/apply-triage`) sowie die kombinierten Eskalationsaktionen `POST /tickets/{id}/reclassify-and-declare-major` (zusätzlich `major_incident.declare` + SC-Lead-Mandat) und `POST /tickets/{id}/reclassify-and-problem` (zusätzlich `problem.create`/`problem.link_incident`, `F-117`). Vergibt eine neue typkonforme Vorgangsnummer, archiviert die Altnummer dauerhaft als Alias (`ticket_number_aliases`) und wahrt `sla.override`/`F-095` sowie alle Integritätssperren. | `agent`, `teamlead`, `admin` |
 | **`ticket.collaborate`** | Weitere Personen, Gruppen, IRM-Stellen oder Service-Center zur Zuarbeit an Tickets hinzuziehen | Erlaubt Bearbeitern des federführenden Service-Centers das Hinzuziehen von Personen (inkl. Nicht-Staff-Fachexperten, ausgenommen Melder), ServiceAnker-Gruppen, LDAP-Gruppen, IRM-Stellen und anderen Service-Centern zur Zuarbeit ohne Transfer (`POST /tickets/{id}/collaborations`) sowie das Entfernen von Beteiligungen (`POST /tickets/{id}/collaborations/{collaborationId}/remove`, `F-077`). Bei vertraulichen Service-Centern ist eine ausdrückliche Bestätigung (`confidential_acknowledged`) erforderlich. | `agent`, `teamlead`, `admin` |
 | **`ticket.approval.request`** | Ad-hoc-Genehmigungen während der Ticketbearbeitung anfordern und offene Anfragen stornieren | Erlaubt Bearbeitern des federführenden Service-Centers das Einholen einer oder mehrerer Ad-hoc-Genehmigungen auf Incidents und Service Requests (Person inkl. Stellvertreter, IRM-Vorgesetzter des Melders, IRM-Stelle, Custom Group, LDAP-Gruppe mit wählbarem Mehr-Augen-Quorum über `POST /tickets/{id}/approvals/request`) sowie die begründete Stornierung offener Ad-hoc-Anfragen (`POST /tickets/{id}/approvals/{approvalId}/cancel`, `F-077`). | `agent`, `teamlead`, `admin` |
 | **`ticket.email.send`** | Erlaubt das Verfassen und Versenden von E-Mails aus Incidents und Requests an Melder und Dritte. | Schaltet den integrierten E-Mail-Composer in der Ticketansicht (`POST /tickets/{id}/email`, `F-013` / `F-022`) sowie den KI-Antwort-Assistenten (`POST /api/tickets/{id}/ai/suggest-reply`, `F-028`) frei, um direkt aus dem Ticket heraus ausgehende E-Mails (inkl. CC, Zitat und Anhängen) über das Service-Center-Postfach zu versenden. | `agent`, `teamlead`, `admin` |
@@ -631,6 +632,7 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 122 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 123 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 124 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 124b | `ticket.reclassify` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 125 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 126 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 127 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
@@ -665,7 +667,7 @@ Die zuvor als Ausblick geführten Berechtigungen für:
 * **F-034 (SCIM 2.0 Identity Provisioning):** `scim.manage`, `scim.view` (Modul `scim`)
 * **F-035 & F-110 (Vertragsmanagement, Vertragsdokumente, Contract Health & SAM):** `contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `contract.policy_manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose` (Modul `contract_and_license_management`)
 
-sind nun vollwertige Bestandteile der aktiven Berechtigungs-Module (siehe [Abschnitt 4](#4-detaillierte-referenz-aller-139-berechtigungen-nach-modulen)) und der Rollen-Matrix (siehe [Abschnitt 5](#5-vollständige-rollen-berechtigungs-matrix-gesamtübersicht)).
+sind nun vollwertige Bestandteile der aktiven Berechtigungs-Module (siehe [Abschnitt 4](#4-detaillierte-referenz-aller-140-berechtigungen-nach-modulen)) und der Rollen-Matrix (siehe [Abschnitt 5](#5-vollständige-rollen-berechtigungs-matrix-gesamtübersicht)).
 
 ### 6.2 Governance-Prozess für zukünftige Berechtigungen
 Sobald neue funktionale Erweiterungen in ServiceAnker konzipiert werden, gilt folgender **Documentation-as-Code-Prozess**:

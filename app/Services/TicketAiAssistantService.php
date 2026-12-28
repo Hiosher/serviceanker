@@ -11,6 +11,7 @@ use App\DTOs\AiReplySuggestionRequestDto;
 use App\DTOs\AiReplySuggestionResponseDto;
 use App\DTOs\AiSummaryResponseDto;
 use App\DTOs\AiTriageResponseDto;
+use App\DTOs\ReclassifyTicketDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\AiTask;
 use App\Enums\LlmProvider;
@@ -58,6 +59,8 @@ final readonly class TicketAiAssistantService
         private OllamaClient $llmClient,
         private PDO $pdo,
         private ?UserRepository $userRepository = null,
+        private ?TicketReclassificationService $reclassificationService = null,
+        private ?ServiceCenterScopeService $scopeService = null,
     ) {}
 
     // =========================================================================
@@ -642,7 +645,8 @@ final readonly class TicketAiAssistantService
 
     /**
      * Bestätigt und übernimmt einen Triage-Vorschlag auf das Ticket (Human-in-the-Loop, Leitplanke 1 & 5).
-     * Wird in einer atomaren Transaktion mit revisionssicherem Audit-Log ausgeführt.
+     * Delegiert Typwechsel verbindlich an `TicketReclassificationService::reclassify()` (F-117),
+     * damit neue Ticketnummer, Alias-Archivierung, SLA-Aktivierung und Guardrails einheitlich greifen.
      */
     public function applyTriage(
         int $ticketId,
@@ -652,7 +656,8 @@ final readonly class TicketAiAssistantService
         int $actorUserId,
         int $expectedVersion,
         string $ipAddress = '127.0.0.1',
-        string $userAgent = 'WebGUI'
+        string $userAgent = 'WebGUI',
+        ?string $reasoning = null,
     ): bool {
         $ticket = $this->ticketRepository->findById($ticketId);
         if ($ticket === null) {
@@ -665,13 +670,120 @@ final readonly class TicketAiAssistantService
             throw new ValidationException('Über die KI-Triage sind ausschließlich die Ticket-Typen Incident und Service Request zulässig.');
         }
 
+        // Fail-Closed Prüfung für Prioritätsänderungen (sla.override + F-095 SC-Lead)
+        $priorityChanges = ($priority !== null && $priority !== $ticket->priority);
+        if ($priorityChanges) {
+            $actorInfo = $this->resolveActorRoleAndPerms($actorUserId);
+            if ($actorInfo === null || $actorInfo['isReadOnly']) {
+                throw new AuthorizationException(Translator::trans('tickets.messages.ai_triage_no_permission'));
+            }
+            if (!$actorInfo['isSystemAdmin']) {
+                if (!in_array('sla.override', $actorInfo['permissions'], true)) {
+                    throw new AuthorizationException(Translator::trans('tickets.messages.ai_triage_no_permission'));
+                }
+                if ($this->scopeService !== null && !$this->scopeService->canLeadCenter($actorUserId, $actorInfo['roleSlug'], $ticket->serviceCenterId, false)) {
+                    throw new AuthorizationException(Translator::trans('tickets.messages.ai_triage_no_permission'));
+                }
+            }
+        }
+
         $now = $this->clock->now();
+        $isTypeChange = ($type !== null && $type !== $ticket->type);
+
+        // F-117: Echte Umklassifizierung über TicketReclassificationService statt rohem Überschreiben von tickets.type
+        if ($isTypeChange) {
+            if ($this->reclassificationService === null) {
+                throw new ValidationException(Translator::trans('ai.errors.reclassification_service_unavailable'));
+            }
+
+            $actorInfo = $this->resolveActorRoleAndPerms($actorUserId);
+            $actorRole = $actorInfo['role'] ?? UserRole::AGENT;
+
+            $cleanReason = trim((string) ($reasoning ?? ''));
+            $reasonLen = function_exists('mb_strlen') ? mb_strlen($cleanReason, 'UTF-8') : strlen($cleanReason);
+            if ($reasonLen < TicketReclassificationService::MIN_REASON_LENGTH) {
+                $prefix = Translator::trans('ai.triage.default_reclassify_reason');
+                $cleanReason = $cleanReason !== '' ? ($prefix . ': ' . $cleanReason) : $prefix;
+            }
+
+            $reclassDto = new ReclassifyTicketDto(
+                ticketId:         $ticketId,
+                targetType:       $type,
+                reason:           $cleanReason,
+                actorUserId:      $actorUserId,
+                actorRole:        $actorRole,
+                expectedVersion:  $expectedVersion,
+                category:         ($category !== null && trim($category) !== '') ? trim($category) : null,
+                catalogItemId:    null,
+                impact:           null,
+                urgency:          null,
+                notifyRequester:  true,
+                addPublicComment: false,
+                aiAssisted:       true,
+                ipAddress:        $ipAddress,
+                userAgent:        $userAgent,
+            );
+
+            $this->pdo->beginTransaction();
+            try {
+                $reclassResult = $this->reclassificationService->reclassify($reclassDto, inExternalTransaction: true);
+
+                if ($priorityChanges && $priority !== null && $priority !== $reclassResult->ticket->priority) {
+                    $prioUpdated = $this->ticketRepository->updateTriage(
+                        ticketId:        $ticketId,
+                        type:            null,
+                        priority:        $priority,
+                        category:        null,
+                        expectedVersion: $reclassResult->ticket->version,
+                        nowUtc:          $now,
+                    );
+                    if (!$prioUpdated) {
+                        throw new ConflictException(Translator::trans('ai.errors.ticket_optimistic_lock_conflict'));
+                    }
+                }
+
+                // Revisionssicheres Audit-Log für KI-Triage (Leitplanke 5)
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $actorUserId,
+                    entityType:  'ticket',
+                    entityId:    $ticketId,
+                    action:      'ai_triage_applied',
+                    oldValues:   [
+                        'ticket_number' => $ticket->ticketNumber,
+                        'type'          => $ticket->type->value,
+                        'priority'      => $ticket->priority->value,
+                        'category'      => $ticket->category,
+                    ],
+                    newValues:   [
+                        'ticket_number' => $reclassResult->newTicketNumber,
+                        'type'          => $reclassResult->newType->value,
+                        'priority'      => $priority?->value ?? $reclassResult->ticket->priority->value,
+                        'category'      => $reclassResult->ticket->category,
+                        'ai_assisted'   => true,
+                        'reclassified'  => true,
+                    ],
+                    ipAddress:   $ipAddress,
+                    userAgent:   $userAgent,
+                ));
+
+                $this->pdo->commit();
+            } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) {
+                    $this->pdo->rollBack();
+                }
+                throw $e;
+            }
+
+            // Event streng erst nach erfolgreichem Commit auslösen
+            $this->reclassificationService->dispatchReclassifiedEvent($reclassResult, $reclassDto, null, $now);
+            return true;
+        }
 
         $this->pdo->beginTransaction();
         try {
             $updated = $this->ticketRepository->updateTriage(
                 ticketId:        $ticketId,
-                type:            $type,
+                type:            null,
                 priority:        $priority,
                 category:        $category,
                 expectedVersion: $expectedVersion,
@@ -694,7 +806,7 @@ final readonly class TicketAiAssistantService
                     'category' => $ticket->category,
                 ],
                 newValues:   [
-                    'type'        => $type?->value ?? $ticket->type->value,
+                    'type'        => $ticket->type->value,
                     'priority'    => $priority?->value ?? $ticket->priority->value,
                     'category'    => $category ?? $ticket->category,
                     'ai_assisted' => true,

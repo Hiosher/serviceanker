@@ -53,6 +53,12 @@ return [
         'confidential_center_forbidden' => 'Du besitzt keine Berechtigung für vertrauliche Tickets dieses Service-Centers.',
         'confidential_cloud_llm_blocked'=> 'Externe Cloud-LLMs sind für vertrauliche Service-Center aus Datenschutzgründen gesperrt (nur lokales Ollama zulässig).',
         'rate_limited'                  => 'KI-Anfragelimit erreicht. Bitte warte einen Moment und versuche es erneut.',
+        'reclassify_permission_denied'  => 'Du besitzt keine Berechtigung, den Tickettyp per KI-Triage zu ändern (ticket.reclassify fehlt).',
+        'reclassification_service_unavailable' => 'Der Umklassifizierungs-Service ist aktuell nicht verfügbar.',
+    ],
+
+    'triage' => [
+        'default_reclassify_reason' => 'KI-Triage-Klassifikation durch Bearbeiter bestätigt und übernommen.',
     ],
 
     'pii' => [

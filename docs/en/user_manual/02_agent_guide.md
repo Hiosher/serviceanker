@@ -25,7 +25,7 @@
 9. [Agent Collision Detection](#9-agent-collision-detection)
 10. [Completing & Managing Subtasks](#10-completing--managing-subtasks)
 11. [Linking Master/Child Tickets & Workarounds](#11-linking-masterchild-tickets--workarounds)
-12. [Transferring Tickets Between Service Centers](#12-transferring-tickets-between-service-centers)
+12. [Transferring Tickets Between Service Centers & Reclassifying Tickets](#12-transferring-tickets-between-service-centers--reclassifying-tickets)
 13. [Canned Responses & 1-Click Action Macros](#13-canned-responses--1-click-action-macros)
 14. [Authoring Knowledge Base Articles & Known Errors](#14-authoring-knowledge-base-articles--known-errors)
 15. [AI Assistance Features in Daily Agent Workflows (Human-in-the-Loop)](#15-ai-assistance-features-in-daily-agent-workflows-human-in-the-loop)
@@ -149,6 +149,7 @@ Authorization in ticket operations is governed by fine-grained permissions (a fu
 | **Self-assign ticket ("Assign to Me")** | `ticket.work` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Assign ticket to any agent** | `ticket.assign` | ❌ | ❌ | ❌ *(self-assignment only)* | ✅ | ❌ | ✅ |
 | **Transfer ticket to another Service Center** | `ticket.transfer_center` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Reclassify ticket between Service Request and Incident** | `ticket.reclassify` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Manually override priority / SLA** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | **Declare / manage Major Incident** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(contribute)* | ✅ | ❌ | ✅ |
 | **Use Canned Responses & 1-Click Macros** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
@@ -160,7 +161,7 @@ Authorization in ticket operations is governed by fine-grained permissions (a fu
 ## 4. Ergonomic Sticky Action Bar & Collapsible Sidebar
 
 To prevent excessive scrolling in long ticket timelines:
-* **Persistent Quick-Action Footer (Sticky Action Bar):** Remains anchored to the bottom of the viewport while scrolling. Provides immediate access to **status changes**, **assignment** including the 1-click **"Assign to Me"** button, and **Service Center transfer**.
+* **Persistent Quick-Action Footer (Sticky Action Bar):** Remains anchored to the bottom of the viewport while scrolling. Provides immediate access to **status changes**, **assignment** including the 1-click **"Assign to Me"** button, **reclassification**, and **Service Center transfer**.
 * **Action Drawer for Follow-Up Details:** Clicking *"Details ▾"*—or automatically on status transitions with required fields (e.g., resolution summary for *Resolved* or pause justification)—opens a compact drawer above the footer for extended input and internal note options.
 * **Collapsible Sidebar Cards:** Information cards in the right-hand sidebar (*Deadlines / SLA*, *Requesters & Co-Requesters*, *Subtasks*, *Classification*, *Major Incidents*, *Attachments*) are collapsed by default. Compact badges in each card header (e.g., SLA consumption in %, count of co-requesters, open subtasks, or attachments) provide instant orientation; clicking expands the card. Inside **Requesters & Co-Requesters**, you manage up to 20 active co-requesters (with explicit confirmation in confidential centers) and can switch the primary requester on open tickets (optionally keeping the previous primary requester as a co-requester); in the email composer, active co-requesters are automatically prefilled into `CC` when emailing the *Requester*, and transferring to a confidential or restricted center prompts an explicit remove-or-keep decision.
 
@@ -238,11 +239,16 @@ During major outages (e.g., a corporate network outage generating 50 identical u
 
 ---
 
-## 12. Transferring Tickets Between Service Centers
+## 12. Transferring Tickets Between Service Centers & Reclassifying Tickets
 
 If a ticket was submitted to the wrong Service Center (e.g., IT instead of Facility Management):
 * Use the **"Transfer Ticket to Another Service Center"** function.
 * Select the target Service Center and enter a transfer justification. The ticket is reassigned and recorded in the Audit Log.
+
+If an acute disruption was submitted as a Service Request (`SRQ#`)—or a regular request was reported as an Incident (`INC#`):
+* Open **"Reclassify"** in the sticky footer bar (or inside the **"Classification"** sidebar card; requires `ticket.reclassify`).
+* The ticket receives a new type-conformant number while the previous number remains permanently valid as a **number alias** (preserving inbound email threading, global and ticket search, and direct links via `/tickets/ref/{number}`). Original catalog custom fields remain visible read-only, and converting `SRQ → INC` automatically activates Incident SLA targets based on Impact × Urgency.
+* **Guided Escalation & Change Visibility:** Inside the **"Escalation & Links"** sidebar card, Service Requests can also be reclassified as an Incident and immediately declared as a **Major Incident** or linked to a **Problem (RCA)** in a single atomic step. The card also lists all linked **Change Requests (`CHG#`)** and provides direct access to create a new Change.
 
 ---
 

@@ -131,6 +131,7 @@ final readonly class TicketAiApiController
         $typeRaw = $request->input('type');
         $priorityRaw = $request->input('priority');
         $category = $request->input('category') !== null ? trim((string) $request->input('category')) : null;
+        $reasoning = $request->input('reasoning') !== null ? trim((string) $request->input('reasoning')) : null;
 
         $type = !empty($typeRaw) ? TicketType::tryFrom((string) $typeRaw) : null;
         if ($type !== null && !in_array($type, [TicketType::INCIDENT, TicketType::SERVICE_REQUEST], true)) {
@@ -139,8 +140,20 @@ final readonly class TicketAiApiController
         }
         $priority = !empty($priorityRaw) ? Priority::tryFrom((string) $priorityRaw) : null;
 
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+
+        // F-117: Typwechsel über KI-Triage erfordert fail-closed die Berechtigung ticket.reclassify
+        if ($type !== null && $this->ticketRepository !== null) {
+            $currentTicket = $this->ticketRepository->findById($ticketId);
+            if ($currentTicket !== null && $currentTicket->type !== $type && $roleSlug !== 'admin') {
+                if (Session::isReadOnlyRevisor() || !Session::hasPermission('ticket.reclassify')) {
+                    Response::jsonError(Translator::trans('ai.errors.reclassify_permission_denied'), 403);
+                    return;
+                }
+            }
+        }
+
         if ($priority !== null) {
-            $roleSlug = (string) Session::get('role_slug', 'requester');
             if ($roleSlug !== 'admin') {
                 if (Session::isReadOnlyRevisor() || !Session::hasPermission('sla.override')) {
                     Response::jsonError(Translator::trans('tickets.messages.ai_triage_no_permission'), 403);
@@ -165,7 +178,8 @@ final readonly class TicketAiApiController
                 actorUserId:     $actorUserId,
                 expectedVersion: $expectedVersion,
                 ipAddress:       $request->ip(),
-                userAgent:       $request->userAgent()
+                userAgent:       $request->userAgent(),
+                reasoning:       $reasoning,
             );
 
             Response::jsonSuccess(['applied' => true]);

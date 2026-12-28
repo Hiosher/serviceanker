@@ -17,6 +17,7 @@ enum NotificationEvent: string
     case TICKET_AUTO_CLOSE_WARNING     = 'ticket.auto_close_warning';
     case TICKET_AUTO_CLOSED            = 'ticket.auto_closed';
     case TICKET_TRANSFERRED            = 'ticket.transferred';
+    case TICKET_RECLASSIFIED           = 'ticket.reclassified';
     case TICKET_COLLABORATOR_ADDED     = 'ticket.collaborator_added';
     case TICKET_COLLABORATOR_COMPLETED = 'ticket.collaborator_completed';
     case TICKET_CO_REQUESTER_ADDED     = 'ticket.co_requester_added';
@@ -74,6 +75,7 @@ enum NotificationEvent: string
             self::TICKET_AUTO_CLOSE_WARNING,
             self::TICKET_AUTO_CLOSED,
             self::TICKET_TRANSFERRED,
+            self::TICKET_RECLASSIFIED,
             self::TICKET_COLLABORATOR_ADDED,
             self::TICKET_COLLABORATOR_COMPLETED,
             self::TICKET_CO_REQUESTER_ADDED => 'ticketing',
@@ -146,6 +148,7 @@ enum NotificationEvent: string
             self::TICKET_AUTO_CLOSE_WARNING,
             self::TICKET_AUTO_CLOSED,
             self::TICKET_TRANSFERRED,
+            self::TICKET_RECLASSIFIED,
             self::TICKET_COLLABORATOR_ADDED,
             self::TICKET_COLLABORATOR_COMPLETED,
             self::TICKET_CO_REQUESTER_ADDED,

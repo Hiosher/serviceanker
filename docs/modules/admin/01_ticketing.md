@@ -68,6 +68,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 | `tickets.create` | Eigene Incidents und Service Requests erstellen | Alle Rollen |
 | `tickets.view_all` / `tickets.edit` | Tickets in zugewiesenen Service-Centern einsehen und bearbeiten | `agent`, `teamlead`, `admin` (`revisor` nur View) |
 | `tickets.assign` / `tickets.transfer` | Tickets zuweisen und zwischen Service-Centern transferieren | `agent`, `teamlead`, `admin` |
+| `ticket.reclassify` | Tickets zwischen Service-Anfrage (`SRQ#`) und Störung (`INC#`) mit Nummern-Alias umklassifizieren | `agent`, `teamlead`, `admin` |
 | `tickets.approve` | Genehmigungsschritte in Service Requests entscheiden | `approver`, `teamlead`, `admin` |
 | `templates.manage` | Vorlagen, Formular-Schemata und DAG-Workflows verwalten | `admin`, `teamlead` |
 | `sla.manage` / `routing.manage` | SLA-Profile, Feiertage und Routing-Regeln konfigurieren | `admin` |

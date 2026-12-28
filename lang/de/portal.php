@@ -310,6 +310,7 @@ return [
         'cat_vulnerabilities'=> 'Schwachstellen & Advisories',
 
         'sub_status'         => 'Status: {value}',
+        'sub_previous_number'=> 'Zuvor: {number}',
         'sub_type'           => 'Typ: {value}',
         'sub_requester'      => 'Melder: {value}',
         'sub_ip'             => 'IP: {value}',

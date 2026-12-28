@@ -1257,6 +1257,24 @@ final readonly class ChangeManagementService
         return $this->changeRepository->findLinkedTickets($changeId);
     }
 
+    /**
+     * Liefert alle mit einem Ticket verknüpften Changes (RfCs) mandanten- und vertraulichkeitsgefiltert (F-117).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return list<array{id: int, change_number: string, title: string, change_phase: string, risk_level: string, planned_start_at: string, service_center_id: ?int}>
+     */
+    public function listChangesForTicket(
+        int $ticketId,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+    ): array {
+        return $this->changeRepository->findChangesForTicket(
+            ticketId:                $ticketId,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            viewerUserId:            $viewerUserId,
+        );
+    }
+
     // =========================================================================
     // Interne Validierungs- & Hilfsmethoden
     // =========================================================================

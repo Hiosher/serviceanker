@@ -25,7 +25,7 @@
 9. [Konflikterkennung (Agent Collision Detection)](#9-konflikterkennung-agent-collision-detection)
 10. [Teilaufgaben (Subtasks) abhaken & verwalten](#10-teilaufgaben-subtasks-abhaken--verwalten)
 11. [Master-/Child-Tickets & Workarounds verknüpfen](#11-master-child-tickets--workarounds-verknüpfen)
-12. [Tickets zwischen Service-Centern übergeben (Transfer)](#12-tickets-zwischen-service-centern-übergeben-transfer)
+12. [Tickets zwischen Service-Centern übergeben (Transfer) & Umklassifizieren](#12-tickets-zwischen-service-centern-übergeben-transfer--umklassifizieren)
 13. [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#13-textbausteine-canned-responses--1-klick-aktions-makros)
 14. [Wissensartikel & Known Errors verfassen](#14-wissensartikel--known-errors-verfassen)
 15. [KI-Assistenzfunktionen im Bearbeiter-Alltag (Human-in-the-Loop)](#15-ki-assistenzfunktionen-im-bearbeiter-alltag-human-in-the-loop)
@@ -149,6 +149,7 @@ Die Berechtigungsprüfung im Ticketbetrieb basiert auf feingranularen Rechten (e
 | **Ticket sich selbst zuweisen („Mir zuweisen“)** | `ticket.work` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Ticket an beliebige Bearbeiter zuweisen** | `ticket.assign` | ❌ | ❌ | ❌ *(nur Selbstzuweisung)* | ✅ | ❌ | ✅ |
 | **Ticket in anderes Service-Center verschieben** | `ticket.transfer_center` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **Ticket zwischen Anfrage und Störung umklassifizieren** | `ticket.reclassify` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
 | **Priorität / SLA manuell übersteuern** | `sla.override` | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | **Major Incident ausrufen / verwalten** | `major_incident.declare` / `.manage` | ❌ | ❌ | ✅ *(Beitrag)* | ✅ | ❌ | ✅ |
 | **Textbausteine & 1-Klick-Makros anwenden** | `canned_response.use` / `macro.use` | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ |
@@ -160,7 +161,7 @@ Die Berechtigungsprüfung im Ticketbetrieb basiert auf feingranularen Rechten (e
 ## 4. Ergonomische Schnellaktions-Fußzeile & Einklappbare Seitenleiste
 
 Um langes Scrollen bei umfangreichen Ticket-Verläufen zu vermeiden:
-* **Permanente Schnellaktions-Fußzeile (Sticky Action Bar):** Bleibt beim Scrollen immer am unteren Bildschirmrand fixiert. Ermöglicht sofortigen Zugriff auf **Statuswechsel**, **Zuweisung** inkl. 1-Klick-Button **„Mir zuweisen“** sowie **Service-Center-Transfer**.
+* **Permanente Schnellaktions-Fußzeile (Sticky Action Bar):** Bleibt beim Scrollen immer am unteren Bildschirmrand fixiert. Ermöglicht sofortigen Zugriff auf **Statuswechsel**, **Zuweisung** inkl. 1-Klick-Button **„Mir zuweisen“**, **Umklassifizierung** sowie **Service-Center-Transfer**.
 * **Aktions-Drawer für Folgeangaben:** Über die Schaltfläche *„Details ▾“* bzw. automatisch bei Statusübergängen mit Pflichtfeldern (z. B. Lösungstext bei *Gelöst* oder Pausierungsbegründung) öffnet sich oberhalb der Fußzeile ein kompakter Drawer für erweiterte Eingaben und interne Notiz-Optionen.
 * **Einklappbare Seitenleisten-Karten (Collapsible Cards):** Die Informationskarten in der rechten Leiste (*Fristen*, *Melder & Mitmelder*, *Teilaufgaben*, *Klassifizierung*, *Großstörungen*, *Dateianhänge*) sind im Standard eingeklappt. Kompakte Badges in den Kopfzeilen (z. B. SLA-Verbrauch in %, Anzahl Mitmelder, offener Teilaufgaben oder Anhänge) liefern sofort Orientierung; per Klick klappt die Karte auf. In **Melder & Mitmelder** verwaltest du bis zu 20 aktive Mitmelder (in vertraulichen Centern nach ausdrücklicher Bestätigung) und wechselst bei offenen Tickets bei Bedarf den Hauptmelder (optional unter Beibehaltung des bisherigen Hauptmelders als Mitmelder); im E-Mail-Composer werden aktive Mitmelder bei Auswahl von *Melder* automatisch ins `CC` übernommen, und beim Transfer in ein vertrauliches/restriktives Ziel-Center entscheidest du explizit über deren Entfernung oder Beibehaltung.
 
@@ -238,11 +239,16 @@ Bei Großstörungen (z. B. Ausfall des Firmennetzwerks mit 50 gleichartigen Kund
 
 ---
 
-## 12. Tickets zwischen Service-Centern übergeben (Transfer)
+## 12. Tickets zwischen Service-Centern übergeben (Transfer) & Umklassifizieren
 
 Wurde ein Ticket im falschen Service-Center gemeldet (z. B. IT statt Facility Management):
 * Nutze die Funktion **„In anderes Service-Center übergeben“**.
 * Wähle das Ziel-Center und trage eine Übergabebegründung ein. Das Ticket wird umgebucht und im Audit-Log dokumentiert.
+
+Wurde eine Störung irrtümlich als Service-Anfrage (`SRQ#`) eingereicht – oder umgekehrt eine Anforderung als Störung (`INC#`) gemeldet:
+* Öffne in der Fußzeile **„Umklassifizieren“** (oder in der Seitenleisten-Karte **„Klassifizierung“**, Berechtigung `ticket.reclassify`).
+* Das Ticket erhält eine neue typkonforme Vorgangsnummer, während die alte Nummer dauerhaft als **Nummern-Alias** aktiv bleibt (inkl. E-Mail-Zuordnung, Suche und Direktlink `/tickets/ref/{nummer}`). Ursprüngliche Katalog-Zusatzfelder bleiben schreibgeschützt erhalten, und bei `SRQ → INC` werden zuvor fristfreie SLAs automatisch gemäß Auswirkung × Dringlichkeit aktiviert.
+* **Geführte Eskalation & Change-Sichtbarkeit:** In der Seitenleisten-Karte **„Eskalation & Verknüpfungen“** lassen sich auch Service-Anfragen direkt in einem Schritt als Störung umklassifizieren und sofort als **Großstörung (Major Incident)** ausrufen oder mit einem **Problem (RCA)** verknüpfen. Zudem listet die Karte alle verknüpften **Change Requests (`CHG#`)** und bietet direkten Einstieg zur Change-Erstellung.
 
 ---
 

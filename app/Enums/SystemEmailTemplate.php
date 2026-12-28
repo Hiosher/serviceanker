@@ -16,6 +16,7 @@ enum SystemEmailTemplate: string
     case TICKET_AUTO_CLOSE_WARNING     = 'ticket.auto_close_warning';
     case TICKET_AUTO_CLOSED            = 'ticket.auto_closed';
     case TICKET_TRANSFERRED            = 'ticket.transferred';
+    case TICKET_RECLASSIFIED           = 'ticket.reclassified';
     case TICKET_COLLABORATOR_ADDED     = 'ticket.collaborator_added';
     case TICKET_COLLABORATOR_COMPLETED = 'ticket.collaborator_completed';
     case TICKET_CO_REQUESTER_ADDED     = 'ticket.co_requester_added';
@@ -70,6 +71,7 @@ enum SystemEmailTemplate: string
             self::TICKET_AUTO_CLOSE_WARNING,
             self::TICKET_AUTO_CLOSED,
             self::TICKET_TRANSFERRED,
+            self::TICKET_RECLASSIFIED,
             self::TICKET_COLLABORATOR_ADDED,
             self::TICKET_COLLABORATOR_COMPLETED,
             self::TICKET_CO_REQUESTER_ADDED,
@@ -122,6 +124,7 @@ enum SystemEmailTemplate: string
             self::TICKET_AUTO_CLOSE_WARNING,
             self::TICKET_AUTO_CLOSED,
             self::TICKET_TRANSFERRED,
+            self::TICKET_RECLASSIFIED,
             self::TICKET_COLLABORATOR_ADDED,
             self::TICKET_COLLABORATOR_COMPLETED,
             self::TICKET_CO_REQUESTER_ADDED,
@@ -247,6 +250,17 @@ enum SystemEmailTemplate: string
                 ['key' => 'ticket_priority', 'token' => '{ticket_priority}', 'label' => $tr('ticket_priority'), 'isBlock' => false],
                 ['key' => 'ticket_status', 'token' => '{ticket_status}', 'label' => $tr('ticket_status_current'), 'isBlock' => false],
                 ['key' => 'transfer_reason', 'token' => '{transfer_reason}', 'label' => $tr('transfer_reason'), 'isBlock' => false],
+            ],
+            self::TICKET_RECLASSIFIED => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_requester'), 'isBlock' => false],
+                ['key' => 'old_ticket_number', 'token' => '{old_ticket_number}', 'label' => $tr('old_ticket_number'), 'isBlock' => false],
+                ['key' => 'ticket_number', 'token' => '{ticket_number}', 'label' => $tr('ticket_number'), 'isBlock' => false],
+                ['key' => 'old_type_label', 'token' => '{old_type_label}', 'label' => $tr('old_type_label'), 'isBlock' => false],
+                ['key' => 'new_type_label', 'token' => '{new_type_label}', 'label' => $tr('new_type_label'), 'isBlock' => false],
+                ['key' => 'ticket_title', 'token' => '{ticket_title}', 'label' => $tr('ticket_title'), 'isBlock' => false],
+                ['key' => 'reason', 'token' => '{reason}', 'label' => $tr('reclassification_reason'), 'isBlock' => false],
+                ['key' => 'actor_name', 'token' => '{actor_name}', 'label' => $tr('actor_name'), 'isBlock' => false],
+                ['key' => 'ticket_url', 'token' => '{ticket_url}', 'label' => $tr('ticket_url'), 'isBlock' => false],
             ],
             self::TICKET_COLLABORATOR_ADDED => [
                 ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_generic'), 'isBlock' => false],

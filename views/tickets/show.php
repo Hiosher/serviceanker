@@ -2,10 +2,13 @@
 declare(strict_types=1);
 use App\DTOs\SlaMetricsDto;
 use App\DTOs\TicketCustomFieldsViewDto;
+use App\DTOs\TicketReclassificationEligibilityDto;
 use App\Enums\ApprovalStatus;
+use App\Enums\ChangePhase;
 use App\Enums\TicketCollaborationStatus;
 use App\Enums\TicketCollaborationTargetType;
 use App\Enums\TicketStatus;
+use App\Enums\TicketType;
 use App\Enums\UserRole;
 use App\Enums\WorkflowApproverSource;
 use App\Models\ServiceCatalogItem;
@@ -17,6 +20,7 @@ use App\Models\TicketAttachment;
 use App\Models\TicketCollaboration;
 use App\Models\TicketComment;
 use App\Models\TicketEmail;
+use App\Models\TicketNumberAlias;
 use App\Models\TicketSubtask;
 use App\Models\TicketWorkflowStep;
 use App\Models\User;
@@ -93,6 +97,17 @@ $activeOrgPositions         = $activeOrgPositions ?? [];
 $ldapGroupNames             = $ldapGroupNames ?? [];
 $requesterSupervisorPreview = $requesterSupervisorPreview ?? null;
 $hasPendingApprovals        = $hasPendingApprovals ?? false;
+$ticketAliases              = $ticketAliases ?? [];
+$reclassificationEligibility = ($reclassificationEligibility ?? null) instanceof TicketReclassificationEligibilityDto
+    ? $reclassificationEligibility
+    : null;
+$canReclassifyPermission    = !empty($canReclassifyPermission) && !$isReadOnly;
+$canReclassify              = !empty($canReclassify) && !$isReadOnly;
+$reclassificationCategories = $reclassificationCategories ?? [];
+$reclassificationCatalogItems = $reclassificationCatalogItems ?? [];
+$linkedChanges              = $linkedChanges ?? [];
+$canViewChanges             = !empty($canViewChanges);
+$canCreateChange            = !empty($canCreateChange) && !$isReadOnly;
 
 $currentUserId         = (int) (\App\Core\Session::get('user_id') ?? (\App\Core\Session::get('user')['id'] ?? 0));
 $coRequesters          = $coRequesters ?? [];
@@ -268,6 +283,20 @@ if ($catalogItem !== null) {
                     <div>
                         <div class="badge-list" style="margin-bottom:0.4rem;">
                             <span class="badge badge-neutral text-mono"><?= e($ticket->ticketNumber) ?></span>
+                            <?php if (!empty($ticketAliases)): ?>
+                                <?php
+                                $latestAlias = $ticketAliases[0];
+                                $allAliasNums = array_map(static fn(TicketNumberAlias $a): string => $a->aliasNumber, $ticketAliases);
+                                $aliasTooltip = __('tickets.reclassify.alias_badge_tooltip', ['numbers' => implode(', ', $allAliasNums)]);
+                                ?>
+                                <span class="badge badge-neutral text-mono ticket-alias-badge" title="<?= e($aliasTooltip) ?>">
+                                    <?= svg_icon('refresh-cw', ['class' => 'icon']) ?>
+                                    <?= _e('tickets.reclassify.alias_badge', ['number' => $latestAlias->aliasNumber]) ?>
+                                    <?php if (count($ticketAliases) > 1): ?>
+                                        (+<?= (int) (count($ticketAliases) - 1) ?>)
+                                    <?php endif; ?>
+                                </span>
+                            <?php endif; ?>
                             <?php $status = $ticket->status; require dirname(__DIR__) . '/partials/status_badge.php'; ?>
                         </div>
                         <h2 style="font-size:1.25rem;"><?= e($ticket->title) ?></h2>
@@ -361,15 +390,15 @@ if ($catalogItem !== null) {
                 $customFieldsContext = $formattedCustomFields !== null
                     ? $formattedCustomFields->contextLabel
                     : $ticket->catalogItemName;
-                $hasCustomFieldsToShow = $ticket->isServiceRequest() && (
-                    ($displayCustomFields !== null && $displayCustomFields !== [])
-                    || ($displayCustomFields === null && $ticket->customFields !== null && $ticket->customFields !== [])
-                );
+                $hasCustomFieldsToShow = ($displayCustomFields !== null && $displayCustomFields !== [])
+                    || ($displayCustomFields === null && $ticket->customFields !== null && $ticket->customFields !== []);
                 ?>
                 <?php if ($hasCustomFieldsToShow): ?>
                     <div class="mt-lg">
                         <h3 class="custom-fields-heading">
-                            <?= _e('tickets.show.custom_fields_heading') ?>
+                            <?= $ticket->isServiceRequest()
+                                ? _e('tickets.show.custom_fields_heading')
+                                : _e('tickets.show.custom_fields_original_heading') ?>
                             <?php if ($customFieldsContext !== null && $customFieldsContext !== ''): ?>
                                 (<?= e($customFieldsContext) ?>)
                             <?php endif; ?>
@@ -1930,6 +1959,24 @@ if ($catalogItem !== null) {
                         <dt><?= _e('tickets.show.meta_number') ?></dt>
                         <dd class="text-mono"><?= e($ticket->ticketNumber) ?></dd>
 
+                        <?php if (!empty($ticketAliases)): ?>
+                            <dt><?= _e('tickets.reclassify.meta_previous_numbers') ?></dt>
+                            <dd>
+                                <div class="ticket-alias-list">
+                                    <?php foreach ($ticketAliases as $aliasItem): ?>
+                                        <span class="badge badge-neutral text-mono"
+                                              title="<?= e(__('tickets.reclassify.alias_entry_tooltip', [
+                                                  'type'     => $aliasItem->previousType->label(),
+                                                  'datetime' => format_datetime($aliasItem->createdAt),
+                                                  'actor'    => $aliasItem->reclassifiedByName ?? __('tickets.common.default_sender_name'),
+                                              ])) ?>">
+                                            <?= e($aliasItem->aliasNumber) ?>
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            </dd>
+                        <?php endif; ?>
+
                         <dt><?= _e('tickets.show.meta_type') ?></dt>
                         <dd><?= e($ticket->type->label()) ?></dd>
 
@@ -1961,6 +2008,36 @@ if ($catalogItem !== null) {
                         <dt><?= _e('tickets.show.meta_updated_at') ?></dt>
                         <dd class="text-mono"><?= e(format_datetime($ticket->updatedAt, true)) ?></dd>
                     </dl>
+
+                    <?php if ($canReclassifyPermission && $reclassificationEligibility !== null): ?>
+                        <hr class="ticket-reclassify-divider">
+                        <?php if ($canReclassify && $reclassificationEligibility->targetType !== null): ?>
+                            <button type="button"
+                                    class="btn btn-outline btn-sm btn-block flex-row items-center gap-xs ticket-reclassify-trigger"
+                                    data-open-ticket-drawer="reclassify">
+                                <?= svg_icon('refresh-cw', ['class' => 'icon']) ?>
+                                <span>
+                                    <?= $reclassificationEligibility->targetType === TicketType::INCIDENT
+                                        ? _e('tickets.reclassify.btn_to_incident')
+                                        : _e('tickets.reclassify.btn_to_request') ?>
+                                </span>
+                            </button>
+                        <?php elseif (!empty($reclassificationEligibility->blockingReasons)): ?>
+                            <?php
+                            $blockLabels = array_map(
+                                static fn(string $code): string => __('tickets.reclassify.block_reason.' . $code),
+                                $reclassificationEligibility->blockingReasons
+                            );
+                            ?>
+                            <div class="ticket-reclassify-block-note text-xs text-muted">
+                                <?= svg_icon('lock', ['class' => 'icon']) ?>
+                                <span>
+                                    <strong><?= _e('tickets.reclassify.blocked_heading') ?></strong>
+                                    <?= e(implode(' · ', $blockLabels)) ?>
+                                </span>
+                            </div>
+                        <?php endif; ?>
+                    <?php endif; ?>
 
                     <?php $canLeadThisCenter = isset($canLeadTicketCenter) ? (bool) $canLeadTicketCenter : true; ?>
                     <?php if (!$isReadOnly && $hasStaffCenterAccess && $canLeadThisCenter && \App\Core\Session::hasPermission('sla.override') && !empty($impacts) && !empty($urgencies)): ?>
@@ -2036,19 +2113,30 @@ if ($catalogItem !== null) {
                 </div>
             </details>
 
-            <!-- Konsolidierte Karte: Eskalation & Verknüpfungen (Großstörungen/Wartung, Problem RCA, Major Incident) -->
+            <!-- Konsolidierte Karte: Eskalation & Verknüpfungen (Geführter Einstieg, Major Incident, Problem RCA, Change RfC & Broadcasts) -->
             <?php
             $linkedBroadcasts = $linkedBroadcasts ?? [];
             $activeBroadcasts = $activeBroadcasts ?? [];
+            $isMajorModuleEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS);
+            $isProblemModuleEnabled = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT);
+            $isChangeModuleEnabledView = is_module_enabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
             $canViewMajorSection = $hasStaffCenterAccess && \App\Core\Session::hasPermission('major_incident.view');
             $canViewProblemSection = $hasStaffCenterAccess && \App\Core\Session::hasPermission('problem.view');
+            $canDeclareMajorAction = $canWorkTicket && ($canLeadTicketCenter ?? true) && \App\Core\Session::hasPermission('major_incident.declare');
+            $canCreateProblemAction = $canWorkTicket && \App\Core\Session::hasPermission('problem.create');
+            $canLinkProblemAction = $canWorkTicket && \App\Core\Session::hasPermission('problem.link_incident');
             $showBroadcastsSection = ($hasStaffCenterAccess && is_module_enabled(\App\Enums\SystemModule::STATUS_PAGE)) || $linkedBroadcasts !== [];
-            $showProblemSection = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT) && $canViewProblemSection && ($ticket->isIncident() || ($linkedProblem ?? null) !== null);
-            $showMajorSection = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS) && $canViewMajorSection && ($ticket->isIncident() || ($majorIncident ?? null) !== null);
+            $showProblemSection = $isProblemModuleEnabled && $canViewProblemSection && ($ticket->isIncident() || ($linkedProblem ?? null) !== null);
+            $showMajorSection = $isMajorModuleEnabled && $canViewMajorSection && ($ticket->isIncident() || ($majorIncident ?? null) !== null);
+            $showGuidedRequestEscalation = $ticket->isServiceRequest()
+                && $canReclassifyPermission
+                && ($isMajorModuleEnabled || $isProblemModuleEnabled);
+            $showChangeSection = $isChangeModuleEnabledView && ($canViewChanges || $canCreateChange);
             $hasActiveProblem = ($linkedProblem ?? null) !== null;
             $hasActiveMajor = ($majorIncident ?? null) !== null;
-            $hasEscalationCard = $showBroadcastsSection || $showProblemSection || $showMajorSection;
-            $isEscalationOpen = $hasActiveProblem || $hasActiveMajor;
+            $hasLinkedChanges = $linkedChanges !== [];
+            $hasEscalationCard = $showBroadcastsSection || $showProblemSection || $showMajorSection || $showGuidedRequestEscalation || $showChangeSection;
+            $isEscalationOpen = $hasActiveProblem || $hasActiveMajor || $hasLinkedChanges;
             ?>
             <?php if ($hasEscalationCard): ?>
                 <details class="card card-collapsible" id="ticket-escalations-card" <?= $isEscalationOpen ? 'open' : '' ?>>
@@ -2064,6 +2152,9 @@ if ($catalogItem !== null) {
                             <?php if ($hasActiveProblem): ?>
                                 <span class="badge <?= e($linkedProblem->status->badgeClass()) ?>"><?= e($linkedProblem->problemNumber) ?></span>
                             <?php endif; ?>
+                            <?php if ($hasLinkedChanges): ?>
+                                <span class="badge badge-info"><?= _e('tickets.reclassify.changes_count_badge', ['count' => count($linkedChanges)]) ?></span>
+                            <?php endif; ?>
                             <?php if ($linkedBroadcasts !== []): ?>
                                 <span class="badge badge-warning"><?= _e('tickets.show.broadcasts_linked_badge', ['count' => count($linkedBroadcasts)]) ?></span>
                             <?php endif; ?>
@@ -2071,6 +2162,161 @@ if ($catalogItem !== null) {
                     </summary>
 
                     <div class="card-collapsible-content ticket-escalation-stack">
+                        <?php if ($showGuidedRequestEscalation): ?>
+                            <div class="ticket-escalation-section ticket-escalation-guided-box" data-reclassify-escalation="true">
+                                <div class="ticket-escalation-section-title">
+                                    <?= svg_icon('refresh-cw', ['class' => 'icon']) ?>
+                                    <span><?= _e('tickets.reclassify.guided_heading') ?></span>
+                                </div>
+                                <?php if ($canReclassify): ?>
+                                    <p class="text-muted text-xs mt-none mb-sm">
+                                        <?= _e('tickets.reclassify.guided_intro') ?>
+                                    </p>
+                                    <div class="ticket-escalation-actions">
+                                        <button type="button" class="btn btn-outline btn-xs btn-block" data-open-ticket-drawer="reclassify">
+                                            <?= svg_icon('refresh-cw', ['class' => 'icon']) ?> <?= _e('tickets.reclassify.btn_to_incident') ?>
+                                        </button>
+
+                                        <?php if ($isMajorModuleEnabled && $canDeclareMajorAction): ?>
+                                            <button type="button" class="btn btn-danger btn-xs btn-block" data-reclassify-toggle-target="reclassify-major-form">
+                                                <?= svg_icon('zap', ['class' => 'icon']) ?> <?= _e('tickets.reclassify.btn_reclassify_and_major') ?>
+                                            </button>
+                                            <form id="reclassify-major-form"
+                                                  method="post"
+                                                  action="/tickets/<?= (int) $ticket->id ?>/reclassify-and-declare-major"
+                                                  class="ticket-escalation-inline-form is-hidden">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="version" value="<?= (int) $ticket->version ?>">
+
+                                                <div class="form-group mb-xs">
+                                                    <label for="reclass-major-reason" class="text-xs text-bold"><?= _e('tickets.reclassify.field_reason_label') ?> *</label>
+                                                    <textarea id="reclass-major-reason" name="reason" rows="2" class="form-control form-control-sm" required minlength="10" placeholder="<?= _e('tickets.reclassify.field_reason_ph_to_incident') ?>"></textarea>
+                                                </div>
+
+                                                <div class="form-group mb-xs">
+                                                    <label for="reclass-major-impact" class="text-xs text-bold"><?= _e('tickets.show.major_impact_field') ?> *</label>
+                                                    <textarea id="reclass-major-impact" name="business_impact" rows="2" class="form-control form-control-sm" required minlength="5" placeholder="<?= _e('tickets.show.major_impact_placeholder') ?>"></textarea>
+                                                </div>
+
+                                                <div class="form-group mb-xs">
+                                                    <label for="reclass-major-bridge" class="text-xs text-bold"><?= _e('tickets.show.major_bridge_field') ?></label>
+                                                    <input type="url" id="reclass-major-bridge" name="bridge_url" class="form-control form-control-sm" placeholder="https://teams.microsoft.com/...">
+                                                </div>
+
+                                                <div class="form-group mb-xs">
+                                                    <label for="reclass-major-interval" class="text-xs text-bold"><?= _e('tickets.show.major_interval_field') ?></label>
+                                                    <select id="reclass-major-interval" name="broadcast_interval_minutes" class="form-control form-control-sm">
+                                                        <option value="15"><?= _e('tickets.show.major_interval_15') ?></option>
+                                                        <option value="30" selected><?= _e('tickets.show.major_interval_30') ?></option>
+                                                        <option value="60"><?= _e('tickets.show.major_interval_60') ?></option>
+                                                    </select>
+                                                </div>
+
+                                                <div class="ticket-reclassify-options mb-sm">
+                                                    <?php if ($isConfidentialCenter): ?>
+                                                        <input type="hidden" name="sync_status_page" value="0">
+                                                        <div class="text-xs text-muted flex-row items-center gap-xs">
+                                                            <?= svg_icon('lock', ['class' => 'icon']) ?>
+                                                            <span><?= _e('tickets.reclassify.confidential_no_status_page') ?></span>
+                                                        </div>
+                                                    <?php else: ?>
+                                                        <label class="ticket-reclassify-checkbox text-xs">
+                                                            <input type="checkbox" name="sync_status_page" value="1" checked>
+                                                            <span><?= _e('tickets.show.major_sync_status_page') ?></span>
+                                                        </label>
+                                                    <?php endif; ?>
+                                                    <label class="ticket-reclassify-checkbox text-xs">
+                                                        <input type="checkbox" name="broadcast_webhook" value="1" checked>
+                                                        <span><?= _e('tickets.show.major_broadcast_webhook') ?></span>
+                                                    </label>
+                                                    <label class="ticket-reclassify-checkbox text-xs">
+                                                        <input type="checkbox" name="notify_requester" value="1" checked>
+                                                        <span><?= _e('tickets.reclassify.field_notify_requester') ?></span>
+                                                    </label>
+                                                </div>
+
+                                                <button type="submit"
+                                                        class="btn btn-danger btn-xs btn-block"
+                                                        data-confirm="<?= _e('tickets.reclassify.confirm_major') ?>"
+                                                        data-confirm-title="<?= _e('tickets.reclassify.confirm_major_title') ?>"
+                                                        data-confirm-type="danger"
+                                                        data-confirm-btn="<?= _e('tickets.reclassify.btn_reclassify_and_major') ?>">
+                                                    <?= _e('tickets.reclassify.submit_reclassify_and_major') ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <?php if ($isProblemModuleEnabled && $canCreateProblemAction): ?>
+                                            <button type="button" class="btn btn-outline btn-xs btn-block" data-reclassify-toggle-target="reclassify-problem-create-form">
+                                                <?= svg_icon('git-branch', ['class' => 'icon']) ?> <?= _e('tickets.reclassify.btn_reclassify_and_problem_create') ?>
+                                            </button>
+                                            <form id="reclassify-problem-create-form"
+                                                  method="post"
+                                                  action="/tickets/<?= (int) $ticket->id ?>/reclassify-and-problem"
+                                                  class="ticket-escalation-inline-form is-hidden">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="version" value="<?= (int) $ticket->version ?>">
+                                                <input type="hidden" name="mode" value="create">
+                                                <div class="form-group mb-xs">
+                                                    <label for="reclass-prb-create-reason" class="text-xs text-bold"><?= _e('tickets.reclassify.field_reason_label') ?> *</label>
+                                                    <textarea id="reclass-prb-create-reason" name="reason" rows="2" class="form-control form-control-sm" required minlength="10" placeholder="<?= _e('tickets.reclassify.field_reason_ph_to_incident') ?>"></textarea>
+                                                </div>
+                                                <label class="ticket-reclassify-checkbox text-xs mb-sm">
+                                                    <input type="checkbox" name="notify_requester" value="1" checked>
+                                                    <span><?= _e('tickets.reclassify.field_notify_requester') ?></span>
+                                                </label>
+                                                <button type="submit" class="btn btn-secondary btn-xs btn-block">
+                                                    <?= _e('tickets.reclassify.submit_reclassify_and_problem_create') ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <?php if ($isProblemModuleEnabled && $canLinkProblemAction): ?>
+                                            <button type="button" class="btn btn-outline btn-xs btn-block" data-reclassify-toggle-target="reclassify-problem-link-form">
+                                                <?= svg_icon('link', ['class' => 'icon']) ?> <?= _e('tickets.reclassify.btn_reclassify_and_problem_link') ?>
+                                            </button>
+                                            <form id="reclassify-problem-link-form"
+                                                  method="post"
+                                                  action="/tickets/<?= (int) $ticket->id ?>/reclassify-and-problem"
+                                                  class="ticket-escalation-inline-form is-hidden">
+                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                <input type="hidden" name="version" value="<?= (int) $ticket->version ?>">
+                                                <input type="hidden" name="mode" value="link">
+                                                <div class="form-group mb-xs">
+                                                    <label for="reclass-prb-number" class="text-xs text-bold"><?= _e('tickets.reclassify.field_problem_number_label') ?> *</label>
+                                                    <input type="text" id="reclass-prb-number" name="problem_number" class="form-control form-control-sm" required placeholder="<?= _e('tickets.show.problem_link_placeholder') ?>">
+                                                </div>
+                                                <div class="form-group mb-xs">
+                                                    <label for="reclass-prb-link-reason" class="text-xs text-bold"><?= _e('tickets.reclassify.field_reason_label') ?> *</label>
+                                                    <textarea id="reclass-prb-link-reason" name="reason" rows="2" class="form-control form-control-sm" required minlength="10" placeholder="<?= _e('tickets.reclassify.field_reason_ph_to_incident') ?>"></textarea>
+                                                </div>
+                                                <label class="ticket-reclassify-checkbox text-xs mb-sm">
+                                                    <input type="checkbox" name="notify_requester" value="1" checked>
+                                                    <span><?= _e('tickets.reclassify.field_notify_requester') ?></span>
+                                                </label>
+                                                <button type="submit" class="btn btn-secondary btn-xs btn-block">
+                                                    <?= _e('tickets.reclassify.submit_reclassify_and_problem_link') ?>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                <?php elseif ($reclassificationEligibility !== null && !empty($reclassificationEligibility->blockingReasons)): ?>
+                                    <?php
+                                    $guidedBlockLabels = array_map(
+                                        static fn(string $code): string => __('tickets.reclassify.block_reason.' . $code),
+                                        $reclassificationEligibility->blockingReasons
+                                    );
+                                    ?>
+                                    <div class="ticket-reclassify-block-note text-xs text-muted">
+                                        <?= svg_icon('lock', ['class' => 'icon']) ?>
+                                        <span>
+                                            <strong><?= _e('tickets.reclassify.blocked_heading') ?></strong>
+                                            <?= e(implode(' · ', $guidedBlockLabels)) ?>
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                         <?php if ($showMajorSection): ?>
                             <div class="ticket-escalation-section">
                                 <div class="ticket-escalation-section-title">
@@ -2241,6 +2487,42 @@ if ($catalogItem !== null) {
                                 <?php endif; ?>
                             </div>
                         <?php endif; ?>
+
+                        <?php if ($showChangeSection): ?>
+                            <div class="ticket-escalation-section" id="ticket-linked-changes-section">
+                                <div class="ticket-escalation-section-title">
+                                    <?= svg_icon('git-pull-request', ['class' => 'icon']) ?>
+                                    <span><?= _e('tickets.reclassify.change_heading') ?></span>
+                                </div>
+                                <?php if ($linkedChanges !== []): ?>
+                                    <ul class="ticket-linked-change-list">
+                                        <?php foreach ($linkedChanges as $chg): ?>
+                                            <?php $chgPhase = ChangePhase::tryFrom((string) ($chg['change_phase'] ?? '')); ?>
+                                            <li class="ticket-linked-change-item">
+                                                <div class="flex-between items-center gap-xs">
+                                                    <a href="/changes/<?= (int) $chg['id'] ?>" class="ticket-linked-change-link text-mono text-bold">
+                                                        <?= e($chg['change_number']) ?>
+                                                    </a>
+                                                    <?php if ($chgPhase !== null): ?>
+                                                        <span class="badge <?= e($chgPhase->badgeClass()) ?>"><?= e($chgPhase->label()) ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <div class="text-xs text-muted ticket-linked-change-meta">
+                                                    <?= e($chg['title']) ?>
+                                                </div>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else: ?>
+                                    <p class="text-muted text-xs mt-none mb-sm"><?= _e('tickets.reclassify.change_empty') ?></p>
+                                <?php endif; ?>
+                                <?php if ($canCreateChange): ?>
+                                    <a href="/changes/create?ticket_id=<?= (int) $ticket->id ?>" class="btn btn-outline btn-xs btn-block">
+                                        <?= svg_icon('plus', ['class' => 'icon']) ?> <?= _e('tickets.reclassify.change_create_btn') ?>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </details>
             <?php endif; ?>
@@ -2367,7 +2649,7 @@ if ($catalogItem !== null) {
     $canTransferSc = !$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
     $canExecuteMacro = !$isReadOnly && $hasStaffCenterAccess && $isCannedMacrosModuleEnabled && \App\Core\Session::hasPermission('macro.use') && !empty($availableMacros);
     ?>
-    <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval): ?>
+    <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval || $canReclassify): ?>
         <div class="ticket-sticky-footer-wrap" id="ticket-action-bar-wrap">
             <!-- Ausklappbarer Drawer für Aktions-Panels (Status-Details, Zuweisen, Service-Center, Hinzuziehen, Genehmigung, Makros) -->
             <div class="ticket-sticky-footer-drawer" id="ticket-action-drawer">
@@ -2520,6 +2802,166 @@ if ($catalogItem !== null) {
                                 <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-transfer-drawer" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
                                 <button type="submit" class="btn btn-primary btn-sm" data-confirm="<?= _e('tickets.show.drawer_transfer_confirm') ?>" data-confirm-title="<?= _e('tickets.show.drawer_transfer_confirm_title') ?>" data-confirm-type="warning" data-confirm-btn="<?= _e('tickets.show.drawer_transfer_btn') ?>">
                                     <?= _e('tickets.show.drawer_transfer_btn') ?>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($canReclassify && $reclassificationEligibility !== null && $reclassificationEligibility->targetType !== null): ?>
+                    <?php
+                    $reclassTargetType = $reclassificationEligibility->targetType;
+                    $canAdjustSlaOnReclassify = !$isReadOnly
+                        && $hasStaffCenterAccess
+                        && ($canLeadTicketCenter ?? false)
+                        && \App\Core\Session::hasPermission('sla.override');
+                    ?>
+                    <div id="drawer-panel-reclassify"
+                         class="ticket-drawer-panel ticket-drawer-panel-right ticket-drawer-panel-wide is-hidden"
+                         data-use-hidden-class="1"
+                         data-reclassify-drawer="true"
+                         data-target-type="<?= e($reclassTargetType->value) ?>">
+                        <form method="post"
+                              action="/tickets/<?= (int) $ticket->id ?>/reclassify"
+                              id="form-sticky-reclassify"
+                              class="form-stack">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <input type="hidden" name="version" value="<?= (int) $ticket->version ?>">
+                            <input type="hidden" name="target_type" value="<?= e($reclassTargetType->value) ?>">
+
+                            <div class="flex-between items-center mb-sm">
+                                <h4 class="ticket-drawer-title">
+                                    <?= svg_icon('refresh-cw', ['class' => 'icon']) ?>
+                                    <?= $reclassTargetType === TicketType::INCIDENT
+                                        ? _e('tickets.reclassify.drawer_heading_to_incident')
+                                        : _e('tickets.reclassify.drawer_heading_to_request') ?>
+                                </h4>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-reclassify-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                            </div>
+
+                            <div class="ticket-reclassify-summary">
+                                <span class="badge badge-neutral text-mono"><?= e($ticket->ticketNumber) ?></span>
+                                <span class="badge <?= e($ticket->type->badgeClass()) ?>"><?= e($ticket->type->label()) ?></span>
+                                <?= svg_icon('arrow-right', ['class' => 'icon text-muted']) ?>
+                                <span class="badge badge-info text-mono"><?= e($reclassTargetType->prefix()) ?>#…</span>
+                                <span class="badge <?= e($reclassTargetType->badgeClass()) ?>"><?= e($reclassTargetType->label()) ?></span>
+                            </div>
+
+                            <?php if ($reclassTargetType === TicketType::INCIDENT && $ticket->isSlaExempt): ?>
+                                <div class="alert alert-info ticket-reclassify-sla-hint mb-none" role="status">
+                                    <?= svg_icon('clock', ['class' => 'icon']) ?>
+                                    <span><?= _e('tickets.reclassify.sla_auto_activate_hint') ?></span>
+                                </div>
+                            <?php endif; ?>
+
+                            <div class="ticket-reclassify-grid">
+                                <div class="form-group m-none">
+                                    <label for="reclassify-category" class="text-sm text-bold"><?= _e('tickets.show.meta_category') ?></label>
+                                    <?php if (!empty($reclassificationCategories)): ?>
+                                        <?php
+                                        $catNames = array_map(static fn($c): string => $c->name, $reclassificationCategories);
+                                        $currentCatInList = in_array($ticket->category, $catNames, true);
+                                        ?>
+                                        <select id="reclassify-category" name="category" class="form-control form-control-sm" data-searchable="true">
+                                            <?php if (!$currentCatInList && $ticket->category !== ''): ?>
+                                                <option value="<?= e($ticket->category) ?>" selected><?= e($ticket->category) ?></option>
+                                            <?php endif; ?>
+                                            <?php foreach ($reclassificationCategories as $catOpt): ?>
+                                                <option value="<?= e($catOpt->name) ?>" <?= $ticket->category === $catOpt->name ? 'selected' : '' ?>>
+                                                    <?= e($catOpt->name) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    <?php else: ?>
+                                        <input type="text" id="reclassify-category" name="category" class="form-control form-control-sm" value="<?= e($ticket->category) ?>" maxlength="120">
+                                    <?php endif; ?>
+                                </div>
+
+                                <?php if ($reclassTargetType === TicketType::SERVICE_REQUEST && !empty($reclassificationCatalogItems)): ?>
+                                    <div class="form-group m-none">
+                                        <label for="reclassify-catalog-item" class="text-sm text-bold"><?= _e('tickets.reclassify.field_catalog_item_label') ?></label>
+                                        <select id="reclassify-catalog-item" name="catalog_item_id" class="form-control form-control-sm" data-searchable="true" data-reclassify-catalog-select="true">
+                                            <option value=""><?= _e('tickets.reclassify.field_catalog_item_none') ?></option>
+                                            <?php foreach ($reclassificationCatalogItems as $tplOpt): ?>
+                                                <option value="<?= (int) $tplOpt->id ?>"
+                                                        data-sla-exempt="<?= $tplOpt->isSlaEnabled ? '0' : '1' ?>"
+                                                        <?= $ticket->catalogItemId === $tplOpt->id ? 'selected' : '' ?>>
+                                                    <?= e($tplOpt->name) ?><?= !$tplOpt->isSlaEnabled ? ' (' . __('tickets.show.sla_exempt_compact_badge') . ')' : '' ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <small id="reclassify-catalog-sla-hint" class="text-muted form-hint is-hidden">
+                                            <?= _e('tickets.reclassify.catalog_sla_exempt_hint') ?>
+                                        </small>
+                                    </div>
+                                <?php endif; ?>
+
+                                <?php if ($canAdjustSlaOnReclassify && !empty($impacts) && !empty($urgencies)): ?>
+                                    <div class="form-group m-none">
+                                        <label for="reclassify-impact" class="text-sm text-bold"><?= _e('tickets.show.meta_impact') ?></label>
+                                        <select id="reclassify-impact" name="impact" class="form-control form-control-sm" data-reclassify-impact="true">
+                                            <?php foreach ($impacts as $impOpt): ?>
+                                                <option value="<?= e($impOpt->value) ?>" <?= $ticket->impact === $impOpt ? 'selected' : '' ?>>
+                                                    <?= e($impOpt->label()) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group m-none">
+                                        <label for="reclassify-urgency" class="text-sm text-bold"><?= _e('tickets.show.meta_urgency') ?></label>
+                                        <select id="reclassify-urgency" name="urgency" class="form-control form-control-sm" data-reclassify-urgency="true">
+                                            <?php foreach ($urgencies as $urgOpt): ?>
+                                                <option value="<?= e($urgOpt->value) ?>" <?= $ticket->urgency === $urgOpt ? 'selected' : '' ?>>
+                                                    <?= e($urgOpt->label()) ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <div class="mt-xs text-xs text-muted flex-row items-center gap-xs">
+                                            <span><?= _e('tickets.reclassify.priority_preview_label') ?></span>
+                                            <span id="reclassify-priority-preview" class="badge <?= e($ticket->priority->badgeClass()) ?>">
+                                                <?= e($ticket->priority->label()) ?>
+                                            </span>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="form-group m-none">
+                                <label for="reclassify-reason" class="text-sm text-bold"><?= _e('tickets.reclassify.field_reason_label') ?> *</label>
+                                <textarea id="reclassify-reason"
+                                          name="reason"
+                                          rows="2"
+                                          class="form-control"
+                                          required
+                                          minlength="10"
+                                          placeholder="<?= $reclassTargetType === TicketType::INCIDENT
+                                              ? _e('tickets.reclassify.field_reason_ph_to_incident')
+                                              : _e('tickets.reclassify.field_reason_ph_to_request') ?>"></textarea>
+                            </div>
+
+                            <div class="ticket-reclassify-options">
+                                <label class="ticket-reclassify-checkbox text-sm">
+                                    <input type="checkbox" name="add_public_comment" value="1" checked>
+                                    <span><?= _e('tickets.reclassify.field_add_public_comment') ?></span>
+                                </label>
+                                <label class="ticket-reclassify-checkbox text-sm">
+                                    <input type="checkbox" name="notify_requester" value="1" checked>
+                                    <span><?= _e('tickets.reclassify.field_notify_requester') ?></span>
+                                </label>
+                            </div>
+
+                            <div class="ticket-drawer-actions">
+                                <button type="button" class="btn btn-outline btn-sm" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
+                                <button type="submit"
+                                        class="btn btn-primary btn-sm"
+                                        data-confirm="<?= $reclassTargetType === TicketType::INCIDENT
+                                            ? _e('tickets.reclassify.confirm_to_incident')
+                                            : _e('tickets.reclassify.confirm_to_request') ?>"
+                                        data-confirm-title="<?= _e('tickets.reclassify.confirm_title') ?>"
+                                        data-confirm-type="warning"
+                                        data-confirm-btn="<?= _e('tickets.reclassify.submit_btn') ?>">
+                                    <?= svg_icon('refresh-cw', ['class' => 'icon']) ?> <?= _e('tickets.reclassify.submit_btn') ?>
                                 </button>
                             </div>
                         </form>

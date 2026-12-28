@@ -567,15 +567,22 @@ class ProblemService
     // 2. VERKNÜPFUNGEN (INCIDENTS, CMDB-ASSETS, KEDB & CHANGES) & ABFRAGEN
     // =========================================================================
 
-    public function linkIncident(LinkIncidentDto $dto, ?string $ip = null, ?string $ua = null): void
-    {
+    public function linkIncident(
+        LinkIncidentDto $dto,
+        ?string $ip = null,
+        ?string $ua = null,
+        bool $inExternalTransaction = false,
+    ): void {
         $problem = $this->problemRepository->findById($dto->problemId);
         if ($problem === null) {
             throw new NotFoundException("Problem #{$dto->problemId} nicht gefunden.");
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);
-        $this->pdo->beginTransaction();
+        $ownTx = !$inExternalTransaction && !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
         try {
             $this->problemLinkRepository->linkIncident($dto->problemId, $dto->incidentId, $dto->actorUserId, $now);
 
@@ -604,9 +611,11 @@ class ProblemService
                 userAgent:   $ua,
             ), $now);
 
-            $this->pdo->commit();
+            if ($ownTx) {
+                $this->pdo->commit();
+            }
         } catch (Throwable $e) {
-            if ($this->pdo->inTransaction()) {
+            if ($ownTx && $this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;

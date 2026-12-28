@@ -132,6 +132,9 @@ In ServiceAnker werden Vorgangsnummern nach einem einheitlichen Schema geführt:
 * **Changes (Änderungen):** `CHG#YYYY-MM-DD-lfd.Nummer` (z. B. `CHG#2026-10-27-0003`)
 * **IRM-Aufträge (Berechtigungen):** `IRM#YYYY-MM-DD-lfd.Nummer` (z. B. `IRM#2026-10-27-0004`)
 
+> [!NOTE]
+> **Umklassifizierung & alte Ticketnummern:** Stuft der Support eine Service-Anfrage (`SRQ#`) später als Störung (`INC#`) um – oder umgekehrt –, erhält dein Vorgang eine neue typkonforme Nummer und du wirst auf Wunsch per E-Mail informiert. Deine **bisherige Nummer bleibt dauerhaft gültig**: Antworten auf ältere E-Mails, Suchen nach der alten Nummer sowie Direktlinks finden dein Ticket weiterhin automatisch.
+
 ---
 
 ## 4. Serviceanfrage stellen (Service Request über Katalog)

@@ -937,27 +937,48 @@ class ChangeManagementRepository
     }
 
     /**
-     * @return list<array{id: int, change_number: string, title: string, change_phase: string, planned_start_at: string}>
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return list<array{id: int, change_number: string, title: string, change_phase: string, risk_level: string, planned_start_at: string, service_center_id: ?int}>
      */
-    public function findChangesForTicket(int $ticketId): array
-    {
-        $stmt = $this->pdo->prepare("
-            SELECT c.`id`, c.`change_number`, c.`title`, c.`change_phase`, c.`planned_start_at`
+    public function findChangesForTicket(
+        int $ticketId,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+    ): array {
+        $sql = "
+            SELECT c.`id`, c.`change_number`, c.`title`, c.`change_phase`, c.`risk_level`, c.`planned_start_at`, c.`service_center_id`
             FROM `change_ticket_links` ctl
             INNER JOIN `changes` c ON c.`id` = ctl.`change_id`
             WHERE ctl.`ticket_id` = :tid
-            ORDER BY c.`planned_start_at` DESC
-        ");
-        $stmt->execute([':tid' => $ticketId]);
+        ";
+        $params = [':tid' => $ticketId];
+
+        $this->appendConfidentialCenterScope(
+            sql:                     $sql,
+            params:                  $params,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            alias:                   'c',
+            prefix:                  'cft_sc',
+            viewerUserId:            $viewerUserId,
+        );
+
+        $sql .= " ORDER BY c.`planned_start_at` DESC, c.`id` DESC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
 
         $items = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $items[] = [
-                'id'               => (int) $row['id'],
-                'change_number'    => (string) $row['change_number'],
-                'title'            => (string) $row['title'],
-                'change_phase'     => (string) $row['change_phase'],
-                'planned_start_at' => (string) $row['planned_start_at'],
+                'id'                => (int) $row['id'],
+                'change_number'     => (string) $row['change_number'],
+                'title'             => (string) $row['title'],
+                'change_phase'      => (string) $row['change_phase'],
+                'risk_level'        => (string) ($row['risk_level'] ?? 'low'),
+                'planned_start_at'  => (string) $row['planned_start_at'],
+                'service_center_id' => isset($row['service_center_id']) && $row['service_center_id'] !== null
+                    ? (int) $row['service_center_id']
+                    : null,
             ];
         }
 

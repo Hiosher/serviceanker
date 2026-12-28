@@ -100,16 +100,60 @@ class TicketRepository
         return is_array($row) ? $this->tryHydrateTicket($row) : null;
     }
 
-    public function findByTicketNumber(string $ticketNumber): ?Ticket
+    public function findByExactTicketNumber(string $ticketNumber): ?Ticket
     {
+        $normalized = strtoupper(trim($ticketNumber));
+        if ($normalized === '') {
+            return null;
+        }
+
         $stmt = $this->pdo->prepare(
             $this->baseTicketSelectSql()
-            . " WHERE t.`ticket_number` = :ticket_number AND t.`type` IN (" . $this->validTicketTypesSql() . ") LIMIT 1"
+            . " WHERE UPPER(t.`ticket_number`) = :ticket_number AND t.`type` IN (" . $this->validTicketTypesSql() . ") LIMIT 1"
         );
-        $stmt->execute([':ticket_number' => $ticketNumber]);
+        $stmt->execute([':ticket_number' => $normalized]);
 
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return is_array($row) ? $this->tryHydrateTicket($row) : null;
+    }
+
+    public function findByTicketNumber(string $ticketNumber): ?Ticket
+    {
+        $normalized = strtoupper(trim($ticketNumber));
+        if ($normalized === '') {
+            return null;
+        }
+
+        $stmt = $this->pdo->prepare(
+            $this->baseTicketSelectSql()
+            . " WHERE UPPER(t.`ticket_number`) = :ticket_number AND t.`type` IN (" . $this->validTicketTypesSql() . ") LIMIT 1"
+        );
+        $stmt->execute([':ticket_number' => $normalized]);
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (is_array($row)) {
+            return $this->tryHydrateTicket($row);
+        }
+
+        if ($this->hasNumberAliasesTable()) {
+            try {
+                $aliasStmt = $this->pdo->prepare("
+                    SELECT `ticket_id`
+                    FROM `ticket_number_aliases`
+                    WHERE UPPER(`alias_number`) = :alias_number
+                    LIMIT 1
+                ");
+                $aliasStmt->execute([':alias_number' => $normalized]);
+                $aliasTicketId = $aliasStmt->fetchColumn();
+                if ($aliasTicketId !== false && (int) $aliasTicketId > 0) {
+                    return $this->findById((int) $aliasTicketId);
+                }
+            } catch (\Throwable) {
+                // Toleranter Fallback bei Mock-PDOs in isolierten Unit-Tests
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -251,6 +295,12 @@ class TicketRepository
                 $params[':q4'] = $q;
                 $params[':q5'] = $q;
                 $params[':q6'] = $q;
+            }
+
+            if ($this->hasNumberAliasesTable()) {
+                $lowerEscaped = function_exists('mb_strtolower') ? mb_strtolower($escaped, 'UTF-8') : strtolower($escaped);
+                $searchClauses[] = "EXISTS (SELECT 1 FROM `ticket_number_aliases` tna_s WHERE tna_s.`ticket_id` = t.`id` AND LOWER(tna_s.`alias_number`) LIKE :q_alias ESCAPE '!')";
+                $params[':q_alias'] = '%' . $lowerEscaped . '%';
             }
 
             $where .= " AND (" . implode(' OR ', $searchClauses) . ")";
@@ -494,21 +544,25 @@ class TicketRepository
 
     /**
      * Ermittelt die nächste fortlaufende Ticketnummer für das gegebene Präfix und Datum.
-     * Format: PREFIX#YYYY-MM-DD-lfd.Nummer (z. B. SRQ#2026-10-27-0001, INC#2026-10-27-0001)
+     * Format: PREFIX#YYYY-MM-DD-lfd.Nummer (z. B. SRQ#2026-10-27-0001, INC#2026-10-27-0001).
+     * Berücksichtigt sowohl aktive `tickets.ticket_number` als auch archivierte `ticket_number_aliases.alias_number` (F-117),
+     * sodass eine historische Vorgangsnummer niemals erneut vergeben wird.
      */
     public function nextTicketNumber(string $prefix, DateTimeImmutable $date): string
     {
         $cleanPrefix = strtoupper(trim($prefix));
         $utc = $this->utc ?? new DateTimeZone('UTC');
         $dayStr = $date->setTimezone($utc)->format('Y-m-d');
-        $pattern = $cleanPrefix . '#' . $dayStr . '-%';
+        $escapedPrefix = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $cleanPrefix);
+        $escapedDay = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $dayStr);
+        $pattern = $escapedPrefix . '#' . $escapedDay . '-%';
 
         $maxSeq = 0;
         try {
             $stmt = $this->pdo->prepare("
                 SELECT `ticket_number`
                 FROM `tickets`
-                WHERE `ticket_number` LIKE :pattern
+                WHERE `ticket_number` LIKE :pattern ESCAPE '!'
                 ORDER BY `id` DESC
             ");
             if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
@@ -526,6 +580,31 @@ class TicketRepository
             }
         } catch (\Throwable) {
             // Toleranter Fallback für Mock-PDOs in Unit-Tests
+        }
+
+        if ($this->hasNumberAliasesTable()) {
+            try {
+                $aliasStmt = $this->pdo->prepare("
+                    SELECT `alias_number`
+                    FROM `ticket_number_aliases`
+                    WHERE `alias_number` LIKE :alias_pattern ESCAPE '!'
+                ");
+                if ($aliasStmt !== false && $aliasStmt->execute([':alias_pattern' => $pattern])) {
+                    $aliasRows = $aliasStmt->fetchAll(PDO::FETCH_COLUMN);
+                    if (is_array($aliasRows)) {
+                        foreach ($aliasRows as $aliasNum) {
+                            if (preg_match('/-(\d+)$/', (string) $aliasNum, $matches)) {
+                                $val = (int) $matches[1];
+                                if ($val > $maxSeq) {
+                                    $maxSeq = $val;
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable) {
+                // Toleranter Fallback für Mock-PDOs / noch nicht migrierte Schemas in isolierten Tests
+            }
         }
 
         $nextSeq = $maxSeq + 1;
@@ -1402,6 +1481,133 @@ class TicketRepository
     }
 
     /**
+     * Führt eine atomare In-Place-Umklassifizierung (SRQ# <-> INC#) inkl. neuer Vorgangsnummer,
+     * Kategorie, optionaler Katalogvorlage sowie Prioritäts-/SLA-Aktualisierung unter Optimistic Locking aus (F-117).
+     */
+    public function updateReclassificationWithOptimisticLock(
+        int $ticketId,
+        string $newTicketNumber,
+        TicketType $newType,
+        string $category,
+        ?int $catalogItemId,
+        Impact $impact,
+        Urgency $urgency,
+        Priority $priority,
+        ?int $slaProfileId,
+        ?DateTimeImmutable $firstResponseDueAtUtc,
+        ?DateTimeImmutable $resolutionDueAtUtc,
+        bool $isSlaExempt,
+        int $expectedVersion,
+        DateTimeImmutable $nowUtc,
+    ): bool {
+        $stmt = $this->pdo->prepare("
+            UPDATE `tickets`
+            SET `ticket_number`         = :ticket_number,
+                `type`                  = :type,
+                `category`              = :category,
+                `catalog_item_id`       = :catalog_item_id,
+                `impact`                = :impact,
+                `urgency`               = :urgency,
+                `priority`              = :priority,
+                `sla_profile_id`        = :sla_profile_id,
+                `first_response_due_at` = :first_response_due_at,
+                `resolution_due_at`     = :resolution_due_at,
+                `is_sla_exempt`         = :is_sla_exempt,
+                `version`               = `version` + 1,
+                `updated_at`            = :updated_at
+            WHERE `id` = :id
+              AND `version` = :expected_version
+        ");
+
+        $stmt->execute([
+            ':ticket_number'         => $newTicketNumber,
+            ':type'                  => $newType->value,
+            ':category'              => $category,
+            ':catalog_item_id'       => $catalogItemId,
+            ':impact'                => $impact->value,
+            ':urgency'               => $urgency->value,
+            ':priority'              => $priority->value,
+            ':sla_profile_id'        => $slaProfileId,
+            ':first_response_due_at' => $firstResponseDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':resolution_due_at'     => $resolutionDueAtUtc?->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':is_sla_exempt'         => $isSlaExempt ? 1 : 0,
+            ':updated_at'            => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+            ':id'                    => $ticketId,
+            ':expected_version'      => $expectedVersion,
+        ]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    public function hasIrmEntitlementOrQueueLink(int $ticketId): bool
+    {
+        if ($this->hasOptionalTable('irm_user_entitlements')) {
+            $stmt = $this->pdo->prepare("SELECT 1 FROM `irm_user_entitlements` WHERE `ticket_id` = :tid LIMIT 1");
+            $stmt->execute([':tid' => $ticketId]);
+            if ($stmt->fetchColumn() !== false) {
+                return true;
+            }
+        }
+
+        if ($this->hasOptionalTable('irm_provisioning_queue')) {
+            $stmt = $this->pdo->prepare("SELECT 1 FROM `irm_provisioning_queue` WHERE `manual_ticket_id` = :tid LIMIT 1");
+            $stmt->execute([':tid' => $ticketId]);
+            if ($stmt->fetchColumn() !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasWorkflowSteps(int $ticketId): bool
+    {
+        if (!$this->hasOptionalTable('ticket_workflow_steps')) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare("SELECT 1 FROM `ticket_workflow_steps` WHERE `ticket_id` = :tid LIMIT 1");
+        $stmt->execute([':tid' => $ticketId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function hasChildTickets(int $ticketId): bool
+    {
+        $stmt = $this->pdo->prepare("SELECT 1 FROM `tickets` WHERE `master_ticket_id` = :tid LIMIT 1");
+        $stmt->execute([':tid' => $ticketId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function hasMajorIncidentRecord(int $ticketId): bool
+    {
+        if (!$this->hasOptionalTable('major_incidents')) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare("SELECT 1 FROM `major_incidents` WHERE `ticket_id` = :tid LIMIT 1");
+        $stmt->execute([':tid' => $ticketId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function hasProblemLink(int $ticketId): bool
+    {
+        if (!$this->hasOptionalTable('problem_incident_links')) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare("SELECT 1 FROM `problem_incident_links` WHERE `incident_id` = :tid LIMIT 1");
+        $stmt->execute([':tid' => $ticketId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function hasVulnerabilityLink(int $ticketId): bool
+    {
+        if (!$this->hasOptionalTable('vulnerability_itsm_links')) {
+            return false;
+        }
+        $stmt = $this->pdo->prepare("SELECT 1 FROM `vulnerability_itsm_links` WHERE `target_type` = 'ticket' AND `target_id` = :tid LIMIT 1");
+        $stmt->execute([':tid' => $ticketId]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
      * Lädt alle offenen Tickets für den zyklischen SLA-Überwachungs-Worker (Meilenstein 3).
      *
      * @return list<Ticket>
@@ -1642,6 +1848,34 @@ class TicketRepository
 
     private ?bool $hasCreatedByColCache = null;
     private ?bool $hasCoReqTableCache = null;
+    private ?bool $hasNumberAliasesTableCache = null;
+    /** @var array<string, bool> */
+    private array $optionalTableCache = [];
+
+    private function hasOptionalTable(string $tableName): bool
+    {
+        if (array_key_exists($tableName, $this->optionalTableCache)) {
+            return $this->optionalTableCache[$tableName];
+        }
+        try {
+            if (strtolower((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) !== 'sqlite') {
+                return $this->optionalTableCache[$tableName] = true;
+            }
+            $stmt = $this->pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :tbl LIMIT 1");
+            $stmt->execute([':tbl' => $tableName]);
+            return $this->optionalTableCache[$tableName] = ($stmt->fetchColumn() !== false);
+        } catch (\Throwable) {
+            return $this->optionalTableCache[$tableName] = true;
+        }
+    }
+
+    public function hasNumberAliasesTable(): bool
+    {
+        if ($this->hasNumberAliasesTableCache !== null) {
+            return $this->hasNumberAliasesTableCache;
+        }
+        return $this->hasNumberAliasesTableCache = $this->hasOptionalTable('ticket_number_aliases');
+    }
 
     private function hasCreatedByColumn(): bool
     {

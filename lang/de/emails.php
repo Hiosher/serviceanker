@@ -177,6 +177,29 @@ return [
             'signature' => "-- \nServiceAnker IT Service Desk",
         ],
 
+        'ticket_reclassified' => [
+            'subject' => '[{ticket_number}] Dein Vorgang {old_ticket_number} wurde umklassifiziert: {ticket_title}',
+            'body' => implode("\n", [
+                'Hallo {recipient_name},',
+                '',
+                'dein Vorgang „{ticket_title}“ wurde durch {actor_name} umklassifiziert:',
+                '',
+                'Bisherige Nummer: {old_ticket_number} ({old_type_label})',
+                'Neue Nummer:      {ticket_number} ({new_type_label})',
+                '',
+                'Begründung:',
+                '{reason}',
+                '',
+                'Hinweis: Antworten auf frühere E-Mails mit der alten Nummer {old_ticket_number} werden automatisch weiterhin diesem Vorgang zugeordnet.',
+                '',
+                'Direkt zum Vorgang:',
+                '{ticket_url}',
+                '',
+                '{signature}',
+            ]),
+            'signature' => "-- \nServiceAnker IT Service Desk",
+        ],
+
         'ticket_co_requester_added' => [
             'subject' => '[{ticket_number}] Du wurdest als Mitmelder hinzugefügt: {ticket_title}',
             'body' => implode("\n", [
@@ -681,6 +704,11 @@ return [
         'recipient_name_user'           => 'Name des Benutzers',
         'ticket_number_example'         => 'Vorgangsnummer (z. B. INC#...)',
         'ticket_number'                 => 'Vorgangsnummer',
+        'old_ticket_number'             => 'Bisherige Vorgangsnummer (Alias)',
+        'old_type_label'                => 'Bisheriger Tickettyp (z. B. Service-Anfrage)',
+        'new_type_label'                => 'Neuer Tickettyp (z. B. Störung)',
+        'reclassification_reason'       => 'Begründung der Umklassifizierung',
+        'actor_name'                    => 'Name des durchführenden Bearbeiters',
         'ticket_title'                  => 'Betreff des Tickets',
         'ticket_type_example'           => 'Prozesstyp (Incident / Service Request)',
         'ticket_type'                   => 'Prozesstyp',

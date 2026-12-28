@@ -2,7 +2,7 @@
 
 > **Version:** 1.4.0  
 > **Target Audience:** System Administrators, Security Officers, Auditors (Revisors) & Developers  
-> **Scope:** RBAC permission model (139 active permissions across 22 functional modules, 7 ITIL base types & dual-control governance)  
+> **Scope:** RBAC permission model (140 active permissions across 22 functional modules, 7 ITIL base types & dual-control governance)  
 > **Related Documents:** [Complete Technical Documentation](TECHNICAL_DOCUMENTATION.md) · [Administrator Manual](ADMIN_MANUAL.md) · [User Manual](USER_MANUAL.md) · [Security & Hardening Guide](hardening.md)
 
 ---
@@ -15,7 +15,7 @@
    - [1.3 Security Invariants & Governance Safeguards](#13-security-invariants--governance-safeguards)
 2. [The 7 ITIL Base Types (`UserRole`) & Standard System Roles](#2-the-7-itil-base-types-userrole--standard-system-roles)
 3. [Overview of the 22 Permission Modules](#3-overview-of-the-22-permission-modules)
-4. [Detailed Reference of All 139 Permissions by Module](#4-detailed-reference-of-all-139-permissions-by-module)
+4. [Detailed Reference of All 140 Permissions by Module](#4-detailed-reference-of-all-140-permissions-by-module)
    - [4.1 Module `ticket` – Tickets (Incidents, Requests & Processing)](#41-module-ticket--tickets-incidents-requests--processing)
    - [4.2 Module `approval` – Approvals (Service Requests & CAB)](#42-module-approval--approvals-service-requests--cab)
    - [4.3 Module `sla` – Deadlines, Service Levels & Priority Override](#43-module-sla--deadlines-service-levels--priority-override)
@@ -116,11 +116,11 @@ Every role in ServiceAnker is grounded in one of the 7 ITIL base types defined i
 
 ## 3. Overview of the 22 Permission Modules
 
-In the database (`permissions.module`) and the visual permission matrix (`/admin/roles/{id}/permissions`), the **139 permissions** are organized into the following **22 functional modules**:
+In the database (`permissions.module`) and the visual permission matrix (`/admin/roles/{id}/permissions`), the **140 permissions** are organized into the following **22 functional modules**:
 
 | No. | Module Key (`module`) | Display Name in Permission Matrix | Permission Count | Coupled System Module (`SystemModule`) | Brief Description of Functional Area |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| **1** | `ticket` | Tickets (Incidents, Requests, Changes) | **12** | `ticketing` | Creating, viewing, working, assigning, linking, collaborating, ad-hoc approvals, transferring, and replying to tickets. |
+| **1** | `ticket` | Tickets (Incidents, Requests, Changes) | **13** | `ticketing` | Creating, viewing, working, assigning, reclassifying, linking, collaborating, ad-hoc approvals, transferring, and replying to tickets. |
 | **2** | `approval` | Approvals | **2** | `ticketing` | Business and financial approval or rejection of assigned workflows plus optional Dual-Control override privilege for exceptional approvals. |
 | **3** | `sla` | Deadlines & Priorities | **1** | `sla_escalation` | Manual override of calculated priorities and SLA targets with mandatory justification. |
 | **4** | `change` | Change Management (RfC & CAB) | **7** | `change_management` | Planning, submission, CAB control, editing, approval, implementation, and emergency authorization of infrastructure changes. |
@@ -142,13 +142,13 @@ In the database (`permissions.module`) and the visual permission matrix (`/admin
 | **20** | `auth_security` | Single Sign-On & MFA | **3** | *(Core / Security)* | OIDC Single Sign-On, role-based MFA enforcement, and personal TOTP second-factor management. |
 | **21** | `contract_and_license_management` | IT Contract & License Management (SAM) | **9** | `contract_and_license_management` | Maintenance contracts, deadline monitoring, software license pools, assignments, and disposal certificates. |
 | **22** | `app_procurement` | Application Procurement & Software Onboarding | **13** | `app_procurement` | Software/SaaS procurement requests, WebGUI blueprints, specialist gates (ISO, DPO, Architecture), Go-Live transition, email workflow, and PDF dossier. |
-| **$\sum$** | **22 Modules** | **Total Active Permissions** | **139** | | |
+| **$\sum$** | **22 Modules** | **Total Active Permissions** | **140** | | |
 
 ---
 
-## 4. Detailed Reference of All 139 Permissions by Module
+## 4. Detailed Reference of All 140 Permissions by Module
 
-Below, all **139 active permissions** are documented grouped by their functional module. Each table lists the exact technical slug, official short description, specific business and technical effect (including protected routes and controller actions), and default role assignment.
+Below, all **140 active permissions** are documented grouped by their functional module. Each table lists the exact technical slug, official short description, specific business and technical effect (including protected routes and controller actions), and default role assignment.
 
 ---
 
@@ -165,6 +165,7 @@ Controls the complete operational lifecycle of **Incidents** and **Service Reque
 | **`ticket.assign`** | Assign tickets to agents or groups | Allows assigning a ticket to a specific agent (`assigned_agent_id`) or assignment group (`assigned_group`) via `POST /tickets/{id}/assign` and via the Sticky Action Bar in the ticket detail view. | `agent`, `teamlead`, `admin` |
 | **`ticket.link_master`** | Group incidents into Master/Child tickets | During widespread outages, allows linking individual incidents (child tickets) to a parent Master Incident (`parent_ticket_id`) so status updates and resolutions can be managed centrally from the master ticket. | `agent`, `teamlead`, `admin` |
 | **`ticket.transfer_center`** | Move/transfer tickets to another Service Center | Enables cross-departmental routing (Enterprise Service Management, `F-002`) of a ticket to another Service Center (e.g., from *IT Service* to *HR* or *Operations*) via `POST /tickets/{id}/transfer-center` or `POST /api/tickets/{id}/transfer-center`, including automatic SLA and numbering adjustments. | `agent`, `teamlead`, `admin` |
+| **`ticket.reclassify`** | Reclassify tickets between Incident and Service Request | Enables audit-proof in-place reclassification between Service Request (`SRQ#`) and Incident (`INC#`) via `POST /tickets/{id}/reclassify`, AI triage (`POST /api/tickets/{id}/ai/apply-triage`), and the combined escalation endpoints `POST /tickets/{id}/reclassify-and-declare-major` (additionally requires `major_incident.declare` + SC lead mandate) and `POST /tickets/{id}/reclassify-and-problem` (additionally requires `problem.create`/`problem.link_incident`, `F-117`). Issues a new type-conformant ticket number, permanently archives the previous number as an alias (`ticket_number_aliases`), and preserves `sla.override`/`F-095` as well as all integrity guardrails. | `agent`, `teamlead`, `admin` |
 | **`ticket.collaborate`** | Invite additional users, groups, IRM positions, or Service Centers to collaborate on tickets | Allows agents of the leading Service Center to invite active users (including non-staff domain experts, excluding the original requester), ServiceAnker Custom Groups, LDAP groups, IRM positions, and other Service Centers for collaboration without transferring the ticket (`POST /tickets/{id}/collaborations`), as well as removing collaborations (`POST /tickets/{id}/collaborations/{collaborationId}/remove`, `F-077`). Confidential Service Centers require explicit disclosure confirmation (`confidential_acknowledged`). | `agent`, `teamlead`, `admin` |
 | **`ticket.approval.request`** | Request ad-hoc approvals during ticket handling and cancel pending ad-hoc requests | Allows agents of the leading Service Center to request one or more ad-hoc approvals on Incidents and Service Requests (person + optional deputy, requester's IRM supervisor, IRM position, Custom Group, or LDAP group with configurable multi-eye quorum via `POST /tickets/{id}/approvals/request`) and cancel pending ad-hoc approvals with a mandatory reason (`POST /tickets/{id}/approvals/{approvalId}/cancel`, `F-077`). | `agent`, `teamlead`, `admin` |
 | **`ticket.email.send`** | Compose and send emails from incidents and requests to requesters and third parties | Unlocks the integrated email composer in the ticket view (`POST /tickets/{id}/email`, `F-013` / `F-022`) and the AI reply assistant (`POST /api/tickets/{id}/ai/suggest-reply`, `F-028`) to send outbound emails (including CC, quoted history, and attachments) directly via the Service Center mailbox. | `agent`, `teamlead`, `admin` |
@@ -634,6 +635,7 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 125 | `ticket.email.send` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 126 | `ticket.link_master` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 127 | `ticket.transfer_center` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
+| 127b | `ticket.reclassify` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
 | 128 | `ticket.view.all` | `ticket` | – | ✅ | ✅ | ✅ | 📖 | – | ✅ |
 | 129 | `ticket.view.own` | `ticket` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 130 | `ticket.work` | `ticket` | – | ✅ | ✅ | – | – | – | ✅ |
@@ -668,7 +670,7 @@ The permissions previously tracked as roadmap previews for:
 * **F-034 (SCIM 2.0 Identity Provisioning):** `scim.manage`, `scim.view` (module `scim`)
 * **F-035 & F-110 (Contract Management, Contract Documents, Contract Health & SAM):** `contract.view`, `contract.create`, `contract.edit`, `contract.delete`, `contract.manage`, `contract.policy_manage`, `license.view`, `license.assign`, `license.manage`, `asset.dispose` (module `contract_and_license_management`)
 
-are now full parts of the active permission modules (see [Section 4](#4-detailed-reference-of-all-139-permissions-by-module)) and the role matrix (see [Section 5](#5-complete-role-permission-matrix-master-overview)).
+are now full parts of the active permission modules (see [Section 4](#4-detailed-reference-of-all-140-permissions-by-module)) and the role matrix (see [Section 5](#5-complete-role-permission-matrix-master-overview)).
 
 ### 6.2 Governance Process for Future Permissions
 Whenever new functional extensions are designed for ServiceAnker, the following **Documentation-as-Code process** applies:

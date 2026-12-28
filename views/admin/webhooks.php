@@ -493,6 +493,10 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                                 <span>ticket.transferred</span>
                             </label>
                             <label class="radio-inline-label text-mono">
+                                <input type="checkbox" name="subscribed_events[]" value="ticket.reclassified">
+                                <span>ticket.reclassified</span>
+                            </label>
+                            <label class="radio-inline-label text-mono">
                                 <input type="checkbox" name="subscribed_events[]" value="sla.breached" checked>
                                 <span>sla.breached</span>
                             </label>

@@ -132,6 +132,9 @@ In ServiceAnker, record numbers follow a standardized scheme:
 * **Changes:** `CHG#YYYY-MM-DD-SeqNumber` (e.g., `CHG#2026-10-27-0003`)
 * **IRM Orders (Permissions):** `IRM#YYYY-MM-DD-SeqNumber` (e.g., `IRM#2026-10-27-0004`)
 
+> [!NOTE]
+> **Reclassification & Previous Ticket Numbers:** If support later reclassifies your Service Request (`SRQ#`) as an Incident (`INC#`) — or vice versa — your ticket receives a new type-conformant number and you receive an email update. Your **previous number remains permanently valid**: replies to earlier emails, searches using the old number, and direct links continue to open your ticket automatically.
+
 ---
 
 ## 4. Submitting a Service Request via the Service Catalog

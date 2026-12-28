@@ -1,6 +1,6 @@
 # [F-117] Ticket-Umklassifizierung (Anfrage ↔ Störung) mit Nummern-Alias & geführtem Eskalations-Einstieg
 
-* **Status:** 📝 Geplant
+* **Status:** ✅ Abgeschlossen
 * **ITIL v4 Practice:** Incident Management, Service Request Management, Problem Management, Major Incident Management, Change Enablement, Service Desk
 * **Verwandte Features:** F-002 (Multi-Service-Center ESM), F-013/F-022 (Ticket-E-Mail-Threading), F-015 (Dynamische Vorlagen & DAG-Workflows), F-025 (ITIL-Ticketnummern-Schema), F-028 (KI-Triage), F-029 (Fristfreie Vorlagen), F-031 (Problem Management), F-033 (Major Incident Management), F-038 (Benachrichtigungs-Präferenzen), F-040 (Globale Suche), F-044 (Kategorien), F-068 (Editierbare System-E-Mail-Vorlagen), F-071 (Entkoppeltes Change Management), F-074 (i18n), F-077 (Kollaboration & Ad-hoc-Genehmigungen), F-078 (Ticket-Detailansicht Ergonomie), F-095 (SC-gebundene Teamlead-Steuerung), F-111 (Einheitliches Toast-System), F-112 (Auto-Close), F-114 (Mitmelder)
 
@@ -75,13 +75,13 @@ Es wird genau **eine** neue granulare Berechtigung im Modul `ticket` eingeführt
 
 ## 3. Datenbank-Design & Migrationen
 
-Synchronisierte, idempotente Migration `099_add_ticket_number_aliases.sql` für alle vier Dialekt-Pfade:
-* `database/migrations/099_add_ticket_number_aliases.sql`
-* `database/migrations/mysql/099_add_ticket_number_aliases.sql`
-* `database/migrations/pgsql/099_add_ticket_number_aliases.sql`
-* `database/migrations/sqlsrv/099_add_ticket_number_aliases.sql` (strikt ohne Multiple-Cascade-Paths / Msg 1785: `ticket_id` mit `ON DELETE CASCADE`, `reclassified_by_user_id` mit `ON DELETE NO ACTION`)
+Synchronisierte, idempotente Migration `101_add_ticket_number_aliases.sql` für alle vier Dialekt-Pfade:
+* `database/migrations/101_add_ticket_number_aliases.sql`
+* `database/migrations/mysql/101_add_ticket_number_aliases.sql`
+* `database/migrations/pgsql/101_add_ticket_number_aliases.sql`
+* `database/migrations/sqlsrv/101_add_ticket_number_aliases.sql` (strikt ohne Multiple-Cascade-Paths / Msg 1785: `ticket_id` mit `ON DELETE CASCADE`, `reclassified_by_user_id` mit `ON DELETE NO ACTION`)
 
-Ergänzung von `'ticket_number_aliases'` in `DatabaseMigrationService::TRANSFER_ORDER` unmittelbar nach `'tickets'` sowie Registrierung der Permission `ticket.reclassify` (für `admin`, `teamlead`, `agent`) in Migration `099` und `DatabaseSeeder`.
+Ergänzung von `'ticket_number_aliases'` in `DatabaseMigrationService::TRANSFER_ORDER` unmittelbar nach `'tickets'` sowie Registrierung der Permission `ticket.reclassify` (für `admin`, `teamlead`, `agent`) in Migration `101` und `DatabaseSeeder`.
 
 ```sql
 -- 1. Neue Tabelle: ticket_number_aliases (1:n historische Ticketnummern pro Ticket)
@@ -231,28 +231,28 @@ Gemäß **Architekturregel 4 & 8** sowie [`docs/gui_guidelines.md`](../gui_guide
 
 Gemäß [`.agents/rules/security_guidelines.md`](../../.agents/rules/security_guidelines.md) und [`docs/architecture_decisions.md`](../architecture_decisions.md):
 
-- [ ] **Fail-Closed Auth & RBAC:** Keine `user_id = 1`- oder `ADMIN`-Fallbacks; neue Endpunkte durch `AuthMiddleware`, `can:ticket.reclassify`, `module:ticketing` (sowie `can:major_incident.declare` + `module:major_incidents` bzw. `module:problem_management`) geschützt; `RevisorReadOnlyMiddleware` blockiert Revisoren lückenlos.
-- [ ] **Vertrauliche Service-Center, SC-Lead-Mandat (`F-095`) & Cross-Entity-Links:**
+- [x] **Fail-Closed Auth & RBAC:** Keine `user_id = 1`- oder `ADMIN`-Fallbacks; neue Endpunkte durch `AuthMiddleware`, `can:ticket.reclassify`, `module:ticketing` (sowie `can:major_incident.declare` + `module:major_incidents` bzw. `module:problem_management`) geschützt; `RevisorReadOnlyMiddleware` blockiert Revisoren lückenlos.
+- [x] **Vertrauliche Service-Center, SC-Lead-Mandat (`F-095`) & Cross-Entity-Links:**
   - `TicketReclassificationService` erzwingt `assertStaffCenterWriteAccess()` und Vertraulichkeitsprüfung zentral im Service-Layer.
   - Optionale `impact`/`urgency`-Änderung und kombinierte Major-Incident-Deklaration prüfen fail-closed `ServiceCenterScopeService::assertCanLeadCenter()` (Bypass strikt nur für `role_slug === 'admin'`, niemals `base_role === 'admin'`).
   - Kombinierte Problem-Verknüpfung sowie Anzeige verknüpfter Changes (`ChangeManagementRepository::findChangesForTicket()`) prüfen Vertraulichkeit auf **beiden** Entitäten (Fail-Closed im `catch`).
   - Alias-Lookup (`GET /tickets/ref/{number}`), globale Suche und `/tickets?q=` geben keine Existenz vertraulicher oder fremder Tickets preis.
   - Vertrauliche Service-Center synchronisieren auch bei *„Umwandeln & Großstörung ausrufen“* niemals auf die öffentliche Status-Page.
-- [ ] **SSRF, URL-Sicherheit & Multi-DBMS-SQL:** `bridge_url` im kombinierten Major-Incident-Formular durchläuft zwingend `UrlSafetyValidator::assertSafeHttpUrl()`; alle `LIKE`-Suchen über `ticket_number_aliases` nutzen portables `ESCAPE '!'` und eindeutige PDO-Parameternamen; Migration `099` wird synchron für MySQL, PostgreSQL und MS SQL Server (ohne Multiple-Cascade-Paths) bereitgestellt.
-- [ ] **XSS, CSRF & GUI-Richtlinien:** Konsequentes `e()`/`_e()`-Escaping, `safe_href()` für dynamische Links, CSRF-Token auf allen neuen `POST`-Formularen, null `<script>`/`<style>`/`on*=`/Inline-Styles in Views, keine Bootstrap-Klassen, einheitliches Toast-System (`F-111`) und verpflichtender `node --check`-Syntax-Check für `ticket_reclassification.js`.
+- [x] **SSRF, URL-Sicherheit & Multi-DBMS-SQL:** `bridge_url` im kombinierten Major-Incident-Formular durchläuft zwingend `UrlSafetyValidator::assertSafeHttpUrl()`; alle `LIKE`-Suchen über `ticket_number_aliases` nutzen portables `ESCAPE '!'` und eindeutige PDO-Parameternamen; Migration `101` wird synchron für MySQL, PostgreSQL und MS SQL Server (ohne Multiple-Cascade-Paths) bereitgestellt.
+- [x] **XSS, CSRF & GUI-Richtlinien:** Konsequentes `e()`/`_e()`-Escaping, `safe_href()` für dynamische Links, CSRF-Token auf allen neuen `POST`-Formularen, null `<script>`/`<style>`/`on*=`/Inline-Styles in Views, keine Bootstrap-Klassen, einheitliches Toast-System (`F-111`) und verpflichtender `node --check`-Syntax-Check für `ticket_reclassification.js`.
 
 ---
 
 ## 8. Abnahmekriterien & Testfälle
 
-- [ ] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen und geänderten PHP-Klassen sowie keine Superglobals außerhalb von Controllern.
-- [ ] Synchronisierte Multi-DBMS-Migration `099_add_ticket_number_aliases.sql` (MySQL/MariaDB, PostgreSQL, MS SQL Server) + Aufnahme von `ticket_number_aliases` in `DatabaseMigrationService::TRANSFER_ORDER` und `DatabaseSeeder`.
-- [ ] Neue Unit-/Integrationstests unter `tests/Unit/TicketReclassificationTest.php` decken mindestens ab:
+- [x] Strikte Typisierung (`declare(strict_types=1);`) in allen neuen und geänderten PHP-Klassen sowie keine Superglobals außerhalb von Controllern.
+- [x] Synchronisierte Multi-DBMS-Migration `101_add_ticket_number_aliases.sql` (MySQL/MariaDB, PostgreSQL, MS SQL Server) + Aufnahme von `ticket_number_aliases` in `DatabaseMigrationService::TRANSFER_ORDER` und `DatabaseSeeder`.
+- [x] Neue Unit-/Integrationstests unter `tests/Unit/TicketReclassificationTest.php` decken mindestens ab:
   1. **Kern-Umklassifizierung `SRQ# → INC#` & `INC# → SRQ#`:** Neue fortlaufende Nummer, persistenter Alias in `ticket_number_aliases`, keine Wiederverwendung archivierter Nummern durch `nextTicketNumber()`, Mehrfach-Umklassifizierung (`SRQ# → INC# → SRQ#`), Optimistic-Locking-Konflikt (HTTP 409) und lückenloser Audit-Log-Eintrag.
   2. **Alias-Auflösung & Kontinuität:** `findByTicketNumber()` per altem Alias, Inbound-E-Mail-Antwort mit alter `[SRQ#…]`-Nummer im Betreff landet im neuen `INC#…`-Ticket, Suche auf `/tickets?q=` und `GlobalSearchService` finden alte Nummer (mit Vertraulichkeits- & Melder-Isolation), `GET /tickets/ref/{oldNumber}` leitet autorisiert auf `/tickets/{id}` weiter und blockiert unberechtigte Zugriffe fail-closed.
   3. **Daten- & SLA-Integrität:** Bestehende `custom_fields` bleiben nach `SRQ → INC` erhalten und sichtbar; fristfreie SRQ-Vorlage aktiviert automatisch das reguläre SLA ab `created_at` + `sla_paused_seconds`; Agent ohne `sla.override`/SC-Lead kann Priorität nicht übersteuern; Teamlead mit SC-Lead-Mandat und Admin können Priorität atomar anpassen.
   4. **Guardrails:** Blockierung bei `CLOSED`, IRM-Kopplung (`irm_user_entitlements`, `irm_provisioning_queue`), Katalog-DAG-Workflow-Schritten (`ticket_workflow_steps`), Child-Tickets (`master_ticket_id`), bestehendem Major Incident (`major_incidents`), verknüpftem Problem (`problem_incident_links`) und Schwachstellen-Link (`vulnerability_itsm_links`); Erhalt von Ad-hoc-Genehmigungen (`F-077`).
   5. **Kombinierter Eskalations-Einstieg:** Atomares *„Umwandeln & Major Incident ausrufen“* (inkl. SC-Lead-Mandat, Validierungs-Rollback bei ungültiger Bridge-URL/zu kurzem Impact, vertrauliche Status-Page-Sperre), *„Umwandeln & Problem anlegen/verknüpfen“* (inkl. beidseitiger Vertraulichkeitsprüfung) sowie Change-Anzeige & RfC-Direktlink.
   6. **KI-Triage-Vereinheitlichung & Benachrichtigungen:** `TicketAiAssistantService::applyTriage()` erzeugt bei Typwechsel sauber neue Nummer + Alias + Guardrail-Prüfung; `TicketReclassifiedEvent` versendet lokalisierte DE/EN-E-Mails an Haupt- und Mitmelder (`F-114`) erst nach `commit()`.
-- [ ] Vollständige Synchronisation der Dokumentation (`TECHNICAL_DOCUMENTATION.md`, `ADMIN_MANUAL.md`, `USER_MANUAL.md`, Rollen-/Modulhandbücher inkl. `docs/en/` ohne interne IDs, `PERMISSIONS.md`, `FolderTree.md`, `roadmap.md`, `CHANGELOG.md`).
-- [ ] `php bin/verify_docs.php` (`[ERFOLG] Alle 15 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) laufen fehlerfrei durch.
+- [x] Vollständige Synchronisation der Dokumentation (`TECHNICAL_DOCUMENTATION.md`, `ADMIN_MANUAL.md`, `USER_MANUAL.md`, Rollen-/Modulhandbücher inkl. `docs/en/` ohne interne IDs, `PERMISSIONS.md`, `FolderTree.md`, `roadmap.md`, `CHANGELOG.md`).
+- [x] `php bin/verify_docs.php` (`[ERFOLG] Alle 15 Prüfungen bestanden!`) und `php bin/test.php` (`Fehlgeschlagen: 0`) laufen fehlerfrei durch.

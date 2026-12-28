@@ -68,6 +68,7 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 | `tickets.create` | Create own Incidents and Service Requests | All roles |
 | `tickets.view_all` / `tickets.edit` | View and edit tickets in assigned Service Centers | `agent`, `teamlead`, `admin` (`revisor` view only) |
 | `tickets.assign` / `tickets.transfer` | Assign tickets and transfer them between Service Centers | `agent`, `teamlead`, `admin` |
+| `ticket.reclassify` | Reclassify tickets between Service Request (`SRQ#`) and Incident (`INC#`) with persistent number aliases | `agent`, `teamlead`, `admin` |
 | `tickets.approve` | Decide on approval steps in Service Requests | `approver`, `teamlead`, `admin` |
 | `templates.manage` | Manage templates, form schemas, and DAG workflows | `admin`, `teamlead` |
 | `sla.manage` / `routing.manage` | Configure SLA profiles, holidays, and routing rules | `admin` |

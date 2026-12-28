@@ -50,7 +50,7 @@ stateDiagram-v2
 
 ### 3.1 Für Problem Manager, Teamleads & 2nd/3rd-Level Agents
 1. **Problem erfassen & Incidents bündeln (`/problems/create`):**
-   * Lege ein neues Problem an (oder klicke direkt in einem Incident auf **„Problem aus Incident erstellen“**).
+   * Lege ein neues Problem an (oder klicke direkt in einem Incident auf **„Problem aus Incident erstellen“**). Wurde der zugrunde liegende Vorgang zunächst als **Service-Anfrage (`SRQ#`)** gemeldet, kannst du in dessen Karte **„Eskalation & Verknüpfungen“** über die kombinierte 1-Schritt-Aktion (*Als Störung umklassifizieren & Problem anlegen/verknüpfen*) beide Schritte atomar ausführen.
    * Verknüpfe im Bereich **Verknüpfte Störungen (Incidents)** alle Einzelmeldungen (`INC#`), die auf dasselbe Fehlerbild zurückgehen, sowie die betroffenen **CMDB-Assets** (`/problems/{id}/link-ci`).
 2. **Strukturierte Ursachenanalyse (5-Why-Methodik) durchführen (`/problems/{id}`):**
    * Wechsle in den Status **Ursachenanalyse läuft (`rca_in_progress`)**.

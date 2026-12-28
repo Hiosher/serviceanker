@@ -249,6 +249,7 @@ async function runAiTriage(ticketId) {
             applyBtn.setAttribute('data-type', data.ticketType || '');
             applyBtn.setAttribute('data-priority', data.priority || '');
             applyBtn.setAttribute('data-category', data.suggestedCategory || '');
+            applyBtn.setAttribute('data-reasoning', data.reasoning || '');
         }
 
         resultBox.style.display = 'block';
@@ -274,6 +275,7 @@ async function applyAiTriage(ticketId, version) {
     const type = applyBtn.getAttribute('data-type') || null;
     const priority = applyBtn.getAttribute('data-priority') || null;
     const category = applyBtn.getAttribute('data-category') || null;
+    const reasoning = applyBtn.getAttribute('data-reasoning') || null;
 
     applyBtn.disabled = true;
     applyBtn.innerText = t('ai.saving', {}, 'Speichere...');
@@ -290,6 +292,7 @@ async function applyAiTriage(ticketId, version) {
                 type: type,
                 priority: priority,
                 category: category,
+                reasoning: reasoning,
                 expected_version: version
             })
         });
