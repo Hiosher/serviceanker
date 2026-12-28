@@ -2117,6 +2117,18 @@ if ($catalogItem !== null) {
             <?php
             $linkedBroadcasts = $linkedBroadcasts ?? [];
             $activeBroadcasts = $activeBroadcasts ?? [];
+            $availableOpenProblems = $availableOpenProblems ?? [];
+            $formatOpenProblemOptionLabel = static function (\App\Models\Problem $probOpt) use ($ticket): string {
+                $metaParts = [$probOpt->status->label()];
+                if (
+                    $probOpt->serviceCenterId !== $ticket->serviceCenterId
+                    && $probOpt->serviceCenterName !== null
+                    && trim($probOpt->serviceCenterName) !== ''
+                ) {
+                    $metaParts[] = trim($probOpt->serviceCenterName);
+                }
+                return $probOpt->problemNumber . ' – ' . $probOpt->title . ' [' . implode(' · ', $metaParts) . ']';
+            };
             $isMajorModuleEnabled = is_module_enabled(\App\Enums\SystemModule::MAJOR_INCIDENTS);
             $isProblemModuleEnabled = is_module_enabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT);
             $isChangeModuleEnabledView = is_module_enabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
@@ -2271,33 +2283,44 @@ if ($catalogItem !== null) {
                                             </form>
                                         <?php endif; ?>
 
-                                        <?php if ($isProblemModuleEnabled && $canLinkProblemAction): ?>
+                                        <?php if ($isProblemModuleEnabled && $canViewProblemSection && $canLinkProblemAction): ?>
                                             <button type="button" class="btn btn-outline btn-xs btn-block" data-reclassify-toggle-target="reclassify-problem-link-form">
                                                 <?= svg_icon('link', ['class' => 'icon']) ?> <?= _e('tickets.reclassify.btn_reclassify_and_problem_link') ?>
                                             </button>
-                                            <form id="reclassify-problem-link-form"
-                                                  method="post"
-                                                  action="/tickets/<?= (int) $ticket->id ?>/reclassify-and-problem"
-                                                  class="ticket-escalation-inline-form is-hidden">
-                                                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                <input type="hidden" name="version" value="<?= (int) $ticket->version ?>">
-                                                <input type="hidden" name="mode" value="link">
-                                                <div class="form-group mb-xs">
-                                                    <label for="reclass-prb-number" class="text-xs text-bold"><?= _e('tickets.reclassify.field_problem_number_label') ?> *</label>
-                                                    <input type="text" id="reclass-prb-number" name="problem_number" class="form-control form-control-sm" required placeholder="<?= _e('tickets.show.problem_link_placeholder') ?>">
+                                            <?php if ($availableOpenProblems !== []): ?>
+                                                <form id="reclassify-problem-link-form"
+                                                      method="post"
+                                                      action="/tickets/<?= (int) $ticket->id ?>/reclassify-and-problem"
+                                                      class="ticket-escalation-inline-form is-hidden">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                    <input type="hidden" name="version" value="<?= (int) $ticket->version ?>">
+                                                    <input type="hidden" name="mode" value="link">
+                                                    <div class="form-group mb-xs">
+                                                        <label for="reclass-prb-id" class="text-xs text-bold"><?= _e('tickets.reclassify.field_problem_number_label') ?> *</label>
+                                                        <select id="reclass-prb-id" name="problem_id" class="form-control form-control-sm" data-searchable="true" required>
+                                                            <option value=""><?= _e('tickets.show.problem_link_placeholder') ?></option>
+                                                            <?php foreach ($availableOpenProblems as $probOpt): ?>
+                                                                <option value="<?= (int) $probOpt->id ?>"><?= e($formatOpenProblemOptionLabel($probOpt)) ?></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                    </div>
+                                                    <div class="form-group mb-xs">
+                                                        <label for="reclass-prb-link-reason" class="text-xs text-bold"><?= _e('tickets.reclassify.field_reason_label') ?> *</label>
+                                                        <textarea id="reclass-prb-link-reason" name="reason" rows="2" class="form-control form-control-sm" required minlength="10" placeholder="<?= _e('tickets.reclassify.field_reason_ph_to_incident') ?>"></textarea>
+                                                    </div>
+                                                    <label class="ticket-reclassify-checkbox text-xs mb-sm">
+                                                        <input type="checkbox" name="notify_requester" value="1" checked>
+                                                        <span><?= _e('tickets.reclassify.field_notify_requester') ?></span>
+                                                    </label>
+                                                    <button type="submit" class="btn btn-secondary btn-xs btn-block">
+                                                        <?= _e('tickets.reclassify.submit_reclassify_and_problem_link') ?>
+                                                    </button>
+                                                </form>
+                                            <?php else: ?>
+                                                <div id="reclassify-problem-link-form" class="ticket-escalation-inline-form is-hidden">
+                                                    <p class="text-muted text-xs mt-none mb-none"><?= _e('tickets.show.problem_link_none_open') ?></p>
                                                 </div>
-                                                <div class="form-group mb-xs">
-                                                    <label for="reclass-prb-link-reason" class="text-xs text-bold"><?= _e('tickets.reclassify.field_reason_label') ?> *</label>
-                                                    <textarea id="reclass-prb-link-reason" name="reason" rows="2" class="form-control form-control-sm" required minlength="10" placeholder="<?= _e('tickets.reclassify.field_reason_ph_to_incident') ?>"></textarea>
-                                                </div>
-                                                <label class="ticket-reclassify-checkbox text-xs mb-sm">
-                                                    <input type="checkbox" name="notify_requester" value="1" checked>
-                                                    <span><?= _e('tickets.reclassify.field_notify_requester') ?></span>
-                                                </label>
-                                                <button type="submit" class="btn btn-secondary btn-xs btn-block">
-                                                    <?= _e('tickets.reclassify.submit_reclassify_and_problem_link') ?>
-                                                </button>
-                                            </form>
+                                            <?php endif; ?>
                                         <?php endif; ?>
                                     </div>
                                 <?php elseif ($reclassificationEligibility !== null && !empty($reclassificationEligibility->blockingReasons)): ?>
@@ -2417,20 +2440,32 @@ if ($catalogItem !== null) {
                                         <?= _e('tickets.show.problem_empty') ?>
                                     </p>
                                     <?php if ($canWorkTicket && (\App\Core\Session::hasPermission('problem.create') || \App\Core\Session::hasPermission('problem.link_incident'))): ?>
-                                        <div style="display:flex;flex-direction:column;gap:0.4rem;">
+                                        <div class="form-stack gap-xs">
                                             <?php if (\App\Core\Session::hasPermission('problem.create')): ?>
-                                                <a href="/problems/create?incident_id=<?= e($ticket->id) ?>" class="btn btn-outline btn-xs" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:0.3rem;">
-                                                    <?= svg_icon('plus') ?> <?= _e('tickets.show.problem_create_btn') ?>
+                                                <a href="/problems/create?incident_id=<?= (int) $ticket->id ?>" class="btn btn-outline btn-xs btn-block">
+                                                    <?= svg_icon('plus', ['class' => 'icon']) ?> <?= _e('tickets.show.problem_create_btn') ?>
                                                 </a>
                                             <?php endif; ?>
                                             <?php if (\App\Core\Session::hasPermission('problem.link_incident')): ?>
-                                                <form method="post" action="/tickets/<?= e($ticket->id) ?>/link-problem" style="display:flex;gap:0.3rem;margin-top:0.2rem;">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
-                                                    <input type="text" name="problem_number" placeholder="<?= _e('tickets.show.problem_link_placeholder') ?>" class="form-control form-control-sm" style="font-size:0.75rem;padding:0.2rem 0.4rem;" required>
-                                                    <button type="submit" class="btn btn-secondary btn-xs" title="<?= _e('tickets.show.problem_link_title') ?>">
-                                                        <?= svg_icon('check') ?>
-                                                    </button>
-                                                </form>
+                                                <?php if ($availableOpenProblems !== []): ?>
+                                                    <form method="post" action="/tickets/<?= (int) $ticket->id ?>/link-problem" class="form-stack mt-xs">
+                                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                                        <div class="form-group mb-xs">
+                                                            <label for="ticket-link-problem-id" class="text-xs text-bold"><?= _e('tickets.show.problem_link_label') ?></label>
+                                                            <select id="ticket-link-problem-id" name="problem_id" class="form-control form-control-sm" data-searchable="true" required>
+                                                                <option value=""><?= _e('tickets.show.problem_link_placeholder') ?></option>
+                                                                <?php foreach ($availableOpenProblems as $probOpt): ?>
+                                                                    <option value="<?= (int) $probOpt->id ?>"><?= e($formatOpenProblemOptionLabel($probOpt)) ?></option>
+                                                                <?php endforeach; ?>
+                                                            </select>
+                                                        </div>
+                                                        <button type="submit" class="btn btn-outline btn-sm btn-block">
+                                                            <?= svg_icon('link', ['class' => 'icon']) ?> <?= _e('tickets.show.problem_link_title') ?>
+                                                        </button>
+                                                    </form>
+                                                <?php else: ?>
+                                                    <p class="text-muted text-xs mt-xs mb-none"><?= _e('tickets.show.problem_link_none_open') ?></p>
+                                                <?php endif; ?>
                                             <?php endif; ?>
                                         </div>
                                     <?php endif; ?>

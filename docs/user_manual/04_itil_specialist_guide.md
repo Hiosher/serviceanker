@@ -101,7 +101,7 @@ In der Problem-Übersicht (`/problems`) finden Problem Manager und Support-Teams
 ### 2.2 Problem erfassen & Störungen (Incidents) verknüpfen
 Ein neues Problem kann auf zwei Wegen angelegt werden:
 1. **Über das Problem-Menü:** Klick auf **Probleme → Problem anlegen** (`/problems/create`).
-2. **Direkt aus einem Störungsticket (Incident):** In der Ticket-Detailansicht (`/tickets/{id}`) befindet sich in der rechten Seitenleiste die Karte **„Problem Management“**. Über den Button *„Neues Problem aus Störung erstellen“* wird das Problem-Formular aufgerufen und die Störung direkt vorausgewählt.
+2. **Direkt aus einem Störungsticket (Incident):** In der Ticket-Detailansicht (`/tickets/{id}`) befindet sich in der rechten Seitenleiste die Karte **„Eskalation & Verknüpfungen“** mit dem Abschnitt **„Problem Management (RCA)“**. Über den Button *„Problem aus Störung erstellen“* wird das Problem-Formular aufgerufen und die Störung direkt vorausgewählt; bestehende offene (nicht gelöste) Probleme lassen sich dort direkt über ein durchsuchbares Dropdown verknüpfen (eigenes Service-Center oben, weitere zugängliche Service-Center gekennzeichnet darunter).
 * Nach dem Anlegen können in der Tab-Ansicht **„Verknüpfte Störungen“** weitere Incidents über ein Inline-Suchfeld mit 1 Klick hinzugefügt oder getrennt werden.
 * In der Tab-Ansicht **„Betroffene CIs“** lassen sich Configuration Items aus der CMDB direkt zuweisen.
 

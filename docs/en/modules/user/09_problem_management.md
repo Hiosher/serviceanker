@@ -50,7 +50,7 @@ stateDiagram-v2
 
 ### 3.1 For Problem Managers, Teamleads & 2nd/3rd-Level Agents
 1. **Create a Problem & group related Incidents (`/problems/create`):**
-   * Create a new Problem (or click **"Create Problem from Incident"** directly inside an Incident). If the underlying ticket was initially logged as a **Service Request (`SRQ#`)**, you can use the combined single-step action (*Reclassify as Incident & Create/Link Problem*) inside its **"Escalation & Links"** card to perform both steps atomically.
+   * Create a new Problem (or click **"Create Problem from Incident"** directly inside an Incident, or link an existing **open Problem** right away using the searchable dropdown). If the underlying ticket was initially logged as a **Service Request (`SRQ#`)**, you can use the combined single-step action (*Reclassify as Incident & Create/Link Problem*) inside its **"Escalation & Links"** card to perform both steps atomically — using the same searchable dropdown of open Problems.
    * In the **Linked Incidents** section, attach all individual reports (`INC#`) sharing the same symptom pattern, as well as the affected **CMDB assets** (`/problems/{id}/link-ci`).
 2. **Conduct a structured Root Cause Analysis using the 5-Why method (`/problems/{id}`):**
    * Transition the status to **Root Cause Analysis in Progress (`rca_in_progress`)**.

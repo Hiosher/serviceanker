@@ -93,7 +93,7 @@ function initGuidedEscalationToggles() {
             btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
 
             if (willOpen) {
-                const firstField = targetForm.querySelector('input:not([type="hidden"]), textarea, select');
+                const firstField = targetForm.querySelector('.searchable-select-control, input:not([type="hidden"]), textarea, select:not([data-searchable-initialized])');
                 if (firstField instanceof HTMLElement) {
                     firstField.focus();
                 }

@@ -893,6 +893,25 @@ class ProblemService
         return $this->problemRepository->findAll($filters, $limit, $offset);
     }
 
+    /**
+     * Liefert nicht gelöste Probleme (Status != resolved/closed) für Verknüpfungs-Dropdowns
+     * unter Wahrung der vertraulichen Service-Center-Isolation (`allowedServiceCenterIds`).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return list<Problem>
+     */
+    public function listOpenProblemsForLinking(
+        ?int $preferredServiceCenterId = null,
+        ?array $allowedServiceCenterIds = null,
+        int $limit = 200,
+    ): array {
+        return $this->problemRepository->findOpenProblemsForLinking(
+            preferredServiceCenterId: $preferredServiceCenterId,
+            allowedServiceCenterIds:  $allowedServiceCenterIds,
+            limit:                    $limit,
+        );
+    }
+
     public function countProblems(array $filters = []): int
     {
         return $this->problemRepository->count($filters);

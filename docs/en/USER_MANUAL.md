@@ -727,7 +727,7 @@ In the Problem Overview (`/problems`), Problem Managers and support teams have a
 ### 6.2 Logging a Problem & Linking Incidents
 A new problem can be created in two ways:
 1. **Via the Problem Menu:** Click **Problem Management → Create Problem** (`/problems/create`).
-2. **Directly from an Incident Ticket:** In the ticket detail view (`/tickets/{id}`), open the **"Escalation & Links"** card in the right sidebar and go to the **"Problem Management (RCA)"** section. Clicking *"Create Problem from Incident"* opens the problem form with the incident pre-linked.
+2. **Directly from an Incident Ticket:** In the ticket detail view (`/tickets/{id}`), open the **"Escalation & Links"** card in the right sidebar and go to the **"Problem Management (RCA)"** section. Clicking *"Create Problem from Incident"* opens the problem form with the incident pre-linked. Alternatively, you can link the incident directly to an existing **open (unresolved) problem via a searchable dropdown** (prioritizing your ticket's own Service Center at the top, followed by other accessible Service Centers labeled accordingly) — the same dropdown is also available for Service Requests under *"Convert & Link to PRB#"*.
 * After creation, additional incidents can be linked or unlinked in one click via an inline search field on the **"Linked Incidents"** tab.
 * On the **"Affected CIs"** tab, Configuration Items from the CMDB can be linked directly.
 

@@ -256,6 +256,67 @@ class ProblemRepository
     }
 
     /**
+     * Liefert offene (nicht gelöste/geschlossene) Probleme für Verknüpfungs-Dropdowns,
+     * priorisiert nach dem bevorzugten Service-Center (eigenes Ticket-Center zuerst) und jeweils neueste zuerst.
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @return list<Problem>
+     */
+    public function findOpenProblemsForLinking(
+        ?int $preferredServiceCenterId = null,
+        ?array $allowedServiceCenterIds = null,
+        int $limit = 200,
+    ): array {
+        $safeLimit = max(1, min(500, $limit));
+        $conditions = ["p.`status` NOT IN ('resolved', 'closed')"];
+        $params = [];
+
+        if ($allowedServiceCenterIds !== null) {
+            $allowedIds = array_values(array_unique(array_filter(
+                array_map('intval', $allowedServiceCenterIds),
+                static fn(int $id): bool => $id > 0
+            )));
+            if ($allowedIds === []) {
+                // Fail-Closed bei leerer Vertraulichkeits-Allowlist
+                return [];
+            }
+            $placeholders = [];
+            foreach ($allowedIds as $idx => $cid) {
+                $key = ':asc_' . $idx;
+                $placeholders[] = $key;
+                $params[$key] = $cid;
+            }
+            $conditions[] = 'p.`service_center_id` IN (' . implode(', ', $placeholders) . ')';
+        }
+
+        $orderBySql = 'p.`id` DESC';
+        if ($preferredServiceCenterId !== null && $preferredServiceCenterId > 0) {
+            // Portables ANSI-SQL (MySQL/MariaDB, PostgreSQL, MS SQL Server, SQLite):
+            // Probleme des aktuellen Ticket-Service-Centers werden vor dem LIMIT priorisiert.
+            $orderBySql = 'CASE WHEN p.`service_center_id` = :preferred_sc_id THEN 0 ELSE 1 END ASC, p.`id` DESC';
+            $params[':preferred_sc_id'] = $preferredServiceCenterId;
+        }
+
+        $sql = "
+            SELECT p.*,
+                   sc.name AS service_center_name
+            FROM `problems` p
+            LEFT JOIN `service_centers` sc ON sc.id = p.service_center_id
+            WHERE " . implode(' AND ', $conditions) . "
+            ORDER BY {$orderBySql}
+            LIMIT {$safeLimit}";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $results = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $results[] = Problem::fromDatabaseRow($row);
+        }
+        return $results;
+    }
+
+    /**
      * @param array<string, mixed> $filters
      */
     public function count(array $filters = []): int

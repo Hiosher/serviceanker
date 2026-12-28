@@ -151,6 +151,8 @@ final class ProblemManagementTest
         $this->testProblemLinkRepositoryQueriesConfigurationItems();
         $this->testPublishToKedb();
         $this->testDeleteProblem();
+        $this->testFindOpenProblemsForLinkingFiltersPrioritizesAndIsolates();
+        $this->testTicketShowViewUsesOpenProblemDropdownAndBackwardsCompat();
 
         echo "✅ [OK] ProblemManagementTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -892,5 +894,206 @@ final class ProblemManagementTest
         $this->assertFalse(str_contains($incidentQuery, 'requester_user_id'), 'requester_user_id column must not be queried');
         $this->assertTrue(str_contains($incidentQuery, 't.requester_id'), 't.requester_id must be joined');
         $this->assertSame([], $incidents);
+    }
+
+    public function testFindOpenProblemsForLinkingFiltersPrioritizesAndIsolates(): void
+    {
+        $seedRows = [
+            ['id' => 10, 'problem_number' => 'PRB#2026-12-28-0001', 'service_center_id' => 1, 'service_center_name' => 'IT-Infrastruktur', 'title' => 'Entwurf im eigenen Center', 'description' => 'Beschreibung', 'status' => 'draft', 'priority' => 'p2_high', 'created_by_user_id' => 1, 'created_at' => '2026-12-28 08:00:00', 'updated_at' => '2026-12-28 08:00:00'],
+            ['id' => 11, 'problem_number' => 'PRB#2026-12-28-0002', 'service_center_id' => 2, 'service_center_name' => 'ERP-Betrieb', 'title' => 'ERP Untersuchung alt', 'description' => 'Beschreibung', 'status' => 'under_investigation', 'priority' => 'p2_high', 'created_by_user_id' => 1, 'created_at' => '2026-12-28 08:00:00', 'updated_at' => '2026-12-28 08:00:00'],
+            ['id' => 12, 'problem_number' => 'PRB#2026-12-28-0003', 'service_center_id' => 1, 'service_center_name' => 'IT-Infrastruktur', 'title' => 'Workaround im eigenen Center', 'description' => 'Beschreibung', 'status' => 'workaround_found', 'priority' => 'p2_high', 'created_by_user_id' => 1, 'created_at' => '2026-12-28 08:00:00', 'updated_at' => '2026-12-28 08:00:00'],
+            ['id' => 13, 'problem_number' => 'PRB#2026-12-28-0004', 'service_center_id' => 2, 'service_center_name' => 'ERP-Betrieb', 'title' => 'ERP Bekannter Fehler neu', 'description' => 'Beschreibung', 'status' => 'known_error', 'priority' => 'p2_high', 'created_by_user_id' => 1, 'created_at' => '2026-12-28 08:00:00', 'updated_at' => '2026-12-28 08:00:00'],
+            ['id' => 14, 'problem_number' => 'PRB#2026-12-28-0005', 'service_center_id' => 1, 'service_center_name' => 'IT-Infrastruktur', 'title' => 'Bereits gelöstes Problem', 'description' => 'Beschreibung', 'status' => 'resolved', 'priority' => 'p2_high', 'created_by_user_id' => 1, 'created_at' => '2026-12-28 08:00:00', 'updated_at' => '2026-12-28 08:00:00'],
+            ['id' => 15, 'problem_number' => 'PRB#2026-12-28-0006', 'service_center_id' => 1, 'service_center_name' => 'IT-Infrastruktur', 'title' => 'Bereits geschlossenes Problem', 'description' => 'Beschreibung', 'status' => 'closed', 'priority' => 'p2_high', 'created_by_user_id' => 1, 'created_at' => '2026-12-28 08:00:00', 'updated_at' => '2026-12-28 08:00:00'],
+            ['id' => 16, 'problem_number' => 'PRB#2026-12-28-0007', 'service_center_id' => 3, 'service_center_name' => 'Vertrauliche Sicherheit', 'title' => 'Vertrauliches Sicherheitsproblem', 'description' => 'Beschreibung', 'status' => 'under_investigation', 'priority' => 'p1_critical', 'created_by_user_id' => 1, 'created_at' => '2026-12-28 08:00:00', 'updated_at' => '2026-12-28 08:00:00'],
+        ];
+
+        $capturedLog = new \stdClass();
+        $capturedLog->queries = [];
+
+        $capturingPdo = new class($seedRows, $capturedLog) extends PDO {
+            /**
+             * @param list<array<string, mixed>> $rows
+             */
+            public function __construct(
+                private array $rows,
+                private \stdClass $log,
+            ) {}
+
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                return new class($query, $this->rows, $this->log) extends \PDOStatement {
+                    /** @var list<array<string, mixed>> */
+                    private array $resultRows = [];
+                    private int $cursor = 0;
+
+                    /**
+                     * @param list<array<string, mixed>> $seedRows
+                     */
+                    public function __construct(
+                        private string $sql,
+                        private array $seedRows,
+                        private \stdClass $log,
+                    ) {}
+
+                    public function execute(?array $params = null): bool
+                    {
+                        $bound = $params ?? [];
+                        $this->log->queries[] = ['sql' => $this->sql, 'params' => $bound];
+
+                        $filtered = $this->seedRows;
+                        if (str_contains($this->sql, "NOT IN ('resolved', 'closed')")) {
+                            $filtered = array_values(array_filter(
+                                $filtered,
+                                static fn(array $r): bool => !in_array($r['status'], ['resolved', 'closed'], true)
+                            ));
+                        }
+
+                        $allowedCenters = [];
+                        foreach ($bound as $k => $v) {
+                            if (str_starts_with((string) $k, ':asc_')) {
+                                $allowedCenters[] = (int) $v;
+                            }
+                        }
+                        if ($allowedCenters !== []) {
+                            $filtered = array_values(array_filter(
+                                $filtered,
+                                static fn(array $r): bool => in_array((int) $r['service_center_id'], $allowedCenters, true)
+                            ));
+                        }
+
+                        $preferredSc = isset($bound[':preferred_sc_id']) ? (int) $bound[':preferred_sc_id'] : null;
+                        usort($filtered, static function (array $a, array $b) use ($preferredSc): int {
+                            if ($preferredSc !== null) {
+                                $aPref = ((int) $a['service_center_id'] === $preferredSc) ? 0 : 1;
+                                $bPref = ((int) $b['service_center_id'] === $preferredSc) ? 0 : 1;
+                                if ($aPref !== $bPref) {
+                                    return $aPref <=> $bPref;
+                                }
+                            }
+                            return (int) $b['id'] <=> (int) $a['id'];
+                        });
+
+                        if (preg_match('/LIMIT\s+(\d+)/i', $this->sql, $m)) {
+                            $filtered = array_slice($filtered, 0, (int) $m[1]);
+                        }
+
+                        $this->resultRows = $filtered;
+                        $this->cursor = 0;
+                        return true;
+                    }
+
+                    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+                    {
+                        if (!isset($this->resultRows[$this->cursor])) {
+                            return false;
+                        }
+                        return $this->resultRows[$this->cursor++];
+                    }
+                };
+            }
+        };
+
+        $repo = new ProblemRepository($capturingPdo);
+        $service = new ProblemService(
+            pdo:                   $capturingPdo,
+            problemRepository:     $repo,
+            problemLinkRepository: new ProblemLinkRepository($capturingPdo),
+            auditLogRepository:    new AuditLogRepository($capturingPdo),
+            clock:                 $this->clock,
+        );
+
+        // 1. Eingeschränkter Benutzer (SC 1 & 2), Ticket in SC 1:
+        //    - Nur offene Status (draft, under_investigation, workaround_found, known_error)
+        //    - resolved (14), closed (15) und vertrauliches SC 3 (16) ausgeschlossen
+        //    - SC 1 zuerst (id DESC: 12, 10), dann SC 2 (id DESC: 13, 11)
+        $forSc1 = $service->listOpenProblemsForLinking(
+            preferredServiceCenterId: 1,
+            allowedServiceCenterIds:  [1, 2],
+            limit:                    200,
+        );
+        $this->assertSame([12, 10, 13, 11], array_map(static fn(Problem $p): int => $p->id, $forSc1), 'SC 1 priorisiert, dann SC 2, jeweils neueste zuerst, ohne resolved/closed/vertraulich');
+        $this->assertSame('IT-Infrastruktur', $forSc1[0]->serviceCenterName, 'Service-Center-Name wird mitgeladen');
+        $this->assertSame('ERP-Betrieb', $forSc1[2]->serviceCenterName, 'Fremdes Service-Center-Label wird mitgeladen');
+
+        $q1 = end($capturedLog->queries);
+        $this->assertTrue(str_contains($q1['sql'], "p.`status` NOT IN ('resolved', 'closed')"), 'SQL filtert gelöste und geschlossene Probleme aus');
+        $this->assertTrue(str_contains($q1['sql'], 'p.`service_center_id` IN (:asc_0, :asc_1)'), 'SQL bindet erlaubte Service-Center als einzelne benannte Parameter');
+        $this->assertTrue(str_contains($q1['sql'], 'CASE WHEN p.`service_center_id` = :preferred_sc_id THEN 0 ELSE 1 END ASC, p.`id` DESC'), 'SQL priorisiert bevorzugtes Service-Center via ANSI CASE WHEN');
+        $this->assertTrue(str_contains($q1['sql'], 'LIMIT 200'), 'SQL nutzt Standard-Limit 200');
+        $this->assertSame([':asc_0' => 1, ':asc_1' => 2, ':preferred_sc_id' => 1], $q1['params'], 'Exakte PDO-Parameter ohne Duplikate');
+
+        // 2. Limit schneidet eigene SC-Probleme NICHT ab, obwohl SC 2 höhere ID (13) hat
+        $limited = $repo->findOpenProblemsForLinking(
+            preferredServiceCenterId: 1,
+            allowedServiceCenterIds:  [1, 2],
+            limit:                    2,
+        );
+        $this->assertSame([12, 10], array_map(static fn(Problem $p): int => $p->id, $limited), 'Eigenes SC wird vor dem LIMIT priorisiert');
+
+        // 3. Fail-Closed bei leerer Allowlist (führt gar keine DB-Abfrage aus)
+        $countBefore = count($capturedLog->queries);
+        $emptyAllowed = $repo->findOpenProblemsForLinking(
+            preferredServiceCenterId: 1,
+            allowedServiceCenterIds:  [],
+            limit:                    200,
+        );
+        $this->assertSame([], $emptyAllowed, 'Leere Allowlist liefert Fail-Closed leere Liste');
+        $this->assertSame($countBefore, count($capturedLog->queries), 'Fail-Closed bricht vor DB-Abfrage ab');
+
+        // 4. Globaler Admin (null Allowlist), Ticket in SC 2 -> SC 2 zuerst, danach übrige inkl. SC 3 neueste zuerst
+        $forAdminSc2 = $repo->findOpenProblemsForLinking(
+            preferredServiceCenterId: 2,
+            allowedServiceCenterIds:  null,
+            limit:                    200,
+        );
+        $this->assertSame([13, 11, 16, 12, 10], array_map(static fn(Problem $p): int => $p->id, $forAdminSc2), 'Admin sieht alle offenen Probleme mit SC 2 priorisiert');
+        $qAdmin = end($capturedLog->queries);
+        $this->assertFalse(str_contains($qAdmin['sql'], ':asc_0'), 'Admin-Query enthält keine SC-Restriktion');
+        $this->assertSame([':preferred_sc_id' => 2], $qAdmin['params'], 'Admin-Query bindet nur :preferred_sc_id');
+
+        // 5. Limit-Clamping (0 -> 1, 9999 -> 500) & Fallback ohne bevorzugtes SC
+        $repo->findOpenProblemsForLinking(preferredServiceCenterId: null, allowedServiceCenterIds: null, limit: 9999);
+        $qClampedMax = end($capturedLog->queries);
+        $this->assertTrue(str_contains($qClampedMax['sql'], 'LIMIT 500'), 'Maximales Limit wird auf 500 geclampt');
+        $this->assertFalse(str_contains($qClampedMax['sql'], 'CASE WHEN'), 'Ohne bevorzugtes SC entfällt CASE WHEN');
+        $this->assertSame([], $qClampedMax['params'], 'Ohne bevorzugtes SC und Allowlist keine unnötigen Parameter');
+
+        $repo->findOpenProblemsForLinking(preferredServiceCenterId: 0, allowedServiceCenterIds: null, limit: 0);
+        $qClampedMin = end($capturedLog->queries);
+        $this->assertTrue(str_contains($qClampedMin['sql'], 'LIMIT 1'), 'Minimales Limit wird auf 1 geclampt');
+
+        // 6. Multi-DBMS-SQL-Normalisierung prüfen (MySQL, PostgreSQL, MS SQL Server, SQLite)
+        $rawSql = $q1['sql'];
+        $pgSql = \App\Core\QueryNormalizer::normalize($rawSql, 'pgsql');
+        $this->assertFalse(str_contains($pgSql, '`'), 'PostgreSQL-SQL enthält keine Backticks');
+        $this->assertTrue(str_contains($pgSql, 'LIMIT 200'), 'PostgreSQL-SQL behält LIMIT');
+
+        $msSql = \App\Core\QueryNormalizer::normalize($rawSql, 'sqlsrv');
+        $this->assertFalse(str_contains($msSql, '`'), 'SQLSRV-SQL enthält keine Backticks');
+        $this->assertTrue(str_contains($msSql, 'OFFSET 0 ROWS FETCH NEXT 200 ROWS ONLY'), 'SQLSRV-SQL wandelt LIMIT mit ORDER BY in OFFSET/FETCH um');
+
+        $sqliteSql = \App\Core\QueryNormalizer::normalize($rawSql, 'sqlite');
+        $this->assertTrue(str_contains($sqliteSql, 'LIMIT 200'), 'SQLite-SQL behält LIMIT');
+    }
+
+    public function testTicketShowViewUsesOpenProblemDropdownAndBackwardsCompat(): void
+    {
+        $rootDir = dirname(__DIR__, 2);
+        $showView = (string) file_get_contents($rootDir . '/views/tickets/show.php');
+        $controllerSrc = (string) file_get_contents($rootDir . '/app/Controllers/TicketController.php');
+
+        // View nutzt durchsuchbare Dropdowns statt Freitextfeld für Problem-Verknüpfung (Incident & SRQ-Umklassifizierung)
+        $this->assertFalse(str_contains($showView, 'name="problem_number"'), 'views/tickets/show.php enthält kein manuelles problem_number-Textfeld mehr');
+        $this->assertTrue(str_contains($showView, '<select id="ticket-link-problem-id" name="problem_id" class="form-control form-control-sm" data-searchable="true" required>'), 'Incident-Seitenleiste nutzt durchsuchbares Problem-Dropdown');
+        $this->assertTrue(str_contains($showView, '<select id="reclass-prb-id" name="problem_id" class="form-control form-control-sm" data-searchable="true" required>'), 'SRQ-Umklassifizierung nutzt durchsuchbares Problem-Dropdown');
+        $this->assertTrue(substr_count($showView, 'tickets.show.problem_link_none_open') >= 2, 'Leerzustandshinweis ist an beiden Stellen vorhanden');
+        $this->assertTrue(str_contains($showView, '$isProblemModuleEnabled && $canViewProblemSection && $canLinkProblemAction'), 'SRQ-Umklassifizierung verlangt konsistent problem.view und problem.link_incident');
+
+        // Controller lädt offene Probleme mit SC-Priorisierung & Limit 200 und bleibt rückwärtskompatibel für problem_id + problem_number
+        $this->assertTrue(str_contains($controllerSrc, 'listOpenProblemsForLinking('), 'TicketController lädt offene Probleme über ProblemService');
+        $this->assertTrue(str_contains($controllerSrc, "'availableOpenProblems'"), 'TicketController übergibt availableOpenProblems an View');
+        $this->assertTrue(str_contains($controllerSrc, "\$request->input('problem_id', '')"), 'TicketController verarbeitet problem_id aus Dropdown');
+        $this->assertTrue(str_contains($controllerSrc, "\$request->input('problem_number', '')"), 'TicketController bleibt rückwärtskompatibel für problem_number');
     }
 }

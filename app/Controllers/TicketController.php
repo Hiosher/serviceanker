@@ -1189,7 +1189,8 @@ final readonly class TicketController
             }
         }
 
-        $isChangeModuleEnabled = (new \App\Services\ModuleManagementService())->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
+        $moduleService = new \App\Services\ModuleManagementService();
+        $isChangeModuleEnabled = $moduleService->isEnabled(\App\Enums\SystemModule::CHANGE_MANAGEMENT);
         $canViewChanges = $isChangeModuleEnabled
             && $hasStaffCenterAccess
             && ($isSystemAdmin || Session::hasPermission('change.view') || Session::isReadOnlyRevisor());
@@ -1210,6 +1211,35 @@ final readonly class TicketController
             } catch (Throwable) {
                 // Fail-Closed bei Fehler im Vertraulichkeits-Scope
                 $linkedChanges = [];
+            }
+        }
+
+        // Offene (nicht gelöste) Probleme für Verknüpfungs-Dropdowns (Incident-Seitenleiste & SRQ-Umklassifizierung)
+        $availableOpenProblems = [];
+        $isProblemModuleEnabled = $moduleService->isEnabled(\App\Enums\SystemModule::PROBLEM_MANAGEMENT);
+        $canWorkTicketForProblemLink = !$role->isReadOnly()
+            && !Session::isReadOnlyRevisor()
+            && $hasStaffCenterAccess
+            && ($isSystemAdmin || Session::hasPermission('ticket.work'));
+        $canLoadOpenProblemsForLinking = $isProblemModuleEnabled
+            && $this->problemService !== null
+            && $canWorkTicketForProblemLink
+            && ($isSystemAdmin || (Session::hasPermission('problem.view') && Session::hasPermission('problem.link_incident')))
+            && (
+                ($ticket->isIncident() && $linkedProblem === null)
+                || ($ticket->isServiceRequest() && $canReclassify)
+            );
+        if ($canLoadOpenProblemsForLinking) {
+            try {
+                $allowedProblemScIds = $this->resolveAllowedServiceCenterIdsForUser($userId);
+                $availableOpenProblems = $this->problemService->listOpenProblemsForLinking(
+                    preferredServiceCenterId: $ticket->serviceCenterId,
+                    allowedServiceCenterIds:  $allowedProblemScIds,
+                    limit:                    200,
+                );
+            } catch (Throwable) {
+                // Fail-Closed bei Fehler im Vertraulichkeits-Scope
+                $availableOpenProblems = [];
             }
         }
 
@@ -1254,6 +1284,7 @@ final readonly class TicketController
             'coRequesterCcEmails'                => $coRequesterCcEmails,
             'currentUserId'                      => $userId,
             'linkedProblem'              => $linkedProblem,
+            'availableOpenProblems'      => $availableOpenProblems,
             'majorIncident'              => $majorIncident,
             'cannedResponses'            => $cannedResponsesPayload,
             'availableMacros'            => $availableMacros,
@@ -1542,7 +1573,8 @@ final readonly class TicketController
 
         $expectedVersion = max(1, (int) $request->input('version', 1));
         $reason          = (string) $request->input('reason', '');
-        $problemRef      = trim((string) $request->input('problem_number', ''));
+        $problemIdInput  = trim((string) $request->input('problem_id', ''));
+        $problemRef      = $problemIdInput !== '' ? $problemIdInput : trim((string) $request->input('problem_number', ''));
         $notifyRequester = (string) $request->input('notify_requester', '1') === '1';
 
         try {
@@ -2294,7 +2326,8 @@ final readonly class TicketController
             Response::redirect('/tickets/' . $ticketId);
         }
 
-        $numOrId = trim((string) $request->input('problem_number', ''));
+        $problemIdInput = trim((string) $request->input('problem_id', ''));
+        $numOrId = $problemIdInput !== '' ? $problemIdInput : trim((string) $request->input('problem_number', ''));
         if ($numOrId === '') {
             Session::flash('error', Translator::trans('tickets.messages.problem_number_required'));
             Response::redirect('/tickets/' . $ticketId);
