@@ -295,6 +295,12 @@ final class IconHelper
         'chevrons-up-down' => [
             'body' => '<polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/>',
         ],
+        'maximize-2' => [
+            'body' => '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
+        ],
+        'minimize-2' => [
+            'body' => '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>',
+        ],
         'filter' => [
             'body' => '<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
         ],

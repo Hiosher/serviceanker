@@ -207,7 +207,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" data-fs-filter-target="admin_csat">
             <div class="card-header">
                 <h2><?= _e('reports.csat.filter.heading') ?></h2>
             </div>
@@ -285,7 +285,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_csat">
         <div class="card-header flex-between">
             <h2><?= _e('reports.csat.table.heading', ['count' => format_number((int) $totalFeedbacks)]) ?></h2>
         </div>

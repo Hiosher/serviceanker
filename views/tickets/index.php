@@ -321,7 +321,7 @@ $totalMetaLabel    = $selectedCenterObj !== null
 <!-- 1. Einheitliche Seiten-Aktionsleiste mit zusammengeführter Suche links & Hauptaktionen rechts -->
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <form method="get" action="/tickets" class="ticket-toolbar-search" role="search">
+        <form method="get" action="/tickets" class="ticket-toolbar-search" role="search" data-fs-filter-target="tickets">
             <?php foreach ($searchHiddenParams as $key => $val): ?>
                 <input type="hidden" name="<?= e($key) ?>" value="<?= e((string) $val) ?>">
             <?php endforeach; ?>

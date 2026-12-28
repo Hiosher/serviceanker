@@ -58,7 +58,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     </div>
 </div>
 
-<div class="card mb-lg" id="report-trend-table">
+<div class="card mb-lg" id="report-trend-table" data-table-fullscreen-card="true" data-fs-key="report-trend-table">
     <div class="card-header flex-between">
         <h3><?= svg_icon('chart') ?> <?= _e('vulnerabilities.reports.trend_title', ['days' => $trendDays]) ?></h3>
         <div class="action-group">
@@ -73,12 +73,12 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         <?php if (empty($trendPoints)): ?>
             <div class="text-muted text-sm"><?= _e('vulnerabilities.reports.trend_empty') ?></div>
         <?php else: ?>
-            <div class="action-group mb-sm">
+            <div class="action-group mb-sm" data-fs-non-table="true">
                 <span class="badge badge-info"><?= _e('vulnerabilities.reports.trend_legend_open') ?></span>
                 <span class="badge badge-danger"><?= _e('vulnerabilities.reports.trend_legend_critical') ?></span>
                 <span class="badge badge-warning"><?= _e('vulnerabilities.reports.trend_legend_sla_breached') ?></span>
             </div>
-            <div><?= $trendSvg ?></div>
+            <div data-fs-non-table="true"><?= $trendSvg ?></div>
             <div class="table-responsive mt-md">
                 <table class="table table-hover mb-none">
                     <thead>
@@ -172,7 +172,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         </div>
     </div>
 
-    <div class="card" id="report-top-cves">
+    <div class="card" id="report-top-cves" data-table-fullscreen-card="true" data-fs-key="report-top-cves">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.reports.top_cves_title') ?></h3>
         </div>
@@ -209,7 +209,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
 </div>
 
 <div class="grid-two-col mb-lg">
-    <div class="card" id="report-not-affected">
+    <div class="card" id="report-not-affected" data-table-fullscreen-card="true" data-fs-key="report-not-affected">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.reports.not_affected_title') ?></h3>
         </div>
@@ -242,7 +242,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         ?>
     </div>
 
-    <div class="card" id="report-exceptions">
+    <div class="card" id="report-exceptions" data-table-fullscreen-card="true" data-fs-key="report-exceptions">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.reports.exceptions_title') ?></h3>
         </div>
@@ -278,7 +278,7 @@ $nowUtc = $nowUtc ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
     </div>
 </div>
 
-<div class="card" id="report-exclusions">
+<div class="card" id="report-exclusions" data-table-fullscreen-card="true" data-fs-key="report-exclusions">
     <div class="card-header flex-between">
         <h3><?= _e('vulnerabilities.exclusions.list_title') ?></h3>
         <div class="action-group">

@@ -1098,4 +1098,18 @@ return [
         'max_limit_reached'      => 'Es können maximal {max} Mitmelder hinzugefügt werden.',
         'center_restricted_hint' => 'Für das gewählte Service-Center sind „Im Auftrag melden“ und Mitmelder für Endanwender deaktiviert.',
     ],
+    'table_fullscreen' => [
+        'enter'              => 'Vollbild',
+        'exit'               => 'Vollbild beenden',
+        'enter_title'        => 'Tabelle im Vollbildmodus öffnen',
+        'exit_title'         => 'Tabellen-Vollbildmodus beenden (Esc)',
+        'filter_btn'         => 'Filter',
+        'filter_btn_active'  => 'Filter ({count})',
+        'filter_toggle_aria' => 'Filterleiste ein- oder ausblenden',
+        'items_count'        => '{count} Einträge',
+        'items_count_one'    => '1 Eintrag',
+        'esc_hint'           => 'Esc',
+        'dialog_aria'        => 'Tabellen-Vollbildansicht',
+        'loading_failed'     => 'Tabelle konnte nicht aktualisiert werden. Seite wird neu geladen.',
+    ],
 ];

@@ -189,7 +189,7 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 </div>
 
 <!-- Change-Liste -->
-<div class="card<?= table_viewport_class($pagination ?? null, empty($pendingApprovals)) ?>"<?= table_viewport_attrs($pagination ?? null, empty($pendingApprovals), 56) ?>>
+<div class="card<?= table_viewport_class($pagination ?? null, empty($pendingApprovals)) ?>"<?= table_viewport_attrs($pagination ?? null, empty($pendingApprovals), 56) ?> data-table-fullscreen-card="true" data-fs-key="changes">
     <div class="card-body">
         <?php if (empty($changes)): ?>
             <div class="empty-state">

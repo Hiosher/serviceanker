@@ -6,10 +6,10 @@ namespace App\DTOs;
 use App\Core\Request;
 
 /**
- * Einheitliches, unveränderliches Paginierungs-DTO für alle Tabellen- und Listenansichten (F-101, F-102).
+ * Einheitliches, unveränderliches Paginierungs-DTO für alle Tabellen- und Listenansichten (F-101, F-102, F-121).
  *
- * Härtet Seitennummer, Seitengröße (Allowlist bzw. geklemmter Auto-Viewport-Modus) und Zielpfad
- * (Open-Redirect-Schutz), berechnet Offset/Grenzen/Ellipsis-Seitenzahlen und erhält aktive Filterparameter.
+ * Härtet Seitennummer, Seitengröße (Allowlist bzw. geklemmter Auto-Viewport-Modus), Vollbild-Schlüssel
+ * und Zielpfad (Open-Redirect-Schutz), berechnet Offset/Grenzen/Ellipsis-Seitenzahlen und erhält aktive Filterparameter.
  */
 final readonly class PaginationDto
 {
@@ -41,6 +41,7 @@ final readonly class PaginationDto
         public string $viewportKey = '',
         public int $autoMinPerPage = self::DEFAULT_AUTO_MIN_PER_PAGE,
         public int $autoMaxPerPage = self::DEFAULT_AUTO_MAX_PER_PAGE,
+        public bool $fullscreenEnabled = true,
     ) {}
 
     /**
@@ -197,6 +198,7 @@ final readonly class PaginationDto
         string $viewportKey = '',
         int $autoMinPerPage = self::DEFAULT_AUTO_MIN_PER_PAGE,
         int $autoMaxPerPage = self::DEFAULT_AUTO_MAX_PER_PAGE,
+        bool $fullscreenEnabled = true,
     ): self {
         $selection = self::resolvePerPageSelection(
             request:         $request,
@@ -211,21 +213,22 @@ final readonly class PaginationDto
         $requestedPage = self::resolvePage($request, $pageParam);
 
         return self::create(
-            requestedPage:   $requestedPage,
-            perPage:         $selection['perPage'],
-            totalItems:      $totalItems,
-            basePath:        $basePath,
-            queryParams:     $queryParams,
-            defaultPerPage:  $defaultPerPage,
-            allowedPerPages: $allowedPerPages,
-            pageParam:       $pageParam,
-            perPageParam:    $perPageParam,
-            fragment:        $fragment,
-            autoModeEnabled: $autoModeEnabled,
-            isAutoActive:    $selection['isAutoActive'],
-            viewportKey:     $viewportKey,
-            autoMinPerPage:  $autoMinPerPage,
-            autoMaxPerPage:  $autoMaxPerPage,
+            requestedPage:     $requestedPage,
+            perPage:           $selection['perPage'],
+            totalItems:        $totalItems,
+            basePath:          $basePath,
+            queryParams:       $queryParams,
+            defaultPerPage:    $defaultPerPage,
+            allowedPerPages:   $allowedPerPages,
+            pageParam:         $pageParam,
+            perPageParam:      $perPageParam,
+            fragment:          $fragment,
+            autoModeEnabled:   $autoModeEnabled,
+            isAutoActive:      $selection['isAutoActive'],
+            viewportKey:       $viewportKey,
+            autoMinPerPage:    $autoMinPerPage,
+            autoMaxPerPage:    $autoMaxPerPage,
+            fullscreenEnabled: $fullscreenEnabled,
         );
     }
 
@@ -251,6 +254,7 @@ final readonly class PaginationDto
         string $viewportKey = '',
         int $autoMinPerPage = self::DEFAULT_AUTO_MIN_PER_PAGE,
         int $autoMaxPerPage = self::DEFAULT_AUTO_MAX_PER_PAGE,
+        bool $fullscreenEnabled = true,
     ): self {
         $safeDefault = max(1, $defaultPerPage);
         $allowed = self::normalizeAllowedPerPages($allowedPerPages, $safeDefault);
@@ -277,21 +281,22 @@ final readonly class PaginationDto
         $safeFragment = self::sanitizeFragment($fragment);
 
         return new self(
-            page:            $clampedPage,
-            perPage:         $safePerPage,
-            totalItems:      $safeTotal,
-            basePath:        $safeBasePath,
-            queryParams:     $cleanQuery,
-            defaultPerPage:  $safeDefault,
-            allowedPerPages: $allowed,
-            pageParam:       $cleanPageParam,
-            perPageParam:    $cleanPerPageParam,
-            fragment:        $safeFragment,
-            autoModeEnabled: $effectiveAutoEnabled,
-            isAutoActive:    $effectiveAutoActive,
-            viewportKey:     $cleanKey,
-            autoMinPerPage:  $minAuto,
-            autoMaxPerPage:  $maxAuto,
+            page:              $clampedPage,
+            perPage:           $safePerPage,
+            totalItems:        $safeTotal,
+            basePath:          $safeBasePath,
+            queryParams:       $cleanQuery,
+            defaultPerPage:    $safeDefault,
+            allowedPerPages:   $allowed,
+            pageParam:         $cleanPageParam,
+            perPageParam:      $cleanPerPageParam,
+            fragment:          $safeFragment,
+            autoModeEnabled:   $effectiveAutoEnabled,
+            isAutoActive:      $effectiveAutoActive,
+            viewportKey:       $cleanKey,
+            autoMinPerPage:    $minAuto,
+            autoMaxPerPage:    $maxAuto,
+            fullscreenEnabled: $fullscreenEnabled,
         );
     }
 
@@ -318,22 +323,24 @@ final readonly class PaginationDto
         string $viewportKey = '',
         int $autoMinPerPage = self::DEFAULT_AUTO_MIN_PER_PAGE,
         int $autoMaxPerPage = self::DEFAULT_AUTO_MAX_PER_PAGE,
+        bool $fullscreenEnabled = true,
     ): array {
         $values = array_values($allItems);
         $pagination = self::fromRequest(
-            request:         $request,
-            totalItems:      count($values),
-            basePath:        $basePath,
-            queryParams:     $queryParams,
-            defaultPerPage:  $defaultPerPage,
-            allowedPerPages: $allowedPerPages,
-            pageParam:       $pageParam,
-            perPageParam:    $perPageParam,
-            fragment:        $fragment,
-            autoModeEnabled: $autoModeEnabled,
-            viewportKey:     $viewportKey,
-            autoMinPerPage:  $autoMinPerPage,
-            autoMaxPerPage:  $autoMaxPerPage,
+            request:           $request,
+            totalItems:        count($values),
+            basePath:          $basePath,
+            queryParams:       $queryParams,
+            defaultPerPage:    $defaultPerPage,
+            allowedPerPages:   $allowedPerPages,
+            pageParam:         $pageParam,
+            perPageParam:      $perPageParam,
+            fragment:          $fragment,
+            autoModeEnabled:   $autoModeEnabled,
+            viewportKey:       $viewportKey,
+            autoMinPerPage:    $autoMinPerPage,
+            autoMaxPerPage:    $autoMaxPerPage,
+            fullscreenEnabled: $fullscreenEnabled,
         );
 
         /** @var list<T> $slice */
@@ -386,6 +393,35 @@ final readonly class PaginationDto
         }
 
         return $this->perPage !== $this->defaultPerPage;
+    }
+
+    /**
+     * Liefert einen stabilen, strikt sanitizierten Tabellenschlüssel für den Vollbildmodus (F-121).
+     */
+    public function fullscreenKey(): string
+    {
+        if ($this->viewportKey !== '') {
+            return $this->viewportKey;
+        }
+
+        if ($this->fragment !== null && $this->fragment !== '') {
+            $cleanFragment = self::sanitizeFullscreenKey($this->fragment);
+            if ($cleanFragment !== '') {
+                return $cleanFragment;
+            }
+        }
+
+        $pathSlug = trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($this->basePath)), '_');
+        if ($pathSlug === '') {
+            $pathSlug = 'table';
+        }
+
+        $key = $this->pageParam !== 'page'
+            ? $pathSlug . '_' . strtolower($this->pageParam)
+            : $pathSlug;
+
+        $resolved = self::sanitizeFullscreenKey($key);
+        return $resolved !== '' ? $resolved : 'table';
     }
 
     /**
@@ -684,6 +720,18 @@ final readonly class PaginationDto
         }
 
         return $clean;
+    }
+
+    private static function sanitizeFullscreenKey(string $key): string
+    {
+        $clean = strtolower(trim($key));
+        $clean = (string) preg_replace('/[^a-z0-9_-]+/', '_', $clean);
+        $clean = trim($clean, '_-');
+        if (strlen($clean) > 64) {
+            $clean = substr($clean, 0, 64);
+        }
+
+        return preg_match('/^[a-z0-9_-]{1,64}$/', $clean) === 1 ? $clean : '';
     }
 
     private static function sanitizeFragment(?string $fragment): ?string

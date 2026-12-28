@@ -664,7 +664,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <h4><?= _e('cmdb.show.sbom_components_heading', ['count' => format_number($sbomTotalCount, 0)]) ?></h4>
 
         <?php if ($sbomTotalCount > 0 || $hasSbomFilter): ?>
-            <form method="get" action="<?= safe_href('/cmdb/' . (int) $ci->id) ?>#ci-security-sbom" class="filter-bar mb-md">
+            <form method="get" action="<?= safe_href('/cmdb/' . (int) $ci->id) ?>#ci-security-sbom" class="filter-bar mb-md" data-fs-filter-target="ci-security-sbom">
                 <div class="form-group filter-field mb-none">
                     <label for="sbom_filter_q"><?= _e('cmdb.show.sbom_filter_search') ?></label>
                     <input type="search" id="sbom_filter_q" name="sbom_q" class="form-control form-control-sm"
@@ -703,6 +703,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </form>
         <?php endif; ?>
 
+        <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="ci-security-sbom" data-fs-title="<?= _e('cmdb.show.sbom_components_heading', ['count' => format_number($sbomTotalCount, 0)]) ?>">
         <div class="table-responsive">
             <table class="table table-hover mb-none">
                 <thead>
@@ -763,6 +764,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 include dirname(__DIR__) . '/partials/pagination.php';
             }
         ?>
+        </div>
     </div>
 </div>
 

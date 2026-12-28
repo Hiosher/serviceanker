@@ -37,10 +37,11 @@ final readonly class KnowledgeBaseController
                 onlyPublic: $onlyPublic,
             );
             $pagination = PaginationDto::fromRequest(
-                request:     $request,
-                totalItems:  $totalArticles,
-                basePath:    '/kb',
-                queryParams: ['q' => $search, 'category' => $category],
+                request:           $request,
+                totalItems:        $totalArticles,
+                basePath:          '/kb',
+                queryParams:       ['q' => $search, 'category' => $category],
+                fullscreenEnabled: false,
             );
             $articles = $this->kbService->searchArticles(
                 query:      $search,
@@ -52,10 +53,11 @@ final readonly class KnowledgeBaseController
         } else {
             $totalArticles = $this->kbService->countArticles($category !== '' ? $category : null, $onlyPublic);
             $pagination = PaginationDto::fromRequest(
-                request:     $request,
-                totalItems:  $totalArticles,
-                basePath:    '/kb',
-                queryParams: ['category' => $category],
+                request:           $request,
+                totalItems:        $totalArticles,
+                basePath:          '/kb',
+                queryParams:       ['category' => $category],
+                fullscreenEnabled: false,
             );
             $articles = $this->kbService->getAllArticles(
                 $category !== '' ? $category : null,

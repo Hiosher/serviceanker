@@ -53,7 +53,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     initServerErrorModal();
 
     // Fach- & Admin-Module bedarfsgesteuert nach DOM-Markern nachladen
-    if (document.querySelector('[data-table-viewport="true"]')) {
+    if (
+        document.querySelector(
+            '[data-table-viewport="true"], [data-table-fullscreen-card="true"], [data-table-fullscreen-toggle="true"]'
+        )
+    ) {
         importModule('./modules/table_viewport.js').then((m) => m.initTableViewport());
     }
     if (document.getElementById('notificationsForm') || document.getElementById('csat-form')) {

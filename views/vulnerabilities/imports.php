@@ -109,7 +109,7 @@ declare(strict_types=1);
 </div>
 <?php endif; ?>
 
-<div class="card<?= table_viewport_class($pagination ?? null, !$canManage && $preview === null) ?>"<?= table_viewport_attrs($pagination ?? null, !$canManage && $preview === null) ?>>
+<div class="card<?= table_viewport_class($pagination ?? null, !$canManage && $preview === null) ?>"<?= table_viewport_attrs($pagination ?? null, !$canManage && $preview === null) ?> data-table-fullscreen-card="true" data-fs-key="vuln_imports">
     <div class="card-header">
         <h3><?= _e('vulnerabilities.imports.history_title') ?></h3>
     </div>

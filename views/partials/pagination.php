@@ -4,7 +4,7 @@ declare(strict_types=1);
 use App\DTOs\PaginationDto;
 
 /**
- * Zentrale, barrierefreie Tabellen-Paginierungsleiste (F-101, F-102, docs/gui_guidelines.md § 5.4).
+ * Zentrale, barrierefreie Tabellen-Paginierungsleiste (F-101, F-102, F-121, docs/gui_guidelines.md § 5.4).
  *
  * Erwartet:
  * @var PaginationDto|null $pagination
@@ -16,8 +16,12 @@ if (!isset($pagination) || !$pagination instanceof PaginationDto || !$pagination
 
 $pageCount = isset($paginationItemCount) && is_int($paginationItemCount) ? $paginationItemCount : null;
 $totalPages = $pagination->totalPages();
+$fsKey = $pagination->fullscreenEnabled ? $pagination->fullscreenKey() : '';
 ?>
-<div class="table-pagination-bar">
+<div class="table-pagination-bar"
+     data-table-pagination-bar="true"
+     data-fs-total="<?= (int) $pagination->totalItems ?>"
+     data-fs-per-page-param="<?= e($pagination->perPageParam) ?>"<?= $fsKey !== '' ? ' data-fs-key="' . e($fsKey) . '"' : '' ?>>
     <div class="table-pagination-info text-muted">
         <?= _e('common.pagination.range', [
             'from'  => format_number($pagination->rangeStart(), 0),
@@ -48,6 +52,19 @@ $totalPages = $pagination->totalPages();
                     </a>
                 <?php endforeach; ?>
             </div>
+        <?php endif; ?>
+        <?php if ($pagination->fullscreenEnabled && $fsKey !== ''): ?>
+            <button type="button"
+                    class="btn btn-xs btn-outline table-fullscreen-toggle-btn"
+                    data-table-fullscreen-toggle="true"
+                    data-fs-key="<?= e($fsKey) ?>"
+                    aria-pressed="false"
+                    title="<?= _e('common.pagination.fullscreen_enter_title') ?>"
+                    aria-label="<?= _e('common.pagination.fullscreen_enter_aria') ?>">
+                <?= svg_icon('maximize-2', ['class' => 'table-fs-icon-enter']) ?>
+                <?= svg_icon('minimize-2', ['class' => 'table-fs-icon-exit']) ?>
+                <span class="table-fullscreen-toggle-label"><?= _e('common.pagination.fullscreen_enter') ?></span>
+            </button>
         <?php endif; ?>
         <?php if ($totalPages > 1): ?>
             <nav class="table-pagination-nav action-group" aria-label="<?= _e('common.pagination.nav_aria') ?>">

@@ -1754,6 +1754,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 118-secure-inbound-email-threading-and-quarantine.md
 │   │   ├── 119-external-attack-surface-hardening.md
 │   │   ├── 120-maintenance-mode-expected-end.md
+│   │   ├── 121-table-fullscreen-focus-mode.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2071,6 +2072,7 @@ serviceanker/                       # Repository-Root
 │       ├── SystemHealthServiceTest.php
 │       ├── SystemSettingsDocumentationIntegrationTest.php
 │       ├── SystemSettingsOrgPositionsFallbackTest.php
+│       ├── TableFullscreenModeTest.php
 │       ├── TemplateManagementTest.php
 │       ├── TicketActivityTrackingTest.php
 │       ├── TicketAutoCloseTest.php

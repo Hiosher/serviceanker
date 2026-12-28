@@ -532,6 +532,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                     </form>
                 </div>
 
+                <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_mail">
                 <div class="adm-mail-subtab-nav">
                     <a href="<?= safe_href('/admin/mail?tab=queue&subtab=queue' . ($serviceCenterId ? '&service_center_id=' . (int) $serviceCenterId : '')) ?>"
                        class="adm-mail-tab-btn<?= $queueSubtab === 'queue' ? ' active' : '' ?>">
@@ -799,6 +800,7 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                 $paginationItemCount = $queueSubtab === 'ingest' ? count($ingestLogs) : count($queueItems);
                 require dirname(__DIR__, 2) . '/partials/pagination.php';
                 ?>
+                </div>
             </div>
         <?php endif; ?>
 

@@ -1098,4 +1098,18 @@ return [
         'max_limit_reached'      => 'You can add at most {max} co-requesters.',
         'center_restricted_hint' => 'For the selected Service Center, "On behalf of" and co-requesters are disabled for end users.',
     ],
+    'table_fullscreen' => [
+        'enter'              => 'Fullscreen',
+        'exit'               => 'Exit fullscreen',
+        'enter_title'        => 'Open table in fullscreen mode',
+        'exit_title'         => 'Exit table fullscreen mode (Esc)',
+        'filter_btn'         => 'Filters',
+        'filter_btn_active'  => 'Filters ({count})',
+        'filter_toggle_aria' => 'Show or hide filter bar',
+        'items_count'        => '{count} items',
+        'items_count_one'    => '1 item',
+        'esc_hint'           => 'Esc',
+        'dialog_aria'        => 'Table fullscreen view',
+        'loading_failed'     => 'Could not refresh table. Reloading page.',
+    ],
 ];
