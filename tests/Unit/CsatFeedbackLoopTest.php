@@ -177,9 +177,9 @@ final class InMemoryCsatRepository extends CsatRepository
         ?string $comment,
         ?string $pseudonymizedIp,
         DateTimeImmutable $submittedAt,
-    ): void {
-        if (!isset($this->feedbacks[$feedbackId])) {
-            return;
+    ): bool {
+        if (!isset($this->feedbacks[$feedbackId]) || $this->feedbacks[$feedbackId]->submittedAt !== null) {
+            return false;
         }
 
         $old = $this->feedbacks[$feedbackId];
@@ -202,6 +202,8 @@ final class InMemoryCsatRepository extends CsatRepository
             catalogItemName:        $old->catalogItemName,
             agentName:              $old->agentName,
         );
+
+        return true;
     }
 
     public function getMetrics(CsatReportFilterDto $filter, ?array $allowedServiceCenterIds = null): CsatMetricsDto

@@ -27,14 +27,13 @@ final class CsrfMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        $sessionToken = (string) Session::get('csrf_token', '');
         $submittedToken = (string) (
             $request->header('X-CSRF-Token')
             ?? $request->input('_csrf_token')
             ?? $request->input('csrf_token', '')
         );
 
-        if ($sessionToken === '' || !hash_equals($sessionToken, $submittedToken)) {
+        if (!Session::verifyCsrfToken($submittedToken)) {
             Response::abort($request, 419, 'Ungültiges oder abgelaufenes Sicherheits-Token (CSRF).');
         }
 

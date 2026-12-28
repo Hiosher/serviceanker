@@ -1213,6 +1213,14 @@ foreach ([
         && preg_match('/Header\s+always\s+set\s+Content-Security-Policy\b/i', $cspContent)) {
         $securityViolations[] = "$cspRel: Apache nutzt 'Header always set Content-Security-Policy' statt 'Header setifempty' (überschreibt/dupliziert PHP CSP: sandbox)";
     }
+    if (in_array($cspRel, ['public/web.config', 'app/Services/BareMetalSetupService.php'], true)
+        && preg_match('/<(?:remove|add)\s+name="Content-Security-Policy"/i', $cspContent)) {
+        $securityViolations[] = "$cspRel: IIS setzt/entfernt Content-Security-Policy statisch in customHeaders statt bedingt via outboundRules (überschreibt PHP CSP: sandbox)";
+    }
+    if ($cspRel === 'public/web.config'
+        && (!str_contains($cspContent, 'RESPONSE_Content_Security_Policy') || !str_contains($cspContent, 'pattern="^$"'))) {
+        $securityViolations[] = "$cspRel: IIS outboundRules-Fallback für RESPONSE_Content_Security_Policy (pattern=\"^\$\") fehlt";
+    }
 }
 
 // 12d. Keine MySQL-Klartext-Passwort-Flags (-p$...) in Deployment-/Compose-Dateien

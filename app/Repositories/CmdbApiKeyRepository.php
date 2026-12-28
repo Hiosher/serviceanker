@@ -59,20 +59,34 @@ class CmdbApiKeyRepository
 
     /**
      * @param list<string>|null $allowedCiTypes
+     * @param list<string>|null $allowedEndpoints
+     * @param list<string>|null $allowedLocations
+     * @param list<string>|null $allowedCiNumberPrefixes
      */
-    public function insert(string $name, string $apiKeyHash, ?array $allowedCiTypes, bool $isActive): int
-    {
+    public function insert(
+        string $name,
+        string $apiKeyHash,
+        ?array $allowedCiTypes,
+        bool $isActive,
+        ?array $allowedEndpoints = null,
+        ?array $allowedLocations = null,
+        ?array $allowedCiNumberPrefixes = null,
+    ): int {
         $stmt = $this->pdo->prepare("
             INSERT INTO `cmdb_api_keys`
-                (`name`, `api_key_hash`, `allowed_ci_types`, `is_active`, `created_at`)
+                (`name`, `api_key_hash`, `allowed_ci_types`, `allowed_endpoints`, `allowed_locations`, `allowed_ci_number_prefixes`, `is_active`, `created_at`)
             VALUES
-                (:name, :hash, :allowed, :is_active, UTC_TIMESTAMP())
+                (:name, :hash, :allowed, :allowed_endpoints, :allowed_locations, :allowed_prefixes, :is_active, :created_at)
         ");
         $stmt->execute([
-            ':name'      => $name,
-            ':hash'      => $apiKeyHash,
-            ':allowed'   => $allowedCiTypes !== null ? json_encode($allowedCiTypes, JSON_THROW_ON_ERROR) : null,
-            ':is_active' => $isActive ? 1 : 0,
+            ':name'              => $name,
+            ':hash'              => $apiKeyHash,
+            ':allowed'           => $allowedCiTypes !== null ? json_encode(array_values($allowedCiTypes), JSON_THROW_ON_ERROR) : null,
+            ':allowed_endpoints' => $allowedEndpoints !== null ? json_encode(array_values($allowedEndpoints), JSON_THROW_ON_ERROR) : null,
+            ':allowed_locations' => $allowedLocations !== null ? json_encode(array_values($allowedLocations), JSON_THROW_ON_ERROR) : null,
+            ':allowed_prefixes'  => $allowedCiNumberPrefixes !== null ? json_encode(array_values($allowedCiNumberPrefixes), JSON_THROW_ON_ERROR) : null,
+            ':is_active'         => $isActive ? 1 : 0,
+            ':created_at'        => gmdate('Y-m-d H:i:s'),
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -80,21 +94,37 @@ class CmdbApiKeyRepository
 
     /**
      * @param list<string>|null $allowedCiTypes
+     * @param list<string>|null $allowedEndpoints
+     * @param list<string>|null $allowedLocations
+     * @param list<string>|null $allowedCiNumberPrefixes
      */
-    public function update(int $id, string $name, ?array $allowedCiTypes, bool $isActive): void
-    {
+    public function update(
+        int $id,
+        string $name,
+        ?array $allowedCiTypes,
+        bool $isActive,
+        ?array $allowedEndpoints = null,
+        ?array $allowedLocations = null,
+        ?array $allowedCiNumberPrefixes = null,
+    ): void {
         $stmt = $this->pdo->prepare("
             UPDATE `cmdb_api_keys`
             SET `name` = :name,
                 `allowed_ci_types` = :allowed,
+                `allowed_endpoints` = :allowed_endpoints,
+                `allowed_locations` = :allowed_locations,
+                `allowed_ci_number_prefixes` = :allowed_prefixes,
                 `is_active` = :is_active
             WHERE `id` = :id
         ");
         $stmt->execute([
-            ':id'        => $id,
-            ':name'      => $name,
-            ':allowed'   => $allowedCiTypes !== null ? json_encode($allowedCiTypes, JSON_THROW_ON_ERROR) : null,
-            ':is_active' => $isActive ? 1 : 0,
+            ':id'                => $id,
+            ':name'              => $name,
+            ':allowed'           => $allowedCiTypes !== null ? json_encode(array_values($allowedCiTypes), JSON_THROW_ON_ERROR) : null,
+            ':allowed_endpoints' => $allowedEndpoints !== null ? json_encode(array_values($allowedEndpoints), JSON_THROW_ON_ERROR) : null,
+            ':allowed_locations' => $allowedLocations !== null ? json_encode(array_values($allowedLocations), JSON_THROW_ON_ERROR) : null,
+            ':allowed_prefixes'  => $allowedCiNumberPrefixes !== null ? json_encode(array_values($allowedCiNumberPrefixes), JSON_THROW_ON_ERROR) : null,
+            ':is_active'         => $isActive ? 1 : 0,
         ]);
     }
 

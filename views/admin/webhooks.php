@@ -6,9 +6,12 @@ declare(strict_types=1);
  * @var list<\App\Models\MonitoringApiToken> $tokens
  * @var list<\App\Models\WebhookQueueItem> $queueItems
  * @var list<\App\Models\ServiceCenter> $serviceCenters
+ * @var list<\App\Enums\CiType>|null $ciTypes
  * @var string $queueFilter
  */
 use App\Core\Session;
+
+$ciTypes = $ciTypes ?? \App\Enums\CiType::cases();
 
 $canManage = Session::hasPermission('webhook.manage') && !is_revisor();
 $newMonitoringToken = Session::getFlash('new_monitoring_token');
@@ -215,6 +218,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                     <th><?= _e('admin_settings.webhooks.col_system') ?></th>
                                     <th><?= _e('admin_settings.webhooks.col_token_hash') ?></th>
                                     <th><?= _e('admin_settings.common.service_center') ?></th>
+                                    <th><?= _e('admin_settings.webhooks.col_cmdb_scope') ?></th>
                                     <th><?= _e('admin_settings.webhooks.col_last_used') ?></th>
                                     <th><?= _e('admin_settings.common.status') ?></th>
                                     <th class="text-right"><?= _e('admin_settings.common.actions') ?></th>
@@ -223,7 +227,7 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                             <tbody>
                                 <?php if (empty($tokens)): ?>
                                     <tr>
-                                        <td colspan="6" class="empty-cell">
+                                        <td colspan="7" class="empty-cell">
                                             <?= _e('admin_settings.webhooks.tokens_empty') ?>
                                         </td>
                                     </tr>
@@ -235,6 +239,25 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                                                 <code class="adm-int-code-chip text-mono"><?= e(substr($tok->tokenHash, 0, 12)) ?>...</code>
                                             </td>
                                             <td><?= e($tok->serviceCenterName ?? __('admin_settings.webhooks.default_center_it')) ?></td>
+                                            <td>
+                                                <div class="adm-int-badge-wrap">
+                                                    <?php if (!$tok->allowCmdbAutoLink): ?>
+                                                        <span class="badge badge-warning"><?= _e('admin_settings.webhooks.badge_cmdb_link_off') ?></span>
+                                                    <?php elseif (empty($tok->allowedCiTypes) && empty($tok->allowedLocations) && empty($tok->allowedCiNumberPrefixes)): ?>
+                                                        <span class="badge badge-neutral"><?= _e('admin_settings.webhooks.badge_cmdb_link_all') ?></span>
+                                                    <?php else: ?>
+                                                        <?php foreach ($tok->allowedCiTypes ?? [] as $ctSlug): ?>
+                                                            <span class="badge badge-info"><?= e($ctSlug) ?></span>
+                                                        <?php endforeach; ?>
+                                                        <?php foreach ($tok->allowedLocations ?? [] as $loc): ?>
+                                                            <span class="badge badge-info"><?= e($loc) ?></span>
+                                                        <?php endforeach; ?>
+                                                        <?php foreach ($tok->allowedCiNumberPrefixes ?? [] as $pref): ?>
+                                                            <span class="badge badge-info text-mono"><?= e($pref) ?>*</span>
+                                                        <?php endforeach; ?>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </td>
                                             <td class="text-mono">
                                                 <?= $tok->lastUsedAt ? e(format_datetime($tok->lastUsedAt)) : '<span class="text-muted">' . _e('admin_settings.common.never') . '</span>' ?>
                                             </td>
@@ -494,7 +517,7 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
 
         <!-- Modal: Neuer Monitoring-Token -->
         <div id="modal-create-monitoring-token" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createMonitoringTokenModalTitle">
-            <div class="app-modal-dialog">
+            <div class="app-modal-dialog app-modal-dialog-lg">
                 <div class="flex-between mb-lg">
                     <h3 id="createMonitoringTokenModalTitle" class="mt-none mb-none"><?= _e('admin_settings.webhooks.modal_token_title') ?></h3>
                     <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-monitoring-token" aria-label="<?= _e('admin_settings.common.close') ?>"><?= svg_icon('x') ?></button>
@@ -516,6 +539,38 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                                 <option value="<?= (int) $sc->id ?>"><?= e($sc->name) ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+
+                    <div class="form-group mb-none">
+                        <input type="hidden" name="allow_cmdb_auto_link" value="0">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="allow_cmdb_auto_link" value="1" checked>
+                            <span><?= _e('admin_settings.webhooks.field_allow_cmdb_auto_link') ?></span>
+                        </label>
+                        <small class="form-hint text-muted"><?= _e('admin_settings.webhooks.field_allow_cmdb_auto_link_hint') ?></small>
+                    </div>
+
+                    <div class="form-group mb-none">
+                        <label><?= _e('admin_settings.webhooks.field_allowed_ci_types') ?></label>
+                        <div class="adm-int-check-pills">
+                            <?php foreach ($ciTypes as $ct): ?>
+                                <label class="adm-int-check-pill">
+                                    <input type="checkbox" name="allowed_ci_types[]" value="<?= e($ct->value) ?>">
+                                    <span><?= e($ct->label()) ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <div class="grid-two-col">
+                        <div class="form-group mb-none">
+                            <label for="tok_locations"><?= _e('admin_settings.webhooks.field_allowed_locations') ?></label>
+                            <input type="text" id="tok_locations" name="allowed_locations" class="form-control" placeholder="<?= _e('admin_settings.webhooks.field_allowed_locations_ph') ?>">
+                        </div>
+                        <div class="form-group mb-none">
+                            <label for="tok_prefixes"><?= _e('admin_settings.webhooks.field_allowed_prefixes') ?></label>
+                            <input type="text" id="tok_prefixes" name="allowed_ci_number_prefixes" class="form-control text-mono" placeholder="<?= _e('admin_settings.webhooks.field_allowed_prefixes_ph') ?>">
+                        </div>
                     </div>
 
                     <div class="form-actions-end">

@@ -47,7 +47,7 @@ final readonly class AuthController
 
         $returnTo = (string) ($request->query('return_to') ?? $request->query('redirect') ?? '');
         if ($returnTo !== '' && !Session::has(AuthMiddleware::INTENDED_URL_SESSION_KEY) && AuthMiddleware::isSafeRedirectUrl($returnTo)) {
-            Session::set(AuthMiddleware::INTENDED_URL_SESSION_KEY, $returnTo);
+            AuthMiddleware::rememberIntendedTarget($returnTo);
         }
 
         $demoModeEnabled = DemoMode::isEnabled();
@@ -69,7 +69,7 @@ final readonly class AuthController
     public function login(Request $request): void
     {
         $this->clearMfaPendingState();
-        $limit = RateLimiter::attempt('auth_login', $request->ip(), maxAttempts: 20, windowSeconds: 300);
+        $limit = RateLimiter::attempt('auth_login', $request->ip(), maxAttempts: 20, windowSeconds: 300, failClosed: true);
         if (!$limit['allowed']) {
             if (!headers_sent()) {
                 header('Retry-After: ' . $limit['retry_after']);
@@ -78,8 +78,24 @@ final readonly class AuthController
             Response::redirect('/login');
         }
 
+        $identifier = (string) $request->input('identifier', '');
+        $normalizedIdentifier = strtolower(trim($identifier));
+        $pairKey = $normalizedIdentifier !== ''
+            ? hash('sha256', $request->ip() . '|' . $normalizedIdentifier)
+            : null;
+        if ($pairKey !== null) {
+            $pairLimit = RateLimiter::attempt('auth_login_pair', $pairKey, maxAttempts: 5, windowSeconds: 300, failClosed: true);
+            if (!$pairLimit['allowed']) {
+                if (!headers_sent()) {
+                    header('Retry-After: ' . $pairLimit['retry_after']);
+                }
+                Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+                Response::redirect('/login');
+            }
+        }
+
         $dto = new LoginRequestDto(
-            identifier: (string) $request->input('identifier', ''),
+            identifier: $identifier,
             password:   (string) $request->input('password', ''),
             ipAddress:  $request->ip(),
             userAgent:  $request->userAgent(),
@@ -87,6 +103,9 @@ final readonly class AuthController
 
         try {
             $result = $this->authService->authenticate($dto);
+            if ($pairKey !== null) {
+                RateLimiter::clear('auth_login_pair', $pairKey);
+            }
             $user   = $result['user'];
 
             if (!empty($result['mfa_required'])) {
@@ -180,7 +199,7 @@ final readonly class AuthController
             Response::redirect('/');
         }
 
-        $limit = RateLimiter::attempt('auth_mfa', $request->ip(), maxAttempts: 15, windowSeconds: 300);
+        $limit = RateLimiter::attempt('auth_mfa', $request->ip(), maxAttempts: 15, windowSeconds: 300, failClosed: true);
         if (!$limit['allowed']) {
             if (!headers_sent()) {
                 header('Retry-After: ' . $limit['retry_after']);
@@ -278,6 +297,15 @@ final readonly class AuthController
     public function oidcRedirect(Request $request): void
     {
         $this->clearMfaPendingState();
+        $limit = RateLimiter::attempt('auth_oidc_redirect', $request->ip(), maxAttempts: 20, windowSeconds: 300, failClosed: true);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect('/login');
+        }
+
         $config = $this->oidcConfigRepository?->get();
         if ($config === null || !$config->isEnabled || $this->oidcAuthService === null) {
             Session::flash('error', Translator::trans('auth.controller.oidc_disabled'));
@@ -312,6 +340,15 @@ final readonly class AuthController
     public function oidcCallback(Request $request): void
     {
         $this->clearMfaPendingState();
+        $limit = RateLimiter::attempt('auth_oidc_callback', $request->ip(), maxAttempts: 20, windowSeconds: 300, failClosed: true);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect('/login');
+        }
+
         $config = $this->oidcConfigRepository?->get();
         if ($config === null || !$config->isEnabled || $this->oidcAuthService === null) {
             Session::flash('error', Translator::trans('auth.controller.oidc_disabled'));

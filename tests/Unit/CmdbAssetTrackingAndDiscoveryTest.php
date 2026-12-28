@@ -273,16 +273,27 @@ final class CmdbAssetTrackingAndDiscoveryTest
             public array $keys = [];
             private int $autoId = 1;
 
-            public function insert(string $name, string $apiKeyHash, ?array $allowedCiTypes, bool $isActive): int {
+            public function insert(
+                string $name,
+                string $apiKeyHash,
+                ?array $allowedCiTypes,
+                bool $isActive,
+                ?array $allowedEndpoints = null,
+                ?array $allowedLocations = null,
+                ?array $allowedCiNumberPrefixes = null,
+            ): int {
                 $id = $this->autoId++;
                 $this->keys[$id] = new CmdbApiKey(
-                    id:             $id,
-                    name:           $name,
-                    apiKeyHash:     $apiKeyHash,
-                    allowedCiTypes: $allowedCiTypes,
-                    isActive:       $isActive,
-                    lastUsedAt:     null,
-                    createdAt:      new DateTimeImmutable('2026-10-17 14:00:00'),
+                    id:                      $id,
+                    name:                    $name,
+                    apiKeyHash:              $apiKeyHash,
+                    allowedCiTypes:          $allowedCiTypes,
+                    isActive:                $isActive,
+                    lastUsedAt:              null,
+                    createdAt:               new DateTimeImmutable('2026-10-17 14:00:00'),
+                    allowedEndpoints:        $allowedEndpoints,
+                    allowedLocations:        $allowedLocations,
+                    allowedCiNumberPrefixes: $allowedCiNumberPrefixes,
                 );
                 return $id;
             }
@@ -292,17 +303,28 @@ final class CmdbAssetTrackingAndDiscoveryTest
             public function findAll(): array {
                 return array_values($this->keys);
             }
-            public function update(int $id, string $name, ?array $allowedCiTypes, bool $isActive): void {
+            public function update(
+                int $id,
+                string $name,
+                ?array $allowedCiTypes,
+                bool $isActive,
+                ?array $allowedEndpoints = null,
+                ?array $allowedLocations = null,
+                ?array $allowedCiNumberPrefixes = null,
+            ): void {
                 if (isset($this->keys[$id])) {
                     $cur = $this->keys[$id];
                     $this->keys[$id] = new CmdbApiKey(
-                        id:             $id,
-                        name:           $name,
-                        apiKeyHash:     $cur->apiKeyHash,
-                        allowedCiTypes: $allowedCiTypes,
-                        isActive:       $isActive,
-                        lastUsedAt:     $cur->lastUsedAt,
-                        createdAt:      $cur->createdAt,
+                        id:                      $id,
+                        name:                    $name,
+                        apiKeyHash:              $cur->apiKeyHash,
+                        allowedCiTypes:          $allowedCiTypes,
+                        isActive:                $isActive,
+                        lastUsedAt:              $cur->lastUsedAt,
+                        createdAt:               $cur->createdAt,
+                        allowedEndpoints:        $allowedEndpoints,
+                        allowedLocations:        $allowedLocations,
+                        allowedCiNumberPrefixes: $allowedCiNumberPrefixes,
                     );
                 }
             }

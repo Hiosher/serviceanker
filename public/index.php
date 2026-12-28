@@ -86,18 +86,24 @@ if (file_exists($routesFile)) {
     require_once $routesFile;
 }
 
-// 6. Gehärtete Session nur bei zustandsbehafteten Routen (oder bestehendem Session-Cookie) starten
-// Verhindert Session-Datei-Floods in /tmp durch zustandslose Maschinen-APIs (/api/v1/*, /api/scim/*) oder 404-Scanner.
-// Ausnahme: Session-geschützte Browser-API-Endpunkte unter /api/v1/cmdb/{id}/(topology|blast-radius) benötigen Session-Auth (SEC-06).
+// 6. Gehärtete Session nur bei bestehender, gültiger Sitzung starten (H-02 / F-119)
+// Verhindert Session-Datei-Floods (Disk-/Inode-DoS) durch zustandslose Maschinen-APIs, statische Assets,
+// 404-Scanner oder unauthentifizierte GET-Aufrufe (/login, /status, /i18n/*, /appearance/*).
+// Schreibzugriffe (Login, Flash-Meldungen, MFA, OIDC) starten die Session bei Bedarf automatisch (Lazy Start);
+// anonyme HTML-Formulare nutzen das signierte zustandslose Gast-CSRF-Cookie (SERVICEANKER_GCSRF).
 $requestPath = $request->path();
 $isSessionBrowserV1Api = preg_match('#^/api/v1/cmdb/\d+/(?:topology|blast-radius)$#', $requestPath) === 1;
 $isStatelessMachineApi = (str_starts_with($requestPath, '/api/v1/') && !$isSessionBrowserV1Api)
     || str_starts_with($requestPath, '/api/scim/')
     || $requestPath === '/api/cmdb/external/webhook'
     || $requestPath === '/api/demo/reset';
-$hasExistingSessionCookie = isset($_COOKIE['SERVICEANKER_SID']) && trim((string) $_COOKIE['SERVICEANKER_SID']) !== '';
+$isStatelessPublicAsset = str_starts_with($requestPath, '/i18n/')
+    || str_starts_with($requestPath, '/appearance/')
+    || $requestPath === '/assets/css/custom-scheme.css';
+$cookieSid = isset($_COOKIE['SERVICEANKER_SID']) ? trim((string) $_COOKIE['SERVICEANKER_SID']) : '';
+$hasExistingSessionCookie = $cookieSid !== '' && Session::hasResumableSessionCookie($cookieSid);
 
-if (!$isStatelessMachineApi && ($hasExistingSessionCookie || $router->matches($request))) {
+if (!$isStatelessMachineApi && !$isStatelessPublicAsset && $hasExistingSessionCookie && $router->matches($request)) {
     Session::start();
     if (!Session::has('csrf_token')) {
         Session::set('csrf_token', bin2hex(random_bytes(32)));

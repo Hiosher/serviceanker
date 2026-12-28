@@ -1246,6 +1246,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 097_add_users_last_totp_time_step.sql
 │   │   ├── 098_add_service_center_users_source.sql
 │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
+│   │   ├── 100_harden_machine_api_scopes.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1344,7 +1345,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 096_add_ticket_co_requesters.sql
 │   │   │   ├── 097_add_users_last_totp_time_step.sql
 │   │   │   ├── 098_add_service_center_users_source.sql
-│   │   │   └── 099_secure_inbound_mail_threading_and_quarantine.sql
+│   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
+│   │   │   └── 100_harden_machine_api_scopes.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1443,7 +1445,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 096_add_ticket_co_requesters.sql
 │   │   │   ├── 097_add_users_last_totp_time_step.sql
 │   │   │   ├── 098_add_service_center_users_source.sql
-│   │   │   └── 099_secure_inbound_mail_threading_and_quarantine.sql
+│   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
+│   │   │   └── 100_harden_machine_api_scopes.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1542,7 +1545,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 096_add_ticket_co_requesters.sql
 │   │       ├── 097_add_users_last_totp_time_step.sql
 │   │       ├── 098_add_service_center_users_source.sql
-│   │       └── 099_secure_inbound_mail_threading_and_quarantine.sql
+│   │       ├── 099_secure_inbound_mail_threading_and_quarantine.sql
+│   │       └── 100_harden_machine_api_scopes.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1729,6 +1733,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 116-corporate-design-studio-and-white-labeling.md
 │   │   ├── 117-ticket-reclassification-and-escalation-entry.md
 │   │   ├── 118-secure-inbound-email-threading-and-quarantine.md
+│   │   ├── 119-external-attack-surface-hardening.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1971,6 +1976,7 @@ serviceanker/                       # Repository-Root
 │       ├── EmailTemplateServiceTest.php
 │       ├── EnterpriseChangeManagementTest.php
 │       ├── ExtendedApprovalsAndDeputiesTest.php
+│       ├── ExternalAttackSurfaceHardeningTest.php
 │       ├── ExternalCmdbIntegrationTest.php
 │       ├── ExternalDatabaseSupportTest.php
 │       ├── FlexibleBlueprintWorkflowAndTriageTest.php

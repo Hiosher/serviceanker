@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\DemoMode;
+use App\Core\Env;
 use App\Core\LocaleContext;
 use App\Core\LocaleRegistry;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -40,6 +42,18 @@ final class LocaleController
      */
     public function switchLocale(Request $request): void
     {
+        $limit = RateLimiter::attempt('locale_switch', $request->ip(), maxAttempts: 60, windowSeconds: 300);
+        if (!$limit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $limit['retry_after']);
+            }
+            if ($request->wantsJson()) {
+                Response::jsonError(Translator::trans('auth.controller.rate_limited'), 429);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect($this->resolveReturnUrl($request));
+        }
+
         $rawLocale = trim((string) $request->post('locale', ''));
         $settings  = $this->localeService()->getSettings();
 
@@ -88,11 +102,16 @@ final class LocaleController
             }
         }
 
+        $hasSessionToUpdate = ($userId > 0 || session_status() === PHP_SESSION_ACTIVE || PHP_SAPI === 'cli');
         if ($resetToDefault) {
-            Session::remove(LocaleService::SESSION_KEY);
+            if ($hasSessionToUpdate) {
+                Session::remove(LocaleService::SESSION_KEY);
+            }
             $this->setLocaleCookie($request, '', time() - 3600);
         } else {
-            Session::set(LocaleService::SESSION_KEY, $effectiveLocale);
+            if ($hasSessionToUpdate) {
+                Session::set(LocaleService::SESSION_KEY, $effectiveLocale);
+            }
             $this->setLocaleCookie($request, $effectiveLocale, time() + 31536000);
         }
 
@@ -165,9 +184,19 @@ final class LocaleController
         setcookie(LocaleService::COOKIE_NAME, $value, [
             'expires'  => $expires,
             'path'     => '/',
-            'secure'   => $request->isSecure(),
+            'secure'   => $this->isCookieSecure($request),
             'httponly' => false,
             'samesite' => 'Lax',
         ]);
+    }
+
+    private function isCookieSecure(Request $request): bool
+    {
+        if ($request->isSecure()) {
+            return true;
+        }
+
+        $appUrl = strtolower(trim((string) Env::get('APP_URL', '')));
+        return str_starts_with($appUrl, 'https://');
     }
 }

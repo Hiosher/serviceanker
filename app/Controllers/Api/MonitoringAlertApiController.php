@@ -26,7 +26,7 @@ final readonly class MonitoringAlertApiController
 
     public function handle(Request $request): void
     {
-        $rate = RateLimiter::attempt('monitoring_alert_ingest', $request->ip(), maxAttempts: 60, windowSeconds: 60);
+        $rate = RateLimiter::attempt('monitoring_alert_ingest', $request->ip(), maxAttempts: 60, windowSeconds: 60, failClosed: true);
         if (!$rate['allowed']) {
             if (!headers_sent()) {
                 header('Retry-After: ' . (string) $rate['retry_after']);

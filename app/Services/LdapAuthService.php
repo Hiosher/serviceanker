@@ -60,7 +60,14 @@ final readonly class LdapAuthService
             return null;
         }
         if (!$ldapUser->isActive) {
-            throw new ValidationException('Dieses Verzeichniskonto ist im LDAP/Active Directory deaktiviert.');
+            $this->recordBlockedLoginAttempt(
+                userId:    null,
+                action:    'ldap_login_blocked_directory_inactive',
+                username:  $ldapUser->username,
+                ipAddress: $ipAddress,
+                userAgent: $userAgent,
+            );
+            throw new ValidationException('Ungültige Zugangsdaten.');
         }
 
         // Determine target role based on group mappings (ordered by priority DESC)
@@ -69,7 +76,14 @@ final readonly class LdapAuthService
             if (!$this->isPrivilegedRoleId($config->defaultRoleId)) {
                 $roleId = $config->defaultRoleId;
             } else {
-                throw new ValidationException('Privilegierte Rollen oder 4AP-Rollen dürfen nicht automatisch über LDAP vergeben werden.');
+                $this->recordBlockedLoginAttempt(
+                    userId:    null,
+                    action:    'ldap_login_blocked_privileged_role',
+                    username:  $ldapUser->username,
+                    ipAddress: $ipAddress,
+                    userAgent: $userAgent,
+                );
+                throw new ValidationException('Ungültige Zugangsdaten.');
             }
         }
 
@@ -80,18 +94,37 @@ final readonly class LdapAuthService
 
         if ($user !== null) {
             if ($user->authSource !== 'ldap') {
-                throw new ValidationException(
-                    'Ein bestehendes lokales oder anderweitig verwaltetes Benutzerkonto kann nicht automatisch durch einen LDAP-Login übernommen werden.'
+                $this->recordBlockedLoginAttempt(
+                    userId:    $user->id,
+                    action:    'ldap_login_blocked_source_mismatch',
+                    username:  $ldapUser->username,
+                    ipAddress: $ipAddress,
+                    userAgent: $userAgent,
                 );
+                throw new ValidationException('Ungültige Zugangsdaten.');
             }
             if ($user->isLocked($now)) {
-                throw new ValidationException('Dieses Benutzerkonto ist wegen zu vieler Fehlversuche vorübergehend gesperrt.');
+                $this->recordBlockedLoginAttempt(
+                    userId:    $user->id,
+                    action:    'ldap_login_blocked_locked',
+                    username:  $ldapUser->username,
+                    ipAddress: $ipAddress,
+                    userAgent: $userAgent,
+                );
+                throw new ValidationException('Ungültige Zugangsdaten.');
             }
         }
 
         if ($user === null) {
             if (!$config->jitProvisioning) {
-                throw new ValidationException('Benutzerkonto existiert nicht im lokalen System und automatische Benutzeranlage (JIT) ist deaktiviert.');
+                $this->recordBlockedLoginAttempt(
+                    userId:    null,
+                    action:    'ldap_login_blocked_jit_disabled',
+                    username:  $ldapUser->username,
+                    ipAddress: $ipAddress,
+                    userAgent: $userAgent,
+                );
+                throw new ValidationException('Ungültige Zugangsdaten.');
             }
 
             // Create new LDAP user
@@ -157,7 +190,14 @@ final readonly class LdapAuthService
             }
         } else {
             if (!$user->isActive || $user->isAnonymized) {
-                throw new ValidationException('Dieses Benutzerkonto ist deaktiviert.');
+                $this->recordBlockedLoginAttempt(
+                    userId:    $user->id,
+                    action:    'ldap_login_blocked_inactive',
+                    username:  $ldapUser->username,
+                    ipAddress: $ipAddress,
+                    userAgent: $userAgent,
+                );
+                throw new ValidationException('Ungültige Zugangsdaten.');
             }
 
             $this->pdo->beginTransaction();
@@ -225,6 +265,36 @@ final readonly class LdapAuthService
             'user'        => $loadedUser,
             'permissions' => $permissions,
         ];
+    }
+
+    /**
+     * Protokolliert abgelehnte LDAP-Anmeldeversuche intern im Audit-Trail, ohne dem Client
+     * Rückschlüsse auf Existenz, Sperrstatus oder Authentifizierungsquelle zu geben (L-04 / F-119).
+     */
+    private function recordBlockedLoginAttempt(
+        ?int $userId,
+        string $action,
+        string $username,
+        string $ipAddress,
+        string $userAgent,
+    ): void {
+        try {
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $userId,
+                entityType:  'auth',
+                entityId:    $userId ?? 0,
+                action:      $action,
+                oldValues:   null,
+                newValues:   [
+                    'auth_source' => 'ldap',
+                    'username'    => $username,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+        } catch (Throwable $e) {
+            error_log('[LdapAuthService] Blocked-login audit log failed: ' . $e->getMessage());
+        }
     }
 
     private function resolveRoleId(LdapConfig $config, LdapUserRecord $userRecord): int

@@ -11,6 +11,7 @@ use App\Core\View;
 use App\DTOs\CreateMonitoringTokenDto;
 use App\DTOs\CreateWebhookSubscriptionDto;
 use App\DTOs\UpdateWebhookSubscriptionDto;
+use App\Enums\CiType;
 use App\Enums\SystemModule;
 use App\Enums\WebhookPayloadFormat;
 use App\Exceptions\NotFoundException;
@@ -66,6 +67,7 @@ final readonly class WebhookController
             'serviceCenters'       => $serviceCenters,
             'queueFilter'          => $statusFilter,
             'canViewIrmConnectors' => $canViewIrmConnectors,
+            'ciTypes'              => CiType::cases(),
         ]);
     }
 
@@ -247,15 +249,48 @@ final readonly class WebhookController
         $name = trim((string) $request->input('name', ''));
         $centerIdRaw = $request->input('default_service_center_id');
         $centerId = !empty($centerIdRaw) ? (int) $centerIdRaw : null;
+        $allowAutoLink = filter_var($request->input('allow_cmdb_auto_link', '1'), FILTER_VALIDATE_BOOL);
+
+        $allowedTypesRaw = $request->input('allowed_ci_types', []);
+        $validTypeKeys = [];
+        foreach (CiType::cases() as $ct) {
+            $validTypeKeys[$ct->value] = true;
+        }
+        $allowedCiTypes = null;
+        if (is_array($allowedTypesRaw) && $allowedTypesRaw !== []) {
+            $filtered = array_values(array_filter(
+                array_map(static fn(mixed $t): string => strtolower(trim((string) $t)), $allowedTypesRaw),
+                static fn(string $t): bool => isset($validTypeKeys[$t])
+            ));
+            $allowedCiTypes = $filtered !== [] ? $filtered : null;
+        }
+
+        $parseCsv = static function (string $raw): ?array {
+            $trimmed = trim($raw);
+            if ($trimmed === '') {
+                return null;
+            }
+            $items = array_values(array_unique(array_filter(
+                array_map('trim', explode(',', $trimmed)),
+                static fn(string $v): bool => $v !== ''
+            )));
+            return $items !== [] ? $items : null;
+        };
+        $allowedLocations = $parseCsv((string) $request->input('allowed_locations', ''));
+        $allowedPrefixes  = $parseCsv((string) $request->input('allowed_ci_number_prefixes', ''));
 
         $this->assertCanManageServiceCenter($request, $centerId);
 
         try {
             $result = $this->monitoringService->createToken(
                 new CreateMonitoringTokenDto(
-                    name:                   $name,
-                    defaultServiceCenterId: $centerId,
-                    isActive:               true,
+                    name:                    $name,
+                    defaultServiceCenterId:  $centerId,
+                    isActive:                true,
+                    allowCmdbAutoLink:       $allowAutoLink,
+                    allowedCiTypes:          $allowedCiTypes,
+                    allowedLocations:        $allowedLocations,
+                    allowedCiNumberPrefixes: $allowedPrefixes,
                 ),
                 actorUserId: $userId
             );

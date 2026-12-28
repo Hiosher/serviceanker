@@ -87,6 +87,44 @@ final readonly class CmdbDiscoveryService
     }
 
     /**
+     * Erzwingt granulare API-Schlüssel-Scopes für Endpunkt, CI-Typ, Standort und CI-Nummernpräfix (M-03 / F-119).
+     */
+    public function assertApiKeyScope(CmdbApiKey $apiKey, string $endpoint, ?ConfigurationItem $targetCi = null): void
+    {
+        if (!$apiKey->allowsEndpoint($endpoint)) {
+            throw new AuthorizationException(
+                "Endpunkt '{$endpoint}' ist für diesen API-Schlüssel nicht zugelassen.",
+                403
+            );
+        }
+
+        if ($targetCi === null) {
+            return;
+        }
+
+        if (!$apiKey->allowsCiType($targetCi->type->value)) {
+            throw new AuthorizationException(
+                "Ziel-CI-Typ '{$targetCi->type->value}' ist für diesen API-Schlüssel nicht zugelassen.",
+                403
+            );
+        }
+
+        if (!$apiKey->allowsLocation($targetCi->location)) {
+            throw new AuthorizationException(
+                'Standort des Ziel-CIs liegt außerhalb des zulässigen API-Schlüssel-Scopes.',
+                403
+            );
+        }
+
+        if (!$apiKey->allowsCiNumber($targetCi->ciNumber)) {
+            throw new AuthorizationException(
+                'CI-Nummer des Ziel-CIs liegt außerhalb der zulässigen Präfixe dieses API-Schlüssels.',
+                403
+            );
+        }
+    }
+
+    /**
      * Generiert einen neuen kryptografischen API-Schlüssel für Inventarisierungsscanner.
      * @return array{key: string, apiKey: CmdbApiKey}
      */
@@ -96,16 +134,23 @@ final readonly class CmdbDiscoveryService
             throw new ValidationException('Der Name des API-Schlüssels darf nicht leer sein.');
         }
 
+        $allowedEndpoints = $this->normalizeAllowedEndpoints($dto->allowedEndpoints);
+        $allowedLocations = $this->normalizeStringList($dto->allowedLocations);
+        $allowedPrefixes  = $this->normalizeStringList($dto->allowedCiNumberPrefixes);
+
         $rawKey = 'sa_disc_' . bin2hex(random_bytes(24));
         $hash = hash('sha256', $rawKey);
 
         $this->pdo->beginTransaction();
         try {
             $id = $this->apiKeyRepository->insert(
-                name:           trim($dto->name),
-                apiKeyHash:     $hash,
-                allowedCiTypes: $dto->allowedCiTypes,
-                isActive:       $dto->isActive,
+                name:                    trim($dto->name),
+                apiKeyHash:              $hash,
+                allowedCiTypes:          $dto->allowedCiTypes,
+                isActive:                $dto->isActive,
+                allowedEndpoints:        $allowedEndpoints,
+                allowedLocations:        $allowedLocations,
+                allowedCiNumberPrefixes: $allowedPrefixes,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -115,9 +160,12 @@ final readonly class CmdbDiscoveryService
                 action:      'api_key_created',
                 oldValues:   null,
                 newValues:   [
-                    'name'             => $dto->name,
-                    'allowed_ci_types' => $dto->allowedCiTypes,
-                    'is_active'        => $dto->isActive,
+                    'name'                       => $dto->name,
+                    'allowed_ci_types'           => $dto->allowedCiTypes,
+                    'allowed_endpoints'          => $allowedEndpoints,
+                    'allowed_locations'          => $allowedLocations,
+                    'allowed_ci_number_prefixes' => $allowedPrefixes,
+                    'is_active'                  => $dto->isActive,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
@@ -149,13 +197,20 @@ final readonly class CmdbDiscoveryService
             throw new NotFoundException("API-Schlüssel #{$dto->id} nicht gefunden.");
         }
 
+        $allowedEndpoints = $this->normalizeAllowedEndpoints($dto->allowedEndpoints);
+        $allowedLocations = $this->normalizeStringList($dto->allowedLocations);
+        $allowedPrefixes  = $this->normalizeStringList($dto->allowedCiNumberPrefixes);
+
         $this->pdo->beginTransaction();
         try {
             $this->apiKeyRepository->update(
-                id:             $dto->id,
-                name:           trim($dto->name),
-                allowedCiTypes: $dto->allowedCiTypes,
-                isActive:       $dto->isActive,
+                id:                      $dto->id,
+                name:                    trim($dto->name),
+                allowedCiTypes:          $dto->allowedCiTypes,
+                isActive:                $dto->isActive,
+                allowedEndpoints:        $allowedEndpoints,
+                allowedLocations:        $allowedLocations,
+                allowedCiNumberPrefixes: $allowedPrefixes,
             );
 
             $this->auditLogger->record(new RecordAuditLogDto(
@@ -164,14 +219,20 @@ final readonly class CmdbDiscoveryService
                 entityId:    $dto->id,
                 action:      'api_key_updated',
                 oldValues:   [
-                    'name'             => $existing->name,
-                    'allowed_ci_types' => $existing->allowedCiTypes,
-                    'is_active'        => $existing->isActive,
+                    'name'                       => $existing->name,
+                    'allowed_ci_types'           => $existing->allowedCiTypes,
+                    'allowed_endpoints'          => $existing->allowedEndpoints,
+                    'allowed_locations'          => $existing->allowedLocations,
+                    'allowed_ci_number_prefixes' => $existing->allowedCiNumberPrefixes,
+                    'is_active'                  => $existing->isActive,
                 ],
                 newValues:   [
-                    'name'             => $dto->name,
-                    'allowed_ci_types' => $dto->allowedCiTypes,
-                    'is_active'        => $dto->isActive,
+                    'name'                       => $dto->name,
+                    'allowed_ci_types'           => $dto->allowedCiTypes,
+                    'allowed_endpoints'          => $allowedEndpoints,
+                    'allowed_locations'          => $allowedLocations,
+                    'allowed_ci_number_prefixes' => $allowedPrefixes,
+                    'is_active'                  => $dto->isActive,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
@@ -246,6 +307,10 @@ final readonly class CmdbDiscoveryService
      */
     public function ingest(array $payload, ?CmdbApiKey $authenticatedKey = null, ?int $actorUserId = null): array
     {
+        if ($authenticatedKey !== null) {
+            $this->assertApiKeyScope($authenticatedKey, CmdbApiKey::ENDPOINT_DISCOVERY);
+        }
+
         // Ermittle Liste von Einträgen
         $rawItems = [];
         $defaultSource = 'discovery_api';
@@ -284,36 +349,50 @@ final readonly class CmdbDiscoveryService
                 $dto = CmdbDiscoveryPayloadDto::fromArray($rawItem, $defaultSource);
 
                 // CI-Typ Berechtigung prüfen falls im API-Key eingeschränkt
-                if ($authenticatedKey !== null && $authenticatedKey->allowedCiTypes !== null && !empty($authenticatedKey->allowedCiTypes)) {
+                if ($authenticatedKey !== null && !$authenticatedKey->allowsCiType($dto->type?->value ?? 'workstation')) {
                     $ciTypeVal = $dto->type?->value ?? 'workstation';
-                    if (!in_array($ciTypeVal, $authenticatedKey->allowedCiTypes, true)) {
-                        $results[] = [
-                            'index'  => $idx,
-                            'name'   => $dto->name,
-                            'status' => 'skipped',
-                            'reason' => "CI-Typ '{$ciTypeVal}' für diesen API-Schlüssel nicht zugelassen.",
-                        ];
-                        continue;
-                    }
+                    $results[] = [
+                        'index'  => $idx,
+                        'name'   => $dto->name,
+                        'status' => 'skipped',
+                        'reason' => "CI-Typ '{$ciTypeVal}' für diesen API-Schlüssel nicht zugelassen.",
+                    ];
+                    continue;
                 }
 
                 // Match finden (Asset-Tag, CI-Nummer, Seriennummer, MAC-Adresse)
                 $matchedCi = $this->findMatchingCi($dto);
 
                 if ($matchedCi !== null) {
-                    if (
-                        $authenticatedKey !== null
-                        && $authenticatedKey->allowedCiTypes !== null
-                        && !empty($authenticatedKey->allowedCiTypes)
-                        && !in_array($matchedCi->type->value, $authenticatedKey->allowedCiTypes, true)
-                    ) {
-                        $results[] = [
-                            'index'  => $idx,
-                            'name'   => $matchedCi->name,
-                            'status' => 'skipped',
-                            'reason' => "Ziel-CI-Typ '{$matchedCi->type->value}' für diesen API-Schlüssel nicht zugelassen.",
-                        ];
-                        continue;
+                    if ($authenticatedKey !== null) {
+                        if (!$authenticatedKey->allowsCiType($matchedCi->type->value)) {
+                            $results[] = [
+                                'index'  => $idx,
+                                'name'   => $matchedCi->name,
+                                'status' => 'skipped',
+                                'reason' => "Ziel-CI-Typ '{$matchedCi->type->value}' für diesen API-Schlüssel nicht zugelassen.",
+                            ];
+                            continue;
+                        }
+                        if (!$authenticatedKey->allowsLocation($matchedCi->location)
+                            || ($dto->location !== null && !$authenticatedKey->allowsLocation($dto->location))) {
+                            $results[] = [
+                                'index'  => $idx,
+                                'name'   => $matchedCi->name,
+                                'status' => 'skipped',
+                                'reason' => 'Standort liegt außerhalb des zulässigen API-Schlüssel-Scopes.',
+                            ];
+                            continue;
+                        }
+                        if (!$authenticatedKey->allowsCiNumber($matchedCi->ciNumber)) {
+                            $results[] = [
+                                'index'  => $idx,
+                                'name'   => $matchedCi->name,
+                                'status' => 'skipped',
+                                'reason' => "CI-Nummer '{$matchedCi->ciNumber}' liegt außerhalb der zulässigen Präfixe dieses API-Schlüssels.",
+                            ];
+                            continue;
+                        }
                     }
                     // Vorhandenes CI aktualisieren
                     $res = $this->syncExistingCi($matchedCi, $dto, $now, $actorUserId);
@@ -338,6 +417,26 @@ final readonly class CmdbDiscoveryService
                         'changes'   => $res['changes'],
                     ];
                 } else {
+                    if ($authenticatedKey !== null) {
+                        if (!$authenticatedKey->allowsLocation($dto->location)) {
+                            $results[] = [
+                                'index'  => $idx,
+                                'name'   => $dto->name,
+                                'status' => 'skipped',
+                                'reason' => 'Standort liegt außerhalb des zulässigen API-Schlüssel-Scopes.',
+                            ];
+                            continue;
+                        }
+                        if (!$authenticatedKey->allowsCiNumber($dto->ciNumber)) {
+                            $results[] = [
+                                'index'  => $idx,
+                                'name'   => $dto->name,
+                                'status' => 'skipped',
+                                'reason' => 'CI-Nummer liegt außerhalb der zulässigen Präfixe dieses API-Schlüssels.',
+                            ];
+                            continue;
+                        }
+                    }
                     // Neues CI anlegen
                     $newCi = $this->createDiscoveredCi($dto, $now, $actorUserId);
                     $createdCount++;
@@ -377,6 +476,44 @@ final readonly class CmdbDiscoveryService
             }
             throw $e;
         }
+    }
+
+    /**
+     * @param list<string>|null $endpoints
+     * @return list<string>|null
+     */
+    private function normalizeAllowedEndpoints(?array $endpoints): ?array
+    {
+        if ($endpoints === null || $endpoints === []) {
+            return null;
+        }
+        $clean = [];
+        foreach ($endpoints as $ep) {
+            $norm = strtolower(trim((string) $ep));
+            if ($norm !== '' && in_array($norm, CmdbApiKey::VALID_ENDPOINTS, true) && !in_array($norm, $clean, true)) {
+                $clean[] = $norm;
+            }
+        }
+        return $clean !== [] ? $clean : null;
+    }
+
+    /**
+     * @param list<string>|null $values
+     * @return list<string>|null
+     */
+    private function normalizeStringList(?array $values): ?array
+    {
+        if ($values === null || $values === []) {
+            return null;
+        }
+        $clean = [];
+        foreach ($values as $v) {
+            $trimmed = trim((string) $v);
+            if ($trimmed !== '' && !in_array($trimmed, $clean, true)) {
+                $clean[] = $trimmed;
+            }
+        }
+        return $clean !== [] ? $clean : null;
     }
 
     private function findMatchingCi(CmdbDiscoveryPayloadDto $dto): ?ConfigurationItem

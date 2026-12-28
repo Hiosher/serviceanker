@@ -1097,6 +1097,14 @@ final class DocumentationIntegrityTest
                 && preg_match('/Header\s+always\s+set\s+Content-Security-Policy\b/i', $cspContent)) {
                 throw new RuntimeException("Security-Verstoß in '$cspRel': Apache nutzt 'Header always set Content-Security-Policy' statt 'Header setifempty'.");
             }
+            if (in_array($cspRel, ['public/web.config', 'app/Services/BareMetalSetupService.php'], true)
+                && preg_match('/<(?:remove|add)\s+name="Content-Security-Policy"/i', $cspContent)) {
+                throw new RuntimeException("Security-Verstoß in '$cspRel': IIS setzt/entfernt Content-Security-Policy statisch in customHeaders statt bedingt via outboundRules.");
+            }
+            if ($cspRel === 'public/web.config'
+                && (!str_contains($cspContent, 'RESPONSE_Content_Security_Policy') || !str_contains($cspContent, 'pattern="^$"'))) {
+                throw new RuntimeException("Security-Verstoß in '$cspRel': IIS outboundRules-Fallback für RESPONSE_Content_Security_Policy fehlt.");
+            }
             $this->assertions++;
         }
 

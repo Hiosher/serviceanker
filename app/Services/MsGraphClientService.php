@@ -25,8 +25,12 @@ use RuntimeException;
  */
 final class MsGraphClientService implements MsGraphClientInterface
 {
-    private const GRAPH_ENDPOINT = 'https://graph.microsoft.com/v1.0';
-    private const LOGIN_ENDPOINT = 'https://login.microsoftonline.com';
+    private const GRAPH_ENDPOINT              = 'https://graph.microsoft.com/v1.0';
+    private const LOGIN_ENDPOINT              = 'https://login.microsoftonline.com';
+    public const MAX_ATTACHMENTS_PER_EMAIL    = 20;
+    public const MAX_SINGLE_ATTACHMENT_BYTES  = 26_214_400; // 25 MiB
+    public const MAX_TOTAL_ATTACHMENTS_BYTES  = 26_214_400; // 25 MiB
+    public const MAX_TEXT_BODY_BYTES          = 2_097_152;  // 2 MiB
 
     private DateTimeZone $utc;
 
@@ -160,7 +164,7 @@ final class MsGraphClientService implements MsGraphClientInterface
 
             $bodyText = '';
             $bodyContentType = strtolower((string) ($item['body']['contentType'] ?? ''));
-            $bodyContent     = (string) ($item['body']['content'] ?? '');
+            $bodyContent     = substr((string) ($item['body']['content'] ?? ''), 0, self::MAX_TEXT_BODY_BYTES);
 
             if ($bodyContentType === 'html') {
                 $bodyText = $this->convertHtmlToPlainText($bodyContent);
@@ -254,9 +258,14 @@ final class MsGraphClientService implements MsGraphClientInterface
         }
 
         $attachments = [];
+        $totalBytes  = 0;
+        $maxBase64Len = (int) ceil(self::MAX_SINGLE_ATTACHMENT_BYTES * 1.4) + 1024;
         foreach ($data['value'] as $att) {
             if (!is_array($att)) {
                 continue;
+            }
+            if (count($attachments) >= self::MAX_ATTACHMENTS_PER_EMAIL || $totalBytes >= self::MAX_TOTAL_ATTACHMENTS_BYTES) {
+                break;
             }
 
             $odataType = (string) ($att['@odata.type'] ?? '');
@@ -264,22 +273,36 @@ final class MsGraphClientService implements MsGraphClientInterface
                 continue;
             }
 
-            $fileName     = (string) ($att['name'] ?? 'anhang.dat');
-            $mimeType     = (string) ($att['contentType'] ?? 'application/octet-stream');
-            $rawBytesBase = (string) ($att['contentBytes'] ?? '');
-            $contentBytes = base64_decode($rawBytesBase, true);
-            if ($contentBytes === false) {
+            $declaredSize = isset($att['size']) ? (int) $att['size'] : 0;
+            if ($declaredSize > self::MAX_SINGLE_ATTACHMENT_BYTES || ($declaredSize > 0 && ($totalBytes + $declaredSize) > self::MAX_TOTAL_ATTACHMENTS_BYTES)) {
                 continue;
             }
 
-            $sizeBytes = isset($att['size']) ? (int) $att['size'] : strlen($contentBytes);
-            $isInline  = !empty($att['isInline']);
+            $fileName     = (string) ($att['name'] ?? 'anhang.dat');
+            $mimeType     = (string) ($att['contentType'] ?? 'application/octet-stream');
+            $rawBytesBase = (string) ($att['contentBytes'] ?? '');
+            if ($rawBytesBase === '' || strlen($rawBytesBase) > $maxBase64Len) {
+                continue;
+            }
+
+            $contentBytes = base64_decode($rawBytesBase, true);
+            if ($contentBytes === false || $contentBytes === '') {
+                continue;
+            }
+
+            $actualBytes = strlen($contentBytes);
+            if ($actualBytes > self::MAX_SINGLE_ATTACHMENT_BYTES || ($totalBytes + $actualBytes) > self::MAX_TOTAL_ATTACHMENTS_BYTES) {
+                continue;
+            }
+
+            $totalBytes += $actualBytes;
+            $isInline = !empty($att['isInline']);
 
             $attachments[] = new InboundEmailAttachmentDto(
                 fileName:     $fileName,
                 mimeType:     $mimeType,
                 contentBytes: $contentBytes,
-                sizeBytes:    $sizeBytes,
+                sizeBytes:    $actualBytes,
                 isInline:     $isInline,
             );
         }

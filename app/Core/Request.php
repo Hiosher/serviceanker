@@ -8,6 +8,7 @@ use App\DTOs\UploadedFileDto;
 final class Request
 {
     private const MAX_JSON_BODY_BYTES = 5_242_880; // 5 MB (SA-M18)
+    private const DEV_OR_TEST_ENVIRONMENTS = ['local', 'dev', 'development', 'testing'];
 
     private array $jsonPayload = [];
     private array $routeParams = [];
@@ -297,20 +298,62 @@ final class Request
 
     public function host(): string
     {
+        $canonicalAppHost = $this->resolveCanonicalAppUrlHost();
         $rawHost = trim((string) ($this->server('HTTP_HOST') ?? $this->server('SERVER_NAME') ?? ''));
-        if ($rawHost !== '' && strpbrk($rawHost, "\r\n\0/\\@ \t") === false) {
-            if (preg_match('/^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/', $rawHost)) {
-                return $rawHost;
+        $isSyntacticallyValid = $rawHost !== ''
+            && strpbrk($rawHost, "\r\n\0/\\@ \t") === false
+            && preg_match('/^(?:\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(?::\d{1,5})?$/', $rawHost) === 1;
+
+        $trustedHosts = trim((string) Env::get('TRUSTED_HOSTS', ''));
+        if ($trustedHosts !== '') {
+            $allowed = array_values(array_filter(array_map(
+                static fn(string $h): string => strtolower(trim($h)),
+                explode(',', $trustedHosts)
+            )));
+            if ($isSyntacticallyValid) {
+                $lowerRaw = strtolower($rawHost);
+                $hostWithoutPort = strtolower(self::stripPort($rawHost));
+                if (in_array($lowerRaw, $allowed, true) || in_array($hostWithoutPort, $allowed, true)) {
+                    return $rawHost;
+                }
             }
+
+            return $canonicalAppHost ?? ($allowed[0] ?? 'localhost');
         }
 
-        $appUrlHost = parse_url((string) Env::get('APP_URL', ''), PHP_URL_HOST);
-        if (is_string($appUrlHost) && $appUrlHost !== '') {
-            $appUrlPort = parse_url((string) Env::get('APP_URL', ''), PHP_URL_PORT);
-            return $appUrlPort !== null ? "{$appUrlHost}:{$appUrlPort}" : $appUrlHost;
+        // Fail-Closed außerhalb von Dev-/Test-Umgebungen: niemals unvalidierten Host-Header spiegeln (L-01 / F-119)
+        $appEnv = strtolower(trim((string) Env::get('APP_ENV', 'production')));
+        if (!in_array($appEnv, self::DEV_OR_TEST_ENVIRONMENTS, true)) {
+            return $canonicalAppHost ?? 'localhost';
         }
 
-        return 'localhost';
+        if ($isSyntacticallyValid) {
+            return $rawHost;
+        }
+
+        return $canonicalAppHost ?? 'localhost';
+    }
+
+    private function resolveCanonicalAppUrlHost(): ?string
+    {
+        $appUrl = (string) Env::get('APP_URL', '');
+        $appUrlHost = parse_url($appUrl, PHP_URL_HOST);
+        if (!is_string($appUrlHost) || $appUrlHost === '') {
+            return null;
+        }
+
+        $appUrlPort = parse_url($appUrl, PHP_URL_PORT);
+        return $appUrlPort !== null ? "{$appUrlHost}:{$appUrlPort}" : $appUrlHost;
+    }
+
+    private static function stripPort(string $host): string
+    {
+        if (str_starts_with($host, '[')) {
+            $closing = strpos($host, ']');
+            return $closing !== false ? substr($host, 0, $closing + 1) : $host;
+        }
+
+        return explode(':', $host, 2)[0];
     }
 
     public function uri(): string

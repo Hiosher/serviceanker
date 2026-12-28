@@ -13,6 +13,7 @@ use App\DTOs\UpdateCmdbApiKeyDto;
 use App\Enums\CiType;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
+use App\Models\CmdbApiKey;
 use App\Services\CmdbDiscoveryService;
 use App\Services\CmdbService;
 
@@ -60,12 +61,27 @@ final readonly class CmdbApiKeyController
             ));
         }
 
+        $allowedEndpointsRaw = $request->input('allowed_endpoints', []);
+        $allowedEndpoints = null;
+        if (is_array($allowedEndpointsRaw) && !empty($allowedEndpointsRaw)) {
+            $allowedEndpoints = array_values(array_filter(
+                array_map(static fn(mixed $ep): string => strtolower(trim((string) $ep)), $allowedEndpointsRaw),
+                static fn(string $ep): bool => in_array($ep, CmdbApiKey::VALID_ENDPOINTS, true)
+            ));
+        }
+
+        $allowedLocations = $this->parseCommaSeparatedList((string) $request->input('allowed_locations', ''));
+        $allowedPrefixes  = $this->parseCommaSeparatedList((string) $request->input('allowed_ci_number_prefixes', ''));
+
         try {
             $result = $this->discoveryService->createApiKey(
                 new CreateCmdbApiKeyDto(
-                    name:           $name,
-                    allowedCiTypes: !empty($allowedTypes) ? $allowedTypes : null,
-                    isActive:       true,
+                    name:                    $name,
+                    allowedCiTypes:          !empty($allowedTypes) ? $allowedTypes : null,
+                    isActive:                true,
+                    allowedEndpoints:        !empty($allowedEndpoints) ? $allowedEndpoints : null,
+                    allowedLocations:        $allowedLocations,
+                    allowedCiNumberPrefixes: $allowedPrefixes,
                 ),
                 actorUserId: $userId
             );
@@ -102,10 +118,13 @@ final readonly class CmdbApiKeyController
         try {
             $this->discoveryService->updateApiKey(
                 new UpdateCmdbApiKeyDto(
-                    id:             $id,
-                    name:           $target->name,
-                    allowedCiTypes: $target->allowedCiTypes,
-                    isActive:       !$target->isActive,
+                    id:                      $id,
+                    name:                    $target->name,
+                    allowedCiTypes:          $target->allowedCiTypes,
+                    isActive:                !$target->isActive,
+                    allowedEndpoints:        $target->allowedEndpoints,
+                    allowedLocations:        $target->allowedLocations,
+                    allowedCiNumberPrefixes: $target->allowedCiNumberPrefixes,
                 ),
                 actorUserId: $userId
             );
@@ -134,5 +153,21 @@ final readonly class CmdbApiKeyController
         }
 
         Response::redirect('/admin/cmdb/api-keys');
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private function parseCommaSeparatedList(string $raw): ?array
+    {
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+        $items = array_values(array_unique(array_filter(
+            array_map('trim', explode(',', $trimmed)),
+            static fn(string $v): bool => $v !== ''
+        )));
+        return $items !== [] ? $items : null;
     }
 }

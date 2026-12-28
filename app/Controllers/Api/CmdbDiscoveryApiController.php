@@ -25,10 +25,12 @@ final readonly class CmdbDiscoveryApiController
 
     public function ingest(Request $request): void
     {
-        // SA-M11: Rate-Limiting gegen API-Key-Brute-Force und Ingest-DoS
-        $rl = RateLimiter::attempt('cmdb_discovery_ingest', $request->ip(), 60, 60);
+        // SA-M11 / M-01: Fail-Closed-Rate-Limiting gegen API-Key-Brute-Force und Ingest-DoS
+        $rl = RateLimiter::attempt('cmdb_discovery_ingest', $request->ip(), 60, 60, failClosed: true);
         if (!$rl['allowed']) {
-            header('Retry-After: ' . (string) max(1, $rl['retry_after']));
+            if (!headers_sent()) {
+                header('Retry-After: ' . (string) max(1, $rl['retry_after']));
+            }
             Response::jsonError('Zu viele Discovery-Anfragen. Bitte warte einen Moment und versuche es erneut.', 429);
             return;
         }

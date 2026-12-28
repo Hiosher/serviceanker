@@ -68,12 +68,21 @@ class MonitoringTokenRepository
         return $list;
     }
 
+    /**
+     * @param list<string>|null $allowedCiTypes
+     * @param list<string>|null $allowedLocations
+     * @param list<string>|null $allowedCiNumberPrefixes
+     */
     public function insert(
         string $name,
         string $tokenHash,
         ?int $defaultServiceCenterId,
         bool $isActive,
         DateTimeImmutable $nowUtc,
+        bool $allowCmdbAutoLink = true,
+        ?array $allowedCiTypes = null,
+        ?array $allowedLocations = null,
+        ?array $allowedCiNumberPrefixes = null,
     ): int {
         $timestamp = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
@@ -82,22 +91,34 @@ class MonitoringTokenRepository
                 `name`,
                 `token_hash`,
                 `default_service_center_id`,
+                `allow_cmdb_auto_link`,
+                `allowed_ci_types`,
+                `allowed_locations`,
+                `allowed_ci_number_prefixes`,
                 `is_active`,
                 `created_at`
             ) VALUES (
                 :name,
                 :hash,
                 :sc_id,
+                :allow_auto_link,
+                :allowed_ci_types,
+                :allowed_locations,
+                :allowed_prefixes,
                 :is_active,
                 :created_at
             )
         ");
         $stmt->execute([
-            ':name'       => $name,
-            ':hash'       => $tokenHash,
-            ':sc_id'      => $defaultServiceCenterId,
-            ':is_active'  => $isActive ? 1 : 0,
-            ':created_at' => $timestamp,
+            ':name'              => $name,
+            ':hash'              => $tokenHash,
+            ':sc_id'             => $defaultServiceCenterId,
+            ':allow_auto_link'   => $allowCmdbAutoLink ? 1 : 0,
+            ':allowed_ci_types'  => $allowedCiTypes !== null ? json_encode(array_values($allowedCiTypes), JSON_THROW_ON_ERROR) : null,
+            ':allowed_locations' => $allowedLocations !== null ? json_encode(array_values($allowedLocations), JSON_THROW_ON_ERROR) : null,
+            ':allowed_prefixes'  => $allowedCiNumberPrefixes !== null ? json_encode(array_values($allowedCiNumberPrefixes), JSON_THROW_ON_ERROR) : null,
+            ':is_active'         => $isActive ? 1 : 0,
+            ':created_at'        => $timestamp,
         ]);
 
         return (int) $this->pdo->lastInsertId();

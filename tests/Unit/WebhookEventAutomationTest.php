@@ -661,16 +661,30 @@ final class WebhookEventAutomationTest
             public function __construct(PDO $pdo, public array &$tokens) {
                 parent::__construct($pdo);
             }
-            public function insert(string $name, string $tokenHash, ?int $defaultServiceCenterId, bool $isActive, DateTimeImmutable $nowUtc): int {
+            public function insert(
+                string $name,
+                string $tokenHash,
+                ?int $defaultServiceCenterId,
+                bool $isActive,
+                DateTimeImmutable $nowUtc,
+                bool $allowCmdbAutoLink = true,
+                ?array $allowedCiTypes = null,
+                ?array $allowedLocations = null,
+                ?array $allowedCiNumberPrefixes = null,
+            ): int {
                 $id = count($this->tokens) + 1;
                 $this->tokens[$id] = [
-                    'id'                        => $id,
-                    'name'                      => $name,
-                    'token_hash'                => $tokenHash,
-                    'default_service_center_id' => $defaultServiceCenterId,
-                    'is_active'                 => $isActive ? 1 : 0,
-                    'last_used_at'              => null,
-                    'created_at'                => $nowUtc->format('Y-m-d H:i:s'),
+                    'id'                         => $id,
+                    'name'                       => $name,
+                    'token_hash'                 => $tokenHash,
+                    'default_service_center_id'  => $defaultServiceCenterId,
+                    'allow_cmdb_auto_link'       => $allowCmdbAutoLink ? 1 : 0,
+                    'allowed_ci_types'           => $allowedCiTypes !== null ? json_encode($allowedCiTypes) : null,
+                    'allowed_locations'          => $allowedLocations !== null ? json_encode($allowedLocations) : null,
+                    'allowed_ci_number_prefixes' => $allowedCiNumberPrefixes !== null ? json_encode($allowedCiNumberPrefixes) : null,
+                    'is_active'                  => $isActive ? 1 : 0,
+                    'last_used_at'               => null,
+                    'created_at'                 => $nowUtc->format('Y-m-d H:i:s'),
                 ];
                 return $id;
             }

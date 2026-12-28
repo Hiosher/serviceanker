@@ -58,7 +58,7 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
                         <tr>
                             <th><?= _e('admin.cmdb_api_keys.th_name_system') ?></th>
                             <th><?= _e('admin.common.status') ?></th>
-                            <th><?= _e('admin.cmdb_api_keys.th_allowed_types') ?></th>
+                            <th><?= _e('admin.cmdb_api_keys.th_scopes') ?></th>
                             <th><?= _e('admin.cmdb_api_keys.th_last_used') ?></th>
                             <th class="text-right"><?= _e('admin.common.actions') ?></th>
                         </tr>
@@ -84,16 +84,36 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <?php if (empty($k->allowedCiTypes)): ?>
-                                            <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.badge_all_types') ?></span>
-                                        <?php else: ?>
-                                            <div class="adm-int-badge-wrap">
+                                        <div class="adm-int-badge-wrap">
+                                            <?php if (empty($k->allowedEndpoints)): ?>
+                                                <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.badge_all_endpoints') ?></span>
+                                            <?php else: ?>
+                                                <?php foreach ($k->allowedEndpoints as $ep): ?>
+                                                    <span class="badge badge-warning"><?= e(strtoupper((string) $ep)) ?></span>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
+
+                                            <?php if (empty($k->allowedCiTypes)): ?>
+                                                <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.badge_all_types') ?></span>
+                                            <?php else: ?>
                                                 <?php foreach ($k->allowedCiTypes as $t): ?>
                                                     <?php $ciTypeLabel = $ciTypeLabels[(string) $t] ?? CustomCiType::resolveOptional((string) $t)?->label() ?? (string) $t; ?>
                                                     <span class="badge badge-info"><?= e($ciTypeLabel) ?></span>
                                                 <?php endforeach; ?>
-                                            </div>
-                                        <?php endif; ?>
+                                            <?php endif; ?>
+
+                                            <?php if (!empty($k->allowedLocations)): ?>
+                                                <?php foreach ($k->allowedLocations as $loc): ?>
+                                                    <span class="badge badge-info"><?= _e('admin.cmdb_api_keys.badge_location_prefix') ?>: <?= e($loc) ?></span>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
+
+                                            <?php if (!empty($k->allowedCiNumberPrefixes)): ?>
+                                                <?php foreach ($k->allowedCiNumberPrefixes as $pref): ?>
+                                                    <span class="badge badge-info text-mono"><?= _e('admin.cmdb_api_keys.badge_prefix_label') ?>: <?= e($pref) ?>*</span>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                     <td class="text-muted text-mono">
                                         <?= $k->lastUsedAt ? e(format_datetime($k->lastUsedAt)) : _e('admin.cmdb_api_keys.last_used_never') ?>
@@ -135,7 +155,7 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
 
 <?php if ($canManageApiKeys): ?>
 <div id="modal-create-api-key" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="createApiKeyModalTitle">
-    <div class="app-modal-dialog">
+    <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
             <h3 id="createApiKeyModalTitle" class="mt-none mb-none"><?= _e('admin.cmdb_api_keys.create_modal_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-create-api-key" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
@@ -150,6 +170,21 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
             </div>
 
             <div class="form-group mb-none">
+                <label><?= _e('admin.cmdb_api_keys.field_allowed_endpoints') ?></label>
+                <div class="adm-int-check-pills">
+                    <label class="adm-int-check-pill">
+                        <input type="checkbox" name="allowed_endpoints[]" value="discovery">
+                        <span><?= _e('admin.cmdb_api_keys.endpoint_discovery') ?></span>
+                    </label>
+                    <label class="adm-int-check-pill">
+                        <input type="checkbox" name="allowed_endpoints[]" value="sbom">
+                        <span><?= _e('admin.cmdb_api_keys.endpoint_sbom') ?></span>
+                    </label>
+                </div>
+                <small class="form-hint text-muted"><?= _e('admin.cmdb_api_keys.field_allowed_endpoints_hint') ?></small>
+            </div>
+
+            <div class="form-group mb-none">
                 <label><?= _e('admin.cmdb_api_keys.field_allowed_types') ?></label>
                 <div class="adm-int-check-pills">
                     <?php foreach ($ciTypes as $ct): ?>
@@ -158,6 +193,20 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
                             <span><?= e($ct->label()) ?></span>
                         </label>
                     <?php endforeach; ?>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="allowed_locations"><?= _e('admin.cmdb_api_keys.field_allowed_locations') ?></label>
+                    <input type="text" id="allowed_locations" name="allowed_locations" class="form-control" placeholder="<?= _e('admin.cmdb_api_keys.field_allowed_locations_ph') ?>">
+                    <small class="form-hint text-muted"><?= _e('admin.cmdb_api_keys.field_csv_hint') ?></small>
+                </div>
+
+                <div class="form-group mb-none">
+                    <label for="allowed_ci_number_prefixes"><?= _e('admin.cmdb_api_keys.field_allowed_prefixes') ?></label>
+                    <input type="text" id="allowed_ci_number_prefixes" name="allowed_ci_number_prefixes" class="form-control text-mono" placeholder="<?= _e('admin.cmdb_api_keys.field_allowed_prefixes_ph') ?>">
+                    <small class="form-hint text-muted"><?= _e('admin.cmdb_api_keys.field_csv_hint') ?></small>
                 </div>
             </div>
 

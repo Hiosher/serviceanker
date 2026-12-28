@@ -94,12 +94,20 @@ final readonly class MonitoringIngestService
         $hash       = hash('sha256', $plainToken);
         $now        = $this->clock->now();
 
+        $allowedCiTypes   = $this->normalizeScopeList($dto->allowedCiTypes, true);
+        $allowedLocations = $this->normalizeScopeList($dto->allowedLocations, false);
+        $allowedPrefixes  = $this->normalizeScopeList($dto->allowedCiNumberPrefixes, false);
+
         $id = $this->tokenRepository->insert(
-            name:                   $name,
-            tokenHash:              $hash,
-            defaultServiceCenterId: $dto->defaultServiceCenterId,
-            isActive:               $dto->isActive,
-            nowUtc:                 $now,
+            name:                    $name,
+            tokenHash:               $hash,
+            defaultServiceCenterId:  $dto->defaultServiceCenterId,
+            isActive:                $dto->isActive,
+            nowUtc:                  $now,
+            allowCmdbAutoLink:       $dto->allowCmdbAutoLink,
+            allowedCiTypes:          $allowedCiTypes,
+            allowedLocations:        $allowedLocations,
+            allowedCiNumberPrefixes: $allowedPrefixes,
         );
 
         $model = $this->tokenRepository->findById($id);
@@ -115,9 +123,13 @@ final readonly class MonitoringIngestService
                 action:      'monitoring_token_created',
                 oldValues:   null,
                 newValues:   [
-                    'name'                      => $name,
-                    'default_service_center_id' => $dto->defaultServiceCenterId,
-                    'is_active'                 => $dto->isActive,
+                    'name'                       => $name,
+                    'default_service_center_id'  => $dto->defaultServiceCenterId,
+                    'allow_cmdb_auto_link'       => $dto->allowCmdbAutoLink,
+                    'allowed_ci_types'           => $allowedCiTypes,
+                    'allowed_locations'          => $allowedLocations,
+                    'allowed_ci_number_prefixes' => $allowedPrefixes,
+                    'is_active'                  => $dto->isActive,
                 ],
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
@@ -340,14 +352,20 @@ final readonly class MonitoringIngestService
             ];
         }
 
-        // 2. Automatisches CI-Matching über Host / IP / Asset-Tag
+        // 2. Automatisches CI-Matching über Host / IP / Asset-Tag (nur innerhalb des Token-Scopes, M-03 / F-119)
         $matchedCi = null;
-        if (!empty($dto->host)) {
-            $matchedCi = $this->cmdbRepository->findByNameOrHost(trim($dto->host));
-        }
+        if ($token === null || $token->allowCmdbAutoLink) {
+            if (!empty($dto->host)) {
+                $matchedCi = $this->cmdbRepository->findByNameOrHost(trim($dto->host));
+            }
 
-        if ($matchedCi === null && !empty($dto->ipAddress)) {
-            $matchedCi = $this->cmdbRepository->findByNameOrHost(trim($dto->ipAddress));
+            if ($matchedCi === null && !empty($dto->ipAddress)) {
+                $matchedCi = $this->cmdbRepository->findByNameOrHost(trim($dto->ipAddress));
+            }
+
+            if ($matchedCi !== null && $token !== null && !$token->allowsCiAutoLink($matchedCi)) {
+                $matchedCi = null;
+            }
         }
 
         // 3. Priorisierung & Einstufung
@@ -450,6 +468,31 @@ final readonly class MonitoringIngestService
             'ci_id'         => $matchedCi?->id,
             'message'       => "Incident {$ticketNumber} erfolgreich angelegt.",
         ];
+    }
+
+    /**
+     * @param list<string>|null $values
+     * @return list<string>|null
+     */
+    private function normalizeScopeList(?array $values, bool $lowercase): ?array
+    {
+        if ($values === null || $values === []) {
+            return null;
+        }
+        $clean = [];
+        foreach ($values as $v) {
+            $trimmed = trim((string) $v);
+            if ($trimmed === '') {
+                continue;
+            }
+            if ($lowercase) {
+                $trimmed = strtolower($trimmed);
+            }
+            if (!in_array($trimmed, $clean, true)) {
+                $clean[] = $trimmed;
+            }
+        }
+        return $clean !== [] ? $clean : null;
     }
 
     /**

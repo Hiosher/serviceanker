@@ -210,7 +210,9 @@ class CsatRepository
     }
 
     /**
-     * Speichert die vom Melder abgegebene Bewertung samt optionalem Freitextkommentar.
+     * Speichert die vom Melder abgegebene Bewertung atomar (nur wenn noch nicht übermittelt, L-03 / F-119).
+     *
+     * @return bool true, wenn genau ein Datensatz atomar abgeschlossen wurde; false bei bereits genutztem Token (Race-Schutz)
      */
     public function submitFeedback(
         int $feedbackId,
@@ -218,7 +220,7 @@ class CsatRepository
         ?string $comment,
         ?string $pseudonymizedIp,
         DateTimeImmutable $submittedAt,
-    ): void {
+    ): bool {
         $stmt = $this->pdo->prepare("
             UPDATE `ticket_feedback`
             SET `rating` = :rating,
@@ -226,6 +228,7 @@ class CsatRepository
                 `ip_address_pseudonymized` = :ip,
                 `submitted_at` = :submitted_at
             WHERE `id` = :id
+              AND `submitted_at` IS NULL
         ");
 
         $stmt->execute([
@@ -235,6 +238,8 @@ class CsatRepository
             ':ip'           => $pseudonymizedIp,
             ':submitted_at' => $submittedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
+
+        return $stmt->rowCount() === 1;
     }
 
     /**

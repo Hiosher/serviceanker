@@ -15,10 +15,15 @@ use Throwable;
 final readonly class ExternalCmdbApiController
 {
     private const MAX_TIMESTAMP_DRIFT_SECONDS = 300;
+    private const REPLAY_TTL_SECONDS = 360;
+    private const MAX_REPLAY_ENTRIES_PER_CONNECTOR = 2000;
+    private const DEFAULT_REPLAY_CACHE_SUBDIR = 'storage/cache/webhook_replays';
 
     public function __construct(
         private ExternalCmdbSyncService $syncService,
         private CmdbExternalConnectorRepository $connectorRepository,
+        private ?string $replayCacheDir = null,
+        private ?string $rateLimitStorageDir = null,
     ) {}
 
     /**
@@ -26,10 +31,12 @@ final readonly class ExternalCmdbApiController
      */
     public function webhook(Request $request): void
     {
-        // SA-M11: IP-basiertes Rate-Limiting gegen Secret-Brute-Force und Worker-Erschöpfung
-        $ipLimit = RateLimiter::attempt('cmdb_external_webhook_ip', $request->ip(), 30, 60);
+        // SA-M11 / M-01: IP-basiertes Fail-Closed-Rate-Limiting gegen Secret-Brute-Force und Worker-Erschöpfung
+        $ipLimit = RateLimiter::attempt('cmdb_external_webhook_ip', $request->ip(), 30, 60, storageDir: $this->rateLimitStorageDir, failClosed: true);
         if (!$ipLimit['allowed']) {
-            header('Retry-After: ' . (string) max(1, $ipLimit['retry_after']));
+            if (!headers_sent()) {
+                header('Retry-After: ' . (string) max(1, $ipLimit['retry_after']));
+            }
             Response::jsonError('Zu viele Webhook-Anfragen. Bitte warte einen Moment.', 429);
             return;
         }
@@ -46,16 +53,18 @@ final readonly class ExternalCmdbApiController
             : '';
         $secret = $rawSecret !== '' ? (Crypto::decrypt($rawSecret) ?? '') : '';
 
-        // Einheitliches HTTP 401 vor Existenz-/Status-/Secret-Prüfung verhindert Connector-Enumeration (LOW-07)
-        if ($connector === null || !$connector->isActive || $secret === '' || !$this->verifyWebhookAuth($request, $secret)) {
+        // Einheitliches HTTP 401 vor Existenz-/Status-/Secret-/Replay-Prüfung verhindert Connector-Enumeration (LOW-07, M-03)
+        if ($connector === null || !$connector->isActive || $secret === '' || !$this->verifyWebhookAuth($request, $secret, $connectorId)) {
             Response::jsonError(Translator::trans('cmdb.messages.api_webhook_invalid_auth'), 401);
             return;
         }
 
         // SA-M11: Pro-Connector-Cooldown gegen synchrone Sync-Amplification
-        $connLimit = RateLimiter::attempt('cmdb_external_webhook_conn', 'conn:' . $connectorId, 6, 60);
+        $connLimit = RateLimiter::attempt('cmdb_external_webhook_conn', 'conn:' . $connectorId, 6, 60, storageDir: $this->rateLimitStorageDir, failClosed: true);
         if (!$connLimit['allowed']) {
-            header('Retry-After: ' . (string) max(1, $connLimit['retry_after']));
+            if (!headers_sent()) {
+                header('Retry-After: ' . (string) max(1, $connLimit['retry_after']));
+            }
             Response::jsonError('Synchronisations-Cooldown für diesen Connector aktiv. Bitte später erneut senden.', 429);
             return;
         }
@@ -74,49 +83,135 @@ final readonly class ExternalCmdbApiController
         ]);
     }
 
-    private function verifyWebhookAuth(Request $request, string $secret): bool
+    /**
+     * Erzwingt strikten Replay-Schutz (M-03 / F-119):
+     * 1. Pflicht-Header X-Webhook-Timestamp im ±300-s-Fenster.
+     * 2. Pflicht-HMAC-SHA256 über "<timestamp>.<rawBody>" (kein unsignierter Bearer/Secret-Fallback).
+     * 3. Atomarer 360-s-Replay-Cache (flock-synchronisiert, Fail-Closed).
+     */
+    private function verifyWebhookAuth(Request $request, string $secret, int $connectorId): bool
     {
-        // SA-M11: Optionaler Replay-Schutz über X-Webhook-Timestamp (±300 s Fenster)
         $tsHeader = trim((string) ($request->header('X-Webhook-Timestamp') ?? ''));
-        if ($tsHeader !== '') {
-            $ts = ctype_digit($tsHeader) ? (int) $tsHeader : strtotime($tsHeader);
-            if ($ts === false || $ts <= 0 || abs(time() - $ts) > self::MAX_TIMESTAMP_DRIFT_SECONDS) {
-                return false;
-            }
+        if ($tsHeader === '') {
+            return false;
         }
 
-        // 1. HMAC-SHA256 Signatur prüfen (X-Webhook-Signature oder X-Hub-Signature-256)
+        $ts = ctype_digit($tsHeader) ? (int) $tsHeader : strtotime($tsHeader);
+        if ($ts === false || $ts <= 0 || abs(time() - $ts) > self::MAX_TIMESTAMP_DRIFT_SECONDS) {
+            return false;
+        }
+
         $sigHeader = trim((string) (
             $request->header('X-Webhook-Signature')
             ?? $request->header('X-Hub-Signature-256')
             ?? ''
         ));
-        if ($sigHeader !== '') {
-            if (str_starts_with(strtolower($sigHeader), 'sha256=')) {
-                $sigHeader = substr($sigHeader, 7);
+        if ($sigHeader === '') {
+            return false;
+        }
+
+        if (str_starts_with(strtolower($sigHeader), 'sha256=')) {
+            $sigHeader = substr($sigHeader, 7);
+        }
+
+        $sigLower = strtolower(trim($sigHeader));
+        if (preg_match('/^[a-f0-9]{64}$/', $sigLower) !== 1) {
+            return false;
+        }
+
+        $rawBody = $request->rawBody();
+        $expectedStamped = hash_hmac('sha256', $tsHeader . '.' . $rawBody, $secret);
+        if (!hash_equals($expectedStamped, $sigLower)) {
+            return false;
+        }
+
+        return $this->registerWebhookSignatureOnce($connectorId, $tsHeader, $sigLower);
+    }
+
+    /**
+     * Registriert eine verifizierte Webhook-Signatur atomar im Replay-Cache (TTL 360 s).
+     * Gibt false zurück bei Replay oder nicht schreibbarem Cache (Fail-Closed).
+     */
+    private function registerWebhookSignatureOnce(int $connectorId, string $tsHeader, string $sigLower): bool
+    {
+        $dir = $this->resolveReplayCacheDir();
+        if ($dir === null) {
+            error_log('[Security/ExternalCmdbApiController] Replay-Cache-Verzeichnis nicht verfügbar (fail-closed).');
+            return false;
+        }
+
+        $filePath = $dir . DIRECTORY_SEPARATOR . 'connector_' . max(0, $connectorId) . '.json';
+        if (is_link($filePath)) {
+            error_log('[Security/ExternalCmdbApiController] Symlink im Replay-Cache abgewiesen (fail-closed).');
+            return false;
+        }
+
+        $fp = @fopen($filePath, 'c+');
+        if ($fp === false) {
+            error_log('[Security/ExternalCmdbApiController] Replay-Cache-Datei nicht öffenbar (fail-closed).');
+            return false;
+        }
+
+        try {
+            if (!@flock($fp, LOCK_EX)) {
+                return false;
             }
-            $rawBody = $request->rawBody();
-            $expectedPlain = hash_hmac('sha256', $rawBody, $secret);
-            if ($tsHeader !== '') {
-                $expectedStamped = hash_hmac('sha256', $tsHeader . '.' . $rawBody, $secret);
-                return hash_equals($expectedStamped, strtolower($sigHeader))
-                    || hash_equals($expectedPlain, strtolower($sigHeader));
+            @chmod($filePath, 0640);
+
+            $now = time();
+            $raw = stream_get_contents($fp);
+            $entries = [];
+            if (is_string($raw) && $raw !== '') {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    foreach ($decoded as $key => $expTs) {
+                        if (is_string($key) && (is_int($expTs) || is_float($expTs)) && (int) $expTs > $now) {
+                            $entries[$key] = (int) $expTs;
+                        }
+                    }
+                }
             }
-            return hash_equals($expectedPlain, strtolower($sigHeader));
+
+            $replayKey = hash('sha256', $connectorId . '|' . $tsHeader . '|' . $sigLower);
+            if (isset($entries[$replayKey])) {
+                return false;
+            }
+
+            $entries[$replayKey] = $now + self::REPLAY_TTL_SECONDS;
+            if (count($entries) > self::MAX_REPLAY_ENTRIES_PER_CONNECTOR) {
+                arsort($entries, SORT_NUMERIC);
+                $entries = array_slice($entries, 0, self::MAX_REPLAY_ENTRIES_PER_CONNECTOR, true);
+            }
+
+            rewind($fp);
+            ftruncate($fp, 0);
+            fwrite($fp, (string) json_encode($entries));
+            fflush($fp);
+
+            return true;
+        } finally {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        }
+    }
+
+    private function resolveReplayCacheDir(): ?string
+    {
+        if ($this->replayCacheDir !== null && trim($this->replayCacheDir) !== '') {
+            $dir = rtrim($this->replayCacheDir, '/\\');
+            if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+                return null;
+            }
+            return $dir;
         }
 
-        // 2. Bearer-Token oder explizites Secret-Header-Token prüfen
-        $authHeader = trim((string) ($request->header('Authorization') ?? ''));
-        if (preg_match('/^Bearer\s+(.+)$/i', $authHeader, $matches)) {
-            return hash_equals($secret, trim($matches[1]));
+        $base = defined('BASE_PATH') ? (string) BASE_PATH : dirname(__DIR__, 3);
+        $dir = rtrim($base, '/\\') . DIRECTORY_SEPARATOR . self::DEFAULT_REPLAY_CACHE_SUBDIR;
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            return null;
         }
 
-        $secretHeader = trim((string) ($request->header('X-Webhook-Secret') ?? ''));
-        if ($secretHeader !== '') {
-            return hash_equals($secret, $secretHeader);
-        }
-
-        return false;
+        return $dir;
     }
 }
 

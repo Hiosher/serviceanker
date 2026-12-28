@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Core\Crypto;
 use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
@@ -14,6 +15,8 @@ use Throwable;
 final class AuthMiddleware implements MiddlewareInterface
 {
     public const INTENDED_URL_SESSION_KEY = 'intended_url';
+    public const INTENDED_URL_COOKIE_NAME = 'SERVICEANKER_INTENDED';
+    private const INTENDED_URL_COOKIE_TTL = 300;
 
     private const MUST_CHANGE_PASSWORD_ALLOWED_PATHS = [
         '/profile',
@@ -136,7 +139,8 @@ final class AuthMiddleware implements MiddlewareInterface
 
     /**
      * Speichert die aufgerufene URI für eine spätere Weiterleitung nach erfolgreichem Login.
-     * Nur GET-Anfragen (keine API-/Zustandsänderungen) und sichere relative Zielpfade werden gemerkt.
+     * Ohne aktive Session wird ein kurzlebiges, signiertes HttpOnly-Cookie statt einer neuen
+     * Session-Datei auf Platte geschrieben (Schutz vor Session-DoS, H-02 / F-119).
      */
     public static function rememberIntendedUrl(Request $request): void
     {
@@ -144,14 +148,30 @@ final class AuthMiddleware implements MiddlewareInterface
             return;
         }
 
-        $uri = $request->uri();
-        if (self::isSafeRedirectUrl($uri)) {
-            Session::set(self::INTENDED_URL_SESSION_KEY, $uri);
-        }
+        self::rememberIntendedTarget($request->uri());
     }
 
     /**
-     * Liest die gemerkte Ziel-URL atomar aus der Session, entfernt sie und validiert sie gegen Open-Redirects.
+     * Merkt eine sichere relative Ziel-URI für die Weiterleitung nach dem Login,
+     * ohne bei anonymen Anfragen eine PHP-Session auf Platte zu erzeugen (H-02 / F-119).
+     */
+    public static function rememberIntendedTarget(string $uri): void
+    {
+        if (!self::isSafeRedirectUrl($uri)) {
+            return;
+        }
+
+        if (PHP_SAPI === 'cli' || session_status() === PHP_SESSION_ACTIVE) {
+            Session::set(self::INTENDED_URL_SESSION_KEY, $uri);
+            return;
+        }
+
+        self::writeIntendedUrlCookie($uri);
+    }
+
+    /**
+     * Liest die gemerkte Ziel-URL atomar aus Session oder signiertem Kurzzeit-Cookie,
+     * entfernt sie und validiert sie gegen Open-Redirects.
      */
     public static function consumeIntendedUrl(string $default = '/'): string
     {
@@ -159,10 +179,95 @@ final class AuthMiddleware implements MiddlewareInterface
         Session::remove(self::INTENDED_URL_SESSION_KEY);
 
         if (is_string($url) && self::isSafeRedirectUrl($url)) {
+            self::clearIntendedUrlCookie();
             return $url;
         }
 
+        $cookieUrl = self::readAndClearIntendedUrlCookie();
+        if ($cookieUrl !== null && self::isSafeRedirectUrl($cookieUrl)) {
+            return $cookieUrl;
+        }
+
         return $default;
+    }
+
+    public static function buildSignedIntendedUrlCookieValue(string $uri, ?int $nowTs = null): string
+    {
+        $expiresAt = ($nowTs ?? time()) + self::INTENDED_URL_COOKIE_TTL;
+        $rawPayload = $expiresAt . '|' . $uri;
+        $encoded = rtrim(strtr(base64_encode($rawPayload), '+/', '-_'), '=');
+        $sig = Crypto::signHmac($encoded, 'intended_url');
+        return $encoded . '.' . $sig;
+    }
+
+    public static function verifySignedIntendedUrlCookieValue(string $cookieValue, ?int $nowTs = null): ?string
+    {
+        $parts = explode('.', trim($cookieValue), 2);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            return null;
+        }
+        [$encoded, $sig] = $parts;
+        if (!Crypto::verifyHmac($encoded, $sig, 'intended_url')) {
+            return null;
+        }
+
+        $b64 = strtr($encoded, '-_', '+/');
+        $pad = strlen($b64) % 4;
+        if ($pad > 0) {
+            $b64 .= str_repeat('=', 4 - $pad);
+        }
+        $decoded = base64_decode($b64, true);
+        if (!is_string($decoded) || !str_contains($decoded, '|')) {
+            return null;
+        }
+
+        [$expiresRaw, $uri] = explode('|', $decoded, 2);
+        if (!ctype_digit($expiresRaw) || (int) $expiresRaw < ($nowTs ?? time())) {
+            return null;
+        }
+
+        return self::isSafeRedirectUrl($uri) ? $uri : null;
+    }
+
+    private static function writeIntendedUrlCookie(string $uri): void
+    {
+        $value = self::buildSignedIntendedUrlCookieValue($uri);
+        $_COOKIE[self::INTENDED_URL_COOKIE_NAME] = $value;
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            setcookie(self::INTENDED_URL_COOKIE_NAME, $value, [
+                'expires'  => time() + self::INTENDED_URL_COOKIE_TTL,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => Session::isHttpsRequest(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+    }
+
+    private static function readAndClearIntendedUrlCookie(): ?string
+    {
+        $raw = (string) ($_COOKIE[self::INTENDED_URL_COOKIE_NAME] ?? '');
+        self::clearIntendedUrlCookie();
+        if ($raw === '') {
+            return null;
+        }
+        return self::verifySignedIntendedUrlCookieValue($raw);
+    }
+
+    private static function clearIntendedUrlCookie(): void
+    {
+        unset($_COOKIE[self::INTENDED_URL_COOKIE_NAME]);
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            setcookie(self::INTENDED_URL_COOKIE_NAME, '', [
+                'expires'  => time() - 3600,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => Session::isHttpsRequest(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
     }
 
     /**

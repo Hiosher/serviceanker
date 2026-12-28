@@ -341,7 +341,9 @@ final class SecurityAndPortabilityRegressionTest
                 }
             };
 
-            $controller = new ExternalCmdbApiController($syncMock, $connectorRepo);
+            $replayDir = sys_get_temp_dir() . '/sa_webhook_replay_reg_' . bin2hex(random_bytes(4));
+            $rlDir = sys_get_temp_dir() . '/sa_webhook_rl_reg_' . bin2hex(random_bytes(4));
+            $controller = new ExternalCmdbApiController($syncMock, $connectorRepo, $replayDir, $rlDir);
 
             $capturedStatus = 0;
             $capturedPayload = [];
@@ -360,31 +362,53 @@ final class SecurityAndPortabilityRegressionTest
             } catch (RuntimeException) {}
             $this->assertSame(401, $capturedStatus, 'Connector ohne Webhook-Secret liefert einheitliches HTTP 401');
 
-            // 2. Falscher Bearer-Token wird abgewiesen (401)
+            // 2. Unsigniertes Bearer-Token wird strikt abgewiesen (401, M-03 / F-119)
             $_POST = ['connector_id' => 1];
-            $_SERVER = ['HTTP_AUTHORIZATION' => 'Bearer wrong-token'];
-            try {
-                $controller->webhook(new Request());
-            } catch (RuntimeException) {}
-            $this->assertSame(401, $capturedStatus, 'Falsches Webhook-Bearer-Token liefert HTTP 401');
-
-            // 3. Gültiger Bearer-Token löst Sync aus (200)
             $_SERVER = ['HTTP_AUTHORIZATION' => 'Bearer super-webhook-secret-2026'];
             try {
                 $controller->webhook(new Request());
             } catch (RuntimeException) {}
-            $this->assertSame(200, $capturedStatus, 'Gültiges Webhook-Secret liefert HTTP 200');
-            $this->assertSame(1, $syncCalls, 'Sync wurde genau einmal ausgeführt');
+            $this->assertSame(401, $capturedStatus, 'Unsigniertes Webhook-Bearer-Token liefert HTTP 401');
 
-            // 4. Gültige HMAC-SHA256-Signatur über X-Hub-Signature-256 akzeptiert (200)
-            $hmac = hash_hmac('sha256', '', 'super-webhook-secret-2026');
-            $_SERVER = ['HTTP_X_HUB_SIGNATURE_256' => 'sha256=' . $hmac];
+            // 3. HMAC ohne X-Webhook-Timestamp wird abgewiesen (401, M-03 / F-119)
+            $plainHmac = hash_hmac('sha256', '', 'super-webhook-secret-2026');
+            $_SERVER = ['HTTP_X_HUB_SIGNATURE_256' => 'sha256=' . $plainHmac];
             $capturedStatus = 0;
             try {
                 $controller->webhook(new Request());
             } catch (RuntimeException) {}
-            $this->assertSame(200, $capturedStatus, 'Gültige HMAC-Signatur liefert HTTP 200');
-            $this->assertSame(2, $syncCalls, 'Sync wurde erneut ausgeführt');
+            $this->assertSame(401, $capturedStatus, 'HMAC ohne X-Webhook-Timestamp liefert HTTP 401');
+
+            // 4. Gültige HMAC-SHA256-Signatur über "<timestamp>.<body>" mit aktuellem X-Webhook-Timestamp wird akzeptiert (200)
+            $ts = (string) time();
+            $stampedHmac = hash_hmac('sha256', $ts . '.', 'super-webhook-secret-2026');
+            $_SERVER = [
+                'HTTP_X_WEBHOOK_TIMESTAMP' => $ts,
+                'HTTP_X_HUB_SIGNATURE_256' => 'sha256=' . $stampedHmac,
+            ];
+            $capturedStatus = 0;
+            try {
+                $controller->webhook(new Request());
+            } catch (RuntimeException) {}
+            $this->assertSame(200, $capturedStatus, 'Gültige zeitgestempelte HMAC-Signatur liefert HTTP 200');
+            $this->assertSame(1, $syncCalls, 'Sync wurde genau einmal ausgeführt');
+
+            // 5. Unmittelbarer Replay derselben Signatur wird abgewiesen (401, M-03 / F-119)
+            $capturedStatus = 0;
+            try {
+                $controller->webhook(new Request());
+            } catch (RuntimeException) {}
+            $this->assertSame(401, $capturedStatus, 'Replay derselben Webhook-Signatur wird abgewiesen (401)');
+            $this->assertSame(1, $syncCalls, 'Sync wurde bei Replay nicht erneut ausgeführt');
+
+            foreach (glob($replayDir . '/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($replayDir);
+            foreach (glob($rlDir . '/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($rlDir);
         } finally {
             Response::$jsonHandler = $oldJsonHandler;
             $_POST = $oldPost;

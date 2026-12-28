@@ -51,7 +51,7 @@ Configured in `public/.htaccess`, `docker/apache-security.conf`, and `app/Core/R
 | `Permissions-Policy` | `geolocation=(), microphone=(), camera=(), payment=(), usb=()` |
 | `Cross-Origin-Opener-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
 | `Cross-Origin-Resource-Policy` | `same-origin` (`public/.htaccess`, `docker/apache-security.conf`) |
-| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (`public/.htaccess`, `docker/apache-security.conf` via `Header setifempty`, `public/web.config`, `app/Core/Response.php`, `BareMetalSetupService`) |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` (`public/.htaccess`, `docker/apache-security.conf` via `Header setifempty`, `public/web.config` via `<outboundRules>` matching `RESPONSE_Content_Security_Policy` `pattern="^$"`, `app/Core/Response.php`, `BareMetalSetupService`) |
 | `Strict-Transport-Security` | Set by `HttpsEnforcementMiddleware` (HTTPS only, configurable) |
 
 > [!NOTE]
@@ -214,8 +214,9 @@ DB_AUDIT_READONLY_PASSWORD=StrongAuditorPassword123!
 - [ ] When the AI module is enabled, operate confidential service centers exclusively with local Ollama (external cloud LLMs are automatically blocked for confidential centers; for non-confidential centers, `AiPromptSanitizer` additionally masks IPv6, tokens, card numbers, and person names while excluding internal staff notes).
 - [ ] Enable HTTPS enforcement and HSTS in System Settings once TLS is running stably.
 - [ ] For outbound webhooks and connectors in on-premise networks, keep `ALLOW_PRIVATE_NETWORK_URLS=false` and allowlist specific internal targets via `PRIVATE_NETWORK_ALLOWLIST` (cloud metadata endpoints always remain blocked).
-- [ ] Configure an encrypted webhook secret (`webhook_secret_encrypted`) for every active external CMDB connector (`POST /api/cmdb/external/webhook` validates HMAC-SHA256 / Bearer authentication).
-- [ ] Restrict API endpoints (`X-API-Key`) via IP allowlisting on the reverse proxy (e.g., to internal monitoring/ERP subnets).
+- [ ] Configure an encrypted webhook secret (`webhook_secret_encrypted`) for every active external CMDB connector (`POST /api/cmdb/external/webhook` mandates `X-Webhook-Timestamp` ±300 s, `HMAC-SHA256("<timestamp>.<body>")`, and a 360 s replay cache; unsigned Bearer/Secret fallbacks are rejected).
+- [ ] Scope CMDB API keys (`/admin/cmdb/api-keys`) and monitoring tokens (`/admin/webhooks`) per least privilege to specific endpoints (`discovery`/`sbom`), CI types, locations, CI number prefixes, and explicit CMDB auto-link permissions.
+- [ ] Additionally restrict API endpoints (`X-API-Key`, SCIM 2.0) via IP allowlisting on the reverse proxy (e.g., internal monitoring/ERP/IdP subnets); the application enforces fail-closed rate limits across login, `(IP + identifier)` pairs, MFA, OIDC, SCIM (including a 2 MiB body cap), monitoring, and webhooks, as well as lazy sessions that never create session files on anonymous `GET` requests.
 - [ ] Add rate limiting for `/login` and `/forgot-password` on the reverse proxy (protects against DoS/brute-force attacks before hitting the database).
 - [ ] Set up automated backups of `db_data` (using `mysqldump --single-transaction`) and `app_storage`.
 - [ ] For multi-node setups, Kubernetes, or shared network storage (`storage/` on NFS/SMB/CIFS or clustered shared webhosting), set `LOCK_BACKEND=db` in `.env` (session-scoped database advisory locks instead of `flock` on network mounts) and verify lock hygiene with `php bin/worker.php locks:check --prune --strict`.
@@ -248,6 +249,7 @@ For native deployment on Microsoft Windows Server (2019 / 2022 / 2025) with IIS 
 | `<verbs allowUnlisted="false">` | Strictly permits only `GET, POST, HEAD, OPTIONS, PUT, PATCH, DELETE` |
 | `<fileExtensions>` & `<hiddenSegments>` | Blocks `.env .sql .bak .old .orig .swp .log .lock .md .dist .ini .yml .yaml .sh .ps1 .bat` as well as `.git`, `.svn`, `.hg`, `storage`, `app`, `database`, `cli`, `bin` |
 | `maxAllowedContentLength="26214400"` | Caps request bodies at 25 MB (aligned with `post_max_size = 25M`) |
+| `<outboundRules>` (`RESPONSE_Content_Security_Policy`, `pattern="^$"`) | Applies the strict default CSP only when PHP has not already sent a CSP header, preserving `Content-Security-Policy: sandbox` on downloads and SVG previews (CI-verified in `bin/verify_docs.php`) |
 | Isolated `ApplicationPoolIdentity` & `icacls` (`serviceanker-iis-setup.ps1`) | AppPool runs without managed code (`managedRuntimeVersion=""`) under `IIS AppPool\<SiteName>`; NTFS ACLs grant `RX` (Read & Execute) on code and `M` (Modify) strictly on `storage\` and `var\run\` |
 | `serviceanker-php-iis.ini` | Configures `cgi.force_redirect = 0`, `cgi.fix_pathinfo = 1`, `fastcgi.impersonate = 1`, `fastcgi.logging = 0`, `open_basedir`, and `disable_functions` |
 | `serviceanker-windows-worker-tasks.ps1` | Registers background jobs (`bin/worker.php run-all` every minute with `MultipleInstances IgnoreNew`, plus `gdpr:cleanup` daily at 02:30) in Windows Task Scheduler |

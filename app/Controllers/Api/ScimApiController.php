@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Api;
 
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Translator;
@@ -13,13 +14,17 @@ use Throwable;
 
 final readonly class ScimApiController
 {
+    public const MAX_BODY_BYTES = 2_097_152; // 2 MiB (M-01 / F-119)
+
     public function __construct(
-        private ScimProvisioningService $scimService
+        private ScimProvisioningService $scimService,
+        private ?string $rateLimitStorageDir = null,
     ) {}
 
     public function serviceProviderConfig(Request $request): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_discovery', 60, 60);
             $baseUrl = $this->getBaseUrl($request);
             $data = $this->scimService->getServiceProviderConfig($baseUrl);
             Response::scim($data, 200);
@@ -31,6 +36,7 @@ final readonly class ScimApiController
     public function schemas(Request $request): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_discovery', 60, 60);
             $data = $this->scimService->getSchemas();
             Response::scim($data, 200);
         } catch (Throwable $e) {
@@ -41,6 +47,7 @@ final readonly class ScimApiController
     public function schema(Request $request, string $id): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_discovery', 60, 60);
             $data = $this->scimService->getSchema($id);
             if ($data === null) {
                 throw new ScimException(Translator::trans('admin_settings.scim.api.schema_not_found', ['id' => $id]), 404);
@@ -54,6 +61,7 @@ final readonly class ScimApiController
     public function resourceTypes(Request $request): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_discovery', 60, 60);
             $baseUrl = $this->getBaseUrl($request);
             $data = $this->scimService->getResourceTypes($baseUrl);
             Response::scim($data, 200);
@@ -65,6 +73,7 @@ final readonly class ScimApiController
     public function resourceType(Request $request, string $id): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_discovery', 60, 60);
             $baseUrl = $this->getBaseUrl($request);
             $data = $this->scimService->getResourceType($id, $baseUrl);
             if ($data === null) {
@@ -79,6 +88,7 @@ final readonly class ScimApiController
     public function listUsers(Request $request): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $this->authenticate($request);
             $baseUrl    = $this->getBaseUrl($request);
             $filter     = $request->query('filter');
@@ -100,6 +110,7 @@ final readonly class ScimApiController
     public function getUser(Request $request, string|int $id): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $this->authenticate($request);
             $baseUrl = $this->getBaseUrl($request);
             $data = $this->scimService->getUser((int) $id, $baseUrl);
@@ -112,6 +123,7 @@ final readonly class ScimApiController
     public function createUser(Request $request): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $token = $this->authenticate($request);
             $baseUrl = $this->getBaseUrl($request);
             $payload = $this->getRequestPayload($request);
@@ -128,6 +140,7 @@ final readonly class ScimApiController
     public function updateUser(Request $request, string|int $id): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $token = $this->authenticate($request);
             $baseUrl = $this->getBaseUrl($request);
             $payload = $this->getRequestPayload($request);
@@ -142,6 +155,7 @@ final readonly class ScimApiController
     public function patchUser(Request $request, string|int $id): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $token = $this->authenticate($request);
             $baseUrl = $this->getBaseUrl($request);
             $payload = $this->getRequestPayload($request);
@@ -156,6 +170,7 @@ final readonly class ScimApiController
     public function deleteUser(Request $request, string|int $id): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $token = $this->authenticate($request);
             $this->scimService->deleteUser((int) $id, $token->createdByUserId, $request->ip(), $request->userAgent());
             Response::noContent();
@@ -167,6 +182,7 @@ final readonly class ScimApiController
     public function listGroups(Request $request): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $this->authenticate($request);
             $baseUrl    = $this->getBaseUrl($request);
             $filter     = $request->query('filter');
@@ -188,12 +204,32 @@ final readonly class ScimApiController
     public function getGroup(Request $request, string|int $id): void
     {
         try {
+            $this->enforceRateLimit($request, 'scim_provisioning', 120, 60);
             $this->authenticate($request);
             $baseUrl = $this->getBaseUrl($request);
             $data = $this->scimService->getGroup((int) $id, $baseUrl);
             Response::scim($data, 200);
         } catch (Throwable $e) {
             $this->handleException($e);
+        }
+    }
+
+    private function enforceRateLimit(Request $request, string $bucket, int $maxAttempts, int $windowSeconds): void
+    {
+        $limit = RateLimiter::attempt(
+            bucket:        $bucket,
+            subjectKey:    $request->ip(),
+            maxAttempts:   $maxAttempts,
+            windowSeconds: $windowSeconds,
+            storageDir:    $this->rateLimitStorageDir,
+            failClosed:    true,
+        );
+        if (!$limit['allowed']) {
+            Response::scim([
+                'schemas' => ['urn:ietf:params:scim:api:messages:2.0:Error'],
+                'detail'  => Translator::trans('admin_settings.scim.api.rate_limited'),
+                'status'  => '429',
+            ], 429, ['Retry-After' => (string) $limit['retry_after']]);
         }
     }
 
@@ -208,7 +244,28 @@ final readonly class ScimApiController
             $header = $headers['Authorization'] ?? $headers['authorization'] ?? null;
         }
 
-        return $this->scimService->authenticateBearer($header);
+        try {
+            return $this->scimService->authenticateBearer($header);
+        } catch (ScimException $e) {
+            if ($e->getCode() === 401) {
+                $authFail = RateLimiter::attempt(
+                    bucket:        'scim_auth_fail',
+                    subjectKey:    $request->ip(),
+                    maxAttempts:   20,
+                    windowSeconds: 300,
+                    storageDir:    $this->rateLimitStorageDir,
+                    failClosed:    true,
+                );
+                if (!$authFail['allowed']) {
+                    Response::scim([
+                        'schemas' => ['urn:ietf:params:scim:api:messages:2.0:Error'],
+                        'detail'  => Translator::trans('admin_settings.scim.api.rate_limited'),
+                        'status'  => '429',
+                    ], 429, ['Retry-After' => (string) $authFail['retry_after']]);
+                }
+            }
+            throw $e;
+        }
     }
 
     private function getBaseUrl(Request $request): string
@@ -226,17 +283,24 @@ final readonly class ScimApiController
      */
     private function getRequestPayload(Request $request): array
     {
-        $post = $request->post();
-        if (is_array($post) && !empty($post)) {
-            return $post;
+        $raw = $request->rawBody(self::MAX_BODY_BYTES);
+        if (strlen($raw) > self::MAX_BODY_BYTES) {
+            throw new ScimException(
+                Translator::trans('admin_settings.scim.api.payload_too_large'),
+                413
+            );
         }
 
-        $raw = file_get_contents('php://input');
-        if ($raw !== false && trim($raw) !== '') {
-            $decoded = json_decode($raw, true);
+        if (trim($raw) !== '') {
+            $decoded = json_decode($raw, true, 64);
             if (is_array($decoded)) {
                 return $decoded;
             }
+        }
+
+        $post = $request->post();
+        if (is_array($post) && !empty($post)) {
+            return $post;
         }
 
         return [];

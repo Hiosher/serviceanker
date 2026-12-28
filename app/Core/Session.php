@@ -5,22 +5,67 @@ namespace App\Core;
 
 final class Session
 {
-    public static function start(): void
-    {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            return;
-        }
+    public const GUEST_CSRF_COOKIE_NAME = 'SERVICEANKER_GCSRF';
+    private const GUEST_CSRF_TTL_SECONDS = 7200;
 
+    private static ?string $requestGuestCsrfToken = null;
+
+    /**
+     * Ermittelt konsistent (inkl. TRUSTED_PROXIES und APP_URL=https://), ob Cookies mit Secure-Flag gesetzt werden.
+     */
+    public static function isHttpsRequest(): bool
+    {
         $trustedProxies = trim((string) Env::get('TRUSTED_PROXIES', ''));
         $remoteAddr = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
         $forwardedProto = '';
         if ($trustedProxies !== '' && $remoteAddr !== '' && UrlSafetyValidator::ipMatchesAllowlist($remoteAddr, $trustedProxies)) {
             $forwardedProto = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''), 2)[0]));
         }
-        $appUrl = (string) Env::get('APP_URL', '');
-        $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        $appUrl = trim((string) Env::get('APP_URL', ''));
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || $forwardedProto === 'https'
-            || str_starts_with($appUrl, 'https://');
+            || str_starts_with(strtolower($appUrl), 'https://');
+    }
+
+    /**
+     * Prüft vor Session::start(), ob ein mitgesendetes SERVICEANKER_SID-Cookie tatsächlich einer bestehenden
+     * PHP-Sitzung entspricht (verhindert Disk-/Inode-DoS durch gefälschte Session-Cookies, H-02 / F-119).
+     */
+    public static function hasResumableSessionCookie(string $rawSid): bool
+    {
+        $sid = trim($rawSid);
+        if ($sid === '' || preg_match('/^[a-zA-Z0-9,-]{22,128}$/', $sid) !== 1) {
+            return false;
+        }
+
+        if (strtolower((string) ini_get('session.save_handler')) !== 'files') {
+            return true;
+        }
+
+        $rawSavePath = trim((string) session_save_path());
+        if ($rawSavePath === '') {
+            $rawSavePath = sys_get_temp_dir();
+        } elseif (str_contains($rawSavePath, ';')) {
+            // Format "N;/path" oder "N;MODE;/path" unterstützen
+            $parts = explode(';', $rawSavePath);
+            $rawSavePath = (string) end($parts);
+        }
+
+        $saveDir = rtrim($rawSavePath, '/\\');
+        if ($saveDir === '' || !is_dir($saveDir) || !is_executable($saveDir)) {
+            return true;
+        }
+
+        return is_file($saveDir . DIRECTORY_SEPARATOR . 'sess_' . $sid);
+    }
+
+    public static function start(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        $isSecure = self::isHttpsRequest();
 
         ini_set('session.use_strict_mode', '1');
         ini_set('session.use_only_cookies', '1');
@@ -46,12 +91,26 @@ final class Session
         }
     }
 
+    /**
+     * Startet eine PHP-Session bei Bedarf erst beim ersten Schreibzugriff (Lazy Start, H-02 / F-119).
+     */
+    private static function ensureActiveForWrite(): void
+    {
+        if (PHP_SAPI === 'cli' || session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
+            return;
+        }
+
+        self::start();
+    }
+
     public static function regenerate(): void
     {
+        self::ensureActiveForWrite();
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        self::clearGuestCsrfCookie();
     }
 
     /**
@@ -165,17 +224,125 @@ final class Session
 
     public static function getCsrfToken(): string
     {
-        return (string)($_SESSION['csrf_token'] ?? '');
+        if (session_status() === PHP_SESSION_ACTIVE || !empty($_SESSION['csrf_token'])) {
+            return (string) ($_SESSION['csrf_token'] ?? '');
+        }
+
+        return self::issueOrReuseGuestCsrfToken();
     }
 
     /**
-     * Timing-sichere Prüfung eines übermittelten CSRF-Tokens gegen das Session-Token.
+     * Timing-sichere Prüfung eines übermittelten CSRF-Tokens gegen Session-Token
+     * oder (für anonyme Gast-Formulare ohne PHP-Session-Datei) gegen das signierte Double-Submit-Cookie (H-02 / F-119).
      */
-    public static function verifyCsrfToken(string $token): bool
+    public static function verifyCsrfToken(string $token, ?int $nowTs = null): bool
     {
-        $sessionToken = self::getCsrfToken();
+        $submitted = trim($token);
+        if ($submitted === '') {
+            return false;
+        }
 
-        return $sessionToken !== '' && $token !== '' && hash_equals($sessionToken, $token);
+        if (session_status() === PHP_SESSION_ACTIVE || !empty($_SESSION['csrf_token'])) {
+            $sessionToken = (string) ($_SESSION['csrf_token'] ?? '');
+            return $sessionToken !== '' && hash_equals($sessionToken, $submitted);
+        }
+
+        $cookieToken = trim((string) ($_COOKIE[self::GUEST_CSRF_COOKIE_NAME] ?? ''));
+        if ($cookieToken === '' || !hash_equals($cookieToken, $submitted)) {
+            return false;
+        }
+
+        return self::isValidSignedGuestCsrfToken($submitted, $nowTs);
+    }
+
+    /**
+     * Setzt den per-Request-Gast-CSRF-Cache zurück (für deterministische Unit-Tests).
+     */
+    public static function resetGuestCsrfCacheForTests(): void
+    {
+        self::$requestGuestCsrfToken = null;
+    }
+
+    private static function issueOrReuseGuestCsrfToken(?int $nowTs = null): string
+    {
+        if (self::$requestGuestCsrfToken !== null) {
+            return self::$requestGuestCsrfToken;
+        }
+
+        $now = $nowTs ?? time();
+        $existingCookie = trim((string) ($_COOKIE[self::GUEST_CSRF_COOKIE_NAME] ?? ''));
+        // Gültiges vorhandenes Gast-Cookie wiederverwenden (schützt parallele Gast-Tabs vor Token-Kollision)
+        if ($existingCookie !== '' && self::isValidSignedGuestCsrfToken($existingCookie, $now + 600)) {
+            self::$requestGuestCsrfToken = $existingCookie;
+            return $existingCookie;
+        }
+
+        $expiresAt = $now + self::GUEST_CSRF_TTL_SECONDS;
+        $rawPayload = bin2hex(random_bytes(16)) . '|' . $expiresAt;
+        $encodedPayload = rtrim(strtr(base64_encode($rawPayload), '+/', '-_'), '=');
+        $sig = Crypto::signHmac($encodedPayload, 'guest_csrf');
+        $token = $encodedPayload . '.' . $sig;
+
+        self::$requestGuestCsrfToken = $token;
+        $_COOKIE[self::GUEST_CSRF_COOKIE_NAME] = $token;
+
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            setcookie(self::GUEST_CSRF_COOKIE_NAME, $token, [
+                'expires'  => $expiresAt,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => self::isHttpsRequest(),
+                'httponly' => true,
+                'samesite' => 'Strict',
+            ]);
+        }
+
+        return $token;
+    }
+
+    private static function isValidSignedGuestCsrfToken(string $token, ?int $nowTs = null): bool
+    {
+        $parts = explode('.', $token, 2);
+        if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+            return false;
+        }
+        [$encodedPayload, $sig] = $parts;
+        if (!Crypto::verifyHmac($encodedPayload, $sig, 'guest_csrf')) {
+            return false;
+        }
+
+        $b64 = strtr($encodedPayload, '-_', '+/');
+        $pad = strlen($b64) % 4;
+        if ($pad > 0) {
+            $b64 .= str_repeat('=', 4 - $pad);
+        }
+        $decoded = base64_decode($b64, true);
+        if (!is_string($decoded) || !str_contains($decoded, '|')) {
+            return false;
+        }
+
+        [$nonce, $expiresRaw] = explode('|', $decoded, 2);
+        if (strlen($nonce) < 16 || !ctype_digit($expiresRaw)) {
+            return false;
+        }
+
+        return (int) $expiresRaw >= ($nowTs ?? time());
+    }
+
+    private static function clearGuestCsrfCookie(): void
+    {
+        self::$requestGuestCsrfToken = null;
+        unset($_COOKIE[self::GUEST_CSRF_COOKIE_NAME]);
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            setcookie(self::GUEST_CSRF_COOKIE_NAME, '', [
+                'expires'  => time() - 3600,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => self::isHttpsRequest(),
+                'httponly' => true,
+                'samesite' => 'Strict',
+            ]);
+        }
     }
 
     public static function has(string $key): bool
@@ -185,6 +352,7 @@ final class Session
 
     public static function set(string $key, mixed $value): void
     {
+        self::ensureActiveForWrite();
         $_SESSION[$key] = $value;
     }
 
@@ -279,6 +447,7 @@ final class Session
             return self::getFlash($type);
         }
 
+        self::ensureActiveForWrite();
         $flashes = (array) ($_SESSION['_flashes'] ?? []);
         $flashes[] = [
             'type'    => $type,
@@ -321,6 +490,7 @@ final class Session
         string $message,
         string $severity = 'danger'
     ): void {
+        self::ensureActiveForWrite();
         $_SESSION['_error_modal'] = [
             'code'     => $statusCode,
             'title'    => $title,

@@ -78,7 +78,7 @@ $csrfToken = Session::getCsrfToken();
                 <input type="password" id="webhook_secret" name="webhook_secret" class="form-control"
                        autocomplete="new-password"
                        placeholder="<?= ($isEdit && $connector->hasWebhookSecret()) ? '••••••••••••••••' : _e('cmdb.external.form.field_webhook_ph') ?>">
-                <small class="form-hint text-muted"><?= _e('cmdb.external.form.field_webhook_hint_pre') ?> <code>X-Webhook-Signature</code> <?= _e('cmdb.external.form.field_webhook_hint_mid') ?> <code>Authorization: Bearer</code><?= _e('cmdb.external.form.field_webhook_hint_end') ?></small>
+                <small class="form-hint text-muted"><?= _e('cmdb.external.form.field_webhook_hint_pre') ?> <code>X-Webhook-Signature</code> <?= _e('cmdb.external.form.field_webhook_hint_mid') ?> <code>X-Webhook-Timestamp</code><?= _e('cmdb.external.form.field_webhook_hint_end') ?></small>
             </div>
 
             <div class="grid-two-col">

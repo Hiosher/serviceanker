@@ -59,9 +59,14 @@ use Throwable;
  */
 final readonly class ImapIngestService
 {
-    private const RATE_LIMIT_WINDOW_MINUTES       = 15;
-    private const RATE_LIMIT_MAX_EMAILS           = 5;
-    private const QUARANTINE_MAX_FILE_BYTES       = 10_485_760;
+    private const RATE_LIMIT_WINDOW_MINUTES             = 15;
+    private const RATE_LIMIT_MAX_EMAILS                 = 5;
+    private const QUARANTINE_MAX_FILE_BYTES             = 10_485_760;
+    public const MAX_POISON_PILL_RETRIES                = 3;
+    public const MAX_ATTACHMENTS_PER_EMAIL              = 20;
+    public const MAX_TOTAL_ATTACHMENTS_BYTES_PER_EMAIL  = 26_214_400; // 25 MiB
+    public const MAX_TEXT_BODY_PART_BYTES               = 2_097_152;  // 2 MiB
+    private const MAX_MIME_RECURSION_DEPTH              = 12;
     private const QUARANTINE_ALLOWED_MIME_TYPES   = [
         'application/pdf'  => 'pdf',
         'image/png'        => 'png',
@@ -95,6 +100,7 @@ final readonly class ImapIngestService
         private ?EmailAuthenticationService $emailAuthService = null,
         private ?MailMonitorRepository $mailMonitorRepository = null,
         private ?string $quarantineStorageDir = null,
+        private ?string $retryCacheDir = null,
     ) {}
 
     // =========================================================================
@@ -851,8 +857,11 @@ final readonly class ImapIngestService
 
             $messages = $this->msGraphClient->fetchUnreadMessages($accessToken, $upn, $folder, 25);
 
+            $failedCount = 0;
             foreach ($messages as $msg) {
                 $stats['polled']++;
+                $graphMsgId = $msg->headers['x-graph-message-id'] ?? null;
+                $retryKey = ($graphMsgId !== null && $graphMsgId !== '') ? $graphMsgId : $msg->messageId;
 
                 // Nachricht mit Account-Informationen anreichern
                 $enrichedMsg = new InboundEmailDto(
@@ -872,19 +881,28 @@ final readonly class ImapIngestService
                     headerLines:           $msg->headerLines,
                 );
 
-                $result = $this->processInboundEmail($enrichedMsg);
+                $shouldPostProcess = false;
+                try {
+                    $result = $this->processInboundEmail($enrichedMsg);
+                    $this->clearPoisonPillRetry($account->id, $retryKey);
 
-                if ($result['action'] === 'ticket_created') {
-                    $stats['created']++;
-                } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
-                    $stats['commented']++;
-                } else {
+                    if ($result['action'] === 'ticket_created') {
+                        $stats['created']++;
+                    } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
+                        $stats['commented']++;
+                    } else {
+                        $stats['suppressed']++;
+                    }
+                    $shouldPostProcess = true;
+                } catch (Throwable $msgErr) {
+                    // H-03 / F-119: Einzelne fehlerhafte Mail darf niemals das gesamte Postfach blockieren (Poison-Pill-Schutz)
+                    $failedCount++;
                     $stats['suppressed']++;
+                    $shouldPostProcess = $this->recordPoisonPillFailure($account->id, $retryKey, $enrichedMsg, $msgErr);
                 }
 
                 // Post-Processing-Aktion (mark_read, move_to_archive, delete)
-                $graphMsgId = $msg->headers['x-graph-message-id'] ?? null;
-                if ($graphMsgId !== null && $graphMsgId !== '') {
+                if ($shouldPostProcess && $graphMsgId !== null && $graphMsgId !== '') {
                     try {
                         if ($account->graphPostAction === MailPostProcessAction::MARK_READ) {
                             $this->msGraphClient->markAsRead($accessToken, $upn, $graphMsgId);
@@ -901,11 +919,12 @@ final readonly class ImapIngestService
             }
 
             $msgSummary = sprintf(
-                '%d Mails abgerufen (%d neue Tickets, %d Antworten, %d gefiltert)',
+                '%d Mails abgerufen (%d neue Tickets, %d Antworten, %d gefiltert%s)',
                 $stats['polled'],
                 $stats['created'],
                 $stats['commented'],
-                $stats['suppressed']
+                $stats['suppressed'],
+                $failedCount > 0 ? ", {$failedCount} Fehler" : ''
             );
 
             $this->mailAccountRepository?->updatePollStatus(
@@ -992,58 +1011,87 @@ final readonly class ImapIngestService
 
         try {
             $msgNumbers = imap_search($inbox, 'UNSEEN') ?: [];
+            $failedCount = 0;
             foreach ($msgNumbers as $msgNum) {
                 $stats['polled']++;
-                $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
-                $overview   = imap_headerinfo($inbox, (int) $msgNum);
-                $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, $account->importAttachments);
+                $fallbackMsgId = '<imap-acc' . $account->id . '-msg' . (int) $msgNum . '@local>';
+                $inboundDto = null;
+                $retryKey = 'imap:' . $account->id . ':' . (int) $msgNum;
 
-                $parsedHeaders      = $this->parseRawHeaderLines($rawHeaders);
-                $parsedMultiHeaders = $this->parseMultiHeaderLines($rawHeaders);
-                $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
-                    ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
-                    : 'requester@serviceanker.local';
-                $fromName      = isset($overview->from[0]->personal)
-                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->from[0]->personal) : (string) $overview->from[0]->personal)
-                    : $fromEmail;
-                $subject       = isset($overview->subject)
-                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->subject) : (string) $overview->subject)
-                    : 'E-Mail-Meldung';
-                $messageId     = (string) ($overview->message_id ?? ('<imap-' . $msgNum . '-' . time() . '@local>'));
-                $inReplyTo     = isset($overview->in_reply_to) ? (string) $overview->in_reply_to : null;
-                $references    = isset($overview->references) ? (string) $overview->references : null;
+                try {
+                    $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
+                    $overview   = imap_headerinfo($inbox, (int) $msgNum);
+                    $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, $account->importAttachments);
 
-                $result = $this->processInboundEmail(new InboundEmailDto(
-                    messageId:             $messageId,
-                    inReplyTo:             $inReplyTo,
-                    references:            $references,
-                    fromEmail:             $fromEmail,
-                    fromName:              $fromName,
-                    subject:               $subject,
-                    bodyText:              $extracted['bodyText'],
-                    headers:               $parsedHeaders,
-                    mailAccountId:         $account->id,
-                    targetServiceCenterId: $account->targetServiceCenterId,
-                    defaultCategory:       $account->defaultCategory,
-                    attachments:           $extracted['attachments'],
-                    headerLines:           $parsedMultiHeaders,
-                ));
+                    $parsedHeaders      = $this->parseRawHeaderLines($rawHeaders);
+                    $parsedMultiHeaders = $this->parseMultiHeaderLines($rawHeaders);
+                    $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
+                        ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
+                        : 'requester@serviceanker.local';
+                    $fromName      = isset($overview->from[0]->personal)
+                        ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->from[0]->personal) : (string) $overview->from[0]->personal)
+                        : $fromEmail;
+                    $subject       = isset($overview->subject)
+                        ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->subject) : (string) $overview->subject)
+                        : 'E-Mail-Meldung';
+                    $messageId     = (string) ($overview->message_id ?? $fallbackMsgId);
+                    $inReplyTo     = isset($overview->in_reply_to) ? (string) $overview->in_reply_to : null;
+                    $references    = isset($overview->references) ? (string) $overview->references : null;
+                    $retryKey      = $messageId;
 
-                if ($result['action'] === 'ticket_created') {
-                    $stats['created']++;
-                } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
-                    $stats['commented']++;
-                } else {
+                    $inboundDto = new InboundEmailDto(
+                        messageId:             $messageId,
+                        inReplyTo:             $inReplyTo,
+                        references:            $references,
+                        fromEmail:             $fromEmail,
+                        fromName:              $fromName,
+                        subject:               $subject,
+                        bodyText:              $extracted['bodyText'],
+                        headers:               $parsedHeaders,
+                        mailAccountId:         $account->id,
+                        targetServiceCenterId: $account->targetServiceCenterId,
+                        defaultCategory:       $account->defaultCategory,
+                        attachments:           $extracted['attachments'],
+                        headerLines:           $parsedMultiHeaders,
+                    );
+
+                    $result = $this->processInboundEmail($inboundDto);
+                    $this->clearPoisonPillRetry($account->id, $retryKey);
+
+                    if ($result['action'] === 'ticket_created') {
+                        $stats['created']++;
+                    } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
+                        $stats['commented']++;
+                    } else {
+                        $stats['suppressed']++;
+                    }
+
+                    imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
+                } catch (Throwable $msgErr) {
+                    $failedCount++;
                     $stats['suppressed']++;
+                    $fallbackDto = $inboundDto ?? new InboundEmailDto(
+                        messageId:             $fallbackMsgId,
+                        inReplyTo:             null,
+                        references:            null,
+                        fromEmail:             'unknown@imap.local',
+                        fromName:              'Unbekannt',
+                        subject:               'Fehlerhafte E-Mail #' . (int) $msgNum,
+                        bodyText:              '',
+                        mailAccountId:         $account->id,
+                        targetServiceCenterId: $account->targetServiceCenterId,
+                        defaultCategory:       $account->defaultCategory,
+                    );
+                    if ($this->recordPoisonPillFailure($account->id, $retryKey, $fallbackDto, $msgErr)) {
+                        @imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
+                    }
                 }
-
-                imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
             }
 
             $this->mailAccountRepository?->updatePollStatus(
                 id:          $account->id,
                 status:      MailSyncStatus::SUCCESS,
-                message:     sprintf('%d Mails verarbeitet', $stats['polled']),
+                message:     sprintf('%d Mails verarbeitet%s', $stats['polled'], $failedCount > 0 ? " ({$failedCount} Fehler)" : ''),
                 polledAtUtc: $this->clock->now(),
             );
         } catch (Throwable $e) {
@@ -1107,47 +1155,71 @@ final readonly class ImapIngestService
             $msgNumbers = imap_search($inbox, 'UNSEEN') ?: [];
             foreach ($msgNumbers as $msgNum) {
                 $polled++;
-                $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
-                $overview   = imap_headerinfo($inbox, (int) $msgNum);
-                $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, true);
+                $fallbackMsgId = '<imap-legacy-msg' . (int) $msgNum . '@local>';
+                $inboundDto = null;
+                $retryKey = 'imap:0:' . (int) $msgNum;
 
-                $parsedHeaders      = $this->parseRawHeaderLines($rawHeaders);
-                $parsedMultiHeaders = $this->parseMultiHeaderLines($rawHeaders);
-                $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
-                    ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
-                    : 'requester@serviceanker.local';
-                $fromName      = isset($overview->from[0]->personal)
-                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->from[0]->personal) : (string) $overview->from[0]->personal)
-                    : $fromEmail;
-                $subject       = isset($overview->subject)
-                    ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->subject) : (string) $overview->subject)
-                    : 'E-Mail-Meldung';
-                $messageId     = (string) ($overview->message_id ?? ('<imap-' . $msgNum . '-' . time() . '@local>'));
-                $inReplyTo     = isset($overview->in_reply_to) ? (string) $overview->in_reply_to : null;
-                $references    = isset($overview->references) ? (string) $overview->references : null;
+                try {
+                    $rawHeaders = (string) imap_fetchheader($inbox, (int) $msgNum);
+                    $overview   = imap_headerinfo($inbox, (int) $msgNum);
+                    $extracted  = $this->extractImapBodyAndAttachments($inbox, (int) $msgNum, true);
 
-                $result = $this->processInboundEmail(new InboundEmailDto(
-                    messageId:   $messageId,
-                    inReplyTo:   $inReplyTo,
-                    references:  $references,
-                    fromEmail:   $fromEmail,
-                    fromName:    $fromName,
-                    subject:     $subject,
-                    bodyText:    $extracted['bodyText'],
-                    headers:     $parsedHeaders,
-                    attachments: $extracted['attachments'],
-                    headerLines: $parsedMultiHeaders,
-                ));
+                    $parsedHeaders      = $this->parseRawHeaderLines($rawHeaders);
+                    $parsedMultiHeaders = $this->parseMultiHeaderLines($rawHeaders);
+                    $fromEmail     = isset($overview->from[0]->mailbox, $overview->from[0]->host)
+                        ? $overview->from[0]->mailbox . '@' . $overview->from[0]->host
+                        : 'requester@serviceanker.local';
+                    $fromName      = isset($overview->from[0]->personal)
+                        ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->from[0]->personal) : (string) $overview->from[0]->personal)
+                        : $fromEmail;
+                    $subject       = isset($overview->subject)
+                        ? (function_exists('imap_utf8') ? imap_utf8((string) $overview->subject) : (string) $overview->subject)
+                        : 'E-Mail-Meldung';
+                    $messageId     = (string) ($overview->message_id ?? $fallbackMsgId);
+                    $inReplyTo     = isset($overview->in_reply_to) ? (string) $overview->in_reply_to : null;
+                    $references    = isset($overview->references) ? (string) $overview->references : null;
+                    $retryKey      = $messageId;
 
-                if ($result['action'] === 'ticket_created') {
-                    $created++;
-                } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
-                    $commented++;
-                } else {
+                    $inboundDto = new InboundEmailDto(
+                        messageId:   $messageId,
+                        inReplyTo:   $inReplyTo,
+                        references:  $references,
+                        fromEmail:   $fromEmail,
+                        fromName:    $fromName,
+                        subject:     $subject,
+                        bodyText:    $extracted['bodyText'],
+                        headers:     $parsedHeaders,
+                        attachments: $extracted['attachments'],
+                        headerLines: $parsedMultiHeaders,
+                    );
+
+                    $result = $this->processInboundEmail($inboundDto);
+                    $this->clearPoisonPillRetry(0, $retryKey);
+
+                    if ($result['action'] === 'ticket_created') {
+                        $created++;
+                    } elseif (in_array($result['action'], ['comment_added', 'commented_change', 'commented_procurement'], true)) {
+                        $commented++;
+                    } else {
+                        $suppressed++;
+                    }
+
+                    imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
+                } catch (Throwable $msgErr) {
                     $suppressed++;
+                    $fallbackDto = $inboundDto ?? new InboundEmailDto(
+                        messageId:  $fallbackMsgId,
+                        inReplyTo:  null,
+                        references: null,
+                        fromEmail:  'unknown@imap.local',
+                        fromName:   'Unbekannt',
+                        subject:    'Fehlerhafte E-Mail #' . (int) $msgNum,
+                        bodyText:   '',
+                    );
+                    if ($this->recordPoisonPillFailure(0, $retryKey, $fallbackDto, $msgErr)) {
+                        @imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
+                    }
                 }
-
-                imap_setflag_full($inbox, (string) $msgNum, '\\Seen');
             }
         } finally {
             imap_close($inbox);
@@ -1620,7 +1692,171 @@ final readonly class ImapIngestService
     }
 
     /**
-     * Extrahiert Textkörper (text/plain bevorzugt, Fallback text/html) und MIME-Dateianhänge aus einer IMAP-Nachricht (F-072).
+     * Erfasst einen Einzelnachrichten-Fehler gegen Poison-Pill-Blockaden (H-03 / F-119).
+     *
+     * @return bool true, sobald MAX_POISON_PILL_RETRIES erreicht wurden und die Nachricht als verarbeitet markiert werden muss
+     */
+    private function recordPoisonPillFailure(int $accountId, string $retryKey, InboundEmailDto $email, Throwable $error): bool
+    {
+        error_log(sprintf(
+            '[ImapIngestService] Fehler bei Nachricht %s (Account #%d): %s',
+            $email->messageId,
+            $accountId,
+            $error->getMessage()
+        ));
+
+        $attempts = $this->incrementPoisonPillRetry($accountId, $retryKey);
+        if ($attempts < self::MAX_POISON_PILL_RETRIES) {
+            return false;
+        }
+
+        // Nach Erreichen der Retry-Grenze revisionssicher in die Quarantäne stellen & Postfach entblocken
+        $this->clearPoisonPillRetry($accountId, $retryKey);
+        $nowUtc = $this->clock->now();
+        $truncatedErr = substr(preg_replace('/\s+/', ' ', trim($error->getMessage())) ?? 'Verarbeitungsfehler', 0, 240);
+        $rawHeaders = !empty($email->headers) ? (json_encode($email->headers, JSON_UNESCAPED_UNICODE) ?: null) : null;
+        try {
+            $this->quarantineInboundEmail(
+                email:             $email,
+                messageId:         $email->messageId,
+                rawHeaders:        $rawHeaders,
+                nowUtc:            $nowUtc,
+                quarantineReason:  'ingest_error',
+                matchedEntityType: null,
+                matchedEntityId:   null,
+                matchedVia:        'poison_pill_guard',
+                authEval:          new EmailAuthEvaluationDto(
+                    status:     EmailAuthEvaluationDto::STATUS_NOT_CHECKED,
+                    detailNote: "Abbruch nach {$attempts} Fehlversuchen: {$truncatedErr}",
+                ),
+                serviceCenterId:   $email->targetServiceCenterId,
+            );
+        } catch (Throwable $qErr) {
+            error_log('[ImapIngestService] Poison-Pill-Quarantäne fehlgeschlagen: ' . $qErr->getMessage());
+        }
+
+        return true;
+    }
+
+    private function resolveRetryFilePath(int $accountId, string $retryKey, bool $createDir): ?string
+    {
+        $dir = $this->retryCacheDir !== null && trim($this->retryCacheDir) !== ''
+            ? rtrim($this->retryCacheDir, '/\\')
+            : dirname(__DIR__, 2) . '/storage/cache/mail_ingest_retries';
+        if ($createDir && !is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            return null;
+        }
+        $hash = hash('sha256', $accountId . '|' . trim($retryKey));
+        return $dir . DIRECTORY_SEPARATOR . $hash . '.retry';
+    }
+
+    private function incrementPoisonPillRetry(int $accountId, string $retryKey): int
+    {
+        $path = $this->resolveRetryFilePath($accountId, $retryKey, true);
+        if ($path === null) {
+            return self::MAX_POISON_PILL_RETRIES;
+        }
+
+        $fp = @fopen($path, 'c+');
+        if ($fp === false) {
+            return self::MAX_POISON_PILL_RETRIES;
+        }
+
+        try {
+            if (!@flock($fp, LOCK_EX)) {
+                return self::MAX_POISON_PILL_RETRIES;
+            }
+            @chmod($path, 0640);
+            $raw = trim((string) stream_get_contents($fp));
+            $count = ctype_digit($raw) ? ((int) $raw + 1) : 1;
+            rewind($fp);
+            ftruncate($fp, 0);
+            fwrite($fp, (string) $count);
+            fflush($fp);
+            return $count;
+        } finally {
+            @flock($fp, LOCK_UN);
+            @fclose($fp);
+        }
+    }
+
+    private function clearPoisonPillRetry(int $accountId, string $retryKey): void
+    {
+        $path = $this->resolveRetryFilePath($accountId, $retryKey, false);
+        if ($path !== null && is_file($path)) {
+            @unlink($path);
+        }
+    }
+
+    private function resolveMaxSingleAttachmentBytes(): int
+    {
+        $maxMb = 10;
+        if ($this->mailSettingsRepository !== null) {
+            try {
+                $settings = $this->mailSettingsRepository->loadGlobalMailSettings();
+                if ($settings->maxAttachmentSizeMb > 0) {
+                    $maxMb = min(25, max(1, $settings->maxAttachmentSizeMb));
+                }
+            } catch (Throwable) {
+                $maxMb = 10;
+            }
+        }
+
+        return $maxMb * 1024 * 1024;
+    }
+
+    /**
+     * Prüft vor `imap_fetchbody()`, ob ein MIME-Part die zulässige Byte-Obergrenze überschreitet (H-03 / F-119).
+     */
+    public function isImapPartWithinSizeLimit(object $part, int $maxDecodedBytes): bool
+    {
+        $declaredBytes = isset($part->bytes) ? (int) $part->bytes : 0;
+        if ($declaredBytes <= 0) {
+            return true;
+        }
+
+        $encoding = (int) ($part->encoding ?? 0);
+        // Base64 vergrößert die Payload um ~33–37 % inkl. Zeilenumbrüchen
+        $allowedRawBytes = $encoding === 3
+            ? ((int) ceil($maxDecodedBytes * 1.4) + 1024)
+            : ($maxDecodedBytes + 1024);
+
+        return $declaredBytes <= $allowedRawBytes;
+    }
+
+    /**
+     * Entscheidet vor dem Abruf über IMAP, ob ein Anhang aus Speicher-/Budgetgründen übersprungen wird (H-03 / F-119).
+     */
+    public function shouldSkipImapAttachmentPart(
+        object $part,
+        int $currentAttachmentCount,
+        int $currentTotalBytes,
+        int $maxSingleAttachmentBytes,
+    ): ?string {
+        if ($currentAttachmentCount >= self::MAX_ATTACHMENTS_PER_EMAIL) {
+            return 'attachment_count_limit';
+        }
+        if ($currentTotalBytes >= self::MAX_TOTAL_ATTACHMENTS_BYTES_PER_EMAIL) {
+            return 'attachment_total_size_limit';
+        }
+        if (!$this->isImapPartWithinSizeLimit($part, $maxSingleAttachmentBytes)) {
+            return 'attachment_single_size_limit';
+        }
+
+        $declaredBytes = isset($part->bytes) ? (int) $part->bytes : 0;
+        if ($declaredBytes > 0) {
+            $encoding = (int) ($part->encoding ?? 0);
+            $estimatedDecoded = $encoding === 3 ? (int) floor($declaredBytes * 0.75) : $declaredBytes;
+            if (($currentTotalBytes + $estimatedDecoded) > self::MAX_TOTAL_ATTACHMENTS_BYTES_PER_EMAIL) {
+                return 'attachment_total_size_limit';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Extrahiert Textkörper (text/plain bevorzugt, Fallback text/html) und MIME-Dateianhänge aus einer IMAP-Nachricht (F-072 / F-119).
      *
      * @param mixed $inbox IMAP-Connection-Resource/Objekt
      * @return array{bodyText: string, attachments: list<InboundEmailAttachmentDto>}
@@ -1629,36 +1865,47 @@ final readonly class ImapIngestService
     {
         $structure = function_exists('imap_fetchstructure') ? @imap_fetchstructure($inbox, $msgNum) : false;
         if (!is_object($structure)) {
-            $rawBody = (string) @imap_fetchbody($inbox, $msgNum, '1');
+            $rawBody = substr((string) @imap_fetchbody($inbox, $msgNum, '1'), 0, self::MAX_TEXT_BODY_PART_BYTES);
             return [
                 'bodyText'    => quoted_printable_decode($rawBody),
                 'attachments' => [],
             ];
         }
 
-        $plainParts  = [];
-        $htmlParts   = [];
-        $attachments = [];
+        $plainParts               = [];
+        $htmlParts                = [];
+        $attachments              = [];
+        $skippedLargeAttachments  = [];
+        $totalAttachmentBytes     = 0;
+        $maxSingleAttachmentBytes = $this->resolveMaxSingleAttachmentBytes();
 
         if (empty($structure->parts)) {
-            $raw = (string) @imap_body($inbox, $msgNum);
-            $decoded = $this->decodeImapPayload($raw, (int) ($structure->encoding ?? 0), $this->extractImapCharset($structure));
-            $subtype = strtoupper((string) ($structure->subtype ?? 'PLAIN'));
-            if ($subtype === 'HTML') {
-                $htmlParts[] = $decoded;
+            if ($this->isImapPartWithinSizeLimit($structure, self::MAX_TEXT_BODY_PART_BYTES)) {
+                $raw = substr((string) @imap_body($inbox, $msgNum), 0, (int) ceil(self::MAX_TEXT_BODY_PART_BYTES * 1.4));
+                $decoded = substr($this->decodeImapPayload($raw, (int) ($structure->encoding ?? 0), $this->extractImapCharset($structure)), 0, self::MAX_TEXT_BODY_PART_BYTES);
+                $subtype = strtoupper((string) ($structure->subtype ?? 'PLAIN'));
+                if ($subtype === 'HTML') {
+                    $htmlParts[] = $decoded;
+                } else {
+                    $plainParts[] = $decoded;
+                }
             } else {
-                $plainParts[] = $decoded;
+                $plainParts[] = '[Nachrichtentext überschritt das zulässige Größenlimit und wurde gekürzt.]';
             }
         } else {
             $this->collectImapMimeParts(
-                inbox:             $inbox,
-                msgNum:            $msgNum,
-                parts:             $structure->parts,
-                prefix:            '',
-                importAttachments: $importAttachments,
-                plainParts:        $plainParts,
-                htmlParts:         $htmlParts,
-                attachments:       $attachments,
+                inbox:                    $inbox,
+                msgNum:                   $msgNum,
+                parts:                    $structure->parts,
+                prefix:                   '',
+                importAttachments:        $importAttachments,
+                plainParts:               $plainParts,
+                htmlParts:                $htmlParts,
+                attachments:              $attachments,
+                totalAttachmentBytes:     $totalAttachmentBytes,
+                maxSingleAttachmentBytes: $maxSingleAttachmentBytes,
+                skippedLargeAttachments:  $skippedLargeAttachments,
+                depth:                    0,
             );
         }
 
@@ -1667,6 +1914,11 @@ final readonly class ImapIngestService
             $htmlJoined = implode("\n", $htmlParts);
             $htmlJoined = preg_replace('/<(br|\/p|\/div|\/li)[^>]*>/i', "\n", $htmlJoined) ?? $htmlJoined;
             $bodyText   = trim(html_entity_decode(strip_tags($htmlJoined), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
+        if ($skippedLargeAttachments !== []) {
+            $note = '[Übersprungene Anhänge wegen Größen-/Mengenlimit: ' . implode(', ', array_slice($skippedLargeAttachments, 0, 10)) . ']';
+            $bodyText = $bodyText !== '' ? ($bodyText . "\n\n" . $note) : $note;
         }
 
         return [
@@ -1680,6 +1932,7 @@ final readonly class ImapIngestService
      * @param list<string> $plainParts
      * @param list<string> $htmlParts
      * @param list<InboundEmailAttachmentDto> $attachments
+     * @param list<string> $skippedLargeAttachments
      */
     private function collectImapMimeParts(
         mixed $inbox,
@@ -1689,21 +1942,33 @@ final readonly class ImapIngestService
         bool $importAttachments,
         array &$plainParts,
         array &$htmlParts,
-        array &$attachments
+        array &$attachments,
+        int &$totalAttachmentBytes,
+        int $maxSingleAttachmentBytes,
+        array &$skippedLargeAttachments,
+        int $depth = 0
     ): void {
+        if ($depth > self::MAX_MIME_RECURSION_DEPTH) {
+            return;
+        }
+
         foreach ($parts as $idx => $part) {
             $partNumber = $prefix === '' ? (string) ($idx + 1) : $prefix . '.' . ($idx + 1);
 
             if (!empty($part->parts) && is_array($part->parts)) {
                 $this->collectImapMimeParts(
-                    inbox:             $inbox,
-                    msgNum:            $msgNum,
-                    parts:             $part->parts,
-                    prefix:            $partNumber,
-                    importAttachments: $importAttachments,
-                    plainParts:        $plainParts,
-                    htmlParts:         $htmlParts,
-                    attachments:       $attachments,
+                    inbox:                    $inbox,
+                    msgNum:                   $msgNum,
+                    parts:                    $part->parts,
+                    prefix:                   $partNumber,
+                    importAttachments:        $importAttachments,
+                    plainParts:               $plainParts,
+                    htmlParts:                $htmlParts,
+                    attachments:              $attachments,
+                    totalAttachmentBytes:     $totalAttachmentBytes,
+                    maxSingleAttachmentBytes: $maxSingleAttachmentBytes,
+                    skippedLargeAttachments:  $skippedLargeAttachments,
+                    depth:                    $depth + 1,
                 );
                 continue;
             }
@@ -1716,24 +1981,51 @@ final readonly class ImapIngestService
                 if (!$importAttachments) {
                     continue;
                 }
-                $rawBytes = (string) @imap_fetchbody($inbox, $msgNum, $partNumber);
-                $bytes    = $this->decodeImapBinary($rawBytes, (int) ($part->encoding ?? 0));
-                if ($bytes !== '') {
-                    $attachments[] = new InboundEmailAttachmentDto(
-                        fileName:     $fileName ?? ('anhang_' . str_replace('.', '_', $partNumber) . '.bin'),
-                        mimeType:     $this->resolveImapMimeType($part),
-                        contentBytes: $bytes,
-                        sizeBytes:    strlen($bytes),
-                        isInline:     $disposition === 'inline',
-                    );
+                $displayFileName = $fileName ?? ('anhang_' . str_replace('.', '_', $partNumber) . '.bin');
+                // H-03 / F-119: Vorab-Größen- und Summenprüfung vor imap_fetchbody() verhindert OOM
+                $skipReason = $this->shouldSkipImapAttachmentPart(
+                    $part,
+                    count($attachments),
+                    $totalAttachmentBytes,
+                    $maxSingleAttachmentBytes
+                );
+                if ($skipReason !== null) {
+                    $skippedLargeAttachments[] = $displayFileName;
+                    continue;
                 }
+
+                $rawBytes = (string) @imap_fetchbody($inbox, $msgNum, $partNumber);
+                if (strlen($rawBytes) > ((int) ceil($maxSingleAttachmentBytes * 1.4) + 1024)) {
+                    $skippedLargeAttachments[] = $displayFileName;
+                    continue;
+                }
+                $bytes    = $this->decodeImapBinary($rawBytes, (int) ($part->encoding ?? 0));
+                $byteLen  = strlen($bytes);
+                if ($byteLen <= 0 || $byteLen > $maxSingleAttachmentBytes || ($totalAttachmentBytes + $byteLen) > self::MAX_TOTAL_ATTACHMENTS_BYTES_PER_EMAIL) {
+                    if ($byteLen > 0) {
+                        $skippedLargeAttachments[] = $displayFileName;
+                    }
+                    continue;
+                }
+
+                $totalAttachmentBytes += $byteLen;
+                $attachments[] = new InboundEmailAttachmentDto(
+                    fileName:     $displayFileName,
+                    mimeType:     $this->resolveImapMimeType($part),
+                    contentBytes: $bytes,
+                    sizeBytes:    $byteLen,
+                    isInline:     $disposition === 'inline',
+                );
                 continue;
             }
 
-            // Text-Teile (Typ 0 = TYPETEXT)
+            // Text-Teile (Typ 0 = TYPETEXT) mit Größen-Cap vor Abruf
             if ((int) ($part->type ?? -1) === 0) {
-                $rawText = (string) @imap_fetchbody($inbox, $msgNum, $partNumber);
-                $decoded = $this->decodeImapPayload($rawText, (int) ($part->encoding ?? 0), $this->extractImapCharset($part));
+                if (!$this->isImapPartWithinSizeLimit($part, self::MAX_TEXT_BODY_PART_BYTES)) {
+                    continue;
+                }
+                $rawText = substr((string) @imap_fetchbody($inbox, $msgNum, $partNumber), 0, (int) ceil(self::MAX_TEXT_BODY_PART_BYTES * 1.4));
+                $decoded = substr($this->decodeImapPayload($rawText, (int) ($part->encoding ?? 0), $this->extractImapCharset($part)), 0, self::MAX_TEXT_BODY_PART_BYTES);
                 $subtype = strtoupper((string) ($part->subtype ?? 'PLAIN'));
                 if ($subtype === 'PLAIN') {
                     $plainParts[] = $decoded;

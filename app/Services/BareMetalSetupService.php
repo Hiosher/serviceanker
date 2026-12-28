@@ -444,7 +444,7 @@ LOGROTATE;
             <rules>
                 <clear />
                 <rule name="ServiceAnker Block Dotfiles" stopProcessing="true">
-                    <match url="(^|/)\\.(?!well-known)" ignoreCase="true" />
+                    <match url="(^|/)\\.(?!well-known(/|\$))" ignoreCase="true" />
                     <action type="CustomResponse" statusCode="403" />
                 </rule>
                 <rule name="ServiceAnker Front Controller" stopProcessing="true">
@@ -456,6 +456,14 @@ LOGROTATE;
                     <action type="Rewrite" url="index.php" appendQueryString="true" />
                 </rule>
             </rules>
+            <outboundRules>
+                <clear />
+                <!-- Content-Security-Policy nur setzen, wenn PHP (z. B. Content-Security-Policy: sandbox) keinen eigenen Header gesetzt hat -->
+                <rule name="ServiceAnker Default CSP If Empty">
+                    <match serverVariable="RESPONSE_Content_Security_Policy" pattern="^\$" />
+                    <action type="Rewrite" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" />
+                </rule>
+            </outboundRules>
         </rewrite>
         <httpProtocol>
             <customHeaders>
@@ -466,7 +474,6 @@ LOGROTATE;
                 <add name="Permissions-Policy" value="geolocation=(), microphone=(), camera=(), payment=(), usb=()" />
                 <add name="Cross-Origin-Opener-Policy" value="same-origin" />
                 <add name="Cross-Origin-Resource-Policy" value="same-origin" />
-                <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" />
             </customHeaders>
         </httpProtocol>
     </system.webServer>

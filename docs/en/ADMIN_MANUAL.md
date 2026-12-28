@@ -761,10 +761,10 @@ In the CMDB (`/cmdb`), you manage your IT infrastructure:
 * The label includes the asset tag, serial number, and a QR code for mobile inventory scans with smartphones or barcode scanners.
 
 ### 7.3 Auto-Discovery API Keys & Scan Agent Security
-For automated network scanners and ingest agents:
-* Generate dedicated tokens under **CMDB → API Keys** (`/admin/cmdb/api-keys`).
-* Tokens are stored solely as cryptographic hashes.
-* Scan agents submit inventory payloads via `POST /api/v1/cmdb/ingest` (`CmdbDiscoveryApiController`). The system performs an automatic upsert matched by MAC address or UUID.
+For automated network scanners, discovery, and SBOM ingest agents:
+* Generate dedicated tokens under **CMDB → API Keys** (`/admin/cmdb/api-keys`, `CmdbApiKeyController`).
+* Tokens are stored solely as cryptographic hashes and can be scoped to specific **endpoints** (*CMDB Discovery* and/or *SBOM Upload*), **asset types**, **locations**, and **CI number prefixes** (principle of least privilege).
+* Scan agents submit inventory payloads via `POST /api/v1/cmdb/ingest` (`CmdbDiscoveryApiController`) or SBOMs via `POST /api/v1/cmdb/sbom/ingest` / `POST /api/v1/cmdb/cis/{id}/sbom` while strictly enforcing the configured key scopes.
 
 ### 7.4 Service Configuration Management (SACM)
 Under `/cmdb/baselines`, `/cmdb/drifts`, and `/cmdb/health`, Administrators and Configuration Managers govern logical integrity and target configurations:
@@ -777,7 +777,7 @@ Under `/cmdb/baselines`, `/cmdb/drifts`, and `/cmdb/health`, Administrators and 
 ### 7.5 External CMDB Connectors & i-doit Federation
 Under **CMDB → External CMDB** (`/admin/cmdb/external`, managed via `ExternalCmdbController`), you configure bidirectional integrations with external asset management and documentation platforms:
 * **System Integration & Providers:** Supports i-doit via JSON-RPC 2.0 API (`src/jsonrpc.php`) with encrypted API key storage and an interactive 1-click connection test.
-* **Webhook Security:** Inbound push triggers to `POST /api/cmdb/external/webhook` are authenticated per connector using the AES-256-GCM-encrypted `webhook_secret_encrypted` field via HMAC-SHA256 (`X-Webhook-Signature` / `X-Hub-Signature-256`), `Authorization: Bearer`, or `X-Webhook-Secret`; connectors without a configured secret are rejected.
+* **Webhook Security:** Inbound push triggers to `POST /api/cmdb/external/webhook` are authenticated per connector strictly via the AES-256-GCM-encrypted webhook secret using `HMAC-SHA256("<timestamp>.<body>")` (`X-Webhook-Signature` or `X-Hub-Signature-256`) together with the mandatory `X-Webhook-Timestamp` header (±300 s window) and an atomic replay cache; unsigned requests or replayed signatures are rejected with HTTP 401.
 * **Inbound Synchronization (Shadow Cache):** Automated import and continuous sync of external CIs into the local `configuration_items` table (`external_source`, `external_id`). Synced CIs include deep links (*"Open in i-doit"*) and are immediately available across tickets, templates, and Changes.
 * **Outbound Write-Back:** Upon Change completion (`CiChangeExecutionService`) or status changes, updated attribute values are queued asynchronously and pushed back to the source system (`cli/worker_cmdb_sync_queue.php`).
 * **Conflict Management:** Detects concurrent modifications with guided resolution (`/admin/cmdb/external/conflicts`) — choose whether ServiceAnker wins (*Local wins*), the source system wins (*Remote wins*), or the conflict is ignored.
@@ -1115,7 +1115,7 @@ Under **Administration → System Settings → Modules & Features** (`/admin/set
 
 ### 16.1 Inbound Monitoring Tokens (Nagios, Zabbix, Prometheus)
 Under **Automation & AI → Interfaces & Webhooks → Monitoring Tokens** (`/admin/webhooks`):
-* Create dedicated tokens for external monitoring systems.
+* Create dedicated tokens for external monitoring systems with fixed Service Center binding and optional CMDB linking boundaries (toggle **automatic CMDB CI matching** on/off and optionally restrict allowed CI types, locations, and CI number prefixes).
 * External platforms submit alerts via HTTP POST to `/api/v1/inbound/monitoring-alert` (`MonitoringAlertApiController`):
   ```bash
   curl -X POST https://itsm.example.com/api/v1/inbound/monitoring-alert \
@@ -1123,11 +1123,11 @@ Under **Automation & AI → Interfaces & Webhooks → Monitoring Tokens** (`/adm
        -H "Content-Type: application/json" \
        -d '{"service": "Webserver-01", "state": "CRITICAL", "message": "High Memory Usage"}'
   ```
-* ServiceAnker automatically creates an Incident in the responsible Service Center.
+* ServiceAnker automatically creates an Incident in the responsible Service Center and only links a CI matched by hostname/IP when permitted by the token's scope.
 
 ### 16.2 Outbound Webhooks, Retry Queue & SSRF Protection
 * Under `/admin/webhooks`, register and edit outbound webhooks (via the **"Edit"** button in the shared create/edit dialog) for domain events (e.g., `ticket.created`, `change.approved`). Leaving the secret key blank keeps the existing HMAC key intact.
-* **SSRF Protection, Proxy & Session Hardening:** The platform blocks outbound target URLs pointing to private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), HTTP redirects, embedded URL credentials, and cloud metadata endpoints (`169.254.169.254`). For internal on-premises endpoints, specific IPs, CIDR subnets, or hostnames can be allowlisted via `PRIVATE_NETWORK_ALLOWLIST` (or `ALLOW_PRIVATE_NETWORK_URLS=true`) in `.env`; reverse-proxy headers (`X-Forwarded-Proto` and `X-Forwarded-For`) are trusted exclusively from `TRUSTED_PROXIES`, allowed redirect hosts can be restricted via `TRUSTED_HOSTS`, and server-side session lifetimes are controlled via `SESSION_IDLE_TIMEOUT` (default: 3600 s) and `SESSION_ABSOLUTE_TIMEOUT` (default: 43200 s). API keys for Discovery and Monitoring endpoints are accepted exclusively via HTTP headers (`Authorization: Bearer` or `X-API-Key`). External cloud LLMs are blocked by default for confidential Service Centers (only local on-premises operation with Ollama is permitted).
+* **SSRF Protection, Proxy & Session Hardening:** The platform blocks outbound target URLs pointing to private IP ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), HTTP redirects, embedded URL credentials, and cloud metadata endpoints (`169.254.169.254`). For internal on-premises endpoints, specific IPs, CIDR subnets, or hostnames can be allowlisted via `PRIVATE_NETWORK_ALLOWLIST` (or `ALLOW_PRIVATE_NETWORK_URLS=true`) in `.env`; reverse-proxy headers (`X-Forwarded-Proto` and `X-Forwarded-For`) are trusted exclusively from `TRUSTED_PROXIES`, permitted `Host` headers are validated system-wide via `TRUSTED_HOSTS` (failing closed to the `APP_URL` host in production when unset), and server-side session lifetimes are controlled via `SESSION_IDLE_TIMEOUT` (default: 3600 s) and `SESSION_ABSOLUTE_TIMEOUT` (default: 43200 s). API keys for Discovery and Monitoring endpoints are accepted exclusively via HTTP headers (`Authorization: Bearer` or `X-API-Key`). External cloud LLMs are blocked by default for confidential Service Centers (only local on-premises operation with Ollama is permitted).
 * **Retry Queue:** If a webhook delivery fails, it is retried with exponential backoff up to 5 times (`cron_webhook_queue.php`).
 
 ---

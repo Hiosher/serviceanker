@@ -262,13 +262,16 @@ final readonly class CsatService
 
         $this->pdo->beginTransaction();
         try {
-            $this->csatRepository->submitFeedback(
+            $updated = $this->csatRepository->submitFeedback(
                 feedbackId:      $feedback->id,
                 rating:          $dto->rating,
                 comment:         $cleanComment,
                 pseudonymizedIp: $pseudoIp,
                 submittedAt:     $now,
             );
+            if (!$updated) {
+                throw new ConflictException('Diese Bewertung wurde bereits übermittelt. Vielen Dank für deine Rückmeldung!');
+            }
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: null,

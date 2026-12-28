@@ -25,6 +25,7 @@ final class RateLimiter
         int $windowSeconds,
         ?int $nowTs = null,
         ?string $storageDir = null,
+        bool $failClosed = false,
     ): array {
         $now = $nowTs ?? time();
         $maxAttempts = max(1, $maxAttempts);
@@ -32,17 +33,21 @@ final class RateLimiter
 
         $filePath = self::resolveBucketFilePath($bucket, $subjectKey, $storageDir);
         if ($filePath === null) {
-            return ['allowed' => true, 'remaining' => $maxAttempts - 1, 'retry_after' => 0];
+            return self::handleStorageFailure($bucket, $maxAttempts, $failClosed, 'storage_dir_unavailable');
+        }
+
+        if (is_link($filePath)) {
+            return self::handleStorageFailure($bucket, $maxAttempts, $failClosed, 'symlink_rejected');
         }
 
         $fp = @fopen($filePath, 'c+');
         if ($fp === false) {
-            return ['allowed' => true, 'remaining' => $maxAttempts - 1, 'retry_after' => 0];
+            return self::handleStorageFailure($bucket, $maxAttempts, $failClosed, 'fopen_failed');
         }
 
         try {
             if (!@flock($fp, LOCK_EX)) {
-                return ['allowed' => true, 'remaining' => $maxAttempts - 1, 'retry_after' => 0];
+                return self::handleStorageFailure($bucket, $maxAttempts, $failClosed, 'flock_failed');
             }
 
             @chmod($filePath, 0640);
@@ -121,6 +126,9 @@ final class RateLimiter
 
         if ($createDir && !is_dir($dir)) {
             if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
+                if ($storageDir !== null && trim($storageDir) !== '') {
+                    return null;
+                }
                 $fallback = rtrim(sys_get_temp_dir(), '/\\') . '/serviceanker_ratelimit';
                 if (!is_dir($fallback) && !@mkdir($fallback, 0750, true) && !is_dir($fallback)) {
                     return null;
@@ -135,6 +143,31 @@ final class RateLimiter
 
         $hash = hash('sha256', $safeBucket . '|' . trim($subjectKey));
         return $dir . DIRECTORY_SEPARATOR . $safeBucket . '_' . $hash . '.json';
+    }
+
+    /**
+     * @return array{allowed: bool, remaining: int, retry_after: int}
+     */
+    private static function handleStorageFailure(
+        string $bucket,
+        int $maxAttempts,
+        bool $failClosed,
+        string $reason
+    ): array {
+        if ($failClosed) {
+            error_log('[Security/RateLimiter] Fail-closed triggered for bucket "' . $bucket . '": ' . $reason);
+            return [
+                'allowed'     => false,
+                'remaining'   => 0,
+                'retry_after' => 60,
+            ];
+        }
+
+        return [
+            'allowed'     => true,
+            'remaining'   => $maxAttempts - 1,
+            'retry_after' => 0,
+        ];
     }
 
     private static function defaultStorageDir(): string
