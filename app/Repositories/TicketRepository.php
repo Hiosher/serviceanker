@@ -310,11 +310,16 @@ class TicketRepository
             if ($filter->isRequesterPerspective) {
                 // Melder-Perspektive (F-093): Aktion erforderlich bedeutet Support wartet auf Rückmeldung des Melders
                 $where .= " AND t.`status` = 'pending_customer'";
-            } elseif ($filter->viewerUserId !== null) {
-                $needsUserReadsJoin = true;
-                $where .= " AND (t.`last_activity_is_requester` = 1 OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
             } else {
-                $where .= " AND t.`last_activity_is_requester` = 1";
+                $customerResponseSql = $this->hasOptionalTable('ticket_comments')
+                    ? "(t.`last_activity_is_requester` = 1 AND t.`status` NOT IN ('resolved', 'closed') AND (EXISTS (SELECT 1 FROM `ticket_comments` tc_r WHERE tc_r.`ticket_id` = t.`id`) OR (t.`version` > 1 AND t.`status` NOT IN ('new', 'assigned'))))"
+                    : "(t.`last_activity_is_requester` = 1 AND t.`status` NOT IN ('resolved', 'closed'))";
+                if ($filter->viewerUserId !== null) {
+                    $needsUserReadsJoin = true;
+                    $where .= " AND ({$customerResponseSql} OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+                } else {
+                    $where .= " AND {$customerResponseSql}";
+                }
             }
         } elseif ($filter->activityFilter === 'waiting_on_others') {
             if ($filter->isRequesterPerspective) {
@@ -1937,6 +1942,10 @@ class TicketRepository
             ? "(SELECT COUNT(*) FROM `ticket_co_requesters` tcr_c WHERE tcr_c.`ticket_id` = t.`id`) AS `co_requester_count`,"
             : "0 AS `co_requester_count`,";
 
+        $commentCountSelect = $this->hasOptionalTable('ticket_comments')
+            ? "(SELECT COUNT(*) FROM `ticket_comments` tc_c WHERE tc_c.`ticket_id` = t.`id`) AS `comment_count`,"
+            : "NULL AS `comment_count`,";
+
         return "
             SELECT
                 t.*,
@@ -1952,6 +1961,7 @@ class TicketRepository
                 END AS `assigned_agent_name`,
                 {$createdBySelect}
                 {$coReqCountSelect}
+                {$commentCountSelect}
                 {$turSelect}
                 COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`) AS `effective_last_activity_at`
             FROM `tickets` t
@@ -2150,6 +2160,9 @@ class TicketRepository
                 ? trim($row['created_by_name'])
                 : null,
             coRequesterCount:    isset($row['co_requester_count']) ? (int) $row['co_requester_count'] : 0,
+            commentCount:        array_key_exists('comment_count', $row) && $row['comment_count'] !== null
+                ? (int) $row['comment_count']
+                : null,
         );
     }
 

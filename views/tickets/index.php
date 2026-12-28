@@ -1104,9 +1104,9 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                 <?php elseif ($colKey === 'updated_at'): ?>
                                     <td class="text-mono ticket-cell-datetime<?= $hiddenClass ?>" data-col="updated_at">
                                         <div><?= e(format_datetime($ticket->effectiveLastActivityAt())) ?></div>
-                                        <?php if ($ticket->lastActivityAuthorName !== null): ?>
+                                        <?php if ($ticket->hasRecordedFollowUpActivity()): ?>
                                             <div class="text-muted ticket-cell-meta-xs">
-                                                <?= $ticket->lastActivityIsRequester ? _e('tickets.index.author_requester') : _e('tickets.index.author_support') ?>: <?= e($ticket->lastActivityAuthorName) ?>
+                                                <?= $ticket->lastActivityIsRequester ? _e('tickets.index.author_requester') : _e('tickets.index.author_support') ?>: <?= e((string) $ticket->lastActivityAuthorName) ?>
                                             </div>
                                         <?php else: ?>
                                             <div class="text-muted ticket-cell-meta-xs">

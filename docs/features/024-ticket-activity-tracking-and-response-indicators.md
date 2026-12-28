@@ -80,9 +80,9 @@ Neue SQL-Migration: `database/migrations/036_ticket_activity_and_user_reads.sql`
     * Filterung nach `activityFilter` (`needs_attention`, `waiting_on_others`, `unread`).
     * Dynamische Sortierung (`ORDER BY t.updated_at DESC` als neuer Standard).
 * **`App\Services\TicketService`:**
-  * Bei Ticketerstellung: Initialisierung von Aktivitätszeitstempel und Melder-Flag.
-  * Bei `addComment`: Aktualisierung von Ticket-Aktivität (`updated_at`, Name des Autors, Melder-Flag).
-  * Bei Status-/Bearbeiter-Änderung: Aktualisierung von `updated_at` und Aktivitätsstatus.
+  * Bei Ticketerstellung (`createIncident` / `createServiceRequest`): Initialisierung von `last_activity_at` mit `last_activity_author_name = null` und `last_activity_is_requester = false` (Erstanlage ohne Kommentarverlauf ist noch keine Kundenantwort; Anzeige in `/tickets` über *„Erstellt: …“* ohne Badge *„Kundenantwort“*).
+  * Bei `addComment`: Aktualisierung von Ticket-Aktivität (`updated_at`, Name des Autors, Melder-Flag – interne Notizen markieren niemals eine Kundenantwort).
+  * Bei Status-/Bearbeiter-Änderung: Aktualisierung von `updated_at` und Aktivitätsstatus (nur echte Melder-Statuswechsel ohne Staff-Center-Hoheit setzen das Melder-Flag).
   * Neue Methode `markTicketRead(int $ticketId, int $userId): void`.
 
 ---

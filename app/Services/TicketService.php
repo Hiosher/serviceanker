@@ -560,18 +560,14 @@ final readonly class TicketService
             $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::INCIDENT->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
-            $actorName = null;
-            try {
-                $actorUser = $this->userRepository->findById($effectiveCreatorId);
-                $actorName = $actorUser?->fullName();
-            } catch (Throwable) {}
-
+            // Erstanlage (Version 1, noch kein Kommentarverlauf) darf kein Kundenantwort-Flag setzen,
+            // damit in der Queue weder das Badge "Kundenantwort" noch ein falscher Antwort-Akteur erscheint.
             try {
                 $this->ticketRepository->recordTicketActivity(
                     ticketId:    $ticketId,
                     nowUtc:      $now,
-                    authorName:  $actorName,
-                    isRequester: true,
+                    authorName:  null,
+                    isRequester: false,
                 );
                 $this->ticketRepository->markTicketReadByUser($ticketId, $effectiveCreatorId, $now);
             } catch (Throwable) {}
@@ -741,18 +737,14 @@ final readonly class TicketService
             $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::SERVICE_REQUEST->prefix(), $now);
             $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
 
-            $actorName = null;
-            try {
-                $actorUser = $this->userRepository->findById($effectiveCreatorId);
-                $actorName = $actorUser?->fullName();
-            } catch (Throwable) {}
-
+            // Erstanlage (Version 1, noch kein Kommentarverlauf) darf kein Kundenantwort-Flag setzen,
+            // damit in der Queue weder das Badge "Kundenantwort" noch ein falscher Antwort-Akteur erscheint.
             try {
                 $this->ticketRepository->recordTicketActivity(
                     ticketId:    $ticketId,
                     nowUtc:      $now,
-                    authorName:  $actorName,
-                    isRequester: true,
+                    authorName:  null,
+                    isRequester: false,
                 );
                 $this->ticketRepository->markTicketReadByUser($ticketId, $effectiveCreatorId, $now);
             } catch (Throwable) {}
@@ -953,7 +945,8 @@ final readonly class TicketService
                 $actorName = $actorUser?->fullName();
             } catch (Throwable) {}
 
-            $isRequesterAction = $isAnyRequester;
+            // Nur echte Melder-Statuswechsel (ohne Staff-Center-Hoheit) markieren eine Kundenantwort
+            $isRequesterAction = ($effectiveRole === UserRole::REQUESTER);
             try {
                 $this->ticketRepository->recordTicketActivity(
                     ticketId:    $ticket->id,
@@ -1457,7 +1450,9 @@ final readonly class TicketService
             }
 
             $isStaffAuthor = $dto->authorRole->isStaff();
-            $isRequesterAction = ($dto->participantRole !== 'third_party') && (!$isStaffAuthor || $dto->isEmail || $isAnyRequester);
+            $isRequesterAction = !$effectiveIsInternal
+                && ($dto->participantRole !== 'third_party')
+                && (!$isStaffAuthor || $dto->isEmail || $isAnyRequester);
             $authorName = null;
             if ($dto->authorId > 0) {
                 try {

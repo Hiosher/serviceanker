@@ -1257,6 +1257,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   ├── 100_harden_machine_api_scopes.sql
 │   │   ├── 101_add_ticket_number_aliases.sql
+│   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1357,7 +1358,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 098_add_service_center_users_source.sql
 │   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   │   ├── 100_harden_machine_api_scopes.sql
-│   │   │   └── 101_add_ticket_number_aliases.sql
+│   │   │   ├── 101_add_ticket_number_aliases.sql
+│   │   │   └── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1458,7 +1460,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 098_add_service_center_users_source.sql
 │   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   │   ├── 100_harden_machine_api_scopes.sql
-│   │   │   └── 101_add_ticket_number_aliases.sql
+│   │   │   ├── 101_add_ticket_number_aliases.sql
+│   │   │   └── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1559,7 +1562,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 098_add_service_center_users_source.sql
 │   │       ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │       ├── 100_harden_machine_api_scopes.sql
-│   │       └── 101_add_ticket_number_aliases.sql
+│   │       ├── 101_add_ticket_number_aliases.sql
+│   │       └── 102_reset_initial_ticket_customer_response_flag.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php

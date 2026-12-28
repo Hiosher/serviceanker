@@ -66,6 +66,7 @@ final readonly class Ticket
         public ?int $createdByUserId = null,
         public ?string $createdByName = null,
         public int $coRequesterCount = 0,
+        public ?int $commentCount = null,
     ) {}
 
     public function isCreatedOnBehalf(): bool
@@ -82,7 +83,39 @@ final readonly class Ticket
 
     public function hasCustomerResponse(): bool
     {
-        return $this->lastActivityIsRequester && $this->status->isOpen();
+        if (!$this->lastActivityIsRequester || !$this->status->isOpen()) {
+            return false;
+        }
+
+        // Ein neu angelegtes Ticket ohne Verlauf (0 Kommentare) in Version 1 bzw. im
+        // Neu-/Zugewiesen-Initialzustand enthält noch keine Kundenantwort.
+        if (
+            $this->commentCount !== null
+            && $this->commentCount <= 0
+            && ($this->version <= 1 || $this->status === TicketStatus::NEW || $this->status === TicketStatus::ASSIGNED)
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function hasRecordedFollowUpActivity(): bool
+    {
+        if ($this->lastActivityAuthorName === null || trim($this->lastActivityAuthorName) === '') {
+            return false;
+        }
+
+        if (
+            $this->lastActivityIsRequester
+            && $this->commentCount !== null
+            && $this->commentCount <= 0
+            && ($this->version <= 1 || $this->status === TicketStatus::NEW || $this->status === TicketStatus::ASSIGNED)
+        ) {
+            return false;
+        }
+
+        return true;
     }
 
     public function isWaitingForResponse(): bool
