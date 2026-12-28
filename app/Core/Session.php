@@ -28,35 +28,100 @@ final class Session
     }
 
     /**
+     * Löst das Dateisystemziel für PHP's `files`-Session-Handler inkl. Sharding-Formaten
+     * (`N;/path` und `N;MODE;/path`) exakt analog zu `ext/session/mod_files.c` auf.
+     *
+     * @return array{base_dir: string, target_dir: string, file_path: string, dir_depth: int}|null
+     */
+    public static function resolveSessionFileTarget(string $rawSid, ?string $rawSavePath = null): ?array
+    {
+        $sid = trim($rawSid);
+        if ($sid === '' || preg_match('/^[a-zA-Z0-9,-]{22,128}$/', $sid) !== 1) {
+            return null;
+        }
+
+        $savePath = $rawSavePath !== null
+            ? trim($rawSavePath)
+            : trim((string) session_save_path());
+        if ($savePath === '' && $rawSavePath === null) {
+            $savePath = trim((string) ini_get('session.save_path'));
+        }
+
+        $dirDepth = 0;
+        if ($savePath !== '' && str_contains($savePath, ';')) {
+            // PHP mod_files.c unterstützt "N;/path" und "N;MODE;/path" (Sharding über die ersten N SID-Zeichen)
+            if (preg_match('/^\s*(\d+)\s*;(?:\s*[0-7]+\s*;)?(.*)$/', $savePath, $matches) === 1) {
+                $dirDepth = (int) $matches[1];
+                $savePath = trim($matches[2]);
+            }
+        }
+
+        if ($savePath === '') {
+            $savePath = trim((string) sys_get_temp_dir());
+        }
+
+        if ($savePath === '') {
+            return null;
+        }
+
+        $baseDir = ($savePath === '/' || $savePath === '\\')
+            ? $savePath
+            : rtrim($savePath, '/\\');
+
+        if ($baseDir === '' || $dirDepth > strlen($sid)) {
+            return null;
+        }
+
+        $targetDir = $baseDir;
+        for ($i = 0; $i < $dirDepth; $i++) {
+            $targetDir = rtrim($targetDir, '/\\') . DIRECTORY_SEPARATOR . $sid[$i];
+        }
+
+        return [
+            'base_dir'   => $baseDir,
+            'target_dir' => $targetDir,
+            'file_path'  => rtrim($targetDir, '/\\') . DIRECTORY_SEPARATOR . 'sess_' . $sid,
+            'dir_depth'  => $dirDepth,
+        ];
+    }
+
+    /**
      * Prüft vor Session::start(), ob ein mitgesendetes SERVICEANKER_SID-Cookie tatsächlich einer bestehenden
      * PHP-Sitzung entspricht (verhindert Disk-/Inode-DoS durch gefälschte Session-Cookies, H-02 / F-119).
      */
-    public static function hasResumableSessionCookie(string $rawSid): bool
+    public static function hasResumableSessionCookie(string $rawSid, ?string $rawSavePath = null): bool
     {
         $sid = trim($rawSid);
         if ($sid === '' || preg_match('/^[a-zA-Z0-9,-]{22,128}$/', $sid) !== 1) {
             return false;
         }
 
-        if (strtolower((string) ini_get('session.save_handler')) !== 'files') {
+        if ($rawSavePath === null && strtolower((string) ini_get('session.save_handler')) !== 'files') {
             return true;
         }
 
-        $rawSavePath = trim((string) session_save_path());
-        if ($rawSavePath === '') {
-            $rawSavePath = sys_get_temp_dir();
-        } elseif (str_contains($rawSavePath, ';')) {
-            // Format "N;/path" oder "N;MODE;/path" unterstützen
-            $parts = explode(';', $rawSavePath);
-            $rawSavePath = (string) end($parts);
+        $target = self::resolveSessionFileTarget($sid, $rawSavePath);
+        if ($target === null) {
+            return false;
         }
 
-        $saveDir = rtrim($rawSavePath, '/\\');
-        if ($saveDir === '' || !is_dir($saveDir) || !is_executable($saveDir)) {
+        $baseDir = $target['base_dir'];
+        // Bei open_basedir-Sperre oder fehlendem Ausführungsrecht im Userland fail-open für Resume
+        if (!@is_dir($baseDir) || !@is_executable($baseDir)) {
             return true;
         }
 
-        return is_file($saveDir . DIRECTORY_SEPARATOR . 'sess_' . $sid);
+        $targetDir = $target['target_dir'];
+        if ($target['dir_depth'] > 0) {
+            if (!@is_dir($targetDir)) {
+                return false;
+            }
+            if (!@is_executable($targetDir)) {
+                return true;
+            }
+        }
+
+        return @is_file($target['file_path']);
     }
 
     public static function start(): void
@@ -234,8 +299,12 @@ final class Session
     /**
      * Timing-sichere Prüfung eines übermittelten CSRF-Tokens gegen Session-Token
      * oder (für anonyme Gast-Formulare ohne PHP-Session-Datei) gegen das signierte Double-Submit-Cookie (H-02 / F-119).
+     *
+     * Bei öffentlichen Einstiegsformularen (z. B. `/demo/login`, `/login`) erlaubt `$allowGuestCookieFallback = true`
+     * zusätzlich die Prüfung gegen das HMAC-signierte `SERVICEANKER_GCSRF`-Cookie, falls eine vorherige Cross-Site-Navigation
+     * das `SameSite=Strict`-Session-Cookie auf `GET /login` zurückhielt und es erst beim Same-Site-`POST` wieder mitgesendet wird.
      */
-    public static function verifyCsrfToken(string $token, ?int $nowTs = null): bool
+    public static function verifyCsrfToken(string $token, ?int $nowTs = null, bool $allowGuestCookieFallback = false): bool
     {
         $submitted = trim($token);
         if ($submitted === '') {
@@ -244,7 +313,12 @@ final class Session
 
         if (session_status() === PHP_SESSION_ACTIVE || !empty($_SESSION['csrf_token'])) {
             $sessionToken = (string) ($_SESSION['csrf_token'] ?? '');
-            return $sessionToken !== '' && hash_equals($sessionToken, $submitted);
+            if ($sessionToken !== '' && hash_equals($sessionToken, $submitted)) {
+                return true;
+            }
+            if (!$allowGuestCookieFallback) {
+                return false;
+            }
         }
 
         $cookieToken = trim((string) ($_COOKIE[self::GUEST_CSRF_COOKIE_NAME] ?? ''));

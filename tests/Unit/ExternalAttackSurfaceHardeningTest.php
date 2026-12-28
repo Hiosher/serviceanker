@@ -31,6 +31,7 @@ use App\Exceptions\ConflictException;
 use App\Exceptions\ScimException;
 use App\Exceptions\ValidationException;
 use App\Middleware\AuthMiddleware;
+use App\Middleware\CsrfMiddleware;
 use App\Models\CmdbApiKey;
 use App\Models\CmdbExternalConnector;
 use App\Models\ConfigurationItem;
@@ -271,6 +272,95 @@ final class ExternalAttackSurfaceHardeningTest
             file_put_contents($tmpSaveDir . '/sess_' . $realSid, '');
             $this->assertTrue(Session::hasResumableSessionCookie($realSid), 'H-02: Existierende Session-Datei wird als wiederaufnehmbar erkannt');
 
+            // Sharded session.save_path ("N;/path" & "N;MODE;/path", z. B. STRATO/Shared-Hosting "2;/var/tmp")
+            $shardedBase = $this->createTempDir('sa_sess_sharded');
+            try {
+                $shardedSid = '2da1ece88160120a5b49e9402ee2f832';
+                $shardSubDir = $shardedBase . DIRECTORY_SEPARATOR . '2' . DIRECTORY_SEPARATOR . 'd';
+                mkdir($shardSubDir, 0750, true);
+
+                $targetN2 = Session::resolveSessionFileTarget($shardedSid, '2;' . $shardedBase);
+                $this->assertSame(2, $targetN2['dir_depth'] ?? null, 'H-02: N;/path erkennt Verzeichnistiefe N=2');
+                $this->assertSame(
+                    $shardSubDir . DIRECTORY_SEPARATOR . 'sess_' . $shardedSid,
+                    $targetN2['file_path'] ?? null,
+                    'H-02: N;/path löst Zielpfad über erste N Zeichen der SID auf'
+                );
+
+                $targetN2Mode = Session::resolveSessionFileTarget($shardedSid, '2;0600;' . $shardedBase . '/');
+                $this->assertSame(2, $targetN2Mode['dir_depth'] ?? null, 'H-02: N;MODE;/path erkennt Verzeichnistiefe N=2');
+                $this->assertSame(
+                    $shardSubDir . DIRECTORY_SEPARATOR . 'sess_' . $shardedSid,
+                    $targetN2Mode['file_path'] ?? null,
+                    'H-02: N;MODE;/path löst Zielpfad korrekt auf'
+                );
+
+                $targetN0Mode = Session::resolveSessionFileTarget($shardedSid, '0;0600;' . $shardedBase);
+                $this->assertSame(0, $targetN0Mode['dir_depth'] ?? null, 'H-02: 0;MODE;/path nutzt flaches Basisverzeichnis');
+                $this->assertSame(
+                    $shardedBase . DIRECTORY_SEPARATOR . 'sess_' . $shardedSid,
+                    $targetN0Mode['file_path'] ?? null,
+                    'H-02: 0;MODE;/path sucht sess_<sid> direkt im Basisverzeichnis'
+                );
+
+                $targetEmptyPathN2 = Session::resolveSessionFileTarget($shardedSid, '2;0600;');
+                $this->assertSame(
+                    rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . '2' . DIRECTORY_SEPARATOR . 'd' . DIRECTORY_SEPARATOR . 'sess_' . $shardedSid,
+                    $targetEmptyPathN2['file_path'] ?? null,
+                    'H-02: N;MODE; ohne Pfad nutzt sys_get_temp_dir() inkl. Sharding-Unterordnern'
+                );
+
+                // Nicht existierende Datei im vorhandenen Shard-Ordner sowie nicht vorhandener Shard-Ordner abweisen
+                session_save_path('2;' . $shardedBase);
+                $this->assertTrue(!Session::hasResumableSessionCookie($shardedSid), 'H-02: Fehlende Session-Datei im Shard-Ordner wird abgewiesen');
+                $this->assertTrue(!Session::hasResumableSessionCookie('ff00112233445566778899aabbccddee'), 'H-02: Nicht existierender Shard-Ordner wird abgewiesen');
+
+                // Existierende Session-Datei unter N;/path und N;MODE;/path wird erkannt
+                file_put_contents($shardSubDir . DIRECTORY_SEPARATOR . 'sess_' . $shardedSid, 'user_id|i:1;');
+                $this->assertTrue(Session::hasResumableSessionCookie($shardedSid), 'H-02: Existierende Session-Datei unter 2;/path wird erkannt');
+                session_save_path('2;0600;' . $shardedBase);
+                $this->assertTrue(Session::hasResumableSessionCookie($shardedSid), 'H-02: Existierende Session-Datei unter 2;0600;/path wird erkannt');
+
+                // End-to-End PHP-Session-Roundtrip mit 1-Level-Sharding (session_start + session_regenerate_id)
+                $liveShardBase = $this->createTempDir('sa_sess_live_n1');
+                $oldSessionName = (string) session_name();
+                try {
+                    foreach (str_split('0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ,-') as $shardChar) {
+                        @mkdir($liveShardBase . DIRECTORY_SEPARATOR . $shardChar, 0750, true);
+                    }
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        session_write_close();
+                    }
+                    session_save_path('1;0600;' . $liveShardBase);
+                    session_name('SERVICEANKER_SID');
+                    $started = @session_start([
+                        'use_cookies'   => false,
+                        'cache_limiter' => '',
+                    ]);
+                    $this->assertTrue($started, 'H-02: Live-Session startet im 1-Level-Shard-Verzeichnis');
+                    @session_regenerate_id(true);
+                    $_SESSION['user_id'] = 7;
+                    $liveSid = (string) session_id();
+                    session_write_close();
+
+                    $this->assertTrue($liveSid !== '', 'H-02: Live-Session im 1-Level-Shard-Verzeichnis erzeugt eine SID');
+                    $this->assertTrue(
+                        Session::hasResumableSessionCookie($liveSid),
+                        'H-02: Reale PHP-Session nach session_start/regenerate_id unter 1;0600;/path ist wiederaufnehmbar'
+                    );
+                } finally {
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        session_write_close();
+                    }
+                    if ($oldSessionName !== '') {
+                        @session_name($oldSessionName);
+                    }
+                    $this->removeDir($liveShardBase);
+                }
+            } finally {
+                $this->removeDir($shardedBase);
+            }
+
             $this->withEnv(['APP_ENV' => 'testing', 'APP_KEY' => str_repeat('a', 64)], function (): void {
                 // Zustandsloses Gast-CSRF-Cookie (Double-Submit mit HMAC)
                 $_SESSION = [];
@@ -285,6 +375,30 @@ final class ExternalAttackSurfaceHardeningTest
                 $this->assertTrue(Session::verifyCsrfToken($guestToken), 'H-02: Gültiges signiertes Gast-CSRF-Cookie besteht Verifikation');
                 $this->assertTrue(!Session::verifyCsrfToken(bin2hex(random_bytes(32))), 'H-02: Abweichendes Formular-Token wird abgewiesen');
                 $this->assertTrue(!Session::verifyCsrfToken(''), 'H-02: Leeres Token wird abgewiesen');
+
+                // Cross-Site-Einstieg mit aktiver SameSite=Strict-Session + gültigem SERVICEANKER_GCSRF
+                $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                $this->assertTrue(
+                    !Session::verifyCsrfToken($guestToken, null, false),
+                    'H-02: Geschützte Routen lehnen Gast-CSRF-Cookie bei aktiver Session strikt ab'
+                );
+                $this->assertTrue(
+                    Session::verifyCsrfToken($guestToken, null, true),
+                    'H-02: Öffentliche Einstiegsformulare akzeptieren gültiges Gast-CSRF-Cookie als Fallback bei aktiver Session'
+                );
+                $this->assertTrue(
+                    Session::verifyCsrfToken((string) $_SESSION['csrf_token'], null, true),
+                    'H-02: Reguläres Session-CSRF-Token bleibt bei aktiviertem Fallback weiterhin gültig'
+                );
+                $this->assertTrue(CsrfMiddleware::allowsGuestCsrfFallback('/demo/login'), 'H-02: /demo/login erlaubt Gast-CSRF-Fallback');
+                $this->assertTrue(CsrfMiddleware::allowsGuestCsrfFallback('/login'), 'H-02: /login erlaubt Gast-CSRF-Fallback');
+                $this->assertTrue(CsrfMiddleware::allowsGuestCsrfFallback('/locale'), 'H-02: /locale erlaubt Gast-CSRF-Fallback');
+                $this->assertTrue(CsrfMiddleware::allowsGuestCsrfFallback('/password-reset/token123'), 'H-02: /password-reset/{token} erlaubt Gast-CSRF-Fallback');
+                $this->assertTrue(CsrfMiddleware::allowsGuestCsrfFallback('/feedback/abc123'), 'H-02: /feedback/{token} erlaubt Gast-CSRF-Fallback');
+                $this->assertTrue(!CsrfMiddleware::allowsGuestCsrfFallback('/demo/switch-role'), 'H-02: /demo/switch-role erlaubt keinen Gast-CSRF-Fallback');
+                $this->assertTrue(!CsrfMiddleware::allowsGuestCsrfFallback('/tickets/1'), 'H-02: Authentifizierte Ticket-Routen erlauben keinen Gast-CSRF-Fallback');
+                $this->assertTrue(!CsrfMiddleware::allowsGuestCsrfFallback('/admin/users'), 'H-02: Admin-Routen erlauben keinen Gast-CSRF-Fallback');
+                $_SESSION = [];
 
                 // Manipulierte Signatur
                 $parts = explode('.', $guestToken, 2);

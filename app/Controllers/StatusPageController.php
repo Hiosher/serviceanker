@@ -39,7 +39,7 @@ final readonly class StatusPageController
 
     public function subscribe(Request $request): void
     {
-        if (!Session::verifyCsrfToken((string) $request->input('_csrf_token', ''))) {
+        if (!Session::verifyCsrfToken((string) $request->input('_csrf_token', ''), null, true)) {
             Session::flash('error', Translator::trans('portal.messages.csrf_invalid_retry'));
             Response::redirect('/status');
             return;
