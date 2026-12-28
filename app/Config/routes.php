@@ -600,6 +600,7 @@ $router->post('/admin/settings/positions/{id}/leaver', [\App\Controllers\Irm\Pos
 // Wartungsmodus & Ruhe-/Drain-Prüfung API
 $router->get('/api/admin/maintenance/status', [\App\Controllers\Api\MaintenanceModeApiController::class, 'status'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/api/admin/maintenance/enable', [\App\Controllers\Api\MaintenanceModeApiController::class, 'enable'], [AuthMiddleware::class, 'can:system.settings']);
+$router->post('/api/admin/maintenance/schedule', [\App\Controllers\Api\MaintenanceModeApiController::class, 'updateSchedule'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/api/admin/maintenance/disable', [\App\Controllers\Api\MaintenanceModeApiController::class, 'disable'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/api/admin/maintenance/recover-stale-queues', [\App\Controllers\Api\MaintenanceModeApiController::class, 'recoverStaleQueues'], [AuthMiddleware::class, 'can:system.settings']);
 

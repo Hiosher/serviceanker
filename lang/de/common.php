@@ -105,9 +105,11 @@ return [
     ],
 
     'maintenance_banner' => [
-        'active_title' => 'Wartungsmodus aktiv',
-        'active_desc'  => '({flag} gesetzt) – Alle regulären Benutzer werden auf die Wartungsseite umgeleitet und Hintergrund-Worker sind pausiert.',
-        'manage_btn'   => 'Wartungsmodus verwalten',
+        'active_title'       => 'Wartungsmodus aktiv',
+        'active_desc'        => '({flag} gesetzt) – Alle regulären Benutzer werden auf die Wartungsseite umgeleitet und Hintergrund-Worker sind pausiert.',
+        'active_eta_until'   => 'Voraussichtliches Ende: {datetime} Uhr',
+        'active_eta_overdue' => 'Geplantes Ende überschritten ({datetime} Uhr)',
+        'manage_btn'         => 'Wartungsmodus verwalten',
     ],
 
     'footer' => [

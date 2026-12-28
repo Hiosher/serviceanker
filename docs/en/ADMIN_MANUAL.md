@@ -263,14 +263,15 @@ Under **System & Operations → System & Infrastructure → SSL/TLS & HTTPS** (`
 ### 2.4 Maintenance Mode & Worker Drain Guard
 For planned updates or database migrations, Maintenance Mode can be enabled through the Web GUI or CLI:
 
-* **Enable via Web GUI:** Toggle *"Enable Maintenance Mode"* under **System & Operations → System & Infrastructure → Maintenance Mode & Drain** (`/admin/settings/system?tab=maintenance`).
+* **Enable via Web GUI:** Under **System & Operations → System & Infrastructure → Maintenance Mode & Drain** (`/admin/settings/system?tab=maintenance`), optionally set a date and time in *"Expected maintenance completion (optional)"* (or use the quick presets `+15 min`, `+30 min`, `+1 hr`, `+2 hrs`), then click *"Enable maintenance mode"*. If left empty, the maintenance page continues to show the default *"a few minutes"* notice.
+* **Update Expected Completion While Active:** If ongoing maintenance takes longer than planned, you can adjust the timestamp at any time via *"Update time"* (`POST /api/admin/maintenance/schedule`) or clear it via *"Clear"* without disabling maintenance mode. Once the scheduled time has passed while maintenance is still active, the admin banner flags the overrun and the maintenance page informs users transparently that maintenance is taking slightly longer.
 * **Enable via API / CLI:**
   ```bash
   # Create the flag file in the storage directory:
   touch storage/maintenance.flag
   ```
 * **Effects:**
-  * **Web Users:** Non-administrators receive HTTP 503 with a maintenance notice page. Logged-in administrators can continue operating the system.
+  * **Web Users:** Non-administrators receive HTTP 503 with a maintenance notice page (including the optional expected completion time and matching `Retry-After` header). Logged-in administrators can continue operating the system and also see the configured completion target in the global maintenance banner.
   * **Background Workers (Drain Guard):** All periodic CLI scripts (`cron_sla_check.php`, `cron_mail_ingest.php`, etc.) detect the flag via `cli/bootstrap_cli.php` and pause cleanly to prevent data inconsistencies during maintenance.
   * **Recovering Stale Queue Jobs:** If an entry in any of the four queues (`mail_queue`, `webhook_queue`, `irm_provisioning_queue`, `cmdb_sync_queue`) remains in *processing*/*sending* state for more than 15 minutes after an unclean worker termination while its worker is confirmed idle, the drain check flags it as **stale**, links directly to the affected queue, and provides the audit-logged **“Reset stale queue jobs”** action so the drain phase can finish cleanly.
 * **Disable:** Turn off the toggle in the GUI or run `rm storage/maintenance.flag`.

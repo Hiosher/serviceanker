@@ -550,53 +550,118 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             'draining' => 'is-draining',
             default    => 'is-inactive',
         };
+        $mSchedule           = is_array($maint['schedule'] ?? null) ? $maint['schedule'] : [];
+        $mExpectedEndInput   = (string) ($mSchedule['expected_end_local_input'] ?? '');
+        $mExpectedEndDisplay = is_string($mSchedule['expected_end_display'] ?? null) && $mSchedule['expected_end_display'] !== ''
+            ? (string) $mSchedule['expected_end_display']
+            : null;
+        $mIsOverdue          = !empty($mSchedule['is_overdue']);
+        $mDisplayTimezone    = (string) ($mSchedule['display_timezone'] ?? \App\Core\Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin'));
         ?>
 
         <div id="maint-status-banner" class="adm-set-maint-banner <?= e($mBannerClass) ?> mb-lg">
-            <div class="adm-set-maint-left">
-                <div id="maint-status-icon" class="adm-set-maint-icon">
-                    <?php if ($mState === 'ready'): ?>
-                        <?= svg_icon('check-circle') ?>
-                    <?php elseif ($mState === 'draining'): ?>
-                        <?= svg_icon('hourglass') ?>
-                    <?php else: ?>
-                        <?= svg_icon('status-dot') ?>
-                    <?php endif; ?>
+            <div class="adm-set-maint-header">
+                <div class="adm-set-maint-left">
+                    <div id="maint-status-icon" class="adm-set-maint-icon">
+                        <?php if ($mState === 'ready'): ?>
+                            <?= svg_icon('check-circle') ?>
+                        <?php elseif ($mState === 'draining'): ?>
+                            <?= svg_icon('hourglass') ?>
+                        <?php else: ?>
+                            <?= svg_icon('status-dot') ?>
+                        <?php endif; ?>
+                    </div>
+                    <div>
+                        <div id="maint-status-headline" class="adm-set-maint-headline">
+                            <?php if ($mState === 'ready'): ?>
+                                <?= _e('admin_settings.maintenance.headline_ready') ?>
+                            <?php elseif ($mState === 'draining'): ?>
+                                <?= _e('admin_settings.maintenance.headline_draining') ?>
+                            <?php else: ?>
+                                <?= _e('admin_settings.maintenance.headline_inactive') ?>
+                            <?php endif; ?>
+                        </div>
+                        <div id="maint-status-subline" class="adm-set-maint-subline">
+                            <?php if ($mState === 'ready'): ?>
+                                <?= _e('admin_settings.maintenance.subline_flag_prefix') ?> <code>/storage/maintenance.flag</code> <?= _e('admin_settings.maintenance.subline_ready_after') ?>
+                            <?php elseif ($mState === 'draining'): ?>
+                                <?= _e('admin_settings.maintenance.subline_flag_prefix') ?> <code>/storage/maintenance.flag</code> <?= _e('admin_settings.maintenance.subline_drain_after') ?>
+                            <?php else: ?>
+                                <?= _e('admin_settings.maintenance.subline_inactive') ?>
+                            <?php endif; ?>
+                        </div>
+                        <div id="maint-eta-meta" class="adm-set-maint-eta-meta<?= $mActive ? '' : ' is-hidden' ?>">
+                            <?= svg_icon('clock', ['class' => 'icon']) ?>
+                            <span id="maint-eta-summary">
+                                <?php if ($mExpectedEndDisplay !== null): ?>
+                                    <?php if ($mIsOverdue): ?>
+                                        <span class="badge badge-warning"><?= _e('admin_settings.maintenance.eta_overdue_badge') ?></span>
+                                    <?php endif; ?>
+                                    <?= _e('admin_settings.maintenance.eta_active_until', ['datetime' => $mExpectedEndDisplay]) ?>
+                                <?php else: ?>
+                                    <?= _e('admin_settings.maintenance.eta_active_default') ?>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <div id="maint-status-headline" class="adm-set-maint-headline">
-                        <?php if ($mState === 'ready'): ?>
-                            <?= _e('admin_settings.maintenance.headline_ready') ?>
-                        <?php elseif ($mState === 'draining'): ?>
-                            <?= _e('admin_settings.maintenance.headline_draining') ?>
-                        <?php else: ?>
-                            <?= _e('admin_settings.maintenance.headline_inactive') ?>
-                        <?php endif; ?>
-                    </div>
-                    <div id="maint-status-subline" class="adm-set-maint-subline">
-                        <?php if ($mState === 'ready'): ?>
-                            <?= _e('admin_settings.maintenance.subline_flag_prefix') ?> <code>/storage/maintenance.flag</code> <?= _e('admin_settings.maintenance.subline_ready_after') ?>
-                        <?php elseif ($mState === 'draining'): ?>
-                            <?= _e('admin_settings.maintenance.subline_flag_prefix') ?> <code>/storage/maintenance.flag</code> <?= _e('admin_settings.maintenance.subline_drain_after') ?>
-                        <?php else: ?>
-                            <?= _e('admin_settings.maintenance.subline_inactive') ?>
-                        <?php endif; ?>
-                    </div>
+
+                <div class="action-group">
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-maint-refresh" title="<?= _e('admin_settings.maintenance.refresh_title') ?>">
+                        <?= svg_icon('refresh') ?> <?= _e('admin_settings.maintenance.refresh_btn') ?>
+                    </button>
+                    <?php if (!is_revisor()): ?>
+                        <form method="post" action="/admin/settings/maintenance" id="maint-toggle-form" class="inline-form">
+                            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                            <input type="hidden" name="action" id="maint-form-action" value="<?= $mActive ? 'disable' : 'enable' ?>">
+                            <button type="submit" id="btn-maint-toggle" class="btn <?= $mActive ? 'btn-primary' : 'btn-danger' ?>">
+                                <?= $mActive ? svg_icon('unlock') . ' ' . _e('admin_settings.maintenance.disable_btn') : svg_icon('lock') . ' ' . _e('admin_settings.maintenance.enable_btn') ?>
+                            </button>
+                        </form>
+                    <?php endif; ?>
                 </div>
             </div>
 
-            <div class="action-group">
-                <button type="button" class="btn btn-outline btn-sm" id="btn-maint-refresh" title="<?= _e('admin_settings.maintenance.refresh_title') ?>">
-                    <?= svg_icon('refresh') ?> <?= _e('admin_settings.maintenance.refresh_btn') ?>
-                </button>
-                <form method="post" action="/admin/settings/maintenance" id="maint-toggle-form" class="inline-form">
-                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                    <input type="hidden" name="action" id="maint-form-action" value="<?= $mActive ? 'disable' : 'enable' ?>">
-                    <button type="submit" id="btn-maint-toggle" class="btn <?= $mActive ? 'btn-primary' : 'btn-danger' ?>">
-                        <?= $mActive ? svg_icon('unlock') . ' ' . _e('admin_settings.maintenance.disable_btn') : svg_icon('lock') . ' ' . _e('admin_settings.maintenance.enable_btn') ?>
-                    </button>
-                </form>
-            </div>
+            <?php if (!is_revisor()): ?>
+                <div id="maint-schedule-bar" class="adm-set-maint-schedule" data-display-timezone="<?= e($mDisplayTimezone) ?>">
+                    <div class="adm-set-maint-schedule-label">
+                        <label for="maint-expected-end-at" class="adm-set-maint-schedule-title">
+                            <?= svg_icon('clock', ['class' => 'icon']) ?>
+                            <?= _e('admin_settings.maintenance.expected_end_label') ?>
+                        </label>
+                        <span class="text-xs text-muted">
+                            <?= _e('admin_settings.maintenance.expected_end_hint', ['timezone' => $mDisplayTimezone]) ?>
+                        </span>
+                    </div>
+                    <div class="adm-set-maint-schedule-controls">
+                        <input
+                            type="datetime-local"
+                            id="maint-expected-end-at"
+                            name="expected_end_at"
+                            form="maint-toggle-form"
+                            class="form-control form-control-sm adm-set-maint-datetime"
+                            value="<?= e($mExpectedEndInput) ?>"
+                        >
+                        <div class="adm-set-maint-presets" role="group" aria-label="<?= _e('admin_settings.maintenance.presets_aria') ?>">
+                            <button type="button" class="btn btn-xs btn-outline" data-maint-eta-preset="15"><?= _e('admin_settings.maintenance.preset_15m') ?></button>
+                            <button type="button" class="btn btn-xs btn-outline" data-maint-eta-preset="30"><?= _e('admin_settings.maintenance.preset_30m') ?></button>
+                            <button type="button" class="btn btn-xs btn-outline" data-maint-eta-preset="60"><?= _e('admin_settings.maintenance.preset_1h') ?></button>
+                            <button type="button" class="btn btn-xs btn-outline" data-maint-eta-preset="120"><?= _e('admin_settings.maintenance.preset_2h') ?></button>
+                            <button type="button" class="btn btn-xs btn-outline<?= $mExpectedEndInput === '' ? ' is-hidden' : '' ?>" id="btn-maint-eta-clear" data-maint-eta-clear><?= _e('admin_settings.maintenance.preset_clear') ?></button>
+                        </div>
+                        <button
+                            type="submit"
+                            form="maint-toggle-form"
+                            name="maint_submit_action"
+                            value="update_schedule"
+                            id="btn-maint-schedule-save"
+                            class="btn btn-outline btn-sm<?= $mActive ? '' : ' is-hidden' ?>"
+                        >
+                            <?= svg_icon('save') ?> <?= _e('admin_settings.maintenance.save_eta_btn') ?>
+                        </button>
+                    </div>
+                </div>
+            <?php endif; ?>
         </div>
 
         <div class="grid-two-col mb-lg">

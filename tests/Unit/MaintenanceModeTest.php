@@ -6,8 +6,15 @@ namespace Tests\Unit;
 use App\Core\Autoloader;
 use App\Core\Request;
 use App\Core\Session;
+use App\Core\Translator;
+use App\Core\View;
+use App\DTOs\EnableMaintenanceModeDto;
+use App\DTOs\UpdateMaintenanceScheduleDto;
+use App\Exceptions\ValidationException;
 use App\Middleware\MaintenanceModeMiddleware;
 use App\Services\MaintenanceModeService;
+use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 use RuntimeException;
 
@@ -34,6 +41,9 @@ final class MaintenanceModeTest
     public function runAll(): void
     {
         $this->testEnableDisableFlagLifecycle();
+        $this->testExpectedEndAtParsingAndValidation();
+        $this->testEnableWithExpectedEndAtAndScheduleUpdateLifecycle();
+        $this->testMiddlewareResponseMetadataAndMaintenanceViewRendering();
         $this->testWorkerFlockDetectionAndDrainToReadyTransition();
         $this->testInProgressQueuesAndTicketLocksBlockReadiness();
         $this->testStaleInProgressQueueDetectionAndSafeRecovery();
@@ -192,6 +202,301 @@ final class MaintenanceModeTest
         $service->disable(1);
         $this->assertFalse($service->isActive(), 'Wartungsmodus nach disable() deaktiviert');
         $this->assertFalse(file_exists($flagFile), 'maintenance.flag Datei wurde entfernt');
+    }
+
+    private function testExpectedEndAtParsingAndValidation(): void
+    {
+        $queues = [];
+        $locks  = [];
+        $procs  = [];
+        $pdo = $this->createMockPdo($queues, $locks, $procs);
+        $flagFile = $this->tempBaseDir . '/storage/maintenance.flag';
+
+        $service = new MaintenanceModeService(
+            pdo:            $pdo,
+            auditLogger:    null,
+            basePath:       $this->tempBaseDir,
+            flagFile:       $flagFile,
+            processScanner: static fn(): array => []
+        );
+
+        $nowUtc = new DateTimeImmutable('2026-12-28T09:00:00Z');
+        $prevDisplayTz = getenv('APP_DISPLAY_TIMEZONE');
+        putenv('APP_DISPLAY_TIMEZONE=Europe/Berlin');
+        $_ENV['APP_DISPLAY_TIMEZONE'] = 'Europe/Berlin';
+
+        try {
+            // Leer / null -> optional (null)
+            $this->assertSame(null, $service->parseExpectedEndAtInput(null, $nowUtc), 'null ergibt null');
+            $this->assertSame(null, $service->parseExpectedEndAtInput('', $nowUtc), 'Leerer String ergibt null');
+            $this->assertSame(null, $service->parseExpectedEndAtInput('   ', $nowUtc), 'Nur Leerzeichen ergibt null');
+
+            // datetime-local in Europe/Berlin (Winterzeit CET = UTC+1)
+            $parsedLocal = $service->parseExpectedEndAtInput('2026-12-28T11:30', $nowUtc);
+            $this->assertTrue($parsedLocal instanceof DateTimeImmutable, 'datetime-local erfolgreich geparst');
+            $this->assertSame('2026-12-28T10:30:00Z', $parsedLocal->format('Y-m-d\TH:i:s\Z'), 'Europe/Berlin 11:30 entspricht 10:30 UTC');
+
+            // ISO-8601 mit Z und Offset
+            $parsedIsoZ = $service->parseExpectedEndAtInput('2026-12-28T12:15:00Z', $nowUtc);
+            $this->assertSame('2026-12-28T12:15:00Z', $parsedIsoZ?->format('Y-m-d\TH:i:s\Z'), 'ISO-8601 mit Z exakt übernommen');
+
+            $parsedIsoOffset = $service->parseExpectedEndAtInput('2026-12-28T13:45:00+02:00', $nowUtc);
+            $this->assertSame('2026-12-28T11:45:00Z', $parsedIsoOffset?->format('Y-m-d\TH:i:s\Z'), 'ISO-8601 mit Offset nach UTC normalisiert');
+
+            // Ungültiges Kalenderdatum (kein stiller Rollover auf März)
+            $invalidCalThrew = false;
+            try {
+                $service->parseExpectedEndAtInput('2026-02-31T10:00', $nowUtc);
+            } catch (ValidationException) {
+                $invalidCalThrew = true;
+            }
+            $this->assertTrue($invalidCalThrew, 'Ungültiges Kalenderdatum 2026-02-31 wird mit ValidationException abgewiesen');
+
+            // Ungültiges Format
+            $malformedThrew = false;
+            try {
+                $service->parseExpectedEndAtInput('in 10 minuten', $nowUtc);
+            } catch (ValidationException) {
+                $malformedThrew = true;
+            }
+            $this->assertTrue($malformedThrew, 'Freitext wird mit ValidationException abgewiesen');
+
+            // Zeitpunkt in der Vergangenheit
+            $pastThrew = false;
+            try {
+                $service->parseExpectedEndAtInput('2026-12-28T09:30', $nowUtc); // 08:30Z < 09:00Z
+            } catch (ValidationException) {
+                $pastThrew = true;
+            }
+            $this->assertTrue($pastThrew, 'Vergangener Zeitpunkt wird mit ValidationException abgewiesen');
+
+            // Zeitpunkt > 365 Tage in der Zukunft
+            $tooFarThrew = false;
+            try {
+                $service->parseExpectedEndAtInput('2028-06-01T10:00', $nowUtc);
+            } catch (ValidationException) {
+                $tooFarThrew = true;
+            }
+            $this->assertTrue($tooFarThrew, 'Zeitpunkt > 365 Tage in der Zukunft wird mit ValidationException abgewiesen');
+
+            // Retry-After Berechnung & Clamping
+            $this->assertSame(300, MaintenanceModeService::computeRetryAfterSeconds(null, $nowUtc), 'Retry-After Fallback ohne ETA ist 300s');
+            $this->assertSame(1200, MaintenanceModeService::computeRetryAfterSeconds(new DateTimeImmutable('2026-12-28T09:20:00Z'), $nowUtc), 'Retry-After für +20 Min. ist 1200s');
+            $this->assertSame(60, MaintenanceModeService::computeRetryAfterSeconds(new DateTimeImmutable('2026-12-28T09:00:15Z'), $nowUtc), 'Retry-After wird nach unten auf 60s geklemmt');
+            $this->assertSame(86400, MaintenanceModeService::computeRetryAfterSeconds(new DateTimeImmutable('2027-01-05T09:00:00Z'), $nowUtc), 'Retry-After wird nach oben auf 86400s geklemmt');
+            $this->assertSame(300, MaintenanceModeService::computeRetryAfterSeconds(new DateTimeImmutable('2026-12-28T08:50:00Z'), $nowUtc), 'Retry-After bei überschrittenem Zeitpunkt fällt auf 300s zurück');
+        } finally {
+            if ($prevDisplayTz === false) {
+                putenv('APP_DISPLAY_TIMEZONE');
+                unset($_ENV['APP_DISPLAY_TIMEZONE']);
+            } else {
+                putenv('APP_DISPLAY_TIMEZONE=' . $prevDisplayTz);
+                $_ENV['APP_DISPLAY_TIMEZONE'] = $prevDisplayTz;
+            }
+        }
+    }
+
+    private function testEnableWithExpectedEndAtAndScheduleUpdateLifecycle(): void
+    {
+        $queues = [];
+        $locks  = [];
+        $procs  = [];
+        $pdo = $this->createMockPdo($queues, $locks, $procs);
+        $flagFile = $this->tempBaseDir . '/storage/maintenance.flag';
+
+        $service = new MaintenanceModeService(
+            pdo:            $pdo,
+            auditLogger:    null,
+            basePath:       $this->tempBaseDir,
+            flagFile:       $flagFile,
+            processScanner: static fn(): array => []
+        );
+
+        // Zeitplan-Update im Normalbetrieb wird abgelehnt
+        $inactiveUpdateThrew = false;
+        try {
+            $service->updateExpectedEndAt(new UpdateMaintenanceScheduleDto(
+                actorUserId:   1,
+                expectedEndAt: new DateTimeImmutable('+1 hour', new DateTimeZone('UTC')),
+            ));
+        } catch (ValidationException) {
+            $inactiveUpdateThrew = true;
+        }
+        $this->assertTrue($inactiveUpdateThrew, 'updateExpectedEndAt() wirft ValidationException bei inaktivem Wartungsmodus');
+
+        // Aktivieren per DTO mit zukünftigem Abschlusszeitpunkt
+        $targetEnd = (new DateTimeImmutable('+45 minutes', new DateTimeZone('UTC')))->setTime(
+            (int) gmdate('H', time() + 2700),
+            (int) gmdate('i', time() + 2700),
+            0
+        );
+        $details = $service->enableFromDto(new EnableMaintenanceModeDto(
+            actorUserId:   1,
+            actorName:     'Admin User',
+            reason:        'Datenbank-Upgrade',
+            expectedEndAt: $targetEnd,
+        ));
+        $this->assertSame($targetEnd->format('Y-m-d\TH:i:s\Z'), $details['expected_end_at'] ?? null, 'expected_end_at in UTC im Flag gespeichert');
+
+        $status1 = $service->getReadinessStatus(1);
+        $this->assertSame($targetEnd->format('Y-m-d\TH:i:s\Z'), $status1['schedule']['expected_end_at'] ?? null, 'Readiness-Status liefert schedule.expected_end_at');
+        $this->assertFalse((bool) ($status1['schedule']['is_overdue'] ?? true), 'Zukünftiger Abschlusszeitpunkt ist nicht überschritten');
+        $this->assertTrue(is_string($status1['schedule']['expected_end_display'] ?? null) && $status1['schedule']['expected_end_display'] !== '', 'Formatierter Anzeigezeitpunkt vorhanden');
+        $this->assertTrue(is_string($status1['schedule']['expected_end_local_input'] ?? null) && strlen((string) $status1['schedule']['expected_end_local_input']) === 16, 'datetime-local Input-Wert im Format YYYY-MM-DDTHH:MM vorhanden');
+
+        // Nachträgliche Verlängerung bei aktivem Wartungsmodus bewahrt Reason & Actor
+        $extendedEnd = $targetEnd->modify('+30 minutes');
+        $updated = $service->updateExpectedEndAt(new UpdateMaintenanceScheduleDto(
+            actorUserId:   2,
+            expectedEndAt: $extendedEnd,
+        ));
+        $this->assertSame($extendedEnd->format('Y-m-d\TH:i:s\Z'), $updated['expected_end_at'] ?? null, 'expected_end_at wurde erfolgreich verlängert');
+        $this->assertSame('Datenbank-Upgrade', $updated['reason'] ?? '', 'Bestehender Grund bleibt bei Zeitplan-Update erhalten');
+        $this->assertSame('Admin User', $updated['actor_name'] ?? '', 'Ursprünglicher Akteur bleibt erhalten');
+
+        // Nachträgliches Entfernen von expected_end_at (zurück auf Standardhinweis)
+        $cleared = $service->updateExpectedEndAt(new UpdateMaintenanceScheduleDto(
+            actorUserId:   2,
+            expectedEndAt: null,
+        ));
+        $this->assertTrue(array_key_exists('expected_end_at', $cleared) && $cleared['expected_end_at'] === null, 'expected_end_at wurde auf null zurückgesetzt');
+        $statusCleared = $service->getReadinessStatus(1);
+        $this->assertTrue(array_key_exists('expected_end_display', $statusCleared['schedule']) && $statusCleared['schedule']['expected_end_display'] === null, 'Ohne ETA ist expected_end_display null');
+
+        // Überschrittener Zeitpunkt wird im Status als is_overdue=true erkannt
+        $pastIso = gmdate('Y-m-d\TH:i:s\Z', time() - 600);
+        file_put_contents($flagFile, (string) json_encode([
+            'active'          => true,
+            'reason'          => 'Verlängerte Wartung',
+            'expected_end_at' => $pastIso,
+        ]));
+        $statusOverdue = $service->getReadinessStatus(1);
+        $this->assertTrue((bool) ($statusOverdue['schedule']['is_overdue'] ?? false), 'Überschrittener Zeitpunkt wird als is_overdue=true erkannt');
+
+        $service->disable(1);
+
+        // Symlink-Schutz beim Schreiben der Flag-Datei
+        $symlinkTarget = $this->tempBaseDir . '/storage/symlink_target.txt';
+        file_put_contents($symlinkTarget, 'do-not-overwrite');
+        $symlinkFlag = $this->tempBaseDir . '/storage/symlink_maintenance.flag';
+        if (@symlink($symlinkTarget, $symlinkFlag)) {
+            $symlinkService = new MaintenanceModeService(
+                pdo:            $pdo,
+                auditLogger:    null,
+                basePath:       $this->tempBaseDir,
+                flagFile:       $symlinkFlag,
+                processScanner: static fn(): array => []
+            );
+            $symlinkThrew = false;
+            try {
+                $symlinkService->enable(1, 'Admin');
+            } catch (RuntimeException) {
+                $symlinkThrew = true;
+            }
+            $this->assertTrue($symlinkThrew, 'Symlink auf maintenance.flag wird fail-closed abgewiesen');
+            $this->assertSame('do-not-overwrite', (string) file_get_contents($symlinkTarget), 'Symlink-Ziel bleibt unverändert');
+            @unlink($symlinkFlag);
+        }
+        @unlink($symlinkTarget);
+    }
+
+    private function testMiddlewareResponseMetadataAndMaintenanceViewRendering(): void
+    {
+        $flagFile = $this->tempBaseDir . '/storage/maintenance.flag';
+        $middleware = new MaintenanceModeMiddleware($flagFile);
+        $nowUtc = new DateTimeImmutable('2026-12-28T09:00:00Z');
+        $prevDisplayTz = getenv('APP_DISPLAY_TIMEZONE');
+        putenv('APP_DISPLAY_TIMEZONE=Europe/Berlin');
+        $_ENV['APP_DISPLAY_TIMEZONE'] = 'Europe/Berlin';
+
+        // View-Helper (e, _e, svg_icon, format_datetime) über Autoloader sicherstellen
+        class_exists(View::class);
+
+        try {
+            // 1. Ohne expected_end_at -> Standard-Text ("wenige Minuten") & Retry-After 300
+            $metaDefault = $middleware->buildResponseMetadata(['active' => true, 'reason' => 'Wartung'], $nowUtc, 'de');
+            $this->assertSame(null, $metaDefault['expected_end_at'], 'Ohne ETA ist expected_end_at null');
+            $this->assertSame(null, $metaDefault['expected_end_formatted'], 'Ohne ETA ist expected_end_formatted null');
+            $this->assertFalse($metaDefault['is_expected_end_overdue'], 'Ohne ETA kein Overdue');
+            $this->assertSame(300, $metaDefault['retry_after_seconds'], 'Ohne ETA Retry-After 300s');
+            $this->assertSame(Translator::trans('errors.maintenance.json_message', [], 'de'), $metaDefault['json_message'], 'Standard-JSON-Meldung ohne ETA');
+
+            // 2. Zukünftiges expected_end_at (+30 Min. = 09:30Z = 10:30 CET)
+            $metaFutureDe = $middleware->buildResponseMetadata([
+                'active'          => true,
+                'reason'          => 'Update',
+                'expected_end_at' => '2026-12-28T09:30:00Z',
+            ], $nowUtc, 'de');
+            $this->assertSame('28.12.2026 10:30', $metaFutureDe['expected_end_formatted'], 'DE-Format in Europe/Berlin');
+            $this->assertFalse($metaFutureDe['is_expected_end_overdue'], 'Zukünftige ETA ist nicht overdue');
+            $this->assertSame(1800, $metaFutureDe['retry_after_seconds'], 'Retry-After exakt 1800s für +30 Min.');
+            $this->assertStringContains('28.12.2026 10:30 Uhr', $metaFutureDe['json_message'], 'DE-JSON-Meldung nennt Abschlusszeit');
+
+            $metaFutureEn = $middleware->buildResponseMetadata([
+                'active'          => true,
+                'reason'          => 'Update',
+                'expected_end_at' => '2026-12-28T09:30:00Z',
+            ], $nowUtc, 'en');
+            $this->assertSame('2026-12-28 10:30', $metaFutureEn['expected_end_formatted'], 'EN-Format in Europe/Berlin');
+            $this->assertStringContains('2026-12-28 10:30', $metaFutureEn['json_message'], 'EN-JSON-Meldung nennt Abschlusszeit');
+
+            // 3. Überschrittenes expected_end_at (-10 Min.)
+            $metaOverdue = $middleware->buildResponseMetadata([
+                'active'          => true,
+                'reason'          => 'Update',
+                'expected_end_at' => '2026-12-28T08:50:00Z',
+            ], $nowUtc, 'de');
+            $this->assertTrue($metaOverdue['is_expected_end_overdue'], 'Überschrittene ETA setzt is_expected_end_overdue=true');
+            $this->assertSame(300, $metaOverdue['retry_after_seconds'], 'Überschrittene ETA nutzt Retry-After 300s Fallback');
+            $this->assertStringContains('überschritten', $metaOverdue['json_message'], 'Overdue-JSON-Meldung weist auf Überschreitung hin');
+
+            // 4. Rendering von views/maintenance.php für alle 3 Zustände prüfen
+            $renderView = static function (array $vars): string {
+                extract($vars, EXTR_SKIP);
+                ob_start();
+                require dirname(__DIR__, 2) . '/views/maintenance.php';
+                return (string) ob_get_clean();
+            };
+
+            $htmlDefault = $renderView([
+                'details'              => ['reason' => 'Planmäßige Systemwartung'],
+                'expectedEndFormatted' => null,
+                'isExpectedEndOverdue' => false,
+                'retryAfterSeconds'    => 300,
+            ]);
+            $this->assertStringContains('wenige Minuten', $htmlDefault, 'Ohne ETA zeigt Wartungsseite Standardtext "wenige Minuten"');
+            $this->assertFalse(str_contains($htmlDefault, 'maintenance-eta-box'), 'Ohne ETA wird keine ETA-Box gerendert');
+
+            $htmlFuture = $renderView([
+                'details'              => ['reason' => 'Planmäßige Systemwartung'],
+                'expectedEndFormatted' => '28.12.2026 10:30',
+                'isExpectedEndOverdue' => false,
+                'retryAfterSeconds'    => 1800,
+            ]);
+            $this->assertStringContains('maintenance-eta-box', $htmlFuture, 'Mit ETA wird ETA-Box gerendert');
+            $this->assertFalse(str_contains($htmlFuture, 'maintenance-eta-box is-overdue'), 'Zukünftige ETA hat keine is-overdue Klasse');
+            $this->assertStringContains('28.12.2026 10:30 Uhr', $htmlFuture, 'Mit ETA zeigt Wartungsseite konkreten Abschlusszeitpunkt');
+            $this->assertFalse(str_contains($htmlFuture, 'wenige Minuten'), 'Mit ETA wird der pauschale Hinweis "wenige Minuten" ausgeblendet');
+
+            $htmlOverdue = $renderView([
+                'details'              => ['reason' => 'Planmäßige Systemwartung'],
+                'expectedEndFormatted' => '28.12.2026 09:50',
+                'isExpectedEndOverdue' => true,
+                'retryAfterSeconds'    => 300,
+            ]);
+            $this->assertStringContains('maintenance-eta-box is-overdue', $htmlOverdue, 'Überschrittene ETA rendert is-overdue Klasse');
+            $this->assertStringContains('28.12.2026 09:50 Uhr', $htmlOverdue, 'Überschrittene ETA nennt ursprüngliches Ziel');
+            $this->assertStringContains('überschritten', $htmlOverdue, 'Überschrittene ETA zeigt Verzögerungshinweis');
+            $this->assertFalse(str_contains($htmlOverdue, 'wenige Minuten'), 'Überschrittene ETA zeigt nicht "wenige Minuten"');
+        } finally {
+            if ($prevDisplayTz === false) {
+                putenv('APP_DISPLAY_TIMEZONE');
+                unset($_ENV['APP_DISPLAY_TIMEZONE']);
+            } else {
+                putenv('APP_DISPLAY_TIMEZONE=' . $prevDisplayTz);
+                $_ENV['APP_DISPLAY_TIMEZONE'] = $prevDisplayTz;
+            }
+        }
     }
 
     private function testWorkerFlockDetectionAndDrainToReadyTransition(): void
@@ -687,19 +992,33 @@ final class MaintenanceModeTest
     {
         $rootDir = dirname(__DIR__, 2);
         $viewHtml = (string) file_get_contents($rootDir . '/views/admin/settings/system.php');
+        $maintViewHtml = (string) file_get_contents($rootDir . '/views/maintenance.php');
+        $routesSource = (string) file_get_contents($rootDir . '/app/Config/routes.php');
         $jsSource = (string) file_get_contents($rootDir . '/public/assets/js/modules/admin_settings.js');
 
         $this->assertStringContains('id="btn-maint-refresh"', $viewHtml, 'Prüf-Button in Settings-View vorhanden');
         $this->assertStringContains('id="maint-toggle-form"', $viewHtml, 'Toggle-Formular in Settings-View vorhanden');
         $this->assertStringContains('id="btn-maint-toggle"', $viewHtml, 'Aktivieren/Beenden-Button in Settings-View vorhanden');
+        $this->assertStringContains('id="maint-schedule-bar"', $viewHtml, 'Optionaler Zeitplan-Bereich in Settings-View vorhanden');
+        $this->assertStringContains('id="maint-expected-end-at"', $viewHtml, 'Datetime-Local-Eingabefeld für voraussichtliches Wartungsende vorhanden');
+        $this->assertStringContains('id="btn-maint-schedule-save"', $viewHtml, 'Button zum Aktualisieren des Zeitpunkts vorhanden');
+        $this->assertStringContains('id="maint-eta-meta"', $viewHtml, 'Aktive ETA-Statuszeile im Wartungsbanner vorhanden');
+        $this->assertStringContains('data-maint-eta-preset="30"', $viewHtml, 'Schnellauswahl-Presets (+30 Min. etc.) vorhanden');
         $this->assertStringContains('id="maint-queues-list"', $viewHtml, 'Queue-Liste mit ID für Live-Updates vorhanden');
         $this->assertStringContains('id="maint-stale-recovery-box"', $viewHtml, 'Stale-Queue-Recovery-Box in Settings-View vorhanden');
         $this->assertStringContains('id="btn-maint-recover-stale"', $viewHtml, 'Stale-Queue-Recovery-Button in Settings-View vorhanden');
+
+        $this->assertStringContains('maintenance-eta-box', $maintViewHtml, 'Wartungsseite enthält ETA-Box');
+        $this->assertStringContains('errors.maintenance.eta_until_label', $maintViewHtml, 'Wartungsseite nutzt lokalisierte ETA-Schlüssel');
+        $this->assertStringContains('/api/admin/maintenance/schedule', $routesSource, 'Route POST /api/admin/maintenance/schedule registriert');
 
         $this->assertStringContains('toast.error', $jsSource, 'admin_settings.js meldet Fehler per Toast');
         $this->assertStringContains('toast.success', $jsSource, 'admin_settings.js meldet Erfolge per Toast');
         $this->assertStringContains('X-Requested-With', $jsSource, 'admin_settings.js sendet X-Requested-With-Header');
         $this->assertStringContains('maint-queues-list', $jsSource, 'admin_settings.js aktualisiert Queue-Liste live');
+        $this->assertStringContains('/api/admin/maintenance/schedule', $jsSource, 'admin_settings.js bindet Schedule-Update-Endpunkt an');
+        $this->assertStringContains('expected_end_at', $jsSource, 'admin_settings.js überträgt expected_end_at beim Aktivieren/Aktualisieren');
+        $this->assertStringContains('data-maint-eta-preset', $jsSource, 'admin_settings.js unterstützt Schnellauswahl-Presets');
         $this->assertStringContains('/api/admin/maintenance/recover-stale-queues', $jsSource, 'admin_settings.js bindet Stale-Queue-Recovery-Endpunkt an');
     }
 

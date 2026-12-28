@@ -256,14 +256,15 @@ Unter **System & Betrieb → Systembetrieb & Technik → SSL/TLS & HTTPS** (`/ad
 ### 2.4 Wartungsmodus & Worker-Drain-Guard
 Für geplante Updates oder Datenbankmigrationen kann der Wartungsmodus über das GUI oder per API aktiviert werden:
 
-* **Aktivierung über WebGUI:** Unter **System & Betrieb → Systembetrieb & Technik → Wartungsmodus & Drain** (`/admin/settings/system?tab=maintenance`) den Schalter *„Wartungsmodus aktivieren“* betätigen.
+* **Aktivierung über WebGUI:** Unter **System & Betrieb → Systembetrieb & Technik → Wartungsmodus & Drain** (`/admin/settings/system?tab=maintenance`) optional im Feld *„Voraussichtliches Wartungsende (optional)“* ein Datum mit Uhrzeit (oder über die Schnellauswahl `+15 Min.`, `+30 Min.`, `+1 Std.`, `+2 Std.`) wählen und anschließend *„Wartungsmodus aktivieren“* betätigen. Bleibt das Feld leer, zeigt die Wartungsseite weiterhin den Standardhinweis (*„wenige Minuten“*) an.
+* **Voraussichtliches Wartungsende nachträglich anpassen:** Dauern laufende Arbeiten länger als erwartet, kannst du den Zeitpunkt während des aktiven Wartungsmodus jederzeit über *„Zeitpunkt aktualisieren“* (`POST /api/admin/maintenance/schedule`) verschieben oder über *„Leeren“* wieder entfernen – ohne den Wartungsmodus zu unterbrechen. Überschreitet die aktuelle Uhrzeit das geplante Ende, markiert das Admin-Banner die Überschreitung und die Wartungsseite weist Anwender transparent auf die Verzögerung hin.
 * **Aktivierung über API / CLI:**
   ```bash
   # Schalterdatei im Storage-Verzeichnis erstellen:
   touch storage/maintenance.flag
   ```
 * **Auswirkungen:**
-  * **Web-Benutzer:** Nicht-Administratoren erhalten HTTP 503 mit einer Wartungsansicht. Angemeldete Administratoren können weiterhin das System bedienen.
+  * **Web-Benutzer:** Nicht-Administratoren erhalten HTTP 503 mit einer Wartungsansicht (inkl. optionalem voraussichtlichem Abschlusszeitpunkt und passendem `Retry-After`-Header). Angemeldete Administratoren können weiterhin das System bedienen und sehen im globalen Wartungsbanner ebenfalls das gesetzte Zielende.
   * **Hintergrund-Worker (Drain-Guard):** Alle periodischen CLI-Skripte (`cron_sla_check.php`, `cron_mail_ingest.php` etc.) erkennen das Flag über `cli/bootstrap_cli.php` und pausieren sofort kontrolliert, um Dateninkonsistenzen während Wartungsarbeiten auszuschließen.
   * **Verwaiste Queue-Jobs bereinigen:** Bleibt nach einem unsauberen Prozessabbruch ein Eintrag in einer der vier Warteschlangen (`mail_queue`, `webhook_queue`, `irm_provisioning_queue`, `cmdb_sync_queue`) länger als 15 Minuten im Status *In Verarbeitung* stehen, während der zugehörige Worker nachweislich ruht, markiert die Ruhe-Prüfung diesen als **verwaist**, verlinkt direkt in die betroffene Queue und bietet die revisionssichere Aktion **„Verwaiste Queue-Jobs zurücksetzen“** an, damit die Drain-Phase sauber abschließen kann.
 * **Deaktivierung:** Schalter in der GUI deaktivieren oder `rm storage/maintenance.flag`.

@@ -262,6 +262,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ResolvedDocumentationFileDto.php
 │   │   │   └── SaveDocumentationVisibilityDto.php
 │   │   ├── EmailAuthEvaluationDto.php
+│   │   ├── EnableMaintenanceModeDto.php
 │   │   ├── EndUserPositionDto.php
 │   │   ├── EnqueueMailDto.php
 │   │   ├── EvaluateCiPolicyResultDto.php
@@ -450,6 +451,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateKbArticleDto.php
 │   │   ├── UpdateLlmConfigDto.php
 │   │   ├── UpdateLocalizationSettingsDto.php
+│   │   ├── UpdateMaintenanceScheduleDto.php
 │   │   ├── UpdateOrgPositionDto.php
 │   │   ├── UpdateRoleDto.php
 │   │   ├── UpdateRolePermissionsDto.php
@@ -1751,6 +1753,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 117-ticket-reclassification-and-escalation-entry.md
 │   │   ├── 118-secure-inbound-email-threading-and-quarantine.md
 │   │   ├── 119-external-attack-surface-hardening.md
+│   │   ├── 120-maintenance-mode-expected-end.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien

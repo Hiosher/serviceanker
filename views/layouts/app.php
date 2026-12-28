@@ -28,8 +28,30 @@ $enabledLocaleManifests = is_array($enabledLocaleManifests ?? null) && $enabledL
 $resolvedRoleLabel = \App\Enums\UserRole::tryFrom($currentRole)?->label()
     ?? (string) ($currentUser['role_label'] ?? $currentRole);
 $baseDirForFlag = dirname(__DIR__, 2);
-$isMaintenanceActive = file_exists($baseDirForFlag . '/storage/maintenance.flag')
-    || file_exists($baseDirForFlag . '/app/storage/maintenance.flag');
+$maintenanceFlagPath = file_exists($baseDirForFlag . '/storage/maintenance.flag')
+    ? ($baseDirForFlag . '/storage/maintenance.flag')
+    : (file_exists($baseDirForFlag . '/app/storage/maintenance.flag') ? ($baseDirForFlag . '/app/storage/maintenance.flag') : null);
+$isMaintenanceActive = $maintenanceFlagPath !== null;
+$maintenanceBannerExpectedEnd = null;
+$maintenanceBannerOverdue = false;
+if ($maintenanceFlagPath !== null) {
+    $rawMaintFlag = @file_get_contents($maintenanceFlagPath);
+    $decodedMaintFlag = is_string($rawMaintFlag) ? json_decode($rawMaintFlag, true) : null;
+    $rawBannerEta = is_array($decodedMaintFlag) && is_string($decodedMaintFlag['expected_end_at'] ?? null)
+        ? trim($decodedMaintFlag['expected_end_at'])
+        : '';
+    if ($rawBannerEta !== '') {
+        try {
+            $utcBannerTz = new \DateTimeZone('UTC');
+            $bannerEtaUtc = (new \DateTimeImmutable($rawBannerEta, $utcBannerTz))->setTimezone($utcBannerTz);
+            $maintenanceBannerExpectedEnd = format_datetime($bannerEtaUtc);
+            $maintenanceBannerOverdue = $bannerEtaUtc <= new \DateTimeImmutable('now', $utcBannerTz);
+        } catch (\Throwable) {
+            $maintenanceBannerExpectedEnd = null;
+            $maintenanceBannerOverdue = false;
+        }
+    }
+}
 $isSidebarCollapsed = (bool) ($isSidebarCollapsed ?? false);
 $rawTheme = (string) ($currentTheme ?? 'system');
 $currentTheme = in_array($rawTheme, ['system', 'light', 'dark'], true) ? $rawTheme : 'system';
@@ -269,6 +291,14 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                     <?= svg_icon('warning', ['class' => 'maintenance-banner-icon']) ?>
                     <span>
                         <strong><?= _e('common.maintenance_banner.active_title') ?></strong> <?= _e('common.maintenance_banner.active_desc', ['flag' => '/storage/maintenance.flag']) ?>
+                        <span id="global-maintenance-banner-eta" class="maintenance-banner-eta<?= $maintenanceBannerExpectedEnd !== null ? '' : ' is-hidden' ?>">
+                            <?php if ($maintenanceBannerExpectedEnd !== null): ?>
+                                &middot;
+                                <?= $maintenanceBannerOverdue
+                                    ? _e('common.maintenance_banner.active_eta_overdue', ['datetime' => $maintenanceBannerExpectedEnd])
+                                    : _e('common.maintenance_banner.active_eta_until', ['datetime' => $maintenanceBannerExpectedEnd]) ?>
+                            <?php endif; ?>
+                        </span>
                     </span>
                 </div>
                 <?php if (\App\Core\Session::hasPermission('system.settings')): ?>

@@ -105,9 +105,11 @@ return [
     ],
 
     'maintenance_banner' => [
-        'active_title' => 'Maintenance mode active',
-        'active_desc'  => '({flag} is set) – Regular users are redirected to the maintenance page and background workers are paused.',
-        'manage_btn'   => 'Manage maintenance mode',
+        'active_title'       => 'Maintenance mode active',
+        'active_desc'        => '({flag} is set) – Regular users are redirected to the maintenance page and background workers are paused.',
+        'active_eta_until'   => 'Expected completion: {datetime}',
+        'active_eta_overdue' => 'Scheduled end passed ({datetime})',
+        'manage_btn'         => 'Manage maintenance mode',
     ],
 
     'footer' => [

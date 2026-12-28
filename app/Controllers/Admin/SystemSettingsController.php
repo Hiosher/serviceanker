@@ -6,6 +6,7 @@ namespace App\Controllers\Admin;
 use App\Core\Database;
 use App\Core\DemoMode;
 use App\Core\LocaleContext;
+use App\Core\LocaleFormatter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -14,6 +15,7 @@ use App\Core\View;
 use App\DTOs\Csat\CsatConfigurationDto;
 use App\DTOs\CustomModePaletteDto;
 use App\DTOs\Documentation\SaveDocumentationVisibilityDto;
+use App\DTOs\EnableMaintenanceModeDto;
 use App\DTOs\Module\RequestModuleStateChangeDto;
 use App\DTOs\Module\ReviewModuleStateChangeDto;
 use App\DTOs\Procurement\SaveProcurementPdfSettingsDto;
@@ -25,6 +27,7 @@ use App\DTOs\TicketAutoCloseConfigDto;
 use App\DTOs\TicketAutoClosePreviewDto;
 use App\DTOs\TicketStateMachineConfigDto;
 use App\DTOs\UpdateLocalizationSettingsDto;
+use App\DTOs\UpdateMaintenanceScheduleDto;
 use App\Enums\BrandLogoDisplayMode;
 use App\Enums\ColorScheme;
 use App\Enums\DarkModeMood;
@@ -331,21 +334,58 @@ final class SystemSettingsController
 
     public function toggleMaintenance(Request $request): void
     {
-        $userId      = (int) Session::get('user_id', 0);
-        $currentUser = (array) Session::get('user', []);
-        $actorName   = (string) ($currentUser['full_name'] ?? $currentUser['username'] ?? Translator::trans('admin_settings.common.administrator'));
-        $action      = (string) $request->input('action', '');
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0 || Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('admin_settings.maintenance.api_unauthorized'));
+        }
+
+        $currentUser    = (array) Session::get('user', []);
+        $actorName      = (string) ($currentUser['full_name'] ?? $currentUser['username'] ?? Translator::trans('admin_settings.common.administrator'));
+        $submitAction   = trim((string) ($request->input('maint_submit_action', '') ?? ''));
+        $action         = $submitAction !== '' ? $submitAction : (string) $request->input('action', '');
+        $rawExpectedEnd = $request->input('expected_end_at', null);
 
         try {
-            if ($action === 'enable' || ($action === '' && !$this->maintenanceService->isActive())) {
-                $this->maintenanceService->enable(
-                    actorUserId: $userId,
-                    actorName:   $actorName,
-                    reason:      Translator::trans('admin_settings.maintenance.default_reason'),
-                    ipAddress:   $request->ip(),
-                    userAgent:   $request->userAgent(),
+            if ($action === 'update_schedule') {
+                $expectedEndAt = $this->maintenanceService->parseExpectedEndAtInput(
+                    is_scalar($rawExpectedEnd) ? (string) $rawExpectedEnd : null
                 );
-                Session::flash('success', Translator::trans('admin_settings.maintenance.flash_enabled'));
+
+                $this->maintenanceService->updateExpectedEndAt(new UpdateMaintenanceScheduleDto(
+                    actorUserId:   $userId,
+                    expectedEndAt: $expectedEndAt,
+                    ipAddress:     $request->ip(),
+                    userAgent:     $request->userAgent(),
+                ));
+
+                if ($expectedEndAt !== null) {
+                    Session::flash('success', Translator::trans('admin_settings.maintenance.flash_schedule_updated', [
+                        'datetime' => LocaleFormatter::formatDateTime($expectedEndAt),
+                    ]));
+                } else {
+                    Session::flash('success', Translator::trans('admin_settings.maintenance.flash_schedule_cleared'));
+                }
+            } elseif ($action === 'enable' || ($action === '' && !$this->maintenanceService->isActive())) {
+                $expectedEndAt = $this->maintenanceService->parseExpectedEndAtInput(
+                    is_scalar($rawExpectedEnd) ? (string) $rawExpectedEnd : null
+                );
+
+                $this->maintenanceService->enableFromDto(new EnableMaintenanceModeDto(
+                    actorUserId:   $userId,
+                    actorName:     $actorName,
+                    reason:        Translator::trans('admin_settings.maintenance.default_reason'),
+                    expectedEndAt: $expectedEndAt,
+                    ipAddress:     $request->ip(),
+                    userAgent:     $request->userAgent(),
+                ));
+
+                if ($expectedEndAt !== null) {
+                    Session::flash('success', Translator::trans('admin_settings.maintenance.flash_enabled_until', [
+                        'datetime' => LocaleFormatter::formatDateTime($expectedEndAt),
+                    ]));
+                } else {
+                    Session::flash('success', Translator::trans('admin_settings.maintenance.flash_enabled'));
+                }
             } else {
                 $this->maintenanceService->disable(
                     actorUserId: $userId,
@@ -354,6 +394,8 @@ final class SystemSettingsController
                 );
                 Session::flash('success', Translator::trans('admin_settings.maintenance.flash_disabled'));
             }
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('admin_settings.maintenance.flash_toggle_error', ['message' => $e->getMessage()]));
         }

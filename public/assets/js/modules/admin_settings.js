@@ -512,23 +512,96 @@ function initTicketAutoCloseSettings() {
 function initTabsAndMaintenance() {
     let maintenancePollTimer = null;
     let isMaintenanceRequestInFlight = false;
+    let isScheduleDirty = false;
+    let lastKnownMaintenanceActive = null;
+    let lastKnownScheduleInput = null;
 
-    function syncGlobalMaintenanceBanner(isActive) {
+    const scheduleBar = document.getElementById('maint-schedule-bar');
+    const expectedEndInput = document.getElementById('maint-expected-end-at');
+    const clearEtaBtn = document.getElementById('btn-maint-eta-clear');
+    const saveScheduleBtn = document.getElementById('btn-maint-schedule-save');
+    const defaultSaveScheduleHtml = saveScheduleBtn instanceof HTMLButtonElement ? saveScheduleBtn.innerHTML : '';
+
+    function formatDateTimeLocalInTimezone(dateObj, timeZone) {
+        if (timeZone) {
+            try {
+                const parts = new Intl.DateTimeFormat('en-CA', {
+                    timeZone,
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hourCycle: 'h23',
+                }).formatToParts(dateObj);
+                const map = {};
+                for (const p of parts) {
+                    if (p.type !== 'literal') {
+                        map[p.type] = p.value;
+                    }
+                }
+                if (map.year && map.month && map.day && map.hour && map.minute) {
+                    const hour = map.hour === '24' ? '00' : map.hour;
+                    return `${map.year}-${map.month}-${map.day}T${hour}:${map.minute}`;
+                }
+            } catch {
+                // Fallback auf Browser-Lokalzeit, falls die Zeitzone im Client nicht unterstützt wird
+            }
+        }
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+    }
+
+    function syncClearEtaButton() {
+        if (clearEtaBtn && expectedEndInput instanceof HTMLInputElement) {
+            clearEtaBtn.classList.toggle('is-hidden', expectedEndInput.value.trim() === '');
+        }
+    }
+
+    function syncGlobalMaintenanceBanner(isActive, schedule) {
         const globalBanner = document.getElementById('global-maintenance-banner');
         if (globalBanner) {
             globalBanner.classList.toggle('is-hidden', !isActive);
         }
+        const globalBannerEta = document.getElementById('global-maintenance-banner-eta');
+        if (globalBannerEta) {
+            const displayVal = typeof schedule?.expected_end_display === 'string' && schedule.expected_end_display !== ''
+                ? schedule.expected_end_display
+                : '';
+            if (isActive && displayVal !== '') {
+                const etaText = schedule?.is_overdue
+                    ? t('admin_settings.maint_banner_eta_overdue', { datetime: displayVal })
+                    : t('admin_settings.maint_banner_eta_until', { datetime: displayVal });
+                globalBannerEta.textContent = ` · ${etaText}`;
+                globalBannerEta.classList.remove('is-hidden');
+            } else {
+                globalBannerEta.textContent = '';
+                globalBannerEta.classList.add('is-hidden');
+            }
+        }
     }
 
-    function renderMaintenanceUi(data) {
+    function renderMaintenanceUi(data, { syncInput = false } = {}) {
         if (!data) {
             return;
         }
+
+        const isActive = Boolean(data.maintenance_active);
+        const schedule = data.schedule || {};
+        const stateChanged = lastKnownMaintenanceActive !== null && lastKnownMaintenanceActive !== isActive;
+        lastKnownMaintenanceActive = isActive;
+        const serverInputVal = isActive && typeof schedule.expected_end_local_input === 'string'
+            ? schedule.expected_end_local_input
+            : '';
+        const scheduleChanged = lastKnownScheduleInput !== null && lastKnownScheduleInput !== serverInputVal;
+        lastKnownScheduleInput = serverInputVal;
 
         const banner = document.getElementById('maint-status-banner');
         const icon = document.getElementById('maint-status-icon');
         const headline = document.getElementById('maint-status-headline');
         const subline = document.getElementById('maint-status-subline');
+        const etaMeta = document.getElementById('maint-eta-meta');
+        const etaSummary = document.getElementById('maint-eta-summary');
         const toggleBtn = document.getElementById('btn-maint-toggle');
         const formAction = document.getElementById('maint-form-action');
         const tabBadge = document.getElementById('tab-maint-badge');
@@ -539,10 +612,46 @@ function initTabsAndMaintenance() {
         }
 
         if (tabBadge) {
-            tabBadge.classList.toggle('is-hidden', !data.maintenance_active);
+            tabBadge.classList.toggle('is-hidden', !isActive);
         }
 
-        syncGlobalMaintenanceBanner(Boolean(data.maintenance_active));
+        if (scheduleBar && typeof schedule.display_timezone === 'string' && schedule.display_timezone !== '') {
+            scheduleBar.setAttribute('data-display-timezone', schedule.display_timezone);
+        }
+
+        syncGlobalMaintenanceBanner(isActive, schedule);
+
+        if (etaMeta && etaSummary) {
+            etaMeta.classList.toggle('is-hidden', !isActive);
+            if (isActive) {
+                const displayVal = typeof schedule.expected_end_display === 'string' && schedule.expected_end_display !== ''
+                    ? schedule.expected_end_display
+                    : '';
+                if (displayVal !== '') {
+                    const overdueHtml = schedule.is_overdue
+                        ? `<span class="badge badge-warning">${escapeHtmlText(t('admin_settings.maint_eta_overdue_badge'))}</span> `
+                        : '';
+                    etaSummary.innerHTML = overdueHtml + escapeHtmlText(
+                        t('admin_settings.maint_eta_active_until', { datetime: displayVal })
+                    );
+                } else {
+                    etaSummary.textContent = t('admin_settings.maint_eta_active_default');
+                }
+            }
+        }
+
+        if (saveScheduleBtn instanceof HTMLButtonElement) {
+            saveScheduleBtn.classList.toggle('is-hidden', !isActive);
+        }
+
+        if (expectedEndInput instanceof HTMLInputElement) {
+            const isInputFocused = document.activeElement === expectedEndInput;
+            if (syncInput || ((stateChanged || scheduleChanged) && !isScheduleDirty && !isInputFocused)) {
+                expectedEndInput.value = serverInputVal;
+                isScheduleDirty = false;
+                syncClearEtaButton();
+            }
+        }
 
         if (banner && icon && headline && subline) {
             banner.classList.remove('is-ready', 'is-draining', 'is-inactive');
@@ -793,10 +902,129 @@ function initTabsAndMaintenance() {
         });
     }
 
+    if (expectedEndInput instanceof HTMLInputElement) {
+        syncClearEtaButton();
+        const markDirty = () => {
+            isScheduleDirty = true;
+            syncClearEtaButton();
+        };
+        expectedEndInput.addEventListener('input', markDirty);
+        expectedEndInput.addEventListener('change', markDirty);
+        expectedEndInput.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter') {
+                return;
+            }
+            event.preventDefault();
+            const formActionEl = document.getElementById('maint-form-action');
+            if (formActionEl instanceof HTMLInputElement && formActionEl.value === 'disable') {
+                submitMaintenanceSchedule();
+            }
+        });
+    }
+
+    document.querySelectorAll('[data-maint-eta-preset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (!(expectedEndInput instanceof HTMLInputElement)) {
+                return;
+            }
+            const minutes = Number(btn.getAttribute('data-maint-eta-preset') || 0);
+            if (!Number.isFinite(minutes) || minutes <= 0) {
+                return;
+            }
+            const displayTz = scheduleBar?.getAttribute('data-display-timezone') || '';
+            const targetDate = new Date(Date.now() + minutes * 60 * 1000);
+            expectedEndInput.value = formatDateTimeLocalInTimezone(targetDate, displayTz);
+            isScheduleDirty = true;
+            syncClearEtaButton();
+        });
+    });
+
+    if (clearEtaBtn instanceof HTMLButtonElement) {
+        clearEtaBtn.addEventListener('click', () => {
+            if (!(expectedEndInput instanceof HTMLInputElement)) {
+                return;
+            }
+            expectedEndInput.value = '';
+            isScheduleDirty = true;
+            syncClearEtaButton();
+        });
+    }
+
+    async function submitMaintenanceSchedule() {
+        if (isMaintenanceRequestInFlight) {
+            return;
+        }
+        const expectedEndValue = expectedEndInput instanceof HTMLInputElement ? expectedEndInput.value.trim() : '';
+
+        isMaintenanceRequestInFlight = true;
+        if (saveScheduleBtn instanceof HTMLButtonElement) {
+            saveScheduleBtn.disabled = true;
+            saveScheduleBtn.innerHTML = `${SVG_ICONS.spinner} ${escapeHtmlText(t('admin_settings.maint_saving_schedule'))}`;
+        }
+
+        try {
+            const res = await fetch('/api/admin/maintenance/schedule', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': getCsrfToken(),
+                },
+                body: JSON.stringify({
+                    expected_end_at: expectedEndValue !== '' ? expectedEndValue : null,
+                }),
+            });
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json || !json.success || !json.data) {
+                const errMsg = json?.error?.message || `HTTP ${res.status}`;
+                toast.error(t('admin_settings.maint_schedule_failed', { error: errMsg }));
+                if (res.status === 422 && expectedEndInput instanceof HTMLInputElement) {
+                    expectedEndInput.focus();
+                }
+                return;
+            }
+
+            renderMaintenanceUi(json.data, { syncInput: true });
+
+            const updatedDisplay = typeof json.data.schedule?.expected_end_display === 'string'
+                ? json.data.schedule.expected_end_display
+                : '';
+            if (updatedDisplay !== '') {
+                toast.success(t('admin_settings.maint_schedule_updated', { datetime: updatedDisplay }));
+            } else {
+                toast.success(t('admin_settings.maint_schedule_cleared'));
+            }
+        } catch (err) {
+            toast.error(
+                t('admin_settings.maint_schedule_network_error', {
+                    error: err?.message || t('admin_settings.connection_failed'),
+                })
+            );
+        } finally {
+            if (saveScheduleBtn instanceof HTMLButtonElement) {
+                saveScheduleBtn.innerHTML = defaultSaveScheduleHtml;
+                saveScheduleBtn.disabled = false;
+            }
+            isMaintenanceRequestInFlight = false;
+        }
+    }
+
+    if (saveScheduleBtn instanceof HTMLButtonElement) {
+        saveScheduleBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            submitMaintenanceSchedule();
+        });
+    }
+
     const maintForm = document.getElementById('maint-toggle-form');
     if (maintForm instanceof HTMLFormElement) {
         maintForm.addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (event.submitter instanceof HTMLElement && event.submitter.id === 'btn-maint-schedule-save') {
+                await submitMaintenanceSchedule();
+                return;
+            }
             if (isMaintenanceRequestInFlight) {
                 return;
             }
@@ -808,6 +1036,10 @@ function initTabsAndMaintenance() {
             const endpoint = shouldEnable
                 ? '/api/admin/maintenance/enable'
                 : '/api/admin/maintenance/disable';
+            const expectedEndValue = expectedEndInput instanceof HTMLInputElement ? expectedEndInput.value.trim() : '';
+            const requestBody = shouldEnable
+                ? { expected_end_at: expectedEndValue !== '' ? expectedEndValue : null }
+                : {};
 
             isMaintenanceRequestInFlight = true;
             const prevToggleHtml = toggleBtn instanceof HTMLButtonElement ? toggleBtn.innerHTML : '';
@@ -827,7 +1059,7 @@ function initTabsAndMaintenance() {
                         'X-Requested-With': 'XMLHttpRequest',
                         'X-CSRF-Token': getCsrfToken(),
                     },
-                    body: JSON.stringify({}),
+                    body: JSON.stringify(requestBody),
                 });
                 const json = await res.json().catch(() => null);
                 if (!res.ok || !json || !json.success || !json.data) {
@@ -836,10 +1068,13 @@ function initTabsAndMaintenance() {
                     if (toggleBtn instanceof HTMLButtonElement) {
                         toggleBtn.innerHTML = prevToggleHtml;
                     }
+                    if (res.status === 422 && expectedEndInput instanceof HTMLInputElement) {
+                        expectedEndInput.focus();
+                    }
                     return;
                 }
 
-                renderMaintenanceUi(json.data);
+                renderMaintenanceUi(json.data, { syncInput: true });
 
                 const activeNow = Boolean(json.data.maintenance_active);
                 if (shouldEnable && !activeNow) {
@@ -847,7 +1082,14 @@ function initTabsAndMaintenance() {
                 } else if (!shouldEnable && activeNow) {
                     toast.error(t('admin_settings.maint_disable_perm_error'));
                 } else if (shouldEnable) {
-                    toast.success(t('admin_settings.maint_enabled_success'));
+                    const enabledDisplay = typeof json.data.schedule?.expected_end_display === 'string'
+                        ? json.data.schedule.expected_end_display
+                        : '';
+                    if (enabledDisplay !== '') {
+                        toast.success(t('admin_settings.maint_enabled_until_success', { datetime: enabledDisplay }));
+                    } else {
+                        toast.success(t('admin_settings.maint_enabled_success'));
+                    }
                 } else {
                     toast.success(t('admin_settings.maint_disabled_success'));
                 }

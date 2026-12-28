@@ -48,7 +48,7 @@ Die globalen Systemeinstellungen sind in zwei fokussierte Arbeitsbereiche unter 
 
 **Systembetrieb & Technik (`/admin/settings/system`):**
 1. **Tab „Systemzustand & Komponenten“:** Echtzeit-Überwachung der installierten ServiceAnker-Version (zentral aus `VERSION`), des PHP-Supportstatus, der Dateisystem-Schreibrechte aller 12 Laufzeitverzeichnisse unter `storage/` sowie des Read-Only-Code- und Konfigurationsschutzes (`.`, `public/`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env` inkl. Härtungsbefehlen), des Datenbank-Migrationsstands, der OPcache-Hit-Rate und der Worker-Heartbeats.
-2. **Tab „Wartungsmodus & Drain“:** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker) und schaltet das System für Nicht-Admins auf `HTTP 503`.
+2. **Tab „Wartungsmodus & Drain“:** Führt einen Pre-Flight-Blocker-Check durch (offene Transaktionen, aktive Ticket-Locks, laufende Worker), erlaubt die optionale Angabe und laufende Aktualisierung eines voraussichtlichen Wartungsendes (manuell oder per Schnellauswahl) und schaltet das System für Nicht-Admins auf `HTTP 503`.
 3. **Tab „SSL/TLS & HTTPS“:** Zertifikats-Inspektor, Upload eigener Zertifikatsketten und HSTS-Steuerung (`SslCertificateService`).
 4. **Tab „Datenbank & Migration“:** Geführter Live-Migrationsassistent zum unterbrechungsfreien Chunked-ETL-Transfer zwischen MySQL/MariaDB, PostgreSQL 14+ und MS SQL Server 2017+ sowie umgebungsbewusster SQL-Grant- & `.env`-Generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) mit Schritt-für-Schritt-Befehlen und Live-Rechte-Check.
 

@@ -48,7 +48,7 @@ Global system settings are divided into two focused areas under **System & Opera
 
 **System & Infrastructure (`/admin/settings/system`):**
 1. **“System Health & Components” Tab:** Real-time monitoring of the installed ServiceAnker version (read centrally from `VERSION`), PHP support status, filesystem write permissions across all 12 runtime `storage/` directories as well as read-only code and configuration protection (`.`, `public/`, `app/`, `views/`, `cli/`, `bin/`, `database/`, `lang/`, `.env` with hardening steps), database migration status, OPcache hit rate, and worker heartbeats.
-2. **“Maintenance Mode & Drain” Tab:** Runs a pre-flight blocker check (open transactions, active ticket locks, running workers) and switches the system to `HTTP 503` for non-Administrators.
+2. **“Maintenance Mode & Drain” Tab:** Runs a pre-flight blocker check (open transactions, active ticket locks, running workers), supports optionally setting and updating an expected completion time (manually or via quick presets), and switches the system to `HTTP 503` for non-Administrators.
 3. **“SSL/TLS & HTTPS” Tab:** Certificate inspector, upload of custom certificate chains, and HSTS management (`SslCertificateService`).
 4. **“Database & Migration” Tab:** Guided live migration wizard for zero-downtime chunked ETL transfer between MySQL/MariaDB, PostgreSQL 14+, and MS SQL Server 2017+, plus an environment-aware SQL grant & `.env` generator (`docker_local`, `docker_external`, `linux_bare_metal`, `windows_iis`) with step-by-step commands and live privilege verification.
 

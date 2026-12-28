@@ -5,15 +5,29 @@ namespace App\Services;
 
 use App\Core\Database;
 use App\Core\DatabaseConnection;
+use App\Core\Env;
+use App\Core\LocaleFormatter;
 use App\Core\ProcessLock;
+use App\Core\Translator;
+use App\DTOs\EnableMaintenanceModeDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\UpdateMaintenanceScheduleDto;
+use App\Exceptions\ValidationException;
+use DateTimeImmutable;
+use DateTimeZone;
 use PDO;
 use Throwable;
 
 /**
- * Service zur Steuerung des globalen Wartungsmodus (/storage/maintenance.flag)
- * sowie zur Durchführung der Ruhe-/Drain-Prüfung (Worker-Locks, Queues,
- * CLI-Prozesse, Datenbank-Transaktionen und aktive Ticket-Bearbeitungen).
+ * Service zur Steuerung des globalen Wartungsmodus (/storage/maintenance.flag),
+ * optionaler Wartungszeitpläne (`expected_end_at`, F-120) sowie zur Durchführung
+ * der Ruhe-/Drain-Prüfung (Worker-Locks, Queues, CLI-Prozesse, Datenbank-Transaktionen
+ * und aktive Ticket-Bearbeitungen).
+ *
+ * Invarianten:
+ * - Fail-Closed gegen Demo-Modus (`DemoMode::assertNotDemoMode`) und Symlinks auf der Flag-Datei.
+ * - Rückwärtskompatibles Flag-Format (leere oder Legacy-Dateien ohne `expected_end_at` bleiben gültig).
+ * - Jede Aktivierung, Deaktivierung, Zeitplan-Änderung und Stale-Queue-Bereinigung wird im Audit-Trail erfasst.
  */
 final class MaintenanceModeService
 {
@@ -22,6 +36,11 @@ final class MaintenanceModeService
      * bei ruhendem Worker als verwaist (z. B. nach hartem Prozessabbruch) eingestuft wird.
      */
     public const STALE_QUEUE_THRESHOLD_SECONDS = 900;
+
+    public const DEFAULT_RETRY_AFTER_SECONDS = 300;
+    public const MIN_RETRY_AFTER_SECONDS     = 60;
+    public const MAX_RETRY_AFTER_SECONDS     = 86400;
+    public const MAX_EXPECTED_END_HORIZON_DAYS = 365;
 
     private string $basePath;
     private string $flagFile;
@@ -111,10 +130,243 @@ final class MaintenanceModeService
         ?string $actorName = null,
         ?string $reason = null,
         ?string $ipAddress = null,
-        ?string $userAgent = null
+        ?string $userAgent = null,
+        ?DateTimeImmutable $expectedEndAt = null
     ): array {
+        return $this->enableFromDto(new EnableMaintenanceModeDto(
+            actorUserId:   $actorUserId,
+            actorName:     $actorName,
+            reason:        $reason,
+            expectedEndAt: $expectedEndAt,
+            ipAddress:     $ipAddress,
+            userAgent:     $userAgent,
+        ));
+    }
+
+    /**
+     * Aktiviert den Wartungsmodus über ein typisiertes DTO (Architekturregel 2, F-120).
+     *
+     * @return array<string, mixed>
+     */
+    public function enableFromDto(EnableMaintenanceModeDto $dto): array
+    {
         \App\Core\DemoMode::assertNotDemoMode('Wartungsmodus aktivieren');
 
+        $effectiveReason = ($dto->reason !== null && trim($dto->reason) !== '')
+            ? trim($dto->reason)
+            : 'Planmäßige Systemwartung';
+
+        $expectedEndIso = $dto->expectedEndAt !== null
+            ? $dto->expectedEndAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z')
+            : null;
+
+        $details = [
+            'active'          => true,
+            'reason'          => $effectiveReason,
+            'expected_end_at' => $expectedEndIso,
+            'actor_user_id'   => $dto->actorUserId,
+            'actor_name'      => $dto->actorName,
+            'created_at'      => gmdate('Y-m-d\TH:i:s\Z'),
+        ];
+
+        $this->writeFlagPayload($details);
+
+        $this->recordAudit(
+            actorUserId: $dto->actorUserId,
+            action:      'system.maintenance_enabled',
+            oldValues:   ['maintenance_mode' => false],
+            newValues:   [
+                'maintenance_mode' => true,
+                'reason'           => $effectiveReason,
+                'expected_end_at'  => $expectedEndIso,
+            ],
+            ipAddress:   $dto->ipAddress,
+            userAgent:   $dto->userAgent
+        );
+
+        return $details;
+    }
+
+    /**
+     * Aktualisiert oder entfernt den optionalen voraussichtlichen Abschlusszeitpunkt
+     * bei bereits aktivem Wartungsmodus, ohne die Sperre zu unterbrechen (F-120).
+     *
+     * @return array<string, mixed>
+     */
+    public function updateExpectedEndAt(UpdateMaintenanceScheduleDto $dto): array
+    {
+        \App\Core\DemoMode::assertNotDemoMode('Wartungsmodus-Zeitplan aktualisieren');
+
+        if (!$this->isActive()) {
+            throw new ValidationException(Translator::trans('admin_settings.maintenance.error_not_active'));
+        }
+
+        $current = $this->getDetails() ?? [
+            'active'     => true,
+            'reason'     => 'Planmäßige Systemwartung',
+            'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
+        ];
+
+        $oldExpectedEnd = self::parseStoredExpectedEndAt($current['expected_end_at'] ?? null)
+            ?->format('Y-m-d\TH:i:s\Z');
+        $newExpectedEnd = $dto->expectedEndAt !== null
+            ? $dto->expectedEndAt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z')
+            : null;
+
+        $updated = $current;
+        $updated['active']             = true;
+        $updated['expected_end_at']    = $newExpectedEnd;
+        $updated['updated_at']         = gmdate('Y-m-d\TH:i:s\Z');
+        $updated['updated_by_user_id'] = $dto->actorUserId;
+
+        $this->writeFlagPayload($updated);
+
+        $this->recordAudit(
+            actorUserId: $dto->actorUserId,
+            action:      'system.maintenance_schedule_updated',
+            oldValues:   ['expected_end_at' => $oldExpectedEnd],
+            newValues:   ['expected_end_at' => $newExpectedEnd],
+            ipAddress:   $dto->ipAddress,
+            userAgent:   $dto->userAgent
+        );
+
+        return $updated;
+    }
+
+    /**
+     * Parst und validiert die optionale Eingabe für das voraussichtliche Wartungsende (F-120).
+     * Akzeptiert `datetime-local` in `APP_DISPLAY_TIMEZONE` sowie ISO-8601-Zeitstempel mit Offset/`Z`.
+     *
+     * @throws ValidationException bei ungültigem Format, nicht existierendem Datum, vergangenem oder zu weit entferntem Zeitpunkt
+     */
+    public function parseExpectedEndAtInput(?string $raw, ?DateTimeImmutable $nowUtc = null): ?DateTimeImmutable
+    {
+        $trimmed = trim((string) ($raw ?? ''));
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $utcTz = new DateTimeZone('UTC');
+        $parsedUtc = null;
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})$/i', $trimmed, $m) === 1) {
+            $year  = (int) $m[1];
+            $month = (int) $m[2];
+            $day   = (int) $m[3];
+            $hour  = (int) $m[4];
+            $min   = (int) $m[5];
+            $sec   = isset($m[6]) && $m[6] !== '' ? (int) $m[6] : 0;
+
+            if (!checkdate($month, $day, $year) || $hour > 23 || $min > 59 || $sec > 59) {
+                throw new ValidationException(Translator::trans('admin_settings.maintenance.error_expected_end_invalid'));
+            }
+
+            try {
+                $parsedUtc = (new DateTimeImmutable($trimmed))->setTimezone($utcTz);
+            } catch (Throwable) {
+                throw new ValidationException(Translator::trans('admin_settings.maintenance.error_expected_end_invalid'));
+            }
+        } elseif (preg_match('/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/', $trimmed, $m) === 1) {
+            $year  = (int) $m[1];
+            $month = (int) $m[2];
+            $day   = (int) $m[3];
+            $hour  = (int) $m[4];
+            $min   = (int) $m[5];
+            $sec   = isset($m[6]) && $m[6] !== '' ? (int) $m[6] : 0;
+
+            if (!checkdate($month, $day, $year) || $hour > 23 || $min > 59 || $sec > 59) {
+                throw new ValidationException(Translator::trans('admin_settings.maintenance.error_expected_end_invalid'));
+            }
+
+            $normalized = sprintf('%04d-%02d-%02d %02d:%02d:%02d', $year, $month, $day, $hour, $min, $sec);
+            $localDt = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $normalized, self::resolveDisplayTimezone());
+            if ($localDt === false) {
+                throw new ValidationException(Translator::trans('admin_settings.maintenance.error_expected_end_invalid'));
+            }
+            $parsedUtc = $localDt->setTimezone($utcTz);
+        } else {
+            throw new ValidationException(Translator::trans('admin_settings.maintenance.error_expected_end_invalid'));
+        }
+
+        $referenceNow = ($nowUtc ?? new DateTimeImmutable('now', $utcTz))->setTimezone($utcTz);
+        if ($parsedUtc <= $referenceNow) {
+            throw new ValidationException(Translator::trans('admin_settings.maintenance.error_expected_end_past'));
+        }
+
+        $maxHorizon = $referenceNow->modify('+' . self::MAX_EXPECTED_END_HORIZON_DAYS . ' days');
+        if ($parsedUtc > $maxHorizon) {
+            throw new ValidationException(Translator::trans('admin_settings.maintenance.error_expected_end_too_far', [
+                'days' => self::MAX_EXPECTED_END_HORIZON_DAYS,
+            ]));
+        }
+
+        return $parsedUtc;
+    }
+
+    /**
+     * Liest einen persistierten `expected_end_at`-Wert fail-safe als UTC-DateTimeImmutable aus.
+     */
+    public static function parseStoredExpectedEndAt(mixed $raw): ?DateTimeImmutable
+    {
+        if (!is_string($raw)) {
+            return null;
+        }
+
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        try {
+            $utcTz = new DateTimeZone('UTC');
+            return (new DateTimeImmutable($trimmed, $utcTz))->setTimezone($utcTz);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Berechnet den RFC-9110-`Retry-After`-Headerwert in Sekunden (60–86.400 s für zukünftige Ziele,
+     * sonst Standard-Fallback 300 s).
+     */
+    public static function computeRetryAfterSeconds(
+        ?DateTimeImmutable $expectedEndAtUtc,
+        ?DateTimeImmutable $nowUtc = null
+    ): int {
+        if ($expectedEndAtUtc === null) {
+            return self::DEFAULT_RETRY_AFTER_SECONDS;
+        }
+
+        $utcTz     = new DateTimeZone('UTC');
+        $reference = ($nowUtc ?? new DateTimeImmutable('now', $utcTz))->setTimezone($utcTz);
+        $remaining = $expectedEndAtUtc->getTimestamp() - $reference->getTimestamp();
+
+        if ($remaining <= 0) {
+            return self::DEFAULT_RETRY_AFTER_SECONDS;
+        }
+
+        return min(self::MAX_RETRY_AFTER_SECONDS, max(self::MIN_RETRY_AFTER_SECONDS, $remaining));
+    }
+
+    public static function resolveDisplayTimezone(): DateTimeZone
+    {
+        $tzName = trim((string) Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin'));
+        if ($tzName === '') {
+            $tzName = 'Europe/Berlin';
+        }
+
+        try {
+            return new DateTimeZone($tzName);
+        } catch (Throwable) {
+            return new DateTimeZone('UTC');
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $details
+     */
+    private function writeFlagPayload(array $details): void
+    {
         $storageDir = dirname($this->flagFile);
         if (!is_dir($storageDir) && !@mkdir($storageDir, 0775, true) && !is_dir($storageDir)) {
             throw new \RuntimeException(
@@ -122,17 +374,11 @@ final class MaintenanceModeService
             );
         }
 
-        $effectiveReason = ($reason !== null && trim($reason) !== '')
-            ? trim($reason)
-            : 'Planmäßige Systemwartung';
-
-        $details = [
-            'active'        => true,
-            'reason'        => $effectiveReason,
-            'actor_user_id' => $actorUserId,
-            'actor_name'    => $actorName,
-            'created_at'    => gmdate('Y-m-d\TH:i:s\Z'),
-        ];
+        if (is_link($this->flagFile)) {
+            throw new \RuntimeException(
+                "Das Wartungs-Flag ({$this->flagFile}) darf kein symbolischer Link sein und konnte nicht geschrieben werden."
+            );
+        }
 
         $payload = (string) json_encode($details, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if (@file_put_contents($this->flagFile, $payload) === false) {
@@ -141,21 +387,11 @@ final class MaintenanceModeService
             );
         }
 
-        $altDir = $this->basePath . '/app/storage';
-        if (is_dir($altDir)) {
-            @file_put_contents($altDir . '/maintenance.flag', $payload);
+        $altDir  = $this->basePath . '/app/storage';
+        $altFile = $altDir . '/maintenance.flag';
+        if (is_dir($altDir) && !is_link($altFile)) {
+            @file_put_contents($altFile, $payload);
         }
-
-        $this->recordAudit(
-            actorUserId: $actorUserId,
-            action:      'system.maintenance_enabled',
-            oldValues:   ['maintenance_mode' => false],
-            newValues:   ['maintenance_mode' => true, 'reason' => $effectiveReason],
-            ipAddress:   $ipAddress,
-            userAgent:   $userAgent
-        );
-
-        return $details;
     }
 
     /**
@@ -203,6 +439,13 @@ final class MaintenanceModeService
      *     maintenance_active: bool,
      *     flag_file: string,
      *     details: ?array<string, mixed>,
+     *     schedule: array{
+     *         expected_end_at: ?string,
+     *         expected_end_local_input: ?string,
+     *         expected_end_display: ?string,
+     *         is_overdue: bool,
+     *         display_timezone: string
+     *     },
      *     is_quiet: bool,
      *     ready_for_maintenance: bool,
      *     state: 'inactive'|'draining'|'ready',
@@ -313,6 +556,7 @@ final class MaintenanceModeService
             'maintenance_active'    => $maintenanceActive,
             'flag_file'             => '/storage/maintenance.flag',
             'details'               => $details,
+            'schedule'              => $this->buildScheduleMetadata($details, $maintenanceActive),
             'is_quiet'              => $isQuiet,
             'ready_for_maintenance' => $readyForMaintenance,
             'state'                 => $state,
@@ -325,6 +569,37 @@ final class MaintenanceModeService
             'database'              => $database,
             'ticket_locks'          => $ticketLocks,
             'checked_at'            => gmdate('d.m.Y H:i:s') . ' UTC',
+        ];
+    }
+
+    /**
+     * Bereitet die Zeitplan-Metadaten (`expected_end_at`) zeitzonenkonsistent für View & Live-Polling auf (F-120).
+     *
+     * @param array<string, mixed>|null $details
+     * @return array{
+     *     expected_end_at: ?string,
+     *     expected_end_local_input: ?string,
+     *     expected_end_display: ?string,
+     *     is_overdue: bool,
+     *     display_timezone: string
+     * }
+     */
+    private function buildScheduleMetadata(?array $details, bool $maintenanceActive, ?DateTimeImmutable $nowUtc = null): array
+    {
+        $displayTz = self::resolveDisplayTimezone();
+        $utcTz     = new DateTimeZone('UTC');
+        $now       = ($nowUtc ?? new DateTimeImmutable('now', $utcTz))->setTimezone($utcTz);
+
+        $expectedEndUtc = $maintenanceActive
+            ? self::parseStoredExpectedEndAt($details['expected_end_at'] ?? null)
+            : null;
+
+        return [
+            'expected_end_at'          => $expectedEndUtc?->format('Y-m-d\TH:i:s\Z'),
+            'expected_end_local_input' => $expectedEndUtc?->setTimezone($displayTz)->format('Y-m-d\TH:i'),
+            'expected_end_display'     => $expectedEndUtc !== null ? LocaleFormatter::formatDateTime($expectedEndUtc) : null,
+            'is_overdue'               => $expectedEndUtc !== null && $expectedEndUtc <= $now,
+            'display_timezone'         => $displayTz->getName(),
         ];
     }
 

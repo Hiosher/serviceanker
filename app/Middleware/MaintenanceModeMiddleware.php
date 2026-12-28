@@ -3,11 +3,16 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use App\Core\LocaleFormatter;
 use App\Core\ProcessLock;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
+use App\Core\Translator;
 use App\Core\View;
+use App\Services\MaintenanceModeService;
+use DateTimeImmutable;
+use DateTimeZone;
 
 final class MaintenanceModeMiddleware implements MiddlewareInterface
 {
@@ -94,34 +99,102 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             return $next($request);
         }
 
-        // 3. Alle anderen Rollen (Agent, Teamlead, Requester) erhalten Wartungsbildschirm
-        if ($request->wantsJson()) {
-            Response::json([
-                'success' => false,
-                'status'  => 'maintenance',
-                'message' => \App\Core\Translator::trans('errors.maintenance.json_message'),
-            ], 503);
-        }
-
-        // Details auslesen
-        $details = null;
-        $targetFile = file_exists($this->flagFile) ? $this->flagFile : (dirname($this->flagFile, 2) . '/app/storage/maintenance.flag');
-        if (file_exists($targetFile)) {
-            $raw = @file_get_contents($targetFile);
-            if ($raw) {
-                $details = json_decode($raw, true);
-            }
-        }
+        // Details & optionales voraussichtliches Wartungsende auslesen (F-120)
+        $details = $this->readFlagDetails();
+        $meta    = $this->buildResponseMetadata($details);
 
         if (!headers_sent()) {
-            header('Retry-After: 300');
+            header('Retry-After: ' . $meta['retry_after_seconds']);
+        }
+
+        // 3. Alle anderen Rollen (Agent, Teamlead, Requester) erhalten Wartungsbildschirm
+        if ($request->wantsJson()) {
+            $payload = [
+                'success' => false,
+                'status'  => 'maintenance',
+                'message' => $meta['json_message'],
+            ];
+            if ($meta['expected_end_at'] !== null) {
+                $payload['expected_end_at'] = $meta['expected_end_at'];
+            }
+            Response::json($payload, 503);
         }
 
         $brandName = \App\Services\BrandingService::resolveCurrentAppName();
         View::render('maintenance', [
-            'pageTitle' => \App\Core\Translator::trans('errors.maintenance.page_title') . ' – ' . $brandName,
-            'details'   => $details,
+            'pageTitle'            => Translator::trans('errors.maintenance.page_title') . ' – ' . $brandName,
+            'details'              => $details,
+            'expectedEndFormatted' => $meta['expected_end_formatted'],
+            'isExpectedEndOverdue' => $meta['is_expected_end_overdue'],
+            'retryAfterSeconds'    => $meta['retry_after_seconds'],
         ], 'layouts/guest', 503);
         exit;
+    }
+
+    /**
+     * Liest die JSON-Metadaten der aktiven Flag-Datei aus.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function readFlagDetails(): ?array
+    {
+        $targetFile = file_exists($this->flagFile)
+            ? $this->flagFile
+            : (dirname($this->flagFile, 2) . '/app/storage/maintenance.flag');
+
+        if (!file_exists($targetFile)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($targetFile);
+        if (!is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /**
+     * Berechnet Wartungsseiten-, JSON- und Retry-After-Metadaten anhand von `expected_end_at` (F-120).
+     *
+     * @param array<string, mixed>|null $details
+     * @return array{
+     *     expected_end_at: ?string,
+     *     expected_end_formatted: ?string,
+     *     is_expected_end_overdue: bool,
+     *     retry_after_seconds: int,
+     *     json_message: string
+     * }
+     */
+    public function buildResponseMetadata(
+        ?array $details,
+        ?DateTimeImmutable $nowUtc = null,
+        ?string $locale = null
+    ): array {
+        $utcTz          = new DateTimeZone('UTC');
+        $referenceNow   = ($nowUtc ?? new DateTimeImmutable('now', $utcTz))->setTimezone($utcTz);
+        $expectedEndUtc = MaintenanceModeService::parseStoredExpectedEndAt($details['expected_end_at'] ?? null);
+        $isOverdue      = $expectedEndUtc !== null && $expectedEndUtc <= $referenceNow;
+        $formatted      = $expectedEndUtc !== null
+            ? LocaleFormatter::formatDateTime($expectedEndUtc, false, '', $locale)
+            : null;
+        $retryAfter     = MaintenanceModeService::computeRetryAfterSeconds($expectedEndUtc, $referenceNow);
+
+        if ($formatted !== null && !$isOverdue) {
+            $jsonMessage = Translator::trans('errors.maintenance.json_message_until', ['datetime' => $formatted], $locale);
+        } elseif ($formatted !== null && $isOverdue) {
+            $jsonMessage = Translator::trans('errors.maintenance.json_message_overdue', ['datetime' => $formatted], $locale);
+        } else {
+            $jsonMessage = Translator::trans('errors.maintenance.json_message', [], $locale);
+        }
+
+        return [
+            'expected_end_at'         => $expectedEndUtc?->format('Y-m-d\TH:i:s\Z'),
+            'expected_end_formatted'  => $formatted,
+            'is_expected_end_overdue' => $isOverdue,
+            'retry_after_seconds'     => $retryAfter,
+            'json_message'            => $jsonMessage,
+        ];
     }
 }
