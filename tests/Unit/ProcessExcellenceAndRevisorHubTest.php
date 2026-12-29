@@ -441,6 +441,9 @@ final class ProcessExcellenceAndRevisorHubTest
         $this->assertTrue(str_contains($ticketCtrl, 'hasStaffCenterAccess'), 'Bulk-Aktion prüft Center-Zugriff je Ticket');
         $this->assertTrue(str_contains($ticketIndex, 'id="ticket-bulk-form"'), 'Ticket-Übersicht enthält Bulk-Aktionsleiste');
         $this->assertTrue(str_contains($ticketIndex, 'form="ticket-bulk-form"'), 'Ticket-Checkboxen nutzen HTML5 form-Attribut ohne verschachtelte Forms');
+        $this->assertTrue(str_contains($ticketIndex, "data-confirm-title=\"<?= _e('tickets.index.bulk_confirm_title') ?>\""), 'Bulk-Bestätigungsdialog setzt expliziten Aktionstitel statt Lösch-Fallback');
+        $this->assertTrue(str_contains($ticketIndex, 'data-confirm-type="warning"'), 'Bulk-Bestätigungsdialog nutzt Typ warning statt danger');
+        $this->assertTrue(str_contains($ticketIndex, "data-confirm-btn=\"<?= _e('tickets.index.bulk_btn_apply') ?>\""), 'Bulk-Bestätigungsdialog nutzt Aktionsbutton statt Löschen');
         $this->assertTrue(str_contains($ticketIndex, 'table-pagination-bar'), 'Ticket-Übersicht enthält Paginierungsleiste');
         $this->assertTrue(str_contains($ticketJs, 'ticket-bulk-select-all'), 'tickets.js verdrahtet Bulk-Auswahl');
     }

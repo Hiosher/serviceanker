@@ -212,6 +212,7 @@ return [
         'bulk_btn_apply'                       => 'Anwenden',
         'bulk_btn_clear'                       => 'Auswahl aufheben',
         'bulk_confirm'                         => 'Möchtest du diese Aktion wirklich auf alle ausgewählten Tickets anwenden?',
+        'bulk_confirm_title'                   => 'Sammelaktion anwenden',
         'pagination_range'                     => 'Zeige {from}–{to} von {total} Tickets',
         'pagination_per_page_aria'             => 'Einträge pro Seite',
         'pagination_per_page'                  => 'Pro Seite:',

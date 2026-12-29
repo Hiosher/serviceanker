@@ -686,7 +686,10 @@ $totalMetaLabel    = $selectedCenterObj !== null
 
                 <button type="submit"
                         class="btn btn-secondary btn-sm"
-                        data-confirm="<?= _e('tickets.index.bulk_confirm') ?>">
+                        data-confirm="<?= _e('tickets.index.bulk_confirm') ?>"
+                        data-confirm-title="<?= _e('tickets.index.bulk_confirm_title') ?>"
+                        data-confirm-type="warning"
+                        data-confirm-btn="<?= _e('tickets.index.bulk_btn_apply') ?>">
                     <?= svg_icon('check') ?> <?= _e('tickets.index.bulk_btn_apply') ?>
                 </button>
                 <button type="button" id="ticket-bulk-clear" class="btn btn-outline btn-sm">

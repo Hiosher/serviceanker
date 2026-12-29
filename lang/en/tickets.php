@@ -212,6 +212,7 @@ return [
         'bulk_btn_apply'                       => 'Apply',
         'bulk_btn_clear'                       => 'Clear selection',
         'bulk_confirm'                         => 'Do you really want to apply this action to all selected tickets?',
+        'bulk_confirm_title'                   => 'Apply Bulk Action',
         'pagination_range'                     => 'Showing {from}–{to} of {total} tickets',
         'pagination_per_page_aria'             => 'Entries per page',
         'pagination_per_page'                  => 'Per page:',
