@@ -15,6 +15,7 @@ enum SystemEmailTemplate: string
     case TICKET_STATUS_CHANGED         = 'ticket.status_changed';
     case TICKET_AUTO_CLOSE_WARNING     = 'ticket.auto_close_warning';
     case TICKET_AUTO_CLOSED            = 'ticket.auto_closed';
+    case TICKET_FOLLOW_UP_DUE          = 'ticket.follow_up_due';
     case TICKET_TRANSFERRED            = 'ticket.transferred';
     case TICKET_RECLASSIFIED           = 'ticket.reclassified';
     case TICKET_COLLABORATOR_ADDED     = 'ticket.collaborator_added';
@@ -70,6 +71,7 @@ enum SystemEmailTemplate: string
             self::TICKET_STATUS_CHANGED,
             self::TICKET_AUTO_CLOSE_WARNING,
             self::TICKET_AUTO_CLOSED,
+            self::TICKET_FOLLOW_UP_DUE,
             self::TICKET_TRANSFERRED,
             self::TICKET_RECLASSIFIED,
             self::TICKET_COLLABORATOR_ADDED,
@@ -123,6 +125,7 @@ enum SystemEmailTemplate: string
             self::TICKET_STATUS_CHANGED,
             self::TICKET_AUTO_CLOSE_WARNING,
             self::TICKET_AUTO_CLOSED,
+            self::TICKET_FOLLOW_UP_DUE,
             self::TICKET_TRANSFERRED,
             self::TICKET_RECLASSIFIED,
             self::TICKET_COLLABORATOR_ADDED,
@@ -240,6 +243,18 @@ enum SystemEmailTemplate: string
                 ['key' => 'close_after_days', 'token' => '{close_after_days}', 'label' => $tr('auto_close_days'), 'isBlock' => false],
                 ['key' => 'resolution_summary', 'token' => '{resolution_summary}', 'label' => $tr('resolution_summary'), 'isBlock' => false],
                 ['key' => 'resolution_block', 'token' => $tr('block_token_resolution'), 'label' => $tr('block_resolution'), 'isBlock' => true],
+                ['key' => 'ticket_url', 'token' => '{ticket_url}', 'label' => $tr('ticket_url'), 'isBlock' => false],
+            ],
+            self::TICKET_FOLLOW_UP_DUE => [
+                ['key' => 'recipient_name', 'token' => '{recipient_name}', 'label' => $tr('recipient_name_agent'), 'isBlock' => false],
+                ['key' => 'ticket_number', 'token' => '{ticket_number}', 'label' => $tr('ticket_number'), 'isBlock' => false],
+                ['key' => 'ticket_title', 'token' => '{ticket_title}', 'label' => $tr('ticket_title'), 'isBlock' => false],
+                ['key' => 'ticket_status', 'token' => '{ticket_status}', 'label' => $tr('ticket_status_current'), 'isBlock' => false],
+                ['key' => 'ticket_priority', 'token' => '{ticket_priority}', 'label' => $tr('ticket_priority'), 'isBlock' => false],
+                ['key' => 'follow_up_due_at', 'token' => '{follow_up_due_at}', 'label' => $tr('follow_up_due_at'), 'isBlock' => false],
+                ['key' => 'follow_up_note', 'token' => '{follow_up_note}', 'label' => $tr('follow_up_note'), 'isBlock' => false],
+                ['key' => 'note_block', 'token' => $tr('block_token_follow_up_note'), 'label' => $tr('block_follow_up_note'), 'isBlock' => true],
+                ['key' => 'auto_resumed_block', 'token' => $tr('block_token_auto_resumed'), 'label' => $tr('block_auto_resumed'), 'isBlock' => true],
                 ['key' => 'ticket_url', 'token' => '{ticket_url}', 'label' => $tr('ticket_url'), 'isBlock' => false],
             ],
             self::TICKET_TRANSFERRED => [

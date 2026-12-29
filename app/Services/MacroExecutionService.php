@@ -11,6 +11,7 @@ use App\DTOs\Macro\ExecuteMacroDto;
 use App\DTOs\Macro\MacroActionDefinitionDto;
 use App\DTOs\Macro\UpdateTicketMacroDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SetTicketFollowUpDto;
 use App\Enums\EmailDirection;
 use App\Enums\EmailRecipientType;
 use App\Enums\Impact;
@@ -64,6 +65,7 @@ final readonly class MacroExecutionService
         private ?ModuleManagementService $moduleService = null,
         private ?ApprovalWorkflowService $approvalWorkflowService = null,
         private ?ServiceCenterScopeService $scopeService = null,
+        private ?TicketFollowUpService $followUpService = null,
     ) {}
 
     // =========================================================================
@@ -528,6 +530,18 @@ final readonly class MacroExecutionService
                             throw new ValidationException(\App\Core\Translator::trans('tickets.adhoc_approval.errors.closure_blocked_pending'));
                         }
 
+                        // Pflicht-Wiedervorlage bei Wechsel auf Warten im Makro prüfen (F-122)
+                        $macroHasFollowUpStep = false;
+                        foreach ($macro->actions as $probeAction) {
+                            if ($probeAction->actionType === MacroActionType::SET_FOLLOW_UP) {
+                                $macroHasFollowUpStep = true;
+                                break;
+                            }
+                        }
+                        if ($targetStatus->pausesSla() && !$macroHasFollowUpStep) {
+                            $this->resolveFollowUpService()->assertPendingFollowUpRequirement($currentTicket, $targetStatus, null);
+                        }
+
                         $this->stateMachine->assertTransitionAllowed(
                             from:                      $currentTicket->status,
                             to:                        $targetStatus,
@@ -584,6 +598,17 @@ final readonly class MacroExecutionService
                         }
 
                         $currentTicket = $this->requireTicketById($currentTicket->id);
+
+                        if (!$targetStatus->isOpen()) {
+                            $this->resolveFollowUpService()->autoResolveOnTicketClosure(
+                                ticketId:     $currentTicket->id,
+                                targetStatus: $targetStatus,
+                                actorUserId:  $dto->actorUserId,
+                                ipAddress:    $dto->ipAddress,
+                                userAgent:    $dto->userAgent,
+                                nowUtc:       $now,
+                            );
+                        }
 
                         $eventsToDispatch[] = new TicketStatusChangedEvent(
                             ticket:         $currentTicket,
@@ -927,6 +952,60 @@ final readonly class MacroExecutionService
                             'subject'         => $rawSubject,
                         ];
                         break;
+
+                    case MacroActionType::SET_FOLLOW_UP:
+                        $followUpSvc = $this->resolveFollowUpService();
+                        $fuCfg       = $followUpSvc->getConfiguration();
+                        $offsetAmount = max(1, min(365, (int) ($action->actionValue['offset_amount'] ?? 3)));
+                        $offsetUnit   = (string) ($action->actionValue['offset_unit'] ?? 'business_days');
+                        if (!in_array($offsetUnit, ['hours', 'business_days', 'calendar_days'], true)) {
+                            $offsetUnit = 'business_days';
+                        }
+                        $timeOfDay = isset($action->actionValue['time_of_day']) && is_string($action->actionValue['time_of_day']) && trim($action->actionValue['time_of_day']) !== ''
+                            ? trim($action->actionValue['time_of_day'])
+                            : $fuCfg->defaultTime;
+
+                        $dueAtUtc = $followUpSvc->calculateRelativeDueAt(
+                            amount:    $offsetAmount,
+                            unit:      $offsetUnit,
+                            ticket:    $currentTicket,
+                            timeOfDay: $timeOfDay,
+                            nowUtc:    $now,
+                        );
+
+                        $rawNote = isset($action->actionValue['note']) ? trim((string) $action->actionValue['note']) : '';
+                        $note    = $rawNote !== ''
+                            ? trim($this->cannedResponseService->interpolate($rawNote, $currentTicket, $actorUser))
+                            : null;
+
+                        $autoResume = array_key_exists('auto_resume_on_due', $action->actionValue)
+                            ? (bool) $action->actionValue['auto_resume_on_due']
+                            : $fuCfg->defaultAutoResume;
+                        $cancelOnReply = array_key_exists('cancel_on_reply', $action->actionValue)
+                            ? (bool) $action->actionValue['cancel_on_reply']
+                            : $fuCfg->defaultCancelOnReply;
+
+                        $savedFollowUp = $followUpSvc->setOrUpdateFollowUp(new SetTicketFollowUpDto(
+                            ticketId:        $currentTicket->id,
+                            dueAtUtc:        $dueAtUtc,
+                            note:            $note,
+                            autoResumeOnDue: $autoResume,
+                            cancelOnReply:   $cancelOnReply,
+                            actorUserId:     $dto->actorUserId,
+                            actorRole:       $dto->actorRole,
+                            ipAddress:       $dto->ipAddress,
+                            userAgent:       $dto->userAgent,
+                        ), skipAccessCheck: true);
+
+                        $newValues['follow_up_at'] = $savedFollowUp->dueAt->format('Y-m-d H:i:s');
+                        $executedActionsSummary[] = [
+                            'type'          => MacroActionType::SET_FOLLOW_UP->value,
+                            'follow_up_id'  => $savedFollowUp->id,
+                            'due_at'        => $savedFollowUp->dueAt->format('Y-m-d H:i:s'),
+                            'offset_amount' => $offsetAmount,
+                            'offset_unit'   => $offsetUnit,
+                        ];
+                        break;
                 }
             }
 
@@ -1096,6 +1175,27 @@ final readonly class MacroExecutionService
                         throw new ValidationException('Makro-Schritt "An Service-Center übergeben" erfordert ein gültiges Ziel-Service-Center.');
                     }
                     break;
+
+                case MacroActionType::SET_FOLLOW_UP:
+                    $amount = (int) ($val['offset_amount'] ?? 0);
+                    $unit   = (string) ($val['offset_unit'] ?? 'business_days');
+                    if ($amount < 1 || $amount > 365) {
+                        throw new ValidationException('Makro-Schritt "Wiedervorlage setzen" erfordert einen gültigen Zeitversatz zwischen 1 und 365.');
+                    }
+                    if (!in_array($unit, ['hours', 'business_days', 'calendar_days'], true)) {
+                        throw new ValidationException('Ungültige Zeiteinheit im Makro-Schritt "Wiedervorlage setzen".');
+                    }
+                    $timeOfDay = isset($val['time_of_day']) ? trim((string) $val['time_of_day']) : '';
+                    if ($timeOfDay !== '' && !TicketFollowUpService::isValidTimeString($timeOfDay)) {
+                        throw new ValidationException('Ungültige Uhrzeit (Format HH:MM) im Makro-Schritt "Wiedervorlage setzen".');
+                    }
+                    $val['offset_amount']      = $amount;
+                    $val['offset_unit']        = $unit;
+                    $val['time_of_day']        = $timeOfDay;
+                    $val['note']               = isset($val['note']) ? trim((string) $val['note']) : '';
+                    $val['auto_resume_on_due'] = array_key_exists('auto_resume_on_due', $val) ? (bool) $val['auto_resume_on_due'] : true;
+                    $val['cancel_on_reply']    = array_key_exists('cancel_on_reply', $val) ? (bool) $val['cancel_on_reply'] : true;
+                    break;
             }
 
             $normalized[] = new MacroActionDefinitionDto(
@@ -1108,6 +1208,24 @@ final readonly class MacroExecutionService
         usort($normalized, static fn(MacroActionDefinitionDto $a, MacroActionDefinitionDto $b): int => $a->sortOrder <=> $b->sortOrder);
 
         return array_values($normalized);
+    }
+
+    private function resolveFollowUpService(): TicketFollowUpService
+    {
+        if ($this->followUpService !== null) {
+            return $this->followUpService;
+        }
+
+        return new TicketFollowUpService(
+            pdo:                     $this->pdo,
+            ticketRepository:        $this->ticketRepository,
+            slaRepository:           $this->slaRepository,
+            userRepository:          $this->userRepository,
+            auditLogger:             $this->auditLogger,
+            eventDispatcher:         $this->eventDispatcher,
+            clock:                   $this->clock,
+            serviceCenterRepository: $this->serviceCenterRepository,
+        );
     }
 
     private function requireTicketById(int $ticketId): Ticket

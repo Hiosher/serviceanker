@@ -54,6 +54,7 @@ return [
         'ip_hidden'              => 'Verborgen',
         'involvement_title'                => 'Offene Zuarbeiten & Genehmigungen',
         'involvement_approvals_label'      => 'Offene Genehmigungen',
+        'involvement_follow_ups_label'     => 'Fällige Wiedervorlagen',
         'involvement_collaborations_label' => 'Offene Zuarbeiten',
         'involvement_co_requested_label'   => 'Mitgemeldete Tickets',
         'stat_vuln_open'                   => 'Offene Schwachstellen',

@@ -7,6 +7,7 @@ use App\DTOs\TicketFilterDto;
 use App\Enums\CollisionMode;
 use App\Enums\Impact;
 use App\Enums\Priority;
+use App\Enums\TicketFollowUpStatus;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
@@ -316,9 +317,21 @@ class TicketRepository
                     : "(t.`last_activity_is_requester` = 1 AND t.`status` NOT IN ('resolved', 'closed'))";
                 if ($filter->viewerUserId !== null) {
                     $needsUserReadsJoin = true;
-                    $where .= " AND ({$customerResponseSql} OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+                    $baseAttentionSql = "({$customerResponseSql} OR tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
                 } else {
-                    $where .= " AND {$customerResponseSql}";
+                    $baseAttentionSql = $customerResponseSql;
+                }
+
+                if ($this->hasFollowUpColumns()) {
+                    // Gezieltes Snooze (F-122): Zukünftige Wiedervorlagen bleiben in „Aktion erforderlich“ ausgeblendet,
+                    // sofern keine neue Melder-Antwort nach dem Setzen eingegangen ist; fällige Wiedervorlagen erscheinen immer.
+                    $where .= " AND ("
+                        . "(t.`follow_up_status` = 'due' AND t.`status` NOT IN ('resolved', 'closed'))"
+                        . " OR ((t.`follow_up_status` IS NULL OR t.`follow_up_status` <> 'scheduled') AND {$baseAttentionSql})"
+                        . " OR (t.`follow_up_status` = 'scheduled' AND {$customerResponseSql} AND (t.`follow_up_set_at` IS NULL OR COALESCE(t.`last_activity_at`, t.`updated_at`) > t.`follow_up_set_at`))"
+                        . ")";
+                } else {
+                    $where .= " AND {$baseAttentionSql}";
                 }
             }
         } elseif ($filter->activityFilter === 'waiting_on_others') {
@@ -331,6 +344,27 @@ class TicketRepository
         } elseif ($filter->activityFilter === 'unread' && $filter->viewerUserId !== null) {
             $needsUserReadsJoin = true;
             $where .= " AND (tur.`last_read_at` IS NULL OR t.`updated_at` > tur.`last_read_at`)";
+        } elseif ($filter->activityFilter === 'follow_ups') {
+            // Wiedervorlagen sind strikt rein intern (F-122): Melder-Perspektive bleibt fail-closed leer.
+            if ($filter->isRequesterPerspective || !$this->hasFollowUpColumns()) {
+                $where .= " AND 1 = 0";
+            } else {
+                $where .= " AND t.`status` NOT IN ('resolved', 'closed') AND t.`follow_up_status` IN ('due', 'scheduled') AND t.`follow_up_at` IS NOT NULL";
+                $scope = $filter->followUpScope ?? 'mine';
+                if ($scope !== 'center' && $filter->viewerUserId !== null && $filter->assignedAgentId === null && !$filter->onlyUnassigned) {
+                    $where .= " AND (t.`assigned_agent_id` = :fu_viewer_uid OR t.`assigned_agent_id` IS NULL)";
+                    $params[':fu_viewer_uid'] = $filter->viewerUserId;
+                }
+            }
+        }
+
+        if (
+            $filter->hideScheduledFollowUps
+            && !$filter->isRequesterPerspective
+            && $filter->activityFilter !== 'follow_ups'
+            && $this->hasFollowUpColumns()
+        ) {
+            $where .= " AND (t.`follow_up_status` IS NULL OR t.`follow_up_status` <> 'scheduled')";
         }
 
         return [
@@ -383,17 +417,28 @@ class TicketRepository
         $offset = max(0, $filter->offset);
 
         $sortBy = $filter->sortBy ?? 'updated_at';
-        $orderCol = match ($sortBy) {
-            'number', 'ticket_number'       => 't.`ticket_number`',
-            'created_at'                    => 't.`created_at`',
-            'priority'                      => 't.`priority`',
-            'status'                        => 't.`status`',
-            'due_date', 'resolution_due_at' => 't.`resolution_due_at`',
-            default                         => 'COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`)',
-        };
         $sortOrder = strtolower($filter->sortOrder) === 'asc' ? 'ASC' : 'DESC';
 
-        $sql .= " ORDER BY {$orderCol} {$sortOrder}, t.`id` DESC OFFSET {$offset} ROWS FETCH NEXT {$limit} ROWS ONLY";
+        if (($sortBy === 'follow_up' || $sortBy === 'follow_up_at') && !$filter->isRequesterPerspective && $this->hasFollowUpColumns()) {
+            $orderClause = "CASE WHEN t.`follow_up_at` IS NULL THEN 1 ELSE 0 END ASC, t.`follow_up_at` {$sortOrder}, t.`id` DESC";
+        } elseif ($filter->activityFilter === 'follow_ups' && $sortBy === 'updated_at' && !$filter->isRequesterPerspective && $this->hasFollowUpColumns()) {
+            // Im Tab „Wiedervorlagen“ stehen fällige/überfällige Termine immer ganz oben, gefolgt von den nächsten geplanten Terminen.
+            $orderClause = "CASE WHEN t.`follow_up_status` = 'due' THEN 0 ELSE 1 END ASC, t.`follow_up_at` ASC, t.`id` DESC";
+        } elseif ($filter->activityFilter === 'needs_attention' && $sortBy === 'updated_at' && !$filter->isRequesterPerspective && $this->hasFollowUpColumns()) {
+            $orderClause = "CASE WHEN t.`follow_up_status` = 'due' THEN 0 ELSE 1 END ASC, COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`) {$sortOrder}, t.`id` DESC";
+        } else {
+            $orderCol = match ($sortBy) {
+                'number', 'ticket_number'       => 't.`ticket_number`',
+                'created_at'                    => 't.`created_at`',
+                'priority'                      => 't.`priority`',
+                'status'                        => 't.`status`',
+                'due_date', 'resolution_due_at' => 't.`resolution_due_at`',
+                default                         => 'COALESCE(t.`last_activity_at`, t.`updated_at`, t.`created_at`)',
+            };
+            $orderClause = "{$orderCol} {$sortOrder}, t.`id` DESC";
+        }
+
+        $sql .= " ORDER BY {$orderClause} OFFSET {$offset} ROWS FETCH NEXT {$limit} ROWS ONLY";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -1854,8 +1899,33 @@ class TicketRepository
     private ?bool $hasCreatedByColCache = null;
     private ?bool $hasCoReqTableCache = null;
     private ?bool $hasNumberAliasesTableCache = null;
+    private ?bool $hasFollowUpColsCache = null;
     /** @var array<string, bool> */
     private array $optionalTableCache = [];
+
+    public function hasFollowUpColumns(): bool
+    {
+        if ($this->hasFollowUpColsCache !== null) {
+            return $this->hasFollowUpColsCache;
+        }
+        try {
+            if (strtolower((string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME)) !== 'sqlite') {
+                return $this->hasFollowUpColsCache = true;
+            }
+            $stmt = $this->pdo->query("PRAGMA table_info(`tickets`)");
+            if ($stmt === false) {
+                return $this->hasFollowUpColsCache = false;
+            }
+            while ($col = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                if (($col['name'] ?? '') === 'follow_up_status') {
+                    return $this->hasFollowUpColsCache = true;
+                }
+            }
+            return $this->hasFollowUpColsCache = false;
+        } catch (\Throwable) {
+            return $this->hasFollowUpColsCache = true;
+        }
+    }
 
     private function hasOptionalTable(string $tableName): bool
     {
@@ -2162,6 +2232,15 @@ class TicketRepository
             coRequesterCount:    isset($row['co_requester_count']) ? (int) $row['co_requester_count'] : 0,
             commentCount:        array_key_exists('comment_count', $row) && $row['comment_count'] !== null
                 ? (int) $row['comment_count']
+                : null,
+            followUpAt:          !empty($row['follow_up_at'])
+                ? new DateTimeImmutable((string) $row['follow_up_at'], $this->utc)
+                : null,
+            followUpStatus:      isset($row['follow_up_status']) && is_string($row['follow_up_status']) && $row['follow_up_status'] !== ''
+                ? TicketFollowUpStatus::tryFrom($row['follow_up_status'])
+                : null,
+            followUpSetAt:       !empty($row['follow_up_set_at'])
+                ? new DateTimeImmutable((string) $row['follow_up_set_at'], $this->utc)
                 : null,
         );
     }

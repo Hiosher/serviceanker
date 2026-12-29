@@ -1321,6 +1321,141 @@ textarea.input {
     flex-shrink: 0;
 }
 
+/* Ticket-Wiedervorlagen (F-122) */
+.ticket-follow-up-banner {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 4px solid var(--primary);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    font-size: 0.88rem;
+}
+
+.ticket-follow-up-banner.is-due {
+    border-left-color: var(--danger);
+    background: var(--danger-subtle);
+}
+
+.ticket-follow-up-banner-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    flex: 1;
+    min-width: 220px;
+}
+
+.ticket-follow-up-banner-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.ticket-follow-up-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.ticket-follow-up-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.ticket-follow-up-preset-btn {
+    font-size: 0.78rem;
+    padding: 0.25rem 0.55rem;
+}
+
+.ticket-follow-up-inline-box {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--bg-surface-elevated);
+    padding: 0.7rem 0.85rem;
+}
+
+.ticket-follow-up-inline-box.is-mandatory {
+    border-color: var(--warning);
+}
+
+.ticket-follow-up-history {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.ticket-follow-up-history-item {
+    border-left: 2px solid var(--border-color);
+    padding-left: 0.6rem;
+    font-size: 0.8rem;
+}
+
+.ticket-follow-up-scope-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-surface-elevated);
+    font-size: 0.84rem;
+}
+
+.ticket-follow-up-scope-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.ticket-follow-up-snooze-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 0.28rem 0.6rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+}
+
+.ticket-follow-up-snooze-toggle.is-active {
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.ticket-follow-up-note-preview {
+    max-width: 190px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ticket-bulk-follow-up-fields {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.dashboard-involvement-pill.is-follow-up {
+    border-color: var(--danger);
+}
+
 .adm-set-autoclose-types {
     display: flex;
     flex-wrap: wrap;

@@ -55,6 +55,15 @@ final readonly class TicketMacroAction
                 'Transfer -> Service-Center #%d',
                 (int) ($this->actionValue['service_center_id'] ?? 0)
             ),
+            MacroActionType::SET_FOLLOW_UP => sprintf(
+                'Wiedervorlage -> +%d %s',
+                max(1, (int) ($this->actionValue['offset_amount'] ?? 3)),
+                match ((string) ($this->actionValue['offset_unit'] ?? 'business_days')) {
+                    'hours'         => 'Std.',
+                    'calendar_days' => 'Tage',
+                    default         => 'Werktage',
+                }
+            ),
         };
     }
 

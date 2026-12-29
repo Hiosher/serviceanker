@@ -414,9 +414,11 @@ In the ticket overview (`/tickets`), agents maintain complete visibility into re
 * **Activity Quick Filters (View Tabs with Session Persistence):**
   * **Persistent View Selection:** Your chosen view (*All Tickets*, *Action Required*, *Waiting for Reply*, *Unread*) in the table header persists throughout your session – e.g., when you open a ticket, update it, and navigate back to the list.
   * **All Tickets:** Full backlog of your visible scope (clears the view restriction).
-  * **Action Required:** Highlights all tickets with a new customer response or unread changes.
+  * **Action Required:** Highlights all tickets with a new customer response, unread changes, or a **due follow-up**. Tickets with a scheduled future follow-up are snoozed out of this focus view and automatically resurface at the top once due.
   * **Waiting for Reply:** Displays tickets in *"Pending Customer"* or *"Pending Vendor"* status where the ball is currently with the requester or third party.
   * **Unread:** Filters for tickets that have received updates since you last opened them.
+  * **Follow-ups (Staff only):** Lists all due/overdue and scheduled follow-ups, switchable between *"Mine & unassigned"* and *"All in service center"*. Use the *"Hide scheduled"* toggle to temporarily hide future follow-ups from *"All Tickets"* as well.
+* **Ticket Follow-ups (Strictly Internal):** Via the footer button (*"Follow-up"*), the sidebar card, directly during status changes to *Waiting*, when sending a ticket email, via bulk actions, or as a macro step, you can schedule a follow-up reminder (including business-day quick presets and an internal note) on any open ticket. When due, the ticket is highlighted, triggers a one-time email notification (plus sidebar badge and dashboard pill), and optionally resumes silently from *Waiting* back to *In Progress*. Incoming replies can optionally auto-resolve the follow-up.
 * **Visual Reply & Unread Indicators:**
   * **Blue Dot:** Marks tickets with new activity you have not viewed yet.
   * **`Customer Reply` Badge:** Immediately signals that the requester answered a follow-up question – ideal for spotting which paused tickets have new input.

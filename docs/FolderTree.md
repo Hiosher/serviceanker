@@ -383,6 +383,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ResetFailedLoginAttemptsDto.php
 │   │   ├── ResolveCiDriftDto.php
 │   │   ├── ResolveConflictDto.php
+│   │   ├── ResolveTicketFollowUpDto.php
 │   │   ├── SaveAppearanceSettingsDto.php
 │   │   ├── SaveBrandingSettingsDto.php
 │   │   ├── SaveBroadcastDto.php
@@ -416,6 +417,7 @@ serviceanker/                       # Repository-Root
 │   │   │   └── ScimUserDto.php
 │   │   ├── SendChangeEmailDto.php
 │   │   ├── SendTicketEmailDto.php
+│   │   ├── SetTicketFollowUpDto.php
 │   │   ├── SlaMetricsDto.php
 │   │   ├── SmartSearchRequestDto.php
 │   │   ├── SmartSearchResponseDto.php
@@ -433,6 +435,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketAutoCloseStatusDto.php
 │   │   ├── TicketCustomFieldsViewDto.php
 │   │   ├── TicketFilterDto.php
+│   │   ├── TicketFollowUpConfigDto.php
+│   │   ├── TicketFollowUpRunResultDto.php
 │   │   ├── TicketHeartbeatDto.php
 │   │   ├── TicketReclassificationEligibilityDto.php
 │   │   ├── TicketStateMachineConfigDto.php
@@ -622,6 +626,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SystemModule.php
 │   │   ├── TicketCollaborationStatus.php
 │   │   ├── TicketCollaborationTargetType.php
+│   │   ├── TicketFollowUpStatus.php
 │   │   ├── TicketStatus.php
 │   │   ├── TicketType.php
 │   │   ├── TransferNotificationMode.php
@@ -811,6 +816,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketDeflectionLog.php
 │   │   ├── TicketEmail.php
 │   │   ├── TicketFeedback.php
+│   │   ├── TicketFollowUp.php
 │   │   ├── TicketLock.php
 │   │   ├── TicketMacro.php
 │   │   ├── TicketMacroAction.php
@@ -918,6 +924,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketCoRequesterRepository.php
 │   │   ├── TicketDeflectionLogRepository.php
 │   │   ├── TicketEmailRepository.php
+│   │   ├── TicketFollowUpRepository.php
 │   │   ├── TicketMacroRepository.php
 │   │   ├── TicketNumberAliasRepository.php
 │   │   ├── TicketRepository.php
@@ -1063,6 +1070,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketCustomFieldFormatterService.php
 │       ├── TicketDeflectionService.php
 │       ├── TicketEmailService.php
+│       ├── TicketFollowUpService.php
 │       ├── TicketReclassificationService.php
 │       ├── TicketService.php
 │       ├── TicketStateMachine.php
@@ -1139,6 +1147,7 @@ serviceanker/                       # Repository-Root
 │   ├── cron_sacm_policy_audit.php
 │   ├── cron_sla_check.php
 │   ├── cron_ticket_auto_close.php
+│   ├── cron_ticket_follow_up.php
 │   ├── cron_vulnerability_feed_sync.php
 │   ├── cron_vulnerability_recorrelate.php
 │   ├── cron_vulnerability_scanner_sync.php
@@ -1260,6 +1269,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 100_harden_machine_api_scopes.sql
 │   │   ├── 101_add_ticket_number_aliases.sql
 │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
+│   │   ├── 103_add_ticket_follow_ups.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1361,7 +1371,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   │   ├── 100_harden_machine_api_scopes.sql
 │   │   │   ├── 101_add_ticket_number_aliases.sql
-│   │   │   └── 102_reset_initial_ticket_customer_response_flag.sql
+│   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
+│   │   │   └── 103_add_ticket_follow_ups.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1463,7 +1474,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │   │   ├── 100_harden_machine_api_scopes.sql
 │   │   │   ├── 101_add_ticket_number_aliases.sql
-│   │   │   └── 102_reset_initial_ticket_customer_response_flag.sql
+│   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
+│   │   │   └── 103_add_ticket_follow_ups.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1565,7 +1577,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 099_secure_inbound_mail_threading_and_quarantine.sql
 │   │       ├── 100_harden_machine_api_scopes.sql
 │   │       ├── 101_add_ticket_number_aliases.sql
-│   │       └── 102_reset_initial_ticket_customer_response_flag.sql
+│   │       ├── 102_reset_initial_ticket_customer_response_flag.sql
+│   │       └── 103_add_ticket_follow_ups.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1755,6 +1768,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 119-external-attack-surface-hardening.md
 │   │   ├── 120-maintenance-mode-expected-end.md
 │   │   ├── 121-table-fullscreen-focus-mode.md
+│   │   ├── 122-ticket-follow-ups-and-reminders.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2081,6 +2095,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketCustomFieldFormatterTest.php
 │       ├── TicketDetailErgonomicsTest.php
 │       ├── TicketEmailCommunicationTest.php
+│       ├── TicketFollowUpTest.php
 │       ├── TicketListErgonomicsTest.php
 │       ├── TicketNumberingSchemeTest.php
 │       ├── TicketReclassificationTest.php

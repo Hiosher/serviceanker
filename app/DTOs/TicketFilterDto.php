@@ -35,5 +35,8 @@ final readonly class TicketFilterDto
         /** @var list<int>|null */
         public ?array $onlyTicketIds = null,
         public bool $isRequesterPerspective = false,
+        public bool $hideScheduledFollowUps = false,
+        /** @var 'mine'|'center'|null */
+        public ?string $followUpScope = null,
     ) {}
 }

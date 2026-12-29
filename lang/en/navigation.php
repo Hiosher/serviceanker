@@ -10,6 +10,8 @@ return [
     'sidebar_mobile_open_aria' => 'Open navigation',
     'documentation_footer'     => 'ServiceAnker Documentation',
     'pending_dual_control_title' => '{count, plural, one {1 pending four-eyes approval} other {# pending four-eyes approvals}}',
+    'contract_violations_title'  => '{count, plural, one {1 open contract policy violation} other {# open contract policy violations}}',
+    'due_follow_ups_title'       => '{count, plural, one {1 due ticket follow-up} other {# due ticket follow-ups}}',
 
     'groups' => [
         'overview'           => 'Overview',

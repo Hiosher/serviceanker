@@ -16,5 +16,6 @@ final readonly class NavigationContextDto
         public bool $isReadOnlyRevisor = false,
         public int $pendingDualControlCount = 0,
         public int $openContractViolationsCount = 0,
+        public int $dueFollowUpsCount = 0,
     ) {}
 }

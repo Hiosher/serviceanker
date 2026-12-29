@@ -697,6 +697,7 @@ return [
             'add_comment' => 'Kommentar / Notiz einfügen',
             'send_email' => 'E-Mail an Melder / Empfänger senden',
             'transfer_service_center' => 'An Service-Center übergeben',
+            'set_follow_up'           => 'Wiedervorlage setzen',
         ],
         'description' => [
             'set_status' => 'Setzt den Ticket-Status unter Einhaltung der ITIL-State-Machine (inkl. optionaler Lösungszusammenfassung).',
@@ -705,6 +706,7 @@ return [
             'add_comment' => 'Fügt einen öffentlichen Kommentar oder eine interne Agenten-Notiz mit aufgelösten Platzhaltern hinzu.',
             'send_email' => 'Versendet eine ausgehende E-Mail mit aufgelösten Platzhaltern über das Service-Center-Postfach.',
             'transfer_service_center' => 'Übergibt das Ticket revisionssicher an ein anderes Service-Center.',
+            'set_follow_up'           => 'Setzt oder verschiebt eine interne Ticket-Wiedervorlage mit relativem Zeitversatz.',
         ],
     ],
     'mail_post_process_action' => [
@@ -796,6 +798,7 @@ return [
             'ticket_status_changed' => 'Ticket-Statusänderung',
             'ticket_auto_close_warning' => 'Erinnerung vor automatischer Ticket-Schließung',
             'ticket_auto_closed' => 'Ticket automatisch geschlossen',
+            'ticket_follow_up_due' => 'Wiedervorlage fällig',
             'ticket_transferred' => 'Ticket-Übernahme ins Service-Center',
             'ticket_reclassified' => 'Ticket-Umklassifizierung (neue Ticketnummer)',
             'ticket_collaborator_added' => 'Zuarbeit / Hinzuziehen an Ticket',
@@ -831,6 +834,7 @@ return [
             'ticket_status_changed'             => 'Informiert den Melder über Statuswechsel (z. B. In Bearbeitung, Warten auf Kunde, Gelöst).',
             'ticket_auto_close_warning'         => 'Erinnert den Melder vorab, bevor ein gelöstes Ticket nach Ablauf der Frist automatisch geschlossen wird.',
             'ticket_auto_closed'                => 'Informiert den Melder, sobald ein gelöstes Ticket nach Fristablauf automatisch geschlossen wurde.',
+            'ticket_follow_up_due'              => 'Benachrichtigt den zuständigen Bearbeiter (bzw. Teamleads bei unzugewiesenen Tickets), sobald eine Ticket-Wiedervorlage fällig wird.',
             'ticket_transferred'                => 'Informiert das Ziel-Service-Center über ein übergebenes Ticket.',
             'ticket_reclassified'               => 'Informiert Melder und Mitmelder, wenn ein Ticket zwischen Störung und Service-Anfrage umklassifiziert und neu nummeriert wird.',
             'ticket_collaborator_added'         => 'Benachrichtigt hinzugezogene Personen, Gruppen, Stellen oder Service-Center über eine Zuarbeitsanfrage.',
@@ -1039,6 +1043,7 @@ return [
             'ticket_status_changed' => 'Ticket-Statusänderung',
             'ticket_auto_close_warning' => 'Ticket: Vorwarnung vor automatischem Schließen',
             'ticket_auto_closed' => 'Ticket: Automatisches Schließen',
+            'ticket_follow_up_due' => 'Ticket: Fällige Wiedervorlage',
             'ticket_transferred' => 'Ticket-Übergabe an Service-Center',
             'ticket_reclassified' => 'Ticket: Umklassifizierung (neue Vorgangsnummer)',
             'ticket_collaborator_added' => 'Ticket: Zur Zuarbeit hinzugezogen',
@@ -1074,6 +1079,7 @@ return [
             'ticket_status_changed' => 'Informiert den Melder über Statuswechsel inkl. optionaler Mitteilung, Lösung und SLA-Pause.',
             'ticket_auto_close_warning' => 'Einmalige Erinnerungs-E-Mail an den Melder vor dem automatischen Schließen eines gelösten Tickets.',
             'ticket_auto_closed' => 'Abschluss-E-Mail an den Melder nach dem automatischen Schließen eines gelösten Tickets.',
+            'ticket_follow_up_due' => 'Einmalige Erinnerungs-E-Mail an den zuständigen Bearbeiter (bzw. Teamleads), sobald eine interne Ticket-Wiedervorlage fällig ist.',
             'ticket_transferred' => 'Informiert das Ziel-Service-Center bei Übernahme eines Vorgangs.',
             'ticket_reclassified' => 'Informiert Melder und Mitmelder über die Umklassifizierung eines Tickets inklusive bisheriger und neuer Vorgangsnummer sowie Alias-Hinweis.',
             'ticket_collaborator_added' => 'Benachrichtigt hinzugezogene Beteiligte (Person, Gruppe, IRM-Stelle, Service-Center) inklusive Direktlink zum Ticket.',
@@ -1167,6 +1173,15 @@ return [
             'service_center' => 'Service-Center',
         ],
     ],
+    'ticket_follow_up_status' => [
+        'label' => [
+            'scheduled' => 'Geplant',
+            'due'       => 'Fällig',
+            'completed' => 'Erledigt',
+            'cancelled' => 'Aufgehoben',
+        ],
+    ],
+
     'ticket_status' => [
         'label' => [
             'new' => 'Neu',

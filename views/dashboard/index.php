@@ -336,7 +336,8 @@ $isRequesterView = $profile === 'requester';
     <?php endif; ?>
 <?php endif; ?>
 
-<?php if (is_module_enabled('ticketing') && (($involvementCounts['open_collaborations'] ?? 0) > 0 || ($involvementCounts['pending_approvals'] ?? 0) > 0 || ($involvementCounts['co_requested'] ?? 0) > 0)): ?>
+<?php $dueFollowUpsCount = (int) ($dueFollowUpsCount ?? 0); ?>
+<?php if (is_module_enabled('ticketing') && ($dueFollowUpsCount > 0 || ($involvementCounts['open_collaborations'] ?? 0) > 0 || ($involvementCounts['pending_approvals'] ?? 0) > 0 || ($involvementCounts['co_requested'] ?? 0) > 0)): ?>
 <section class="card dashboard-involvement-card mb-lg" id="dashboard-involvement-widget">
     <div class="dashboard-involvement-head">
         <div class="dashboard-involvement-title-wrap">
@@ -344,6 +345,13 @@ $isRequesterView = $profile === 'requester';
             <h2><?= _e('portal.dashboard.involvement_title') ?></h2>
         </div>
         <div class="dashboard-involvement-links">
+            <?php if ($dueFollowUpsCount > 0): ?>
+                <a href="/tickets?activity=follow_ups" class="dashboard-involvement-pill is-follow-up">
+                    <?= svg_icon('clock', ['class' => 'icon']) ?>
+                    <span><?= _e('portal.dashboard.involvement_follow_ups_label') ?></span>
+                    <span class="badge badge-danger"><?= $dueFollowUpsCount ?></span>
+                </a>
+            <?php endif; ?>
             <?php if (($involvementCounts['pending_approvals'] ?? 0) > 0): ?>
                 <a href="/tickets?involvement=pending_approvals" class="dashboard-involvement-pill is-approval">
                     <?= svg_icon('shield', ['class' => 'icon']) ?>

@@ -38,6 +38,7 @@ final readonly class TicketTransferService
         private EventDispatcher $eventDispatcher,
         private ClockInterface $clock,
         private ?TicketCoRequesterRepository $coRequesterRepository = null,
+        private ?TicketFollowUpService $followUpService = null,
     ) {}
 
     public function transferToServiceCenter(TransferTicketServiceCenterDto $dto): Ticket
@@ -187,6 +188,27 @@ final readonly class TicketTransferService
                 $removedCoRequesterCount = $coReqRepo->deleteAllByTicketId($ticket->id);
             }
 
+            // Optionale Entfernung einer aktiven Wiedervorlage beim Transfer (insb. vertrauliches Center, F-122)
+            $followUpRemoved = false;
+            if ($dto->removeFollowUp) {
+                $followUpSvc = $this->followUpService ?? new TicketFollowUpService(
+                    pdo:                     $this->pdo,
+                    ticketRepository:        $this->ticketRepository,
+                    userRepository:          $this->userRepository,
+                    auditLogger:             $this->auditLogger,
+                    eventDispatcher:         $this->eventDispatcher,
+                    clock:                   $this->clock,
+                    serviceCenterRepository: $this->serviceCenterRepository,
+                );
+                $followUpRemoved = $followUpSvc->removeForServiceCenterTransfer(
+                    ticketId:    $ticket->id,
+                    actorUserId: $dto->actorUserId,
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                    nowUtc:      $now,
+                );
+            }
+
             // Internen Übergabe-Kommentar hinterlegen
             $commentBody = sprintf(
                 'Ticket verschoben von %s nach %s: %s',
@@ -202,6 +224,9 @@ final readonly class TicketTransferService
                 $commentBody .= "\n" . \App\Core\Translator::trans('tickets.co_requesters.transfer_note_kept', [
                     'count' => count($existingCoRequesterIds),
                 ]);
+            }
+            if ($followUpRemoved) {
+                $commentBody .= "\n" . \App\Core\Translator::trans('tickets.follow_up.transfer_note_removed');
             }
 
             $this->ticketRepository->insertComment(
@@ -230,6 +255,7 @@ final readonly class TicketTransferService
                     'reason'                          => $reason,
                     'co_requesters_removed'           => $removedCoRequesterCount,
                     'co_requesters_kept_acknowledged' => $existingCoRequesterIds !== [] && $targetRestrictsCoRequesters && !$dto->removeCoRequesters && $dto->keepCoRequestersAcknowledged,
+                    'follow_up_removed'               => $followUpRemoved,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,

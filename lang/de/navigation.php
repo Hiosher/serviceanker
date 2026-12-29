@@ -10,6 +10,8 @@ return [
     'sidebar_mobile_open_aria' => 'Navigation öffnen',
     'documentation_footer'     => 'ServiceAnker Dokumentation',
     'pending_dual_control_title' => '{count, plural, one {1 ausstehende 4-Augen-Freigabe} other {# ausstehende 4-Augen-Freigaben}}',
+    'contract_violations_title'  => '{count, plural, one {1 offener Vertrags-Policy-Verstoß} other {# offene Vertrags-Policy-Verstöße}}',
+    'due_follow_ups_title'       => '{count, plural, one {1 fällige Ticket-Wiedervorlage} other {# fällige Ticket-Wiedervorlagen}}',
 
     'groups' => [
         'overview'           => 'Übersicht',

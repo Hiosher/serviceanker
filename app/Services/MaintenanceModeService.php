@@ -630,6 +630,12 @@ final class MaintenanceModeService
                 'legacy_log' => $this->basePath . '/storage/logs/cron_ticket_auto_close.lock',
                 'allow_db'   => true,
             ],
+            'cron_ticket_follow_up' => [
+                'name'       => 'Ticket-Wiedervorlagen (cron_ticket_follow_up)',
+                'lock_name'  => 'cron_ticket_follow_up',
+                'legacy_log' => $this->basePath . '/storage/logs/cron_ticket_follow_up.lock',
+                'allow_db'   => true,
+            ],
             'cron_mail_ingest' => [
                 'name'       => 'E-Mail-Ingest IMAP/Graph (cron_mail_ingest)',
                 'lock_name'  => 'cron_mail_ingest',
@@ -1128,6 +1134,7 @@ final class MaintenanceModeService
         $workerPatterns = [
             'cron_sla_check.php',
             'cron_ticket_auto_close.php',
+            'cron_ticket_follow_up.php',
             'cron_mail_ingest.php',
             'cron_mail_queue.php',
             'cron_webhook_queue.php',

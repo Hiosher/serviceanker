@@ -58,9 +58,10 @@ In the ticket overview (`/tickets`, `TicketController`), agents always have full
 * **Activity Quick Filters (View Tabs with Session Persistence):**
   * **Persistent View Selection:** Your chosen view (*All Tickets*, *Action Required*, *Waiting for Reply*, *Unread*) in the table header persists throughout your working session—for example, when you open and work on a ticket and then return to the list.
   * **All Tickets:** Complete backlog of your visible scope (clears any view filter).
-  * **Action Required:** Highlights all tickets with a new customer response or unread updates.
+  * **Action Required:** Highlights all tickets with a new customer response, unread updates, or a **due follow-up**. Tickets with a future scheduled follow-up are snoozed from this view until due.
   * **Waiting for Reply:** Shows tickets in *"Pending Customer"* or *"Pending Vendor"* status where the ball is currently with the requester or third party.
   * **Unread:** Filters for tickets with updates you have not yet viewed since your last visit.
+  * **Follow-ups:** Displays all due and scheduled internal follow-ups (*Mine & unassigned* or *All in service center* for team leads and vacation coverage). In the ticket view, you can create, snooze, or complete follow-ups via the footer drawer (*"Follow-up"*), the sidebar card, directly during waiting status transitions, when sending an email, or via bulk actions and macros. When due, a one-time email reminder is sent and waiting tickets can optionally resume silently to *In Progress* without emailing the requester.
 * **Visual Reply & Unread Indicators:**
   * **Blue dot:** Marks tickets with new activity you have not yet opened.
   * **`Customer Reply` badge:** Immediately signals that the requester has responded to a follow-up question—ideal for spotting which paused tickets have new information.

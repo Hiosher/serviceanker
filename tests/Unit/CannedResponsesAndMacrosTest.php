@@ -240,13 +240,14 @@ final class CannedResponsesAndMacrosTest
         $this->assertTrue($module->description() !== '', 'SystemModule description nicht leer');
 
         // MacroActionType Enum
-        $this->assertSame(6, count(MacroActionType::cases()), 'MacroActionType hat 6 Fälle');
+        $this->assertSame(7, count(MacroActionType::cases()), 'MacroActionType hat 7 Fälle');
         $this->assertSame('set_status', MacroActionType::SET_STATUS->value, 'SET_STATUS');
         $this->assertSame('assign_user', MacroActionType::ASSIGN_USER->value, 'ASSIGN_USER');
         $this->assertSame('set_priority', MacroActionType::SET_PRIORITY->value, 'SET_PRIORITY');
         $this->assertSame('add_comment', MacroActionType::ADD_COMMENT->value, 'ADD_COMMENT');
         $this->assertSame('send_email', MacroActionType::SEND_EMAIL->value, 'SEND_EMAIL');
         $this->assertSame('transfer_service_center', MacroActionType::TRANSFER_SERVICE_CENTER->value, 'TRANSFER_SERVICE_CENTER');
+        $this->assertSame('set_follow_up', MacroActionType::SET_FOLLOW_UP->value, 'SET_FOLLOW_UP');
 
         // Migrations-Dateien prüfen
         $paths = [

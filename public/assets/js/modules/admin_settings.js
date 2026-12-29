@@ -507,6 +507,22 @@ function initTicketAutoCloseSettings() {
         warningCheckbox.addEventListener('change', syncWarningConstraints);
     }
     syncWarningConstraints();
+
+    // Ticket-Wiedervorlagen-Einstellungen (F-122): abhängige Schalter bei Deaktivierung sperren
+    const fuEnabled = document.getElementById('fu-enabled');
+    const fuMandatory = document.getElementById('fu-mandatory-on-pending');
+    if (fuEnabled instanceof HTMLInputElement && fuMandatory instanceof HTMLInputElement) {
+        const syncFuState = () => {
+            if (!fuEnabled.checked) {
+                fuMandatory.checked = false;
+                fuMandatory.disabled = true;
+            } else {
+                fuMandatory.disabled = false;
+            }
+        };
+        fuEnabled.addEventListener('change', syncFuState);
+        syncFuState();
+    }
 }
 
 function initTabsAndMaintenance() {

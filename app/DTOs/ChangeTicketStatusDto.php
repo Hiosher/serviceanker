@@ -19,5 +19,9 @@ final readonly class ChangeTicketStatusDto
         public bool $isInternalComment,
         public string $ipAddress,
         public string $userAgent,
+        public ?\DateTimeImmutable $followUpDueAtUtc = null,
+        public ?string $followUpNote = null,
+        public ?bool $followUpAutoResume = null,
+        public ?bool $followUpCancelOnReply = null,
     ) {}
 }

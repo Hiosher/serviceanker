@@ -23,6 +23,7 @@ use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use App\Services\CannedResponseService;
 use App\Services\MacroExecutionService;
+use App\Services\TicketFollowUpService;
 use Throwable;
 
 /**
@@ -36,6 +37,7 @@ final readonly class MacroAdminController
         private ?ServiceCenterRepository $serviceCenterRepository = null,
         private ?UserRepository $userRepository = null,
         private ?\App\Services\ServiceCenterScopeService $scopeService = null,
+        private ?TicketFollowUpService $followUpService = null,
     ) {}
 
     public function index(Request $request): void
@@ -84,6 +86,10 @@ final readonly class MacroAdminController
             }
         }
 
+        $followUpConfig = $this->followUpService !== null
+            ? $this->followUpService->getConfiguration()
+            : TicketFollowUpService::createDefaultConfig();
+
         View::render('admin/macros/index', [
             'pageTitle'           => Translator::trans('admin_templates.page_titles.macros_index'),
             'macros'              => $this->macroExecutionService->listAll($serviceCenterId, false),
@@ -100,6 +106,7 @@ final readonly class MacroAdminController
             'isSystemAdmin'       => $isSystemAdmin,
             'manageableCenterIds' => $manageableCenterIds,
             'canManage'           => !Session::isReadOnlyRevisor() && (Session::hasPermission('macro.manage') || $isSystemAdmin),
+            'followUpConfig'      => $followUpConfig,
         ]);
     }
 
@@ -310,6 +317,15 @@ final readonly class MacroAdminController
             }
             if (isset($value['service_center_id']) && $value['service_center_id'] !== '') {
                 $value['service_center_id'] = (int) $value['service_center_id'];
+            }
+            if (isset($value['offset_amount']) && $value['offset_amount'] !== '') {
+                $value['offset_amount'] = (int) $value['offset_amount'];
+            }
+            if (array_key_exists('auto_resume_on_due', $value)) {
+                $value['auto_resume_on_due'] = !empty($value['auto_resume_on_due']);
+            }
+            if (array_key_exists('cancel_on_reply', $value)) {
+                $value['cancel_on_reply'] = !empty($value['cancel_on_reply']);
             }
 
             $definitions[] = new MacroActionDefinitionDto(

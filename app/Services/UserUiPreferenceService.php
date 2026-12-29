@@ -51,7 +51,7 @@ final readonly class UserUiPreferenceService
         $hasMultipleCenters = (bool) ($context['has_multiple_centers'] ?? false);
         $isRequesterView    = (bool) ($context['is_requester_view'] ?? false);
 
-        return [
+        $columns = [
             'number' => [
                 'key'             => 'number',
                 'label_key'       => 'tickets.index.col_number',
@@ -88,31 +88,43 @@ final readonly class UserUiPreferenceService
                 'required'        => false,
                 'default_visible' => true,
             ],
-            'requester' => [
-                'key'             => 'requester',
-                'label_key'       => 'tickets.index.th_requester',
-                'required'        => false,
-                'default_visible' => !$isRequesterView,
-            ],
-            'assignee' => [
-                'key'             => 'assignee',
-                'label_key'       => 'tickets.index.th_assignee',
-                'required'        => false,
-                'default_visible' => true,
-            ],
-            'created_at' => [
-                'key'             => 'created_at',
-                'label_key'       => 'tickets.index.col_created_at',
-                'required'        => false,
-                'default_visible' => false,
-            ],
-            'updated_at' => [
-                'key'             => 'updated_at',
-                'label_key'       => 'tickets.index.th_updated',
-                'required'        => false,
-                'default_visible' => true,
-            ],
         ];
+
+        if (!$isRequesterView) {
+            $columns['follow_up'] = [
+                'key'             => 'follow_up',
+                'label_key'       => 'tickets.index.th_follow_up',
+                'required'        => false,
+                'default_visible' => true,
+            ];
+        }
+
+        $columns['requester'] = [
+            'key'             => 'requester',
+            'label_key'       => 'tickets.index.th_requester',
+            'required'        => false,
+            'default_visible' => !$isRequesterView,
+        ];
+        $columns['assignee'] = [
+            'key'             => 'assignee',
+            'label_key'       => 'tickets.index.th_assignee',
+            'required'        => false,
+            'default_visible' => true,
+        ];
+        $columns['created_at'] = [
+            'key'             => 'created_at',
+            'label_key'       => 'tickets.index.col_created_at',
+            'required'        => false,
+            'default_visible' => false,
+        ];
+        $columns['updated_at'] = [
+            'key'             => 'updated_at',
+            'label_key'       => 'tickets.index.th_updated',
+            'required'        => false,
+            'default_visible' => true,
+        ];
+
+        return $columns;
     }
 
     /**

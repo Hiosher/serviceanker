@@ -83,6 +83,7 @@ export function initTicketActions() {
     const drawer = document.getElementById('ticket-action-drawer');
     const panels = {
         status: document.getElementById('drawer-panel-status'),
+        follow_up: document.getElementById('drawer-panel-follow-up'),
         assign: document.getElementById('drawer-panel-assign'),
         collaborate: document.getElementById('drawer-panel-collaborate'),
         approval: document.getElementById('drawer-panel-approval'),
@@ -92,6 +93,7 @@ export function initTicketActions() {
     };
     const toggles = {
         status: document.getElementById('btn-toggle-status-details'),
+        follow_up: document.getElementById('btn-toggle-follow-up-drawer'),
         assign: document.getElementById('btn-toggle-assign-drawer'),
         collaborate: document.getElementById('btn-toggle-collaborate-drawer'),
         approval: document.getElementById('btn-toggle-approval-drawer'),
@@ -210,6 +212,47 @@ export function initTicketActions() {
         }
     });
 
+    const statusFollowUpBox = document.getElementById('status-drawer-follow-up-box');
+    const statusFollowUpDueInput = document.getElementById('status_follow_up_due_at');
+    const statusFollowUpStar = document.getElementById('status-follow-up-required-star');
+
+    // 1-Klick-Schnellwahl-Presets für Wiedervorlagen (Drawer, Statuswechsel & E-Mail-Formular, F-122)
+    document.querySelectorAll('[data-follow-up-preset-target]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-follow-up-preset-target');
+            const presetVal = btn.getAttribute('data-follow-up-preset-value') || '';
+            const targetInput = targetId ? document.getElementById(targetId) : null;
+            if (targetInput instanceof HTMLInputElement) {
+                targetInput.value = presetVal;
+                targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+                targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        });
+    });
+
+    // Pflicht-Anzeige im E-Mail-Formular bei Übergang auf Warten + aktivem mandatory_on_pending
+    const emailTransitionSelect = document.getElementById('email-transition-status');
+    const emailFollowUpBox = document.getElementById('email-follow-up-box');
+    const emailFollowUpInput = document.getElementById('email-follow-up-due-at');
+    const emailFollowUpStar = document.getElementById('email-follow-up-required-star');
+    function syncEmailFollowUpRequirement() {
+        if (!emailTransitionSelect || !emailFollowUpBox || !emailFollowUpInput) return;
+        const val = emailTransitionSelect.value;
+        const isPending = val === 'pending_customer' || val === 'pending_vendor';
+        const mandatory = emailFollowUpBox.dataset.mandatoryOnPending === '1';
+        const hasScheduled = emailFollowUpBox.dataset.hasScheduled === '1';
+        const req = isPending && mandatory && !hasScheduled;
+        emailFollowUpInput.required = req;
+        emailFollowUpBox.classList.toggle('is-mandatory', req);
+        if (emailFollowUpStar) {
+            emailFollowUpStar.classList.toggle('is-hidden', !req);
+        }
+    }
+    if (emailTransitionSelect) {
+        emailTransitionSelect.addEventListener('change', syncEmailFollowUpRequirement);
+        syncEmailFollowUpRequirement();
+    }
+
     // 2. Status Select Automatik
     function checkStatusRequirements(autoOpen = true) {
         if (!statusSelect) return;
@@ -218,17 +261,35 @@ export function initTicketActions() {
 
         const reqResolution = opt.dataset.requiresResolution === '1';
         const reqComment = opt.dataset.requiresComment === '1';
+        const pausesSla = opt.dataset.pausesSla === '1';
 
         if (resAsterisk) resAsterisk.style.display = reqResolution ? 'inline' : 'none';
         if (commAsterisk) commAsterisk.style.display = reqComment ? 'inline' : 'none';
 
-        if (reqResolution || reqComment) {
+        let reqFollowUp = false;
+        if (statusFollowUpBox) {
+            statusFollowUpBox.classList.toggle('is-hidden', !pausesSla);
+            const mandatory = statusFollowUpBox.dataset.mandatoryOnPending === '1';
+            const hasScheduled = statusFollowUpBox.dataset.hasScheduled === '1';
+            reqFollowUp = pausesSla && mandatory && !hasScheduled;
+            statusFollowUpBox.classList.toggle('is-mandatory', reqFollowUp);
+            if (statusFollowUpStar) {
+                statusFollowUpStar.classList.toggle('is-hidden', !reqFollowUp);
+            }
+            if (statusFollowUpDueInput instanceof HTMLInputElement) {
+                statusFollowUpDueInput.required = reqFollowUp;
+            }
+        }
+
+        if (reqResolution || reqComment || reqFollowUp) {
             if (autoOpen) {
                 openPanel('status');
                 if (reqResolution && resolutionInput && !resolutionInput.value.trim()) {
                     resolutionInput.focus();
                 } else if (reqComment && commentInput && !commentInput.value.trim()) {
                     commentInput.focus();
+                } else if (reqFollowUp && statusFollowUpDueInput && !statusFollowUpDueInput.value.trim()) {
+                    statusFollowUpDueInput.focus();
                 }
             }
         }
@@ -249,6 +310,13 @@ export function initTicketActions() {
 
             const reqResolution = opt.dataset.requiresResolution === '1';
             const reqComment = opt.dataset.requiresComment === '1';
+            const pausesSla = opt.dataset.pausesSla === '1';
+            const reqFollowUp = Boolean(
+                pausesSla
+                && statusFollowUpBox
+                && statusFollowUpBox.dataset.mandatoryOnPending === '1'
+                && statusFollowUpBox.dataset.hasScheduled !== '1'
+            );
 
             if (reqResolution && resolutionInput && !resolutionInput.value.trim()) {
                 e.preventDefault();
@@ -261,6 +329,13 @@ export function initTicketActions() {
                 e.preventDefault();
                 openPanel('status');
                 commentInput.focus();
+                return;
+            }
+
+            if (reqFollowUp && statusFollowUpDueInput instanceof HTMLInputElement && !statusFollowUpDueInput.value.trim()) {
+                e.preventDefault();
+                openPanel('status');
+                statusFollowUpDueInput.focus();
                 return;
             }
         });

@@ -15,6 +15,7 @@ use App\DTOs\CreateServiceRequestDto;
 use App\DTOs\LinkMasterTicketDto;
 use App\DTOs\OverrideTicketPriorityDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SetTicketFollowUpDto;
 use App\DTOs\SlaMetricsDto;
 use App\DTOs\TicketFilterDto;
 use App\DTOs\TicketHeartbeatDto;
@@ -82,6 +83,7 @@ final readonly class TicketService
         private ?TicketCollaborationService $collaborationService = null,
         private ?ServiceCenterScopeService $scopeService = null,
         private ?TicketCoRequesterService $coRequesterService = null,
+        private ?TicketFollowUpService $followUpService = null,
     ) {}
 
     // =========================================================================
@@ -107,6 +109,16 @@ final readonly class TicketService
     public function listAssignableStaff(): array
     {
         return $this->userRepository->findAssignableStaff();
+    }
+
+    /**
+     * Öffentlicher Adapter auf die fail-closed Service-Center-Sichtbarkeit eines Benutzers (F-122).
+     *
+     * @return list<int>|null
+     */
+    public function getAllowedServiceCenterIdsForUser(int $viewerUserId, bool $canViewAll): ?array
+    {
+        return $this->resolveAllowedServiceCenterIds($viewerUserId, $canViewAll);
     }
 
     /**
@@ -291,6 +303,8 @@ final readonly class TicketService
                 extraVisibleTicketIds:   $extraVisibleIds,
                 onlyTicketIds:           $onlyTicketIds,
                 isRequesterPerspective:  $filter->isRequesterPerspective,
+                hideScheduledFollowUps:  $filter->hideScheduledFollowUps,
+                followUpScope:           $filter->followUpScope,
             )
             : new TicketFilterDto(
                 type:                    $filter->type,
@@ -312,6 +326,8 @@ final readonly class TicketService
                 extraVisibleTicketIds:   $extraVisibleIds,
                 onlyTicketIds:           $onlyTicketIds,
                 isRequesterPerspective:  true,
+                hideScheduledFollowUps:  false,
+                followUpScope:           null,
             );
     }
 
@@ -878,6 +894,15 @@ final readonly class TicketService
             existingResolutionSummary: $ticket->resolutionSummary,
         );
 
+        // Optionale Pflicht-Wiedervorlage bei Wechsel in Warten-Status prüfen (F-122)
+        if ($effectiveRole->isStaff() && !$effectiveRole->isReadOnly()) {
+            $this->resolveFollowUpService()->assertPendingFollowUpRequirement(
+                ticket:         $ticket,
+                targetStatus:   $dto->targetStatus,
+                inlineDueAtUtc: $dto->followUpDueAtUtc,
+            );
+        }
+
         $now = $this->clock->now();
 
         $resolutionSummary = $ticket->resolutionSummary;
@@ -927,6 +952,32 @@ final readonly class TicketService
                 || ($dto->targetStatus->isOpen() && in_array($ticket->status, [TicketStatus::RESOLVED, TicketStatus::CLOSED], true))
             ) {
                 $this->ticketRepository->clearAutoCloseWarningSentAt($ticket->id);
+            }
+
+            // Wiedervorlage-Lebenszyklus atomar mit Statuswechsel synchronisieren (F-122)
+            $followUpSvc = $this->resolveFollowUpService();
+            if (!$dto->targetStatus->isOpen()) {
+                $followUpSvc->autoResolveOnTicketClosure(
+                    ticketId:     $ticket->id,
+                    targetStatus: $dto->targetStatus,
+                    actorUserId:  $dto->actorUserId,
+                    ipAddress:    $dto->ipAddress,
+                    userAgent:    $dto->userAgent,
+                    nowUtc:       $now,
+                );
+            } elseif ($dto->followUpDueAtUtc !== null && $effectiveRole->isStaff() && !$effectiveRole->isReadOnly()) {
+                $fuCfg = $followUpSvc->getConfiguration();
+                $followUpSvc->setOrUpdateFollowUp(new SetTicketFollowUpDto(
+                    ticketId:        $ticket->id,
+                    dueAtUtc:        $dto->followUpDueAtUtc,
+                    note:            $dto->followUpNote,
+                    autoResumeOnDue: $dto->followUpAutoResume ?? $fuCfg->defaultAutoResume,
+                    cancelOnReply:   $dto->followUpCancelOnReply ?? $fuCfg->defaultCancelOnReply,
+                    actorUserId:     $dto->actorUserId,
+                    actorRole:       $effectiveRole,
+                    ipAddress:       $dto->ipAddress,
+                    userAgent:       $dto->userAgent,
+                ), skipAccessCheck: true);
             }
 
             if ($cleanComment !== '') {
@@ -1477,6 +1528,24 @@ final readonly class TicketService
                 }
             } catch (Throwable) {}
 
+            // Eingehende verifizierte Antworten (Melder, Mitmelder, known_contact) heben optional aktive Wiedervorlagen auf (F-122)
+            if (!$effectiveIsInternal) {
+                $replyParticipantRole = $dto->isEmail
+                    ? ($dto->participantRole ?? 'requester')
+                    : (($isAnyRequester && (!$dto->authorRole->isStaff() || !$hasRegularStaffAccess)) ? 'requester' : 'staff');
+                if (in_array($replyParticipantRole, ['requester', 'co_requester', 'known_contact'], true)) {
+                    $this->resolveFollowUpService()->handleIncomingExternalReply(
+                        ticketId:        $ticket->id,
+                        actorUserId:     $dto->authorId > 0 ? $dto->authorId : null,
+                        participantRole: $replyParticipantRole,
+                        actorName:       $authorName,
+                        ipAddress:       $dto->ipAddress,
+                        userAgent:       $dto->userAgent,
+                        nowUtc:          $now,
+                    );
+                }
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->authorId,
                 entityType:  'ticket',
@@ -1922,6 +1991,24 @@ final readonly class TicketService
         } catch (Throwable) {
             return false;
         }
+    }
+
+    private function resolveFollowUpService(): TicketFollowUpService
+    {
+        if ($this->followUpService !== null) {
+            return $this->followUpService;
+        }
+
+        return new TicketFollowUpService(
+            pdo:                     $this->pdo,
+            ticketRepository:        $this->ticketRepository,
+            slaRepository:           $this->slaRepository,
+            userRepository:          $this->userRepository,
+            auditLogger:             $this->auditLogger,
+            eventDispatcher:         $this->eventDispatcher,
+            clock:                   $this->clock,
+            serviceCenterRepository: $this->serviceCenterRepository,
+        );
     }
 
     private function assertStaffCenterWriteAccess(Ticket $ticket, int $actorUserId, UserRole $actorRole): void

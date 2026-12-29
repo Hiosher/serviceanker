@@ -13,6 +13,8 @@ use App\Enums\SystemModule;
 use App\Repositories\ContractPolicyRepository;
 use App\Repositories\MajorIncidentRepository;
 use App\Repositories\PermissionGrantRequestRepository;
+use App\Repositories\ServiceCenterRepository;
+use App\Repositories\UserRepository;
 use Closure;
 use Throwable;
 
@@ -39,6 +41,8 @@ final class NavigationService
     private Closure $pendingDualControlCounter;
     /** @var Closure(): int */
     private Closure $openContractViolationsCounter;
+    /** @var Closure(int, string): int */
+    private Closure $dueFollowUpsCounter;
 
     /** @var array<string, bool> */
     private array $moduleCache = [];
@@ -48,6 +52,7 @@ final class NavigationService
      * @param (Closure(int): bool)|null    $mimResponderChecker            Prüft, ob der Benutzer Responder eines offenen Major Incidents ist.
      * @param (Closure(): int)|null        $pendingDualControlCounter      Liefert die Anzahl offener 4-Augen-Freigaben (F-094).
      * @param (Closure(): int)|null        $openContractViolationsCounter  Liefert die Anzahl offener Contract-Policy-Verstöße (F-110).
+     * @param (Closure(int, string): int)|null $dueFollowUpsCounter        Liefert die Anzahl eigener & unzugewiesener fälliger Ticket-Wiedervorlagen (F-122).
      */
     public function __construct(
         ?ModuleManagementService $moduleService = null,
@@ -55,6 +60,7 @@ final class NavigationService
         ?Closure $mimResponderChecker = null,
         ?Closure $pendingDualControlCounter = null,
         ?Closure $openContractViolationsCounter = null,
+        ?Closure $dueFollowUpsCounter = null,
     ) {
         $this->moduleService       = $moduleService ?? new ModuleManagementService();
         $this->permissionChecker   = $permissionChecker ?? static fn (string $permission): bool => Session::hasPermission($permission);
@@ -75,6 +81,32 @@ final class NavigationService
         $this->openContractViolationsCounter = $openContractViolationsCounter ?? static function (): int {
             try {
                 return (new ContractPolicyRepository(Database::getConnection()))->countOpenViolations();
+            } catch (Throwable) {
+                return 0;
+            }
+        };
+        $this->dueFollowUpsCounter = $dueFollowUpsCounter ?? static function (int $userId, string $roleSlug): int {
+            try {
+                if ($userId <= 0) {
+                    return 0;
+                }
+                $pdo = Database::getConnection();
+                $userRepo = new UserRepository($pdo);
+                $user = $userRepo->findById($userId);
+                if ($user === null || !$user->isActive || !$user->role->isStaff() || $user->role->isReadOnly()) {
+                    return 0;
+                }
+                $centerRepo = new ServiceCenterRepository($pdo);
+                $allowedCenterIds = null;
+                if (!$user->isSystemAdmin()) {
+                    $perms = $userRepo->findPermissionSlugsByRoleId($user->roleId);
+                    if (!in_array('service_center.view_all', $perms, true)) {
+                        $centers = $centerRepo->findCentersForUser($userId);
+                        $allowedCenterIds = array_map(static fn($c): int => $c->id, $centers);
+                    }
+                }
+                $fuService = new TicketFollowUpService(pdo: $pdo, userRepository: $userRepo, serviceCenterRepository: $centerRepo);
+                return $fuService->countDueForStaffUser($userId, $allowedCenterIds, includeAllInCenter: false);
             } catch (Throwable) {
                 return 0;
             }
@@ -102,14 +134,26 @@ final class NavigationService
             $openContractViolationsCount = max(0, ($this->openContractViolationsCounter)());
         }
 
+        $userId = (int) Session::get('user_id', 0);
+        $dueFollowUpsCount = 0;
+        if (
+            !$isRevisor
+            && $userId > 0
+            && $this->module(SystemModule::TICKETING)
+            && ($roleSlug === 'admin' || ($this->permissionChecker)('ticket.work') || ($this->permissionChecker)('ticket.view.all'))
+        ) {
+            $dueFollowUpsCount = max(0, ($this->dueFollowUpsCounter)($userId, $roleSlug));
+        }
+
         return $this->buildForContext(new NavigationContextDto(
             currentPath:                 is_string($path) && $path !== '' ? $path : '/',
             currentTab:                  is_string($tab) ? $tab : '',
             roleSlug:                    $roleSlug,
-            userId:                      (int) Session::get('user_id', 0),
+            userId:                      $userId,
             isReadOnlyRevisor:           $isRevisor,
             pendingDualControlCount:     $pendingDualControlCount,
             openContractViolationsCount: $openContractViolationsCount,
+            dueFollowUpsCount:           $dueFollowUpsCount,
         ));
     }
 
@@ -183,7 +227,11 @@ final class NavigationService
         $groups[] = new NavigationGroupDto('overview', Translator::trans('navigation.groups.overview'), 'grid', $items);
 
         if ($ticketing) {
-            $items = [new NavigationItemDto(Translator::trans('navigation.items.all_tickets'), '/tickets', $path === '/tickets')];
+            $followUpBadge = (!$isRevisor && $ctx->dueFollowUpsCount > 0) ? $ctx->dueFollowUpsCount : null;
+            $followUpTitle = $followUpBadge !== null
+                ? Translator::trans('navigation.due_follow_ups_title', ['count' => $followUpBadge])
+                : null;
+            $items = [new NavigationItemDto(Translator::trans('navigation.items.all_tickets'), '/tickets', $path === '/tickets', $followUpBadge, $followUpTitle)];
             if ($this->can('ticket.create')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.report_incident'), '/tickets/create-incident', $path === '/tickets/create-incident');
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.service_catalog'), '/tickets/create-request', $path === '/tickets/create-request');
@@ -303,7 +351,10 @@ final class NavigationService
                 $isContractHealth = str_starts_with($path, '/contracts/health');
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.contracts'), '/contracts', str_starts_with($path, '/contracts') && !$isContractHealth);
                 $healthBadge = $ctx->openContractViolationsCount > 0 ? $ctx->openContractViolationsCount : null;
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.contract_health'), '/contracts/health', $isContractHealth, $healthBadge);
+                $healthTitle = $healthBadge !== null
+                    ? Translator::trans('navigation.contract_violations_title', ['count' => $healthBadge])
+                    : null;
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.contract_health'), '/contracts/health', $isContractHealth, $healthBadge, $healthTitle);
             }
             if ($this->can('license.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.licenses_sam'), '/licenses', str_starts_with($path, '/licenses'));
@@ -487,11 +538,15 @@ final class NavigationService
                 $rolesBadge = (!$isRevisor && $ctx->pendingDualControlCount > 0 && ($isAdmin || $this->can('role.manage', 'system.settings')))
                     ? $ctx->pendingDualControlCount
                     : null;
+                $rolesTitle = $rolesBadge !== null
+                    ? Translator::trans('navigation.pending_dual_control_title', ['count' => $rolesBadge])
+                    : null;
                 $items[] = new NavigationItemDto(
                     Translator::trans('navigation.items.roles_permissions'),
                     '/admin/roles',
                     str_starts_with($path, '/admin/roles'),
-                    $rolesBadge
+                    $rolesBadge,
+                    $rolesTitle
                 );
             }
             if ($canSeeOrgPositionsFallback) {

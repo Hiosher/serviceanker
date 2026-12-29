@@ -154,6 +154,8 @@ $router->post('/admin/change-templates/{id}/delete', [\App\Controllers\Admin\Cha
 $router->get('/tickets/ref/{number}', [TicketController::class, 'resolveByNumber'], [AuthMiddleware::class, 'module:ticketing']);
 $router->get('/tickets/{id}', [TicketController::class, 'show'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/status', [TicketController::class, 'changeStatus'], [AuthMiddleware::class, 'module:ticketing']);
+$router->post('/tickets/{id}/follow-up', [TicketController::class, 'saveFollowUp'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
+$router->post('/tickets/{id}/follow-up/resolve', [TicketController::class, 'resolveFollowUp'], [AuthMiddleware::class, 'can:ticket.work', 'module:ticketing']);
 $router->post('/tickets/{id}/auto-close-exempt', [TicketController::class, 'toggleAutoCloseExempt'], [AuthMiddleware::class, 'module:ticketing']);
 $router->post('/tickets/{id}/assign', [TicketController::class, 'assign'], [AuthMiddleware::class, 'can:ticket.assign', 'module:ticketing']);
 $router->post('/tickets/{id}/priority', [TicketController::class, 'overridePriority'], [AuthMiddleware::class, 'can:sla.override', 'module:ticketing']);
@@ -578,6 +580,7 @@ $router->post('/admin/settings/documentation/visibility', [SystemSettingsControl
 $router->post('/admin/settings/transitions', [SystemSettingsController::class, 'saveTransitions'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
 $router->post('/admin/settings/transitions/reset', [SystemSettingsController::class, 'resetTransitions'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
 $router->post('/admin/settings/transitions/auto-close', [SystemSettingsController::class, 'saveAutoClose'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
+$router->post('/admin/settings/transitions/follow-up', [SystemSettingsController::class, 'saveFollowUp'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
 $router->post('/admin/settings/procurement-pdf', [SystemSettingsController::class, 'saveProcurementPdf'], [AuthMiddleware::class, 'can:system.settings']);
 $router->post('/admin/settings/appearance', [SystemSettingsController::class, 'saveAppearance'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/settings/appearance/export', [SystemSettingsController::class, 'exportAppearanceJson'], [AuthMiddleware::class, 'can:system.settings']);

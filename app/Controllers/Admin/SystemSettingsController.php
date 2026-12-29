@@ -25,6 +25,7 @@ use App\DTOs\SaveHttpsEnforcementDto;
 use App\DTOs\SaveSslCertificateDto;
 use App\DTOs\TicketAutoCloseConfigDto;
 use App\DTOs\TicketAutoClosePreviewDto;
+use App\DTOs\TicketFollowUpConfigDto;
 use App\DTOs\TicketStateMachineConfigDto;
 use App\DTOs\UpdateLocalizationSettingsDto;
 use App\DTOs\UpdateMaintenanceScheduleDto;
@@ -52,6 +53,7 @@ use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
 use App\Services\SystemHealthService;
 use App\Services\TicketAutoCloseService;
+use App\Services\TicketFollowUpService;
 use App\Services\TicketStateMachine;
 use DomainException;
 use Throwable;
@@ -62,6 +64,7 @@ final class SystemSettingsController
     private ModuleManagementService $moduleService;
     private TicketStateMachine $ticketStateMachine;
     private TicketAutoCloseService $ticketAutoCloseService;
+    private TicketFollowUpService $ticketFollowUpService;
     private AppProcurementPdfService $procurementPdfService;
     private ColorSchemeService $colorSchemeService;
     private BrandingService $brandingService;
@@ -85,6 +88,7 @@ final class SystemSettingsController
         ?LocaleService $localeService = null,
         ?TicketAutoCloseService $ticketAutoCloseService = null,
         ?BrandingService $brandingService = null,
+        ?TicketFollowUpService $ticketFollowUpService = null,
     ) {
         $this->systemHealthService            = $systemHealthService ?? new SystemHealthService();
         $this->maintenanceService             = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
@@ -118,6 +122,21 @@ final class SystemSettingsController
                 );
             } catch (Throwable) {
                 $this->ticketAutoCloseService = new TicketAutoCloseService();
+            }
+        }
+
+        if ($ticketFollowUpService !== null) {
+            $this->ticketFollowUpService = $ticketFollowUpService;
+        } else {
+            try {
+                $pdo = Database::getConnection();
+                $this->ticketFollowUpService = new TicketFollowUpService(
+                    pdo:              $pdo,
+                    ticketRepository: new \App\Repositories\TicketRepository($pdo),
+                    auditLogger:      $auditLogger,
+                );
+            } catch (Throwable) {
+                $this->ticketFollowUpService = new TicketFollowUpService();
             }
         }
 
@@ -319,6 +338,15 @@ final class SystemSettingsController
             $autoClosePreview = new TicketAutoClosePreviewDto(0, 0, 0, 0, 0);
         }
 
+        try {
+            $followUpConfig  = $this->ticketFollowUpService->getConfiguration();
+            $followUpPreview = $this->ticketFollowUpService->getGlobalPreviewCounts();
+        } catch (Throwable $e) {
+            error_log('[SystemSettingsController] Fehler beim Laden der Wiedervorlage-Konfiguration: ' . $e->getMessage());
+            $followUpConfig  = TicketFollowUpService::createDefaultConfig();
+            $followUpPreview = ['scheduled' => 0, 'due' => 0];
+        }
+
         View::render('admin/transitions/index', [
             'pageTitle'                    => Translator::trans('admin_settings.transitions.page_title'),
             'stateMachineConfig'           => $stateMachineConfig,
@@ -328,6 +356,8 @@ final class SystemSettingsController
             'flexibleRequesterTransitions' => TicketStateMachine::getFlexibleDefaultRequesterTransitions(),
             'autoCloseConfig'              => $autoCloseConfig,
             'autoClosePreview'             => $autoClosePreview,
+            'followUpConfig'               => $followUpConfig,
+            'followUpPreview'              => $followUpPreview,
             'allTicketTypes'               => TicketType::cases(),
         ]);
     }
@@ -950,6 +980,42 @@ final class SystemSettingsController
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('admin_settings.transitions.auto_close.flash_save_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/admin/transitions');
+    }
+
+    /**
+     * Speichert die globale Wiedervorlage-Konfiguration unabhängig vom State-Machine-Modus (F-122).
+     */
+    public function saveFollowUp(Request $request): void
+    {
+        $userId = (int) Session::get('user_id', 0);
+
+        $dto = new TicketFollowUpConfigDto(
+            enabled:              !empty($request->input('enabled')),
+            defaultTime:          trim((string) $request->input('default_time', TicketFollowUpService::DEFAULT_TIME)),
+            defaultAutoResume:    !empty($request->input('default_auto_resume')),
+            defaultCancelOnReply: !empty($request->input('default_cancel_on_reply')),
+            mandatoryOnPending:   !empty($request->input('mandatory_on_pending')),
+        );
+
+        try {
+            $saved = $this->ticketFollowUpService->saveConfiguration(
+                dto:         $dto,
+                actorUserId: $userId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+
+            $flashKey = $saved->enabled
+                ? 'admin_settings.transitions.follow_up.flash_saved_enabled'
+                : 'admin_settings.transitions.follow_up.flash_saved_disabled';
+            Session::flash('success', Translator::trans($flashKey));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_settings.transitions.follow_up.flash_save_error', ['message' => $e->getMessage()]));
         }
 
         Response::redirect('/admin/transitions');

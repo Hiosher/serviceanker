@@ -697,6 +697,7 @@ return [
             'add_comment'             => 'Add Comment / Note',
             'send_email'              => 'Send Email to Requester / Recipient',
             'transfer_service_center' => 'Transfer to Service Center',
+            'set_follow_up'           => 'Set Follow-up',
         ],
         'description' => [
             'set_status'              => 'Updates the ticket status according to the ITIL state machine (including optional resolution summary).',
@@ -705,6 +706,7 @@ return [
             'add_comment'             => 'Adds a public comment or internal agent note with resolved placeholders.',
             'send_email'              => 'Sends an outbound email with resolved placeholders via the Service Center mailbox.',
             'transfer_service_center' => 'Transfers the ticket to another Service Center with a full audit trail.',
+            'set_follow_up'           => 'Sets or reschedules an internal ticket follow-up with a relative offset.',
         ],
     ],
     'mail_post_process_action' => [
@@ -796,6 +798,7 @@ return [
             'ticket_status_changed'               => 'Ticket Status Changed',
             'ticket_auto_close_warning'           => 'Reminder Before Automatic Ticket Closure',
             'ticket_auto_closed'                  => 'Ticket Automatically Closed',
+            'ticket_follow_up_due'                => 'Ticket Follow-up Due',
             'ticket_transferred'                  => 'Ticket Transferred to Service Center',
             'ticket_reclassified'                 => 'Ticket Reclassified (New Ticket Number)',
             'ticket_collaborator_added'           => 'Invited to Collaborate on Ticket',
@@ -831,6 +834,7 @@ return [
             'ticket_status_changed'               => 'Informs the requester about status changes (e.g. In Progress, Pending Customer, Resolved).',
             'ticket_auto_close_warning'           => 'Reminds the requester before a resolved ticket is automatically closed after the waiting period.',
             'ticket_auto_closed'                  => 'Informs the requester once a resolved ticket has been closed automatically after the waiting period.',
+            'ticket_follow_up_due'                => 'Notifies the assigned agent (or team leads for unassigned tickets) once a ticket follow-up becomes due.',
             'ticket_transferred'                  => 'Informs the target Service Center about a transferred ticket.',
             'ticket_reclassified'                 => 'Informs requesters and co-requesters when a ticket is reclassified between Incident and Service Request and assigned a new number.',
             'ticket_collaborator_added'           => 'Notifies invited users, groups, IRM positions, or Service Centers about a ticket collaboration request.',
@@ -1039,6 +1043,7 @@ return [
             'ticket_status_changed'               => 'Ticket Status Change',
             'ticket_auto_close_warning'           => 'Ticket: Pre-Closure Warning',
             'ticket_auto_closed'                  => 'Ticket: Automatic Closure',
+            'ticket_follow_up_due'                => 'Ticket: Follow-up Due',
             'ticket_transferred'                  => 'Ticket Transferred to Service Center',
             'ticket_reclassified'                 => 'Ticket: Reclassified (New Ticket Number)',
             'ticket_collaborator_added'           => 'Ticket: Invited to Collaborate',
@@ -1074,6 +1079,7 @@ return [
             'ticket_status_changed'               => 'Informs the requester about status changes including optional note, resolution, and SLA pause.',
             'ticket_auto_close_warning'           => 'One-time reminder email sent to the requester before a resolved ticket is automatically closed.',
             'ticket_auto_closed'                  => 'Closure notification email sent to the requester after a resolved ticket was automatically closed.',
+            'ticket_follow_up_due'                => 'One-time reminder email sent to the assigned agent (or team leads) when an internal ticket follow-up is due.',
             'ticket_transferred'                  => 'Informs the target Service Center when a ticket is transferred.',
             'ticket_reclassified'                 => 'Informs requesters and co-requesters about a ticket reclassification including previous and new ticket numbers and alias notice.',
             'ticket_collaborator_added'           => 'Notifies invited collaborators (person, group, IRM position, or Service Center) with a direct link to the ticket.',
@@ -1167,6 +1173,15 @@ return [
             'service_center' => 'Service Center',
         ],
     ],
+    'ticket_follow_up_status' => [
+        'label' => [
+            'scheduled' => 'Scheduled',
+            'due'       => 'Due',
+            'completed' => 'Completed',
+            'cancelled' => 'Cancelled',
+        ],
+    ],
+
     'ticket_status' => [
         'label' => [
             'new'              => 'New',

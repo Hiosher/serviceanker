@@ -24,6 +24,7 @@ use App\Services\AuditLoggerService;
 use App\Services\AuthService;
 use App\Services\ModuleManagementService;
 use App\Services\StatusPageService;
+use App\Services\TicketFollowUpService;
 use App\Services\TicketService;
 use Throwable;
 
@@ -37,6 +38,7 @@ final readonly class DashboardController
         private ?IrmRepository $irmRepository = null,
         private ?ModuleManagementService $moduleService = null,
         private ?ApprovalHubService $approvalHubService = null,
+        private ?TicketFollowUpService $ticketFollowUpService = null,
     ) {}
 
     /**
@@ -106,10 +108,20 @@ final readonly class DashboardController
             'open_collaborations' => 0,
             'pending_approvals'   => 0,
         ];
+        $dueFollowUpsCount = 0;
         if ($moduleService->isEnabled(SystemModule::TICKETING) && $userId > 0) {
             try {
                 $involvementCounts = $this->ticketService->getInvolvementCountsForUser($userId, $roleSlug);
             } catch (Throwable) {
+            }
+            if (!$isReadOnlyRevisor && ($roleSlug === 'admin' || Session::hasPermission('ticket.work') || $canViewAll)) {
+                try {
+                    $fuSvc = $this->ticketFollowUpService ?? new TicketFollowUpService(pdo: Database::getConnection());
+                    $allowedScIds = $this->ticketService->getAllowedServiceCenterIdsForUser($userId, true);
+                    $dueFollowUpsCount = $fuSvc->countDueForStaffUser($userId, $allowedScIds, includeAllInCenter: false);
+                } catch (Throwable) {
+                    $dueFollowUpsCount = 0;
+                }
             }
         }
 
@@ -307,6 +319,7 @@ final readonly class DashboardController
             'auditLogCount'             => $this->auditLoggerService->countAll(),
             'ticketStats'               => $this->ticketService->getSummaryStatsForUser($userId, $canViewAll, null, $roleSlug),
             'involvementCounts'         => $involvementCounts,
+            'dueFollowUpsCount'         => $dueFollowUpsCount,
             'approvalCounts'            => $approvalCounts,
             'activeMajorIncidentsCount' => $activeMajorIncidentsCount,
             'assetStats'                => $assetStats,

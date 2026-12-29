@@ -50,6 +50,7 @@ final class DatabaseMigrationService
         'sla_pauses',
         'routing_rules',
         'ticket_subtasks',
+        'ticket_follow_ups',
         'org_positions',
         'user_positions',
         'configuration_items',

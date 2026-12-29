@@ -14,6 +14,7 @@ enum MacroActionType: string
     case ADD_COMMENT             = 'add_comment';
     case SEND_EMAIL              = 'send_email';
     case TRANSFER_SERVICE_CENTER = 'transfer_service_center';
+    case SET_FOLLOW_UP           = 'set_follow_up';
 
     public function label(?string $locale = null): string
     {
@@ -34,6 +35,7 @@ enum MacroActionType: string
             self::ADD_COMMENT             => 'file-text',
             self::SEND_EMAIL              => 'mail',
             self::TRANSFER_SERVICE_CENTER => 'corner-up-right',
+            self::SET_FOLLOW_UP           => 'clock',
         };
     }
 
@@ -46,6 +48,7 @@ enum MacroActionType: string
             self::ADD_COMMENT             => 'badge-neutral',
             self::SEND_EMAIL              => 'badge-success',
             self::TRANSFER_SERVICE_CENTER => 'badge-warning',
+            self::SET_FOLLOW_UP           => 'badge-info',
         };
     }
 }

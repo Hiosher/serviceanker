@@ -2,11 +2,13 @@
 declare(strict_types=1);
 use App\DTOs\SlaMetricsDto;
 use App\DTOs\TicketCustomFieldsViewDto;
+use App\DTOs\TicketFollowUpConfigDto;
 use App\DTOs\TicketReclassificationEligibilityDto;
 use App\Enums\ApprovalStatus;
 use App\Enums\ChangePhase;
 use App\Enums\TicketCollaborationStatus;
 use App\Enums\TicketCollaborationTargetType;
+use App\Enums\TicketFollowUpStatus;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\UserRole;
@@ -20,6 +22,7 @@ use App\Models\TicketAttachment;
 use App\Models\TicketCollaboration;
 use App\Models\TicketComment;
 use App\Models\TicketEmail;
+use App\Models\TicketFollowUp;
 use App\Models\TicketNumberAlias;
 use App\Models\TicketSubtask;
 use App\Models\TicketWorkflowStep;
@@ -78,6 +81,26 @@ if (!empty($approvals)) {
 }
 $initialInboundEmail  = $initialInboundEmail ?? null;
 $threadEmails         = $threadEmails ?? [];
+$followUpConfig       = ($followUpConfig ?? null) instanceof TicketFollowUpConfigDto
+    ? $followUpConfig
+    : new TicketFollowUpConfigDto(true, '09:00', true, true, false);
+$activeFollowUp       = ($activeFollowUp ?? null) instanceof TicketFollowUp ? $activeFollowUp : null;
+$followUpHistory      = is_array($followUpHistory ?? null) ? $followUpHistory : [];
+$followUpPresets      = is_array($followUpPresets ?? null) ? $followUpPresets : [];
+$canViewFollowUp      = !empty($canViewFollowUp) && $followUpConfig->enabled;
+$canManageFollowUp    = !empty($canManageFollowUp) && $followUpConfig->enabled;
+$activeFollowUpLocalInput = '';
+if ($activeFollowUp !== null) {
+    $fuDisplayTzName = (string) \App\Core\Env::get('APP_DISPLAY_TIMEZONE', 'Europe/Berlin');
+    try {
+        $fuDisplayTz = new \DateTimeZone($fuDisplayTzName);
+    } catch (\Throwable) {
+        $fuDisplayTz = new \DateTimeZone('Europe/Berlin');
+    }
+    $activeFollowUpLocalInput = $activeFollowUp->dueAt->setTimezone($fuDisplayTz)->format('Y-m-d\TH:i');
+} elseif (isset($followUpPresets[2]['due_at_local_input'])) {
+    $activeFollowUpLocalInput = (string) $followUpPresets[2]['due_at_local_input'];
+}
 $emailsByCommentId    = $emailsByCommentId ?? [];
 $cannedResponses            = $cannedResponses ?? [];
 $availableMacros            = $availableMacros ?? [];
@@ -443,6 +466,50 @@ if ($catalogItem !== null) {
                             <small class="text-muted">
                                 <?= _e('tickets.show.resolved_on', ['datetime' => format_datetime($ticket->resolvedAt, true)]) ?>
                             </small>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($canViewFollowUp && $activeFollowUp !== null && $activeFollowUp->isDue()): ?>
+                    <div class="ticket-follow-up-banner is-due mt-md" role="status">
+                        <div class="ticket-follow-up-banner-body">
+                            <div class="ticket-follow-up-banner-title">
+                                <?= svg_icon('clock', ['class' => 'icon text-danger']) ?>
+                                <strong><?= _e('tickets.follow_up.banner_due_title', ['datetime' => format_datetime($activeFollowUp->dueAt)]) ?></strong>
+                                <span class="badge badge-danger"><?= _e('tickets.follow_up.badge_due') ?></span>
+                            </div>
+                            <?php if ($activeFollowUp->note !== null): ?>
+                                <div class="text-sm"><?= e($activeFollowUp->note) ?></div>
+                            <?php endif; ?>
+                            <div class="text-xs text-muted"><?= _e('tickets.follow_up.banner_due_hint') ?></div>
+                        </div>
+                        <?php if ($canManageFollowUp): ?>
+                            <div class="ticket-follow-up-banner-actions">
+                                <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up/resolve" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="mode" value="complete">
+                                    <button type="submit" class="btn btn-secondary btn-sm">
+                                        <?= svg_icon('check') ?> <?= _e('tickets.follow_up.btn_complete') ?>
+                                    </button>
+                                </form>
+                                <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="quick_preset" value="tomorrow">
+                                    <button type="submit" class="btn btn-outline btn-sm">
+                                        <?= _e('tickets.follow_up.btn_snooze_1d') ?>
+                                    </button>
+                                </form>
+                                <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="quick_preset" value="plus_1_week">
+                                    <button type="submit" class="btn btn-outline btn-sm">
+                                        <?= _e('tickets.follow_up.btn_snooze_1w') ?>
+                                    </button>
+                                </form>
+                                <button type="button" class="btn btn-outline btn-sm" data-open-ticket-drawer="follow_up">
+                                    <?= svg_icon('edit') ?> <?= _e('tickets.follow_up.btn_edit') ?>
+                                </button>
+                            </div>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
@@ -1323,6 +1390,57 @@ if ($catalogItem !== null) {
                                 </div>
                             </div>
 
+                            <?php if ($canManageFollowUp): ?>
+                                <div class="ticket-follow-up-inline-box mb-md"
+                                     id="email-follow-up-box"
+                                     data-mandatory-on-pending="<?= $followUpConfig->mandatoryOnPending ? '1' : '0' ?>"
+                                     data-has-scheduled="<?= ($activeFollowUp !== null && $activeFollowUp->isScheduled()) ? '1' : '0' ?>">
+                                    <div class="flex-between items-center mb-xs">
+                                        <label for="email-follow-up-due-at" class="text-sm text-bold mb-none">
+                                            <?= svg_icon('calendar', ['class' => 'icon']) ?>
+                                            <?= _e('tickets.follow_up.inline_heading') ?>
+                                            <span id="email-follow-up-required-star" class="text-danger is-hidden">*</span>
+                                        </label>
+                                        <div class="ticket-follow-up-presets">
+                                            <?php foreach ($followUpPresets as $preset): ?>
+                                                <button type="button"
+                                                        class="btn btn-outline ticket-follow-up-preset-btn"
+                                                        data-follow-up-preset-target="email-follow-up-due-at"
+                                                        data-follow-up-preset-value="<?= e((string) $preset['due_at_local_input']) ?>"
+                                                        title="<?= e((string) $preset['formatted']) ?>">
+                                                    <?= e((string) $preset['label']) ?>
+                                                </button>
+                                            <?php endforeach; ?>
+                                            <button type="button"
+                                                    class="btn btn-outline ticket-follow-up-preset-btn"
+                                                    data-follow-up-preset-target="email-follow-up-due-at"
+                                                    data-follow-up-preset-value="">
+                                                <?= _e('tickets.follow_up.btn_clear_date') ?>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="grid-two-col">
+                                        <div class="form-group mb-none">
+                                            <label for="email-follow-up-due-at" class="text-xs text-muted"><?= _e('tickets.follow_up.due_at_label') ?></label>
+                                            <input type="datetime-local"
+                                                   id="email-follow-up-due-at"
+                                                   name="follow_up_due_at"
+                                                   class="form-control form-control-sm"
+                                                   value="">
+                                        </div>
+                                        <div class="form-group mb-none">
+                                            <label for="email-follow-up-note" class="text-xs text-muted"><?= _e('tickets.follow_up.note_label') ?></label>
+                                            <input type="text"
+                                                   id="email-follow-up-note"
+                                                   name="follow_up_note"
+                                                   class="form-control form-control-sm"
+                                                   maxlength="500"
+                                                   placeholder="<?= _e('tickets.follow_up.note_placeholder_short') ?>">
+                                        </div>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+
                             <div>
                                 <button type="submit" id="btn-submit-email" class="btn btn-primary"><?= _e('tickets.show.btn_send_email') ?></button>
                             </div>
@@ -1531,6 +1649,119 @@ if ($catalogItem !== null) {
                                     <?php endforeach; ?>
                                 </ul>
                             </div>
+                        <?php endif; ?>
+                    </div>
+                </details>
+            <?php endif; ?>
+
+            <?php if ($canViewFollowUp): ?>
+                <details class="card card-collapsible" <?= $activeFollowUp !== null ? 'open' : '' ?>>
+                    <summary class="card-header cursor-pointer flex-between">
+                        <div class="card-summary-left">
+                            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                            <strong><?= _e('tickets.follow_up.sidebar_heading') ?></strong>
+                        </div>
+                        <div class="card-summary-right">
+                            <?php if ($activeFollowUp !== null): ?>
+                                <span class="badge <?= e($activeFollowUp->status->badgeClass()) ?>">
+                                    <?= e($activeFollowUp->status->label()) ?>
+                                </span>
+                            <?php else: ?>
+                                <span class="badge badge-neutral"><?= _e('tickets.follow_up.badge_none') ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </summary>
+                    <div class="card-collapsible-content">
+                        <?php if ($activeFollowUp !== null): ?>
+                            <dl class="meta-list mb-sm">
+                                <dt><?= _e('tickets.follow_up.due_at_label') ?></dt>
+                                <dd class="text-mono text-bold<?= $activeFollowUp->isDue() ? ' text-danger' : '' ?>">
+                                    <?= e(format_datetime($activeFollowUp->dueAt)) ?>
+                                </dd>
+                                <?php if ($activeFollowUp->note !== null): ?>
+                                    <dt><?= _e('tickets.follow_up.note_label') ?></dt>
+                                    <dd><?= e($activeFollowUp->note) ?></dd>
+                                <?php endif; ?>
+                                <dt><?= _e('tickets.follow_up.options_label') ?></dt>
+                                <dd class="inline-cluster gap-xs">
+                                    <span class="badge <?= $activeFollowUp->autoResumeOnDue ? 'badge-info' : 'badge-neutral' ?>">
+                                        <?= $activeFollowUp->autoResumeOnDue ? _e('tickets.follow_up.opt_auto_resume_on') : _e('tickets.follow_up.opt_auto_resume_off') ?>
+                                    </span>
+                                    <span class="badge <?= $activeFollowUp->cancelOnReply ? 'badge-info' : 'badge-neutral' ?>">
+                                        <?= $activeFollowUp->cancelOnReply ? _e('tickets.follow_up.opt_cancel_on_reply_on') : _e('tickets.follow_up.opt_cancel_on_reply_off') ?>
+                                    </span>
+                                </dd>
+                                <?php if ($activeFollowUp->createdByName !== null): ?>
+                                    <dt><?= _e('tickets.follow_up.set_by_label') ?></dt>
+                                    <dd><?= e($activeFollowUp->updatedByName ?? $activeFollowUp->createdByName) ?></dd>
+                                <?php endif; ?>
+                            </dl>
+
+                            <?php if ($canManageFollowUp): ?>
+                                <div class="inline-cluster gap-xs mb-sm">
+                                    <button type="button" class="btn btn-outline btn-sm" data-open-ticket-drawer="follow_up">
+                                        <?= svg_icon('edit') ?> <?= _e('tickets.follow_up.btn_edit') ?>
+                                    </button>
+                                    <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up" class="inline-form">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <input type="hidden" name="quick_preset" value="tomorrow">
+                                        <button type="submit" class="btn btn-outline btn-sm"><?= _e('tickets.follow_up.btn_snooze_1d') ?></button>
+                                    </form>
+                                    <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up" class="inline-form">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <input type="hidden" name="quick_preset" value="plus_1_week">
+                                        <button type="submit" class="btn btn-outline btn-sm"><?= _e('tickets.follow_up.btn_snooze_1w') ?></button>
+                                    </form>
+                                    <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up/resolve" class="inline-form">
+                                        <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                        <input type="hidden" name="mode" value="complete">
+                                        <button type="submit" class="btn btn-secondary btn-sm">
+                                            <?= svg_icon('check') ?> <?= _e('tickets.follow_up.btn_complete') ?>
+                                        </button>
+                                    </form>
+                                </div>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <p class="text-muted text-sm mb-sm"><?= _e('tickets.follow_up.sidebar_empty') ?></p>
+                            <?php if ($canManageFollowUp): ?>
+                                <button type="button" class="btn btn-outline btn-sm" data-open-ticket-drawer="follow_up">
+                                    <?= svg_icon('calendar') ?> <?= _e('tickets.follow_up.btn_set') ?>
+                                </button>
+                            <?php endif; ?>
+                        <?php endif; ?>
+
+                        <?php if ($followUpHistory !== []): ?>
+                            <details class="mt-sm">
+                                <summary class="cursor-pointer text-xs text-muted text-bold">
+                                    <?= _e('tickets.follow_up.history_summary', ['count' => count($followUpHistory)]) ?>
+                                </summary>
+                                <ul class="ticket-follow-up-history">
+                                    <?php foreach ($followUpHistory as $histFu): ?>
+                                        <li class="ticket-follow-up-history-item">
+                                            <div class="flex-between items-center gap-xs">
+                                                <span class="text-mono text-bold"><?= e(format_datetime($histFu->dueAt)) ?></span>
+                                                <span class="badge <?= e($histFu->status->badgeClass()) ?>"><?= e($histFu->status->label()) ?></span>
+                                            </div>
+                                            <?php if ($histFu->note !== null): ?>
+                                                <div class="text-muted"><?= e($histFu->note) ?></div>
+                                            <?php endif; ?>
+                                            <div class="text-muted text-xs">
+                                                <?php if ($histFu->rescheduleCount > 0): ?>
+                                                    <?= _e('tickets.follow_up.history_rescheduled_count', ['count' => $histFu->rescheduleCount]) ?> &middot;
+                                                <?php endif; ?>
+                                                <?php if ($histFu->resolutionReason !== null): ?>
+                                                    <?= _e('tickets.follow_up.reason.' . $histFu->resolutionReason) ?>
+                                                    <?php if ($histFu->resolvedAt !== null): ?>
+                                                        (<?= e(format_datetime($histFu->resolvedAt)) ?>)
+                                                    <?php endif; ?>
+                                                <?php else: ?>
+                                                    <?= e(format_datetime($histFu->createdAt)) ?>
+                                                <?php endif; ?>
+                                            </div>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </details>
                         <?php endif; ?>
                     </div>
                 </details>
@@ -2684,7 +2915,7 @@ if ($catalogItem !== null) {
     $canTransferSc = !$isReadOnly && $hasStaffCenterAccess && \App\Core\Session::hasPermission('ticket.transfer_center') && !empty($serviceCenters);
     $canExecuteMacro = !$isReadOnly && $hasStaffCenterAccess && $isCannedMacrosModuleEnabled && \App\Core\Session::hasPermission('macro.use') && !empty($availableMacros);
     ?>
-    <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval || $canReclassify): ?>
+    <?php if ($canChangeStatus || $canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval || $canReclassify || $canManageFollowUp): ?>
         <div class="ticket-sticky-footer-wrap" id="ticket-action-bar-wrap">
             <!-- Ausklappbarer Drawer für Aktions-Panels (Status-Details, Zuweisen, Service-Center, Hinzuziehen, Genehmigung, Makros) -->
             <div class="ticket-sticky-footer-drawer" id="ticket-action-drawer">
@@ -2737,10 +2968,155 @@ if ($catalogItem !== null) {
                             </div>
                         <?php endif; ?>
 
+                        <?php if ($canManageFollowUp): ?>
+                            <div id="status-drawer-follow-up-box"
+                                 class="ticket-follow-up-inline-box mb-sm is-hidden"
+                                 data-mandatory-on-pending="<?= $followUpConfig->mandatoryOnPending ? '1' : '0' ?>"
+                                 data-has-scheduled="<?= ($activeFollowUp !== null && $activeFollowUp->isScheduled()) ? '1' : '0' ?>">
+                                <div class="flex-between items-center mb-xs">
+                                    <label for="status_follow_up_due_at" class="text-sm text-bold mb-none">
+                                        <?= svg_icon('calendar', ['class' => 'icon']) ?>
+                                        <?= _e('tickets.follow_up.inline_heading') ?>
+                                        <span id="status-follow-up-required-star" class="text-danger is-hidden">*</span>
+                                    </label>
+                                    <div class="ticket-follow-up-presets">
+                                        <?php foreach ($followUpPresets as $preset): ?>
+                                            <button type="button"
+                                                    class="btn btn-outline ticket-follow-up-preset-btn"
+                                                    data-follow-up-preset-target="status_follow_up_due_at"
+                                                    data-follow-up-preset-value="<?= e((string) $preset['due_at_local_input']) ?>"
+                                                    title="<?= e((string) $preset['formatted']) ?>">
+                                                <?= e((string) $preset['label']) ?>
+                                            </button>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </div>
+                                <div class="grid-two-col">
+                                    <div class="form-group mb-none">
+                                        <label for="status_follow_up_due_at" class="text-xs text-muted"><?= _e('tickets.follow_up.due_at_label') ?></label>
+                                        <input form="form-sticky-status"
+                                               type="datetime-local"
+                                               id="status_follow_up_due_at"
+                                               name="follow_up_due_at"
+                                               class="form-control form-control-sm"
+                                               value="">
+                                    </div>
+                                    <div class="form-group mb-none">
+                                        <label for="status_follow_up_note" class="text-xs text-muted"><?= _e('tickets.follow_up.note_label') ?></label>
+                                        <input form="form-sticky-status"
+                                               type="text"
+                                               id="status_follow_up_note"
+                                               name="follow_up_note"
+                                               class="form-control form-control-sm"
+                                               maxlength="500"
+                                               placeholder="<?= _e('tickets.follow_up.note_placeholder_short') ?>">
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
                         <div class="ticket-drawer-actions">
                             <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-status-drawer" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
                             <button type="submit" form="form-sticky-status" class="btn btn-primary btn-sm"><?= _e('tickets.show.drawer_status_submit') ?></button>
                         </div>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($canManageFollowUp): ?>
+                    <div id="drawer-panel-follow-up"
+                         class="ticket-drawer-panel ticket-drawer-panel-right ticket-drawer-panel-wide is-hidden"
+                         data-use-hidden-class="1">
+                        <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up" id="form-sticky-follow-up" class="form-stack">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                            <div class="flex-between items-center mb-sm">
+                                <h4 class="ticket-drawer-title">
+                                    <?= svg_icon('calendar') ?>
+                                    <?= $activeFollowUp !== null ? _e('tickets.follow_up.drawer_heading_edit') : _e('tickets.follow_up.drawer_heading_create') ?>
+                                </h4>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-close-follow-up-drawer" data-close-ticket-drawer="true" title="<?= _e('tickets.common.close') ?>">&times; <?= _e('tickets.common.close') ?></button>
+                            </div>
+
+                            <div class="form-group mb-sm">
+                                <span class="text-xs text-muted text-bold"><?= _e('tickets.follow_up.presets_label') ?></span>
+                                <div class="ticket-follow-up-presets mt-xs">
+                                    <?php foreach ($followUpPresets as $preset): ?>
+                                        <button type="button"
+                                                class="btn btn-outline ticket-follow-up-preset-btn"
+                                                data-follow-up-preset-target="follow_up_due_at"
+                                                data-follow-up-preset-value="<?= e((string) $preset['due_at_local_input']) ?>"
+                                                title="<?= e((string) $preset['formatted']) ?>">
+                                            <?= e((string) $preset['label']) ?>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+
+                            <div class="grid-two-col mb-sm">
+                                <div class="form-group mb-none">
+                                    <label for="follow_up_due_at" class="text-sm text-bold"><?= _e('tickets.follow_up.due_at_label') ?> <span class="text-danger">*</span></label>
+                                    <input type="datetime-local"
+                                           id="follow_up_due_at"
+                                           name="due_at"
+                                           class="form-control"
+                                           required
+                                           value="<?= e($activeFollowUpLocalInput) ?>">
+                                </div>
+                                <div class="form-group mb-none">
+                                    <label for="follow_up_note" class="text-sm text-bold"><?= _e('tickets.follow_up.note_label') ?></label>
+                                    <input type="text"
+                                           id="follow_up_note"
+                                           name="note"
+                                           class="form-control"
+                                           maxlength="500"
+                                           value="<?= e($activeFollowUp?->note ?? '') ?>"
+                                           placeholder="<?= _e('tickets.follow_up.note_placeholder') ?>">
+                                </div>
+                            </div>
+
+                            <div class="inline-cluster gap-md mb-sm">
+                                <label class="inline-cluster gap-xs text-sm">
+                                    <input type="checkbox"
+                                           name="auto_resume_on_due"
+                                           value="1"
+                                           <?= ($activeFollowUp !== null ? $activeFollowUp->autoResumeOnDue : $followUpConfig->defaultAutoResume) ? 'checked' : '' ?>>
+                                    <span><?= _e('tickets.follow_up.checkbox_auto_resume') ?></span>
+                                </label>
+                                <label class="inline-cluster gap-xs text-sm">
+                                    <input type="checkbox"
+                                           name="cancel_on_reply"
+                                           value="1"
+                                           <?= ($activeFollowUp !== null ? $activeFollowUp->cancelOnReply : $followUpConfig->defaultCancelOnReply) ? 'checked' : '' ?>>
+                                    <span><?= _e('tickets.follow_up.checkbox_cancel_on_reply') ?></span>
+                                </label>
+                            </div>
+
+                            <div class="ticket-drawer-actions">
+                                <button type="button" class="btn btn-outline btn-sm" data-close-ticket-drawer="true"><?= _e('tickets.common.cancel') ?></button>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    <?= svg_icon('check') ?> <?= $activeFollowUp !== null ? _e('tickets.follow_up.btn_update') : _e('tickets.follow_up.btn_save') ?>
+                                </button>
+                            </div>
+                        </form>
+
+                        <?php if ($activeFollowUp !== null): ?>
+                            <div class="flex-end gap-xs mt-sm">
+                                <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up/resolve" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="mode" value="complete">
+                                    <button type="submit" class="btn btn-secondary btn-sm">
+                                        <?= svg_icon('check') ?> <?= _e('tickets.follow_up.btn_complete') ?>
+                                    </button>
+                                </form>
+                                <form method="post" action="/tickets/<?= (int) $ticket->id ?>/follow-up/resolve" class="inline-form">
+                                    <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                                    <input type="hidden" name="mode" value="cancel">
+                                    <button type="submit" class="btn btn-outline btn-sm text-danger">
+                                        <?= svg_icon('x') ?> <?= _e('tickets.follow_up.btn_cancel') ?>
+                                    </button>
+                                </form>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
 
@@ -2830,6 +3206,15 @@ if ($catalogItem !== null) {
                                             <span><?= _e('tickets.co_requesters.transfer_action_keep') ?></span>
                                         </label>
                                     </div>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($activeFollowUp !== null): ?>
+                                <div class="form-group mt-sm mb-none">
+                                    <label class="inline-cluster gap-xs text-sm">
+                                        <input type="checkbox" name="remove_follow_up" value="1">
+                                        <span><?= _e('tickets.follow_up.transfer_remove_checkbox', ['datetime' => format_datetime($activeFollowUp->dueAt)]) ?></span>
+                                    </label>
                                 </div>
                             <?php endif; ?>
 
@@ -3336,7 +3721,8 @@ if ($catalogItem !== null) {
                                 <?php foreach ($allowedNextStatuses as $nextStatus): ?>
                                     <option value="<?= e($nextStatus->value) ?>"
                                             data-requires-resolution="<?= $nextStatus->requiresResolutionSummary() ? '1' : '0' ?>"
-                                            data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>">
+                                            data-requires-comment="<?= $nextStatus->pausesSla() || ($ticket->status === TicketStatus::RESOLVED && $nextStatus === TicketStatus::IN_PROGRESS) ? '1' : '0' ?>"
+                                            data-pauses-sla="<?= $nextStatus->pausesSla() ? '1' : '0' ?>">
                                         <?= e($nextStatus->label()) ?>
                                         <?= $nextStatus->pausesSla() ? _e('tickets.show.sticky_status_paused_suffix') : '' ?>
                                     </option>
@@ -3354,8 +3740,21 @@ if ($catalogItem !== null) {
                         <?php endif; ?>
                     <?php endif; ?>
 
-                    <?php if ($canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval): ?>
+                    <?php if ($canAssign || $canTransferSc || $canExecuteMacro || $canCollaborate || $canRequestApproval || $canManageFollowUp): ?>
                         <div class="ticket-sticky-bar-secondary">
+                            <?php if ($canManageFollowUp): ?>
+                                <button type="button" id="btn-toggle-follow-up-drawer" class="btn btn-outline btn-sm ticket-drawer-toggle" aria-expanded="false" title="<?= _e('tickets.follow_up.sticky_btn_title') ?>">
+                                    <?= svg_icon($activeFollowUp !== null && $activeFollowUp->isDue() ? 'clock' : 'calendar') ?>
+                                    <span><?= _e('tickets.follow_up.sticky_btn') ?></span>
+                                    <?php if ($activeFollowUp !== null): ?>
+                                        <span class="badge <?= e($activeFollowUp->status->badgeClass()) ?>">
+                                            <?= $activeFollowUp->isDue() ? _e('tickets.follow_up.badge_due') : e(format_date($activeFollowUp->dueAt)) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                    <span class="ticket-drawer-chevron"><?= svg_icon('chevron-down') ?></span>
+                                </button>
+                            <?php endif; ?>
+
                             <?php if ($canAssign && $ticket->assignedAgentId !== $currentUserId && $currentUserId > 0): ?>
                                 <button type="button" id="btn-assign-to-me" class="btn btn-outline btn-sm" title="<?= _e('tickets.show.sticky_assign_me_title') ?>" data-user-id="<?= e($currentUserId) ?>">
                                     <?= svg_icon('check') ?> <?= _e('tickets.show.sticky_assign_me_btn') ?>

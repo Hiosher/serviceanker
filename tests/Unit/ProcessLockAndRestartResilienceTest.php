@@ -282,6 +282,7 @@ final class ProcessLockAndRestartResilienceTest
         $cliWorkerFiles = [
             'cron_sla_check.php',
             'cron_ticket_auto_close.php',
+            'cron_ticket_follow_up.php',
             'cron_mail_ingest.php',
             'cron_mail_queue.php',
             'cron_webhook_queue.php',
@@ -314,9 +315,10 @@ final class ProcessLockAndRestartResilienceTest
         try {
             $maint = new MaintenanceModeService(basePath: $tmpDir, processScanner: static fn(): array => []);
             $locks = $maint->checkWorkerLocks();
-            $this->assertSame(19, $locks['total_count'], 'MaintenanceModeService überwacht alle 19 CLI-Worker');
+            $this->assertSame(20, $locks['total_count'], 'MaintenanceModeService überwacht alle 20 CLI-Worker');
             $keys = array_column($locks['items'], 'key');
             foreach ([
+                'cron_ticket_follow_up',
                 'cron_vulnerability_sla_check',
                 'cron_vulnerability_feed_sync',
                 'cron_vulnerability_scanner_sync',

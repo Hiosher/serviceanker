@@ -365,6 +365,108 @@ function initMacroBuilder() {
             );
         }
 
+        if (type === 'set_follow_up') {
+            const amount = Number(stepVal.offset_amount || 3) || 3;
+            const unit = String(stepVal.offset_unit || 'business_days');
+            const timeOfDay = String(stepVal.time_of_day || '');
+            const note = String(stepVal.note || '');
+            const autoResume = stepVal.auto_resume_on_due === undefined ? true : Boolean(stepVal.auto_resume_on_due);
+            const cancelOnReply = stepVal.cancel_on_reply === undefined ? true : Boolean(stepVal.cancel_on_reply);
+
+            return (
+                '<div class="grid-two-col adm-macro-step-field">' +
+                '<div class="form-group mb-none">' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.follow_up_offset_label')) +
+                ' ' +
+                reqStar +
+                '</label>' +
+                '<input type="number" min="1" max="365" name="actions[' +
+                idx +
+                '][offset_amount]" class="form-control form-control-sm" value="' +
+                esc(amount) +
+                '">' +
+                '</div>' +
+                '<div class="form-group mb-none">' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.follow_up_unit_label')) +
+                '</label>' +
+                '<select name="actions[' +
+                idx +
+                '][offset_unit]" class="form-control form-control-sm" data-no-search="true">' +
+                '<option value="business_days"' +
+                (unit === 'business_days' ? ' selected' : '') +
+                '>' +
+                esc(t('admin_macros.follow_up_unit_business_days')) +
+                '</option>' +
+                '<option value="calendar_days"' +
+                (unit === 'calendar_days' ? ' selected' : '') +
+                '>' +
+                esc(t('admin_macros.follow_up_unit_calendar_days')) +
+                '</option>' +
+                '<option value="hours"' +
+                (unit === 'hours' ? ' selected' : '') +
+                '>' +
+                esc(t('admin_macros.follow_up_unit_hours')) +
+                '</option>' +
+                '</select>' +
+                '</div>' +
+                '</div>' +
+                '<div class="grid-two-col adm-macro-step-field">' +
+                '<div class="form-group mb-none">' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.follow_up_time_label')) +
+                '</label>' +
+                '<input type="time" name="actions[' +
+                idx +
+                '][time_of_day]" class="form-control form-control-sm" value="' +
+                esc(timeOfDay) +
+                '">' +
+                '</div>' +
+                '<div class="form-group mb-none">' +
+                '<label class="adm-macro-step-label">' +
+                esc(t('admin_macros.follow_up_note_label')) +
+                '</label>' +
+                '<input type="text" maxlength="500" name="actions[' +
+                idx +
+                '][note]" class="form-control form-control-sm" value="' +
+                esc(note) +
+                '" placeholder="' +
+                esc(t('admin_macros.follow_up_note_placeholder')) +
+                '">' +
+                '</div>' +
+                '</div>' +
+                '<div class="inline-cluster gap-md">' +
+                '<label class="adm-macro-check-label adm-macro-step-check">' +
+                '<input type="hidden" name="actions[' +
+                idx +
+                '][auto_resume_on_due]" value="0">' +
+                '<input type="checkbox" name="actions[' +
+                idx +
+                '][auto_resume_on_due]" value="1"' +
+                (autoResume ? ' checked' : '') +
+                '>' +
+                '<span>' +
+                esc(t('admin_macros.follow_up_auto_resume_label')) +
+                '</span>' +
+                '</label>' +
+                '<label class="adm-macro-check-label adm-macro-step-check">' +
+                '<input type="hidden" name="actions[' +
+                idx +
+                '][cancel_on_reply]" value="0">' +
+                '<input type="checkbox" name="actions[' +
+                idx +
+                '][cancel_on_reply]" value="1"' +
+                (cancelOnReply ? ' checked' : '') +
+                '>' +
+                '<span>' +
+                esc(t('admin_macros.follow_up_cancel_on_reply_label')) +
+                '</span>' +
+                '</label>' +
+                '</div>'
+            );
+        }
+
         return '';
     }
 
@@ -422,6 +524,11 @@ function initMacroBuilder() {
             (type === 'transfer_service_center' ? ' selected' : '') +
             '>' +
             esc(t('admin_macros.action_transfer_sc')) +
+            '</option>' +
+            '<option value="set_follow_up"' +
+            (type === 'set_follow_up' ? ' selected' : '') +
+            '>' +
+            esc(t('admin_macros.action_set_follow_up')) +
             '</option>' +
             '</select>' +
             '<button type="button" class="btn btn-outline btn-xs text-danger" data-macro-remove-step="1" title="' +

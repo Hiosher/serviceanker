@@ -67,7 +67,11 @@ final class TicketListErgonomicsTest
 
         $multiCenter = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => true]);
         $this->assertTrue($multiCenter->isVisible('service_center'), 'Service-Center ab 2 Centern standardmäßig an');
-        $this->assertEquals(10, count($multiCenter->order), 'Alle 10 konfigurierbaren Ticket-Metadaten-Spalten in Reihenfolge enthalten');
+        $this->assertTrue($multiCenter->isVisible('follow_up'), 'Wiedervorlage-Spalte für Staff standardmäßig sichtbar');
+        $this->assertEquals(11, count($multiCenter->order), 'Alle 11 konfigurierbaren Ticket-Metadaten-Spalten für Staff in Reihenfolge enthalten');
+        $requesterPrefs = $service->getTablePreferences(7, UserUiPreferenceService::TABLE_TICKETS, ['has_multiple_centers' => true, 'is_requester_view' => true]);
+        $this->assertFalse(in_array('follow_up', $requesterPrefs->order, true), 'Wiedervorlage-Spalte ist für Melder vollständig unsichtbar');
+        $this->assertEquals(10, count($requesterPrefs->order), 'Melder-Ansicht enthält 10 Spalten ohne Wiedervorlage');
     }
 
     private function testUiPreferenceSaveNormalizationAndRequiredColumns(): void
@@ -90,7 +94,7 @@ final class TicketListErgonomicsTest
         $this->assertEquals('created_at', $saved->order[0], 'Benutzerdefinierte Reihenfolge beginnt mit created_at');
         $this->assertEquals('priority', $saved->order[1], 'Optionale Spalte priority darf verschoben werden');
         $this->assertEquals('number', $saved->order[2], 'Pflichtspalte number darf verschoben werden');
-        $this->assertEquals(10, count($saved->order), 'Fehlende gültige Metadaten-Spalten werden automatisch ergänzt');
+        $this->assertEquals(11, count($saved->order), 'Fehlende gültige Metadaten-Spalten werden automatisch ergänzt');
         $this->assertFalse(in_array('unknown_col', $saved->order, true), 'Unbekannte Spalten werden herausgefiltert');
         $this->assertFalse(in_array('subject', $saved->order, true), 'Veraltete Spalte subject wird beim Speichern bereinigt');
 

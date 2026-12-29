@@ -798,6 +798,9 @@ function initTicketList() {
         const actionSelect = document.getElementById('ticket-bulk-action');
         const agentWrap = document.getElementById('ticket-bulk-agent-wrap');
         const statusWrap = document.getElementById('ticket-bulk-status-wrap');
+        const statusSelect = document.getElementById('ticket-bulk-status');
+        const followUpWrap = document.getElementById('ticket-bulk-follow-up-wrap');
+        const followUpDueInput = document.getElementById('ticket-bulk-follow-up-due');
         const clearBtn = document.getElementById('ticket-bulk-clear');
 
         const getRowCheckboxes = () => Array.from(table.querySelectorAll('.ticket-bulk-checkbox'));
@@ -817,9 +820,24 @@ function initTicketList() {
 
         function syncBulkActionFields() {
             if (!actionSelect) return;
-            const isStatus = actionSelect.value === 'status';
-            if (agentWrap) agentWrap.classList.toggle('is-hidden', isStatus);
+            const val = actionSelect.value;
+            const isAssign = val === 'assign';
+            const isStatus = val === 'status';
+            const isFollowUpSet = val === 'follow_up_set';
+            let statusIsPending = false;
+            let statusRequiresFu = false;
+            if (isStatus && statusSelect instanceof HTMLSelectElement) {
+                const selOpt = statusSelect.options[statusSelect.selectedIndex];
+                statusIsPending = selOpt ? selOpt.dataset.pausesSla === '1' : false;
+                statusRequiresFu = statusIsPending && statusSelect.dataset.mandatoryFollowUp === '1';
+            }
+            const showFollowUp = isFollowUpSet || statusIsPending;
+            if (agentWrap) agentWrap.classList.toggle('is-hidden', !isAssign);
             if (statusWrap) statusWrap.classList.toggle('is-hidden', !isStatus);
+            if (followUpWrap) followUpWrap.classList.toggle('is-hidden', !showFollowUp);
+            if (followUpDueInput instanceof HTMLInputElement) {
+                followUpDueInput.required = isFollowUpSet || statusRequiresFu;
+            }
         }
 
         if (selectAllCb) {
@@ -839,6 +857,9 @@ function initTicketList() {
 
         if (actionSelect) {
             actionSelect.addEventListener('change', syncBulkActionFields);
+            if (statusSelect) {
+                statusSelect.addEventListener('change', syncBulkActionFields);
+            }
             syncBulkActionFields();
         }
 

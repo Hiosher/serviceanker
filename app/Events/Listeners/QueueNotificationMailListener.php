@@ -318,8 +318,9 @@ final readonly class QueueNotificationMailListener implements EventListenerInter
 
     private function queueStatusChangedMail(TicketStatusChangedEvent $event): void
     {
-        // Auto-Close nutzt dedizierte E-Mail-Vorlage (ticket.auto_closed) gesteuert über TicketAutoCloseService (F-112)
-        if ($event->isAutoClose) {
+        // Auto-Close nutzt dedizierte E-Mail-Vorlage (ticket.auto_closed) gesteuert über TicketAutoCloseService (F-112);
+        // stille interne Rückwechsel durch fällige Wiedervorlagen senden ebenfalls keine Melder-Statusmail (F-122).
+        if ($event->isAutoClose || $event->suppressRequesterNotification) {
             return;
         }
 

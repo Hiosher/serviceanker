@@ -409,9 +409,11 @@ In der Ticket-Übersicht (`/tickets`) haben Bearbeiter stets die volle Transpare
 * **Aktivitäts-Schnellfilter (Ansichts-Tabs mit Session-Persistence):**
   * **Persistente Ansichtswahl:** Die gewählte Ansicht (*Alle Tickets*, *Aktion erforderlich*, *Warten auf Rückmeldung*, *Ungelesen*) im Tabellenkopf bleibt während der gesamten Arbeitssitzung erhalten – z. B. wenn du ein Ticket öffnest, bearbeitest und zur Liste zurückkehrst.
   * **Alle Tickets:** Gesamter Arbeitsvorrat deines Sichtbarkeitsbereichs (hebt die Ansichtsbeschränkung wieder auf).
-  * **Aktion erforderlich:** Hebt alle Tickets hervor, bei denen eine neue Kundenrückmeldung eingegangen ist oder ungelesene Änderungen vorliegen.
+  * **Aktion erforderlich:** Hebt alle Tickets hervor, bei denen eine neue Kundenrückmeldung eingegangen ist, ungelesene Änderungen vorliegen oder eine **Wiedervorlage fällig** ist. Tickets mit noch zukünftiger Wiedervorlage werden hier gezielt ausgeblendet (Snooze) und rücken bei Fälligkeit automatisch ganz nach oben.
   * **Warten auf Rückmeldung:** Zeigt Tickets im Status *„Warten auf Kunde“* oder *„Warten auf Drittanbieter“*, bei denen der Ball noch beim Anfragenden liegt.
   * **Ungelesen:** Filtert auf Vorgänge mit seit deinem letzten Aufruf ungesehenen Updates.
+  * **Wiedervorlagen (nur Bearbeiter):** Zeigt alle fälligen/überfälligen und geplanten Wiedervorlagen, umschaltbar zwischen *„Meine & unzugewiesene“* und *„Alle im Service-Center“*. Über den Schalter *„Geplante ausblenden“* lassen sich künftige Wiedervorlagen bei Bedarf auch in *„Alle Tickets“* ausblenden.
+* **Wiedervorlagen am Ticket (rein intern):** Über die Fußzeile (*„Wiedervorlage“*), die Seitenleisten-Karte, direkt beim Statuswechsel auf *Warten*, beim E-Mail-Versand aus dem Ticket, per Massenaktion oder als Makro-Baustein kannst du für offene Tickets einen Wiedervorlage-Termin (inkl. 1-Klick-Werktags-Schnellwahl und interner Notiz) festlegen. Bei Fälligkeit wird das Ticket hervorgehoben, einmalig per E-Mail gemeldet (sowie als Badge in der Sidebar und auf dem Dashboard gezählt) und auf Wunsch still von *Warten* zurück auf *In Bearbeitung* gestellt. Eingehende Antworten können die Wiedervorlage wahlweise automatisch erledigen.
 * **Visuelle Antwort- & Ungelesen-Indikatoren:**
   * **Blauer Punkt:** Kennzeichnet Tickets mit neuen, von dir noch nicht geöffneten Aktivitäten.
   * **Badge `Kundenantwort`:** Signalisiert sofort, dass der Melder auf eine Rückfrage geantwortet hat – ideal, um aus mehreren pausierten Tickets sofort diejenigen mit neuem Klärungsstand zu erfassen.

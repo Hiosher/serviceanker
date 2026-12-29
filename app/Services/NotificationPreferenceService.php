@@ -201,6 +201,7 @@ final readonly class NotificationPreferenceService
                 NotificationPreset::NONE => false,
                 NotificationPreset::URGENT_ONLY => match ($event) {
                     NotificationEvent::TICKET_ASSIGNED,
+                    NotificationEvent::TICKET_FOLLOW_UP_DUE,
                     NotificationEvent::TICKET_COLLABORATOR_ADDED,
                     NotificationEvent::TICKET_CO_REQUESTER_ADDED,
                     NotificationEvent::SLA_WARNING,
@@ -221,6 +222,7 @@ final readonly class NotificationPreferenceService
                     NotificationEvent::TICKET_STATUS_CHANGED,
                     NotificationEvent::TICKET_AUTO_CLOSE_WARNING,
                     NotificationEvent::TICKET_AUTO_CLOSED,
+                    NotificationEvent::TICKET_FOLLOW_UP_DUE,
                     NotificationEvent::TICKET_RECLASSIFIED,
                     NotificationEvent::TICKET_COLLABORATOR_ADDED,
                     NotificationEvent::TICKET_COLLABORATOR_COMPLETED,
@@ -269,6 +271,7 @@ final readonly class NotificationPreferenceService
         return match ($roleSlug) {
             'agent' => match ($event) {
                 NotificationEvent::TICKET_ASSIGNED,
+                NotificationEvent::TICKET_FOLLOW_UP_DUE,
                 NotificationEvent::TICKET_COMMENTED,
                 NotificationEvent::TICKET_TRANSFERRED,
                 NotificationEvent::TICKET_RECLASSIFIED,
@@ -291,6 +294,7 @@ final readonly class NotificationPreferenceService
             },
             'teamlead', 'admin' => match ($event) {
                 NotificationEvent::TICKET_ASSIGNED,
+                NotificationEvent::TICKET_FOLLOW_UP_DUE,
                 NotificationEvent::TICKET_COMMENTED,
                 NotificationEvent::TICKET_TRANSFERRED,
                 NotificationEvent::TICKET_RECLASSIFIED,
@@ -417,6 +421,7 @@ final readonly class NotificationPreferenceService
             NotificationEvent::PROCUREMENT_EMAIL_RECEIVED => true,
 
             NotificationEvent::TICKET_ASSIGNED,
+            NotificationEvent::TICKET_FOLLOW_UP_DUE,
             NotificationEvent::TICKET_TRANSFERRED,
             NotificationEvent::SLA_WARNING,
             NotificationEvent::SLA_BREACHED => $isStaffTicketRole,

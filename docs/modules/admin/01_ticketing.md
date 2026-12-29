@@ -16,7 +16,7 @@ Das Modul **Incident- & Request-Management (`ticketing`)** steuert die gesamte V
 | **Incident- & Service-Katalog-Vorlagen (DAG-Workflows)** | `/admin/templates` | `TemplateController`, `TemplateApiController` | `TemplateManagementService`, `ServiceCatalogValidator` (`service_catalog_items`) |
 | **SLA-Profile, Geschäftszeiten & Feiertage** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
 | **Automatische Routing-Regeln** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
-| **Ticket-Statusmaschine & Auto-Close** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine`, `TicketAutoCloseService` (`system_settings`) |
+| **Ticket-Statusmaschine, Auto-Close & Wiedervorlagen** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine`, `TicketAutoCloseService`, `TicketFollowUpService` (`system_settings`) |
 | **Service-Center & Kategorien-Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
 | **E-Mail-Konten (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
 | **Zentrale Mail-Administration & Signaturen** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
@@ -49,6 +49,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 * **ITIL-Standardmodus (`itil`):** Strikte Einhaltung der ITIL-Phasen (z. B. muss ein neues Ticket erst übernommen werden (`in_progress`), bevor eine Rückfrage (`pending_customer`) gestellt oder das Ticket gelöst werden kann).
 * **Individueller Modus (`custom` / KMU-Praxis-Preset):** Erlaubt die freie Konfiguration der Übergangsmatrix per Checkbox-Raster (z. B. direkte Rückfrage oder Sofortlösung aus Status `new`) sowie die Steuerung der Pflichtfeld-Regeln (*Lösungstext bei Gelöst*, *Kommentar bei Rückfrage*, *Begründung bei Wiedereröffnung*).
 * **Automatisches Schließen gelöster Tickets (`Gelöst` → `Geschlossen`):** Unabhängige Konfigurationskarte mit eigenem Speichern-Button (`POST /admin/settings/transitions/auto-close`) und aggregierter Live-Vorschau. Steuert Kalendertage (Standard: 7), einbezogene Ticket-Typen (Standard: Incident & Service Request), optionale Vorwarn-E-Mail (Standard: 2 Tage vorher inkl. Altticket-Schonfrist), Abschluss-E-Mail (zwei eigene System-E-Mail-Vorlagen) sowie optionalen Systemkommentar. Offene Genehmigungen, Kollaborationen, Unteraufgaben, offene Child-Tickets sowie Einzel-Ausnahmen am Ticket überspringen das automatische Schließen zuverlässig.
+* **Wiedervorlagen für Tickets:** Eigenständige Konfigurationskarte (`POST /admin/settings/transitions/follow-up`) mit aggregierter Vorschau fälliger und geplanter Termine. Steuert Aktivierung, Standard-Uhrzeit (`09:00`), Standard-Optionen für stillen Rückwechsel aus Warten auf In Bearbeitung sowie automatisches Aufheben bei eingehender Antwort und den optionalen Pflicht-Schalter beim Wechsel in einen Warten-Status. Die zugehörige E-Mail-Vorlage (*Ticket: Fällige Wiedervorlage*) ist unter `/admin/mail?tab=templates` anpassbar.
 
 ### 2.3 SLA-Matrix (`/admin/sla`) & Routing-Regeln (`/admin/routing-rules`)
 * **SLA-Profile:** Definiere Reaktions- und Lösungszeiten für `P1` bis `P4`, Geschäftszeiten pro Wochentag (z. B. Mo–Fr 08:00–17:00 Uhr) und regionale Feiertage.
@@ -84,6 +85,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 | `cli/cron_mail_queue.php` | Jede Minute | Verarbeitet ausgehende E-Mails aus `mail_queue` über das jeweils dem Service-Center zugeordnete Konto. |
 | `cli/cron_sla_check.php` | Alle 5 Minuten | Berechnet Netto-SLA-Restzeiten unter Berücksichtigung von Geschäftszeiten/Pausen und versendet Vorwarnungen (80 %) sowie SLA-Breach-Eskalationen. |
 | `cli/cron_ticket_auto_close.php` | Zyklisch (`bin/worker.php ticket:auto-close`) | Prüft gelöste Tickets gegen die konfigurierte Auto-Close-Frist, versendet einmalige Vorwarn-E-Mails (inkl. Schonfrist für Alttickets) und schließt fällige Tickets atomar mit Systemkommentar und Audit-Log. |
+| `cli/cron_ticket_follow_up.php` | Zyklisch (`bin/worker.php ticket:follow-up`) | Löst fällige interne Ticket-Wiedervorlagen atomar aus, stellt Warten-Tickets optional still auf In Bearbeitung zurück, schreibt einen internen Systemkommentar und versendet einmalig Fälligkeits-E-Mails an berechtigte Bearbeiter (Fallback: Teamleads / Service-Center). |
 
 ---
 

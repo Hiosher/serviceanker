@@ -55,7 +55,10 @@ use App\Services\CmdbService;
 use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
+use App\DTOs\ResolveTicketFollowUpDto;
+use App\DTOs\SetTicketFollowUpDto;
 use App\Services\TicketAutoCloseService;
+use App\Services\TicketFollowUpService;
 use App\Services\TicketCollaborationService;
 use App\Services\TicketCoRequesterService;
 use App\Services\TicketCustomFieldFormatterService;
@@ -102,6 +105,7 @@ final readonly class TicketController
         private ?TicketCoRequesterService $coRequesterService = null,
         private ?TicketReclassificationService $reclassificationService = null,
         private ?CategoryService $categoryService = null,
+        private ?TicketFollowUpService $ticketFollowUpService = null,
     ) {}
 
     public function index(Request $request): void
@@ -178,21 +182,39 @@ final readonly class TicketController
             Session::remove('ticket_last_activity_filter');
         }
 
+        $allowedActivityValues = $canViewAll
+            ? ['needs_attention', 'waiting_on_others', 'unread', 'follow_ups']
+            : ['needs_attention', 'waiting_on_others', 'unread'];
+
         if ($request->has('activity')) {
             $activityFilterRaw = trim((string) $request->input('activity', ''));
             if ($activityFilterRaw === 'all') {
                 $activityFilterRaw = '';
             }
-            if ($activityFilterRaw !== '' && in_array($activityFilterRaw, ['needs_attention', 'waiting_on_others', 'unread'], true)) {
+            if ($activityFilterRaw !== '' && in_array($activityFilterRaw, $allowedActivityValues, true)) {
                 Session::set('ticket_last_activity_filter', $activityFilterRaw);
             } else {
+                $activityFilterRaw = '';
                 Session::remove('ticket_last_activity_filter');
             }
         } elseif (!$isReset && Session::has('ticket_last_activity_filter')) {
             $activityFilterRaw = trim((string) Session::get('ticket_last_activity_filter', ''));
+            if ($activityFilterRaw !== '' && !in_array($activityFilterRaw, $allowedActivityValues, true)) {
+                $activityFilterRaw = '';
+            }
         } else {
             $activityFilterRaw = '';
         }
+
+        $followUpConfig = $this->resolveFollowUpService()->getConfiguration();
+        $isFollowUpEnabled = $followUpConfig->enabled;
+        if (!$isFollowUpEnabled && $activityFilterRaw === 'follow_ups') {
+            $activityFilterRaw = '';
+        }
+
+        $followUpScopeRaw = trim((string) $request->input('follow_up_scope', 'mine'));
+        $followUpScope = ($canViewAll && $followUpScopeRaw === 'center') ? 'center' : 'mine';
+        $hideScheduledFollowUps = $canViewAll && $isFollowUpEnabled && (string) $request->input('hide_scheduled', '0') === '1';
 
         $involvementRaw = trim((string) $request->input('involvement', ''));
         $involvementFilter = in_array($involvementRaw, ['collaborations', 'pending_approvals', 'co_requested'], true)
@@ -233,6 +255,8 @@ final readonly class TicketController
             onlyUnassigned:         $onlyUnassigned,
             involvementFilter:      $involvementFilter,
             isRequesterPerspective: !$canViewAll,
+            hideScheduledFollowUps: $hideScheduledFollowUps,
+            followUpScope:          $activityFilterRaw === 'follow_ups' ? $followUpScope : null,
         );
 
         $totalFilteredCount = $this->ticketService->countTicketsForUser($baseFilter, $userId, $canViewAll, $roleSlug);
@@ -269,6 +293,12 @@ final readonly class TicketController
         if ($baseFilter->involvementFilter !== null && $baseFilter->involvementFilter !== '') {
             $ticketQueryParams['involvement'] = $baseFilter->involvementFilter;
         }
+        if ($activityFilterRaw === 'follow_ups' && $followUpScope === 'center') {
+            $ticketQueryParams['follow_up_scope'] = 'center';
+        }
+        if ($hideScheduledFollowUps) {
+            $ticketQueryParams['hide_scheduled'] = '1';
+        }
 
         $pagination = PaginationDto::create(
             requestedPage:   $pageRaw,
@@ -302,6 +332,8 @@ final readonly class TicketController
             onlyUnassigned:         $baseFilter->onlyUnassigned,
             involvementFilter:      $baseFilter->involvementFilter,
             isRequesterPerspective: $baseFilter->isRequesterPerspective,
+            hideScheduledFollowUps: $baseFilter->hideScheduledFollowUps,
+            followUpScope:          $baseFilter->followUpScope,
         );
 
         $tickets = $this->ticketService->listTicketsForUser($filter, $userId, $canViewAll, $roleSlug);
@@ -314,6 +346,30 @@ final readonly class TicketController
         ];
         $assignableStaff = $canViewAll ? $this->ticketService->listAssignableStaff() : [];
         $canBulkEdit     = $canViewAll && !Session::isReadOnlyRevisor() && Session::hasPermission('ticket.work');
+
+        $followUpCountsMine   = ['due' => 0, 'scheduled' => 0, 'total' => 0];
+        $followUpCountsCenter = ['due' => 0, 'scheduled' => 0, 'total' => 0];
+        $activeFollowUpsByTicketId = [];
+        $followUpPresets = [];
+        if ($canViewAll && $isFollowUpEnabled && $userId > 0) {
+            try {
+                $fuSvc = $this->resolveFollowUpService();
+                $allowedScIds = $this->ticketService->getAllowedServiceCenterIdsForUser($userId, true);
+                if ($selectedCenterId !== null) {
+                    $allowedScIds = $allowedScIds === null
+                        ? [$selectedCenterId]
+                        : (in_array($selectedCenterId, $allowedScIds, true) ? [$selectedCenterId] : []);
+                }
+                $followUpCountsMine   = $fuSvc->countActiveByStatusForStaffUser($userId, $allowedScIds, includeAllInCenter: false);
+                $followUpCountsCenter = $fuSvc->countActiveByStatusForStaffUser($userId, $allowedScIds, includeAllInCenter: true);
+                $ticketIdsOnPage = array_map(static fn($t): int => $t->id, $tickets);
+                $activeFollowUpsByTicketId = $fuSvc->getActiveFollowUpsForTickets($ticketIdsOnPage);
+                if ($canBulkEdit) {
+                    $followUpPresets = $fuSvc->buildPresetsForTicket(null);
+                }
+            } catch (Throwable) {
+            }
+        }
 
         $prefService = $this->uiPreferenceService;
         if ($prefService === null && $this->userRepository !== null) {
@@ -353,6 +409,14 @@ final readonly class TicketController
             'totalPages'             => $totalPages,
             'pagination'             => $pagination,
             'canBulkEdit'            => $canBulkEdit,
+            'followUpConfig'         => $followUpConfig,
+            'isFollowUpEnabled'      => $isFollowUpEnabled,
+            'followUpScope'          => $followUpScope,
+            'hideScheduledFollowUps' => $hideScheduledFollowUps,
+            'followUpCountsMine'     => $followUpCountsMine,
+            'followUpCountsCenter'   => $followUpCountsCenter,
+            'activeFollowUpsByTicketId' => $activeFollowUpsByTicketId,
+            'followUpPresets'        => $followUpPresets,
         ]);
     }
 
@@ -377,7 +441,7 @@ final readonly class TicketController
         if ($returnQuery !== '') {
             $parsed = [];
             parse_str(ltrim($returnQuery, '?'), $parsed);
-            $allowedKeys = ['center_id', 'type', 'status', 'priority', 'assignee', 'q', 'sort_by', 'sort_order', 'activity', 'involvement', 'per_page', 'page'];
+            $allowedKeys = ['center_id', 'type', 'status', 'priority', 'assignee', 'q', 'sort_by', 'sort_order', 'activity', 'involvement', 'follow_up_scope', 'hide_scheduled', 'per_page', 'page'];
             $safeParams = [];
             foreach ($allowedKeys as $k) {
                 if (isset($parsed[$k]) && is_scalar($parsed[$k]) && (string) $parsed[$k] !== '') {
@@ -406,14 +470,26 @@ final readonly class TicketController
         }
 
         $action = trim((string) $request->input('bulk_action', ''));
-        if (!in_array($action, ['assign', 'status'], true)) {
+        if (!in_array($action, ['assign', 'status', 'follow_up_set', 'follow_up_clear'], true)) {
             Session::flash('error', Translator::trans('tickets.messages.bulk_invalid_action'));
             Response::redirect($redirectUrl);
             return;
         }
 
+        $followUpSvc = $this->resolveFollowUpService();
+        $followUpCfg = $followUpSvc->getConfiguration();
+
         $assignedAgentId = null;
         $targetStatus = null;
+        $bulkFollowUpDueAtUtc = null;
+        $bulkFollowUpNote = trim((string) $request->input('bulk_follow_up_note', ''));
+        $bulkFollowUpAutoResume = $request->has('bulk_follow_up_auto_resume')
+            ? !empty($request->input('bulk_follow_up_auto_resume'))
+            : $followUpCfg->defaultAutoResume;
+        $bulkFollowUpCancelOnReply = $request->has('bulk_follow_up_cancel_on_reply')
+            ? !empty($request->input('bulk_follow_up_cancel_on_reply'))
+            : $followUpCfg->defaultCancelOnReply;
+
         if ($action === 'assign') {
             // SA-H19: Massen-Zuweisung erfordert explizit die Berechtigung ticket.assign (analog zur Einzelzuweisung)
             if ((string) Session::get('role_slug', 'requester') !== 'admin' && !Session::hasPermission('ticket.assign')) {
@@ -424,7 +500,7 @@ final readonly class TicketController
             $assignedAgentId = ($rawAgentId !== '' && ctype_digit($rawAgentId) && (int) $rawAgentId > 0)
                 ? (int) $rawAgentId
                 : null;
-        } else {
+        } elseif ($action === 'status') {
             $targetStatus = TicketStatus::tryFrom(trim((string) $request->input('target_status', '')));
             // Auflösen/Schließen erzwingt individuelle Lösungsbeschreibung -> im Bulk-Modus strikt gesperrt
             if (
@@ -432,6 +508,30 @@ final readonly class TicketController
                 || in_array($targetStatus, [TicketStatus::NEW, TicketStatus::RESOLVED, TicketStatus::CLOSED], true)
             ) {
                 Session::flash('error', Translator::trans('tickets.messages.bulk_status_not_allowed'));
+                Response::redirect($redirectUrl);
+                return;
+            }
+            $rawBulkFuDate = trim((string) $request->input('bulk_follow_up_due_at', ''));
+            if ($rawBulkFuDate !== '' && $targetStatus->pausesSla() && $followUpCfg->enabled) {
+                try {
+                    $bulkFollowUpDueAtUtc = $followUpSvc->parseDueAtInput($rawBulkFuDate);
+                } catch (ValidationException $e) {
+                    Session::flash('error', $e->getMessage());
+                    Response::redirect($redirectUrl);
+                    return;
+                }
+            }
+        } elseif ($action === 'follow_up_set') {
+            if (!$followUpCfg->enabled) {
+                Session::flash('error', Translator::trans('tickets.follow_up.errors.feature_disabled'));
+                Response::redirect($redirectUrl);
+                return;
+            }
+            $rawBulkFuDate = trim((string) $request->input('bulk_follow_up_due_at', ''));
+            try {
+                $bulkFollowUpDueAtUtc = $followUpSvc->parseDueAtInput($rawBulkFuDate);
+            } catch (ValidationException $e) {
+                Session::flash('error', $e->getMessage());
                 Response::redirect($redirectUrl);
                 return;
             }
@@ -465,18 +565,43 @@ final readonly class TicketController
                         ipAddress:       $request->ip(),
                         userAgent:       $request->userAgent(),
                     ));
-                } else {
+                } elseif ($action === 'status') {
                     $this->ticketService->changeStatus(new ChangeTicketStatusDto(
-                        ticketId:          $ticket->id,
-                        targetStatus:      $targetStatus,
-                        expectedVersion:   $ticket->version,
-                        actorUserId:       $userId,
-                        actorRole:         $role,
-                        resolutionSummary: null,
-                        comment:           null,
-                        isInternalComment: true,
-                        ipAddress:         $request->ip(),
-                        userAgent:         $request->userAgent(),
+                        ticketId:              $ticket->id,
+                        targetStatus:          $targetStatus,
+                        expectedVersion:       $ticket->version,
+                        actorUserId:           $userId,
+                        actorRole:             $role,
+                        resolutionSummary:     null,
+                        comment:               null,
+                        isInternalComment:     true,
+                        ipAddress:             $request->ip(),
+                        userAgent:             $request->userAgent(),
+                        followUpDueAtUtc:      $bulkFollowUpDueAtUtc,
+                        followUpNote:          $bulkFollowUpNote !== '' ? $bulkFollowUpNote : null,
+                        followUpAutoResume:    $bulkFollowUpAutoResume,
+                        followUpCancelOnReply: $bulkFollowUpCancelOnReply,
+                    ));
+                } elseif ($action === 'follow_up_set' && $bulkFollowUpDueAtUtc !== null) {
+                    $followUpSvc->setOrUpdateFollowUp(new SetTicketFollowUpDto(
+                        ticketId:        $ticket->id,
+                        dueAtUtc:        $bulkFollowUpDueAtUtc,
+                        note:            $bulkFollowUpNote !== '' ? $bulkFollowUpNote : null,
+                        autoResumeOnDue: $bulkFollowUpAutoResume,
+                        cancelOnReply:   $bulkFollowUpCancelOnReply,
+                        actorUserId:     $userId,
+                        actorRole:       $role,
+                        ipAddress:       $request->ip(),
+                        userAgent:       $request->userAgent(),
+                    ));
+                } elseif ($action === 'follow_up_clear') {
+                    $followUpSvc->resolveFollowUp(new ResolveTicketFollowUpDto(
+                        ticketId:    $ticket->id,
+                        asCancelled: true,
+                        actorUserId: $userId,
+                        actorRole:   $role,
+                        ipAddress:   $request->ip(),
+                        userAgent:   $request->userAgent(),
                     ));
                 }
                 $processed++;
@@ -1009,6 +1134,28 @@ final readonly class TicketController
             }
         }
 
+        $followUpConfig   = $this->resolveFollowUpService()->getConfiguration();
+        $canViewFollowUp  = $followUpConfig->enabled && ($hasStaffCenterAccess || $role->isReadOnly());
+        $canManageFollowUp = $followUpConfig->enabled
+            && $hasStaffCenterAccess
+            && !$role->isReadOnly()
+            && $ticket->status->isOpen()
+            && ($isSystemAdmin || Session::hasPermission('ticket.work'));
+        $activeFollowUp  = null;
+        $followUpHistory = [];
+        $followUpPresets = [];
+        if ($canViewFollowUp) {
+            try {
+                $fuSvc           = $this->resolveFollowUpService();
+                $activeFollowUp  = $fuSvc->getActiveFollowUpForTicket($ticketId);
+                $followUpHistory = $fuSvc->getHistoryForTicket($ticketId, 15);
+                if ($canManageFollowUp) {
+                    $followUpPresets = $fuSvc->buildPresetsForTicket($ticket);
+                }
+            } catch (Throwable) {
+            }
+        }
+
         $allActiveUsers = [];
         $activeCustomGroups = [];
         $activeOrgPositions = [];
@@ -1341,6 +1488,12 @@ final readonly class TicketController
             'linkedChanges'              => $linkedChanges,
             'canViewChanges'             => $canViewChanges,
             'canCreateChange'            => $canCreateChange,
+            'followUpConfig'             => $followUpConfig,
+            'activeFollowUp'             => $activeFollowUp,
+            'followUpHistory'            => $followUpHistory,
+            'followUpPresets'            => $followUpPresets,
+            'canViewFollowUp'            => $canViewFollowUp,
+            'canManageFollowUp'          => $canManageFollowUp,
         ]);
     }
 
@@ -1658,23 +1811,50 @@ final readonly class TicketController
             ? (string) $request->input('action_type')
             : null;
 
+        $followUpDueAtUtc      = null;
+        $followUpNote          = null;
+        $followUpAutoResume    = null;
+        $followUpCancelOnReply = null;
+        $rawEmailFollowUpDate  = trim((string) $request->input('follow_up_due_at', ''));
+        if ($rawEmailFollowUpDate !== '') {
+            try {
+                $followUpDueAtUtc = $this->resolveFollowUpService()->parseDueAtInput($rawEmailFollowUpDate);
+            } catch (ValidationException $e) {
+                Session::flash('error', $e->getMessage());
+                Response::redirect('/tickets/' . $ticketId);
+                return;
+            }
+            $rawFuNote = trim((string) $request->input('follow_up_note', ''));
+            $followUpNote = $rawFuNote !== '' ? $rawFuNote : null;
+            if ($request->has('follow_up_auto_resume')) {
+                $followUpAutoResume = !empty($request->input('follow_up_auto_resume'));
+            }
+            if ($request->has('follow_up_cancel_on_reply')) {
+                $followUpCancelOnReply = !empty($request->input('follow_up_cancel_on_reply'));
+            }
+        }
+
         $dto = new SendTicketEmailDto(
-            ticketId:         $ticketId,
-            authorId:         $actorUserId,
-            authorRole:       $role,
-            recipientType:    $recipientType,
-            recipientEmail:   $recipientEmail,
-            recipientName:    $recipientName,
-            ccEmails:         $ccEmails,
-            subject:          $subject,
-            body:             $body,
-            transitionStatus: $transitionStatus,
-            attachment:       $attachment,
-            ipAddress:        $request->ip(),
-            userAgent:        $request->userAgent(),
-            replyToEmailId:   $replyToEmailId,
-            actionType:       $actionType,
-            aiAssisted:       !empty($request->input('ai_assisted')),
+            ticketId:              $ticketId,
+            authorId:              $actorUserId,
+            authorRole:            $role,
+            recipientType:         $recipientType,
+            recipientEmail:        $recipientEmail,
+            recipientName:         $recipientName,
+            ccEmails:              $ccEmails,
+            subject:               $subject,
+            body:                  $body,
+            transitionStatus:      $transitionStatus,
+            attachment:            $attachment,
+            ipAddress:             $request->ip(),
+            userAgent:             $request->userAgent(),
+            replyToEmailId:        $replyToEmailId,
+            actionType:            $actionType,
+            aiAssisted:            !empty($request->input('ai_assisted')),
+            followUpDueAtUtc:      $followUpDueAtUtc,
+            followUpNote:          $followUpNote,
+            followUpAutoResume:    $followUpAutoResume,
+            followUpCancelOnReply: $followUpCancelOnReply,
         );
 
         try {
@@ -1724,6 +1904,7 @@ final readonly class TicketController
             userAgent:                     $request->userAgent(),
             removeCoRequesters:            $removeCoRequesters,
             keepCoRequestersAcknowledged:  $keepCoRequestersAck,
+            removeFollowUp:                (string) $request->input('remove_follow_up', '0') === '1',
         );
 
         try {
@@ -1841,17 +2022,44 @@ final readonly class TicketController
             Response::redirect('/tickets/' . $ticketId);
         }
 
+        $followUpDueAtUtc      = null;
+        $followUpNote          = null;
+        $followUpAutoResume    = null;
+        $followUpCancelOnReply = null;
+        $rawStatusFuDate       = trim((string) $request->input('follow_up_due_at', ''));
+        if ($rawStatusFuDate !== '' && $targetStatus->isOpen()) {
+            try {
+                $followUpDueAtUtc = $this->resolveFollowUpService()->parseDueAtInput($rawStatusFuDate);
+            } catch (ValidationException $e) {
+                Session::flash('error', $e->getMessage());
+                Response::redirect('/tickets/' . $ticketId);
+                return;
+            }
+            $rawFuNote = trim((string) $request->input('follow_up_note', ''));
+            $followUpNote = $rawFuNote !== '' ? $rawFuNote : null;
+            if ($request->has('follow_up_auto_resume')) {
+                $followUpAutoResume = !empty($request->input('follow_up_auto_resume'));
+            }
+            if ($request->has('follow_up_cancel_on_reply')) {
+                $followUpCancelOnReply = !empty($request->input('follow_up_cancel_on_reply'));
+            }
+        }
+
         $dto = new ChangeTicketStatusDto(
-            ticketId:          $ticketId,
-            targetStatus:      $targetStatus,
-            expectedVersion:   (int) $request->input('version', 1),
-            actorUserId:       $userId,
-            actorRole:         $role,
-            resolutionSummary: (string) $request->input('resolution_summary', ''),
-            comment:           (string) $request->input('comment', ''),
-            isInternalComment: (bool) $request->input('is_internal_comment', false),
-            ipAddress:         $request->ip(),
-            userAgent:         $request->userAgent(),
+            ticketId:              $ticketId,
+            targetStatus:          $targetStatus,
+            expectedVersion:       (int) $request->input('version', 1),
+            actorUserId:           $userId,
+            actorRole:             $role,
+            resolutionSummary:     (string) $request->input('resolution_summary', ''),
+            comment:               (string) $request->input('comment', ''),
+            isInternalComment:     (bool) $request->input('is_internal_comment', false),
+            ipAddress:             $request->ip(),
+            userAgent:             $request->userAgent(),
+            followUpDueAtUtc:      $followUpDueAtUtc,
+            followUpNote:          $followUpNote,
+            followUpAutoResume:    $followUpAutoResume,
+            followUpCancelOnReply: $followUpCancelOnReply,
         );
 
         try {
@@ -1872,6 +2080,142 @@ final readonly class TicketController
         }
 
         Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * Legt eine Ticket-Wiedervorlage an, bearbeitet oder verschiebt sie (auch per 1-Klick-Schnellwahl, F-122).
+     */
+    public function saveFollowUp(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+        $role = $this->currentUserRole();
+        $fuSvc = $this->resolveFollowUpService();
+        $fuCfg = $fuSvc->getConfiguration();
+
+        try {
+            $quickPreset = trim((string) $request->input('quick_preset', ''));
+            $ticket = $this->ticketRepository?->findById($ticketId);
+
+            if ($quickPreset !== '') {
+                $dueAtUtc = match ($quickPreset) {
+                    'plus_2h'              => $fuSvc->calculateRelativeDueAt(2, 'hours', $ticket),
+                    'tomorrow', 'plus_1d'  => $fuSvc->calculateRelativeDueAt(1, 'business_days', $ticket),
+                    'plus_3_business_days' => $fuSvc->calculateRelativeDueAt(3, 'business_days', $ticket),
+                    'plus_1_week'          => $fuSvc->calculateRelativeDueAt(1, 'weeks_business', $ticket),
+                    'plus_2_weeks'         => $fuSvc->calculateRelativeDueAt(2, 'weeks_business', $ticket),
+                    default                => throw new ValidationException(Translator::trans('tickets.follow_up.errors.due_at_invalid')),
+                };
+                $existing = $fuSvc->getActiveFollowUpForTicket($ticketId);
+                $note = $request->has('note')
+                    ? trim((string) $request->input('note', ''))
+                    : ($existing?->note ?? '');
+                $autoResume = $request->has('auto_resume_on_due')
+                    ? !empty($request->input('auto_resume_on_due'))
+                    : ($existing?->autoResumeOnDue ?? $fuCfg->defaultAutoResume);
+                $cancelOnReply = $request->has('cancel_on_reply')
+                    ? !empty($request->input('cancel_on_reply'))
+                    : ($existing?->cancelOnReply ?? $fuCfg->defaultCancelOnReply);
+            } else {
+                $rawDueAt      = trim((string) $request->input('due_at', ''));
+                $dueAtUtc      = $fuSvc->parseDueAtInput($rawDueAt);
+                $note          = trim((string) $request->input('note', ''));
+                $autoResume    = !empty($request->input('auto_resume_on_due'));
+                $cancelOnReply = !empty($request->input('cancel_on_reply'));
+            }
+
+            $hadActive = $fuSvc->getActiveFollowUpForTicket($ticketId) !== null;
+            $saved = $fuSvc->setOrUpdateFollowUp(new SetTicketFollowUpDto(
+                ticketId:        $ticketId,
+                dueAtUtc:        $dueAtUtc,
+                note:            $note !== '' ? $note : null,
+                autoResumeOnDue: $autoResume,
+                cancelOnReply:   $cancelOnReply,
+                actorUserId:     $userId,
+                actorRole:       $role,
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent(),
+            ));
+
+            $flashKey = $hadActive
+                ? 'tickets.follow_up.flash_rescheduled'
+                : 'tickets.follow_up.flash_set';
+            Session::flash('success', Translator::trans($flashKey, [
+                'due_at' => \App\Core\LocaleFormatter::formatDateTime($saved->dueAt),
+            ]));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('tickets.follow_up.flash_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    /**
+     * Markiert eine aktive Wiedervorlage als erledigt oder hebt sie auf (F-122).
+     */
+    public function resolveFollowUp(Request $request, string $id): void
+    {
+        $ticketId = (int) $id;
+        $userId   = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+            return;
+        }
+        $role        = $this->currentUserRole();
+        $mode        = trim((string) $request->input('mode', 'complete'));
+        $asCancelled = ($mode === 'cancel');
+
+        try {
+            $this->resolveFollowUpService()->resolveFollowUp(new ResolveTicketFollowUpDto(
+                ticketId:    $ticketId,
+                asCancelled: $asCancelled,
+                actorUserId: $userId,
+                actorRole:   $role,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            ));
+
+            Session::flash('success', Translator::trans(
+                $asCancelled ? 'tickets.follow_up.flash_cancelled' : 'tickets.follow_up.flash_completed'
+            ));
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (NotFoundException $e) {
+            Response::abort($request, 404, $e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('tickets.follow_up.flash_error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect('/tickets/' . $ticketId);
+    }
+
+    private function resolveFollowUpService(): TicketFollowUpService
+    {
+        if ($this->ticketFollowUpService !== null) {
+            return $this->ticketFollowUpService;
+        }
+
+        try {
+            return \App\Core\Container::getInstance()->get(TicketFollowUpService::class);
+        } catch (Throwable) {
+            return new TicketFollowUpService();
+        }
     }
 
     /**

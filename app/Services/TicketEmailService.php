@@ -10,6 +10,7 @@ use App\Core\EventDispatcher;
 use App\DTOs\EnqueueMailDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SendTicketEmailDto;
+use App\DTOs\SetTicketFollowUpDto;
 use App\Enums\EmailDirection;
 use App\Enums\EmailRecipientType;
 use App\Enums\TicketStatus;
@@ -57,6 +58,7 @@ final readonly class TicketEmailService
         private ?AttachmentService $attachmentService = null,
         private ?EventDispatcher $eventDispatcher = null,
         private ?ServiceCenterRepository $serviceCenterRepository = null,
+        private ?TicketFollowUpService $followUpService = null,
     ) {
         $this->utc = new DateTimeZone('UTC');
     }
@@ -247,6 +249,24 @@ final readonly class TicketEmailService
 
         $nowUtc = $this->clock->now()->setTimezone($this->utc);
 
+        // Pflicht-Wiedervorlage bei E-Mail-Übergang in Warten-Status prüfen (F-122)
+        $followUpSvc = $this->followUpService ?? new TicketFollowUpService(
+            pdo:                     $this->pdo,
+            ticketRepository:        $this->ticketRepository,
+            userRepository:          $this->userRepository,
+            auditLogger:             new AuditLoggerService($this->auditLogRepository, $this->clock),
+            eventDispatcher:         $this->eventDispatcher,
+            clock:                   $this->clock,
+            serviceCenterRepository: $this->serviceCenterRepository,
+        );
+        if ($dto->transitionStatus !== null && $dto->transitionStatus->pausesSla()) {
+            $followUpSvc->assertPendingFollowUpRequirement(
+                ticket:         $ticket,
+                targetStatus:   $dto->transitionStatus,
+                inlineDueAtUtc: $dto->followUpDueAtUtc,
+            );
+        }
+
         // 8. Atomare Datenbank-Transaktion
         $this->pdo->beginTransaction();
         try {
@@ -358,6 +378,32 @@ final readonly class TicketEmailService
                     );
                 }
                 $didTransitionStatus = true;
+            }
+
+            // e2) Optionale Wiedervorlage atomar mit dem E-Mail-Versand setzen bzw. bei Abschluss aufheben (F-122)
+            $effectiveStatusAfterSend = $dto->transitionStatus ?? $ticket->status;
+            if (!$effectiveStatusAfterSend->isOpen()) {
+                $followUpSvc->autoResolveOnTicketClosure(
+                    ticketId:     $ticket->id,
+                    targetStatus: $effectiveStatusAfterSend,
+                    actorUserId:  $dto->authorId,
+                    ipAddress:    $dto->ipAddress,
+                    userAgent:    $dto->userAgent,
+                    nowUtc:       $nowUtc,
+                );
+            } elseif ($dto->followUpDueAtUtc !== null) {
+                $fuCfg = $followUpSvc->getConfiguration();
+                $followUpSvc->setOrUpdateFollowUp(new SetTicketFollowUpDto(
+                    ticketId:        $ticket->id,
+                    dueAtUtc:        $dto->followUpDueAtUtc,
+                    note:            $dto->followUpNote,
+                    autoResumeOnDue: $dto->followUpAutoResume ?? $fuCfg->defaultAutoResume,
+                    cancelOnReply:   $dto->followUpCancelOnReply ?? $fuCfg->defaultCancelOnReply,
+                    actorUserId:     $dto->authorId,
+                    actorRole:       $dto->authorRole,
+                    ipAddress:       $dto->ipAddress,
+                    userAgent:       $dto->userAgent,
+                ), skipAccessCheck: true);
             }
 
             // f) Revisionssicheres Audit-Log (ticket_email_sent)

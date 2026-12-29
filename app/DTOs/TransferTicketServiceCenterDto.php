@@ -19,5 +19,6 @@ final readonly class TransferTicketServiceCenterDto
         public ?string $userAgent = null,
         public bool $removeCoRequesters = false,
         public bool $keepCoRequestersAcknowledged = false,
+        public bool $removeFollowUp = false,
     ) {}
 }

@@ -27,5 +27,9 @@ final readonly class SendTicketEmailDto
         public ?int $replyToEmailId = null,
         public ?string $actionType = null,
         public bool $aiAssisted = false,
+        public ?\DateTimeImmutable $followUpDueAtUtc = null,
+        public ?string $followUpNote = null,
+        public ?bool $followUpAutoResume = null,
+        public ?bool $followUpCancelOnReply = null,
     ) {}
 }

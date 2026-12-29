@@ -11,6 +11,8 @@ declare(strict_types=1);
  * @var array<string, list<string>>|null $flexibleRequesterTransitions
  * @var \App\DTOs\TicketAutoCloseConfigDto|null $autoCloseConfig
  * @var \App\DTOs\TicketAutoClosePreviewDto|null $autoClosePreview
+ * @var \App\DTOs\TicketFollowUpConfigDto|null $followUpConfig
+ * @var array{scheduled: int, due: int}|null $followUpPreview
  * @var list<\App\Enums\TicketType>|null $allTicketTypes
  */
 $smConfig    = $stateMachineConfig ?? [];
@@ -56,6 +58,21 @@ $acConfig = ($autoCloseConfig instanceof \App\DTOs\TicketAutoCloseConfigDto)
 $acPreview = ($autoClosePreview instanceof \App\DTOs\TicketAutoClosePreviewDto)
     ? $autoClosePreview
     : new \App\DTOs\TicketAutoClosePreviewDto(0, 0, 0, 0, 0);
+$fuConfig = ($followUpConfig instanceof \App\DTOs\TicketFollowUpConfigDto)
+    ? $followUpConfig
+    : new \App\DTOs\TicketFollowUpConfigDto(
+        enabled: true,
+        defaultTime: '09:00',
+        defaultAutoResume: true,
+        defaultCancelOnReply: true,
+        mandatoryOnPending: false,
+    );
+$fuPreview = is_array($followUpPreview ?? null)
+    ? [
+        'scheduled' => (int) ($followUpPreview['scheduled'] ?? 0),
+        'due'       => (int) ($followUpPreview['due'] ?? 0),
+    ]
+    : ['scheduled' => 0, 'due' => 0];
 $ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
     ? $allTicketTypes
     : \App\Enums\TicketType::cases();
@@ -429,6 +446,96 @@ $ticketTypesList = is_array($allTicketTypes ?? null) && $allTicketTypes !== []
                 <div class="form-actions-end">
                     <button type="submit" class="btn btn-primary">
                         <?= svg_icon('check-circle') ?> <?= _e('admin_settings.transitions.auto_close.save_btn') ?>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <form method="post" action="/admin/settings/transitions/follow-up" id="form-ticket-follow-up-settings">
+        <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+        <div class="card mb-lg" id="card-ticket-follow-up">
+            <div class="card-header flex-between">
+                <h2 class="adm-set-card-title">
+                    <?= svg_icon('calendar') ?> <?= _e('admin_settings.transitions.follow_up.heading') ?>
+                </h2>
+                <span class="badge <?= $fuConfig->enabled ? 'badge-success' : 'badge-neutral' ?>">
+                    <?= $fuConfig->enabled
+                        ? _e('admin_settings.transitions.follow_up.status_active')
+                        : _e('admin_settings.transitions.follow_up.status_inactive') ?>
+                </span>
+            </div>
+
+            <div class="card-body">
+                <div class="adm-set-queue-summary mb-lg">
+                    <div>
+                        <span class="text-muted"><?= _e('admin_settings.transitions.follow_up.preview_due') ?>:</span>
+                        <strong class="<?= $fuPreview['due'] > 0 ? 'text-danger' : '' ?>"><?= e(format_number($fuPreview['due'])) ?></strong>
+                    </div>
+                    <div>
+                        <span class="text-muted"><?= _e('admin_settings.transitions.follow_up.preview_scheduled') ?>:</span>
+                        <strong><?= e(format_number($fuPreview['scheduled'])) ?></strong>
+                    </div>
+                </div>
+
+                <div class="adm-set-stack mb-lg">
+                    <label class="adm-set-check-option">
+                        <input type="checkbox" id="fu-enabled" name="enabled" value="1" <?= $fuConfig->enabled ? 'checked' : '' ?>>
+                        <span>
+                            <strong><?= _e('admin_settings.transitions.follow_up.enable_label') ?></strong>
+                            <?= _e('admin_settings.transitions.follow_up.enable_desc') ?>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="grid-two-col mb-lg" id="fu-fields-wrapper">
+                    <div class="form-group">
+                        <label for="fu-default-time"><?= _e('admin_settings.transitions.follow_up.default_time_label') ?></label>
+                        <input type="time"
+                               id="fu-default-time"
+                               name="default_time"
+                               class="form-control"
+                               required
+                               value="<?= e($fuConfig->defaultTime) ?>">
+                        <small class="text-muted"><?= _e('admin_settings.transitions.follow_up.default_time_hint') ?></small>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="adm-set-stack">
+                            <label class="adm-set-check-option">
+                                <input type="checkbox" id="fu-default-auto-resume" name="default_auto_resume" value="1" <?= $fuConfig->defaultAutoResume ? 'checked' : '' ?>>
+                                <span>
+                                    <strong><?= _e('admin_settings.transitions.follow_up.default_auto_resume_label') ?></strong>
+                                    <?= _e('admin_settings.transitions.follow_up.default_auto_resume_desc') ?>
+                                </span>
+                            </label>
+                            <label class="adm-set-check-option">
+                                <input type="checkbox" id="fu-default-cancel-on-reply" name="default_cancel_on_reply" value="1" <?= $fuConfig->defaultCancelOnReply ? 'checked' : '' ?>>
+                                <span>
+                                    <strong><?= _e('admin_settings.transitions.follow_up.default_cancel_on_reply_label') ?></strong>
+                                    <?= _e('admin_settings.transitions.follow_up.default_cancel_on_reply_desc') ?>
+                                </span>
+                            </label>
+                            <label class="adm-set-check-option">
+                                <input type="checkbox" id="fu-mandatory-on-pending" name="mandatory_on_pending" value="1" <?= $fuConfig->mandatoryOnPending ? 'checked' : '' ?>>
+                                <span>
+                                    <strong><?= _e('admin_settings.transitions.follow_up.mandatory_on_pending_label') ?></strong>
+                                    <?= _e('admin_settings.transitions.follow_up.mandatory_on_pending_desc') ?>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="adm-set-note-box mb-lg">
+                    <strong><?= _e('admin_settings.transitions.follow_up.note_prefix') ?></strong>
+                    <?= _e('admin_settings.transitions.follow_up.note_body') ?>
+                </div>
+
+                <div class="form-actions-end">
+                    <button type="submit" class="btn btn-primary">
+                        <?= svg_icon('check-circle') ?> <?= _e('admin_settings.transitions.follow_up.save_btn') ?>
                     </button>
                 </div>
             </div>

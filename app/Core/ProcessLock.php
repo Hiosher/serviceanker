@@ -34,6 +34,7 @@ final class ProcessLock
     public const LEGACY_LOG_LOCK_NAMES = [
         'cron_sla_check',
         'cron_ticket_auto_close',
+        'cron_ticket_follow_up',
         'cron_mail_ingest',
         'cron_mail_queue',
         'cron_webhook_queue',

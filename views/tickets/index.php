@@ -28,6 +28,16 @@ $currentPage            = max(1, (int) ($currentPage ?? 1));
 $perPage                = (int) ($perPage ?? 50);
 $totalPages             = max(1, (int) ($totalPages ?? 1));
 $canBulkEdit            = !empty($canBulkEdit) && !is_revisor();
+$isFollowUpEnabled      = !empty($isFollowUpEnabled);
+$followUpScope          = (string) ($followUpScope ?? 'mine');
+$hideScheduledFollowUps = !empty($hideScheduledFollowUps);
+$followUpCountsMine     = is_array($followUpCountsMine ?? null) ? $followUpCountsMine : ['due' => 0, 'scheduled' => 0, 'total' => 0];
+$followUpCountsCenter   = is_array($followUpCountsCenter ?? null) ? $followUpCountsCenter : ['due' => 0, 'scheduled' => 0, 'total' => 0];
+$activeFollowUpsByTicketId = is_array($activeFollowUpsByTicketId ?? null) ? $activeFollowUpsByTicketId : [];
+$followUpPresets        = is_array($followUpPresets ?? null) ? $followUpPresets : [];
+$followUpConfig         = ($followUpConfig ?? null) instanceof \App\DTOs\TicketFollowUpConfigDto
+    ? $followUpConfig
+    : new \App\DTOs\TicketFollowUpConfigDto(true, '09:00', true, true, false);
 $involvementCounts      = $involvementCounts ?? [
     'collaborations'      => 0,
     'open_collaborations' => 0,
@@ -93,6 +103,12 @@ if (!empty($filter->activityFilter)) {
 }
 if (!empty($filter->involvementFilter)) {
     $currentParams['involvement'] = $filter->involvementFilter;
+}
+if ($filter->activityFilter === 'follow_ups' && $followUpScope === 'center') {
+    $currentParams['follow_up_scope'] = 'center';
+}
+if ($hideScheduledFollowUps) {
+    $currentParams['hide_scheduled'] = '1';
 }
 if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto) {
     if ($pagination->shouldPersistPerPageInForm()) {
@@ -283,21 +299,30 @@ if ($selectedAssigneeFilter !== '') {
         'isSearch'  => false,
     ];
 }
+if ($hideScheduledFollowUps && $canViewAll) {
+    $activeFilterChips[] = [
+        'label'     => __('tickets.index.th_follow_up'),
+        'value'     => __('tickets.index.chip_hide_scheduled'),
+        'removeUrl' => $buildFilterUrl(['hide_scheduled' => null]),
+        'isSearch'  => false,
+    ];
+}
 
 // Spalten-Definitionen & gespeicherte Benutzer-Konfiguration (Zero-FOUC Server-Side-Rendering)
 // Der Betreff wird im zweizeiligen Layout (Variante B) immer über die volle Breite oberhalb der Metadaten-Spalten dargestellt.
-$columnDefinitions = $columnDefinitions ?? [
+$columnDefinitions = $columnDefinitions ?? array_filter([
     'number'         => ['key' => 'number', 'label_key' => 'tickets.index.col_number', 'required' => true, 'default_visible' => true],
     'service_center' => ['key' => 'service_center', 'label_key' => 'tickets.index.col_service_center', 'required' => false, 'default_visible' => $hasMultipleCenters],
     'type'           => ['key' => 'type', 'label_key' => 'tickets.index.th_type', 'required' => false, 'default_visible' => true],
     'priority'       => ['key' => 'priority', 'label_key' => 'tickets.index.th_priority', 'required' => false, 'default_visible' => true],
     'status'         => ['key' => 'status', 'label_key' => 'tickets.index.th_status_activity', 'required' => false, 'default_visible' => true],
     'due_date'       => ['key' => 'due_date', 'label_key' => 'tickets.index.th_due', 'required' => false, 'default_visible' => true],
+    'follow_up'      => $canViewAll ? ['key' => 'follow_up', 'label_key' => 'tickets.index.th_follow_up', 'required' => false, 'default_visible' => true] : null,
     'requester'      => ['key' => 'requester', 'label_key' => 'tickets.index.th_requester', 'required' => false, 'default_visible' => true],
     'assignee'       => ['key' => 'assignee', 'label_key' => 'tickets.index.th_assignee', 'required' => false, 'default_visible' => true],
     'created_at'     => ['key' => 'created_at', 'label_key' => 'tickets.index.col_created_at', 'required' => false, 'default_visible' => false],
     'updated_at'     => ['key' => 'updated_at', 'label_key' => 'tickets.index.th_updated', 'required' => false, 'default_visible' => true],
-];
+]);
 
 $columnOrder = $tablePreferences !== null
     ? $tablePreferences->order
@@ -427,6 +452,19 @@ $totalMetaLabel    = $selectedCenterObj !== null
                 <?= svg_icon('inbox') ?>
                 <span><?= _e('tickets.index.view_unread') ?></span>
             </a>
+            <?php if ($canViewAll && $isFollowUpEnabled): ?>
+                <a href="<?= e($buildFilterUrl(['activity' => 'follow_ups', 'involvement' => null, 'hide_scheduled' => null])) ?>"
+                   class="ticket-view-tab<?= $filter->activityFilter === 'follow_ups' && empty($filter->involvementFilter) ? ' is-active' : '' ?>"
+                   title="<?= _e('tickets.index.view_follow_ups_title') ?>">
+                    <?= svg_icon('calendar') ?>
+                    <span><?= _e('tickets.index.view_follow_ups') ?></span>
+                    <?php if (($followUpCountsMine['due'] ?? 0) > 0): ?>
+                        <span class="badge badge-danger ticket-tab-count" title="<?= _e('tickets.index.view_follow_ups_due_badge_title', ['count' => (int) $followUpCountsMine['due']]) ?>"><?= e((int) $followUpCountsMine['due']) ?></span>
+                    <?php elseif (($followUpCountsMine['total'] ?? 0) > 0): ?>
+                        <span class="badge badge-info ticket-tab-count"><?= e((int) $followUpCountsMine['total']) ?></span>
+                    <?php endif; ?>
+                </a>
+            <?php endif; ?>
             <a href="<?= e($buildFilterUrl(['involvement' => 'co_requested', 'activity' => ''])) ?>"
                class="ticket-view-tab<?= $filter->involvementFilter === 'co_requested' ? ' is-active' : '' ?>"
                title="<?= _e('tickets.index.view_co_requested_title') ?>">
@@ -459,6 +497,14 @@ $totalMetaLabel    = $selectedCenterObj !== null
         </nav>
 
         <div class="ticket-table-toolbar-right">
+            <?php if ($canViewAll && $isFollowUpEnabled && $filter->activityFilter !== 'follow_ups'): ?>
+                <a href="<?= e($buildFilterUrl(['hide_scheduled' => $hideScheduledFollowUps ? null : '1'])) ?>"
+                   class="ticket-follow-up-snooze-toggle<?= $hideScheduledFollowUps ? ' is-active' : '' ?>"
+                   title="<?= _e('tickets.index.toggle_hide_scheduled_title') ?>">
+                    <?= svg_icon('pause') ?>
+                    <span><?= _e('tickets.index.toggle_hide_scheduled') ?></span>
+                </a>
+            <?php endif; ?>
             <div class="ticket-columns-picker"
                  data-columns-picker
                  data-table-key="tickets"
@@ -536,6 +582,31 @@ $totalMetaLabel    = $selectedCenterObj !== null
         </div>
     </div>
 
+    <?php if ($canViewAll && $isFollowUpEnabled && $filter->activityFilter === 'follow_ups'): ?>
+        <div class="ticket-follow-up-scope-bar">
+            <div class="ticket-follow-up-scope-pills">
+                <span class="text-muted text-bold"><?= _e('tickets.index.follow_up_scope_label') ?></span>
+                <a href="<?= e($buildFilterUrl(['activity' => 'follow_ups', 'follow_up_scope' => null])) ?>"
+                   class="btn btn-sm <?= $followUpScope !== 'center' ? 'btn-secondary' : 'btn-outline' ?>">
+                    <span><?= _e('tickets.index.follow_up_scope_mine') ?></span>
+                    <?php if (($followUpCountsMine['due'] ?? 0) > 0): ?>
+                        <span class="badge badge-danger"><?= (int) $followUpCountsMine['due'] ?></span>
+                    <?php endif; ?>
+                    <span class="badge badge-neutral"><?= (int) ($followUpCountsMine['total'] ?? 0) ?></span>
+                </a>
+                <a href="<?= e($buildFilterUrl(['activity' => 'follow_ups', 'follow_up_scope' => 'center'])) ?>"
+                   class="btn btn-sm <?= $followUpScope === 'center' ? 'btn-secondary' : 'btn-outline' ?>">
+                    <span><?= _e('tickets.index.follow_up_scope_center') ?></span>
+                    <?php if (($followUpCountsCenter['due'] ?? 0) > 0): ?>
+                        <span class="badge badge-danger"><?= (int) $followUpCountsCenter['due'] ?></span>
+                    <?php endif; ?>
+                    <span class="badge badge-neutral"><?= (int) ($followUpCountsCenter['total'] ?? 0) ?></span>
+                </a>
+            </div>
+            <span class="text-muted text-xs"><?= _e('tickets.index.follow_up_scope_hint') ?></span>
+        </div>
+    <?php endif; ?>
+
     <?php if ($activeFilterChips !== []): ?>
         <div class="ticket-active-filters" role="region" aria-label="<?= _e('tickets.index.active_filters_aria') ?>">
             <div class="ticket-filter-chips">
@@ -569,6 +640,10 @@ $totalMetaLabel    = $selectedCenterObj !== null
                 <select id="ticket-bulk-action" name="bulk_action" class="form-control form-control-sm">
                     <option value="assign"><?= _e('tickets.index.bulk_action_assign') ?></option>
                     <option value="status"><?= _e('tickets.index.bulk_action_status') ?></option>
+                    <?php if ($isFollowUpEnabled): ?>
+                        <option value="follow_up_set"><?= _e('tickets.index.bulk_action_follow_up_set') ?></option>
+                        <option value="follow_up_clear"><?= _e('tickets.index.bulk_action_follow_up_clear') ?></option>
+                    <?php endif; ?>
                 </select>
 
                 <div id="ticket-bulk-agent-wrap">
@@ -583,12 +658,31 @@ $totalMetaLabel    = $selectedCenterObj !== null
 
                 <div id="ticket-bulk-status-wrap" class="is-hidden">
                     <label class="sr-only" for="ticket-bulk-status"><?= _e('tickets.index.bulk_status_label') ?></label>
-                    <select id="ticket-bulk-status" name="target_status" class="form-control form-control-sm">
+                    <select id="ticket-bulk-status" name="target_status" class="form-control form-control-sm"
+                            data-mandatory-follow-up="<?= $followUpConfig->mandatoryOnPending ? '1' : '0' ?>">
                         <?php foreach ([TicketStatus::ASSIGNED, TicketStatus::IN_PROGRESS, TicketStatus::PENDING_CUSTOMER, TicketStatus::PENDING_VENDOR] as $bulkSt): ?>
-                            <option value="<?= e($bulkSt->value) ?>"><?= e($bulkSt->label()) ?></option>
+                            <option value="<?= e($bulkSt->value) ?>" data-pauses-sla="<?= $bulkSt->pausesSla() ? '1' : '0' ?>"><?= e($bulkSt->label()) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
+
+                <?php if ($isFollowUpEnabled): ?>
+                    <div id="ticket-bulk-follow-up-wrap" class="ticket-bulk-follow-up-fields is-hidden">
+                        <label class="sr-only" for="ticket-bulk-follow-up-due"><?= _e('tickets.follow_up.due_at_label') ?></label>
+                        <input type="datetime-local"
+                               id="ticket-bulk-follow-up-due"
+                               name="bulk_follow_up_due_at"
+                               class="form-control form-control-sm"
+                               value="<?= isset($followUpPresets[2]['due_at_local_input']) ? e((string) $followUpPresets[2]['due_at_local_input']) : '' ?>">
+                        <label class="sr-only" for="ticket-bulk-follow-up-note"><?= _e('tickets.follow_up.note_label') ?></label>
+                        <input type="text"
+                               id="ticket-bulk-follow-up-note"
+                               name="bulk_follow_up_note"
+                               class="form-control form-control-sm"
+                               maxlength="500"
+                               placeholder="<?= _e('tickets.follow_up.note_placeholder_short') ?>">
+                    </div>
+                <?php endif; ?>
 
                 <button type="submit"
                         class="btn btn-secondary btn-sm"
@@ -814,6 +908,18 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                 </a>
                             </th>
 
+                        <?php elseif ($colKey === 'follow_up'): ?>
+                            <?php if ($canViewAll): ?>
+                                <th class="th-sortable<?= $hiddenClass ?>" data-col="follow_up">
+                                    <a href="<?= e($buildSortUrl('follow_up')) ?>"
+                                       class="th-sort-link<?= ($sortBy === 'follow_up' || $sortBy === 'follow_up_at') ? ' active' : '' ?>"
+                                       title="<?= _e('tickets.index.th_follow_up_sort_title') ?>">
+                                        <span><?= _e('tickets.index.th_follow_up') ?></span>
+                                        <span class="sort-indicator"><?= ($sortBy === 'follow_up' || $sortBy === 'follow_up_at') ? ($sortOrder === 'asc' ? svg_icon('arrow-up') : svg_icon('arrow-down')) : svg_icon('chevrons-up-down') ?></span>
+                                    </a>
+                                </th>
+                            <?php endif; ?>
+
                         <?php elseif ($colKey === 'requester'): ?>
                             <th class="<?= trim($hiddenClass) ?>" data-col="requester">
                                 <?= _e('tickets.index.th_requester') ?>
@@ -955,6 +1061,14 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                     $isTicketCoRequested = isset($coRequestedTicketSet[$ticket->id]);
                                     $isTicketOnBehalfForViewer = $ticket->isCreatedOnBehalf() && ($ticket->createdByUserId === ($currentUserId ?? 0) || $ticket->requesterId === ($currentUserId ?? 0));
                                     ?>
+                                    <?php if ($canViewAll && $isFollowUpEnabled && $ticket->isFollowUpDue() && $ticket->status->isOpen()): ?>
+                                        <span class="ticket-involvement-badges ticket-involvement-badges-inline">
+                                            <span class="badge badge-danger ticket-activity-badge" title="<?= _e('tickets.follow_up.badge_due_title', ['datetime' => format_datetime($ticket->followUpAt)]) ?>">
+                                                <?= svg_icon('clock') ?>
+                                                <span><?= _e('tickets.follow_up.badge_due') ?></span>
+                                            </span>
+                                        </span>
+                                    <?php endif; ?>
                                     <?php if (isset($pendingApprovalTicketSet[$ticket->id]) || isset($openCollabTicketSet[$ticket->id]) || isset($collabTicketSet[$ticket->id]) || $isTicketCoRequested || $isTicketOnBehalfForViewer): ?>
                                         <span class="ticket-involvement-badges ticket-involvement-badges-inline">
                                             <?php if ($isTicketCoRequested): ?>
@@ -1077,6 +1191,29 @@ $totalMetaLabel    = $selectedCenterObj !== null
                                             –
                                         <?php endif; ?>
                                     </td>
+
+                                <?php elseif ($colKey === 'follow_up'): ?>
+                                    <?php if ($canViewAll): ?>
+                                        <?php $rowFu = $activeFollowUpsByTicketId[$ticket->id] ?? null; ?>
+                                        <td class="text-mono ticket-cell-datetime<?= $hiddenClass ?>" data-col="follow_up">
+                                            <?php if ($isFollowUpEnabled && $ticket->hasActiveFollowUp() && $ticket->status->isOpen()): ?>
+                                                <div>
+                                                    <span class="badge <?= $ticket->isFollowUpDue() ? 'badge-danger' : 'badge-info' ?>"
+                                                          title="<?= $rowFu !== null && $rowFu->note !== null ? e($rowFu->note) : '' ?>">
+                                                        <?= svg_icon($ticket->isFollowUpDue() ? 'clock' : 'calendar') ?>
+                                                        <span><?= e(format_datetime($ticket->followUpAt)) ?></span>
+                                                    </span>
+                                                </div>
+                                                <?php if ($rowFu !== null && $rowFu->note !== null): ?>
+                                                    <div class="text-muted ticket-cell-meta-xs ticket-follow-up-note-preview" title="<?= e($rowFu->note) ?>">
+                                                        <?= e($rowFu->note) ?>
+                                                    </div>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                <span class="text-muted">–</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endif; ?>
 
                                 <?php elseif ($colKey === 'requester'): ?>
                                     <td class="<?= trim($hiddenClass) ?>" data-col="requester">

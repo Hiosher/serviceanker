@@ -22,5 +22,6 @@ final readonly class TicketStatusChangedEvent
         public ?string $ipAddress = null,
         public ?string $userAgent = null,
         public bool $isAutoClose = false,
+        public bool $suppressRequesterNotification = false,
     ) {}
 }

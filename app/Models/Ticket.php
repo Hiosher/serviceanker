@@ -5,6 +5,7 @@ namespace App\Models;
 
 use App\Enums\Impact;
 use App\Enums\Priority;
+use App\Enums\TicketFollowUpStatus;
 use App\Enums\TicketStatus;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
@@ -67,6 +68,9 @@ final readonly class Ticket
         public ?string $createdByName = null,
         public int $coRequesterCount = 0,
         public ?int $commentCount = null,
+        public ?DateTimeImmutable $followUpAt = null,
+        public ?TicketFollowUpStatus $followUpStatus = null,
+        public ?DateTimeImmutable $followUpSetAt = null,
     ) {}
 
     public function isCreatedOnBehalf(): bool
@@ -141,5 +145,20 @@ final readonly class Ticket
     public function isSlaExempt(): bool
     {
         return $this->isSlaExempt || $this->slaProfileId === null;
+    }
+
+    public function hasActiveFollowUp(): bool
+    {
+        return $this->followUpStatus !== null && $this->followUpStatus->isActive() && $this->followUpAt !== null;
+    }
+
+    public function isFollowUpDue(): bool
+    {
+        return $this->followUpStatus === TicketFollowUpStatus::DUE && $this->followUpAt !== null;
+    }
+
+    public function isFollowUpScheduled(): bool
+    {
+        return $this->followUpStatus === TicketFollowUpStatus::SCHEDULED && $this->followUpAt !== null;
     }
 }
