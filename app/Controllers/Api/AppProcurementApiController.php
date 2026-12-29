@@ -182,6 +182,9 @@ final readonly class AppProcurementApiController
                 }
             }
 
+            // Session-Dateilock vor LLM-Netzwerkaufruf freigeben (F-123)
+            Session::releaseLock();
+
             $result = $this->aiAssistantService->analyzeDocumentsForSchema(
                 new AnalyzeProcurementDocumentsRequestDto(
                     procurementId:      null,
@@ -271,6 +274,9 @@ final readonly class AppProcurementApiController
                     }
                 }
             }
+
+            // Session-Dateilock vor LLM-Netzwerkaufruf freigeben (F-123)
+            Session::releaseLock();
 
             $result = $this->aiAssistantService->analyzeDocumentsForSchema(
                 new AnalyzeProcurementDocumentsRequestDto(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Core\RequestCache;
 use App\Core\Session;
 use App\Core\Translator;
 use App\DTOs\Navigation\NavigationContextDto;
@@ -66,21 +67,36 @@ final class NavigationService
         $this->permissionChecker   = $permissionChecker ?? static fn (string $permission): bool => Session::hasPermission($permission);
         $this->mimResponderChecker = $mimResponderChecker ?? static function (int $userId): bool {
             try {
-                return (new MajorIncidentRepository(Database::getConnection()))->isUserResponderInAnyMajorIncident($userId);
+                $pdo = Database::getConnection();
+                return (bool) RequestCache::remember(
+                    $pdo,
+                    'nav.is_mim_responder.' . $userId,
+                    static fn (): bool => (new MajorIncidentRepository($pdo))->isUserResponderInAnyMajorIncident($userId)
+                );
             } catch (Throwable) {
                 return false;
             }
         };
         $this->pendingDualControlCounter = $pendingDualControlCounter ?? static function (): int {
             try {
-                return (new PermissionGrantRequestRepository(Database::getConnection()))->countPending();
+                $pdo = Database::getConnection();
+                return (int) RequestCache::remember(
+                    $pdo,
+                    'nav.pending_dual_control_count',
+                    static fn (): int => (new PermissionGrantRequestRepository($pdo))->countPending()
+                );
             } catch (Throwable) {
                 return 0;
             }
         };
         $this->openContractViolationsCounter = $openContractViolationsCounter ?? static function (): int {
             try {
-                return (new ContractPolicyRepository(Database::getConnection()))->countOpenViolations();
+                $pdo = Database::getConnection();
+                return (int) RequestCache::remember(
+                    $pdo,
+                    'nav.open_contract_violations_count',
+                    static fn (): int => (new ContractPolicyRepository($pdo))->countOpenViolations()
+                );
             } catch (Throwable) {
                 return 0;
             }
@@ -91,22 +107,41 @@ final class NavigationService
                     return 0;
                 }
                 $pdo = Database::getConnection();
-                $userRepo = new UserRepository($pdo);
-                $user = $userRepo->findById($userId);
-                if ($user === null || !$user->isActive || !$user->role->isStaff() || $user->role->isReadOnly()) {
-                    return 0;
-                }
-                $centerRepo = new ServiceCenterRepository($pdo);
-                $allowedCenterIds = null;
-                if (!$user->isSystemAdmin()) {
-                    $perms = $userRepo->findPermissionSlugsByRoleId($user->roleId);
-                    if (!in_array('service_center.view_all', $perms, true)) {
-                        $centers = $centerRepo->findCentersForUser($userId);
-                        $allowedCenterIds = array_map(static fn($c): int => $c->id, $centers);
+                return (int) RequestCache::remember(
+                    $pdo,
+                    'nav.due_follow_ups_count.' . $userId,
+                    static function () use ($pdo, $userId): int {
+                        $userRepo = new UserRepository($pdo);
+                        $liveAuth = RequestCache::get($pdo, 'auth.live_user.' . $userId);
+                        if (is_array($liveAuth) && isset($liveAuth['user']) && $liveAuth['user'] instanceof \App\Models\User) {
+                            $user = $liveAuth['user'];
+                            $perms = is_array($liveAuth['permissions'] ?? null) ? $liveAuth['permissions'] : null;
+                        } else {
+                            $user = $userRepo->findById($userId);
+                            $perms = null;
+                        }
+                        if ($user === null || !$user->isActive || !$user->role->isStaff() || $user->role->isReadOnly()) {
+                            return 0;
+                        }
+                        $centerRepo = new ServiceCenterRepository($pdo);
+                        $allowedCenterIds = null;
+                        if (!$user->isSystemAdmin()) {
+                            $perms ??= $userRepo->findPermissionSlugsByRoleId($user->roleId);
+                            if (!in_array('service_center.view_all', $perms, true)) {
+                                $allowedCenterIds = RequestCache::remember(
+                                    $pdo,
+                                    'user.allowed_service_center_ids.' . $userId,
+                                    static fn (): array => array_map(
+                                        static fn ($c): int => $c->id,
+                                        $centerRepo->findCentersForUser($userId)
+                                    )
+                                );
+                            }
+                        }
+                        $fuService = new TicketFollowUpService(pdo: $pdo, userRepository: $userRepo, serviceCenterRepository: $centerRepo);
+                        return $fuService->countDueForStaffUser($userId, $allowedCenterIds, includeAllInCenter: false);
                     }
-                }
-                $fuService = new TicketFollowUpService(pdo: $pdo, userRepository: $userRepo, serviceCenterRepository: $centerRepo);
-                return $fuService->countDueForStaffUser($userId, $allowedCenterIds, includeAllInCenter: false);
+                );
             } catch (Throwable) {
                 return 0;
             }

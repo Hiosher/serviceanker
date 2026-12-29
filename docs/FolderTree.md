@@ -158,6 +158,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── QueryNormalizer.php
 │   │   ├── RateLimiter.php
 │   │   ├── Request.php
+│   │   ├── RequestCache.php
 │   │   ├── Response.php
 │   │   ├── Router.php
 │   │   ├── Session.php
@@ -1589,6 +1590,7 @@ serviceanker/                       # Repository-Root
 ├── deploy.sh                               # Produktions-Deployment-Skript für Linux/Unix
 ├── docker/                                 # Docker-Konfigurationen (Nginx, PHP, MariaDB)
 │   ├── apache-security.conf
+│   ├── php-opcache.ini
 │   └── php-security.ini
 ├── docker-compose.prod.yml                 # Produktions-Compose-Setup mit Härtung
 ├── docker-compose.snap.yml                 # Optionales Opt-in-Kompatibilitäts-Override für Ubuntu Snap-Docker (ohne no-new-privileges)
@@ -1769,6 +1771,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 120-maintenance-mode-expected-end.md
 │   │   ├── 121-table-fullscreen-focus-mode.md
 │   │   ├── 122-ticket-follow-ups-and-reminders.md
+│   │   ├── 123-enterprise-scalability-quick-wins.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2011,6 +2014,7 @@ serviceanker/                       # Repository-Root
 │       ├── DynamicTemplatesCmdbWorkflowsTest.php
 │       ├── EmailTemplateServiceTest.php
 │       ├── EnterpriseChangeManagementTest.php
+│       ├── EnterpriseScalabilityQuickWinsTest.php
 │       ├── ExtendedApprovalsAndDeputiesTest.php
 │       ├── ExternalAttackSurfaceHardeningTest.php
 │       ├── ExternalCmdbIntegrationTest.php

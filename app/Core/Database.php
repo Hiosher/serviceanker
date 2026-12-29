@@ -643,6 +643,138 @@ final class Database
     }
 
     /**
+     * Erhöht den abschließenden numerischen Sequenzteil einer Vorgangsnummer (z. B. `INC#2026-12-29-0001`
+     * + Offset 2 -> `INC#2026-12-29-0003`) unter Beibehaltung von Präfix und Null-Auffüllung (F-123).
+     * Ermöglicht kollisionssichere Retries auch bei InnoDB-`REPEATABLE READ`-Snapshots ohne Änderung
+     * bestehender Repository-Methodensignaturen (`nextTicketNumber`, `nextChangeNumber`, `nextProblemNumber`).
+     */
+    public static function incrementSequentialNumber(string $number, int $offset): string
+    {
+        if ($offset <= 0) {
+            return $number;
+        }
+
+        if (preg_match('/^(.*-)(\d+)$/', $number, $matches) === 1) {
+            $prefix = $matches[1];
+            $digits = $matches[2];
+            $nextVal = (int) $digits + $offset;
+            return $prefix . str_pad((string) $nextVal, strlen($digits), '0', STR_PAD_LEFT);
+        }
+
+        return $number . '-' . $offset;
+    }
+
+    /**
+     * Erkennt portabel über MySQL/MariaDB, PostgreSQL, MS SQL Server und SQLite hinweg,
+     * ob eine Datenbank-Exception durch eine UNIQUE-/PRIMARY-KEY-Verletzung ausgelöst wurde (F-123).
+     */
+    public static function isUniqueConstraintViolation(Throwable $e): bool
+    {
+        if (!$e instanceof PDOException) {
+            return false;
+        }
+
+        $sqlState = '';
+        $driverCode = 0;
+        if (is_array($e->errorInfo)) {
+            $sqlState = (string) ($e->errorInfo[0] ?? '');
+            $driverCode = (int) ($e->errorInfo[1] ?? 0);
+        }
+        if ($sqlState === '') {
+            $sqlState = (string) $e->getCode();
+        }
+
+        // PostgreSQL: 23505 (unique_violation)
+        if ($sqlState === '23505') {
+            return true;
+        }
+
+        // MySQL/MariaDB (1062), MS SQL Server (2627, 2601)
+        if (in_array($driverCode, [1062, 2627, 2601], true)) {
+            return true;
+        }
+
+        $msg = strtolower($e->getMessage());
+
+        // SQLite: SQLSTATE 23000 / driverCode 19 (nur UNIQUE/PRIMARY, keine FK-/NOT-NULL-Fehler)
+        if ($sqlState === '23000') {
+            if ($driverCode === 19 || $driverCode === 0) {
+                return str_contains($msg, 'unique')
+                    || str_contains($msg, 'duplicate')
+                    || str_contains($msg, 'primary key');
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Führt einen Callback innerhalb eines Multi-DBMS-Savepoints aus, sofern bereits eine Transaktion aktiv ist.
+     * Verhindert insbesondere unter PostgreSQL, dass ein abfangbarer UNIQUE-Konflikt die gesamte
+     * laufende Transaktion in den Zustand `aborted` versetzt (F-123).
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public static function runWithSavepoint(PDO $pdo, callable $callback): mixed
+    {
+        $inTransaction = false;
+        try {
+            $inTransaction = $pdo->inTransaction();
+        } catch (Throwable) {
+            $inTransaction = false;
+        }
+
+        if (!$inTransaction) {
+            return $callback();
+        }
+
+        $driver = '';
+        try {
+            $driver = strtolower((string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME));
+        } catch (Throwable) {
+            $driver = self::getDriver();
+        }
+
+        $spName = 'sp_sa_' . bin2hex(random_bytes(4));
+        $isSqlSrv = ($driver === 'sqlsrv');
+
+        $savepointCreated = false;
+        try {
+            $pdo->exec($isSqlSrv ? "SAVE TRANSACTION {$spName}" : "SAVEPOINT {$spName}");
+            $savepointCreated = true;
+        } catch (Throwable) {
+            // Toleranter Fallback für minimale Mock-PDOs in isolierten Unit-Tests
+            return $callback();
+        }
+
+        try {
+            $result = $callback();
+            if ($savepointCreated && !$isSqlSrv) {
+                try {
+                    $pdo->exec("RELEASE SAVEPOINT {$spName}");
+                } catch (Throwable) {
+                    // Best-Effort-Freigabe
+                }
+            }
+            return $result;
+        } catch (Throwable $e) {
+            if ($savepointCreated) {
+                try {
+                    $pdo->exec($isSqlSrv ? "ROLLBACK TRANSACTION {$spName}" : "ROLLBACK TO SAVEPOINT {$spName}");
+                    if (!$isSqlSrv) {
+                        $pdo->exec("RELEASE SAVEPOINT {$spName}");
+                    }
+                } catch (Throwable) {
+                    // Best-Effort-Rollback auf Savepoint
+                }
+            }
+            throw $e;
+        }
+    }
+
+    /**
      * Generiert den passenden SQL-Pagination-Ausdruck für den jeweiligen Treiber.
      */
     public static function formatPagination(int $offset, int $limit, ?string $driver = null): string

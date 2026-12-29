@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Database;
 use App\Core\EventDispatcher;
 use App\Core\Translator;
 use App\Core\UrlSafetyValidator;
@@ -341,34 +342,78 @@ final readonly class TicketReclassificationService
         }
 
         try {
-            $newTicketNumber = $this->ticketRepository->nextTicketNumber($dto->targetType->prefix(), $now);
+            $newTicketNumber = '';
+            $aliasId = 0;
+            $updated = false;
+            $maxRetries = 12;
+            $lastUniqueErr = null;
 
-            $aliasId = $this->aliasRepository->insert(
-                ticketId:         $ticket->id,
-                aliasNumber:      $oldTicketNumber,
-                previousType:     $oldType,
-                replacedByNumber: $newTicketNumber,
-                actorUserId:      $actor->id,
-                reason:           $reason,
-                nowUtc:           $now,
-            );
+            for ($attempt = 0; $attempt < $maxRetries; $attempt++) {
+                $baseNumber = $this->ticketRepository->nextTicketNumber($dto->targetType->prefix(), $now);
+                $candidateNumber = $attempt === 0 ? $baseNumber : Database::incrementSequentialNumber($baseNumber, $attempt);
+                try {
+                    [$aliasId, $updated] = Database::runWithSavepoint($this->pdo, function () use (
+                        $ticket,
+                        $oldTicketNumber,
+                        $oldType,
+                        $candidateNumber,
+                        $actor,
+                        $reason,
+                        $now,
+                        $dto,
+                        $newCategory,
+                        $newCatalogItemId,
+                        $newImpact,
+                        $newUrgency,
+                        $newPriority,
+                        $newSlaProfileId,
+                        $newFirstResponseDueAt,
+                        $newResolutionDueAt,
+                        $newIsSlaExempt
+                    ): array {
+                        $insAliasId = $this->aliasRepository->insert(
+                            ticketId:         $ticket->id,
+                            aliasNumber:      $oldTicketNumber,
+                            previousType:     $oldType,
+                            replacedByNumber: $candidateNumber,
+                            actorUserId:      $actor->id,
+                            reason:           $reason,
+                            nowUtc:           $now,
+                        );
 
-            $updated = $this->ticketRepository->updateReclassificationWithOptimisticLock(
-                ticketId:              $ticket->id,
-                newTicketNumber:       $newTicketNumber,
-                newType:               $dto->targetType,
-                category:              $newCategory,
-                catalogItemId:         $newCatalogItemId,
-                impact:                $newImpact,
-                urgency:               $newUrgency,
-                priority:              $newPriority,
-                slaProfileId:          $newSlaProfileId,
-                firstResponseDueAtUtc: $newFirstResponseDueAt,
-                resolutionDueAtUtc:    $newResolutionDueAt,
-                isSlaExempt:           $newIsSlaExempt,
-                expectedVersion:       $dto->expectedVersion,
-                nowUtc:                $now,
-            );
+                        $wasUpdated = $this->ticketRepository->updateReclassificationWithOptimisticLock(
+                            ticketId:              $ticket->id,
+                            newTicketNumber:       $candidateNumber,
+                            newType:               $dto->targetType,
+                            category:              $newCategory,
+                            catalogItemId:         $newCatalogItemId,
+                            impact:                $newImpact,
+                            urgency:               $newUrgency,
+                            priority:              $newPriority,
+                            slaProfileId:          $newSlaProfileId,
+                            firstResponseDueAtUtc: $newFirstResponseDueAt,
+                            resolutionDueAtUtc:    $newResolutionDueAt,
+                            isSlaExempt:           $newIsSlaExempt,
+                            expectedVersion:       $dto->expectedVersion,
+                            nowUtc:                $now,
+                        );
+
+                        return [$insAliasId, $wasUpdated];
+                    });
+                    $newTicketNumber = $candidateNumber;
+                    break;
+                } catch (Throwable $e) {
+                    if (Database::isUniqueConstraintViolation($e) && ($attempt + 1) < $maxRetries) {
+                        $lastUniqueErr = $e;
+                        continue;
+                    }
+                    throw $e;
+                }
+            }
+
+            if ($newTicketNumber === '') {
+                throw $lastUniqueErr ?? new \RuntimeException('Neue Ticketnummer konnte bei der Umklassifizierung nicht eindeutig vergeben werden.');
+            }
 
             if (!$updated) {
                 throw new ConflictException(Translator::trans('tickets.reclassify.errors.conflict'));

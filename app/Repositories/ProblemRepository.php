@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
 use App\DTOs\Problem\CreateProblemDto;
 use App\Enums\Priority;
 use App\Enums\ProblemStatus;
@@ -24,35 +25,68 @@ class ProblemRepository
     public function nextProblemNumber(DateTimeImmutable $date): string
     {
         $dayStr = $date->setTimezone($this->utc)->format('Y-m-d');
-        $pattern = 'PRB#' . $dayStr . '-%';
+        $escapedDay = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $dayStr);
+        $pattern = 'PRB#' . $escapedDay . '-%';
 
         $maxSeq = 0;
-        try {
-            $stmt = $this->pdo->prepare("
-                SELECT `problem_number`
-                FROM `problems`
-                WHERE `problem_number` LIKE :pattern
-                ORDER BY `id` DESC
-            ");
-            if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
-                $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
-                if (is_array($rows)) {
-                    foreach ($rows as $num) {
-                        if (preg_match('/-(\d+)$/', (string) $num, $matches)) {
-                            $val = (int) $matches[1];
-                            if ($val > $maxSeq) {
-                                $maxSeq = $val;
+        if (isset($this->pdo)) {
+            try {
+                $stmt = $this->pdo->prepare("
+                    SELECT `problem_number`
+                    FROM `problems`
+                    WHERE `problem_number` LIKE :pattern ESCAPE '!'
+                    ORDER BY `id` DESC
+                ");
+                if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
+                    $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                    if (is_array($rows)) {
+                        foreach ($rows as $num) {
+                            if (preg_match('/-(\d+)$/', (string) $num, $matches)) {
+                                $val = (int) $matches[1];
+                                if ($val > $maxSeq) {
+                                    $maxSeq = $val;
+                                }
                             }
                         }
                     }
                 }
+            } catch (\Throwable) {
+                // Toleranter Fallback
             }
-        } catch (\Throwable) {
-            // Toleranter Fallback
         }
 
         $nextSeq = $maxSeq + 1;
         return sprintf('PRB#%s-%04d', $dayStr, $nextSeq);
+    }
+
+    /**
+     * Legt ein Problem kollisionssicher mit automatischem Savepoint-Retry bei UNIQUE-Konflikt an (F-123).
+     *
+     * @return array{id: int, problem_number: string}
+     */
+    public function insertWithUniqueNumber(CreateProblemDto $dto, DateTimeImmutable $now, int $maxRetries = 12): array
+    {
+        $retries = max(1, $maxRetries);
+        $lastException = null;
+
+        for ($attempt = 0; $attempt < $retries; $attempt++) {
+            $base = $this->nextProblemNumber($now);
+            $candidate = $attempt === 0 ? $base : Database::incrementSequentialNumber($base, $attempt);
+            try {
+                $id = isset($this->pdo)
+                    ? Database::runWithSavepoint($this->pdo, fn (): int => $this->insert($dto, $candidate, $now))
+                    : $this->insert($dto, $candidate, $now);
+                return ['id' => $id, 'problem_number' => $candidate];
+            } catch (\Throwable $e) {
+                if (Database::isUniqueConstraintViolation($e) && ($attempt + 1) < $retries) {
+                    $lastException = $e;
+                    continue;
+                }
+                throw $e;
+            }
+        }
+
+        throw $lastException ?? new \RuntimeException('Problem-Nummer konnte nach mehreren Versuchen nicht eindeutig vergeben werden.');
     }
 
     public function insert(CreateProblemDto $dto, string $problemNumber, DateTimeImmutable $now): int

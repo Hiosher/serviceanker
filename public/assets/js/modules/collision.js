@@ -66,10 +66,16 @@ export function initCollisionDetection() {
         liveAlertsWrap.classList.toggle('has-active-alert', Boolean(hasCollision || hasOutdated));
     }
 
+    const HEARTBEAT_INTERVAL_MS = 20000;
     let currentMode = 'viewing';
     let typingTimeoutId = null;
+    let inFlight = false;
 
     async function sendHeartbeat() {
+        if (document.hidden || inFlight) {
+            return;
+        }
+        inFlight = true;
         try {
             const data = await apiRequest(`/api/tickets/${ticketId}/heartbeat`, {
                 method: 'POST',
@@ -101,12 +107,26 @@ export function initCollisionDetection() {
         } catch (err) {
             // Stille Behandlung bei kurzzeitigen Netzwerkunterbrechungen
             console.warn('Collision-Heartbeat fehlgeschlagen:', err.message);
+        } finally {
+            inFlight = false;
         }
     }
 
-    // Ersten Heartbeat sofort beim Öffnen des Tickets senden, danach alle 10 Sekunden
-    sendHeartbeat();
-    const intervalId = window.setInterval(sendHeartbeat, 10000);
+    // Ersten Heartbeat sofort beim Öffnen des Tickets senden, danach alle 20 Sekunden (pausiert in Hintergrund-Tabs, F-123)
+    if (!document.hidden) {
+        sendHeartbeat();
+    }
+    const intervalId = window.setInterval(() => {
+        if (!document.hidden) {
+            sendHeartbeat();
+        }
+    }, HEARTBEAT_INTERVAL_MS);
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            sendHeartbeat();
+        }
+    });
 
     // Bei Eingaben in Antwort- oder Statusformularen sofort in den Modus 'typing' wechseln
     const watchedInputs = root.querySelectorAll('[data-collision-watch="true"] textarea, [data-collision-watch="true"] select');

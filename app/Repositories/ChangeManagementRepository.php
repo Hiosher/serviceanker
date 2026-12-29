@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
 use App\Enums\ChangeCategory;
 use App\Enums\ChangeOutcome;
 use App\Enums\ChangePhase;
@@ -157,14 +158,15 @@ class ChangeManagementRepository
     public function nextChangeNumber(DateTimeImmutable $now): string
     {
         $datePrefix = 'CHG#' . $now->setTimezone($this->utc)->format('Y-m-d') . '-';
+        $escapedPrefix = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $datePrefix);
         $stmt = $this->pdo->prepare("
             SELECT `change_number`
             FROM `changes`
-            WHERE `change_number` LIKE :prefix
+            WHERE `change_number` LIKE :prefix ESCAPE '!'
             ORDER BY `id` DESC
             LIMIT 1
         ");
-        $stmt->execute([':prefix' => $datePrefix . '%']);
+        $stmt->execute([':prefix' => $escapedPrefix . '%']);
         $last = $stmt->fetchColumn();
 
         $seq = 1;
@@ -176,6 +178,38 @@ class ChangeManagementRepository
         }
 
         return $datePrefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Fügt einen Change kollisionssicher mit automatischem Savepoint-Retry bei UNIQUE-Konflikt ein (F-123).
+     *
+     * @param callable(string): ChangeRequest $builder
+     * @return array{id: int, change_number: string}
+     */
+    public function insertChangeWithUniqueNumber(callable $builder, DateTimeImmutable $now, int $maxRetries = 12): array
+    {
+        $retries = max(1, $maxRetries);
+        $lastException = null;
+
+        for ($attempt = 0; $attempt < $retries; $attempt++) {
+            $base = $this->nextChangeNumber($now);
+            $candidate = $attempt === 0 ? $base : Database::incrementSequentialNumber($base, $attempt);
+            $entity = $builder($candidate);
+            try {
+                $id = isset($this->pdo)
+                    ? Database::runWithSavepoint($this->pdo, fn (): int => $this->insertChange($entity))
+                    : $this->insertChange($entity);
+                return ['id' => $id, 'change_number' => $candidate];
+            } catch (\Throwable $e) {
+                if (Database::isUniqueConstraintViolation($e) && ($attempt + 1) < $retries) {
+                    $lastException = $e;
+                    continue;
+                }
+                throw $e;
+            }
+        }
+
+        throw $lastException ?? new \RuntimeException('Change-Nummer konnte nach mehreren Versuchen nicht eindeutig vergeben werden.');
     }
 
     public function insertChange(ChangeRequest $change): int

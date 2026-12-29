@@ -32,6 +32,7 @@ services:
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: ${APP_DEBUG:-false}
       DISPLAY_ERRORS: ${DISPLAY_ERRORS:-Off}
+      OPCACHE_VALIDATE_TIMESTAMPS: ${OPCACHE_VALIDATE_TIMESTAMPS:-}
       APP_SOURCE_URL: ${APP_SOURCE_URL:-https://github.com/Hiosher/serviceanker}
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
       AUTO_SEED: ${AUTO_SEED:-true}
@@ -91,6 +92,8 @@ services:
       CONTAINER_ROLE: worker
       APP_ENV: ${APP_ENV:-production}
       WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-60}
+      WORKER_PROFILE: ${WORKER_PROFILE:-all}
+      MAIL_QUEUE_BATCH_SIZE: ${MAIL_QUEUE_BATCH_SIZE:-50}
       LOCK_BACKEND: ${LOCK_BACKEND:-file}
       DB_DRIVER: ${DB_DRIVER:-mysql}
       DB_HOST: ${DB_HOST:-db}

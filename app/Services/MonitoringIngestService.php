@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Database;
 use App\Core\EventDispatcher;
 use App\DTOs\CreateMonitoringTokenDto;
 use App\DTOs\MonitoringAlertDto;
@@ -380,31 +381,50 @@ final readonly class MonitoringIngestService
             $ticketDescription .= "\n\n---\nBetroffenes Configuration Item: {$matchedCi->name} ({$matchedCi->ciNumber})";
         }
 
-        $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::INCIDENT->prefix(), $now);
-
         $this->pdo->beginTransaction();
         try {
-            $ticketId = $this->ticketRepository->insertTicket(
-                ticketNumber:     $ticketNumber,
-                type:             TicketType::INCIDENT,
-                catalogItemId:    null,
-                requesterId:      $requesterId,
-                assignedAgentId:  null,
-                title:            $ticketTitle,
-                description:      $ticketDescription,
-                category:         'Monitoring & Infrastruktur',
-                status:           TicketStatus::NEW,
-                impact:           $impact,
-                urgency:          $urgency,
-                priority:         $priority,
-                customFields:     [
-                    'monitoring_alert_id' => $alertId,
-                    'monitoring_host'     => $dto->host,
-                    'monitoring_severity' => $dto->severity,
-                ],
-                nowUtc:           $now,
-                serviceCenterId:  $serviceCenterId,
-            );
+            $ticketId = 0;
+            $ticketNumber = '';
+            $maxRetries = 12;
+            $lastUniqueErr = null;
+            for ($attempt = 0; $attempt < $maxRetries; $attempt++) {
+                $baseNumber = $this->ticketRepository->nextTicketNumber(TicketType::INCIDENT->prefix(), $now);
+                $candidateNumber = $attempt === 0 ? $baseNumber : Database::incrementSequentialNumber($baseNumber, $attempt);
+                try {
+                    $ticketId = Database::runWithSavepoint($this->pdo, fn (): int => $this->ticketRepository->insertTicket(
+                        ticketNumber:     $candidateNumber,
+                        type:             TicketType::INCIDENT,
+                        catalogItemId:    null,
+                        requesterId:      $requesterId,
+                        assignedAgentId:  null,
+                        title:            $ticketTitle,
+                        description:      $ticketDescription,
+                        category:         'Monitoring & Infrastruktur',
+                        status:           TicketStatus::NEW,
+                        impact:           $impact,
+                        urgency:          $urgency,
+                        priority:         $priority,
+                        customFields:     [
+                            'monitoring_alert_id' => $alertId,
+                            'monitoring_host'     => $dto->host,
+                            'monitoring_severity' => $dto->severity,
+                        ],
+                        nowUtc:           $now,
+                        serviceCenterId:  $serviceCenterId,
+                    ));
+                    $ticketNumber = $candidateNumber;
+                    break;
+                } catch (Throwable $e) {
+                    if (Database::isUniqueConstraintViolation($e) && ($attempt + 1) < $maxRetries) {
+                        $lastUniqueErr = $e;
+                        continue;
+                    }
+                    throw $e;
+                }
+            }
+            if ($ticketId <= 0) {
+                throw $lastUniqueErr ?? new \RuntimeException('Monitoring-Ticketnummer konnte nicht eindeutig vergeben werden.');
+            }
 
             // external_alarm_id für zukünftige Deduplizierung setzen
             $this->ticketRepository->updateExternalAlarmId($ticketId, $alertId);

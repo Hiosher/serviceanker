@@ -30,6 +30,9 @@ final readonly class CollisionController
         $roleSlug      = (string) Session::get('role_slug', UserRole::REQUESTER->value);
         $role          = UserRole::tryFrom($roleSlug) ?? UserRole::REQUESTER;
         $canViewAll    = Session::hasPermission('ticket.view.all');
+        // Exklusives Session-Dateilock sofort freigeben (kein Session-Schreibzugriff mehr nötig, F-123)
+        Session::releaseLock();
+
         $modeRaw       = (string) $request->input('mode', CollisionMode::VIEWING->value);
         $mode          = CollisionMode::tryFrom($modeRaw) ?? CollisionMode::VIEWING;
         $clientVersion = (int) $request->input('version', 0);

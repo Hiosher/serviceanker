@@ -130,7 +130,20 @@ export function initMajorIncidents() {
         });
     }
 
-    setInterval(() => {
-        fetchTimelineUpdates(false);
-    }, 10000);
+    const WAR_ROOM_POLL_INTERVAL_MS = 15000;
+    const pollIntervalId = window.setInterval(() => {
+        if (!document.hidden) {
+            fetchTimelineUpdates(false);
+        }
+    }, WAR_ROOM_POLL_INTERVAL_MS);
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            fetchTimelineUpdates(false);
+        }
+    });
+
+    window.addEventListener('beforeunload', () => {
+        window.clearInterval(pollIntervalId);
+    });
 }

@@ -111,7 +111,14 @@ class ContractService
                     hasCosts:               false,
                 );
 
-            $id = $this->contractRepository->insert($normalizedDto);
+            try {
+                $id = Database::runWithSavepoint($this->pdo, fn (): int => $this->contractRepository->insert($normalizedDto));
+            } catch (Throwable $e) {
+                if (Database::isUniqueConstraintViolation($e)) {
+                    throw new ValidationException('Die Vertragsnummer ist bereits vergeben.', ['contract_number' => 'Bereits vergeben']);
+                }
+                throw $e;
+            }
             $contract = $this->contractRepository->findById($id);
 
             if ($contract === null) {

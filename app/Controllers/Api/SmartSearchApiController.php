@@ -30,6 +30,9 @@ final readonly class SmartSearchApiController
             Response::jsonError(Translator::trans('ai.errors.rate_limited'), 429);
         }
 
+        // Session-Dateilock vor potenziell synchronem LLM-Netzwerkaufruf freigeben (F-123)
+        Session::releaseLock();
+
         $rawQuery = (string) ($request->query('q') ?? $request->input('q') ?? $request->query('query') ?? $request->input('query', ''));
         $rawQuery = \App\Services\Llm\AiPromptSanitizer::truncateBudget(trim($rawQuery), 300);
         $centerId = $request->query('center_id') !== null ? (int) $request->query('center_id') : null;

@@ -57,6 +57,19 @@ try {
     $slaService = $container->get(SlaCalculatorService::class);
     $result     = $slaService->checkAndEscalateActiveTickets();
 
+    // Verwaiste Collision-Heartbeats periodisch bereinigen (entlastet ticket_locks im HTTP-Request-Pfad, F-123)
+    try {
+        /** @var \App\Repositories\TicketRepository $ticketRepo */
+        $ticketRepo = $container->get(\App\Repositories\TicketRepository::class);
+        /** @var ClockInterface $clock */
+        $clock = $container->get(ClockInterface::class);
+        $ticketRepo->deleteExpiredHeartbeats(
+            $clock->now()->modify('-' . \App\Services\TicketService::HEARTBEAT_TTL_SECONDS . ' seconds')
+        );
+    } catch (Throwable) {
+        // Best-Effort-Bereinigung
+    }
+
     echo sprintf(
         "[%s UTC] [OK] cron_sla_check: %d offene Tickets geprüft | %d Vorwarnungen | %d SLA-Brüche eskaliert.%s",
         gmdate('Y-m-d H:i:s'),

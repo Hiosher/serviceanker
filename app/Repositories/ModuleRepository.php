@@ -239,6 +239,21 @@ class ModuleRepository
         }
     }
 
+    public function countPendingRequests(): int
+    {
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT COUNT(*) FROM `module_activation_requests` WHERE `status` = :status"
+            );
+            $stmt->execute([':status' => ModuleRequestStatus::PENDING->value]);
+
+            return (int) $stmt->fetchColumn();
+        } catch (Throwable $e) {
+            error_log('ModuleRepository::countPendingRequests error: ' . $e->getMessage());
+            return 0;
+        }
+    }
+
     /**
      * @return array<ModuleActivationRequest>
      */

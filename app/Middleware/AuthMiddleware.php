@@ -6,6 +6,7 @@ namespace App\Middleware;
 use App\Core\Crypto;
 use App\Core\Database;
 use App\Core\Request;
+use App\Core\RequestCache;
 use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
@@ -54,9 +55,11 @@ final class AuthMiddleware implements MiddlewareInterface
 
         // Live-Session-Revalidierung gegen Datenbank (Fail-Closed: keine Umgehung bei fehlender DB-Verbindung, LOW-01)
         $userRepo = $this->userRepository;
+        $livePdo = null;
         if ($userRepo === null) {
             try {
-                $userRepo = new UserRepository(Database::getConnection());
+                $livePdo = Database::getConnection();
+                $userRepo = new UserRepository($livePdo);
             } catch (Throwable $e) {
                 error_log('[Security/AuthMiddleware] DB revalidation unavailable (fail-closed): ' . $e->getMessage());
                 Response::abort($request, 503, 'Authentifizierungsdienst vorübergehend nicht verfügbar.');
@@ -85,14 +88,23 @@ final class AuthMiddleware implements MiddlewareInterface
             }
         }
 
+        $rawPermissions = $userRepo->findPermissionSlugsByRoleId($user->roleId);
+        $filteredPermissions = \App\Core\DemoMode::filterRuntimePermissions($rawPermissions);
+
+        // Live geprüfte Benutzer- & Berechtigungsdaten ausschließlich für den laufenden Request bereitstellen (F-123)
+        if ($livePdo !== null) {
+            RequestCache::set($livePdo, 'auth.live_user.' . $userId, [
+                'user'        => $user,
+                'permissions' => $filteredPermissions,
+            ]);
+        }
+
         // Aktuelle Rolle (echter Slug getrennt von Basisrolle), Berechtigungen und Benutzer-Snapshot synchronisieren
         Session::set('role_id', $user->roleId);
         Session::set('role_slug', $user->roleSlug);
         Session::set('role_name', $user->roleName);
         Session::set('base_role', $user->role->value);
-        Session::set('permissions', \App\Core\DemoMode::filterRuntimePermissions(
-            $userRepo->findPermissionSlugsByRoleId($user->roleId)
-        ));
+        Session::set('permissions', $filteredPermissions);
         Session::set('must_change_password', $user->mustChangePassword);
         Session::set('user', [
             'id'         => $user->id,

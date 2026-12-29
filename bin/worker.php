@@ -6,9 +6,11 @@ declare(strict_types=1);
  * ServiceAnker Universal Worker CLI
  *
  * Verwendungsbeispiele:
- *   php bin/worker.php run-all          (Einmaldurchlauf aller periodischen Jobs – ideal für Windows Task Scheduler / Cron)
- *   php bin/worker.php daemon           (Dauerläufer-Schleife – ideal für Systemd / Windows-Dienst)
- *   php bin/worker.php list-periodic    (Gibt alle periodischen CLI-Skripte zeilenweise aus – Single Source of Truth für Docker-Worker)
+ *   php bin/worker.php run-all [--profile=all|fast|slow]   (Einmaldurchlauf periodischer Jobs – Windows Task Scheduler / Cron)
+ *   php bin/worker.php daemon [--profile=all|fast|slow]    (Dauerläufer-Schleife – Systemd / Windows-Dienst)
+ *   php bin/worker.php list-periodic [--profile=...]       (Gibt periodische CLI-Skripte gemäß WORKER_PROFILE aus – Docker-Worker)
+ *   php bin/worker.php list-fast                           (Gibt nur zeitkritische Queue-/SLA-Jobs aus)
+ *   php bin/worker.php list-slow                           (Gibt nur langlaufende Sync-/Audit-/Batch-Jobs aus)
  *   php bin/worker.php irm:provision
  *   php bin/worker.php irm:lifecycle
  *   php bin/worker.php mail:queue
@@ -97,15 +99,18 @@ $runScripts = static function (array $scripts) use ($basePath, $isMaintenanceAct
     return $failures > 0 ? 1 : 0;
 };
 
-$periodicScripts = [
+$fastPeriodicScripts = [
     'cron_sla_check.php',
-    'cron_ticket_auto_close.php',
     'cron_ticket_follow_up.php',
     'cron_procurement_sla_check.php',
     'cron_mail_ingest.php',
     'cron_mail_queue.php',
     'cron_webhook_queue.php',
     'cron_irm_provision.php',
+];
+
+$slowPeriodicScripts = [
+    'cron_ticket_auto_close.php',
     'cron_irm_lifecycle.php',
     'cron_external_cmdb_sync.php',
     'worker_cmdb_sync_queue.php',
@@ -118,27 +123,66 @@ $periodicScripts = [
     'cron_log_rotation.php',
 ];
 
+$periodicScripts = array_values(array_merge($fastPeriodicScripts, $slowPeriodicScripts));
+
+/**
+ * Löst das gewünschte Worker-Profil (`all` | `fast` | `slow`) aus CLI-Argumenten oder `WORKER_PROFILE` auf (F-123).
+ */
+$resolveWorkerProfile = static function (array $cliArgs): string {
+    foreach ($cliArgs as $arg) {
+        if (str_starts_with($arg, '--profile=')) {
+            $candidate = strtolower(trim(substr($arg, strlen('--profile='))));
+            if (in_array($candidate, ['all', 'fast', 'slow'], true)) {
+                return $candidate;
+            }
+        }
+    }
+
+    $envProfile = strtolower(trim((string) \App\Core\Env::get('WORKER_PROFILE', 'all')));
+    return in_array($envProfile, ['all', 'fast', 'slow'], true) ? $envProfile : 'all';
+};
+
+$selectScriptsForProfile = static function (string $profile) use ($periodicScripts, $fastPeriodicScripts, $slowPeriodicScripts): array {
+    return match ($profile) {
+        'fast'  => $fastPeriodicScripts,
+        'slow'  => $slowPeriodicScripts,
+        default => $periodicScripts,
+    };
+};
+
+$cliArgs = array_slice($argv ?? [], 2);
+$activeProfile = $resolveWorkerProfile($cliArgs);
+$selectedPeriodicScripts = $selectScriptsForProfile($activeProfile);
+
 switch ($action) {
     case 'list-periodic':
-        echo implode(PHP_EOL, $periodicScripts) . PHP_EOL;
+        echo implode(PHP_EOL, $selectedPeriodicScripts) . PHP_EOL;
+        exit(0);
+
+    case 'list-fast':
+        echo implode(PHP_EOL, $fastPeriodicScripts) . PHP_EOL;
+        exit(0);
+
+    case 'list-slow':
+        echo implode(PHP_EOL, $slowPeriodicScripts) . PHP_EOL;
         exit(0);
 
     case 'run-all':
     case '--run-all':
     case 'once':
-        exit($runScripts($periodicScripts));
+        exit($runScripts($selectedPeriodicScripts));
 
     case 'daemon':
     case '--daemon':
         $interval = max(10, (int) (\App\Core\Env::get('WORKER_INTERVAL_SECONDS', 60)));
-        echo "[ServiceAnker Worker] Starte Hintergrund-Worker-Schleife (Intervall: {$interval}s, UTC)..." . PHP_EOL;
+        echo "[ServiceAnker Worker] Starte Hintergrund-Worker-Schleife (Profil: {$activeProfile}, Intervall: {$interval}s, UTC)..." . PHP_EOL;
         $lastGdprRun = 0;
 
         while (true) {
-            $runScripts($periodicScripts);
+            $runScripts($selectedPeriodicScripts);
 
             $now = time();
-            if (!$isMaintenanceActive() && ($now - $lastGdprRun) >= 86400) {
+            if ($activeProfile !== 'fast' && !$isMaintenanceActive() && ($now - $lastGdprRun) >= 86400) {
                 $runScripts(['cron_gdpr_cleanup.php']);
                 $lastGdprRun = $now;
             }
@@ -266,9 +310,11 @@ switch ($action) {
     default:
         echo "ServiceAnker Worker CLI" . PHP_EOL;
         echo "Verfügbare Befehle:" . PHP_EOL;
-        echo "  run-all           Alle periodischen Hintergrund-Jobs einmalig ausführen (Windows Task Scheduler / Cron)" . PHP_EOL;
-        echo "  daemon            Kontinuierliche Hintergrund-Schleife starten (Systemd / Windows-Dienst)" . PHP_EOL;
-        echo "  list-periodic     Liste aller periodischen CLI-Skripte ausgeben (Single Source of Truth für Docker-Worker)" . PHP_EOL;
+        echo "  run-all           Periodische Hintergrund-Jobs einmalig ausführen (--profile=all|fast|slow)" . PHP_EOL;
+        echo "  daemon            Kontinuierliche Hintergrund-Schleife starten (--profile=all|fast|slow)" . PHP_EOL;
+        echo "  list-periodic     Liste periodischer CLI-Skripte gemäß WORKER_PROFILE/--profile ausgeben (Docker-Worker)" . PHP_EOL;
+        echo "  list-fast         Nur zeitkritische Queue-/SLA-Jobs ausgeben" . PHP_EOL;
+        echo "  list-slow         Nur langlaufende Sync-/Audit-/Batch-Jobs ausgeben" . PHP_EOL;
         echo "  irm:provision     Asynchrone Provisionierung von Berechtigungen (LDAP / Tickets)" . PHP_EOL;
         echo "  irm:lifecycle     Überwachung befristeter Berechtigungen & Stichtags-Deprovisionierung" . PHP_EOL;
         echo "  mail:queue        E-Mail-Warteschlange versenden" . PHP_EOL;

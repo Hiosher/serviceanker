@@ -484,8 +484,7 @@ final readonly class IrmProvisioningService
             serviceCenterId: 1,
         );
 
-        $ticketNumber = $this->ticketRepository->nextTicketNumber('IRM', $now);
-        $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+        $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, 'IRM', $now);
 
         if ($this->cmdbRepository !== null && $item->ciId !== null) {
             $this->cmdbRepository->linkTicketToAsset($ticketId, $item->ciId, 'affected');

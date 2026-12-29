@@ -105,11 +105,12 @@ class ProblemService
         }
 
         $now = $this->clock->now()->setTimezone($this->utc);
-        $problemNumber = $this->problemRepository->nextProblemNumber($now);
 
         $this->pdo->beginTransaction();
         try {
-            $problemId = $this->problemRepository->insert($dto, $problemNumber, $now);
+            $inserted = $this->problemRepository->insertWithUniqueNumber($dto, $now);
+            $problemId = $inserted['id'];
+            $problemNumber = $inserted['problem_number'];
 
             // Verknüpfte Incidents verarbeiten
             foreach ($dto->incidentIds as $incId) {

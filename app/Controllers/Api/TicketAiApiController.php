@@ -40,6 +40,7 @@ final readonly class TicketAiApiController
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         $this->enforceAiRateLimit($request, $actorUserId);
+        Session::releaseLock();
         $preset = $request->input('intent_preset') !== null ? (string) $request->input('intent_preset') : null;
         $customNote = $request->input('custom_note') !== null ? (string) $request->input('custom_note') : null;
 
@@ -74,6 +75,7 @@ final readonly class TicketAiApiController
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         $this->enforceAiRateLimit($request, $actorUserId);
+        Session::releaseLock();
         $forceRefresh = !empty($request->input('force_refresh'));
 
         try {
@@ -101,6 +103,7 @@ final readonly class TicketAiApiController
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         $this->enforceAiRateLimit($request, $actorUserId);
+        Session::releaseLock();
 
         try {
             $res = $this->aiAssistantService->suggestTriage($ticketId, $actorUserId);
@@ -205,6 +208,7 @@ final readonly class TicketAiApiController
         $ticketId = (int) $id;
         $actorUserId = (int) Session::get('user_id', 0);
         $this->enforceAiRateLimit($request, $actorUserId);
+        Session::releaseLock();
 
         try {
             $res = $this->aiAssistantService->draftKnowledgeArticle($ticketId, $actorUserId);

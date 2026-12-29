@@ -67,15 +67,17 @@ RUN printf "date.timezone = UTC\ndisplay_errors = \${DISPLAY_ERRORS}\nerror_repo
     && chown root:root /usr/local/etc/php/conf.d/serviceanker.ini \
     && chmod 644 /usr/local/etc/php/conf.d/serviceanker.ini
 
-# 4a. Sicherheits-Härtung: Produktions-php.ini als Basis, zusätzliche PHP-/Apache-Hardening-Konfiguration
+# 4a. Sicherheits-Härtung & OPcache: Produktions-php.ini als Basis, zusätzliche PHP-/OPcache-/Apache-Konfiguration
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 COPY docker/php-security.ini /usr/local/etc/php/conf.d/zz-security.ini
+COPY docker/php-opcache.ini /usr/local/etc/php/conf.d/zz-opcache.ini
 COPY docker/apache-security.conf /etc/apache2/conf-available/security-hardening.conf
 RUN a2enconf security-hardening \
     && a2dismod -f autoindex status negotiation \
     && rm -f /var/www/html/index.html \
     && rm -rf /usr/share/apache2/icons \
-    && chmod 644 /usr/local/etc/php/conf.d/zz-security.ini /etc/apache2/conf-available/security-hardening.conf
+    && chown root:root /usr/local/etc/php/conf.d/zz-security.ini /usr/local/etc/php/conf.d/zz-opcache.ini /etc/apache2/conf-available/security-hardening.conf \
+    && chmod 644 /usr/local/etc/php/conf.d/zz-security.ini /usr/local/etc/php/conf.d/zz-opcache.ini /etc/apache2/conf-available/security-hardening.conf
 RUN a2disconf serve-cgi-bin || true
 
 # 5. Automatischer Entrypoint für Zero-Touch-Deployment (Migrationen, Seeds, Storage-Rechte & Worker-Modus)
@@ -122,7 +124,7 @@ if [ "$IS_DEV_ENV" != "true" ] && [ -z "$EFFECTIVE_APP_KEY" ]; then
     exit 1
 fi
 
-# Dynamische PHP-Konfiguration über exportierte ENV-Variable (serviceanker.ini bleibt unveränderlich root:root)
+# Dynamische PHP-Konfiguration über exportierte ENV-Variablen (INI-Dateien bleiben unveränderlich root:root)
 PHP_DISP="${DISPLAY_ERRORS:-}"
 if [ -z "$PHP_DISP" ]; then
     if [ "$IS_DEV_ENV" = "true" ]; then
@@ -132,6 +134,16 @@ if [ -z "$PHP_DISP" ]; then
     fi
 fi
 export DISPLAY_ERRORS="${PHP_DISP}"
+
+OPCACHE_VAL="${OPCACHE_VALIDATE_TIMESTAMPS:-}"
+if [ -z "$OPCACHE_VAL" ]; then
+    if [ "$IS_DEV_ENV" = "true" ]; then
+        OPCACHE_VAL="1"
+    else
+        OPCACHE_VAL="0"
+    fi
+fi
+export OPCACHE_VALIDATE_TIMESTAMPS="${OPCACHE_VAL}"
 
 # Storage-Ordner sicherstellen & restriktive Schreibrechte vergeben (SSL-Keys strikt 0700/0600, LOW-08)
 mkdir -p /var/www/html/storage/appearance \
@@ -202,7 +214,8 @@ if [ "$ROLE" = "worker" ]; then
             done
 
             NOW=$(date +%s)
-            if [ ! -f "/var/www/html/storage/maintenance.flag" ] && [ $((NOW - LAST_GDPR_RUN)) -ge 86400 ]; then
+            WORKER_PROFILE_LOWER=$(printf '%s' "${WORKER_PROFILE:-all}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+            if [ "$WORKER_PROFILE_LOWER" != "fast" ] && [ ! -f "/var/www/html/storage/maintenance.flag" ] && [ $((NOW - LAST_GDPR_RUN)) -ge 86400 ]; then
                 if [ -s "/var/www/html/cli/cron_gdpr_cleanup.php" ]; then
                     php "/var/www/html/cli/cron_gdpr_cleanup.php" || echo "⚠️  Fehler in cron_gdpr_cleanup.php"
                 fi

@@ -54,9 +54,12 @@ try {
         static fn(Container $c): \App\Services\Contracts\MsGraphClientInterface => $c->get(\App\Services\MsGraphClientService::class)
     );
 
+    $rawBatchSize = Env::get('MAIL_QUEUE_BATCH_SIZE', '50');
+    $batchSize = is_numeric($rawBatchSize) ? max(1, min(500, (int) $rawBatchSize)) : 50;
+
     /** @var SmtpQueueService $queueService */
     $queueService = $container->get(SmtpQueueService::class);
-    $result       = $queueService->processBatch(25);
+    $result       = $queueService->processBatch($batchSize);
 
     echo sprintf(
         "[%s UTC] [OK] cron_mail_queue: %d Queue-Einträge verarbeitet | %d versendet | %d fehlgeschlagen.%s",

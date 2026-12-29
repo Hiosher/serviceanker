@@ -9,6 +9,7 @@ use App\Core\DemoMode;
 use App\Core\Env;
 use App\Core\LocaleRegistry;
 use App\Core\Request;
+use App\Core\RequestCache;
 use App\Core\Session;
 use App\Core\SystemClock;
 use App\Core\Translator;
@@ -117,42 +118,50 @@ final class LocaleService
         $dbDetect  = null;
 
         if ($this->pdo !== null) {
-            try {
-                $stmt = $this->pdo->query(
-                    "SELECT `setting_key`, `setting_value` FROM `system_settings` WHERE `setting_key` IN (
-                        'app.default_locale',
-                        'app.enabled_locales',
-                        'app.detect_browser_locale'
-                    )"
-                );
-                if ($stmt !== false) {
-                    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-                        $key = (string) ($row['setting_key'] ?? '');
-                        $val = trim((string) ($row['setting_value'] ?? ''));
-
-                        if ($key === self::SETTING_DEFAULT_LOCALE && LocaleRegistry::isValidCode($val) && in_array($val, $installedCodes, true)) {
-                            $dbDefault = $val;
-                        } elseif ($key === self::SETTING_ENABLED_LOCALES && $val !== '') {
-                            $decoded = json_decode($val, true);
-                            if (is_array($decoded)) {
-                                $parsed = [];
-                                foreach ($decoded as $item) {
-                                    $c = trim((string) $item);
-                                    if (LocaleRegistry::isValidCode($c) && in_array($c, $installedCodes, true) && !in_array($c, $parsed, true)) {
-                                        $parsed[] = $c;
-                                    }
-                                }
-                                if ($parsed !== []) {
-                                    $dbEnabled = $parsed;
-                                }
+            $rawRows = RequestCache::remember($this->pdo, 'locale.db_settings', function (): array {
+                $rows = [];
+                try {
+                    $stmt = $this->pdo->query(
+                        "SELECT `setting_key`, `setting_value` FROM `system_settings` WHERE `setting_key` IN (
+                            'app.default_locale',
+                            'app.enabled_locales',
+                            'app.detect_browser_locale'
+                        )"
+                    );
+                    if ($stmt !== false) {
+                        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                            $k = (string) ($row['setting_key'] ?? '');
+                            if ($k !== '') {
+                                $rows[$k] = trim((string) ($row['setting_value'] ?? ''));
                             }
-                        } elseif ($key === self::SETTING_DETECT_BROWSER) {
-                            $dbDetect = in_array(strtolower($val), ['1', 'true', 'yes', 'on'], true);
                         }
                     }
+                } catch (Throwable) {
+                    // Graceful fallback auf .env-Defaults bei noch nicht migrierter DB
                 }
-            } catch (Throwable) {
-                // Graceful fallback auf .env-Defaults bei noch nicht migrierter DB
+                return $rows;
+            });
+
+            foreach ($rawRows as $key => $val) {
+                if ($key === self::SETTING_DEFAULT_LOCALE && LocaleRegistry::isValidCode($val) && in_array($val, $installedCodes, true)) {
+                    $dbDefault = $val;
+                } elseif ($key === self::SETTING_ENABLED_LOCALES && $val !== '') {
+                    $decoded = json_decode($val, true);
+                    if (is_array($decoded)) {
+                        $parsed = [];
+                        foreach ($decoded as $item) {
+                            $c = trim((string) $item);
+                            if (LocaleRegistry::isValidCode($c) && in_array($c, $installedCodes, true) && !in_array($c, $parsed, true)) {
+                                $parsed[] = $c;
+                            }
+                        }
+                        if ($parsed !== []) {
+                            $dbEnabled = $parsed;
+                        }
+                    }
+                } elseif ($key === self::SETTING_DETECT_BROWSER) {
+                    $dbDetect = in_array(strtolower($val), ['1', 'true', 'yes', 'on'], true);
+                }
             }
         }
 
@@ -313,6 +322,7 @@ final class LocaleService
             throw $e;
         }
 
+        RequestCache::forget($this->pdo, 'locale.db_settings');
         return $this->getSettings();
     }
 

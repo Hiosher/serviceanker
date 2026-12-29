@@ -1445,8 +1445,7 @@ final readonly class IrmService
                 serviceCenterId: 1,
             );
 
-            $ticketNumber = $this->ticketRepository->nextTicketNumber('IRM', $this->clock->now());
-            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+            $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, 'IRM', $this->clock->now());
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
 
@@ -1654,8 +1653,7 @@ final readonly class IrmService
                 serviceCenterId: 1,
             );
 
-            $ticketNumber = $this->ticketRepository->nextTicketNumber('IRM', $this->clock->now());
-            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+            $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, 'IRM', $this->clock->now());
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
 
@@ -2280,8 +2278,7 @@ final readonly class IrmService
                         serviceCenterId: 1,
                     );
 
-                    $realNumber = $this->ticketRepository->nextTicketNumber('IRM', $now);
-                    $this->ticketRepository->updateTicketNumber($ticketId, $realNumber);
+                    $realNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, 'IRM', $now);
 
                     $this->auditLogger->record(new RecordAuditLogDto(
                         actorUserId: $dto->reviewerId,

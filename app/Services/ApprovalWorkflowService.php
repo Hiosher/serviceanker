@@ -481,8 +481,7 @@ final class ApprovalWorkflowService
                     serviceCenterId: $childCatalog->defaultServiceCenterId ?? $ticket->serviceCenterId,
                 );
 
-                $childNumber = $this->ticketRepository->nextTicketNumber(TicketType::SERVICE_REQUEST->prefix(), $now);
-                $this->ticketRepository->updateTicketNumber($childId, $childNumber);
+                $childNumber = $this->ticketRepository->assignUniqueTicketNumber($childId, TicketType::SERVICE_REQUEST->prefix(), $now);
                 $this->ticketRepository->updateMasterTicketId($childId, $ticket->id);
 
                 $this->workflowRepo->updateStepLinkedEntity($step->id, 'child_ticket', $childId);

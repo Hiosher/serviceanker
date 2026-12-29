@@ -105,6 +105,32 @@ class SoftwareLicenseRepository
     }
 
     /**
+     * Zählt Software-Lizenzen mit Überbuchung, Ablauf oder baldigem Ablauf (<= $expiringWithinDays Tage)
+     * in einer einzelnen Multi-DBMS-portablen Aggregatabfrage ohne Objekt-Hydration (F-123).
+     */
+    public function countAlertLicenses(int $expiringWithinDays = 30, ?\DateTimeImmutable $now = null): int
+    {
+        $ref = ($now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC')))
+            ->setTimezone(new \DateTimeZone('UTC'));
+        $limitDate = $ref->modify('+' . max(0, $expiringWithinDays) . ' days')->format('Y-m-d');
+
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `software_licenses` sl
+            LEFT JOIN (
+                SELECT `license_id`, COUNT(*) AS `assigned_count`
+                FROM `license_assignments`
+                GROUP BY `license_id`
+            ) la_cnt ON la_cnt.`license_id` = sl.`id`
+            WHERE COALESCE(la_cnt.`assigned_count`, 0) > sl.`total_quantity`
+               OR (sl.`expiry_date` IS NOT NULL AND sl.`expiry_date` <= :expiring_limit)
+        ");
+        $stmt->execute([':expiring_limit' => $limitDate]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
      * @return list<SoftwareLicense>
      */
     public function findAll(?string $search = null, ?int $limit = null, int $offset = 0): array

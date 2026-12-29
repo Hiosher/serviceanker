@@ -28,6 +28,8 @@ final readonly class GlobalSearchController
         $sessionUser = (array) Session::get('user', []);
         $roleSlug = (string) (Session::get('role_slug') ?: ($sessionUser['role_slug'] ?? 'requester'));
         $permissions = array_values(array_map('strval', (array) Session::get('permissions', [])));
+        // Read-Only-Suche: Session-Lock vor mehrfachen DB-Suchabfragen freigeben (F-123)
+        Session::releaseLock();
 
         try {
             $result = $this->searchService->search($query, $userId, $roleSlug, $permissions);

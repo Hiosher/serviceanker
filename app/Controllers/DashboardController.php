@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Database;
 use App\Core\Request;
+use App\Core\RequestCache;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
@@ -116,9 +117,16 @@ final readonly class DashboardController
             }
             if (!$isReadOnlyRevisor && ($roleSlug === 'admin' || Session::hasPermission('ticket.work') || $canViewAll)) {
                 try {
-                    $fuSvc = $this->ticketFollowUpService ?? new TicketFollowUpService(pdo: Database::getConnection());
-                    $allowedScIds = $this->ticketService->getAllowedServiceCenterIdsForUser($userId, true);
-                    $dueFollowUpsCount = $fuSvc->countDueForStaffUser($userId, $allowedScIds, includeAllInCenter: false);
+                    $pdo = Database::getConnection();
+                    $dueFollowUpsCount = (int) RequestCache::remember(
+                        $pdo,
+                        'nav.due_follow_ups_count.' . $userId,
+                        function () use ($pdo, $userId): int {
+                            $fuSvc = $this->ticketFollowUpService ?? new TicketFollowUpService(pdo: $pdo);
+                            $allowedScIds = $this->ticketService->getAllowedServiceCenterIdsForUser($userId, true);
+                            return $fuSvc->countDueForStaffUser($userId, $allowedScIds, includeAllInCenter: false);
+                        }
+                    );
                 } catch (Throwable) {
                     $dueFollowUpsCount = 0;
                 }
@@ -214,29 +222,16 @@ final readonly class DashboardController
                 try {
                     $pdo = Database::getConnection();
                     if ($hasCmdb) {
-                        $assetStats['total_cis'] = count((new CmdbRepository($pdo))->findAll());
+                        $assetStats['total_cis'] = (new CmdbRepository($pdo))->countAll();
                         if ($assetStats['has_drifts']) {
                             $assetStats['open_drifts'] = (new CiDriftRepository($pdo))->countOpen();
                         }
                     }
                     if ($hasContracts) {
-                        $expiring = 0;
-                        foreach ((new ContractRepository($pdo))->findActiveContractsWithEndDate() as $contract) {
-                            $light = $contract->getTrafficLightStatus();
-                            if ($light === 'red' || $light === 'yellow') {
-                                $expiring++;
-                            }
-                        }
-                        $assetStats['expiring_contracts'] = $expiring;
+                        $assetStats['expiring_contracts'] = (new ContractRepository($pdo))->countExpiringActiveContracts();
                     }
                     if ($hasLicenses) {
-                        $alerts = 0;
-                        foreach ((new SoftwareLicenseRepository($pdo))->findAll() as $license) {
-                            if ($license->isOverbooked() || $license->isExpired() || $license->isExpiringSoon()) {
-                                $alerts++;
-                            }
-                        }
-                        $assetStats['license_alerts'] = $alerts;
+                        $assetStats['license_alerts'] = (new SoftwareLicenseRepository($pdo))->countAlertLicenses();
                     }
                 } catch (Throwable) {
                     // Fail-safe auf 0 bei Teil-Migrationen
@@ -252,10 +247,14 @@ final readonly class DashboardController
             try {
                 $pdo = Database::getConnection();
                 if ($roleSlug === 'admin' || Session::hasPermission('role.manage')) {
-                    $pendingPermGrants = (new PermissionGrantRequestRepository($pdo))->countPending();
+                    $pendingPermGrants = (int) RequestCache::remember(
+                        $pdo,
+                        'nav.pending_dual_control_count',
+                        static fn (): int => (new PermissionGrantRequestRepository($pdo))->countPending()
+                    );
                 }
                 if ($roleSlug === 'admin' || Session::hasPermission('system.settings')) {
-                    $pendingModuleReqs = count((new ModuleRepository($pdo))->getPendingRequests());
+                    $pendingModuleReqs = (new ModuleRepository($pdo))->countPendingRequests();
                 }
             } catch (Throwable) {
             }

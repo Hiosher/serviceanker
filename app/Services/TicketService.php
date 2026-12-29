@@ -61,7 +61,8 @@ use Throwable;
  */
 final readonly class TicketService
 {
-    private const HEARTBEAT_TTL_SECONDS = 30;
+    public const HEARTBEAT_TTL_SECONDS = 60;
+    public const HEARTBEAT_CLEANUP_PROBABILITY_DIVISOR = 25;
 
     public function __construct(
         private PDO $pdo,
@@ -573,8 +574,7 @@ final readonly class TicketService
                 );
             }
 
-            $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::INCIDENT->prefix(), $now);
-            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+            $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, TicketType::INCIDENT->prefix(), $now);
 
             // Erstanlage (Version 1, noch kein Kommentarverlauf) darf kein Kundenantwort-Flag setzen,
             // damit in der Queue weder das Badge "Kundenantwort" noch ein falscher Antwort-Akteur erscheint.
@@ -750,8 +750,7 @@ final readonly class TicketService
                 );
             }
 
-            $ticketNumber = $this->ticketRepository->nextTicketNumber(TicketType::SERVICE_REQUEST->prefix(), $now);
-            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+            $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, TicketType::SERVICE_REQUEST->prefix(), $now);
 
             // Erstanlage (Version 1, noch kein Kommentarverlauf) darf kein Kundenantwort-Flag setzen,
             // damit in der Queue weder das Badge "Kundenantwort" noch ein falscher Antwort-Akteur erscheint.
@@ -1690,6 +1689,7 @@ final readonly class TicketService
         TicketHeartbeatDto $dto,
         UserRole $viewerRole,
         bool $canViewAll,
+        ?bool $forceCleanup = null,
     ): array {
         $ticket = $this->requireTicketById($dto->ticketId);
 
@@ -1701,7 +1701,12 @@ final readonly class TicketService
         $now       = $this->clock->now();
         $threshold = $now->modify('-' . self::HEARTBEAT_TTL_SECONDS . ' seconds');
 
-        $this->ticketRepository->deleteExpiredHeartbeats($threshold);
+        // Entlastet Schreibsperren auf ticket_locks (F-123): abgelaufene Einträge werden bereits in
+        // findActiveLocksForTicket() herausgefiltert; globales DELETE läuft probabilistisch + im CLI-Worker.
+        $shouldCleanup = $forceCleanup ?? (random_int(1, self::HEARTBEAT_CLEANUP_PROBABILITY_DIVISOR) === 1);
+        if ($shouldCleanup) {
+            $this->ticketRepository->deleteExpiredHeartbeats($threshold);
+        }
 
         if (!$viewerRole->isReadOnly()) {
             $this->ticketRepository->upsertHeartbeat(
@@ -1770,8 +1775,7 @@ final readonly class TicketService
                 serviceCenterId: $serviceCenterId,
             );
 
-            $ticketNumber = $this->ticketRepository->nextTicketNumber($dto->type->prefix(), $now);
-            $this->ticketRepository->updateTicketNumber($ticketId, $ticketNumber);
+            $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, $dto->type->prefix(), $now);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->creatorId,

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
 use App\DTOs\Contract\CreateContractDto;
 use App\DTOs\Contract\UpdateContractDto;
 use App\Enums\ContractStatus;
@@ -30,28 +31,30 @@ class ContractRepository
         $pattern = 'CTR-' . $year . '-%';
 
         $maxSeq = 0;
-        try {
-            $stmt = $this->pdo->prepare("
-                SELECT `contract_number`
-                FROM `contracts`
-                WHERE `contract_number` LIKE :pattern
-                ORDER BY `id` DESC
-            ");
-            if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
-                $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
-                if (is_array($rows)) {
-                    foreach ($rows as $num) {
-                        if (preg_match('/-(\d+)$/', (string) $num, $matches)) {
-                            $val = (int) $matches[1];
-                            if ($val > $maxSeq) {
-                                $maxSeq = $val;
+        if (isset($this->pdo)) {
+            try {
+                $stmt = $this->pdo->prepare("
+                    SELECT `contract_number`
+                    FROM `contracts`
+                    WHERE `contract_number` LIKE :pattern ESCAPE '!'
+                    ORDER BY `id` DESC
+                ");
+                if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
+                    $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                    if (is_array($rows)) {
+                        foreach ($rows as $num) {
+                            if (preg_match('/-(\d+)$/', (string) $num, $matches)) {
+                                $val = (int) $matches[1];
+                                if ($val > $maxSeq) {
+                                    $maxSeq = $val;
+                                }
                             }
                         }
                     }
                 }
+            } catch (Throwable) {
+                // Fallback
             }
-        } catch (Throwable) {
-            // Fallback
         }
 
         $nextSeq = $maxSeq + 1;
@@ -321,6 +324,44 @@ class ContractRepository
     public function findAllForPolicyAudit(): array
     {
         return $this->findAll();
+    }
+
+    /**
+     * Zählt aktive Verträge im Ampelstatus Gelb/Rot (Kündigungsstichtag <= heute + 90 Tage),
+     * ohne vollständige Vertrags-Objekte, Benutzer-Joins oder Anhangs-/Asset-Subqueries zu laden (F-123).
+     */
+    public function countExpiringActiveContracts(?DateTimeImmutable $ref = null): int
+    {
+        $now = ($ref ?? new DateTimeImmutable('now', $this->utc))->setTime(0, 0, 0);
+
+        $stmt = $this->pdo->query("
+            SELECT `end_date`, `cancellation_period_days`
+            FROM `contracts`
+            WHERE `status` = 'active'
+              AND `end_date` IS NOT NULL
+        ");
+        if ($stmt === false) {
+            return 0;
+        }
+
+        $expiring = 0;
+        while ($row = $stmt->fetch(PDO::FETCH_NUM)) {
+            $rawEnd = (string) ($row[0] ?? '');
+            if ($rawEnd === '') {
+                continue;
+            }
+            $cancelDays = (int) ($row[1] ?? 90);
+            $deadline = (new DateTimeImmutable($rawEnd))
+                ->modify(sprintf('-%d days', $cancelDays))
+                ->setTime(0, 0, 0);
+            $diff = $now->diff($deadline);
+            $days = $diff->invert === 1 ? -$diff->days : $diff->days;
+            if ($days <= 90) {
+                $expiring++;
+            }
+        }
+
+        return $expiring;
     }
 
     /**

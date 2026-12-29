@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\Database;
 use App\DTOs\TicketFilterDto;
 use App\Enums\CollisionMode;
 use App\Enums\Impact;
@@ -608,42 +609,19 @@ class TicketRepository
         $pattern = $escapedPrefix . '#' . $escapedDay . '-%';
 
         $maxSeq = 0;
-        try {
-            $stmt = $this->pdo->prepare("
-                SELECT `ticket_number`
-                FROM `tickets`
-                WHERE `ticket_number` LIKE :pattern ESCAPE '!'
-                ORDER BY `id` DESC
-            ");
-            if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
-                $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
-                if (is_array($rows)) {
-                    foreach ($rows as $num) {
-                        if (preg_match('/-(\d+)$/', (string) $num, $matches)) {
-                            $val = (int) $matches[1];
-                            if ($val > $maxSeq) {
-                                $maxSeq = $val;
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (\Throwable) {
-            // Toleranter Fallback für Mock-PDOs in Unit-Tests
-        }
-
-        if ($this->hasNumberAliasesTable()) {
+        if (isset($this->pdo)) {
             try {
-                $aliasStmt = $this->pdo->prepare("
-                    SELECT `alias_number`
-                    FROM `ticket_number_aliases`
-                    WHERE `alias_number` LIKE :alias_pattern ESCAPE '!'
+                $stmt = $this->pdo->prepare("
+                    SELECT `ticket_number`
+                    FROM `tickets`
+                    WHERE `ticket_number` LIKE :pattern ESCAPE '!'
+                    ORDER BY `id` DESC
                 ");
-                if ($aliasStmt !== false && $aliasStmt->execute([':alias_pattern' => $pattern])) {
-                    $aliasRows = $aliasStmt->fetchAll(PDO::FETCH_COLUMN);
-                    if (is_array($aliasRows)) {
-                        foreach ($aliasRows as $aliasNum) {
-                            if (preg_match('/-(\d+)$/', (string) $aliasNum, $matches)) {
+                if ($stmt !== false && $stmt->execute([':pattern' => $pattern])) {
+                    $rows = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                    if (is_array($rows)) {
+                        foreach ($rows as $num) {
+                            if (preg_match('/-(\d+)$/', (string) $num, $matches)) {
                                 $val = (int) $matches[1];
                                 if ($val > $maxSeq) {
                                     $maxSeq = $val;
@@ -653,12 +631,74 @@ class TicketRepository
                     }
                 }
             } catch (\Throwable) {
-                // Toleranter Fallback für Mock-PDOs / noch nicht migrierte Schemas in isolierten Tests
+                // Toleranter Fallback für Mock-PDOs in Unit-Tests
+            }
+
+            if ($this->hasNumberAliasesTable()) {
+                try {
+                    $aliasStmt = $this->pdo->prepare("
+                        SELECT `alias_number`
+                        FROM `ticket_number_aliases`
+                        WHERE `alias_number` LIKE :alias_pattern ESCAPE '!'
+                    ");
+                    if ($aliasStmt !== false && $aliasStmt->execute([':alias_pattern' => $pattern])) {
+                        $aliasRows = $aliasStmt->fetchAll(PDO::FETCH_COLUMN);
+                        if (is_array($aliasRows)) {
+                            foreach ($aliasRows as $aliasNum) {
+                                if (preg_match('/-(\d+)$/', (string) $aliasNum, $matches)) {
+                                    $val = (int) $matches[1];
+                                    if ($val > $maxSeq) {
+                                        $maxSeq = $val;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (\Throwable) {
+                    // Toleranter Fallback für Mock-PDOs / noch nicht migrierte Schemas in isolierten Tests
+                }
             }
         }
 
         $nextSeq = $maxSeq + 1;
         return sprintf('%s#%s-%04d', $cleanPrefix, $dayStr, $nextSeq);
+    }
+
+    /**
+     * Vergibt eine eindeutige Ticketnummer kollisionssicher per Multi-DBMS-Savepoint & Retry-Schleife (F-123).
+     * Der wachsende `$attempt`-Offset umgeht zuverlässig auch InnoDB-`REPEATABLE READ`-Snapshots bei parallelen Anlagen.
+     */
+    public function assignUniqueTicketNumber(
+        int $ticketId,
+        string $prefix,
+        DateTimeImmutable $date,
+        int $maxRetries = 12,
+    ): string {
+        $retries = max(1, $maxRetries);
+        $lastException = null;
+
+        for ($attempt = 0; $attempt < $retries; $attempt++) {
+            $base = $this->nextTicketNumber($prefix, $date);
+            $candidate = $attempt === 0 ? $base : Database::incrementSequentialNumber($base, $attempt);
+            try {
+                if (isset($this->pdo)) {
+                    Database::runWithSavepoint($this->pdo, function () use ($ticketId, $candidate): void {
+                        $this->updateTicketNumber($ticketId, $candidate);
+                    });
+                } else {
+                    $this->updateTicketNumber($ticketId, $candidate);
+                }
+                return $candidate;
+            } catch (\Throwable $e) {
+                if (Database::isUniqueConstraintViolation($e) && ($attempt + 1) < $retries) {
+                    $lastException = $e;
+                    continue;
+                }
+                throw $e;
+            }
+        }
+
+        throw $lastException ?? new \RuntimeException('Ticketnummer konnte nach mehreren Versuchen nicht eindeutig vergeben werden.');
     }
 
     public function updateTicketNumber(int $ticketId, string $ticketNumber): void

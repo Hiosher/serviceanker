@@ -36,6 +36,9 @@ final readonly class MajorIncidentApiController
             return;
         }
 
+        // Read-Only-Timeline-Poll: Session-Lock vor DB-Leseabfrage freigeben (F-123)
+        Session::releaseLock();
+
         $pinnedOnly = (bool) $request->input('pinned_only', false);
         $sort = (string) $request->input('sort', 'pinned_first');
 

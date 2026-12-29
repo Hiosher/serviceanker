@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Database;
 use App\Core\Env;
+use App\Core\RequestCache;
 use App\Core\SystemClock;
 use App\DTOs\Module\ModuleStatusInfoDto;
 use App\DTOs\Module\RequestModuleStateChangeDto;
@@ -73,11 +74,16 @@ class ModuleManagementService
     public static function clearCache(): void
     {
         self::$statusCache = [];
+        RequestCache::clear();
     }
 
     /**
      * Prüft, ob ein Modul aktiv ist.
      * Priorität: 1. Umgebungsvariable (.env) -> 2. Datenbank (system_settings) -> 3. Standardwert (true)
+     *
+     * Performance-Optimierung (F-123): Bei Nutzung des Standard-`ModuleRepository` werden alle
+     * `module.%.enabled`-Schalter beim ersten DB-Zugriff gebündelt in einer einzigen Abfrage geladen
+     * und request-lokal in `RequestCache` hinterlegt (1 Query statt bis zu 15 je Seitenaufruf).
      */
     public function isEnabled(SystemModule|string $module): bool
     {
@@ -99,9 +105,20 @@ class ModuleManagementService
             return $envVal;
         }
 
-        // 2. Datenbank prüfen
+        // 2. Datenbank prüfen (gebündeltes Preloading beim Standard-Repository)
         if ($this->repository !== null) {
-            $dbVal = $this->repository->getModuleSetting($key);
+            $dbVal = null;
+            if ($this->pdo !== null && get_class($this->repository) === ModuleRepository::class) {
+                $allSettings = RequestCache::remember(
+                    $this->pdo,
+                    'modules.db_settings',
+                    fn (): array => $this->repository->getAllModuleSettings()
+                );
+                $dbVal = $allSettings[$key] ?? null;
+            } else {
+                $dbVal = $this->repository->getModuleSetting($key);
+            }
+
             if ($dbVal !== null) {
                 $enabled = in_array(strtolower(trim($dbVal)), ['1', 'true', 'yes', 'on'], true);
                 self::$statusCache[$key] = $enabled;

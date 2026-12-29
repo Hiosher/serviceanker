@@ -225,7 +225,8 @@ Decouples core domain workflows from downstream side effects:
   * **Dynamic URL Replacement:** Replaces static host URIs at runtime with `APP_URL`.
 * **NativeDiagramRenderer (`App\Core\NativeDiagramRenderer`):** Renders Mermaid architecture and flow diagrams offline—without Node.js or JavaScript—into fast, scalable SVG vector graphics.
 
-### 4.10 Security, SSRF & Export Helpers (`UrlSafetyValidator`, `CsvSafetyHelper`)
+### 4.10 Security, SSRF, Request Cache & Export Helpers (`UrlSafetyValidator`, `CsvSafetyHelper`, `RequestCache`)
+* **Request-Scoped PDO Cache (`App\Core\RequestCache`, F-123):** Lightweight in-memory cache strictly bound to the concrete `PDO` instance via `WeakMap<PDO, array<string, mixed>>` for the lifetime of a single HTTP request (no cross-request caching of sensitive permissions). Eliminates redundant database queries through bulk preloading of module toggles in `ModuleManagementService` (1 query instead of up to 15), request memoization in `LocaleService::getSettings()`, and sharing live-verified user, permission, dual-control, and follow-up counts between `AuthMiddleware`, `DashboardController`, and `NavigationService`.
 * **SSRF Protection & Proxy Validation (`App\Core\UrlSafetyValidator`):** Central validation of all outbound HTTP(S) connections (webhooks, OIDC Discovery/JWKS, external CMDB connectors, LLM endpoints) against CWE-918. Rejects non-HTTP(S) protocols, embedded credentials, HTTP redirects, DNS rebinding (`CURLOPT_RESOLVE` IP pinning), and cloud metadata endpoints (`169.254.169.254`, `metadata.google.internal`). On-premise networks can be explicitly allowlisted via `ALLOW_PRIVATE_NETWORK_URLS` and `PRIVATE_NETWORK_ALLOWLIST`; `ipMatchesAllowlist()` also validates `TRUSTED_PROXIES` (IPs & CIDRs) for `X-Forwarded-Proto`. `assertSafeHttpUrl()` blocks unsafe UI links such as `javascript:`/`data:`.
 * **CSV Formula Injection Protection (`App\Core\CsvSafetyHelper`):** Central neutralization helper (`sanitizeCell()`, `sanitizeRow()`) against Excel/Calc formula injection (CWE-1236) across all CSV export paths (`=`, `+`, `-`, `@`, tabs, line breaks including leading whitespace).
 
@@ -235,7 +236,7 @@ Decouples core domain workflows from downstream side effects:
 
 ### 5.1 Multi-DB Architecture (`Database`, `DatabaseConnection`, `QueryNormalizer`)
 ServiceAnker supports **MySQL**, **PostgreSQL**, and **Microsoft SQL Server**.
-* The `App\Core\Database` class manages PDO connections with `PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION` enabled.
+* The `App\Core\Database` class manages PDO connections with `PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION` enabled and provides multi-DBMS helpers `Database::isUniqueConstraintViolation()` (MySQL `1062`, PostgreSQL `23505`, MS SQL `2627`/`2601`, SQLite `19`) and `Database::runWithSavepoint()` (`SAVEPOINT`/`RELEASE SAVEPOINT` or T-SQL `SAVE TRANSACTION`/`ROLLBACK TRANSACTION`) for collision-safe retry transactions during concurrent sequential ticket, change, problem, and contract numbering (F-123).
 * `QueryNormalizer` dynamically translates database-specific SQL dialects at runtime:
   * Boolean literals (`TRUE`/`FALSE` vs. `1`/`0`)
   * Identifier quoting (backticks `` ` ` `` for MySQL, double quotes `" "` for PostgreSQL/SQL Server)
@@ -647,15 +648,15 @@ Key API endpoints and their controllers under `App\Controllers\Api\`:
 To keep web requests responsive and reliably execute periodic tasks, ServiceAnker provides a CLI-based worker system.
 
 ### 8.1 Worker Architecture (`bin/worker.php`)
-The central worker dispatcher `bin/worker.php` serves as the **Single Source of Truth** for all periodic background jobs: on bare-metal deployments (Linux systemd/cron, Windows Task Scheduler) it runs them via `run-all` or `daemon`; inside the Docker worker container (`CONTAINER_ROLE=worker`, `Dockerfile`), the entrypoint queries the authoritative job list via `php /var/www/html/bin/worker.php list-periodic` and invokes each CLI script in an isolated shell subprocess (fully compatible with hardened `disable_functions = exec,...` in `docker/php-security.ini`). It orchestrates the following specialized background scripts:
+The central worker dispatcher `bin/worker.php` serves as the **Single Source of Truth** for all periodic background jobs: on bare-metal deployments (Linux systemd/cron, Windows Task Scheduler) it runs them via `run-all` or `daemon` (optionally with `--profile=all|fast|slow`); inside the Docker worker container (`CONTAINER_ROLE=worker`, `Dockerfile`), the entrypoint queries the authoritative job list via `php /var/www/html/bin/worker.php list-periodic` (controlled by `WORKER_PROFILE=all|fast|slow`, plus `list-fast` and `list-slow`, F-123) and invokes each CLI script in an isolated shell subprocess (fully compatible with hardened `disable_functions = exec,...` in `docker/php-security.ini`). This allows larger deployments to decouple latency-sensitive queue/SLA jobs (`fast`) from long-running sync/audit jobs (`slow`) across separate worker containers. It orchestrates the following specialized background scripts:
 
 | CLI Script | Default Interval | Description |
 | :--- | :--- | :--- |
-| `cli/cron_sla_check.php` | Every minute | Checks open tickets against SLA deadlines, computes escalation levels, and triggers notifications. |
+| `cli/cron_sla_check.php` | Every minute | Checks open tickets against SLA deadlines, computes escalation levels, triggers notifications, and periodically purges expired collision heartbeats (`ticket_locks`, F-123). |
 | `cli/cron_ticket_auto_close.php` | Periodic (via `bin/worker.php ticket:auto-close` / Cron) | Evaluates resolved tickets against the auto-close rule configured under `/admin/transitions` (F-112), sends one-time pre-closure warnings (with legacy grace period), and atomically closes due tickets with system comment, audit log, and event. |
 | `cli/cron_ticket_follow_up.php` | Periodic (via `bin/worker.php ticket:follow-up` / Cron) | Atomically triggers due internal ticket follow-ups (F-122), optionally performs a silent internal resume from Waiting to In Progress, records an internal system comment, and queues one-time due reminder emails (`ticket.follow_up_due`). |
 | `cli/cron_mail_ingest.php` | Every minute | Polls new emails via IMAP / MS Graph, validates mail auth & thread permissions, converts or quarantines messages, and purges expired quarantine payloads (`F-118`). |
-| `cli/cron_mail_queue.php` | Every minute | Dispatches pending emails from `mail_queue` via SMTP. |
+| `cli/cron_mail_queue.php` | Every minute | Dispatches pending emails from `mail_queue` via SMTP / MS Graph (batch size configurable via `MAIL_QUEUE_BATCH_SIZE`, default `50`, clamped `1–500`, F-123). |
 | `cli/cron_webhook_queue.php` | Every minute | Processes pending outbound webhooks with exponential backoff. |
 | `cli/cron_irm_lifecycle.php` | Daily / Every 15 minutes | Checks time-limited IRM entitlements (`valid_until`) and executes the periodic recertification schedule cycle (Target-Target auto-start, Target-Actual snapshot reminders & fresh-snapshot auto-start, deadline warnings/escalations, and blocker alerts via `mail_queue`, F-105). |
 | `cli/cron_irm_provision.php` | Every 5 minutes | Executes queued automatic provisioning jobs for target systems. |
@@ -737,6 +738,7 @@ System configuration is managed via standardized environment variables or the pr
 | **APP_ENV** | string | `production` | Runtime environment: `production` (live operations) or `local` / `development` (development). |
 | **APP_DEBUG** | bool | `false` | Enables verbose error output with stack traces. Strictly `false` in production! |
 | **DISPLAY_ERRORS** | string | `Off` | PHP directive for direct HTML error display (`On` / `Off`). Strictly `Off` in production. |
+| **OPCACHE_VALIDATE_TIMESTAMPS** | int | *(empty / auto)* | Controls `opcache.validate_timestamps` in `docker/php-opcache.ini` (empty = automatically `0` in production for peak throughput, `1` in dev/test for live reloads, F-123). |
 | **COMPOSE_PROFILES** | string | `local-db` | Docker Compose profiles: `local-db` (bundled MySQL container), leave blank for external DB, `dev` for Mailpit. |
 | **APP_URL** | string | `http://localhost:8080` | Full base URL of the web application (required for email links, CSAT tokens, and redirects). |
 | **APP_PORT** | int | `8080` | Host port for the web container. Automatically adjusted by deployment scripts on conflict. |
@@ -758,6 +760,8 @@ System configuration is managed via standardized environment variables or the pr
 | **SEED_TEST_DATA** | bool | `false` | Controls seeding scope during deployment: `false` = only 6 ITIL standard roles, permissions, and admin account (hardened production); `true` = includes additional test data (test users for all roles, demo tickets, CMDB, KEDB & IRM). |
 | **ADMIN_INITIAL_PASSWORD** | string | *(empty)* | Optional initial password for the system administrator (`admin`) during initial seeding (if omitted, a random one-time password is generated and `must_change_password = 1` is enforced). |
 | **WORKER_INTERVAL_SECONDS** | int | `60` | Execution interval of the supervisor worker (`bin/worker.php`) in seconds. |
+| **WORKER_PROFILE** | string | `all` | Worker profile for `bin/worker.php` & Docker worker: `all` (all 18 jobs), `fast` (latency-sensitive queue/SLA/mail/webhook jobs only), or `slow` (long-running sync/audit/feed jobs including daily GDPR cleanup, F-123). |
+| **MAIL_QUEUE_BATCH_SIZE** | int | `50` | Maximum number of outbound emails processed per `cli/cron_mail_queue.php` run (clamped `1–500`, default `50`, F-123). |
 | **LOCK_BACKEND** | string | `file` | Process lock backend (`App\Core\ProcessLock`): `file` (default: OS kernel `flock` under `storage/locks/` for local filesystems) or `db` (session-scoped multi-DBMS advisory locks via `GET_LOCK`/`pg_try_advisory_lock`/`sp_getapplock` for NFS/SMB, shared-hosting clusters & multi-node setups). |
 | **GDPR_RETENTION_DAYS** | int | `365` | Statutory retention period for closed tickets in days prior to pseudonymization by `cron_gdpr_cleanup.php`. |
 | **DB_DRIVER** | string | `mysql` | Database driver. Supported: `mysql` (default), `pgsql` (PostgreSQL), or `sqlsrv` (MS SQL Server). |
