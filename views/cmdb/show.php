@@ -1045,10 +1045,24 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         </tr>
                     <?php else: ?>
                         <?php foreach ($irmConnectors as $irmConn): ?>
+                            <?php $isInternalConn = $irmConn->isInternalServiceAnker(); ?>
                             <tr>
-                                <td><strong><?= e($irmConn->name) ?></strong></td>
-                                <td class="text-mono"><?= e($irmConn->httpMethod) ?> <?= e($irmConn->targetUrl) ?></td>
-                                <td><span class="badge badge-info"><?= e($irmConn->authType->label()) ?></span></td>
+                                <td>
+                                    <strong><?= e($irmConn->name) ?></strong>
+                                    <?php if ($isInternalConn): ?>
+                                        <span class="badge badge-info"><?= _e('irm.connectors.badge_system_builtin') ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-mono">
+                                    <?= $isInternalConn ? e($irmConn->targetUrl) : (e($irmConn->httpMethod) . ' ' . e($irmConn->targetUrl)) ?>
+                                </td>
+                                <td>
+                                    <?php if ($isInternalConn): ?>
+                                        <span class="badge badge-neutral"><?= _e('irm.connectors.badge_internal_auth') ?></span>
+                                    <?php else: ?>
+                                        <span class="badge badge-info"><?= e($irmConn->authType->label()) ?></span>
+                                    <?php endif; ?>
+                                </td>
                                 <td>
                                     <span class="badge <?= $irmConn->isActive ? 'badge-success' : 'badge-neutral' ?>">
                                         <?= $irmConn->isActive ? _e('irm.common.status_active') : _e('irm.common.status_inactive') ?>

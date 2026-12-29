@@ -9,8 +9,10 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateIrmProvisioningConnectorDto;
+use App\DTOs\UpdateInternalServiceAnkerConnectorDto;
 use App\DTOs\UpdateIrmProvisioningConnectorDto;
 use App\Enums\IrmConnectorAuthType;
+use App\Exceptions\AuthorizationException;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmRepository;
 use App\Services\IrmProvisioningConnectorService;
@@ -33,6 +35,8 @@ final readonly class ProvisioningConnectorController
         $cis = $this->cmdbRepository->findAll();
         $entitlementsCount = count($this->irmRepository->findAllEntitlements());
 
+        $isSystemAdmin = !Session::isReadOnlyRevisor()
+            && (string) Session::get('role_slug', 'requester') === 'admin';
         $canManage = !Session::isReadOnlyRevisor() && (
             Session::hasPermission('irm.admin')
             || Session::hasPermission('webhook.manage')
@@ -44,6 +48,7 @@ final readonly class ProvisioningConnectorController
             'selectedCiId'      => $ciId,
             'authTypes'         => IrmConnectorAuthType::cases(),
             'canManage'         => $canManage,
+            'isSystemAdmin'     => $isSystemAdmin,
             'entitlementsCount' => $entitlementsCount,
             'pageTitle'         => Translator::trans('irm.page_titles.provisioning_connectors'),
         ]);
@@ -98,8 +103,44 @@ final readonly class ProvisioningConnectorController
         }
 
         $connectorId = (int) $id;
+        $isSystemAdmin = (string) Session::get('role_slug', 'requester') === 'admin';
         $ciIdRaw = $request->input('ci_id');
         $ciId = ($ciIdRaw !== null && $ciIdRaw !== '' && (int) $ciIdRaw > 0) ? (int) $ciIdRaw : null;
+
+        $existing = $this->connectorService->getConnectorById($connectorId);
+        if ($existing !== null && ($existing->isInternalServiceAnker() || $existing->isSystem)) {
+            if (!$isSystemAdmin) {
+                Response::abort($request, 403, Translator::trans('irm.internal_connector.admin_only'));
+                return;
+            }
+
+            $internalDto = new UpdateInternalServiceAnkerConnectorDto(
+                id:       $connectorId,
+                name:     trim((string) $request->input('name', $existing->name)),
+                ciId:     $ciId,
+                isActive: filter_var($request->input('is_active', '0'), FILTER_VALIDATE_BOOL),
+            );
+
+            try {
+                $updated = $this->connectorService->updateInternalConnector(
+                    dto:                $internalDto,
+                    actorUserId:        $actorUserId,
+                    actorIsSystemAdmin: $isSystemAdmin,
+                    ipAddress:          $request->ip(),
+                    userAgent:          $request->userAgent(),
+                );
+                Session::flash('success', Translator::trans('irm.messages.connector_updated', ['name' => $updated->name]));
+            } catch (AuthorizationException $e) {
+                Response::abort($request, 403, $e->getMessage());
+                return;
+            } catch (Throwable $e) {
+                Session::flash('error', $e->getMessage());
+            }
+
+            Response::redirect('/irm/entitlements/connectors');
+            return;
+        }
+
         $authType = IrmConnectorAuthType::tryFrom((string) $request->input('auth_type', 'none'))
             ?? IrmConnectorAuthType::NONE;
 
@@ -140,14 +181,20 @@ final readonly class ProvisioningConnectorController
             return;
         }
 
+        $isSystemAdmin = (string) Session::get('role_slug', 'requester') === 'admin';
+
         try {
             $updated = $this->connectorService->toggleConnector(
-                id:          (int) $id,
-                actorUserId: $actorUserId,
-                ipAddress:   $request->ip(),
-                userAgent:   $request->userAgent(),
+                id:                 (int) $id,
+                actorUserId:        $actorUserId,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+                actorIsSystemAdmin: $isSystemAdmin,
             );
             Session::flash('success', Translator::trans('irm.messages.connector_toggled', ['name' => $updated->name]));
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -163,22 +210,32 @@ final readonly class ProvisioningConnectorController
             return;
         }
 
+        $isSystemAdmin = (string) Session::get('role_slug', 'requester') === 'admin';
+
         try {
             $result = $this->connectorService->testConnector(
-                id:          (int) $id,
-                actorUserId: $actorUserId,
-                ipAddress:   $request->ip(),
-                userAgent:   $request->userAgent(),
+                id:                 (int) $id,
+                actorUserId:        $actorUserId,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+                actorIsSystemAdmin: $isSystemAdmin,
             );
             if ($result['success']) {
-                Session::flash('success', Translator::trans('irm.messages.connector_test_success', [
-                    'code' => (string) $result['http_code'],
-                ]));
+                if (!empty($result['summary'])) {
+                    Session::flash('success', (string) $result['summary']);
+                } else {
+                    Session::flash('success', Translator::trans('irm.messages.connector_test_success', [
+                        'code' => (string) $result['http_code'],
+                    ]));
+                }
             } else {
                 Session::flash('error', Translator::trans('irm.messages.connector_test_failed', [
                     'error' => (string) ($result['error'] ?? ('HTTP ' . $result['http_code'])),
                 ]));
             }
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

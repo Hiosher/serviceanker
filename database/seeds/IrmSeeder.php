@@ -1844,6 +1844,57 @@ final class IrmSeeder
             ? "  [OK] Target system imports, templates, and target-actual recertification synchronized."
             : "  [OK] Zielsystem-Importe, Vorlagen und Soll-Ist Rezertifizierung erfolgreich synchronisiert.");
 
+        // --------------------------------------------------------------------
+        // 9. Vorbereiteter ServiceAnker-System-Konnektor idempotent mit CI-SW-002 verknüpfen (inaktiv, F-124)
+        // --------------------------------------------------------------------
+        try {
+            $serviceAnkerCiId = isset($ciMap['CI-SW-002']) ? (int) $ciMap['CI-SW-002'] : 0;
+            if ($serviceAnkerCiId <= 0) {
+                $stmtFindSaCi = $pdo->prepare("SELECT `id` FROM `configuration_items` WHERE `ci_number` = :num LIMIT 1");
+                $stmtFindSaCi->execute([':num' => 'CI-SW-002']);
+                $serviceAnkerCiId = (int) ($stmtFindSaCi->fetchColumn() ?: 0);
+            }
+
+            if ($serviceAnkerCiId > 0) {
+                $stmtFindConn = $pdo->prepare("
+                    SELECT `id`, `ci_id`
+                    FROM `irm_provisioning_connectors`
+                    WHERE `connector_type` = 'internal_serviceanker'
+                    ORDER BY `is_system` DESC, `id` ASC
+                    LIMIT 1
+                ");
+                $stmtFindConn->execute();
+                $sysConn = $stmtFindConn->fetch(PDO::FETCH_ASSOC);
+
+                if (is_array($sysConn)) {
+                    if (empty($sysConn['ci_id'])) {
+                        $stmtBindConn = $pdo->prepare("
+                            UPDATE `irm_provisioning_connectors`
+                            SET `ci_id` = :ci_id, `updated_at` = CURRENT_TIMESTAMP
+                            WHERE `id` = :id AND `ci_id` IS NULL
+                        ");
+                        $stmtBindConn->execute([
+                            ':ci_id' => $serviceAnkerCiId,
+                            ':id'    => (int) $sysConn['id'],
+                        ]);
+                    }
+                } else {
+                    $stmtInsConn = $pdo->prepare("
+                        INSERT INTO `irm_provisioning_connectors`
+                            (`name`, `connector_type`, `ci_id`, `target_url`, `http_method`, `auth_type`, `auth_header_name`, `auth_secret_encrypted`, `timeout_seconds`, `is_active`, `is_system`, `created_at`, `updated_at`)
+                        VALUES
+                            (:name, 'internal_serviceanker', :ci_id, 'internal://serviceanker', 'INTERNAL', 'none', NULL, NULL, 10, 0, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    ");
+                    $stmtInsConn->execute([
+                        ':name'  => $isEn ? 'ServiceAnker (Built-in)' : 'ServiceAnker (Integriert)',
+                        ':ci_id' => $serviceAnkerCiId,
+                    ]);
+                }
+            }
+        } catch (\Throwable) {
+            // Tolerant gegenüber älteren Test-Schemas ohne Migration 104
+        }
+
         return $stats;
     }
 }

@@ -6,7 +6,11 @@ declare(strict_types=1);
  * @var list<\App\Models\IrmTargetImportTemplate> $templates
  * @var list<\App\Models\ConfigurationItem> $cis
  * @var int|null $ciId
+ * @var bool|null $isSystemAdmin
+ * @var \App\Models\IrmProvisioningConnector|null $internalConnector
  */
+$isSystemAdmin = (bool) ($isSystemAdmin ?? false);
+$internalConnector = $internalConnector ?? null;
 $canManage = !is_revisor() && (
     \App\Core\Session::hasPermission('irm.target_systems.import')
     || \App\Core\Session::hasPermission('irm.admin')
@@ -99,6 +103,84 @@ $snapshotTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\Pag
                 </button>
             </div>
         </form>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if ($isSystemAdmin): ?>
+<div class="card mb-lg" id="live-serviceanker-snapshot">
+    <div class="card-header flex-between">
+        <h2 class="irm-heading-icon">
+            <?= svg_icon('anchor') ?> <?= _e('irm.actual_index.live_heading') ?>
+        </h2>
+        <?php if ($internalConnector !== null && $internalConnector->ciId !== null): ?>
+            <span class="badge badge-info">
+                <?= _e('irm.actual_index.live_ci_badge', ['ci' => (string) ($internalConnector->ciName ?? ('#' . $internalConnector->ciId))]) ?>
+            </span>
+        <?php endif; ?>
+    </div>
+    <div class="card-body">
+        <?php if ($internalConnector !== null && $internalConnector->ciId !== null): ?>
+            <form method="POST" action="/irm/actual-entitlements/live-serviceanker" class="form-stack">
+                <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+                <div class="grid-two-col">
+                    <div class="form-group mb-none">
+                        <label for="live_snap_name"><?= _e('irm.actual_index.field_name') ?></label>
+                        <input type="text"
+                               id="live_snap_name"
+                               name="name"
+                               class="form-control"
+                               placeholder="<?= _e('irm.actual_index.live_name_ph') ?>"
+                               required>
+                    </div>
+                    <div class="form-group mb-none">
+                        <label for="live_snap_date"><?= _e('irm.actual_index.field_snapshot_date') ?></label>
+                        <input type="date"
+                               id="live_snap_date"
+                               name="snapshot_date"
+                               class="form-control"
+                               value="<?= e(date('Y-m-d')) ?>"
+                               required>
+                    </div>
+                </div>
+
+                <div class="form-group mb-none">
+                    <label><?= _e('irm.actual_index.live_scope_label') ?></label>
+                    <div class="inline-cluster gap-md">
+                        <label class="irm-checkbox-label">
+                            <input type="checkbox" name="include_roles" value="1" checked>
+                            <span><?= _e('irm.actual_index.live_scope_roles') ?></span>
+                        </label>
+                        <label class="irm-checkbox-label">
+                            <input type="checkbox" name="include_service_centers" value="1" checked>
+                            <span><?= _e('irm.actual_index.live_scope_centers') ?></span>
+                        </label>
+                        <label class="irm-checkbox-label">
+                            <input type="checkbox" name="include_custom_groups" value="1" checked>
+                            <span><?= _e('irm.actual_index.live_scope_groups') ?></span>
+                        </label>
+                        <label class="irm-checkbox-label">
+                            <input type="checkbox" name="include_inactive_users" value="1">
+                            <span><?= _e('irm.actual_index.live_include_inactive') ?></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-actions-end">
+                    <button type="submit" class="btn btn-secondary">
+                        <?= svg_icon('database') ?> <?= _e('irm.actual_index.live_btn_capture') ?>
+                    </button>
+                </div>
+            </form>
+        <?php else: ?>
+            <div class="flex-between gap-md">
+                <span class="text-muted"><?= _e('irm.actual_index.live_unbound_hint') ?></span>
+                <a href="/irm/entitlements/connectors" class="btn btn-sm btn-outline">
+                    <?= svg_icon('plug') ?> <?= _e('irm.actual_index.live_btn_configure') ?>
+                </a>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 <?php endif; ?>

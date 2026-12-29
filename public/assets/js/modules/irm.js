@@ -916,13 +916,42 @@ function initIrmEntitlementModals() {
         return;
     }
 
+    const internalConnectorCiId = root.getAttribute('data-internal-connector-ci-id') || '';
+
     function toggleConnectorGroup(selectEl) {
+        const val = selectEl.value;
+        const isWebhook = val === 'webhook';
+        const isInternal = val === 'internal_serviceanker';
+
         const targetGroupId = selectEl.getAttribute('data-irm-prov-type-select');
         const group = targetGroupId ? document.getElementById(targetGroupId) : null;
-        if (!group) {
-            return;
+        if (group) {
+            group.classList.toggle('is-hidden', !isWebhook);
         }
-        group.classList.toggle('is-hidden', selectEl.value !== 'webhook');
+
+        const textGroupId = selectEl.getAttribute('data-irm-text-target-group');
+        const textGroup = textGroupId ? document.getElementById(textGroupId) : null;
+        if (textGroup) {
+            textGroup.classList.toggle('is-hidden', isInternal);
+        }
+
+        const internalGroupId = selectEl.getAttribute('data-irm-internal-target-group');
+        const internalGroup = internalGroupId ? document.getElementById(internalGroupId) : null;
+        if (internalGroup) {
+            internalGroup.classList.toggle('is-hidden', !isInternal);
+            const internalSelect = internalGroup.querySelector('select');
+            if (internalSelect instanceof HTMLSelectElement) {
+                internalSelect.required = isInternal;
+            }
+        }
+
+        const ciSelectId = selectEl.getAttribute('data-irm-ci-select');
+        if (isInternal && ciSelectId && internalConnectorCiId !== '') {
+            const ciSelect = document.getElementById(ciSelectId);
+            if (ciSelect instanceof HTMLSelectElement && ciSelect.value === '') {
+                ciSelect.value = internalConnectorCiId;
+            }
+        }
     }
 
     root.querySelectorAll('[data-irm-prov-type-select]').forEach((sel) => {
@@ -963,6 +992,7 @@ function initIrmEntitlementModals() {
             setVal('edit_ent_risk_level', data.risk_level);
             setVal('edit_ent_provisioning_type', data.provisioning_type);
             setVal('edit_ent_provisioning_target', data.provisioning_target);
+            setVal('edit_ent_internal_serviceanker_target', data.provisioning_target);
             setVal('edit_ent_provisioning_connector_id', data.provisioning_connector_id);
             setVal('edit_ent_description', data.description);
 
@@ -1114,6 +1144,57 @@ function initIrmConnectorModal() {
     });
 
     syncAuthFields();
+
+    // System-Admin-Modal für den integrierten ServiceAnker-Konnektor (F-124)
+    const internalModal = document.getElementById('modal-irm-internal-connector');
+    const internalForm = document.getElementById('irm-internal-connector-form');
+    const internalCiSelect = document.getElementById('internal_conn_ci_id');
+    const internalActiveCb = document.getElementById('internal_conn_is_active');
+
+    if (internalModal && internalForm) {
+        const syncInternalActiveState = () => {
+            if (!(internalCiSelect instanceof HTMLSelectElement) || !(internalActiveCb instanceof HTMLInputElement)) {
+                return;
+            }
+            const hasCi = internalCiSelect.value !== '';
+            internalActiveCb.disabled = !hasCi;
+            if (!hasCi) {
+                internalActiveCb.checked = false;
+            }
+        };
+
+        if (internalCiSelect instanceof HTMLSelectElement) {
+            internalCiSelect.addEventListener('change', syncInternalActiveState);
+        }
+
+        root.querySelectorAll('[data-irm-internal-connector-edit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                let data = null;
+                try {
+                    data = JSON.parse(btn.getAttribute('data-connector-payload') || '{}');
+                } catch {
+                    return;
+                }
+                if (!data || !data.id) {
+                    return;
+                }
+
+                internalForm.setAttribute('action', '/irm/entitlements/connectors/' + String(data.id));
+                const nameEl = document.getElementById('internal_conn_name');
+                if (nameEl instanceof HTMLInputElement) {
+                    nameEl.value = data.name ?? '';
+                }
+                if (internalCiSelect instanceof HTMLSelectElement) {
+                    internalCiSelect.value = data.ci_id ?? '';
+                }
+                if (internalActiveCb instanceof HTMLInputElement) {
+                    internalActiveCb.checked = !!data.is_active;
+                }
+                syncInternalActiveState();
+                openModalOverlay(internalModal);
+            });
+        });
+    }
 }
 
 function initIrmPositionJmlModals() {

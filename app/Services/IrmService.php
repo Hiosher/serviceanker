@@ -84,6 +84,7 @@ final readonly class IrmService
         private ?IrmProvisioningConnectorRepository $connectorRepository = null,
         private ?RoleRepository $roleRepository = null,
         private ?\App\Repositories\IrmCertificationScheduleRepository $scheduleRepository = null,
+        private ?IrmServiceAnkerConnectorService $internalConnectorService = null,
     ) {}
 
     public function getTargetSystemService(): IrmTargetSystemService
@@ -297,6 +298,7 @@ final readonly class IrmService
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
+        bool $actorIsSystemAdmin = false,
     ): IrmEntitlement {
         $ci = $this->cmdbRepository->findById($dto->ciId);
         if ($ci === null) {
@@ -313,10 +315,38 @@ final readonly class IrmService
             throw new ValidationException('Bitte eine technische Kennung (Identifier) eingeben.');
         }
 
-        if ($dto->provisioningConnectorId !== null && $this->connectorRepository !== null) {
+        $effectiveDto = $dto;
+        if ($dto->provisioningType === IrmProvisioningType::INTERNAL_SERVICEANKER) {
+            if (!$actorIsSystemAdmin) {
+                throw new \App\Exceptions\AuthorizationException(
+                    Translator::trans('irm.internal_connector.entitlement_admin_only'),
+                    403
+                );
+            }
+            $validated = $this->validateInternalServiceAnkerEntitlementBinding(
+                ciId:               $dto->ciId,
+                provisioningTarget: $dto->provisioningTarget,
+                identifier:         $identifier,
+            );
+            $effectiveDto = new CreateIrmEntitlementDto(
+                ciId:                    $dto->ciId,
+                name:                    $name,
+                identifier:              $identifier,
+                description:             $dto->description,
+                riskLevel:               $dto->riskLevel,
+                isAutoProvisionable:     true,
+                provisioningType:        IrmProvisioningType::INTERNAL_SERVICEANKER,
+                provisioningTarget:      $validated['canonical_target'],
+                isActive:                $dto->isActive,
+                provisioningConnectorId: $validated['connector_id'],
+            );
+        } elseif ($dto->provisioningConnectorId !== null && $this->connectorRepository !== null) {
             $conn = $this->connectorRepository->findById($dto->provisioningConnectorId);
             if ($conn === null) {
                 throw new ValidationException(Translator::trans('irm.connectors.not_found', ['id' => $dto->provisioningConnectorId]));
+            }
+            if ($conn->isInternalServiceAnker()) {
+                throw new ValidationException(Translator::trans('irm.internal_connector.validation_wrong_prov_type'));
             }
             if ($conn->ciId !== null && $conn->ciId !== $dto->ciId) {
                 throw new ValidationException(Translator::trans('irm.connectors.validation_ci_mismatch'));
@@ -325,7 +355,7 @@ final readonly class IrmService
 
         $this->pdo->beginTransaction();
         try {
-            $id = $this->irmRepository->insertEntitlement($dto);
+            $id = $this->irmRepository->insertEntitlement($effectiveDto);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
@@ -334,14 +364,14 @@ final readonly class IrmService
                 action:      'irm_entitlement_created',
                 oldValues:   null,
                 newValues:   [
-                    'ci_id'                     => $dto->ciId,
+                    'ci_id'                     => $effectiveDto->ciId,
                     'name'                      => $name,
                     'identifier'                => $identifier,
-                    'risk_level'                => $dto->riskLevel->value,
-                    'is_auto_provisionable'     => $dto->isAutoProvisionable,
-                    'provisioning_type'         => $dto->provisioningType->value,
-                    'provisioning_target'       => $dto->provisioningTarget,
-                    'provisioning_connector_id' => $dto->provisioningConnectorId,
+                    'risk_level'                => $effectiveDto->riskLevel->value,
+                    'is_auto_provisionable'     => $effectiveDto->isAutoProvisionable,
+                    'provisioning_type'         => $effectiveDto->provisioningType->value,
+                    'provisioning_target'       => $effectiveDto->provisioningTarget,
+                    'provisioning_connector_id' => $effectiveDto->provisioningConnectorId,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -364,16 +394,52 @@ final readonly class IrmService
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
+        bool $actorIsSystemAdmin = false,
     ): IrmEntitlement {
         $ent = $this->irmRepository->findEntitlementById($dto->id);
         if ($ent === null) {
             throw new NotFoundException("Berechtigung #{$dto->id} nicht gefunden.");
         }
 
-        if ($dto->provisioningConnectorId !== null && $this->connectorRepository !== null) {
+        // Schutz bestehender und neuer interner ServiceAnker-Berechtigungen (exklusiv System-Admin, F-124)
+        if (
+            $ent->provisioningType === IrmProvisioningType::INTERNAL_SERVICEANKER
+            || $dto->provisioningType === IrmProvisioningType::INTERNAL_SERVICEANKER
+        ) {
+            if (!$actorIsSystemAdmin) {
+                throw new \App\Exceptions\AuthorizationException(
+                    Translator::trans('irm.internal_connector.entitlement_admin_only'),
+                    403
+                );
+            }
+        }
+
+        $effectiveDto = $dto;
+        if ($dto->provisioningType === IrmProvisioningType::INTERNAL_SERVICEANKER) {
+            $validated = $this->validateInternalServiceAnkerEntitlementBinding(
+                ciId:               $ent->ciId,
+                provisioningTarget: $dto->provisioningTarget,
+                identifier:         trim($dto->identifier),
+            );
+            $effectiveDto = new UpdateIrmEntitlementDto(
+                id:                      $dto->id,
+                name:                    trim($dto->name),
+                identifier:              trim($dto->identifier),
+                description:             $dto->description,
+                riskLevel:               $dto->riskLevel,
+                isAutoProvisionable:     true,
+                provisioningType:        IrmProvisioningType::INTERNAL_SERVICEANKER,
+                provisioningTarget:      $validated['canonical_target'],
+                isActive:                $dto->isActive,
+                provisioningConnectorId: $validated['connector_id'],
+            );
+        } elseif ($dto->provisioningConnectorId !== null && $this->connectorRepository !== null) {
             $conn = $this->connectorRepository->findById($dto->provisioningConnectorId);
             if ($conn === null) {
                 throw new ValidationException(Translator::trans('irm.connectors.not_found', ['id' => $dto->provisioningConnectorId]));
+            }
+            if ($conn->isInternalServiceAnker()) {
+                throw new ValidationException(Translator::trans('irm.internal_connector.validation_wrong_prov_type'));
             }
             if ($conn->ciId !== null && $conn->ciId !== $ent->ciId) {
                 throw new ValidationException(Translator::trans('irm.connectors.validation_ci_mismatch'));
@@ -382,12 +448,12 @@ final readonly class IrmService
 
         $this->pdo->beginTransaction();
         try {
-            $this->irmRepository->updateEntitlement($dto);
+            $this->irmRepository->updateEntitlement($effectiveDto);
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $actorUserId,
                 entityType:  'irm_entitlement',
-                entityId:    $dto->id,
+                entityId:    $effectiveDto->id,
                 action:      'irm_entitlement_updated',
                 oldValues:   [
                     'name'                      => $ent->name,
@@ -398,12 +464,12 @@ final readonly class IrmService
                     'provisioning_connector_id' => $ent->provisioningConnectorId,
                 ],
                 newValues:   [
-                    'name'                      => $dto->name,
-                    'identifier'                => $dto->identifier,
-                    'risk_level'                => $dto->riskLevel->value,
-                    'provisioning_type'         => $dto->provisioningType->value,
-                    'provisioning_target'       => $dto->provisioningTarget,
-                    'provisioning_connector_id' => $dto->provisioningConnectorId,
+                    'name'                      => $effectiveDto->name,
+                    'identifier'                => $effectiveDto->identifier,
+                    'risk_level'                => $effectiveDto->riskLevel->value,
+                    'provisioning_type'         => $effectiveDto->provisioningType->value,
+                    'provisioning_target'       => $effectiveDto->provisioningTarget,
+                    'provisioning_connector_id' => $effectiveDto->provisioningConnectorId,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -411,14 +477,73 @@ final readonly class IrmService
 
             $this->pdo->commit();
 
-            return $this->irmRepository->findEntitlementById($dto->id)
-                ?? throw new NotFoundException("Berechtigung #{$dto->id} konnte nicht geladen werden.");
+            return $this->irmRepository->findEntitlementById($effectiveDto->id)
+                ?? throw new NotFoundException("Berechtigung #{$effectiveDto->id} konnte nicht geladen werden.");
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
             throw $e;
         }
+    }
+
+    /**
+     * Validiert CI-Bindung und kanonisches Ziel für ein `internal_serviceanker`-Entitlement (F-124).
+     *
+     * @return array{connector_id: int, canonical_target: string}
+     */
+    private function validateInternalServiceAnkerEntitlementBinding(
+        int $ciId,
+        ?string $provisioningTarget,
+        string $identifier,
+    ): array {
+        $connRepo = $this->connectorRepository ?? new IrmProvisioningConnectorRepository($this->pdo);
+        $systemConnector = $connRepo->findInternalServiceAnker();
+        if ($systemConnector === null || $systemConnector->ciId === null || $systemConnector->ciId <= 0) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.validation_connector_unbound'));
+        }
+        if ($systemConnector->ciId !== $ciId) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.validation_entitlement_ci_mismatch', [
+                'ci' => (string) ($systemConnector->ciName ?? ('#' . $systemConnector->ciId)),
+            ]));
+        }
+
+        $rawTarget = $provisioningTarget !== null && trim($provisioningTarget) !== ''
+            ? trim($provisioningTarget)
+            : $identifier;
+
+        if ($this->internalConnectorService !== null) {
+            $validated = $this->internalConnectorService->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+            return [
+                'connector_id'     => $systemConnector->id,
+                'canonical_target' => $validated['canonical'],
+            ];
+        }
+
+        // Fail-Closed Fallback, falls Service ohne DI-Container instanziiert wurde
+        $roleRepo = $this->roleRepository ?? new RoleRepository($this->pdo);
+        $permRepo = new \App\Repositories\PermissionRepository($this->pdo);
+        $roleService = new RoleService($this->pdo, $roleRepo, $permRepo, $this->auditLogger, $this->clock);
+        $fallbackSvc = new IrmServiceAnkerConnectorService(
+            pdo:                     $this->pdo,
+            connectorRepository:     $connRepo,
+            irmRepository:           $this->irmRepository,
+            targetSystemRepository:  new IrmTargetSystemRepository($this->pdo),
+            cmdbRepository:          $this->cmdbRepository,
+            userRepository:          $this->userRepository,
+            roleRepository:          $roleRepo,
+            serviceCenterRepository: new \App\Repositories\ServiceCenterRepository($this->pdo),
+            customGroupRepository:   new \App\Repositories\CustomGroupRepository($this->pdo),
+            roleService:             $roleService,
+            auditLogger:             $this->auditLogger,
+            clock:                   $this->clock,
+        );
+        $validated = $fallbackSvc->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+
+        return [
+            'connector_id'     => $systemConnector->id,
+            'canonical_target' => $validated['canonical'],
+        ];
     }
 
     /**

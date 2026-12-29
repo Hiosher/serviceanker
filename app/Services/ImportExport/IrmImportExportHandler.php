@@ -23,6 +23,7 @@ use PDO;
 final class IrmImportExportHandler implements DomainImportExportHandlerInterface
 {
     private bool $canManageTechnicalProvisioning = true;
+    private bool $canManageInternalServiceAnker = false;
 
     public function __construct(
         private PDO $pdo,
@@ -31,12 +32,21 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
     ) {}
 
     /**
-     * Steuert, ob der ausführende Benutzer technische Bereitstellungswege (`ldap_group`, `script`, `webhook`)
+     * Steuert, ob der ausführende Benutzer technische Bereitstellungswege (`ldap_group`, `webhook`)
      * und `provisioning_target` importieren oder ändern darf (SA-H08).
      */
     public function setCanManageTechnicalProvisioning(bool $allowed): void
     {
         $this->canManageTechnicalProvisioning = $allowed;
+    }
+
+    /**
+     * Steuert, ob der ausführende Benutzer (ausschließlich `role_slug === 'admin'`) den internen
+     * ServiceAnker-Provisionierungsweg (`internal_serviceanker`) importieren oder ändern darf (F-124).
+     */
+    public function setCanManageInternalServiceAnker(bool $allowed): void
+    {
+        $this->canManageInternalServiceAnker = $allowed;
     }
 
     // =========================================================================
@@ -366,13 +376,31 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
             } elseif ($resolvedCiId !== null) {
                 $normalized['ci_id'] = $resolvedCiId;
             }
-        } elseif ($resolvedCiId !== null) {
+        }
+
+        // Bestehende Berechtigungsdaten bei Update prüfen (CI-Sperre + Schutz für internal_serviceanker)
+        $existingProvType = null;
+        $effectiveCiId = $resolvedCiId;
+        if ($existingId !== null) {
             // SA-H08: Umhängen von ci_id bestehender Berechtigungen verhindern
             $stmtCiCheck = $this->pdo->prepare("SELECT `ci_id` FROM `irm_entitlements` WHERE `id` = :id LIMIT 1");
             $stmtCiCheck->execute([':id' => $existingId]);
             $existingCiId = $stmtCiCheck->fetchColumn();
-            if ($existingCiId !== false && (int) $existingCiId !== $resolvedCiId) {
-                $errors[] = 'Die CI-Zuordnung einer bestehenden Berechtigung darf per Import nicht geändert werden.';
+            if ($existingCiId !== false) {
+                $existingCiInt = (int) $existingCiId;
+                if ($effectiveCiId === null && $existingCiInt > 0) {
+                    $effectiveCiId = $existingCiInt;
+                }
+                if ($resolvedCiId !== null && $existingCiInt > 0 && $existingCiInt !== $resolvedCiId) {
+                    $errors[] = 'Die CI-Zuordnung einer bestehenden Berechtigung darf per Import nicht geändert werden.';
+                }
+            }
+
+            $stmtProvCheck = $this->pdo->prepare("SELECT `provisioning_type` FROM `irm_entitlements` WHERE `id` = :id LIMIT 1");
+            $stmtProvCheck->execute([':id' => $existingId]);
+            $existingProvRaw = $stmtProvCheck->fetchColumn();
+            if ($existingProvRaw !== false && is_string($existingProvRaw)) {
+                $existingProvType = $existingProvRaw;
             }
         }
 
@@ -387,17 +415,26 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
             }
         }
 
-        // Bereitstellungsweg & Provisionierungsziel: technische Ziele nur mit irm.entitlements.manage / irm.admin (SA-H08)
+        // Bereitstellungsweg & Provisionierungsziel: technische Ziele nur mit irm.entitlements.manage / irm.admin (SA-H08),
+        // `internal_serviceanker` strikt nur für Systemadministratoren (`role_slug === 'admin'`, F-124).
+        $effectiveProvType = $existingProvType ?? IrmProvisioningType::MANUAL_TICKET->value;
         if ($existingId === null || (array_key_exists('provisioning_type', $data) && trim((string) $data['provisioning_type']) !== '')) {
             $rawProv = strtolower(trim((string) ($data['provisioning_type'] ?? 'manual_ticket')));
             $provEnum = IrmProvisioningType::tryFrom($rawProv);
             if ($provEnum === null) {
-                $errors[] = "Ungültiger Bereitstellungsweg '{$rawProv}'. Erlaubt: manual_ticket, ldap_group, script, webhook.";
+                $errors[] = "Ungültiger Bereitstellungsweg '{$rawProv}'. Erlaubt: manual_ticket, ldap_group, webhook, internal_serviceanker.";
+            } elseif ($provEnum === IrmProvisioningType::INTERNAL_SERVICEANKER && !$this->canManageInternalServiceAnker) {
+                $errors[] = "Für den Bereitstellungsweg 'internal_serviceanker' ist die Systemadministrator-Rolle (admin) erforderlich.";
             } elseif ($provEnum !== IrmProvisioningType::MANUAL_TICKET && !$this->canManageTechnicalProvisioning) {
                 $errors[] = "Für den technischen Bereitstellungsweg '{$provEnum->value}' fehlt die Berechtigung irm.entitlements.manage oder irm.admin.";
             } else {
                 $normalized['provisioning_type'] = $provEnum->value;
+                $effectiveProvType = $provEnum->value;
             }
+        }
+
+        if ($existingProvType === IrmProvisioningType::INTERNAL_SERVICEANKER->value && !$this->canManageInternalServiceAnker) {
+            $errors[] = "Bestehende ServiceAnker-Berechtigungen ('internal_serviceanker') dürfen ausschließlich durch Systemadministratoren geändert werden.";
         }
 
         if (array_key_exists('provisioning_target', $data)) {
@@ -409,6 +446,22 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
             }
         } elseif ($existingId === null) {
             $normalized['provisioning_target'] = null;
+        }
+
+        if ($effectiveProvType === IrmProvisioningType::INTERNAL_SERVICEANKER->value && $this->canManageInternalServiceAnker) {
+            $internalValidation = $this->validateInternalServiceAnkerRow(
+                ciId:               $effectiveCiId,
+                provisioningTarget: isset($normalized['provisioning_target']) && is_string($normalized['provisioning_target'])
+                    ? $normalized['provisioning_target']
+                    : null,
+                identifier:         $identifier,
+            );
+            if ($internalValidation['error'] !== null) {
+                $errors[] = $internalValidation['error'];
+            } else {
+                $normalized['provisioning_target'] = $internalValidation['canonical_target'];
+                $normalized['provisioning_connector_id'] = $internalValidation['connector_id'];
+            }
         }
 
         if ($existingId === null) {
@@ -487,33 +540,61 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         }
 
         // irm_entitlement
-        $stmt = $this->pdo->prepare("
-            INSERT INTO `irm_entitlements` (
-                `ci_id`, `name`, `identifier`, `description`,
-                `risk_level`, `is_auto_provisionable`, `provisioning_type`,
-                `provisioning_target`, `is_active`, `created_at`, `updated_at`
-            ) VALUES (
-                :ci_id, :name, :identifier, :description,
-                :risk_level, :is_auto_provisionable, :provisioning_type,
-                :provisioning_target, :is_active, :created_at, :updated_at
-            )
-        ");
-
+        $hasConnectorId = array_key_exists('provisioning_connector_id', $data) && $data['provisioning_connector_id'] !== null;
         $isAuto = ($data['provisioning_type'] ?? '') !== IrmProvisioningType::MANUAL_TICKET->value ? 1 : 0;
 
-        $stmt->execute([
-            ':ci_id'                 => $data['ci_id'],
-            ':name'                  => $data['name'],
-            ':identifier'            => $data['identifier'],
-            ':description'           => $data['description'] ?? null,
-            ':risk_level'            => $data['risk_level'] ?? IrmRiskLevel::LOW->value,
-            ':is_auto_provisionable' => $isAuto,
-            ':provisioning_type'     => $data['provisioning_type'] ?? IrmProvisioningType::MANUAL_TICKET->value,
-            ':provisioning_target'   => $data['provisioning_target'] ?? null,
-            ':is_active'             => $data['is_active'] ?? 1,
-            ':created_at'            => $nowStr,
-            ':updated_at'            => $nowStr,
-        ]);
+        if ($hasConnectorId) {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `irm_entitlements` (
+                    `ci_id`, `name`, `identifier`, `description`,
+                    `risk_level`, `is_auto_provisionable`, `provisioning_type`,
+                    `provisioning_target`, `provisioning_connector_id`, `is_active`, `created_at`, `updated_at`
+                ) VALUES (
+                    :ci_id, :name, :identifier, :description,
+                    :risk_level, :is_auto_provisionable, :provisioning_type,
+                    :provisioning_target, :provisioning_connector_id, :is_active, :created_at, :updated_at
+                )
+            ");
+            $stmt->execute([
+                ':ci_id'                     => $data['ci_id'],
+                ':name'                      => $data['name'],
+                ':identifier'                => $data['identifier'],
+                ':description'               => $data['description'] ?? null,
+                ':risk_level'                => $data['risk_level'] ?? IrmRiskLevel::LOW->value,
+                ':is_auto_provisionable'     => $isAuto,
+                ':provisioning_type'         => $data['provisioning_type'] ?? IrmProvisioningType::MANUAL_TICKET->value,
+                ':provisioning_target'       => $data['provisioning_target'] ?? null,
+                ':provisioning_connector_id' => (int) $data['provisioning_connector_id'],
+                ':is_active'                 => $data['is_active'] ?? 1,
+                ':created_at'                => $nowStr,
+                ':updated_at'                => $nowStr,
+            ]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `irm_entitlements` (
+                    `ci_id`, `name`, `identifier`, `description`,
+                    `risk_level`, `is_auto_provisionable`, `provisioning_type`,
+                    `provisioning_target`, `is_active`, `created_at`, `updated_at`
+                ) VALUES (
+                    :ci_id, :name, :identifier, :description,
+                    :risk_level, :is_auto_provisionable, :provisioning_type,
+                    :provisioning_target, :is_active, :created_at, :updated_at
+                )
+            ");
+            $stmt->execute([
+                ':ci_id'                 => $data['ci_id'],
+                ':name'                  => $data['name'],
+                ':identifier'            => $data['identifier'],
+                ':description'           => $data['description'] ?? null,
+                ':risk_level'            => $data['risk_level'] ?? IrmRiskLevel::LOW->value,
+                ':is_auto_provisionable' => $isAuto,
+                ':provisioning_type'     => $data['provisioning_type'] ?? IrmProvisioningType::MANUAL_TICKET->value,
+                ':provisioning_target'   => $data['provisioning_target'] ?? null,
+                ':is_active'             => $data['is_active'] ?? 1,
+                ':created_at'            => $nowStr,
+                ':updated_at'            => $nowStr,
+            ]);
+        }
 
         $newId = (int) $this->pdo->lastInsertId();
 
@@ -582,7 +663,7 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
         $params = [':id' => $id];
 
         // SA-H08: ci_id ist beim Update unveränderlich; is_auto_provisionable wird synchron mitgeführt
-        foreach (['name', 'identifier', 'description', 'risk_level', 'provisioning_type', 'provisioning_target', 'is_active'] as $col) {
+        foreach (['name', 'identifier', 'description', 'risk_level', 'provisioning_type', 'provisioning_target', 'provisioning_connector_id', 'is_active'] as $col) {
             if (array_key_exists($col, $data)) {
                 $fields[] = "`{$col}` = :{$col}";
                 $params[":{$col}"] = $data[$col];
@@ -646,5 +727,75 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
             $rows[] = $row;
         }
         return $rows;
+    }
+
+    /**
+     * Validiert CI-Bindung und kanonisches Ziel für eine importierte `internal_serviceanker`-Zeile (F-124).
+     *
+     * @return array{error: ?string, connector_id: ?int, canonical_target: ?string}
+     */
+    private function validateInternalServiceAnkerRow(
+        ?int $ciId,
+        ?string $provisioningTarget,
+        string $identifier,
+    ): array {
+        $connRepo = new \App\Repositories\IrmProvisioningConnectorRepository($this->pdo);
+        $systemConnector = $connRepo->findInternalServiceAnker();
+        if ($systemConnector === null || $systemConnector->ciId === null || $systemConnector->ciId <= 0) {
+            return [
+                'error'            => 'Der integrierte ServiceAnker-Konnektor muss zuerst an ein CMDB-CI gebunden werden.',
+                'connector_id'     => null,
+                'canonical_target' => null,
+            ];
+        }
+
+        if ($ciId === null || $ciId !== $systemConnector->ciId) {
+            return [
+                'error'            => sprintf(
+                    "Berechtigungen mit 'internal_serviceanker' dürfen nur für das am System-Konnektor gebundene CI (%s) angelegt werden.",
+                    (string) ($systemConnector->ciName ?? ('#' . $systemConnector->ciId))
+                ),
+                'connector_id'     => null,
+                'canonical_target' => null,
+            ];
+        }
+
+        $rawTarget = $provisioningTarget !== null && trim($provisioningTarget) !== ''
+            ? trim($provisioningTarget)
+            : trim($identifier);
+
+        try {
+            $roleRepo = new \App\Repositories\RoleRepository($this->pdo);
+            $permRepo = new \App\Repositories\PermissionRepository($this->pdo);
+            $auditLogger = new \App\Services\AuditLoggerService($this->auditLogRepository, $this->clock);
+            $roleService = new \App\Services\RoleService($this->pdo, $roleRepo, $permRepo, $auditLogger, $this->clock);
+            $svc = new \App\Services\IrmServiceAnkerConnectorService(
+                pdo:                     $this->pdo,
+                connectorRepository:     $connRepo,
+                irmRepository:           new \App\Repositories\IrmRepository($this->pdo),
+                targetSystemRepository:  new \App\Repositories\IrmTargetSystemRepository($this->pdo),
+                cmdbRepository:          new \App\Repositories\CmdbRepository($this->pdo),
+                userRepository:          new \App\Repositories\UserRepository($this->pdo),
+                roleRepository:          $roleRepo,
+                serviceCenterRepository: new \App\Repositories\ServiceCenterRepository($this->pdo),
+                customGroupRepository:   new \App\Repositories\CustomGroupRepository($this->pdo),
+                roleService:             $roleService,
+                auditLogger:             $auditLogger,
+                clock:                   $this->clock,
+            );
+            $validated = $svc->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+
+            return [
+                'error'            => null,
+                'connector_id'     => $systemConnector->id,
+                'canonical_target' => $validated['canonical'],
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'error'            => $e->getMessage(),
+                'connector_id'     => null,
+                'canonical_target' => null,
+            ];
+        }
     }
 }

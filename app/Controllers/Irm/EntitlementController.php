@@ -13,10 +13,12 @@ use App\DTOs\PaginationDto;
 use App\DTOs\UpdateIrmEntitlementDto;
 use App\Enums\IrmProvisioningType;
 use App\Enums\IrmRiskLevel;
+use App\Exceptions\AuthorizationException;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\IrmRepository;
 use App\Services\IrmService;
+use App\Services\IrmServiceAnkerConnectorService;
 use Throwable;
 
 final readonly class EntitlementController
@@ -26,6 +28,7 @@ final readonly class EntitlementController
         private IrmRepository $irmRepository,
         private CmdbRepository $cmdbRepository,
         private ?IrmProvisioningConnectorRepository $connectorRepository = null,
+        private ?IrmServiceAnkerConnectorService $internalConnectorService = null,
     ) {}
 
     public function index(Request $request): void
@@ -58,23 +61,44 @@ final readonly class EntitlementController
         $connectors = $this->connectorRepository !== null
             ? $this->connectorRepository->findAll()
             : [];
+        $webhookConnectors = array_values(array_filter(
+            $connectors,
+            static fn($c) => !$c->isInternalServiceAnker()
+        ));
+        $internalConnector = $this->connectorRepository !== null
+            ? $this->connectorRepository->findInternalServiceAnker()
+            : null;
+        $isSystemAdmin = !Session::isReadOnlyRevisor()
+            && (string) Session::get('role_slug', 'requester') === 'admin';
+        $serviceAnkerTargets = ($isSystemAdmin && $this->internalConnectorService !== null)
+            ? $this->internalConnectorService->listAvailableTargets()
+            : ['roles' => [], 'service_centers' => [], 'groups' => []];
         $canViewConnectors = Session::hasPermission('irm.admin')
             || Session::hasPermission('irm.entitlements.manage')
             || Session::hasPermission('irm.ci.manage_entitlements')
             || Session::hasPermission('webhook.manage')
             || Session::hasPermission('irm.audit.view');
 
+        $provTypes = array_values(array_filter(
+            IrmProvisioningType::cases(),
+            static fn(IrmProvisioningType $pt): bool => $pt !== IrmProvisioningType::INTERNAL_SERVICEANKER || $isSystemAdmin
+        ));
+
         View::render('irm/entitlements_index', [
-            'entitlements'      => $entitlements,
-            'totalEntitlements' => $totalEntitlements,
-            'pagination'        => $pagination,
-            'cis'               => $cis,
-            'connectors'        => $connectors,
-            'canViewConnectors' => $canViewConnectors,
-            'selectedCiId'      => $ciId,
-            'riskLevels'        => IrmRiskLevel::cases(),
-            'provTypes'         => IrmProvisioningType::cases(),
-            'pageTitle'         => Translator::trans('irm.page_titles.entitlements_index'),
+            'entitlements'        => $entitlements,
+            'totalEntitlements'   => $totalEntitlements,
+            'pagination'          => $pagination,
+            'cis'                 => $cis,
+            'connectors'          => $connectors,
+            'webhookConnectors'   => $webhookConnectors,
+            'internalConnector'   => $internalConnector,
+            'serviceAnkerTargets' => $serviceAnkerTargets,
+            'isSystemAdmin'       => $isSystemAdmin,
+            'canViewConnectors'   => $canViewConnectors,
+            'selectedCiId'        => $ciId,
+            'riskLevels'          => IrmRiskLevel::cases(),
+            'provTypes'           => $provTypes,
+            'pageTitle'           => Translator::trans('irm.page_titles.entitlements_index'),
         ]);
     }
 
@@ -92,6 +116,10 @@ final readonly class EntitlementController
             ? filter_var($isAutoRaw, FILTER_VALIDATE_BOOL)
             : ($provType !== IrmProvisioningType::MANUAL_TICKET);
 
+        $rawTarget = $provType === IrmProvisioningType::INTERNAL_SERVICEANKER
+            ? trim((string) ($request->input('internal_serviceanker_target') ?: $request->input('provisioning_target', '')))
+            : trim((string) $request->input('provisioning_target', ''));
+
         $dto = new CreateIrmEntitlementDto(
             ciId:                    (int) $request->input('ci_id', 0),
             name:                    (string) $request->input('name', ''),
@@ -100,25 +128,30 @@ final readonly class EntitlementController
             riskLevel:               $riskLevel,
             isAutoProvisionable:     $isAutoProvisionable,
             provisioningType:        $provType,
-            provisioningTarget:      $request->input('provisioning_target') ? (string) $request->input('provisioning_target') : null,
+            provisioningTarget:      $rawTarget !== '' ? $rawTarget : null,
             isActive:                (bool) $request->input('is_active', true),
             provisioningConnectorId: $connectorId,
         );
 
         $actorUserId = (int) Session::get('user_id', 0);
-        if ($actorUserId <= 0) {
+        if ($actorUserId <= 0 || Session::isReadOnlyRevisor()) {
             Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
+        $isSystemAdmin = (string) Session::get('role_slug', 'requester') === 'admin';
 
         try {
             $created = $this->irmService->createEntitlement(
-                dto:         $dto,
-                actorUserId: $actorUserId,
-                ipAddress:   $request->ip(),
-                userAgent:   $request->userAgent(),
+                dto:                $dto,
+                actorUserId:        $actorUserId,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+                actorIsSystemAdmin: $isSystemAdmin,
             );
             Session::flash('success', Translator::trans('irm.messages.entitlement_created', ['name' => $created->name]));
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }
@@ -141,6 +174,10 @@ final readonly class EntitlementController
             ? filter_var($isAutoRaw, FILTER_VALIDATE_BOOL)
             : ($provType !== IrmProvisioningType::MANUAL_TICKET);
 
+        $rawTarget = $provType === IrmProvisioningType::INTERNAL_SERVICEANKER
+            ? trim((string) ($request->input('internal_serviceanker_target') ?: $request->input('provisioning_target', '')))
+            : trim((string) $request->input('provisioning_target', ''));
+
         $dto = new UpdateIrmEntitlementDto(
             id:                      $entitlementId,
             name:                    (string) $request->input('name', ''),
@@ -149,25 +186,30 @@ final readonly class EntitlementController
             riskLevel:               $riskLevel,
             isAutoProvisionable:     $isAutoProvisionable,
             provisioningType:        $provType,
-            provisioningTarget:      $request->input('provisioning_target') ? (string) $request->input('provisioning_target') : null,
+            provisioningTarget:      $rawTarget !== '' ? $rawTarget : null,
             isActive:                filter_var($request->input('is_active', '1'), FILTER_VALIDATE_BOOL),
             provisioningConnectorId: $connectorId,
         );
 
         $actorUserId = (int) Session::get('user_id', 0);
-        if ($actorUserId <= 0) {
+        if ($actorUserId <= 0 || Session::isReadOnlyRevisor()) {
             Response::abort($request, 403, Translator::trans('irm.messages.not_authenticated'));
             return;
         }
+        $isSystemAdmin = (string) Session::get('role_slug', 'requester') === 'admin';
 
         try {
             $updated = $this->irmService->updateEntitlement(
-                dto:         $dto,
-                actorUserId: $actorUserId,
-                ipAddress:   $request->ip(),
-                userAgent:   $request->userAgent(),
+                dto:                $dto,
+                actorUserId:        $actorUserId,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+                actorIsSystemAdmin: $isSystemAdmin,
             );
             Session::flash('success', Translator::trans('irm.messages.entitlement_updated', ['name' => $updated->name]));
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

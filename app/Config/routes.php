@@ -670,6 +670,7 @@ $router->post('/irm/certification/{id}/advance-phase', [\App\Controllers\Irm\Cer
 
 $router->get('/irm/actual-entitlements', [\App\Controllers\Irm\TargetSystemImportController::class, 'index'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);
 $router->post('/irm/actual-entitlements/upload', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
+$router->post('/irm/actual-entitlements/live-serviceanker', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeServiceAnkerLiveSnapshot'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.admin', 'module:irm']);
 $router->get('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'templates'], [AuthMiddleware::class, 'can:irm.target_systems.import,irm.audit.view', 'module:irm']);
 $router->post('/irm/actual-entitlements/templates', [\App\Controllers\Irm\TargetSystemImportController::class, 'storeTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);
 $router->post('/irm/actual-entitlements/templates/{id}', [\App\Controllers\Irm\TargetSystemImportController::class, 'updateTemplate'], [AuthMiddleware::class, 'can:irm.target_systems.import', 'module:irm']);

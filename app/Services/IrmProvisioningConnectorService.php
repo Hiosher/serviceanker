@@ -9,8 +9,12 @@ use App\Core\Translator;
 use App\Core\UrlSafetyValidator;
 use App\DTOs\CreateIrmProvisioningConnectorDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\UpdateInternalServiceAnkerConnectorDto;
 use App\DTOs\UpdateIrmProvisioningConnectorDto;
 use App\Enums\IrmConnectorAuthType;
+use App\Enums\IrmConnectorType;
+use App\Enums\IrmProvisioningType;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\IrmProvisioningConnector;
@@ -49,6 +53,7 @@ final readonly class IrmProvisioningConnectorService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         private ?Closure $httpTransport = null,
+        private ?IrmServiceAnkerConnectorService $internalConnectorService = null,
     ) {}
 
     // =========================================================================
@@ -76,14 +81,27 @@ final readonly class IrmProvisioningConnectorService
         return $this->connectorRepository->findById($id);
     }
 
+    public function getInternalServiceAnkerConnector(): ?IrmProvisioningConnector
+    {
+        return $this->connectorRepository->findInternalServiceAnker();
+    }
+
     public function resolveConnectorForQueueItem(IrmProvisioningQueueItem $item): ?IrmProvisioningConnector
     {
+        if ($item->provisioningType === IrmProvisioningType::INTERNAL_SERVICEANKER) {
+            return $this->connectorRepository->findInternalServiceAnker();
+        }
+
         if ($item->provisioningConnectorId !== null && $item->provisioningConnectorId > 0) {
-            return $this->connectorRepository->findById($item->provisioningConnectorId);
+            $explicit = $this->connectorRepository->findById($item->provisioningConnectorId);
+            if ($explicit !== null && !$explicit->isInternalServiceAnker()) {
+                return $explicit;
+            }
+            return null;
         }
 
         if ($item->ciId !== null && $item->ciId > 0) {
-            return $this->connectorRepository->findActiveForCi($item->ciId);
+            return $this->connectorRepository->findActiveForCi($item->ciId, IrmConnectorType::WEBHOOK);
         }
 
         return null;
@@ -188,6 +206,9 @@ final readonly class IrmProvisioningConnectorService
         $existing = $this->connectorRepository->findById($dto->id);
         if ($existing === null) {
             throw new NotFoundException(Translator::trans('irm.connectors.not_found', ['id' => $dto->id]));
+        }
+        if ($existing->isInternalServiceAnker() || $existing->isSystem) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.use_internal_update'));
         }
 
         $name = trim($dto->name);
@@ -302,11 +323,92 @@ final readonly class IrmProvisioningConnectorService
         }
     }
 
+    /**
+     * Aktualisiert den fest eingebauten ServiceAnker-System-Konnektor (Name, CI-Bindung, Aktivstatus).
+     * Exklusiv für echte Systemadministratoren (`role_slug === 'admin'`); Aktivierung erfordert ein gebundenes CI (F-124).
+     */
+    public function updateInternalConnector(
+        UpdateInternalServiceAnkerConnectorDto $dto,
+        int $actorUserId,
+        bool $actorIsSystemAdmin,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmProvisioningConnector {
+        if ($actorUserId <= 0 || !$actorIsSystemAdmin) {
+            throw new AuthorizationException(Translator::trans('irm.internal_connector.admin_only'), 403);
+        }
+
+        $existing = $this->connectorRepository->findById($dto->id);
+        if ($existing === null) {
+            throw new NotFoundException(Translator::trans('irm.connectors.not_found', ['id' => $dto->id]));
+        }
+        if (!$existing->isInternalServiceAnker()) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.test_not_internal'));
+        }
+
+        $name = trim($dto->name);
+        if ($name === '' || strlen($name) > 150) {
+            throw new ValidationException(Translator::trans('irm.connectors.validation_name_required'));
+        }
+
+        $ciId = ($dto->ciId !== null && $dto->ciId > 0) ? $dto->ciId : null;
+        if ($ciId !== null && $this->cmdbRepository->findById($ciId) === null) {
+            throw new NotFoundException(Translator::trans('irm.connectors.validation_ci_not_found', ['id' => $ciId]));
+        }
+
+        if ($dto->isActive && $ciId === null) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.validation_ci_required_to_activate'));
+        }
+
+        $normalizedDto = new UpdateInternalServiceAnkerConnectorDto(
+            id:       $dto->id,
+            name:     $name,
+            ciId:     $ciId,
+            isActive: $dto->isActive,
+        );
+
+        $this->pdo->beginTransaction();
+        try {
+            $this->connectorRepository->updateInternalSystemConnector($normalizedDto);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_provisioning_connector',
+                entityId:    $dto->id,
+                action:      'irm_provisioning_connector_updated',
+                oldValues:   [
+                    'name'           => $existing->name,
+                    'connector_type' => $existing->connectorType->value,
+                    'ci_id'          => $existing->ciId,
+                    'is_active'      => $existing->isActive,
+                ],
+                newValues:   [
+                    'name'           => $name,
+                    'connector_type' => $existing->connectorType->value,
+                    'ci_id'          => $ciId,
+                    'is_active'      => $dto->isActive,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            $this->pdo->commit();
+
+            return $this->connectorRepository->findById($dto->id) ?? $existing;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function toggleConnector(
         int $id,
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
+        bool $actorIsSystemAdmin = false,
     ): IrmProvisioningConnector {
         $existing = $this->connectorRepository->findById($id);
         if ($existing === null) {
@@ -314,6 +416,15 @@ final readonly class IrmProvisioningConnectorService
         }
 
         $nextState = !$existing->isActive;
+        if ($existing->isInternalServiceAnker() || $existing->isSystem) {
+            if ($actorUserId <= 0 || !$actorIsSystemAdmin) {
+                throw new AuthorizationException(Translator::trans('irm.internal_connector.admin_only'), 403);
+            }
+            if ($nextState && ($existing->ciId === null || $existing->ciId <= 0)) {
+                throw new ValidationException(Translator::trans('irm.internal_connector.validation_ci_required_to_activate'));
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->connectorRepository->toggleActive($id, $nextState);
@@ -351,6 +462,10 @@ final readonly class IrmProvisioningConnectorService
             throw new NotFoundException(Translator::trans('irm.connectors.not_found', ['id' => $id]));
         }
 
+        if ($existing->isSystem || $existing->isInternalServiceAnker()) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.delete_protected'));
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->connectorRepository->delete($id);
@@ -384,15 +499,17 @@ final readonly class IrmProvisioningConnectorService
     // =========================================================================
 
     /**
-     * Sendet einen Test-Ping an einen konfigurierten Provisionierungs-Konnektor und speichert das Ergebnis.
+     * Sendet einen Test-Ping an einen konfigurierten Provisionierungs-Konnektor (bzw. führt beim
+     * internen ServiceAnker-Konnektor den In-Process-Selbsttest aus) und speichert das Ergebnis.
      *
-     * @return array{success: bool, http_code: int, error: ?string}
+     * @return array{success: bool, http_code: int, error: ?string, summary?: string}
      */
     public function testConnector(
         int $id,
         int $actorUserId,
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
+        bool $actorIsSystemAdmin = false,
     ): array {
         $connector = $this->connectorRepository->findById($id);
         if ($connector === null) {
@@ -400,6 +517,40 @@ final readonly class IrmProvisioningConnectorService
         }
 
         $now = $this->clock->now();
+
+        if ($connector->isInternalServiceAnker()) {
+            if ($actorUserId <= 0 || !$actorIsSystemAdmin) {
+                throw new AuthorizationException(Translator::trans('irm.internal_connector.admin_only'), 403);
+            }
+            if ($this->internalConnectorService === null) {
+                throw new RuntimeException(Translator::trans('irm.internal_connector.service_unavailable'));
+            }
+
+            $selfTest = $this->internalConnectorService->runSelfTest($connector);
+            $status = $selfTest['success'] ? 'ok' : 'error';
+            $message = $selfTest['summary'];
+
+            $this->connectorRepository->recordTestResult($connector->id, $status, $message, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_provisioning_connector',
+                entityId:    $connector->id,
+                action:      'irm_provisioning_connector_tested',
+                oldValues:   null,
+                newValues:   [
+                    'connector_type' => $connector->connectorType->value,
+                    'status'         => $status,
+                    'summary'        => $message,
+                    'error'          => $selfTest['error'],
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            return $selfTest;
+        }
+
         $payload = [
             'event'        => 'irm.provisioning.ping',
             'connector_id' => $connector->id,
@@ -461,6 +612,10 @@ final readonly class IrmProvisioningConnectorService
         IrmProvisioningConnector $connector,
         IrmProvisioningQueueItem $item,
     ): array {
+        if ($connector->isInternalServiceAnker()) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.dispatch_via_webhook_forbidden'));
+        }
+
         if (!$connector->isActive) {
             throw new RuntimeException(Translator::trans('irm.connectors.dispatch_inactive', [
                 'name' => $connector->name,

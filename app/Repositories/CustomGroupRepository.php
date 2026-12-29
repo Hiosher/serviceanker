@@ -210,6 +210,128 @@ class CustomGroupRepository
     }
 
     /**
+     * Prüft, ob ein Benutzer direktes Mitglied einer benutzerdefinierten Gruppe ist (F-124).
+     */
+    public function isMember(int $groupId, int $userId): bool
+    {
+        if ($groupId <= 0 || $userId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT 1
+            FROM `custom_group_members`
+            WHERE `group_id` = :group_id
+              AND `user_id` = :user_id
+            LIMIT 1
+        ");
+        $stmt->execute([
+            ':group_id' => $groupId,
+            ':user_id'  => $userId,
+        ]);
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /**
+     * Fügt einen Benutzer idempotent einer benutzerdefinierten Gruppe hinzu (Multi-DBMS-portabel, F-124).
+     *
+     * @return bool `true` bei Neuanlage, `false` falls Mitgliedschaft bereits bestand
+     */
+    public function addMember(int $groupId, int $userId): bool
+    {
+        if ($groupId <= 0 || $userId <= 0) {
+            return false;
+        }
+
+        if ($this->isMember($groupId, $userId)) {
+            return false;
+        }
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO `custom_group_members` (`group_id`, `user_id`)
+            VALUES (:group_id, :user_id)
+        ");
+        $stmt->execute([
+            ':group_id' => $groupId,
+            ':user_id'  => $userId,
+        ]);
+
+        return true;
+    }
+
+    /**
+     * Entfernt einen Benutzer idempotent aus einer benutzerdefinierten Gruppe (F-124).
+     *
+     * @return bool `true` falls eine Mitgliedschaft entfernt wurde
+     */
+    public function removeMember(int $groupId, int $userId): bool
+    {
+        if ($groupId <= 0 || $userId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->pdo->prepare("
+            DELETE FROM `custom_group_members`
+            WHERE `group_id` = :group_id
+              AND `user_id` = :user_id
+        ");
+        $stmt->execute([
+            ':group_id' => $groupId,
+            ':user_id'  => $userId,
+        ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    /**
+     * Liefert alle direkten Mitgliedschaften benutzerdefinierter Gruppen für den IRM-Live-Ist-Snapshot (F-124).
+     *
+     * @return list<array{
+     *     user_id: int,
+     *     username: string,
+     *     email: string,
+     *     full_name: string,
+     *     user_is_active: bool,
+     *     group_id: int,
+     *     group_slug: string,
+     *     group_name: string
+     * }>
+     */
+    public function findAllMembershipsForSnapshot(bool $includeInactiveUsers = false): array
+    {
+        $activeClause = $includeInactiveUsers ? '' : ' AND u.`is_active` = 1';
+        $stmt = $this->pdo->query("
+            SELECT cgm.`user_id`, u.`username`, u.`email`, u.`first_name`, u.`last_name`, u.`is_active` AS `user_is_active`,
+                   cg.`id` AS `group_id`, cg.`slug` AS `group_slug`, cg.`name` AS `group_name`
+            FROM `custom_group_members` cgm
+            INNER JOIN `users` u ON u.`id` = cgm.`user_id`
+            INNER JOIN `custom_groups` cg ON cg.`id` = cgm.`group_id`
+            WHERE u.`is_anonymized` = 0{$activeClause}
+            ORDER BY u.`username` ASC, cg.`slug` ASC
+        ");
+
+        $result = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $firstName = trim((string) ($row['first_name'] ?? ''));
+            $lastName = trim((string) ($row['last_name'] ?? ''));
+            $fullName = trim($firstName . ' ' . $lastName);
+            $result[] = [
+                'user_id'        => (int) $row['user_id'],
+                'username'       => (string) $row['username'],
+                'email'          => (string) $row['email'],
+                'full_name'      => $fullName !== '' ? $fullName : (string) $row['username'],
+                'user_is_active' => (bool) ($row['user_is_active'] ?? true),
+                'group_id'       => (int) $row['group_id'],
+                'group_slug'     => (string) $row['group_slug'],
+                'group_name'     => (string) $row['group_name'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
      * Liefert alle benutzerdefinierten Gruppen, in denen ein Benutzer Mitglied ist.
      *
      * @return list<CustomGroup>

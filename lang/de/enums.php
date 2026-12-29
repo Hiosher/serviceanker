@@ -597,9 +597,16 @@ return [
     ],
     'irm_provisioning_type' => [
         'label' => [
-            'ldap_group' => 'LDAP / Active Directory Gruppe',
-            'manual_ticket' => 'Manueller Auftrag an Berechtigungsmanager',
-            'webhook' => 'REST Webhook / Externe Schnittstelle',
+            'ldap_group'            => 'LDAP / Active Directory Gruppe',
+            'manual_ticket'         => 'Manueller Auftrag an Berechtigungsmanager',
+            'webhook'               => 'REST Webhook / Externe Schnittstelle',
+            'internal_serviceanker' => 'ServiceAnker (Integriert)',
+        ],
+    ],
+    'irm_connector_type' => [
+        'label' => [
+            'webhook'               => 'Externer Webhook (HTTP)',
+            'internal_serviceanker' => 'ServiceAnker (Integriert)',
         ],
     ],
     'irm_connector_auth_type' => [

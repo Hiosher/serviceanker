@@ -233,6 +233,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CreateProblemOrChangeDto.php
 │   │   ├── CreateRoleDto.php
 │   │   ├── CreateRoutingRuleDto.php
+│   │   ├── CreateServiceAnkerLiveSnapshotDto.php
 │   │   ├── CreateServiceRequestDto.php
 │   │   ├── CreateTargetImportTemplateDto.php
 │   │   ├── CreateTargetSystemSnapshotDto.php
@@ -451,6 +452,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateConfigurationItemStatusDto.php
 │   │   ├── UpdateDualControlPermissionsDto.php
 │   │   ├── UpdateHolidayDto.php
+│   │   ├── UpdateInternalServiceAnkerConnectorDto.php
 │   │   ├── UpdateIrmEntitlementDto.php
 │   │   ├── UpdateIrmProvisioningConnectorDto.php
 │   │   ├── UpdateKbArticleDto.php
@@ -575,6 +577,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── IrmCampaignType.php
 │   │   ├── IrmCertificationInterval.php
 │   │   ├── IrmConnectorAuthType.php
+│   │   ├── IrmConnectorType.php
 │   │   ├── IrmDecision.php
 │   │   ├── IrmDeltaStatus.php
 │   │   ├── IrmEntitlementMappingField.php
@@ -1020,6 +1023,7 @@ serviceanker/                       # Repository-Root
 │       ├── IrmProvisioningConnectorService.php
 │       ├── IrmProvisioningService.php
 │       ├── IrmService.php
+│       ├── IrmServiceAnkerConnectorService.php
 │       ├── IrmTargetSystemService.php
 │       ├── KnowledgeBaseService.php
 │       ├── LdapAuthService.php
@@ -1271,6 +1275,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 101_add_ticket_number_aliases.sql
 │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   ├── 103_add_ticket_follow_ups.sql
+│   │   ├── 104_add_irm_internal_serviceanker_connector.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1373,7 +1378,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 100_harden_machine_api_scopes.sql
 │   │   │   ├── 101_add_ticket_number_aliases.sql
 │   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
-│   │   │   └── 103_add_ticket_follow_ups.sql
+│   │   │   ├── 103_add_ticket_follow_ups.sql
+│   │   │   └── 104_add_irm_internal_serviceanker_connector.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1476,7 +1482,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 100_harden_machine_api_scopes.sql
 │   │   │   ├── 101_add_ticket_number_aliases.sql
 │   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
-│   │   │   └── 103_add_ticket_follow_ups.sql
+│   │   │   ├── 103_add_ticket_follow_ups.sql
+│   │   │   └── 104_add_irm_internal_serviceanker_connector.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1579,7 +1586,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 100_harden_machine_api_scopes.sql
 │   │       ├── 101_add_ticket_number_aliases.sql
 │   │       ├── 102_reset_initial_ticket_customer_response_flag.sql
-│   │       └── 103_add_ticket_follow_ups.sql
+│   │       ├── 103_add_ticket_follow_ups.sql
+│   │       └── 104_add_irm_internal_serviceanker_connector.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1772,6 +1780,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 121-table-fullscreen-focus-mode.md
 │   │   ├── 122-ticket-follow-ups-and-reminders.md
 │   │   ├── 123-enterprise-scalability-quick-wins.md
+│   │   ├── 124-irm-internal-serviceanker-connector.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2025,6 +2034,7 @@ serviceanker/                       # Repository-Root
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmCertificationScheduleTest.php
 │       ├── IrmCombinedCertificationAndSollCaptureTest.php
+│       ├── IrmInternalServiceAnkerConnectorTest.php
 │       ├── IrmPositionsMoverAndLeaverTest.php
 │       ├── IrmRequestRecipientFirstFilteringTest.php
 │       ├── IrmSollIstReconciliationTest.php

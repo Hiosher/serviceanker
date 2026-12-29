@@ -597,9 +597,16 @@ return [
     ],
     'irm_provisioning_type' => [
         'label' => [
-            'ldap_group'    => 'LDAP / Active Directory Group',
-            'manual_ticket' => 'Manual Task for Access Manager',
-            'webhook'       => 'REST Webhook / External Interface',
+            'ldap_group'            => 'LDAP / Active Directory Group',
+            'manual_ticket'         => 'Manual Task for Access Manager',
+            'webhook'               => 'REST Webhook / External Interface',
+            'internal_serviceanker' => 'ServiceAnker (Built-in)',
+        ],
+    ],
+    'irm_connector_type' => [
+        'label' => [
+            'webhook'               => 'External Webhook (HTTP)',
+            'internal_serviceanker' => 'ServiceAnker (Built-in)',
         ],
     ],
     'irm_connector_auth_type' => [

@@ -1,0 +1,1155 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\ClockInterface;
+use App\Core\DemoMode;
+use App\Core\Translator;
+use App\DTOs\CreateServiceAnkerLiveSnapshotDto;
+use App\DTOs\CreateTargetSystemSnapshotDto;
+use App\DTOs\RecordAuditLogDto;
+use App\Enums\IrmProvisioningType;
+use App\Enums\IrmQueueAction;
+use App\Enums\ServiceCenterMemberRole;
+use App\Enums\UserRole;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\NotFoundException;
+use App\Exceptions\ValidationException;
+use App\Models\IrmProvisioningConnector;
+use App\Models\IrmProvisioningQueueItem;
+use App\Models\IrmTargetSystemSnapshot;
+use App\Models\Role;
+use App\Models\User;
+use App\Repositories\CmdbRepository;
+use App\Repositories\CustomGroupRepository;
+use App\Repositories\IrmProvisioningConnectorRepository;
+use App\Repositories\IrmRepository;
+use App\Repositories\IrmTargetSystemRepository;
+use App\Repositories\RoleRepository;
+use App\Repositories\ServiceCenterRepository;
+use App\Repositories\UserDeputyRepository;
+use App\Repositories\UserRepository;
+use DateTimeImmutable;
+use PDO;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Nativer In-Process-Konnektor für ServiceAnker selbst im Identity & Rights Management (F-124).
+ *
+ * Architektur- & Sicherheits-Invarianten:
+ * - Provisioniert ServiceAnker-interne Berechtigungen (`role:<slug>`, `service_center:<slug>:agent|lead`,
+ *   `group:<slug>`) direkt in-process ohne HTTP-Loopback, ohne API-Tokens und ohne SSRF-Ausnahmen.
+ * - Fail-Closed 4AP-Schutz (`.agents/rules/security_guidelines.md`, F-042/F-070): Privilegierte Rollen
+ *   (`RoleService::isRolePrivileged()`, inkl. `admin`, `revisor` und Dual-Control-Berechtigungen) sowie
+ *   bestehende privilegierte Benutzerkonten sind für automatisierte Rollen-Provisionierung strikt gesperrt;
+ *   `UserService::MIN_ACTIVE_ADMINS` und `DemoMode::assertDemoAccountMutable()` werden stets gewahrt.
+ * - 1:1-Rollen-Konfliktschutz: `GRANT` bricht bei einer bereits bestehenden anderen aktiven IRM-Rolle ab;
+ *   `REVOKE` fällt auf eine verbleibende aktive nicht-privilegierte IRM-Rolle oder `'requester'` zurück
+ *   (inkl. Deaktivierung aktiver Stellvertretungen nach SA-M02).
+ * - Service-Center-Provenienz (`source = 'irm'`): Hierarchisches Upgrade (`agent` -> `lead`) und
+ *   quellentreues Downgrade/Entfernen ohne Beschädigung manueller oder IdP-synchronisierter Zuweisungen.
+ * - Live-Ist-Snapshot (`/irm/actual-entitlements`): Strikt auf echte Systemadministratoren
+ *   (`role_slug === 'admin'`) begrenzt (Schutz vertraulicher Service-Center), erfasst vollständige
+ *   Ist-Zuweisungen inkl. manueller/LDAP-/4AP-Rechte für lückenlose Wildwuchs-Erkennung.
+ */
+final readonly class IrmServiceAnkerConnectorService
+{
+    public const TARGET_PREFIX_ROLE           = 'role:';
+    public const TARGET_PREFIX_SERVICE_CENTER = 'service_center:';
+    public const TARGET_PREFIX_GROUP          = 'group:';
+    public const LIVE_SNAPSHOT_FILENAME       = 'internal://serviceanker-live-snapshot';
+
+    public function __construct(
+        private PDO $pdo,
+        private IrmProvisioningConnectorRepository $connectorRepository,
+        private IrmRepository $irmRepository,
+        private IrmTargetSystemRepository $targetSystemRepository,
+        private CmdbRepository $cmdbRepository,
+        private UserRepository $userRepository,
+        private RoleRepository $roleRepository,
+        private ServiceCenterRepository $serviceCenterRepository,
+        private CustomGroupRepository $customGroupRepository,
+        private RoleService $roleService,
+        private AuditLoggerService $auditLogger,
+        private ClockInterface $clock,
+        private ?UserDeputyRepository $userDeputyRepository = null,
+    ) {}
+
+    // =========================================================================
+    // 1. Ziel-Syntax, Validierung & Strukturierter Auswahlkatalog
+    // =========================================================================
+
+    /**
+     * Parst und normalisiert ein kanonisches ServiceAnker-Provisionierungsziel.
+     *
+     * Unterstützte Formate:
+     * - `role:<slug>`
+     * - `service_center:<slug>:agent`
+     * - `service_center:<slug>:lead`
+     * - `group:<slug>`
+     *
+     * @return array{kind: 'role'|'service_center'|'group', slug: string, member_role: ?string, canonical: string}
+     */
+    public function parseTarget(string $rawTarget): array
+    {
+        $clean = trim($rawTarget);
+        if ($clean === '') {
+            throw new ValidationException(Translator::trans('irm.internal_connector.validation_target_required'));
+        }
+
+        if (preg_match('/^role:([a-zA-Z0-9_-]{2,50})$/i', $clean, $m) === 1) {
+            $slug = strtolower($m[1]);
+            return [
+                'kind'        => 'role',
+                'slug'        => $slug,
+                'member_role' => null,
+                'canonical'   => self::TARGET_PREFIX_ROLE . $slug,
+            ];
+        }
+
+        if (preg_match('/^service_center:([a-zA-Z0-9_-]{1,50}):(agent|lead)$/i', $clean, $m) === 1) {
+            $slug = strtolower($m[1]);
+            $memberRole = strtolower($m[2]);
+            return [
+                'kind'        => 'service_center',
+                'slug'        => $slug,
+                'member_role' => $memberRole,
+                'canonical'   => self::TARGET_PREFIX_SERVICE_CENTER . $slug . ':' . $memberRole,
+            ];
+        }
+
+        if (preg_match('/^group:([a-zA-Z0-9_-]{1,50})$/i', $clean, $m) === 1) {
+            $slug = strtolower($m[1]);
+            return [
+                'kind'        => 'group',
+                'slug'        => $slug,
+                'member_role' => null,
+                'canonical'   => self::TARGET_PREFIX_GROUP . $slug,
+            ];
+        }
+
+        throw new ValidationException(Translator::trans('irm.internal_connector.validation_target_format', [
+            'target' => $clean,
+        ]));
+    }
+
+    /**
+     * Validiert Syntax, Existenz, Aktivstatus und 4AP-Zulässigkeit eines ServiceAnker-Ziels.
+     *
+     * @return array{kind: 'role'|'service_center'|'group', slug: string, member_role: ?string, canonical: string, label: string}
+     */
+    public function validateTargetOrFail(string $rawTarget, bool $allowPrivilegedRoles = false): array
+    {
+        $parsed = $this->parseTarget($rawTarget);
+
+        if ($parsed['kind'] === 'role') {
+            $role = $this->roleRepository->findBySlug($parsed['slug']);
+            if ($role === null) {
+                throw new ValidationException(Translator::trans('irm.internal_connector.validation_role_not_found', [
+                    'slug' => $parsed['slug'],
+                ]));
+            }
+            if (!$allowPrivilegedRoles && $this->roleService->isRolePrivileged($role)) {
+                throw new ValidationException(Translator::trans('irm.internal_connector.validation_role_privileged_blocked', [
+                    'name' => $role->name,
+                    'slug' => $role->slug,
+                ]));
+            }
+
+            return $parsed + ['label' => $role->name];
+        }
+
+        if ($parsed['kind'] === 'service_center') {
+            $center = $this->serviceCenterRepository->findBySlug($parsed['slug']);
+            if ($center === null || !$center->isActive) {
+                throw new ValidationException(Translator::trans('irm.internal_connector.validation_sc_not_found', [
+                    'slug' => $parsed['slug'],
+                ]));
+            }
+            $roleLabel = $parsed['member_role'] === 'lead'
+                ? Translator::trans('irm.internal_connector.member_role_lead')
+                : Translator::trans('irm.internal_connector.member_role_agent');
+
+            return $parsed + ['label' => $center->name . ' (' . $roleLabel . ')'];
+        }
+
+        $group = $this->customGroupRepository->findBySlug($parsed['slug']);
+        if ($group === null || !$group->isActive) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.validation_group_not_found', [
+                'slug' => $parsed['slug'],
+            ]));
+        }
+
+        return $parsed + ['label' => $group->name];
+    }
+
+    /**
+     * Liefert die kuratierten Auswahllisten für das strukturierte Ziel-Dropdown unter `/irm/entitlements`.
+     * Privilegierte/4AP-Rollen werden bewusst ausgeschlossen.
+     *
+     * @return array{
+     *     roles: list<array{target: string, slug: string, label: string}>,
+     *     service_centers: list<array{target: string, slug: string, member_role: string, label: string, is_confidential: bool}>,
+     *     groups: list<array{target: string, slug: string, label: string}>
+     * }
+     */
+    public function listAvailableTargets(): array
+    {
+        $roles = [];
+        foreach ($this->roleRepository->findAll() as $role) {
+            if ($this->roleService->isRolePrivileged($role)) {
+                continue;
+            }
+            $roles[] = [
+                'target' => self::TARGET_PREFIX_ROLE . strtolower($role->slug),
+                'slug'   => strtolower($role->slug),
+                'label'  => $role->name . ' (' . $role->slug . ')',
+            ];
+        }
+
+        $serviceCenters = [];
+        $agentLabel = Translator::trans('irm.internal_connector.member_role_agent');
+        $leadLabel = Translator::trans('irm.internal_connector.member_role_lead');
+        foreach ($this->serviceCenterRepository->findAllActive() as $center) {
+            $slug = strtolower($center->slug);
+            $serviceCenters[] = [
+                'target'          => self::TARGET_PREFIX_SERVICE_CENTER . $slug . ':agent',
+                'slug'            => $slug,
+                'member_role'     => 'agent',
+                'label'           => $center->name . ' – ' . $agentLabel,
+                'is_confidential' => $center->isConfidential,
+            ];
+            $serviceCenters[] = [
+                'target'          => self::TARGET_PREFIX_SERVICE_CENTER . $slug . ':lead',
+                'slug'            => $slug,
+                'member_role'     => 'lead',
+                'label'           => $center->name . ' – ' . $leadLabel,
+                'is_confidential' => $center->isConfidential,
+            ];
+        }
+
+        $groups = [];
+        foreach ($this->customGroupRepository->findAll(onlyActive: true) as $group) {
+            $slug = strtolower($group->slug);
+            $groups[] = [
+                'target' => self::TARGET_PREFIX_GROUP . $slug,
+                'slug'   => $slug,
+                'label'  => $group->name . ' (' . $group->slug . ')',
+            ];
+        }
+
+        return [
+            'roles'           => $roles,
+            'service_centers' => $serviceCenters,
+            'groups'          => $groups,
+        ];
+    }
+
+    // =========================================================================
+    // 2. Selbsttest des System-Konnektors
+    // =========================================================================
+
+    /**
+     * Führt einen internen Integritäts- & Konfigurations-Selbsttest ohne HTTP-Verkehr durch.
+     *
+     * @return array{success: bool, http_code: int, error: ?string, summary: string}
+     */
+    public function runSelfTest(IrmProvisioningConnector $connector): array
+    {
+        if (!$connector->isInternalServiceAnker()) {
+            return [
+                'success'   => false,
+                'http_code' => 0,
+                'error'     => Translator::trans('irm.internal_connector.test_not_internal'),
+                'summary'   => Translator::trans('irm.internal_connector.test_not_internal'),
+            ];
+        }
+
+        if ($connector->ciId === null || $connector->ciId <= 0) {
+            $msg = Translator::trans('irm.internal_connector.test_missing_ci');
+            return [
+                'success'   => false,
+                'http_code' => 0,
+                'error'     => $msg,
+                'summary'   => $msg,
+            ];
+        }
+
+        $ci = $this->cmdbRepository->findById($connector->ciId);
+        if ($ci === null) {
+            $msg = Translator::trans('irm.connectors.validation_ci_not_found', ['id' => $connector->ciId]);
+            return [
+                'success'   => false,
+                'http_code' => 0,
+                'error'     => $msg,
+                'summary'   => $msg,
+            ];
+        }
+
+        $targets = $this->listAvailableTargets();
+        $ciEntitlements = $this->irmRepository->findEntitlementsByCiId($connector->ciId, onlyActive: true);
+        $checkedCount = 0;
+        $invalidDetails = [];
+
+        foreach ($ciEntitlements as $ent) {
+            if ($ent->provisioningType !== IrmProvisioningType::INTERNAL_SERVICEANKER) {
+                continue;
+            }
+            $checkedCount++;
+            $rawTarget = $ent->provisioningTarget !== null && trim($ent->provisioningTarget) !== ''
+                ? $ent->provisioningTarget
+                : $ent->identifier;
+            try {
+                $this->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+            } catch (Throwable $e) {
+                $invalidDetails[] = sprintf('%s (%s): %s', $ent->name, $rawTarget, $e->getMessage());
+            }
+        }
+
+        if ($invalidDetails !== []) {
+            $msg = Translator::trans('irm.internal_connector.test_invalid_targets', [
+                'count'  => (string) count($invalidDetails),
+                'detail' => $invalidDetails[0],
+            ]);
+            return [
+                'success'   => false,
+                'http_code' => 0,
+                'error'     => $msg,
+                'summary'   => $msg,
+            ];
+        }
+
+        $summary = Translator::trans('irm.internal_connector.test_ok_summary', [
+            'ci'           => $ci->name,
+            'entitlements' => (string) $checkedCount,
+            'roles'        => (string) count($targets['roles']),
+            'centers'      => (string) (int) (count($targets['service_centers']) / 2),
+            'groups'       => (string) count($targets['groups']),
+        ]);
+
+        return [
+            'success'   => true,
+            'http_code' => 200,
+            'error'     => null,
+            'summary'   => $summary,
+        ];
+    }
+
+    // =========================================================================
+    // 3. In-Process-Provisionierung (`GRANT` / `REVOKE`)
+    // =========================================================================
+
+    /**
+     * Führt einen IRM-Queue-Auftrag für den internen ServiceAnker-Konnektor atomar in-process aus.
+     *
+     * @return array{
+     *     connector_id: int,
+     *     connector_name: string,
+     *     target_kind: string,
+     *     target_slug: string,
+     *     details: array<string, mixed>
+     * }
+     */
+    public function executeQueueItem(
+        IrmProvisioningConnector $connector,
+        IrmProvisioningQueueItem $item,
+    ): array {
+        if (!$connector->isInternalServiceAnker()) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.test_not_internal'));
+        }
+
+        if (!$connector->isActive) {
+            throw new RuntimeException(Translator::trans('irm.connectors.dispatch_inactive', [
+                'name' => $connector->name,
+            ]));
+        }
+
+        if ($connector->ciId === null || $connector->ciId <= 0) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_missing_ci'));
+        }
+
+        if ($item->ciId === null || $item->ciId !== $connector->ciId) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_ci_mismatch'));
+        }
+
+        if ($item->userId === null || $item->userId <= 0) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_user_missing'));
+        }
+
+        $user = $this->userRepository->findById($item->userId);
+        if ($user === null) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_user_not_found', [
+                'id' => (string) $item->userId,
+            ]));
+        }
+
+        $rawTarget = $item->provisioningTarget !== null && trim($item->provisioningTarget) !== ''
+            ? $item->provisioningTarget
+            : (string) $item->entitlementIdentifier;
+        $parsed = $this->parseTarget($rawTarget);
+
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            if ($parsed['kind'] === 'role') {
+                $details = $this->executeRoleAction($connector, $item, $user, $parsed['slug']);
+            } elseif ($parsed['kind'] === 'service_center') {
+                $details = $this->executeServiceCenterAction(
+                    $connector,
+                    $item,
+                    $user,
+                    $parsed['slug'],
+                    $parsed['member_role'] === 'lead' ? ServiceCenterMemberRole::LEAD : ServiceCenterMemberRole::AGENT
+                );
+            } else {
+                $details = $this->executeCustomGroupAction($item, $user, $parsed['slug']);
+            }
+
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+
+            return [
+                'connector_id'   => $connector->id,
+                'connector_name' => $connector->name,
+                'target_kind'    => $parsed['kind'],
+                'target_slug'    => $parsed['slug'],
+                'details'        => $details,
+            ];
+        } catch (Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function executeRoleAction(
+        IrmProvisioningConnector $connector,
+        IrmProvisioningQueueItem $item,
+        User $user,
+        string $roleSlug,
+    ): array {
+        $targetRole = $this->roleRepository->findBySlug($roleSlug);
+        if ($targetRole === null) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.validation_role_not_found', [
+                'slug' => $roleSlug,
+            ]));
+        }
+
+        // Fail-Closed 4AP-Schutz: Privilegierte Rollen dürfen niemals automatisiert vergeben oder entzogen werden
+        if ($this->roleService->isRolePrivileged($targetRole)) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.validation_role_privileged_blocked', [
+                'name' => $targetRole->name,
+                'slug' => $targetRole->slug,
+            ]));
+        }
+
+        $currentRole = $this->roleRepository->findById($user->roleId);
+        if ($this->isPrivilegedUserAccount($user, $currentRole)) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_privileged_account_blocked', [
+                'username' => $user->username,
+            ]));
+        }
+
+        $now = $this->clock->now();
+        $isExternalAuth = in_array(strtolower($user->authSource), ['ldap', 'scim', 'oidc'], true);
+
+        if ($item->action === IrmQueueAction::GRANT) {
+            if (!$user->isActive || $user->isAnonymized) {
+                throw new RuntimeException(Translator::trans('irm.internal_connector.exec_user_inactive', [
+                    'username' => $user->username,
+                ]));
+            }
+
+            DemoMode::assertDemoAccountMutable($user->username, 'die IRM-Rollen-Provisionierung');
+
+            // 1:1-Konfliktschutz: Besteht bereits eine andere aktive IRM-Rolle auf diesem CI, nicht still überschreiben
+            $otherRoleSlugs = $this->findOtherActiveIrmRoleSlugs(
+                userId:                  $user->id,
+                ciId:                    (int) $connector->ciId,
+                excludeUserEntitlementId: $item->userEntitlementId,
+            );
+            foreach ($otherRoleSlugs as $otherSlug) {
+                if ($otherSlug !== strtolower($targetRole->slug)) {
+                    throw new RuntimeException(Translator::trans('irm.internal_connector.exec_role_conflict', [
+                        'username' => $user->username,
+                        'existing' => $otherSlug,
+                        'target'   => $targetRole->slug,
+                    ]));
+                }
+            }
+
+            $changed = $user->roleId !== $targetRole->id;
+            if ($changed) {
+                $this->userRepository->updateUserRole($user->id, $targetRole->id, $now);
+                if ($targetRole->baseRole === UserRole::REQUESTER || strtolower($targetRole->slug) === 'requester') {
+                    $this->deactivateDeputiesOnDowngrade($user->id, $now);
+                }
+            }
+
+            $details = [
+                'action'        => 'grant',
+                'changed'       => $changed,
+                'old_role_slug' => $user->roleSlug,
+                'new_role_slug' => $targetRole->slug,
+                'auth_source'   => $user->authSource,
+            ];
+            if ($isExternalAuth) {
+                $details['external_auth_warning'] = 'Rolle kann bei aktivem LDAP-/SCIM-Gruppenmapping erneut synchronisiert werden.';
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: null,
+                entityType:  'user',
+                entityId:    $user->id,
+                action:      'irm_internal_role_granted',
+                oldValues:   ['role_id' => $user->roleId, 'role_slug' => $user->roleSlug],
+                newValues:   $details + ['queue_item_id' => $item->id],
+                ipAddress:   '127.0.0.1',
+                userAgent:   'CLI/IrmInternalConnector',
+            ));
+
+            return $details;
+        }
+
+        // REVOKE
+        if ($user->isAnonymized) {
+            return [
+                'action'  => 'revoke',
+                'changed' => false,
+                'reason'  => 'user_anonymized',
+            ];
+        }
+
+        if ($user->roleId !== $targetRole->id) {
+            $details = [
+                'action'           => 'revoke',
+                'changed'          => false,
+                'current_role_slug' => $user->roleSlug,
+                'revoked_slug'     => $targetRole->slug,
+                'reason'           => 'role_already_different',
+            ];
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: null,
+                entityType:  'user',
+                entityId:    $user->id,
+                action:      'irm_internal_role_revoked',
+                oldValues:   ['role_id' => $user->roleId, 'role_slug' => $user->roleSlug],
+                newValues:   $details + ['queue_item_id' => $item->id],
+                ipAddress:   '127.0.0.1',
+                userAgent:   'CLI/IrmInternalConnector',
+            ));
+            return $details;
+        }
+
+        DemoMode::assertDemoAccountMutable($user->username, 'den IRM-Rollen-Entzug');
+
+        // Defense-in-Depth gegen Admin-Lockout
+        if ($user->isSystemAdmin() && $user->isActive && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_min_admins_blocked'));
+        }
+
+        $fallbackRole = $this->resolveFallbackRoleForRevoke(
+            userId:                   $user->id,
+            ciId:                     (int) $connector->ciId,
+            excludeUserEntitlementId: $item->userEntitlementId,
+            revokedSlug:              strtolower($targetRole->slug),
+        );
+
+        $this->userRepository->updateUserRole($user->id, $fallbackRole->id, $now);
+
+        // SA-M02: Bei Abstufung auf Requester aktive Stellvertretungen sofort deaktivieren
+        if ($fallbackRole->baseRole === UserRole::REQUESTER || strtolower($fallbackRole->slug) === 'requester') {
+            $this->deactivateDeputiesOnDowngrade($user->id, $now);
+        }
+
+        $details = [
+            'action'            => 'revoke',
+            'changed'           => true,
+            'old_role_slug'     => $user->roleSlug,
+            'new_role_slug'     => $fallbackRole->slug,
+            'auth_source'       => $user->authSource,
+        ];
+        if ($isExternalAuth) {
+            $details['external_auth_warning'] = 'Rolle kann bei aktivem LDAP-/SCIM-Gruppenmapping erneut synchronisiert werden.';
+        }
+
+        $this->auditLogger->record(new RecordAuditLogDto(
+            actorUserId: null,
+            entityType:  'user',
+            entityId:    $user->id,
+            action:      'irm_internal_role_revoked',
+            oldValues:   ['role_id' => $user->roleId, 'role_slug' => $user->roleSlug],
+            newValues:   $details + ['queue_item_id' => $item->id],
+            ipAddress:   '127.0.0.1',
+            userAgent:   'CLI/IrmInternalConnector',
+        ));
+
+        return $details;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function executeServiceCenterAction(
+        IrmProvisioningConnector $connector,
+        IrmProvisioningQueueItem $item,
+        User $user,
+        string $centerSlug,
+        ServiceCenterMemberRole $targetMemberRole,
+    ): array {
+        $center = $this->serviceCenterRepository->findBySlug($centerSlug);
+        if ($center === null) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.validation_sc_not_found', [
+                'slug' => $centerSlug,
+            ]));
+        }
+
+        $existing = $this->serviceCenterRepository->findUserCenterAssignment($center->id, $user->id);
+
+        if ($item->action === IrmQueueAction::GRANT) {
+            if (!$user->isActive || $user->isAnonymized) {
+                throw new RuntimeException(Translator::trans('irm.internal_connector.exec_user_inactive', [
+                    'username' => $user->username,
+                ]));
+            }
+            if (!$center->isActive) {
+                throw new RuntimeException(Translator::trans('irm.internal_connector.validation_sc_not_found', [
+                    'slug' => $centerSlug,
+                ]));
+            }
+
+            $operation = 'unchanged';
+            $effectiveRole = $targetMemberRole->value;
+            $effectiveSource = 'irm';
+
+            if ($existing === null) {
+                $this->serviceCenterRepository->assignUserToCenter(
+                    centerId:   $center->id,
+                    userId:     $user->id,
+                    memberRole: $targetMemberRole,
+                    isPrimary:  false,
+                    source:     'irm',
+                );
+                $operation = 'inserted';
+            } elseif ($existing['member_role'] === ServiceCenterMemberRole::LEAD->value && $targetMemberRole === ServiceCenterMemberRole::AGENT) {
+                // Hierarchie wahren: GRANT agent stuft bestehendes lead niemals herab
+                $operation = 'kept_lead';
+                $effectiveRole = ServiceCenterMemberRole::LEAD->value;
+                $effectiveSource = $existing['source'];
+            } elseif ($existing['member_role'] !== $targetMemberRole->value) {
+                // Upgrade agent -> lead unter Erhalt einer ggf. fremden Provenienz (`manual`/`ldap`/`scim`)
+                $this->serviceCenterRepository->updateUserCenterMemberRole($center->id, $user->id, $targetMemberRole);
+                $operation = 'upgraded_to_lead';
+                $effectiveSource = $existing['source'];
+            } else {
+                $effectiveSource = $existing['source'];
+            }
+
+            $details = [
+                'action'          => 'grant',
+                'operation'       => $operation,
+                'user_id'         => $user->id,
+                'center_slug'     => $center->slug,
+                'member_role'     => $effectiveRole,
+                'source'          => $effectiveSource,
+                'is_confidential' => $center->isConfidential,
+            ];
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: null,
+                entityType:  'service_center',
+                entityId:    $center->id,
+                action:      'irm_internal_service_center_granted',
+                oldValues:   $existing !== null ? ['user_id' => $user->id, 'member_role' => $existing['member_role'], 'source' => $existing['source']] : null,
+                newValues:   $details + ['queue_item_id' => $item->id],
+                ipAddress:   '127.0.0.1',
+                userAgent:   'CLI/IrmInternalConnector',
+            ));
+
+            return $details;
+        }
+
+        // REVOKE
+        if ($existing === null) {
+            return [
+                'action'      => 'revoke',
+                'operation'   => 'already_absent',
+                'user_id'     => $user->id,
+                'center_slug' => $center->slug,
+            ];
+        }
+
+        $remainingScRoles = $this->findOtherActiveIrmServiceCenterRoles(
+            userId:                   $user->id,
+            ciId:                     (int) $connector->ciId,
+            centerSlug:               strtolower($center->slug),
+            excludeUserEntitlementId: $item->userEntitlementId,
+        );
+        $hasOtherAgent = in_array('agent', $remainingScRoles, true);
+        $hasOtherLead = in_array('lead', $remainingScRoles, true);
+
+        $operation = 'unchanged';
+        $resultingRole = $existing['member_role'];
+
+        if ($targetMemberRole === ServiceCenterMemberRole::LEAD) {
+            if ($existing['member_role'] === ServiceCenterMemberRole::LEAD->value && !$hasOtherLead) {
+                if ($hasOtherAgent || $existing['source'] !== 'irm') {
+                    // Downgrade auf agent (erhält fremde Zuweisung oder aktives IRM-agent-Entitlement)
+                    $this->serviceCenterRepository->updateUserCenterMemberRole(
+                        $center->id,
+                        $user->id,
+                        ServiceCenterMemberRole::AGENT
+                    );
+                    $operation = 'downgraded_to_agent';
+                    $resultingRole = ServiceCenterMemberRole::AGENT->value;
+                } else {
+                    $this->serviceCenterRepository->removeUserCenterMembership($center->id, $user->id, 'irm');
+                    $operation = 'removed';
+                    $resultingRole = null;
+                }
+            }
+        } else {
+            // REVOKE agent
+            if ($existing['source'] !== 'irm') {
+                // Fremdverwaltete (manual/ldap/scim) Mitgliedschaft niemals löschen
+                $operation = 'preserved_foreign_source';
+            } elseif ($hasOtherLead || $hasOtherAgent) {
+                $operation = 'preserved_by_other_entitlement';
+            } else {
+                $this->serviceCenterRepository->removeUserCenterMembership($center->id, $user->id, 'irm');
+                $operation = 'removed';
+                $resultingRole = null;
+            }
+        }
+
+        $details = [
+            'action'         => 'revoke',
+            'operation'      => $operation,
+            'user_id'        => $user->id,
+            'center_slug'    => $center->slug,
+            'revoked_role'   => $targetMemberRole->value,
+            'resulting_role' => $resultingRole,
+            'source'         => $existing['source'],
+        ];
+
+        $this->auditLogger->record(new RecordAuditLogDto(
+            actorUserId: null,
+            entityType:  'service_center',
+            entityId:    $center->id,
+            action:      'irm_internal_service_center_revoked',
+            oldValues:   ['user_id' => $user->id, 'member_role' => $existing['member_role'], 'source' => $existing['source']],
+            newValues:   $details + ['queue_item_id' => $item->id],
+            ipAddress:   '127.0.0.1',
+            userAgent:   'CLI/IrmInternalConnector',
+        ));
+
+        return $details;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function executeCustomGroupAction(
+        IrmProvisioningQueueItem $item,
+        User $user,
+        string $groupSlug,
+    ): array {
+        $group = $this->customGroupRepository->findBySlug($groupSlug);
+        if ($group === null) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.validation_group_not_found', [
+                'slug' => $groupSlug,
+            ]));
+        }
+
+        if ($item->action === IrmQueueAction::GRANT) {
+            if (!$user->isActive || $user->isAnonymized) {
+                throw new RuntimeException(Translator::trans('irm.internal_connector.exec_user_inactive', [
+                    'username' => $user->username,
+                ]));
+            }
+            if (!$group->isActive) {
+                throw new RuntimeException(Translator::trans('irm.internal_connector.validation_group_not_found', [
+                    'slug' => $groupSlug,
+                ]));
+            }
+
+            $added = $this->customGroupRepository->addMember($group->id, $user->id);
+            $details = [
+                'action'     => 'grant',
+                'changed'    => $added,
+                'user_id'    => $user->id,
+                'group_slug' => $group->slug,
+            ];
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: null,
+                entityType:  'custom_group',
+                entityId:    $group->id,
+                action:      'irm_internal_group_granted',
+                oldValues:   null,
+                newValues:   $details + ['queue_item_id' => $item->id],
+                ipAddress:   '127.0.0.1',
+                userAgent:   'CLI/IrmInternalConnector',
+            ));
+
+            return $details;
+        }
+
+        $removed = $this->customGroupRepository->removeMember($group->id, $user->id);
+        $details = [
+            'action'     => 'revoke',
+            'changed'    => $removed,
+            'user_id'    => $user->id,
+            'group_slug' => $group->slug,
+        ];
+
+        $this->auditLogger->record(new RecordAuditLogDto(
+            actorUserId: null,
+            entityType:  'custom_group',
+            entityId:    $group->id,
+            action:      'irm_internal_group_revoked',
+            oldValues:   ['user_id' => $user->id, 'was_member' => $removed],
+            newValues:   $details + ['queue_item_id' => $item->id],
+            ipAddress:   '127.0.0.1',
+            userAgent:   'CLI/IrmInternalConnector',
+        ));
+
+        return $details;
+    }
+
+    // =========================================================================
+    // 4. Direkter Live-Ist-Snapshot (`/irm/actual-entitlements`)
+    // =========================================================================
+
+    /**
+     * Erzeugt einen revisionssicheren Stichtags-Snapshot direkt aus der ServiceAnker-Datenbank
+     * (Rollen, Service-Center-Mitgliedschaften, Benutzerdefinierte Gruppen) ohne CSV-Export/Import.
+     *
+     * Sicherheitsinvariante: Strikt exklusiv für Systemadministratoren (`$actorIsSystemAdmin === true`),
+     * da der Snapshot sämtliche Rollen und vertrauliche Service-Center ausliest.
+     */
+    public function captureLiveSnapshot(
+        CreateServiceAnkerLiveSnapshotDto $dto,
+        int $actorUserId,
+        bool $actorIsSystemAdmin,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): IrmTargetSystemSnapshot {
+        if ($actorUserId <= 0 || !$actorIsSystemAdmin) {
+            throw new AuthorizationException(Translator::trans('irm.internal_connector.live_snapshot_admin_only'), 403);
+        }
+
+        $name = trim($dto->name);
+        if ($name === '' || strlen($name) > 150) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.live_snapshot_name_required'));
+        }
+
+        if (!$dto->includeRoles && !$dto->includeServiceCenters && !$dto->includeCustomGroups) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.live_snapshot_scope_required'));
+        }
+
+        $snapshotDate = $dto->snapshotDate !== null && trim($dto->snapshotDate) !== ''
+            ? trim($dto->snapshotDate)
+            : $this->clock->now()->format('Y-m-d');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $snapshotDate) !== 1) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.live_snapshot_date_invalid'));
+        }
+
+        $connector = $this->connectorRepository->findInternalServiceAnker();
+        if ($connector === null || $connector->ciId === null || $connector->ciId <= 0) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.live_snapshot_missing_ci'));
+        }
+
+        $ciId = $connector->ciId;
+        $ci = $this->cmdbRepository->findById($ciId);
+        if ($ci === null) {
+            throw new NotFoundException(Translator::trans('irm.connectors.validation_ci_not_found', ['id' => $ciId]));
+        }
+
+        // CI-Entitlements cachen: Priorität 1 = provisioning_target, Priorität 2 = identifier (z. B. manuelle 4AP-Rollen)
+        $ciEntitlements = $this->irmRepository->findEntitlementsByCiId($ciId, onlyActive: false);
+        $entByTarget = [];
+        $entByIdentifier = [];
+        foreach ($ciEntitlements as $ent) {
+            if ($ent->provisioningTarget !== null && trim($ent->provisioningTarget) !== '') {
+                $entByTarget[strtolower(trim($ent->provisioningTarget))] = $ent->id;
+            }
+            $entByIdentifier[strtolower(trim($ent->identifier))] = $ent->id;
+        }
+
+        $resolveEntitlementId = static function (string $canonical) use ($entByTarget, $entByIdentifier): ?int {
+            $key = strtolower(trim($canonical));
+            return $entByTarget[$key] ?? $entByIdentifier[$key] ?? null;
+        };
+
+        $records = [];
+        $seen = [];
+
+        if ($dto->includeRoles) {
+            foreach ($this->userRepository->findAll() as $user) {
+                if ($user->isAnonymized) {
+                    continue;
+                }
+                if (!$dto->includeInactiveUsers && !$user->isActive) {
+                    continue;
+                }
+                $canonical = self::TARGET_PREFIX_ROLE . strtolower($user->roleSlug);
+                $dedupKey = $user->id . '|' . $canonical;
+                if (isset($seen[$dedupKey])) {
+                    continue;
+                }
+                $seen[$dedupKey] = true;
+
+                $records[] = [
+                    'raw_user_identifier'        => $user->email !== '' ? $user->email : $user->username,
+                    'raw_entitlement_identifier' => $canonical,
+                    'raw_account_name'           => $user->fullName(),
+                    'raw_account_status'         => $user->isActive ? 'active' : 'inactive',
+                    'raw_valid_until'            => null,
+                    'matched_user_id'            => $user->id,
+                    'matched_entitlement_id'     => $resolveEntitlementId($canonical),
+                ];
+            }
+        }
+
+        if ($dto->includeServiceCenters) {
+            foreach ($this->serviceCenterRepository->findAllDirectAssignmentsForSnapshot($dto->includeInactiveUsers) as $row) {
+                $canonical = self::TARGET_PREFIX_SERVICE_CENTER . strtolower($row['center_slug']) . ':' . $row['member_role'];
+                $dedupKey = $row['user_id'] . '|' . $canonical;
+                if (isset($seen[$dedupKey])) {
+                    continue;
+                }
+                $seen[$dedupKey] = true;
+
+                $statusLabel = ($row['user_is_active'] ? 'active' : 'inactive') . ' (' . $row['source'] . ')';
+                $records[] = [
+                    'raw_user_identifier'        => $row['email'] !== '' ? $row['email'] : $row['username'],
+                    'raw_entitlement_identifier' => $canonical,
+                    'raw_account_name'           => $row['full_name'],
+                    'raw_account_status'         => $statusLabel,
+                    'raw_valid_until'            => null,
+                    'matched_user_id'            => $row['user_id'],
+                    'matched_entitlement_id'     => $resolveEntitlementId($canonical),
+                ];
+            }
+        }
+
+        if ($dto->includeCustomGroups) {
+            foreach ($this->customGroupRepository->findAllMembershipsForSnapshot($dto->includeInactiveUsers) as $row) {
+                $canonical = self::TARGET_PREFIX_GROUP . strtolower($row['group_slug']);
+                $dedupKey = $row['user_id'] . '|' . $canonical;
+                if (isset($seen[$dedupKey])) {
+                    continue;
+                }
+                $seen[$dedupKey] = true;
+
+                $records[] = [
+                    'raw_user_identifier'        => $row['email'] !== '' ? $row['email'] : $row['username'],
+                    'raw_entitlement_identifier' => $canonical,
+                    'raw_account_name'           => $row['full_name'],
+                    'raw_account_status'         => $row['user_is_active'] ? 'active' : 'inactive',
+                    'raw_valid_until'            => null,
+                    'matched_user_id'            => $row['user_id'],
+                    'matched_entitlement_id'     => $resolveEntitlementId($canonical),
+                ];
+            }
+        }
+
+        if ($records === []) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.live_snapshot_empty'));
+        }
+
+        $scopeParts = [];
+        if ($dto->includeRoles) {
+            $scopeParts[] = 'roles';
+        }
+        if ($dto->includeServiceCenters) {
+            $scopeParts[] = 'service_centers';
+        }
+        if ($dto->includeCustomGroups) {
+            $scopeParts[] = 'custom_groups';
+        }
+        $userNotes = $dto->notes !== null && trim($dto->notes) !== '' ? trim($dto->notes) : null;
+        $scopeNote = 'Live-Snapshot (ServiceAnker): ' . implode(', ', $scopeParts)
+            . ($dto->includeInactiveUsers ? ' [+inactive]' : '');
+        $effectiveNotes = $userNotes !== null ? $userNotes . "\n" . $scopeNote : $scopeNote;
+
+        $snapshotDto = new CreateTargetSystemSnapshotDto(
+            ciId:             $ciId,
+            importTemplateId: null,
+            name:             $name,
+            snapshotDate:     $snapshotDate,
+            filename:         self::LIVE_SNAPSHOT_FILENAME,
+            notes:            $effectiveNotes,
+            records:          $records,
+        );
+
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            $snapshotId = $this->targetSystemRepository->insertSnapshot($snapshotDto, $actorUserId);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_target_system_snapshot',
+                entityId:    $snapshotId,
+                action:      'irm_target_snapshot_created_live',
+                oldValues:   null,
+                newValues:   [
+                    'ci_id'                  => $ciId,
+                    'connector_id'           => $connector->id,
+                    'name'                   => $name,
+                    'snapshot_date'          => $snapshotDate,
+                    'include_roles'          => $dto->includeRoles,
+                    'include_service_centers'=> $dto->includeServiceCenters,
+                    'include_custom_groups'  => $dto->includeCustomGroups,
+                    'include_inactive_users' => $dto->includeInactiveUsers,
+                    'total_records'          => count($records),
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->targetSystemRepository->findSnapshotById($snapshotId)
+            ?? throw new NotFoundException("Snapshot #{$snapshotId} konnte nicht geladen werden.");
+    }
+
+    // =========================================================================
+    // 5. Interne Hilfsmethoden (4AP, Fallback-Rolle, Stellvertretung)
+    // =========================================================================
+
+    private function isPrivilegedUserAccount(User $user, ?Role $currentRole): bool
+    {
+        if (
+            $user->isSystemAdmin()
+            || in_array(strtolower($user->roleSlug), ['admin', 'revisor'], true)
+            || $user->role === UserRole::ADMIN
+            || $user->role === UserRole::REVISOR
+        ) {
+            return true;
+        }
+
+        return $currentRole !== null && $this->roleService->isRolePrivileged($currentRole);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findOtherActiveIrmRoleSlugs(int $userId, int $ciId, ?int $excludeUserEntitlementId): array
+    {
+        $rows = $this->irmRepository->findActiveInternalTargetsForUserOnCi($userId, $ciId, $excludeUserEntitlementId);
+        $slugs = [];
+        foreach ($rows as $row) {
+            $raw = $row['provisioning_target'] !== null && trim($row['provisioning_target']) !== ''
+                ? $row['provisioning_target']
+                : $row['identifier'];
+            try {
+                $parsed = $this->parseTarget($raw);
+                if ($parsed['kind'] === 'role') {
+                    $slugs[] = $parsed['slug'];
+                }
+            } catch (Throwable) {
+                // Ungültige Altdaten ignorieren
+            }
+        }
+
+        return array_values(array_unique($slugs));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function findOtherActiveIrmServiceCenterRoles(
+        int $userId,
+        int $ciId,
+        string $centerSlug,
+        ?int $excludeUserEntitlementId,
+    ): array {
+        $rows = $this->irmRepository->findActiveInternalTargetsForUserOnCi($userId, $ciId, $excludeUserEntitlementId);
+        $roles = [];
+        foreach ($rows as $row) {
+            $raw = $row['provisioning_target'] !== null && trim($row['provisioning_target']) !== ''
+                ? $row['provisioning_target']
+                : $row['identifier'];
+            try {
+                $parsed = $this->parseTarget($raw);
+                if (
+                    $parsed['kind'] === 'service_center'
+                    && $parsed['slug'] === strtolower($centerSlug)
+                    && $parsed['member_role'] !== null
+                ) {
+                    $roles[] = $parsed['member_role'];
+                }
+            } catch (Throwable) {
+                // Ungültige Altdaten ignorieren
+            }
+        }
+
+        return array_values(array_unique($roles));
+    }
+
+    private function resolveFallbackRoleForRevoke(
+        int $userId,
+        int $ciId,
+        ?int $excludeUserEntitlementId,
+        string $revokedSlug,
+    ): Role {
+        $otherSlugs = $this->findOtherActiveIrmRoleSlugs($userId, $ciId, $excludeUserEntitlementId);
+        foreach ($otherSlugs as $candidateSlug) {
+            if ($candidateSlug === $revokedSlug) {
+                continue;
+            }
+            $candidate = $this->roleRepository->findBySlug($candidateSlug);
+            if ($candidate !== null && !$this->roleService->isRolePrivileged($candidate)) {
+                return $candidate;
+            }
+        }
+
+        $requester = $this->roleRepository->findBySlug('requester');
+        if ($requester !== null) {
+            return $requester;
+        }
+
+        $requesterId = $this->userRepository->findRoleIdByRole(UserRole::REQUESTER);
+        if ($requesterId !== null) {
+            $fallback = $this->roleRepository->findById($requesterId);
+            if ($fallback !== null) {
+                return $fallback;
+            }
+        }
+
+        throw new RuntimeException(Translator::trans('irm.internal_connector.exec_fallback_role_missing'));
+    }
+
+    private function deactivateDeputiesOnDowngrade(int $userId, DateTimeImmutable $nowUtc): void
+    {
+        try {
+            $repo = $this->userDeputyRepository ?? new UserDeputyRepository($this->pdo);
+            $repo->deactivateByDeputyUserId($userId, $nowUtc);
+        } catch (Throwable) {
+            // Tolerant in isolierten Unit-Tests ohne user_deputies-Tabelle
+        }
+    }
+}

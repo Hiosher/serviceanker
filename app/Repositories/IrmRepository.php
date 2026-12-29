@@ -2107,4 +2107,65 @@ class IrmRepository
         }
         return $indexed;
     }
+
+    /**
+     * Liefert aktive interne ServiceAnker-Berechtigungsziele eines Benutzers auf einem CI
+     * (optional exklusive einer bestimmten `irm_user_entitlements.id`) zur 1:1-Rollen-Konfliktprüfung
+     * sowie `agent`/`lead`-Fallback-Auflösung (F-124).
+     *
+     * @return list<array{
+     *     user_entitlement_id: int,
+     *     entitlement_id: int,
+     *     identifier: string,
+     *     provisioning_target: ?string
+     * }>
+     */
+    public function findActiveInternalTargetsForUserOnCi(
+        int $userId,
+        int $ciId,
+        ?int $excludeUserEntitlementId = null,
+    ): array {
+        $sql = "
+            SELECT ue.id AS user_entitlement_id,
+                   e.id AS entitlement_id,
+                   e.identifier,
+                   e.provisioning_target
+            FROM irm_user_entitlements ue
+            INNER JOIN irm_entitlements e ON e.id = ue.entitlement_id
+            WHERE ue.user_id = :user_id
+              AND e.ci_id = :ci_id
+              AND e.provisioning_type = :prov_type
+              AND ue.status = :status_active
+        ";
+        $params = [
+            ':user_id'       => $userId,
+            ':ci_id'         => $ciId,
+            ':prov_type'     => IrmProvisioningType::INTERNAL_SERVICEANKER->value,
+            ':status_active' => IrmEntitlementStatus::ACTIVE->value,
+        ];
+
+        if ($excludeUserEntitlementId !== null && $excludeUserEntitlementId > 0) {
+            $sql .= " AND ue.id <> :exclude_ue_id";
+            $params[':exclude_ue_id'] = $excludeUserEntitlementId;
+        }
+
+        $sql .= " ORDER BY ue.id ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $rows = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $rows[] = [
+                'user_entitlement_id' => (int) $row['user_entitlement_id'],
+                'entitlement_id'      => (int) $row['entitlement_id'],
+                'identifier'          => (string) $row['identifier'],
+                'provisioning_target' => isset($row['provisioning_target']) && $row['provisioning_target'] !== null
+                    ? (string) $row['provisioning_target']
+                    : null,
+            ];
+        }
+
+        return $rows;
+    }
 }

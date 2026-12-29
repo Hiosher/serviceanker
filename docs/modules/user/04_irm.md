@@ -17,7 +17,7 @@ Das Modul **Identity & Rights Management (`irm`)** bildet ein vollwertiges Ident
 | **Meine aktiven Berechtigungen & Anträge** | `/irm/my-access` | `AccessRequestController` | Alle Benutzer |
 | **Team-Berechtigungen (Führungskräfte)** | `/irm/team-access` | `AccessRequestController` | Approver (Vorgesetzte), Teamlead |
 | **Berechtigungskatalog & Sollkonzepte** | `/irm/entitlements` | `EntitlementController` | Agent, Teamlead, Approver, Revisor |
-| **Provisionierungs-Schnittstellen (Webhooks)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | Teamlead, Revisor (Lesen), Admin |
+| **Provisionierungs-Schnittstellen (Webhooks & ServiceAnker)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | Teamlead, Revisor (Lesen), Admin |
 | **Organisatorische Stellen & Hierarchie** | `/irm/positions` | `PositionController` | Teamlead, Approver, Revisor, Admin |
 | **Zielsystem-Import & Soll-Ist-Abgleich** | `/irm/actual-entitlements` | `TargetSystemImportController` | Agent, Teamlead, Revisor, Admin |
 | **Rezertifizierungskampagnen (Access Review)** | `/irm/certification` | `CertificationController` | Approver, Teamlead, Revisor, Admin |

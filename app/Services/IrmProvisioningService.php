@@ -57,6 +57,7 @@ final readonly class IrmProvisioningService
         private ?LdapConfigRepository $ldapConfigRepository = null,
         private ?CmdbRepository $cmdbRepository = null,
         private ?IrmProvisioningConnectorService $connectorService = null,
+        private ?IrmServiceAnkerConnectorService $internalConnectorService = null,
     ) {}
 
     /**
@@ -90,6 +91,7 @@ final readonly class IrmProvisioningService
             $isManual = false;
             $manualTicketInfo = null;
             $webhookDispatchInfo = null;
+            $internalDispatchInfo = null;
 
             try {
                 $ownTx = !$this->pdo->inTransaction();
@@ -104,6 +106,8 @@ final readonly class IrmProvisioningService
                     $isManual = true;
                 } elseif ($item->provisioningType === IrmProvisioningType::WEBHOOK) {
                     $webhookDispatchInfo = $this->processWebhookProvisioning($item);
+                } elseif ($item->provisioningType === IrmProvisioningType::INTERNAL_SERVICEANKER) {
+                    $internalDispatchInfo = $this->processInternalServiceAnkerProvisioning($item);
                 } else {
                     $manualTicketInfo = $this->processManualTicketProvisioning($item);
                     $isManual = true;
@@ -152,6 +156,13 @@ final readonly class IrmProvisioningService
                         $auditNewValues['connector_id'] = $webhookDispatchInfo['connector_id'];
                         $auditNewValues['connector_name'] = $webhookDispatchInfo['connector_name'];
                         $auditNewValues['http_code'] = $webhookDispatchInfo['http_code'];
+                    }
+                    if ($internalDispatchInfo !== null) {
+                        $auditNewValues['connector_id'] = $internalDispatchInfo['connector_id'];
+                        $auditNewValues['connector_name'] = $internalDispatchInfo['connector_name'];
+                        $auditNewValues['target_kind'] = $internalDispatchInfo['target_kind'];
+                        $auditNewValues['target_slug'] = $internalDispatchInfo['target_slug'];
+                        $auditNewValues['details'] = $internalDispatchInfo['details'];
                     }
 
                     $this->auditLogger->record(new RecordAuditLogDto(
@@ -330,6 +341,23 @@ final readonly class IrmProvisioningService
         }
 
         return $this->connectorService->dispatchProvisioningRequest($connector, $item);
+    }
+
+    /**
+     * @return array{connector_id: int, connector_name: string, target_kind: string, target_slug: string, details: array<string, mixed>}
+     */
+    private function processInternalServiceAnkerProvisioning(IrmProvisioningQueueItem $item): array
+    {
+        if ($this->connectorService === null || $this->internalConnectorService === null) {
+            throw new \RuntimeException(Translator::trans('irm.internal_connector.service_unavailable'));
+        }
+
+        $connector = $this->connectorService->getInternalServiceAnkerConnector();
+        if ($connector === null) {
+            throw new \RuntimeException(Translator::trans('irm.internal_connector.not_configured'));
+        }
+
+        return $this->internalConnectorService->executeQueueItem($connector, $item);
     }
 
     private function processLdapProvisioning(IrmProvisioningQueueItem $item): void

@@ -7,8 +7,10 @@ declare(strict_types=1);
  * @var int|null $selectedCiId
  * @var list<\App\Enums\IrmConnectorAuthType> $authTypes
  * @var bool $canManage
+ * @var bool|null $isSystemAdmin
  * @var int $entitlementsCount
  */
+$isSystemAdmin = (bool) ($isSystemAdmin ?? false);
 $csrfToken = \App\Core\Session::getCsrfToken();
 $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
     || \App\Core\Session::hasPermission('webhook.manage');
@@ -85,11 +87,24 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                     </tr>
                 <?php else: ?>
                     <?php foreach ($connectors as $conn): ?>
+                        <?php $isInternal = $conn->isInternalServiceAnker(); ?>
                         <tr>
                             <td>
-                                <strong><?= e($conn->name) ?></strong>
+                                <div class="inline-cluster gap-xs">
+                                    <?php if ($isInternal): ?>
+                                        <?= svg_icon('anchor') ?>
+                                    <?php endif; ?>
+                                    <strong><?= e($conn->name) ?></strong>
+                                    <?php if ($isInternal): ?>
+                                        <span class="badge badge-info"><?= _e('irm.connectors.badge_system_builtin') ?></span>
+                                    <?php endif; ?>
+                                </div>
                                 <div class="text-muted text-mono irm-subtext-xs">
-                                    <?= e($conn->httpMethod) ?> <?= e($conn->targetUrl) ?>
+                                    <?php if ($isInternal): ?>
+                                        <?= e($conn->connectorType->label()) ?> · <?= e($conn->targetUrl) ?>
+                                    <?php else: ?>
+                                        <?= e($conn->httpMethod) ?> <?= e($conn->targetUrl) ?>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                             <td>
@@ -100,19 +115,25 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                                     <?php if ($conn->ciNumber): ?>
                                         <div class="text-muted text-mono irm-subtext-xs"><?= e($conn->ciNumber) ?></div>
                                     <?php endif; ?>
+                                <?php elseif ($isInternal): ?>
+                                    <span class="badge badge-warning"><?= _e('irm.connectors.scope_unbound_ci') ?></span>
                                 <?php else: ?>
                                     <span class="badge badge-neutral"><?= _e('irm.connectors.scope_global') ?></span>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <span class="badge badge-info"><?= e($conn->authType->label()) ?></span>
-                                <?php if ($conn->authHeaderName): ?>
-                                    <div class="text-muted text-mono irm-subtext-xs"><?= e($conn->authHeaderName) ?></div>
-                                <?php endif; ?>
-                                <?php if ($conn->hasSecret()): ?>
-                                    <div class="irm-subtext-xs">
-                                        <span class="badge badge-success"><?= _e('irm.connectors.secret_configured') ?></span>
-                                    </div>
+                                <?php if ($isInternal): ?>
+                                    <span class="badge badge-neutral"><?= _e('irm.connectors.badge_internal_auth') ?></span>
+                                <?php else: ?>
+                                    <span class="badge badge-info"><?= e($conn->authType->label()) ?></span>
+                                    <?php if ($conn->authHeaderName): ?>
+                                        <div class="text-muted text-mono irm-subtext-xs"><?= e($conn->authHeaderName) ?></div>
+                                    <?php endif; ?>
+                                    <?php if ($conn->hasSecret()): ?>
+                                        <div class="irm-subtext-xs">
+                                            <span class="badge badge-success"><?= _e('irm.connectors.secret_configured') ?></span>
+                                        </div>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </td>
                             <td>
@@ -134,7 +155,43 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                                 </span>
                             </td>
                             <td class="text-right">
-                                <?php if ($canManage): ?>
+                                <?php if ($isInternal): ?>
+                                    <?php if ($isSystemAdmin): ?>
+                                        <?php
+                                        $internalPayload = json_encode([
+                                            'id'        => (int) $conn->id,
+                                            'name'      => $conn->name,
+                                            'ci_id'     => $conn->ciId !== null ? (string) $conn->ciId : '',
+                                            'is_active' => $conn->isActive,
+                                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                                        ?>
+                                        <div class="action-group">
+                                            <button type="button"
+                                                    class="btn btn-xs btn-outline"
+                                                    data-irm-internal-connector-edit="true"
+                                                    data-connector-payload="<?= e((string) $internalPayload) ?>">
+                                                <?= svg_icon('edit') ?> <?= _e('irm.connectors.btn_configure_internal') ?>
+                                            </button>
+                                            <form method="POST" action="/irm/entitlements/connectors/<?= (int) $conn->id ?>/test" class="inline-form">
+                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                                <button type="submit" class="btn btn-xs btn-outline"><?= svg_icon('check-circle') ?> <?= _e('irm.connectors.btn_test') ?></button>
+                                            </form>
+                                            <form method="POST" action="/irm/entitlements/connectors/<?= (int) $conn->id ?>/toggle" class="inline-form">
+                                                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                                <button type="submit" class="btn btn-xs btn-outline"<?= (!$conn->isActive && $conn->ciId === null) ? ' disabled' : '' ?>>
+                                                    <?= $conn->isActive ? _e('irm.connectors.btn_deactivate') : _e('irm.connectors.btn_activate') ?>
+                                                </button>
+                                            </form>
+                                            <?php if ($conn->ciId !== null): ?>
+                                                <a href="<?= safe_href('/irm/actual-entitlements?ci_id=' . (int) $conn->ciId . '#live-serviceanker-snapshot') ?>" class="btn btn-xs btn-outline">
+                                                    <?= svg_icon('database') ?> <?= _e('irm.connectors.btn_live_snapshot') ?>
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php else: ?>
+                                        <span class="badge badge-neutral"><?= _e('irm.connectors.internal_admin_only_hint') ?></span>
+                                    <?php endif; ?>
+                                <?php elseif ($canManage): ?>
                                     <?php
                                     $connPayload = json_encode([
                                         'id'               => (int) $conn->id,
@@ -301,6 +358,53 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
 
             <div class="form-actions-end">
                 <button type="button" class="btn btn-outline" data-modal-close="modal-irm-connector"><?= _e('irm.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-secondary"><?= svg_icon('save') ?> <?= _e('irm.common.btn_save') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if ($isSystemAdmin): ?>
+<div id="modal-irm-internal-connector" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="irmInternalConnectorModalTitle">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="irmInternalConnectorModalTitle" class="mt-none mb-none">
+                <?= _e('irm.connectors.modal_internal_edit_title') ?>
+            </h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-internal-connector" aria-label="<?= _e('irm.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form id="irm-internal-connector-form" method="POST" action="/irm/entitlements/connectors/0" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+
+            <div class="form-group mb-none">
+                <label for="internal_conn_name"><?= _e('irm.connectors.field_name') ?></label>
+                <input type="text" id="internal_conn_name" name="name" class="form-control" required>
+            </div>
+
+            <div class="form-group mb-none">
+                <label for="internal_conn_ci_id"><?= _e('irm.connectors.field_internal_ci') ?></label>
+                <select id="internal_conn_ci_id" name="ci_id" class="form-control">
+                    <option value=""><?= _e('irm.connectors.field_internal_ci_none') ?></option>
+                    <?php foreach ($cis as $ci): ?>
+                        <option value="<?= (int) $ci->id ?>">
+                            <?= e($ci->name) ?> (<?= e($ci->ciNumber) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <div class="form-hint"><?= _e('irm.connectors.internal_ci_hint') ?></div>
+            </div>
+
+            <div class="form-group mb-none">
+                <label class="irm-checkbox-label">
+                    <input type="checkbox" id="internal_conn_is_active" name="is_active" value="1">
+                    <span><?= _e('irm.connectors.field_is_active') ?></span>
+                </label>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-irm-internal-connector"><?= _e('irm.common.btn_cancel') ?></button>
                 <button type="submit" class="btn btn-secondary"><?= svg_icon('save') ?> <?= _e('irm.common.btn_save') ?></button>
             </div>
         </form>

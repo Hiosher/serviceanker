@@ -8,14 +8,18 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\CreateServiceAnkerLiveSnapshotDto;
 use App\DTOs\CreateTargetImportTemplateDto;
 use App\DTOs\PaginationDto;
 use App\DTOs\UpdateTargetImportTemplateDto;
 use App\Enums\IrmEntitlementMappingField;
 use App\Enums\IrmUserMappingField;
+use App\Exceptions\AuthorizationException;
 use App\Repositories\CmdbRepository;
+use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\IrmTargetSystemRepository;
+use App\Services\IrmServiceAnkerConnectorService;
 use App\Services\IrmTargetSystemService;
 use Throwable;
 
@@ -26,6 +30,8 @@ final readonly class TargetSystemImportController
         private IrmTargetSystemRepository $targetSystemRepo,
         private CmdbRepository $cmdbRepository,
         private IrmRepository $irmRepository,
+        private ?IrmProvisioningConnectorRepository $connectorRepository = null,
+        private ?IrmServiceAnkerConnectorService $internalConnectorService = null,
     ) {}
 
     /**
@@ -47,15 +53,22 @@ final readonly class TargetSystemImportController
         );
         $templates = $this->targetSystemService->getTemplates($ciId);
         $cis = $this->cmdbRepository->findAll();
+        $isSystemAdmin = !Session::isReadOnlyRevisor()
+            && (string) Session::get('role_slug', 'requester') === 'admin';
+        $internalConnector = $this->connectorRepository !== null
+            ? $this->connectorRepository->findInternalServiceAnker()
+            : null;
 
         View::render('irm/actual_entitlements_index', [
-            'snapshots'  => $pagedSnapshots['items'],
-            'pagination' => $pagedSnapshots['pagination'],
-            'templates'  => $templates,
-            'cis'       => $cis,
-            'ciId'      => $ciId,
-            'pageTitle' => Translator::trans('irm.page_titles.actual_entitlements_index'),
-            'activeSubTab' => 'snapshots',
+            'snapshots'         => $pagedSnapshots['items'],
+            'pagination'        => $pagedSnapshots['pagination'],
+            'templates'         => $templates,
+            'cis'               => $cis,
+            'ciId'              => $ciId,
+            'isSystemAdmin'     => $isSystemAdmin,
+            'internalConnector' => $internalConnector,
+            'pageTitle'         => Translator::trans('irm.page_titles.actual_entitlements_index'),
+            'activeSubTab'      => 'snapshots',
         ]);
     }
 
@@ -266,6 +279,60 @@ final readonly class TargetSystemImportController
                 'matched' => $snapshot->matchedUsersCount,
             ]));
             Response::redirect('/irm/actual-entitlements/' . $snapshot->id);
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/irm/actual-entitlements');
+    }
+
+    /**
+     * Erzeugt einen direkten Live-Ist-Snapshot aus ServiceAnker (exklusiv System-Admin, F-124).
+     */
+    public function storeServiceAnkerLiveSnapshot(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        $isSystemAdmin = !Session::isReadOnlyRevisor()
+            && (string) Session::get('role_slug', 'requester') === 'admin';
+        if ($actorUserId <= 0 || !$isSystemAdmin) {
+            Response::abort($request, 403, Translator::trans('irm.internal_connector.live_snapshot_admin_only'));
+            return;
+        }
+
+        if ($this->internalConnectorService === null) {
+            Session::flash('error', Translator::trans('irm.internal_connector.service_unavailable'));
+            Response::redirect('/irm/actual-entitlements');
+            return;
+        }
+
+        $dto = new CreateServiceAnkerLiveSnapshotDto(
+            name:                  trim((string) $request->input('name', '')),
+            snapshotDate:          trim((string) $request->input('snapshot_date', date('Y-m-d'))),
+            includeRoles:          filter_var($request->input('include_roles', '0'), FILTER_VALIDATE_BOOL),
+            includeServiceCenters: filter_var($request->input('include_service_centers', '0'), FILTER_VALIDATE_BOOL),
+            includeCustomGroups:   filter_var($request->input('include_custom_groups', '0'), FILTER_VALIDATE_BOOL),
+            includeInactiveUsers:  filter_var($request->input('include_inactive_users', '0'), FILTER_VALIDATE_BOOL),
+            notes:                 $request->input('notes') ? trim((string) $request->input('notes')) : null,
+        );
+
+        try {
+            $snapshot = $this->internalConnectorService->captureLiveSnapshot(
+                dto:                $dto,
+                actorUserId:        $actorUserId,
+                actorIsSystemAdmin: true,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+            );
+            Session::flash('success', Translator::trans('irm.messages.snapshot_imported', [
+                'name'    => $snapshot->name,
+                'total'   => $snapshot->totalRecords,
+                'matched' => $snapshot->matchedUsersCount,
+            ]));
+            Response::redirect('/irm/actual-entitlements/' . $snapshot->id);
+            return;
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
             return;
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());

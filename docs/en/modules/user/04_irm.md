@@ -17,7 +17,7 @@ The **Identity & Rights Management (`irm`)** module provides a full-featured Ide
 | **My Active Permissions & Requests** | `/irm/my-access` | `AccessRequestController` | All Users |
 | **Team Permissions (Managers)** | `/irm/team-access` | `AccessRequestController` | Approver (Managers), Teamlead |
 | **Entitlement Catalog & Target Blueprints** | `/irm/entitlements` | `EntitlementController` | Agent, Teamlead, Approver, Auditor (Revisor) |
-| **Provisioning Connectors (Webhooks)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | Teamlead, Auditor (Read-Only), Admin |
+| **Provisioning Connectors (Webhooks & ServiceAnker)** | `/irm/entitlements/connectors` | `ProvisioningConnectorController` | Teamlead, Auditor (Read-Only), Admin |
 | **Organizational Positions & Hierarchy** | `/irm/positions` | `PositionController` | Teamlead, Approver, Auditor (Revisor), Admin |
 | **Target System Import & Reconciliation** | `/irm/actual-entitlements` | `TargetSystemImportController` | Agent, Teamlead, Auditor (Revisor), Admin |
 | **Recertification Campaigns (Access Review)** | `/irm/certification` | `CertificationController` | Approver, Teamlead, Auditor (Revisor), Admin |

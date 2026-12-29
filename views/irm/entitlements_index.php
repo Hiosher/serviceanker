@@ -5,12 +5,24 @@ declare(strict_types=1);
  * @var list<\App\Models\IrmEntitlement> $entitlements
  * @var list<\App\Models\ConfigurationItem> $cis
  * @var list<\App\Models\IrmProvisioningConnector>|null $connectors
+ * @var list<\App\Models\IrmProvisioningConnector>|null $webhookConnectors
+ * @var \App\Models\IrmProvisioningConnector|null $internalConnector
+ * @var array{
+ *     roles: list<array{target: string, slug: string, label: string}>,
+ *     service_centers: list<array{target: string, slug: string, member_role: string, label: string, is_confidential: bool}>,
+ *     groups: list<array{target: string, slug: string, label: string}>
+ * }|null $serviceAnkerTargets
+ * @var bool|null $isSystemAdmin
  * @var bool|null $canViewConnectors
  * @var int|null $selectedCiId
  * @var list<\App\Enums\IrmRiskLevel> $riskLevels
  * @var list<\App\Enums\IrmProvisioningType> $provTypes
  */
 $connectors = $connectors ?? [];
+$webhookConnectors = $webhookConnectors ?? array_values(array_filter($connectors, static fn($c) => !$c->isInternalServiceAnker()));
+$internalConnector = $internalConnector ?? null;
+$serviceAnkerTargets = $serviceAnkerTargets ?? ['roles' => [], 'service_centers' => [], 'groups' => []];
+$isSystemAdmin = (bool) ($isSystemAdmin ?? false);
 $canViewConnectors = (bool) ($canViewConnectors ?? false);
 $canManage = !is_revisor() && (
     \App\Core\Session::hasPermission('irm.entitlements.manage')
@@ -23,8 +35,9 @@ $canViewQueue = \App\Core\Session::hasPermission('irm.fulfillment.process')
     || \App\Core\Session::hasPermission('irm.audit.view');
 $csrfToken = \App\Core\Session::getCsrfToken();
 $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($entitlements);
+$internalConnectorCiId = ($internalConnector !== null && $internalConnector->ciId !== null) ? (int) $internalConnector->ciId : 0;
 ?>
-<div data-irm-entitlements-root="true">
+<div data-irm-entitlements-root="true" data-internal-connector-ci-id="<?= $internalConnectorCiId > 0 ? $internalConnectorCiId : '' ?>">
 <div class="page-toolbar">
     <div class="page-toolbar-left">
         <nav class="data-tabs-nav mb-none" aria-label="<?= _e('irm.entitlements.tabs_aria') ?>">
@@ -110,21 +123,61 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
             </div>
             <div class="form-group mb-none">
                 <label for="provisioning_type"><?= _e('irm.common.col_provisioning_type') ?></label>
-                <select id="provisioning_type" name="provisioning_type" class="form-control" data-irm-prov-type-select="create_connector_group">
+                <select id="provisioning_type"
+                        name="provisioning_type"
+                        class="form-control"
+                        data-irm-prov-type-select="create_connector_group"
+                        data-irm-text-target-group="create_target_text_group"
+                        data-irm-internal-target-group="create_internal_target_group"
+                        data-irm-ci-select="ci_id">
                     <?php foreach ($provTypes as $pt): ?>
                         <option value="<?= e($pt->value) ?>"><?= e($pt->label()) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="form-group mb-none">
+            <div class="form-group mb-none" id="create_target_text_group">
                 <label for="provisioning_target"><?= _e('irm.entitlements.field_target') ?></label>
                 <input type="text" id="provisioning_target" name="provisioning_target" class="form-control" placeholder="<?= _e('irm.entitlements.field_target_ph') ?>">
             </div>
+            <?php if ($isSystemAdmin): ?>
+            <div class="form-group mb-none is-hidden" id="create_internal_target_group">
+                <label for="internal_serviceanker_target"><?= _e('irm.entitlements.field_internal_target') ?></label>
+                <select id="internal_serviceanker_target" name="internal_serviceanker_target" class="form-control">
+                    <option value=""><?= _e('irm.entitlements.field_internal_target_ph') ?></option>
+                    <?php if (!empty($serviceAnkerTargets['roles'])): ?>
+                        <optgroup label="<?= _e('irm.entitlements.optgroup_roles') ?>">
+                            <?php foreach ($serviceAnkerTargets['roles'] as $rOpt): ?>
+                                <option value="<?= e($rOpt['target']) ?>"><?= e($rOpt['label']) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                    <?php if (!empty($serviceAnkerTargets['service_centers'])): ?>
+                        <optgroup label="<?= _e('irm.entitlements.optgroup_service_centers') ?>">
+                            <?php foreach ($serviceAnkerTargets['service_centers'] as $scOpt): ?>
+                                <option value="<?= e($scOpt['target']) ?>">
+                                    <?= e($scOpt['label']) ?><?= !empty($scOpt['is_confidential']) ? ' ' . _e('irm.entitlements.confidential_suffix') : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                    <?php if (!empty($serviceAnkerTargets['groups'])): ?>
+                        <optgroup label="<?= _e('irm.entitlements.optgroup_custom_groups') ?>">
+                            <?php foreach ($serviceAnkerTargets['groups'] as $gOpt): ?>
+                                <option value="<?= e($gOpt['target']) ?>"><?= e($gOpt['label']) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                </select>
+                <?php if ($internalConnectorCiId <= 0): ?>
+                    <div class="form-hint text-warning"><?= _e('irm.entitlements.internal_unbound_hint') ?></div>
+                <?php endif; ?>
+            </div>
+            <?php endif; ?>
             <div class="form-group mb-none is-hidden" id="create_connector_group">
                 <label for="provisioning_connector_id"><?= _e('irm.entitlements.field_connector') ?></label>
                 <select id="provisioning_connector_id" name="provisioning_connector_id" class="form-control">
                     <option value=""><?= _e('irm.entitlements.connector_auto') ?></option>
-                    <?php foreach ($connectors as $conn): ?>
+                    <?php foreach ($webhookConnectors as $conn): ?>
                         <option value="<?= (int) $conn->id ?>" data-ci-id="<?= $conn->ciId !== null ? (int) $conn->ciId : '' ?>">
                             <?= e($conn->name) ?><?= $conn->ciName !== null ? ' (' . e($conn->ciName) . ')' : ' ' . _e('irm.entitlements.connector_global_suffix') ?>
                         </option>
@@ -199,26 +252,31 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                             </td>
                             <?php if ($canManage): ?>
                                 <td class="text-right">
-                                    <?php
-                                    $entPayload = json_encode([
-                                        'id'                        => (int) $ent->id,
-                                        'ci_id'                     => (int) $ent->ciId,
-                                        'name'                      => $ent->name,
-                                        'identifier'                => $ent->identifier,
-                                        'description'               => $ent->description ?? '',
-                                        'risk_level'                => $ent->riskLevel->value,
-                                        'provisioning_type'         => $ent->provisioningType->value,
-                                        'provisioning_target'       => $ent->provisioningTarget ?? '',
-                                        'provisioning_connector_id' => $ent->provisioningConnectorId !== null ? (string) $ent->provisioningConnectorId : '',
-                                        'is_active'                 => $ent->isActive,
-                                    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-                                    ?>
-                                    <button type="button"
-                                            class="btn btn-xs btn-outline"
-                                            data-irm-entitlement-edit="true"
-                                            data-entitlement-payload="<?= e((string) $entPayload) ?>">
-                                        <?= svg_icon('edit') ?> <?= _e('irm.common.btn_edit') ?>
-                                    </button>
+                                    <?php $canEditRow = $ent->provisioningType !== \App\Enums\IrmProvisioningType::INTERNAL_SERVICEANKER || $isSystemAdmin; ?>
+                                    <?php if ($canEditRow): ?>
+                                        <?php
+                                        $entPayload = json_encode([
+                                            'id'                        => (int) $ent->id,
+                                            'ci_id'                     => (int) $ent->ciId,
+                                            'name'                      => $ent->name,
+                                            'identifier'                => $ent->identifier,
+                                            'description'               => $ent->description ?? '',
+                                            'risk_level'                => $ent->riskLevel->value,
+                                            'provisioning_type'         => $ent->provisioningType->value,
+                                            'provisioning_target'       => $ent->provisioningTarget ?? '',
+                                            'provisioning_connector_id' => $ent->provisioningConnectorId !== null ? (string) $ent->provisioningConnectorId : '',
+                                            'is_active'                 => $ent->isActive,
+                                        ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                                        ?>
+                                        <button type="button"
+                                                class="btn btn-xs btn-outline"
+                                                data-irm-entitlement-edit="true"
+                                                data-entitlement-payload="<?= e((string) $entPayload) ?>">
+                                            <?= svg_icon('edit') ?> <?= _e('irm.common.btn_edit') ?>
+                                        </button>
+                                    <?php else: ?>
+                                        <span class="badge badge-neutral"><?= _e('irm.connectors.internal_admin_only_hint') ?></span>
+                                    <?php endif; ?>
                                 </td>
                             <?php endif; ?>
                         </tr>
@@ -263,7 +321,12 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
 
                 <div class="form-group mb-none">
                     <label for="edit_ent_provisioning_type"><?= _e('irm.common.col_provisioning_type') ?></label>
-                    <select id="edit_ent_provisioning_type" name="provisioning_type" class="form-control" data-irm-prov-type-select="edit_connector_group">
+                    <select id="edit_ent_provisioning_type"
+                            name="provisioning_type"
+                            class="form-control"
+                            data-irm-prov-type-select="edit_connector_group"
+                            data-irm-text-target-group="edit_target_text_group"
+                            data-irm-internal-target-group="edit_internal_target_group">
                         <?php foreach ($provTypes as $pt): ?>
                             <option value="<?= e($pt->value) ?>"><?= e($pt->label()) ?></option>
                         <?php endforeach; ?>
@@ -271,16 +334,48 @@ $entitlementTotalCount = isset($pagination) && $pagination instanceof \App\DTOs\
                 </div>
             </div>
 
-            <div class="form-group mb-none">
+            <div class="form-group mb-none" id="edit_target_text_group">
                 <label for="edit_ent_provisioning_target"><?= _e('irm.entitlements.field_target') ?></label>
                 <input type="text" id="edit_ent_provisioning_target" name="provisioning_target" class="form-control text-mono">
             </div>
+
+            <?php if ($isSystemAdmin): ?>
+            <div class="form-group mb-none is-hidden" id="edit_internal_target_group">
+                <label for="edit_ent_internal_serviceanker_target"><?= _e('irm.entitlements.field_internal_target') ?></label>
+                <select id="edit_ent_internal_serviceanker_target" name="internal_serviceanker_target" class="form-control">
+                    <option value=""><?= _e('irm.entitlements.field_internal_target_ph') ?></option>
+                    <?php if (!empty($serviceAnkerTargets['roles'])): ?>
+                        <optgroup label="<?= _e('irm.entitlements.optgroup_roles') ?>">
+                            <?php foreach ($serviceAnkerTargets['roles'] as $rOpt): ?>
+                                <option value="<?= e($rOpt['target']) ?>"><?= e($rOpt['label']) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                    <?php if (!empty($serviceAnkerTargets['service_centers'])): ?>
+                        <optgroup label="<?= _e('irm.entitlements.optgroup_service_centers') ?>">
+                            <?php foreach ($serviceAnkerTargets['service_centers'] as $scOpt): ?>
+                                <option value="<?= e($scOpt['target']) ?>">
+                                    <?= e($scOpt['label']) ?><?= !empty($scOpt['is_confidential']) ? ' ' . _e('irm.entitlements.confidential_suffix') : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                    <?php if (!empty($serviceAnkerTargets['groups'])): ?>
+                        <optgroup label="<?= _e('irm.entitlements.optgroup_custom_groups') ?>">
+                            <?php foreach ($serviceAnkerTargets['groups'] as $gOpt): ?>
+                                <option value="<?= e($gOpt['target']) ?>"><?= e($gOpt['label']) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                    <?php endif; ?>
+                </select>
+            </div>
+            <?php endif; ?>
 
             <div class="form-group mb-none is-hidden" id="edit_connector_group">
                 <label for="edit_ent_provisioning_connector_id"><?= _e('irm.entitlements.field_connector') ?></label>
                 <select id="edit_ent_provisioning_connector_id" name="provisioning_connector_id" class="form-control">
                     <option value=""><?= _e('irm.entitlements.connector_auto') ?></option>
-                    <?php foreach ($connectors as $conn): ?>
+                    <?php foreach ($webhookConnectors as $conn): ?>
                         <option value="<?= (int) $conn->id ?>" data-ci-id="<?= $conn->ciId !== null ? (int) $conn->ciId : '' ?>">
                             <?= e($conn->name) ?><?= $conn->ciName !== null ? ' (' . e($conn->ciName) . ')' : ' ' . _e('irm.entitlements.connector_global_suffix') ?>
                         </option>

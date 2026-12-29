@@ -354,7 +354,7 @@ class ServiceCenterRepository
         if ($centerId <= 0 || $userId <= 0) {
             return;
         }
-        $cleanSource = in_array($source, ['manual', 'ldap', 'scim'], true) ? $source : 'manual';
+        $cleanSource = in_array($source, ['manual', 'ldap', 'scim', 'irm'], true) ? $source : 'manual';
 
         $check = $this->pdo->prepare("
             SELECT `member_role`
@@ -1014,6 +1014,170 @@ class ServiceCenterRepository
         $stmt->execute([':id' => $centerId]);
 
         return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Liefert die direkte Zuweisung eines Benutzers zu einem Service-Center inkl. Rolle und Herkunft (`source`) (F-124).
+     *
+     * @return ?array{member_role: string, source: string, is_primary: bool}
+     */
+    public function findUserCenterAssignment(int $centerId, int $userId): ?array
+    {
+        if ($centerId <= 0 || $userId <= 0) {
+            return null;
+        }
+
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT `member_role`, `source`, `is_primary`
+                FROM `service_center_users`
+                WHERE `service_center_id` = :center_id
+                  AND `user_id` = :user_id
+                LIMIT 1
+            ");
+            $stmt->execute([
+                ':center_id' => $centerId,
+                ':user_id'   => $userId,
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        } catch (\Throwable) {
+            $stmt = $this->pdo->prepare("
+                SELECT `member_role`, `is_primary`
+                FROM `service_center_users`
+                WHERE `service_center_id` = :center_id
+                  AND `user_id` = :user_id
+                LIMIT 1
+            ");
+            $stmt->execute([
+                ':center_id' => $centerId,
+                ':user_id'   => $userId,
+            ]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        }
+
+        if (!is_array($row)) {
+            return null;
+        }
+
+        return [
+            'member_role' => (string) ($row['member_role'] ?? 'agent'),
+            'source'      => (string) ($row['source'] ?? 'manual'),
+            'is_primary'  => (bool) ($row['is_primary'] ?? false),
+        ];
+    }
+
+    /**
+     * Aktualisiert ausschließlich die `member_role` einer bestehenden direkten Service-Center-Zuweisung
+     * unter Erhalt der ursprünglichen Herkunft (`source`) (F-124).
+     */
+    public function updateUserCenterMemberRole(int $centerId, int $userId, ServiceCenterMemberRole $memberRole): void
+    {
+        if ($centerId <= 0 || $userId <= 0) {
+            return;
+        }
+
+        $stmt = $this->pdo->prepare("
+            UPDATE `service_center_users`
+            SET `member_role` = :member_role
+            WHERE `service_center_id` = :center_id
+              AND `user_id` = :user_id
+        ");
+        $stmt->execute([
+            ':member_role' => $memberRole->value,
+            ':center_id'   => $centerId,
+            ':user_id'     => $userId,
+        ]);
+    }
+
+    /**
+     * Entfernt eine direkte Service-Center-Zuweisung eines Benutzers (optional gefiltert nach Herkunft `source`, F-124).
+     */
+    public function removeUserCenterMembership(int $centerId, int $userId, ?string $onlySource = null): int
+    {
+        if ($centerId <= 0 || $userId <= 0) {
+            return 0;
+        }
+
+        $sql = "DELETE FROM `service_center_users` WHERE `service_center_id` = :center_id AND `user_id` = :user_id";
+        $params = [
+            ':center_id' => $centerId,
+            ':user_id'   => $userId,
+        ];
+
+        if ($onlySource !== null && $onlySource !== '') {
+            $sql .= " AND `source` = :source";
+            $params[':source'] = $onlySource;
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->rowCount();
+    }
+
+    /**
+     * Liefert alle direkten Service-Center-Zuweisungen (unabhängig von `source`) für den IRM-Live-Ist-Snapshot (F-124).
+     *
+     * @return list<array{
+     *     user_id: int,
+     *     username: string,
+     *     email: string,
+     *     full_name: string,
+     *     user_is_active: bool,
+     *     center_id: int,
+     *     center_slug: string,
+     *     center_name: string,
+     *     member_role: string,
+     *     source: string
+     * }>
+     */
+    public function findAllDirectAssignmentsForSnapshot(bool $includeInactiveUsers = false): array
+    {
+        $activeClause = $includeInactiveUsers ? '' : ' AND u.`is_active` = 1';
+        try {
+            $stmt = $this->pdo->query("
+                SELECT scu.`user_id`, u.`username`, u.`email`, u.`first_name`, u.`last_name`, u.`is_active` AS `user_is_active`,
+                       sc.`id` AS `center_id`, sc.`slug` AS `center_slug`, sc.`name` AS `center_name`,
+                       scu.`member_role`, scu.`source`
+                FROM `service_center_users` scu
+                INNER JOIN `users` u ON u.`id` = scu.`user_id`
+                INNER JOIN `service_centers` sc ON sc.`id` = scu.`service_center_id`
+                WHERE u.`is_anonymized` = 0{$activeClause}
+                ORDER BY u.`username` ASC, sc.`slug` ASC
+            ");
+        } catch (\Throwable) {
+            $stmt = $this->pdo->query("
+                SELECT scu.`user_id`, u.`username`, u.`email`, u.`first_name`, u.`last_name`, u.`is_active` AS `user_is_active`,
+                       sc.`id` AS `center_id`, sc.`slug` AS `center_slug`, sc.`name` AS `center_name`,
+                       scu.`member_role`
+                FROM `service_center_users` scu
+                INNER JOIN `users` u ON u.`id` = scu.`user_id`
+                INNER JOIN `service_centers` sc ON sc.`id` = scu.`service_center_id`
+                WHERE u.`is_anonymized` = 0{$activeClause}
+                ORDER BY u.`username` ASC, sc.`slug` ASC
+            ");
+        }
+
+        $result = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $firstName = trim((string) ($row['first_name'] ?? ''));
+            $lastName = trim((string) ($row['last_name'] ?? ''));
+            $fullName = trim($firstName . ' ' . $lastName);
+            $result[] = [
+                'user_id'        => (int) $row['user_id'],
+                'username'       => (string) $row['username'],
+                'email'          => (string) $row['email'],
+                'full_name'      => $fullName !== '' ? $fullName : (string) $row['username'],
+                'user_is_active' => (bool) ($row['user_is_active'] ?? true),
+                'center_id'      => (int) $row['center_id'],
+                'center_slug'    => (string) $row['center_slug'],
+                'center_name'    => (string) $row['center_name'],
+                'member_role'    => strtolower((string) ($row['member_role'] ?? 'agent')) === 'lead' ? 'lead' : 'agent',
+                'source'         => (string) ($row['source'] ?? 'manual'),
+            ];
+        }
+
+        return $result;
     }
 
     /**

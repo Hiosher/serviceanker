@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\DTOs\CreateIrmProvisioningConnectorDto;
+use App\DTOs\UpdateInternalServiceAnkerConnectorDto;
 use App\DTOs\UpdateIrmProvisioningConnectorDto;
+use App\Enums\IrmConnectorType;
 use App\Models\IrmProvisioningConnector;
 use DateTimeImmutable;
 use PDO;
@@ -32,20 +34,42 @@ class IrmProvisioningConnectorRepository
         $params = [];
 
         if ($ciId !== null && $ciId > 0) {
-            $sql .= " AND (c.ci_id = :ci_id OR c.ci_id IS NULL)";
+            $sql .= " AND (c.ci_id = :ci_id OR (c.ci_id IS NULL AND c.is_system = 0))";
             $params[':ci_id'] = $ciId;
         }
         if ($onlyActive) {
             $sql .= " AND c.is_active = 1";
         }
 
-        $sql .= " ORDER BY CASE WHEN c.ci_id IS NULL THEN 1 ELSE 0 END ASC, ci.name ASC, c.name ASC";
+        $sql .= " ORDER BY c.is_system DESC, CASE WHEN c.ci_id IS NULL THEN 1 ELSE 0 END ASC, ci.name ASC, c.name ASC";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn(array $r) => IrmProvisioningConnector::fromDatabaseRow($r), $rows);
+    }
+
+    /**
+     * Liefert den fest eingebauten ServiceAnker-System-Konnektor (Singleton, F-124).
+     */
+    public function findInternalServiceAnker(): ?IrmProvisioningConnector
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT c.*,
+                   ci.name AS ci_name,
+                   ci.ci_number AS ci_number,
+                   (SELECT COUNT(*) FROM irm_entitlements e WHERE e.provisioning_connector_id = c.id) AS entitlements_count
+            FROM irm_provisioning_connectors c
+            LEFT JOIN configuration_items ci ON c.ci_id = ci.id
+            WHERE c.connector_type = :connector_type
+            ORDER BY c.is_system DESC, c.id ASC
+            LIMIT 1
+        ");
+        $stmt->execute([':connector_type' => IrmConnectorType::INTERNAL_SERVICEANKER->value]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? IrmProvisioningConnector::fromDatabaseRow($row) : null;
     }
 
     /**
@@ -63,7 +87,7 @@ class IrmProvisioningConnectorRepository
             FROM irm_provisioning_connectors c
             LEFT JOIN configuration_items ci ON c.ci_id = ci.id
             WHERE c.ci_id = :ci_id
-            ORDER BY c.is_active DESC, c.name ASC
+            ORDER BY c.is_system DESC, c.is_active DESC, c.name ASC
         ");
         $stmt->execute([':ci_id' => $ciId]);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -90,11 +114,11 @@ class IrmProvisioningConnectorRepository
     }
 
     /**
-     * Ermittelt den ersten aktiven Konnektor für ein CI (CI-gebundener Konnektor hat Vorrang).
+     * Ermittelt den ersten aktiven Konnektor für ein CI (standardmäßig Webhook-Konnektor).
      */
-    public function findActiveForCi(int $ciId): ?IrmProvisioningConnector
+    public function findActiveForCi(int $ciId, ?IrmConnectorType $connectorType = IrmConnectorType::WEBHOOK): ?IrmProvisioningConnector
     {
-        $stmt = $this->pdo->prepare("
+        $sql = "
             SELECT c.*,
                    ci.name AS ci_name,
                    ci.ci_number AS ci_number,
@@ -103,10 +127,16 @@ class IrmProvisioningConnectorRepository
             LEFT JOIN configuration_items ci ON c.ci_id = ci.id
             WHERE c.ci_id = :ci_id
               AND c.is_active = 1
-            ORDER BY c.id ASC
-            LIMIT 1
-        ");
-        $stmt->execute([':ci_id' => $ciId]);
+        ";
+        $params = [':ci_id' => $ciId];
+        if ($connectorType !== null) {
+            $sql .= " AND c.connector_type = :connector_type";
+            $params[':connector_type'] = $connectorType->value;
+        }
+        $sql .= " ORDER BY c.id ASC LIMIT 1";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $row ? IrmProvisioningConnector::fromDatabaseRow($row) : null;
@@ -116,14 +146,15 @@ class IrmProvisioningConnectorRepository
     {
         $stmt = $this->pdo->prepare("
             INSERT INTO irm_provisioning_connectors
-                (name, ci_id, target_url, http_method, auth_type, auth_header_name, auth_secret_encrypted,
-                 timeout_seconds, is_active, created_at, updated_at)
+                (name, connector_type, ci_id, target_url, http_method, auth_type, auth_header_name, auth_secret_encrypted,
+                 timeout_seconds, is_active, is_system, created_at, updated_at)
             VALUES
-                (:name, :ci_id, :target_url, :http_method, :auth_type, :auth_header_name, :auth_secret_encrypted,
-                 :timeout_seconds, :is_active, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                (:name, :connector_type, :ci_id, :target_url, :http_method, :auth_type, :auth_header_name, :auth_secret_encrypted,
+                 :timeout_seconds, :is_active, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         ");
         $stmt->execute([
             ':name'                  => trim($dto->name),
+            ':connector_type'        => IrmConnectorType::WEBHOOK->value,
             ':ci_id'                 => $dto->ciId,
             ':target_url'            => trim($dto->targetUrl),
             ':http_method'           => strtoupper(trim($dto->httpMethod)),
@@ -152,6 +183,7 @@ class IrmProvisioningConnectorRepository
                 is_active = :is_active,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = :id
+              AND is_system = 0
         ");
         $stmt->execute([
             ':id'                    => $dto->id,
@@ -164,6 +196,26 @@ class IrmProvisioningConnectorRepository
             ':auth_secret_encrypted' => $encryptedSecret,
             ':timeout_seconds'       => max(2, min(30, $dto->timeoutSeconds)),
             ':is_active'             => $dto->isActive ? 1 : 0,
+        ]);
+    }
+
+    public function updateInternalSystemConnector(UpdateInternalServiceAnkerConnectorDto $dto): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_provisioning_connectors
+            SET name = :name,
+                ci_id = :ci_id,
+                is_active = :is_active,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = :id
+              AND connector_type = :connector_type
+        ");
+        $stmt->execute([
+            ':id'             => $dto->id,
+            ':name'           => trim($dto->name),
+            ':ci_id'          => $dto->ciId,
+            ':is_active'      => $dto->isActive ? 1 : 0,
+            ':connector_type' => IrmConnectorType::INTERNAL_SERVICEANKER->value,
         ]);
     }
 
@@ -210,7 +262,7 @@ class IrmProvisioningConnectorRepository
         ");
         $detach->execute([':id' => $id]);
 
-        $stmt = $this->pdo->prepare("DELETE FROM irm_provisioning_connectors WHERE id = :id");
+        $stmt = $this->pdo->prepare("DELETE FROM irm_provisioning_connectors WHERE id = :id AND is_system = 0");
         $stmt->execute([':id' => $id]);
     }
 }

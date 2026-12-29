@@ -348,6 +348,39 @@ final class ImportService
         }
 
         $handler->setCanManageTechnicalProvisioning($this->canUserManageIrmTechnicalProvisioning($actorUserId));
+        $handler->setCanManageInternalServiceAnker($this->isUserSystemAdmin($actorUserId));
+    }
+
+    private function isUserSystemAdmin(int $actorUserId): bool
+    {
+        if ($actorUserId <= 0) {
+            return false;
+        }
+
+        if (\App\Core\Session::has('user_id') && (int) \App\Core\Session::get('user_id', 0) === $actorUserId) {
+            return (string) \App\Core\Session::get('role_slug', 'requester') === 'admin';
+        }
+
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT u.`is_active`, u.`is_anonymized`, r.`slug` AS `role_slug`
+                FROM `users` u
+                INNER JOIN `roles` r ON r.`id` = u.`role_id`
+                WHERE u.`id` = :uid
+                LIMIT 1
+            ");
+            if ($stmt === false) {
+                return false;
+            }
+            $stmt->execute([':uid' => $actorUserId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            return is_array($row)
+                && (bool) ($row['is_active'] ?? false)
+                && !(bool) ($row['is_anonymized'] ?? false)
+                && (string) ($row['role_slug'] ?? '') === 'admin';
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function canUserManageIrmTechnicalProvisioning(int $actorUserId): bool
