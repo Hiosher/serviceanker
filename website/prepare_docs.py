@@ -8,11 +8,14 @@ für den dualen MkDocs-Material-Build von serviceanker.org (`mkdocs.yml` & `mkdo
 - Kopiert kuratierte Handbücher, Technik- und Projekt-Dokumente aus `docs/` (DE), `docs/en/` (EN)
   und Repository-Root in die jeweiligen Zielstrukturen.
 - Wandelt GitHub-Markdown-Alerts (`> [!NOTE]`, `> [!WARNING]`, ...) in MkDocs-Admonitions um.
+- Normalisiert GFM-/CommonMark-Listeneinrückungen (2/3/5/6 Leerzeichen) auf exakte 4er-Stufen
+  (inkl. eingerückter Code-Fences und Fortsetzungszeilen in Listeneinträgen), damit Python-Markdown
+  verschachtelte Inhaltsverzeichnisse und Listen korrekt schachtelt statt sie in `<ol>` hochzuzählen.
 - Schreibt sämtliche relativen Markdown-Querverweise pfadbasiert auf die tatsächliche
   `site_src/{locale}/`-Zielstruktur bzw. für nicht eingebundene Repository-Dateien sauber auf GitHub um.
 - Übersetzt GFM-Überschriftenanker (`#...`) exakt auf die Unicode-Slugs von Python-Markdown (`toc`).
-- Verifiziert abschließend sämtliche Seiten-, Anker-, HTML-, Cross-Locale-, Navigations- und
-  GitHub-Links über BEIDE Sprachbäume (Fail-Closed).
+- Verifiziert abschließend sämtliche Seiten-, Anker-, HTML-, Cross-Locale-, Navigations-,
+  Listeneinrückungs- und GitHub-Links über BEIDE Sprachbäume (Fail-Closed).
 """
 
 from __future__ import annotations
@@ -48,6 +51,8 @@ ALERT_MAP = {
 ALERT_HEADER_RE = re.compile(r"^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$")
 FENCE_RE = re.compile(r"^(\s*)(`{3,}|~{3,})")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$")
+LIST_ITEM_RE = re.compile(r"^( *)([-*+]|\d+\.)(\s+.*)$")
+THEMATIC_BREAK_RE = re.compile(r"^\s*([-*_])(?:\s*\1){2,}\s*$")
 
 # Kombiniertes Token-Muster für eine Nicht-Codeblock-Zeile:
 # 1. Standalone Inline-Code (`...`) zuerst, damit `[foo](bar)` innerhalb von Backticks unangetastet bleibt.
@@ -171,6 +176,110 @@ def convert_github_alerts(text: str) -> str:
         out.append(line)
         i += 1
     return "\n".join(out) + "\n"
+
+
+def normalize_markdown_list_indentation(text: str) -> str:
+    """
+    Normalisiert GFM-/CommonMark-verschachtelte Listen (z. B. 2- oder 3-Leerzeichen-Einrückung)
+    auf exakte 4er-Vielfache (4, 8, 12, ...) gemäß Python-Markdown (`tab_length = 4`).
+
+    Ohne diese Normalisierung ordnet Python-Markdown z. B. `   - 6.1 ...` (3 Leerzeichen unter `6. ...`)
+    dem äußeren `<ol>` als weiteres `<li>` (`7. 6.1 ...`) zu statt einer verschachtelten `<ul>`.
+    YAML-Frontmatter (`--- ... ---`) und normale Codeblöcke bleiben unangetastet; eingerückte
+    Fenced-Codeblöcke und Fortsetzungszeilen innerhalb von Listeneinträgen werden konsistent
+    auf `owner_out_indent + 4` ausgerichtet.
+    """
+    lines = text.splitlines()
+    out: list[str] = []
+    in_frontmatter = bool(lines and lines[0].strip() == "---")
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    fence_in_list = False
+    fence_raw_indent = 0
+    fence_target_indent = 0
+    # Stack offener Listenebenen: (ursprüngliche_Einrückung, normalisierte_Einrückung)
+    stack: list[tuple[int, int]] = []
+
+    for idx, line in enumerate(lines):
+        if in_frontmatter:
+            out.append(line)
+            if idx > 0 and line.strip() in ("---", "..."):
+                in_frontmatter = False
+            continue
+
+        if in_fence:
+            stripped = line.lstrip()
+            is_closing = stripped.startswith(fence_char * fence_len) and stripped.strip(fence_char).strip() == ""
+            if fence_in_list:
+                if line.strip() == "":
+                    out.append("")
+                else:
+                    leading = len(line) - len(line.lstrip(" "))
+                    strip_n = min(leading, fence_raw_indent)
+                    out.append((" " * fence_target_indent) + line[strip_n:])
+            else:
+                out.append(line)
+            if is_closing:
+                in_fence = False
+                fence_in_list = False
+            continue
+
+        fm = FENCE_RE.match(line)
+        if fm:
+            raw_fence_indent = len(fm.group(1))
+            fence_tok = fm.group(2)
+            in_fence = True
+            fence_char = fence_tok[0]
+            fence_len = len(fence_tok)
+            if stack and raw_fence_indent > 0:
+                owners = [entry for entry in stack if entry[0] < raw_fence_indent]
+                if owners:
+                    fence_in_list = True
+                    fence_raw_indent = raw_fence_indent
+                    fence_target_indent = owners[-1][1] + 4
+                    out.append((" " * fence_target_indent) + line[raw_fence_indent:])
+                    continue
+            fence_in_list = False
+            if raw_fence_indent == 0:
+                stack.clear()
+            out.append(line)
+            continue
+
+        if line.strip() == "":
+            out.append(line)
+            continue
+
+        lm = LIST_ITEM_RE.match(line)
+        if lm and not THEMATIC_BREAK_RE.match(line):
+            raw_indent = len(lm.group(1))
+            marker = lm.group(2)
+            rest = lm.group(3)
+            while stack and stack[-1][0] >= raw_indent:
+                stack.pop()
+            if not stack:
+                out_indent = (raw_indent // 4) * 4
+            else:
+                out_indent = stack[-1][1] + 4
+            stack.append((raw_indent, out_indent))
+            out.append((" " * out_indent) + marker + rest)
+            continue
+
+        if stack and line.startswith(" "):
+            line_indent = len(line) - len(line.lstrip(" "))
+            owners = [entry for entry in stack if entry[0] < line_indent]
+            if owners:
+                target_indent = owners[-1][1] + 4
+                out.append((" " * target_indent) + line[line_indent:])
+            else:
+                stack.clear()
+                out.append(line)
+            continue
+
+        stack.clear()
+        out.append(line)
+
+    return "\n".join(out) + ("\n" if text.endswith("\n") else "")
 
 
 def build_heading_index(
@@ -360,14 +469,30 @@ def validate_staged_site(
     for extra_f in sorted(staged_set - nav_files):
         errors.append(f"[{cfg_name}] Gestagte Datei fehlt in nav: {extra_f}")
 
-    # 2. Alle Links & Anker in allen gestagten Markdown-Dateien prüfen
+    # 2. Alle Links, Anker & Python-Markdown-Listeneinrückungen in allen gestagten Markdown-Dateien prüfen
     for rel_site in plan.staged_md_files:
         text = (tree_dir / rel_site).read_text(encoding="utf-8")
         site_dir = posixpath.dirname(rel_site)
+        raw_lines = text.splitlines()
+        in_frontmatter = bool(raw_lines and raw_lines[0].strip() == "---")
 
         for line_no, line, in_fence in iter_non_fenced_lines(text):
+            if in_frontmatter:
+                if line_no > 0 and line.strip() in ("---", "..."):
+                    in_frontmatter = False
+                continue
             if in_fence:
                 continue
+
+            # Verschachtelte Listen müssen 4er-Einrückung nutzen (sonst flacht Python-Markdown sie in <ol> ab)
+            list_match = LIST_ITEM_RE.match(line)
+            if list_match and not THEMATIC_BREAK_RE.match(line):
+                indent_len = len(list_match.group(1))
+                if indent_len % 4 != 0:
+                    errors.append(
+                        f"[{tag}/{rel_site}:{line_no + 1}] Verschachtelte Liste nutzt {indent_len} Leerzeichen "
+                        f"statt 4er-Einrückung (Python-Markdown-Inkompatibilität): {line.strip()[:80]}"
+                    )
 
             # Markdown-Links prüfen (Code-Spans überspringen)
             cleaned_for_html_parts: list[str] = []
@@ -602,7 +727,7 @@ def stage_tree(
     tree_dir.mkdir(parents=True, exist_ok=True)
     copy_static_assets(tree_dir)
 
-    # Pass 1: Alle Markdown-Dateien kopieren & GitHub-Alerts konvertieren
+    # Pass 1: Alle Markdown-Dateien kopieren, GitHub-Alerts konvertieren & Listeneinrückung auf 4er-Stufen normalisieren
     staged_md_files: list[str] = []
     for src_abs, rel_site, _ in entries:
         if not src_abs.is_file():
@@ -610,7 +735,8 @@ def stage_tree(
         dest = tree_dir / rel_site
         dest.parent.mkdir(parents=True, exist_ok=True)
         raw = src_abs.read_text(encoding="utf-8")
-        dest.write_text(convert_github_alerts(raw), encoding="utf-8")
+        staged_text = normalize_markdown_list_indentation(convert_github_alerts(raw))
+        dest.write_text(staged_text, encoding="utf-8")
         staged_md_files.append(rel_site)
 
     # LICENSE als sauber formatierte Markdown-Seite einbinden

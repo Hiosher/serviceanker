@@ -8,7 +8,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
-- Noch keine unveröffentlichten Änderungen.
+### Behoben
+- **Korrekte Inhaltsverzeichnis- & Listennummerierung im MkDocs-Portal (`serviceanker.org`, `website/prepare_docs.py`, `mkdocs.yml`, `mkdocs.en.yml`, DE/EN-Handbücher):**
+  - **4er-Einrückung aller DE- und EN-Inhaltsverzeichnisse:** Stellt sämtliche 16 Inhaltsverzeichnisse (`TECHNICAL_DOCUMENTATION.md`, `PERMISSIONS.md`, `USER_MANUAL.md`, `ADMIN_MANUAL.md` sowie `user_manual/01..04` jeweils in `docs/` und `docs/en/`) von 3-/5-Leerzeichen-Einrückung auf exakte 4-/8-Leerzeichen-Einrückung um, sodass Python-Markdown/MkDocs verschachtelte Unterpunkte (z. B. `6.1`, `6.2`, `2.1.1`) sauber als eingerückte `<ul>`-Unterlisten statt fortlaufend im äußeren `<ol>` nummeriert; bereinigt zudem die doppelte Nummerierung `5.4` in `docs/ADMIN_MANUAL.md` (`5.4`–`5.8` synchron zu `docs/en/ADMIN_MANUAL.md`).
+  - **Automatische Listeneinrückungs-Normalisierung, `sane_lists` & Fail-Closed-Prüfung:** Ergänzt `website/prepare_docs.py` um `normalize_markdown_list_indentation()` (normalisiert GFM-/CommonMark-verschachtelte Listen inkl. eingerückter Code-Fences und Fortsetzungszeilen beim Staging auf 4er-Stufen bei unverändertem YAML-Frontmatter), aktiviert die eingebaute Python-Markdown-Erweiterung `sane_lists` in `mkdocs.yml` und `mkdocs.en.yml` gegen vermischte `<ol>`/`<ul>`-Übergänge und prüft in `validate_staged_site()` fail-closed auf fehlende 4er-Listeneinrückung über alle 108 DE-/EN-Seiten.
 
 ---
 

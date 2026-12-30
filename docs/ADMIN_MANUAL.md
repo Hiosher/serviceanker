@@ -36,59 +36,60 @@ Neben dieser administrativen Gesamtreferenz stehen für die **Anwendungs-Basis**
 ## Inhaltsverzeichnis
 
 1. [Einleitung & Erste Schritte](#1-einleitung--erste-schritte)
-   - 1.1 [Zweck des Handbuchs & Sicherheitsphilosophie](#11-zweck-des-handbuchs--sicherheitsphilosophie)
-   - 1.2 [Erstanmeldung, Zugangsdaten & Seeding-Auswahl](#12-erstanmeldung-zugangsdaten--seeding-auswahl)
-   - 1.3 [Übersicht der Administrations-Bereiche](#13-übersicht-der-administrations-bereiche)
-   - 1.4 [Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen](#14-ergonomie-einheitliche-bestätigungsdialoge--toast-meldungen)
+    - 1.1 [Zweck des Handbuchs & Sicherheitsphilosophie](#11-zweck-des-handbuchs--sicherheitsphilosophie)
+    - 1.2 [Erstanmeldung, Zugangsdaten & Seeding-Auswahl](#12-erstanmeldung-zugangsdaten--seeding-auswahl)
+    - 1.3 [Übersicht der Administrations-Bereiche](#13-übersicht-der-administrations-bereiche)
+    - 1.4 [Ergonomie: Einheitliche Bestätigungsdialoge & Toast-Meldungen](#14-ergonomie-einheitliche-bestätigungsdialoge--toast-meldungen)
 2. [System-Setup & Basis-Konfiguration](#2-system-setup--basis-konfiguration)
-   - 2.1 [Umgebungskonfiguration (.env)](#21-umgebungskonfiguration-env)
-   - 2.2 [Kryptografischer Schlüssel (APP_KEY)](#22-kryptografischer-schlüssel-app_key)
-   - 2.3 [SSL/TLS-Zertifikate & HTTPS-Erzwingung (HSTS)](#23-ssltls-zertifikate--https-erzwingung-hsts)
-   - 2.4 [Wartungsmodus & Worker-Drain-Guard](#24-wartungsmodus--worker-drain-guard)
-   - 2.5 [Nativer Bare-Metal- & On-Premises-Setup-Assistent (Linux & Windows Server IIS/FastCGI)](#25-nativer-bare-metal---on-premises-setup-assistent-linux--windows-server-iisfastcgi)
-   - 2.6 [Zentrales Dokumentations-Center & Master-Katalog (/docs)](#26-zentrales-dokumentations-center--master-katalog-docs)
-   - 2.7 [Modulare Architektur & Steuerung einzelner Fachmodule](#27-modulare-architektur--steuerung-einzelner-fachmodule)
-   - 2.8 [Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)](#28-startseiten---dashboard-personalisierung-widget-steuerung)
-   - 2.9 [Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell](#29-konfigurierbare-ticket-statusübergänge-itil-regelwerk-vs-individuell)
-   - 2.10 [Globales Erscheinungsbild, Farbschemata & Corporate Design](#210-globales-erscheinungsbild-farbschemata--corporate-design)
+    - 2.1 [Umgebungskonfiguration (.env)](#21-umgebungskonfiguration-env)
+    - 2.2 [Kryptografischer Schlüssel (APP_KEY)](#22-kryptografischer-schlüssel-app_key)
+    - 2.3 [SSL/TLS-Zertifikate & HTTPS-Erzwingung (HSTS)](#23-ssltls-zertifikate--https-erzwingung-hsts)
+    - 2.4 [Wartungsmodus & Worker-Drain-Guard](#24-wartungsmodus--worker-drain-guard)
+    - 2.5 [Nativer Bare-Metal- & On-Premises-Setup-Assistent (Linux & Windows Server IIS/FastCGI)](#25-nativer-bare-metal---on-premises-setup-assistent-linux--windows-server-iisfastcgi)
+    - 2.6 [Zentrales Dokumentations-Center & Master-Katalog (/docs)](#26-zentrales-dokumentations-center--master-katalog-docs)
+    - 2.7 [Modulare Architektur & Steuerung einzelner Fachmodule](#27-modulare-architektur--steuerung-einzelner-fachmodule)
+    - 2.8 [Startseiten- & Dashboard-Personalisierung (Widget-Steuerung)](#28-startseiten---dashboard-personalisierung-widget-steuerung)
+    - 2.9 [Konfigurierbare Ticket-Statusübergänge: ITIL-Regelwerk vs. Individuell](#29-konfigurierbare-ticket-statusübergänge-itil-regelwerk-vs-individuell)
+    - 2.10 [Globales Erscheinungsbild, Farbschemata & Corporate Design](#210-globales-erscheinungsbild-farbschemata--corporate-design)
 3. [Benutzer-, Rollen- & Rechteverwaltung (RBAC)](#3-benutzer--rollen---rechteverwaltung-rbac)
-   - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
-   - 3.2 [Die 7 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-7-itil-standardrollen--benutzerdefinierte-rollen)
-   - 3.3 [Granulare Berechtigungen & Schutz vor Self-Lockout](#33-granulare-berechtigungen--schutz-vor-self-lockout)
-   - 3.4 [Vier-Augen-Prinzip (Dual Control) für kritische Rechte & privilegierte Rollen (PAM)](#34-vier-augen-prinzip-dual-control-für-kritische-rechte--privilegierte-rollen-pam)
-   - 3.5 [Passwort-Richtlinien & sichere Reset-Tokens](#35-passwort-richtlinien--sichere-reset-tokens)
-   - 3.6 [Übersicht der Ticket-Berechtigungen & Statusübergänge nach Rolle](#36-übersicht-der-ticket-berechtigungen--statusübergänge-nach-rolle)
+    - 3.1 [Benutzerverwaltung & Lebenszyklus](#31-benutzerverwaltung--lebenszyklus)
+    - 3.2 [Die 7 ITIL-Standardrollen & benutzerdefinierte Rollen](#32-die-7-itil-standardrollen--benutzerdefinierte-rollen)
+    - 3.3 [Granulare Berechtigungen & Schutz vor Self-Lockout](#33-granulare-berechtigungen--schutz-vor-self-lockout)
+    - 3.4 [Vier-Augen-Prinzip (Dual Control) für kritische Rechte & privilegierte Rollen (PAM)](#34-vier-augen-prinzip-dual-control-für-kritische-rechte--privilegierte-rollen-pam)
+    - 3.5 [Passwort-Richtlinien & sichere Reset-Tokens](#35-passwort-richtlinien--sichere-reset-tokens)
+    - 3.6 [Übersicht der Ticket-Berechtigungen & Statusübergänge nach Rolle](#36-übersicht-der-ticket-berechtigungen--statusübergänge-nach-rolle)
 4. [Enterprise Service Management (ESM) & Service-Center](#4-enterprise-service-management-esm--service-center)
-   - 4.1 [Mandantenfähigkeit über Service-Center](#41-mandantenfähigkeit-über-service-center)
-   - 4.2 [Teamleitung, Zuweisungsgruppen & skalierbare Personenzuweisung](#42-teamleitung-zuweisungsgruppen--skalierbare-personenzuweisung)
-   - 4.3 [Stilllegung & Decommissioning von Service-Centern](#43-stilllegung--decommissioning-von-service-centern)
+    - 4.1 [Mandantenfähigkeit über Service-Center](#41-mandantenfähigkeit-über-service-center)
+    - 4.2 [Teamleitung, Zuweisungsgruppen & skalierbare Personenzuweisung](#42-teamleitung-zuweisungsgruppen--skalierbare-personenzuweisung)
+    - 4.3 [Stilllegung & Decommissioning von Service-Centern](#43-stilllegung--decommissioning-von-service-centern)
 5. [Servicekatalog- & Vorlagenverwaltung](#5-servicekatalog---vorlagenverwaltung)
-   - 5.1 [Ticket-Vorlagen für Incidents, Service Requests & Changes](#51-ticket-vorlagen-für-incidents-service-requests--changes)
-   - 5.2 [Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung](#52-dynamische-servicekatalog-formulare--json-schema-validierung)
-   - 5.3 [Zentrales Kategorien-Management & n:m Service-Center-Zuordnung](#53-zentrales-kategorien-management--nm-service-center-zuordnung)
-   - 5.4 [CMDB CI-Typ-Vorlagen, eigene Gerätetypen, Nummernkreise & Attributdefinitionen](#54-cmdb-ci-typ-vorlagen-eigene-gerätetypen-nummernkreise--attributdefinitionen)
-   - 5.4 [Deployment-Typen für Change Management](#54-deployment-typen-für-change-management)
-   - 5.5 [Standardisiertes ITIL-Ticketnummern-Schema](#55-standardisiertes-itil-ticketnummern-schema)
-   - 5.6 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#56-textbausteine-canned-responses--1-klick-aktions-makros)
+    - 5.1 [Ticket-Vorlagen für Incidents, Service Requests & Changes](#51-ticket-vorlagen-für-incidents-service-requests--changes)
+    - 5.2 [Dynamische Servicekatalog-Formulare & JSON-Schema-Validierung](#52-dynamische-servicekatalog-formulare--json-schema-validierung)
+    - 5.3 [Zentrales Kategorien-Management & n:m Service-Center-Zuordnung](#53-zentrales-kategorien-management--nm-service-center-zuordnung)
+    - 5.4 [CMDB CI-Typ-Vorlagen, eigene Gerätetypen, Nummernkreise & Attributdefinitionen](#54-cmdb-ci-typ-vorlagen-eigene-gerätetypen-nummernkreise--attributdefinitionen)
+    - 5.5 [Deployment-Typen für Change Management](#55-deployment-typen-für-change-management)
+    - 5.6 [Standardisiertes ITIL-Ticketnummern-Schema](#56-standardisiertes-itil-ticketnummern-schema)
+    - 5.7 [Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros](#57-textbausteine-canned-responses--1-klick-aktions-makros)
+    - 5.8 [Beschaffungs-Blueprints & Workflow-Designer (Software-Onboarding)](#58-beschaffungs-blueprints--workflow-designer-software-onboarding)
 6. [SLA-Profile, Prioritätsmatrix & Feiertagskalender](#6-sla-profile-prioritätsmatrix--feiertagskalender)
-   - 6.1 [Netto-SLA-Profile & Geschäftszeiten (Mo-Fr)](#61-netto-sla-profile--geschäftszeiten-mo-fr)
-   - 6.2 [Berechnung der Prioritätsmatrix (Impact × Urgency)](#62-berechnung-der-prioritätsmatrix-impact--urgency)
-   - 6.3 [Feiertagskalender & Pausenkompensation](#63-feiertagskalender--pausenkompensation)
-   - 6.4 [Dynamische Routing- & Dispatching-Regeln](#64-dynamische-routing---dispatching-regeln)
+    - 6.1 [Netto-SLA-Profile & Geschäftszeiten (Mo-Fr)](#61-netto-sla-profile--geschäftszeiten-mo-fr)
+    - 6.2 [Berechnung der Prioritätsmatrix (Impact × Urgency)](#62-berechnung-der-prioritätsmatrix-impact--urgency)
+    - 6.3 [Feiertagskalender & Pausenkompensation](#63-feiertagskalender--pausenkompensation)
+    - 6.4 [Dynamische Routing- & Dispatching-Regeln](#64-dynamische-routing---dispatching-regeln)
 7. [CMDB- & Asset-Administration](#7-cmdb---asset-administration)
-   - 7.1 [Konfiguration von CI-Klassen & Attributen](#71-konfiguration-von-ci-klassen--attributen)
-   - 7.2 [Asset-Etiketten & QR-Code-Druck](#72-asset-etiketten--qr-code-druck)
-   - 7.3 [Auto-Discovery API-Keys & Scan-Agenten-Sicherheit](#73-auto-discovery-api-keys--scan-agenten-sicherheit)
+    - 7.1 [Konfiguration von CI-Klassen & Attributen](#71-konfiguration-von-ci-klassen--attributen)
+    - 7.2 [Asset-Etiketten & QR-Code-Druck](#72-asset-etiketten--qr-code-druck)
+    - 7.3 [Auto-Discovery API-Keys & Scan-Agenten-Sicherheit](#73-auto-discovery-api-keys--scan-agenten-sicherheit)
 8. [Identity & Rights Management (IRM) Administration](#8-identity--rights-management-irm-administration)
-   - 8.1 [Zielsysteme (CMDB-CIs) & Ist-Stand-Import](#81-zielsysteme-cmdb-cis--ist-stand-import-targetsystemimportcontroller)
-   - 8.2 [Berechtigungskatalog, Provisionierungs-Schnittstellen, Organisationspositionen & Zugriffsanträge](#82-berechtigungskatalog-provisionierungs-schnittstellen-organisationspositionen--zugriffsanträge)
-   - 8.3 [Soll-Ist-Abgleich (Reconciliation) & Schattenrechte-Erkennung](#83-soll-ist-abgleich-reconciliation--schattenrechte-erkennung)
-   - 8.4 [Rezertifizierungskampagnen, Kombi-Phasen, Berechtigungssystem-Klassifikation & Turnus-Planung](#84-rezertifizierungskampagnen-kombi-phasen-berechtigungssystem-klassifikation--turnus-planung-certificationcontroller)
-   - 8.5 [Provisioning-Queue & Fulfillment](#85-provisioning-queue--fulfillment-provisioningqueuecontroller)
+    - 8.1 [Zielsysteme (CMDB-CIs) & Ist-Stand-Import](#81-zielsysteme-cmdb-cis--ist-stand-import-targetsystemimportcontroller)
+    - 8.2 [Berechtigungskatalog, Provisionierungs-Schnittstellen, Organisationspositionen & Zugriffsanträge](#82-berechtigungskatalog-provisionierungs-schnittstellen-organisationspositionen--zugriffsanträge)
+    - 8.3 [Soll-Ist-Abgleich (Reconciliation) & Schattenrechte-Erkennung](#83-soll-ist-abgleich-reconciliation--schattenrechte-erkennung)
+    - 8.4 [Rezertifizierungskampagnen, Kombi-Phasen, Berechtigungssystem-Klassifikation & Turnus-Planung](#84-rezertifizierungskampagnen-kombi-phasen-berechtigungssystem-klassifikation--turnus-planung-certificationcontroller)
+    - 8.5 [Provisioning-Queue & Fulfillment](#85-provisioning-queue--fulfillment-provisioningqueuecontroller)
 9. [Enterprise Change Management & CAB-Administration](#9-enterprise-change-management--cab-administration)
-   - 9.1 [Change-Klassifizierung: Standard, Normal, Emergency](#91-change-klassifizierung-standard-normal-emergency)
-   - 9.2 [Change Advisory Boards (CAB) & Genehmigungs-Schwellenwerte](#92-change-advisory-boards-cab--genehmigungs-schwellenwerte)
-   - 9.3 [Notfall-Änderungen & nachträgliche Revisionsprüfung](#93-notfall-änderungen--nachträgliche-revisionsprüfung)
+    - 9.1 [Change-Klassifizierung: Standard, Normal, Emergency](#91-change-klassifizierung-standard-normal-emergency)
+    - 9.2 [Change Advisory Boards (CAB) & Genehmigungs-Schwellenwerte](#92-change-advisory-boards-cab--genehmigungs-schwellenwerte)
+    - 9.3 [Notfall-Änderungen & nachträgliche Revisionsprüfung](#93-notfall-änderungen--nachträgliche-revisionsprüfung)
 10. [E-Mail- & Postfach-Administration](#10-e-mail---postfach-administration)
     - 10.1 [IMAP- & POP3-Postfächer anbinden](#101-imap---pop3-postfächer-anbinden)
     - 10.2 [Microsoft 365 / MS Graph API (OAuth2)](#102-microsoft-365--ms-graph-api-oauth2)
@@ -629,10 +630,10 @@ Unter **Administration → CMDB → Typ-Vorlagen** (`/admin/cmdb/templates`) ver
   * Datenbank: DB-Engine, Version, Port, Backup-Vorhaltezeit.
   * Eigene Gerätetypen (z. B. Drucker, Smartphone, Monitor, USV): Toner-Modell, IMEI, Bildschirmdiagonale, Batteriewechsel-Datum.
 
-### 5.4 Deployment-Typen für Change Management
+### 5.5 Deployment-Typen für Change Management
 Unter **Administration → Change-Konfiguration** (`/admin/change-templates`, `ChangeTemplateController` & `DeploymentTypeController`) pflegst du in einer gemeinsamen Oberfläche mit zwei Reitern sowohl **Change-Vorlagen** (`?tab=templates`) als auch **Ausbringungstypen** (`?tab=deployment-types`, Weiterleitung von `/admin/change-deployment-types`). Bei Changes auf Basis einer Vorlage gelten vorrangig Risiko, Genehmigungspflicht und Workflow der Vorlage (vorautorisierte Standard-Changes bleiben genehmigungsfrei); die Risiko- und CAB-Werte eines Ausbringungstyps greifen als Fallback für freie Changes ohne Vorlage.
 
-### 5.5 Standardisiertes ITIL-Ticketnummern-Schema
+### 5.6 Standardisiertes ITIL-Ticketnummern-Schema
 Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und atomar nach einem einheitlichen Schema (`PREFIX#YYYY-MM-DD-lfd.Nummer`):
 * **Service Requests (Anfragen):** `SRQ#YYYY-MM-DD-lfd.Nummer` (z. B. `SRQ#2026-10-27-0001`)
 * **Incidents (Störungen):** `INC#YYYY-MM-DD-lfd.Nummer` (z. B. `INC#2026-10-27-0001`)
@@ -642,7 +643,7 @@ Die Nummernvergabe für alle Vorgänge in ServiceAnker erfolgt tagesaktuell und 
 
 Die laufende Nummerierung zählt am selben Kalendertag pro Präfix automatisch hoch (`0001`, `0002` etc.) und wird an jedem neuen Tag automatisch bei `0001` neu begonnen. Die E-Mail-Ingest-Engine (`ImapIngestService`) erkennt eingehende Antworten anhand des Betreff-Tags sowohl im neuen Format als auch bei Alttickets zuverlässig.
 
-### 5.6 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros
+### 5.7 Textbausteine (Canned Responses) & 1-Klick-Aktions-Makros
 Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt ServiceAnker zwei eng gekoppelte Automatisierungswerkzeuge bereit:
 * **Modul-Steuerung:** Das Modul `canned_responses_macros` (`SystemModule::CANNED_RESPONSES_MACROS`) kann unter **Administration → Einstellungen → Module & Funktionen** (`/admin/settings?tab=modules`) über das Vier-Augen-Prinzip oder per `.env` (`MODULE_CANNED_RESPONSES_MACROS_ENABLED=true|false`) aktiviert bzw. deaktiviert werden.
 * **Verwaltung von Textbausteinen (`CannedResponseAdminController`, `/admin/canned-responses`):**
@@ -659,7 +660,7 @@ Zur Beschleunigung wiederkehrender Anfragen und Standard-Arbeitsabläufe stellt 
     6. `transfer_service_center`: Ticket an ein anderes Service-Center übergeben.
   * Alle Schritte eines Makros werden in einer einzigen atomaren Datenbanktransaktion ausgeführt und im Audit-Log als `macro_executed` dokumentiert.
 
-### 5.7 Beschaffungs-Blueprints & Workflow-Designer (Software-Onboarding)
+### 5.8 Beschaffungs-Blueprints & Workflow-Designer (Software-Onboarding)
 Unter **Administration → Beschaffungs-Blueprints** (`/admin/app-procurement/blueprints`, `AppProcurementBlueprintController`, Berechtigung `procurement.blueprint.manage`) verwaltest du die Vorlagen für das kollaborative Software- und Cloud-Onboarding:
 * **Blueprint-Übersicht & Klonen:** Zeigt alle aktiven und inaktiven Blueprints (z. B. *Standard SaaS-/Cloud-Beschaffung*, *On-Premise Fachverfahren*, *KI-System nach EU AI Act*). Über den Button **„Klonen“** kann jeder bestehende Blueprint mit einem Klick als neuer Entwurf dupliziert werden, um Varianten schnell zu erstellen.
 * **Dualer Editor-Modus (Visuell vs. JSON-Editor):** Über den Modus-Umschalter in der Kopfleiste wechselst du jederzeit nahtlos zwischen dem **Visuellen Designer** und dem **{ } JSON-Editor** (`public/assets/js/modules/procurement_blueprint_designer.js`). Der JSON-Editor erlaubt das direkte Bearbeiten, Kopieren und Formatieren der gesamten Prozessvorlagen-Struktur (Phasen, Prüfschritte, Abhängigkeiten, Governance- und Fachfragen sowie PDF-Zustellung) mit automatischer Syntaxprüfung und Validierungsschutz vor dem Speichern oder Zurückwechseln.
