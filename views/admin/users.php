@@ -125,6 +125,15 @@ foreach ($roles as $r) {
                                 <td>
                                     <div><?= e((string) $u->email) ?></div>
                                     <div class="adm-usr-subtext"><?= e((string) ($u->department ?? '–')) ?></div>
+                                    <?php if ($u->locationPath !== null): ?>
+                                        <div class="adm-usr-subtext"><?= svg_icon('map-pin') ?> <?= e($u->locationPath) ?></div>
+                                    <?php endif; ?>
+                                    <?php $uCiCount = (int) (($assignedCiCounts ?? [])[$u->id] ?? 0); ?>
+                                    <?php if ($uCiCount > 0): ?>
+                                        <div class="mt-xs">
+                                            <span class="badge badge-info"><?= _e('admin.users.assigned_devices_badge', ['count' => $uCiCount]) ?></span>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <span class="badge <?= $u->role === \App\Enums\UserRole::REVISOR ? 'badge-revisor' : 'badge-primary' ?>">
@@ -300,6 +309,18 @@ foreach ($roles as $r) {
                     <input type="text" id="phone" name="phone" class="form-control" placeholder="<?= _e('admin.users.field_phone_ph') ?>">
                 </div>
             </div>
+
+            <?php if (!empty($activeLocations)): ?>
+                <div class="form-group mb-none">
+                    <label for="create_user_location_id"><?= _e('admin.users.field_location') ?></label>
+                    <select id="create_user_location_id" name="location_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('admin.users.field_location_none') ?></option>
+                        <?php foreach ($activeLocations as $locOpt): ?>
+                            <option value="<?= (int) $locOpt->id ?>"><?= e($locOpt->fullPath) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            <?php endif; ?>
 
             <div class="form-group mb-none">
                 <label for="password"><?= _e('admin.users.field_password_create') ?></label>

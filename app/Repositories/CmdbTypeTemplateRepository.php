@@ -15,7 +15,8 @@ use PDOException;
 
 class CmdbTypeTemplateRepository
 {
-    private const FULL_COLUMNS = '`id`, `ci_type`, `label`, `icon`, `is_system`, `schema_definition`, `ci_number_pattern`, `ci_number_reset_period`, `ci_number_allow_manual`, `asset_tag_pattern`, `asset_tag_reset_period`, `asset_tag_counter_scope`, `asset_tag_allow_manual`, `asset_tag_auto_channels`, `created_at`, `updated_at`';
+    private const FULL_COLUMNS = '`id`, `ci_type`, `label`, `icon`, `is_system`, `supports_personal_assignment`, `schema_definition`, `ci_number_pattern`, `ci_number_reset_period`, `ci_number_allow_manual`, `asset_tag_pattern`, `asset_tag_reset_period`, `asset_tag_counter_scope`, `asset_tag_allow_manual`, `asset_tag_auto_channels`, `created_at`, `updated_at`';
+    private const CUSTOM_TYPE_COLUMNS = '`id`, `ci_type`, `label`, `icon`, `is_system`, `schema_definition`, `ci_number_pattern`, `ci_number_reset_period`, `ci_number_allow_manual`, `asset_tag_pattern`, `asset_tag_reset_period`, `asset_tag_counter_scope`, `asset_tag_allow_manual`, `asset_tag_auto_channels`, `created_at`, `updated_at`';
     private const NUMBERING_COLUMNS = '`id`, `ci_type`, `schema_definition`, `ci_number_pattern`, `ci_number_reset_period`, `ci_number_allow_manual`, `asset_tag_pattern`, `asset_tag_reset_period`, `asset_tag_counter_scope`, `asset_tag_allow_manual`, `asset_tag_auto_channels`, `created_at`, `updated_at`';
     private const LEGACY_COLUMNS = '`id`, `ci_type`, `schema_definition`, `created_at`, `updated_at`';
 
@@ -30,6 +31,7 @@ class CmdbTypeTemplateRepository
     {
         $stmt = $this->queryWithColumnFallback(
             "SELECT " . self::FULL_COLUMNS . " FROM `cmdb_type_templates` ORDER BY `id` ASC",
+            "SELECT " . self::CUSTOM_TYPE_COLUMNS . " FROM `cmdb_type_templates` ORDER BY `id` ASC",
             "SELECT " . self::NUMBERING_COLUMNS . " FROM `cmdb_type_templates` ORDER BY `id` ASC",
             "SELECT " . self::LEGACY_COLUMNS . " FROM `cmdb_type_templates` ORDER BY `id` ASC",
         );
@@ -56,6 +58,7 @@ class CmdbTypeTemplateRepository
 
         $stmt = $this->prepareAndExecuteWithColumnFallback(
             "SELECT " . self::FULL_COLUMNS . " FROM `cmdb_type_templates` WHERE `ci_type` = :ci_type LIMIT 1",
+            "SELECT " . self::CUSTOM_TYPE_COLUMNS . " FROM `cmdb_type_templates` WHERE `ci_type` = :ci_type LIMIT 1",
             "SELECT " . self::NUMBERING_COLUMNS . " FROM `cmdb_type_templates` WHERE `ci_type` = :ci_type LIMIT 1",
             "SELECT " . self::LEGACY_COLUMNS . " FROM `cmdb_type_templates` WHERE `ci_type` = :ci_type LIMIT 1",
             [':ci_type' => $typeKey],
@@ -186,6 +189,7 @@ class CmdbTypeTemplateRepository
         ?string $label = null,
         ?string $icon = null,
         ?bool $isSystem = null,
+        ?bool $supportsPersonalAssignment = null,
     ): CmdbTypeTemplate {
         $normalizedFields = [];
         foreach ($fields as $field) {
@@ -230,30 +234,34 @@ class CmdbTypeTemplateRepository
 
         $ciPattern = $effectiveCiRule->hasPattern() ? trim((string) $effectiveCiRule->pattern) : null;
         $assetPattern = $effectiveAssetRule->hasPattern() ? trim((string) $effectiveAssetRule->pattern) : null;
+        $effectiveSupportsPersonalAssignment = $supportsPersonalAssignment
+            ?? ($existing?->supportsPersonalAssignment ?? ($type === CiType::WORKSTATION));
 
         if ($existing !== null) {
             $this->executeUpdate(
-                typeKey:            $type->value,
-                label:              $effectiveLabel,
-                icon:               $effectiveIcon,
-                isSystem:           $effectiveIsSystem,
-                schemaJson:         $schemaJson,
-                ciPattern:          $ciPattern,
-                effectiveCiRule:    $effectiveCiRule,
-                assetPattern:       $assetPattern,
-                effectiveAssetRule: $effectiveAssetRule,
+                typeKey:                    $type->value,
+                label:                      $effectiveLabel,
+                icon:                       $effectiveIcon,
+                isSystem:                   $effectiveIsSystem,
+                supportsPersonalAssignment: $effectiveSupportsPersonalAssignment,
+                schemaJson:                 $schemaJson,
+                ciPattern:                  $ciPattern,
+                effectiveCiRule:            $effectiveCiRule,
+                assetPattern:               $assetPattern,
+                effectiveAssetRule:         $effectiveAssetRule,
             );
         } else {
             $this->executeInsert(
-                typeKey:            $type->value,
-                label:              $effectiveLabel,
-                icon:               $effectiveIcon,
-                isSystem:           $effectiveIsSystem,
-                schemaJson:         $schemaJson,
-                ciPattern:          $ciPattern,
-                effectiveCiRule:    $effectiveCiRule,
-                assetPattern:       $assetPattern,
-                effectiveAssetRule: $effectiveAssetRule,
+                typeKey:                    $type->value,
+                label:                      $effectiveLabel,
+                icon:                       $effectiveIcon,
+                isSystem:                   $effectiveIsSystem,
+                supportsPersonalAssignment: $effectiveSupportsPersonalAssignment,
+                schemaJson:                 $schemaJson,
+                ciPattern:                  $ciPattern,
+                effectiveCiRule:            $effectiveCiRule,
+                assetPattern:               $assetPattern,
+                effectiveAssetRule:         $effectiveAssetRule,
             );
         }
 
@@ -264,20 +272,21 @@ class CmdbTypeTemplateRepository
         $resolvedType = CustomCiType::resolve($type->value, $effectiveLabel, $effectiveIcon);
 
         return $this->findByType($resolvedType) ?? new CmdbTypeTemplate(
-            id:                   0,
-            ciType:               $resolvedType,
-            fields:               array_map(fn($f) => CustomFieldDefinitionDto::fromArray($f), $normalizedFields),
-            ciNumberPattern:      $ciPattern,
-            ciNumberResetPeriod:  $effectiveCiRule->resetPeriod,
-            ciNumberAllowManual:  $effectiveCiRule->allowManual,
-            assetTagPattern:      $assetPattern,
-            assetTagResetPeriod:  $effectiveAssetRule->resetPeriod,
-            assetTagCounterScope: $effectiveAssetRule->counterScope,
-            assetTagAllowManual:  $effectiveAssetRule->allowManual,
-            assetTagAutoChannels: $effectiveAssetRule->autoOnAutomatedChannels,
-            label:                $effectiveLabel,
-            icon:                 $effectiveIcon,
-            isSystem:             $effectiveIsSystem,
+            id:                         0,
+            ciType:                     $resolvedType,
+            fields:                     array_map(fn($f) => CustomFieldDefinitionDto::fromArray($f), $normalizedFields),
+            ciNumberPattern:            $ciPattern,
+            ciNumberResetPeriod:        $effectiveCiRule->resetPeriod,
+            ciNumberAllowManual:        $effectiveCiRule->allowManual,
+            assetTagPattern:            $assetPattern,
+            assetTagResetPeriod:        $effectiveAssetRule->resetPeriod,
+            assetTagCounterScope:       $effectiveAssetRule->counterScope,
+            assetTagAllowManual:        $effectiveAssetRule->allowManual,
+            assetTagAutoChannels:       $effectiveAssetRule->autoOnAutomatedChannels,
+            label:                      $effectiveLabel,
+            icon:                       $effectiveIcon,
+            isSystem:                   $effectiveIsSystem,
+            supportsPersonalAssignment: $effectiveSupportsPersonalAssignment,
         );
     }
 
@@ -317,12 +326,55 @@ class CmdbTypeTemplateRepository
         ?string $label,
         ?string $icon,
         bool $isSystem,
+        bool $supportsPersonalAssignment,
         string $schemaJson,
         ?string $ciPattern,
         CmdbNumberingRuleDto $effectiveCiRule,
         ?string $assetPattern,
         CmdbNumberingRuleDto $effectiveAssetRule,
     ): void {
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `cmdb_type_templates`
+                SET `label`                        = :label,
+                    `icon`                         = :icon,
+                    `is_system`                    = :is_system,
+                    `supports_personal_assignment` = :supports_personal_assignment,
+                    `schema_definition`            = :schema_definition,
+                    `ci_number_pattern`            = :ci_number_pattern,
+                    `ci_number_reset_period`       = :ci_number_reset_period,
+                    `ci_number_allow_manual`       = :ci_number_allow_manual,
+                    `asset_tag_pattern`            = :asset_tag_pattern,
+                    `asset_tag_reset_period`       = :asset_tag_reset_period,
+                    `asset_tag_counter_scope`      = :asset_tag_counter_scope,
+                    `asset_tag_allow_manual`       = :asset_tag_allow_manual,
+                    `asset_tag_auto_channels`      = :asset_tag_auto_channels,
+                    `updated_at`                   = UTC_TIMESTAMP()
+                WHERE `ci_type` = :ci_type
+            ");
+            $stmt->execute([
+                ':label'                        => $label,
+                ':icon'                         => $icon,
+                ':is_system'                    => $isSystem ? 1 : 0,
+                ':supports_personal_assignment' => $supportsPersonalAssignment ? 1 : 0,
+                ':schema_definition'            => $schemaJson,
+                ':ci_number_pattern'            => $ciPattern,
+                ':ci_number_reset_period'       => $effectiveCiRule->resetPeriod->value,
+                ':ci_number_allow_manual'       => $effectiveCiRule->allowManual ? 1 : 0,
+                ':asset_tag_pattern'            => $assetPattern,
+                ':asset_tag_reset_period'       => $effectiveAssetRule->resetPeriod->value,
+                ':asset_tag_counter_scope'      => $effectiveAssetRule->counterScope->value,
+                ':asset_tag_allow_manual'       => $effectiveAssetRule->allowManual ? 1 : 0,
+                ':asset_tag_auto_channels'      => $effectiveAssetRule->autoOnAutomatedChannels ? 1 : 0,
+                ':ci_type'                      => $typeKey,
+            ]);
+            return;
+        } catch (PDOException $e) {
+            if (!$this->isMissingOptionalColumnError($e)) {
+                throw $e;
+            }
+        }
+
         try {
             $stmt = $this->pdo->prepare("
                 UPDATE `cmdb_type_templates`
@@ -412,12 +464,43 @@ class CmdbTypeTemplateRepository
         ?string $label,
         ?string $icon,
         bool $isSystem,
+        bool $supportsPersonalAssignment,
         string $schemaJson,
         ?string $ciPattern,
         CmdbNumberingRuleDto $effectiveCiRule,
         ?string $assetPattern,
         CmdbNumberingRuleDto $effectiveAssetRule,
     ): void {
+        try {
+            $stmt = $this->pdo->prepare("
+                INSERT INTO `cmdb_type_templates`
+                    (`ci_type`, `label`, `icon`, `is_system`, `supports_personal_assignment`, `schema_definition`, `ci_number_pattern`, `ci_number_reset_period`, `ci_number_allow_manual`, `asset_tag_pattern`, `asset_tag_reset_period`, `asset_tag_counter_scope`, `asset_tag_allow_manual`, `asset_tag_auto_channels`, `created_at`, `updated_at`)
+                VALUES
+                    (:ci_type, :label, :icon, :is_system, :supports_personal_assignment, :schema_definition, :ci_number_pattern, :ci_number_reset_period, :ci_number_allow_manual, :asset_tag_pattern, :asset_tag_reset_period, :asset_tag_counter_scope, :asset_tag_allow_manual, :asset_tag_auto_channels, UTC_TIMESTAMP(), UTC_TIMESTAMP())
+            ");
+            $stmt->execute([
+                ':ci_type'                      => $typeKey,
+                ':label'                        => $label,
+                ':icon'                         => $icon,
+                ':is_system'                    => $isSystem ? 1 : 0,
+                ':supports_personal_assignment' => $supportsPersonalAssignment ? 1 : 0,
+                ':schema_definition'            => $schemaJson,
+                ':ci_number_pattern'            => $ciPattern,
+                ':ci_number_reset_period'       => $effectiveCiRule->resetPeriod->value,
+                ':ci_number_allow_manual'       => $effectiveCiRule->allowManual ? 1 : 0,
+                ':asset_tag_pattern'            => $assetPattern,
+                ':asset_tag_reset_period'       => $effectiveAssetRule->resetPeriod->value,
+                ':asset_tag_counter_scope'      => $effectiveAssetRule->counterScope->value,
+                ':asset_tag_allow_manual'       => $effectiveAssetRule->allowManual ? 1 : 0,
+                ':asset_tag_auto_channels'      => $effectiveAssetRule->autoOnAutomatedChannels ? 1 : 0,
+            ]);
+            return;
+        } catch (PDOException $e) {
+            if (!$this->isMissingOptionalColumnError($e)) {
+                throw $e;
+            }
+        }
+
         try {
             $stmt = $this->pdo->prepare("
                 INSERT INTO `cmdb_type_templates`
@@ -483,53 +566,41 @@ class CmdbTypeTemplateRepository
         }
     }
 
-    private function queryWithColumnFallback(string $fullSql, string $numberingSql, string $legacySql): \PDOStatement|false
+    private function queryWithColumnFallback(string $fullSql, string $customTypeSql, string $numberingSql, string $legacySql): \PDOStatement|false
     {
-        try {
-            return $this->pdo->query($fullSql);
-        } catch (PDOException $e) {
-            if (!$this->isMissingOptionalColumnError($e)) {
-                throw $e;
+        foreach ([$fullSql, $customTypeSql, $numberingSql] as $sql) {
+            try {
+                return $this->pdo->query($sql);
+            } catch (PDOException $e) {
+                if (!$this->isMissingOptionalColumnError($e)) {
+                    throw $e;
+                }
             }
         }
 
-        try {
-            return $this->pdo->query($numberingSql);
-        } catch (PDOException $e) {
-            if (!$this->isMissingOptionalColumnError($e)) {
-                throw $e;
-            }
-            return $this->pdo->query($legacySql);
-        }
+        return $this->pdo->query($legacySql);
     }
 
     /**
      * @param array<string, mixed> $params
      */
-    private function prepareAndExecuteWithColumnFallback(string $fullSql, string $numberingSql, string $legacySql, array $params): \PDOStatement
+    private function prepareAndExecuteWithColumnFallback(string $fullSql, string $customTypeSql, string $numberingSql, string $legacySql, array $params): \PDOStatement
     {
-        try {
-            $stmt = $this->pdo->prepare($fullSql);
-            $stmt->execute($params);
-            return $stmt;
-        } catch (PDOException $e) {
-            if (!$this->isMissingOptionalColumnError($e)) {
-                throw $e;
+        foreach ([$fullSql, $customTypeSql, $numberingSql] as $sql) {
+            try {
+                $stmt = $this->pdo->prepare($sql);
+                $stmt->execute($params);
+                return $stmt;
+            } catch (PDOException $e) {
+                if (!$this->isMissingOptionalColumnError($e)) {
+                    throw $e;
+                }
             }
         }
 
-        try {
-            $stmt = $this->pdo->prepare($numberingSql);
-            $stmt->execute($params);
-            return $stmt;
-        } catch (PDOException $e) {
-            if (!$this->isMissingOptionalColumnError($e)) {
-                throw $e;
-            }
-            $stmt = $this->pdo->prepare($legacySql);
-            $stmt->execute($params);
-            return $stmt;
-        }
+        $stmt = $this->pdo->prepare($legacySql);
+        $stmt->execute($params);
+        return $stmt;
     }
 
     private function isMissingOptionalColumnError(PDOException $e): bool
@@ -539,6 +610,7 @@ class CmdbTypeTemplateRepository
             || str_contains($msg, 'asset_tag_pattern')
             || str_contains($msg, 'asset_tag_counter_scope')
             || str_contains($msg, 'is_system')
+            || str_contains($msg, 'supports_personal_assignment')
             || str_contains($msg, 'no such column')
             || str_contains($msg, 'unknown column')
             || str_contains($msg, 'invalid column name');

@@ -281,10 +281,12 @@ final readonly class CmdbTemplateController
         $assetNextRaw = trim((string) $request->input('asset_tag_next_counter', ''));
         $assetNextCounter = $assetNextRaw !== '' && is_numeric($assetNextRaw) ? (int) $assetNextRaw : null;
 
+        $supportsPersonalAssignment = (string) $request->input('supports_personal_assignment', '0') === '1';
+
         return new SaveCmdbTypeTemplateDto(
-            ciType:       $ciType,
-            fields:       $fieldsArray,
-            ciNumberRule: new CmdbNumberingRuleDto(
+            ciType:                     $ciType,
+            fields:                     $fieldsArray,
+            ciNumberRule:               new CmdbNumberingRuleDto(
                 pattern:                 $ciPattern !== '' ? $ciPattern : null,
                 resetPeriod:             $ciReset,
                 allowManual:             $ciAllowManual,
@@ -292,7 +294,7 @@ final readonly class CmdbTemplateController
                 autoOnAutomatedChannels: true,
                 nextCounter:             $ciNextCounter,
             ),
-            assetTagRule: new CmdbNumberingRuleDto(
+            assetTagRule:               new CmdbNumberingRuleDto(
                 pattern:                 $assetPattern !== '' ? $assetPattern : null,
                 resetPeriod:             $assetReset,
                 allowManual:             $assetAllowManual,
@@ -300,9 +302,10 @@ final readonly class CmdbTemplateController
                 autoOnAutomatedChannels: $assetAutoChannels,
                 nextCounter:             $assetNextCounter,
             ),
-            label:        $label,
-            icon:         $icon,
-            isNewType:    $isNewType,
+            label:                      $label,
+            icon:                       $icon,
+            isNewType:                  $isNewType,
+            supportsPersonalAssignment: $supportsPersonalAssignment,
         );
     }
 }

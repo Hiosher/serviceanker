@@ -187,6 +187,18 @@ final class UserService
             }
         }
 
+        $resolvedLocationId = $existingUser->locationId;
+        if ($dto->locationIdProvided) {
+            if ($dto->locationId !== null && $dto->locationId > 0) {
+                if ($dto->locationId !== $existingUser->locationId) {
+                    (new LocationService($this->pdo, null, null, $this->clock))->assertActiveLocation($dto->locationId);
+                }
+                $resolvedLocationId = $dto->locationId;
+            } else {
+                $resolvedLocationId = null;
+            }
+        }
+
         $this->pdo->beginTransaction();
         try {
             $this->userRepository->updateProfileAndRole(
@@ -202,6 +214,10 @@ final class UserService
                 mustChangePassword:  $dto->mustChangePassword,
                 nowUtc:              $now,
             );
+
+            if ($dto->locationIdProvided && $resolvedLocationId !== $existingUser->locationId) {
+                $this->userRepository->updateLocationId($dto->userId, $resolvedLocationId, $now);
+            }
 
             // SA-M03: In-TX Post-Check gegen parallele Admin-Herabstufung (TOCTOU-Schutz für MIN_ACTIVE_ADMINS)
             if ($isAdmin && !$willRemainAdmin && $effectiveRoleId !== $existingUser->roleId) {
@@ -267,6 +283,7 @@ final class UserService
                 'role_id'              => $existingUser->roleId,
                 'role_name'            => $existingUser->roleName,
                 'department'           => $existingUser->department,
+                'location_id'          => $existingUser->locationId,
                 'phone'                => $existingUser->phone,
                 'must_change_password' => $existingUser->mustChangePassword,
             ];
@@ -280,6 +297,7 @@ final class UserService
                 'role_name'                   => ($effectiveRoleId === $targetRole->id ? $targetRole->name : $existingUser->roleName),
                 'pending_dual_control_role'   => $roleAssignmentRequested ? $targetRole->name : null,
                 'department'                  => $dto->department !== '' ? $dto->department : null,
+                'location_id'                 => $resolvedLocationId,
                 'phone'                       => $dto->phone !== '' ? $dto->phone : null,
                 'must_change_password'        => $dto->mustChangePassword,
                 'password_changed'            => $passwordHash !== null,
@@ -310,6 +328,64 @@ final class UserService
         }
 
         return $updated;
+    }
+
+    /**
+     * Selbstpflege des eigenen Arbeitsplatz-Standorts durch den Benutzer unter `/profile` (F-126).
+     * Schreibgeschützte Revisoren werden fail-closed abgewiesen; nur aktive Standorte oder `null` sind zulässig.
+     */
+    public function updateSelfLocation(\App\DTOs\UpdateUserLocationDto $dto): User
+    {
+        $user = $this->userRepository->findById($dto->userId);
+        if ($user === null || !$user->isActive || $user->isAnonymized) {
+            throw new ValidationException(\App\Core\Translator::trans('portal.messages.profile_load_failed'));
+        }
+
+        if ($user->role === UserRole::REVISOR || $user->roleSlug === 'revisor') {
+            throw new AuthorizationException(\App\Core\Translator::trans('errors.http.403_message'), 403);
+        }
+
+        $targetLocationId = $dto->locationId !== null && $dto->locationId > 0 ? $dto->locationId : null;
+        $resolvedLocation = null;
+        if ($targetLocationId !== null) {
+            $resolvedLocation = (new LocationService($this->pdo, null, null, $this->clock))->assertActiveLocation($targetLocationId);
+        }
+
+        if ($targetLocationId === $user->locationId) {
+            return $user;
+        }
+
+        $now = $this->clock->now();
+        $this->pdo->beginTransaction();
+        try {
+            $this->userRepository->updateLocationId($user->id, $targetLocationId, $now);
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $dto->actorUserId > 0 ? $dto->actorUserId : $user->id,
+                entityType:  'user',
+                entityId:    $user->id,
+                action:      'user_self_location_updated',
+                oldValues:   [
+                    'location_id'   => $user->locationId,
+                    'location_path' => $user->locationPath,
+                ],
+                newValues:   [
+                    'location_id'   => $targetLocationId,
+                    'location_path' => $resolvedLocation?->fullPath,
+                ],
+                ipAddress:   $dto->ipAddress !== '' ? $dto->ipAddress : null,
+                userAgent:   $dto->userAgent !== '' ? $dto->userAgent : null,
+            ));
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return $this->userRepository->findById($user->id) ?? $user;
     }
 
     /**

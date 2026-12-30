@@ -577,6 +577,8 @@ return [
             'field_device_type_key_hint'      => 'Wird automatisch aus der Bezeichnung erzeugt. Nach dem Anlegen nicht mehr änderbar.',
             'field_device_type_key_immutable' => 'Der technische Schlüssel kann nach der Erstellung nicht geändert werden.',
             'field_device_type_icon'          => 'Symbol (Icon) *',
+            'field_supports_personal_assignment'      => 'Persönliche Geräte-Zuordnung hervorheben (z. B. Arbeitsplatz-Hardware)',
+            'field_supports_personal_assignment_hint' => 'Kennzeichnet diesen Gerätetyp als typischerweise einzelnen Benutzern zugeordnet (z. B. Notebook, Smartphone, Monitor).',
             'ci_type_option_existing'         => '{label} ({value}) – Vorlage vorhanden',
             'ci_type_option'                  => '{label} ({value})',
             'field_badge_numbered'            => 'Feld #{number}',

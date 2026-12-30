@@ -1072,7 +1072,35 @@ class UserRepository
             totpRecoveryCodesHash: isset($row['totp_recovery_codes_hash']) && $row['totp_recovery_codes_hash'] !== '' ? (string) $row['totp_recovery_codes_hash'] : null,
             locale:              isset($row['locale']) && trim((string) $row['locale']) !== '' ? trim((string) $row['locale']) : null,
             roleSlug:            $resolvedRoleSlug,
+            locationId:          isset($row['location_id']) && $row['location_id'] !== null && (int) $row['location_id'] > 0
+                ? (int) $row['location_id']
+                : null,
+            locationPath:        isset($row['location_path']) && trim((string) $row['location_path']) !== ''
+                ? trim((string) $row['location_path'])
+                : null,
         );
+    }
+
+    public function updateLocationId(int $userId, ?int $locationId, DateTimeImmutable $nowUtc): void
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `users`
+                SET `location_id` = :location_id,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':location_id' => $locationId !== null && $locationId > 0 ? $locationId : null,
+                ':updated_at'  => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+                ':id'          => $userId,
+            ]);
+        } catch (\PDOException $e) {
+            $msg = strtolower($e->getMessage());
+            if (!str_contains($msg, 'location_id') && !str_contains($msg, 'no such column') && !str_contains($msg, 'unknown column')) {
+                throw $e;
+            }
+        }
     }
 
     public function findByOidcSub(string $sub): ?User
@@ -1450,6 +1478,18 @@ class UserRepository
      */
     private function hydrate(array $row): User
     {
+        $locId = isset($row['location_id']) && $row['location_id'] !== null ? (int) $row['location_id'] : 0;
+        if ($locId > 0 && empty($row['location_path'])) {
+            try {
+                $locRepo = new LocationRepository($this->pdo);
+                $paths = $locRepo->resolveFullPathsByIds([$locId]);
+                if (isset($paths[$locId])) {
+                    $row['location_path'] = $paths[$locId];
+                }
+            } catch (\Throwable) {
+                // Tolerieren falls Minimal-Testschema ohne locations-Tabelle
+            }
+        }
         return self::hydrateUser($row, $this->utc);
     }
 }

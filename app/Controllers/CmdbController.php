@@ -12,10 +12,12 @@ use App\Core\Session;
 use App\Core\SystemClock;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AssignCiUserDto;
 use App\DTOs\Contract\RecordAssetDisposalDto;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\PaginationDto;
+use App\DTOs\UnassignCiUserDto;
 use App\DTOs\UpdateCiAccessControlDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemStatusDto;
@@ -59,11 +61,13 @@ use App\Repositories\VulnerabilitySlaPolicyRepository;
 use App\Services\AssetDisposalService;
 use App\Services\AssetLabelService;
 use App\Services\AuditLoggerService;
+use App\Services\CiAssignmentService;
 use App\Services\CiDriftDetectionService;
 use App\Services\CmdbService;
 use App\Services\ContractService;
 use App\Services\EmailTemplateService;
 use App\Services\IrmCertificationScheduleService;
+use App\Services\LocationService;
 use App\Services\ModuleManagementService;
 use App\Services\NotificationPreferenceService;
 use App\Services\SbomImportService;
@@ -99,37 +103,73 @@ final readonly class CmdbController
             return;
         }
 
-        $typeRaw   = trim((string) $request->input('type', ''));
-        $statusRaw = trim((string) $request->input('status', ''));
-        $search    = trim((string) $request->input('q', ''));
+        $typeRaw       = trim((string) $request->input('type', ''));
+        $statusRaw     = trim((string) $request->input('status', ''));
+        $search        = trim((string) $request->input('q', ''));
+        $locationRaw   = trim((string) $request->input('location_id', ''));
+        $assignmentRaw = trim((string) $request->input('assignment', ''));
 
         $type   = $typeRaw !== '' ? $this->cmdbService->resolveCiType($typeRaw) : null;
         $status = $statusRaw !== '' ? CiStatus::tryFrom($statusRaw) : null;
+        $locationId = ($locationRaw !== '' && is_numeric($locationRaw) && (int) $locationRaw > 0) ? (int) $locationRaw : null;
 
-        $totalCis = $this->cmdbService->countCis($type, $status, $search !== '' ? $search : null);
+        $assignedUserId = null;
+        $assignmentStatus = null;
+        if ($assignmentRaw === 'assigned' || $assignmentRaw === 'unassigned') {
+            $assignmentStatus = $assignmentRaw;
+        } elseif (str_starts_with($assignmentRaw, 'user:')) {
+            $uPart = substr($assignmentRaw, 5);
+            if (is_numeric($uPart) && (int) $uPart > 0) {
+                $assignedUserId = (int) $uPart;
+            }
+        }
+
+        $totalCis = $this->cmdbService->countCis(
+            type:             $type,
+            status:           $status,
+            search:           $search !== '' ? $search : null,
+            locationId:       $locationId,
+            assignedUserId:   $assignedUserId,
+            assignmentStatus: $assignmentStatus,
+        );
         $pagination = PaginationDto::fromRequest(
             request:         $request,
             totalItems:      $totalCis,
             basePath:        '/cmdb',
             queryParams:     [
-                'type'   => $typeRaw,
-                'status' => $statusRaw,
-                'q'      => $search,
+                'type'        => $typeRaw,
+                'status'      => $statusRaw,
+                'q'           => $search,
+                'location_id' => $locationId !== null ? (string) $locationId : '',
+                'assignment'  => $assignmentRaw,
             ],
             autoModeEnabled: true,
             viewportKey:     'cmdb',
         );
 
         $cis = $this->cmdbService->getAllCis(
-            $type,
-            $status,
-            $search !== '' ? $search : null,
-            $pagination->limit(),
-            $pagination->offset(),
+            type:             $type,
+            status:           $status,
+            search:           $search !== '' ? $search : null,
+            limit:            $pagination->limit(),
+            offset:           $pagination->offset(),
+            locationId:       $locationId,
+            assignedUserId:   $assignedUserId,
+            assignmentStatus: $assignmentStatus,
         );
         $positions = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
         $numberPreviews = $this->cmdbService->getAllNumberPreviews();
+
+        $locations = [];
+        $activeUsers = [];
+        try {
+            $pdo = Database::getConnection();
+            $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            $activeUsers = (new UserRepository($pdo))->findAllActive();
+        } catch (Throwable) {
+            // Tolerant
+        }
 
         View::render('cmdb/index', [
             'pageTitle'             => Translator::trans('cmdb.page_titles.index'),
@@ -138,11 +178,15 @@ final readonly class CmdbController
             'pagination'            => $pagination,
             'selectedType'          => $typeRaw,
             'selectedStatus'        => $statusRaw,
+            'selectedLocationId'    => $locationId,
+            'selectedAssignment'    => $assignmentRaw,
             'search'                => $search,
             'ciTypes'               => $this->cmdbService->getAvailableCiTypes(),
             'ciStatuses'            => CiStatus::cases(),
             'accessControlStatuses' => CiAccessControlStatus::cases(),
             'positions'             => $positions,
+            'locations'             => $locations,
+            'activeUsers'           => $activeUsers,
             'typeTemplates'         => $typeTemplates,
             'numberPreviews'        => $numberPreviews,
         ]);
@@ -176,12 +220,45 @@ final readonly class CmdbController
             || Session::hasPermission('license.view')
             || Session::hasPermission('license.manage');
 
+        $showAllTickets     = (string) $request->input('all_tickets', '') === '1';
+        $showAllChanges     = (string) $request->input('all_changes', '') === '1';
+        $showAllAssignments = (string) $request->input('all_assignments', '') === '1';
+        $showAllRelations   = (string) $request->input('all_relations', '') === '1';
+        $showAllContracts   = (string) $request->input('all_contracts', '') === '1';
+        $expandSection      = trim((string) $request->input('expand', ''));
+
         $relationships = $this->cmdbService->getCiRelationships($id);
         $allCis        = $canViewFullCmdb ? $this->cmdbService->getAllCis() : [];
         [$allowedScIds, $onlyRequesterId, $viewerUserId] = $this->resolveTicketVisibilityScope();
-        $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, 5, $allowedScIds, $onlyRequesterId, $viewerUserId);
+        $recentTicketsLimit = $showAllTickets ? 200 : 10;
+        $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, $recentTicketsLimit, $allowedScIds, $onlyRequesterId, $viewerUserId);
+        $totalTicketsCount = $this->cmdbService->countRecentTicketsForCi($id, $allowedScIds, $onlyRequesterId, $viewerUserId);
         $positions     = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
+
+        $locations = [];
+        $activeUsers = [];
+        $activeAssignment = null;
+        $assignmentHistory = [];
+        $assignmentTotalCount = 0;
+        $assignedUserLocationPath = null;
+        try {
+            $pdo = Database::getConnection();
+            $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            $userRepoForCi = new UserRepository($pdo);
+            if ($canViewFullCmdb) {
+                $activeUsers = $userRepoForCi->findAllActive();
+                $assignService = new CiAssignmentService($pdo);
+                $activeAssignment = $assignService->getActiveAssignment($id);
+                $assignmentTotalCount = $assignService->countHistory($id);
+                $assignmentHistory = $assignService->getHistory($id, $showAllAssignments ? 500 : 10, 0);
+                if ($ci->assignedUserId !== null) {
+                    $assignedUserLocationPath = $userRepoForCi->findById($ci->assignedUserId)?->locationPath;
+                }
+            }
+        } catch (Throwable) {
+            // Tolerant
+        }
 
         $modService = $this->moduleService ?? new ModuleManagementService();
         $isContractModuleActive = $modService->isEnabled(SystemModule::CONTRACT_AND_LICENSE_MANAGEMENT);
@@ -208,19 +285,28 @@ final readonly class CmdbController
             || Session::hasPermission('change.manage');
         $canViewChanges = $isChangeModuleActive && ($canViewAllChanges || Session::hasPermission('change.create'));
         $linkedChanges = [];
+        $totalChangesCount = 0;
         if ($canViewChanges) {
             try {
                 $pdo = Database::getConnection();
                 $changeAllowedSc = $this->resolveChangeVisibilityScope($viewerUserId, $roleSlug);
-                $linkedChanges = (new ChangeManagementRepository($pdo))->findChangesForCi(
+                $changeRepo = new ChangeManagementRepository($pdo);
+                $linkedChanges = $changeRepo->findChangesForCi(
                     ciId:                    $id,
-                    limit:                   15,
+                    limit:                   $showAllChanges ? 200 : 10,
+                    allowedServiceCenterIds: $changeAllowedSc,
+                    viewerUserId:            $viewerUserId,
+                    onlyRequester:           !$canViewAllChanges
+                );
+                $totalChangesCount = $changeRepo->countChangesForCi(
+                    ciId:                    $id,
                     allowedServiceCenterIds: $changeAllowedSc,
                     viewerUserId:            $viewerUserId,
                     onlyRequester:           !$canViewAllChanges
                 );
             } catch (Throwable) {
                 $linkedChanges = [];
+                $totalChangesCount = 0;
             }
         }
 
@@ -242,6 +328,7 @@ final readonly class CmdbController
         $sbomDoc = trim((string) $request->input('sbom_doc', ''));
         $hasEnabledOsvFeed = false;
         $openVulnerabilities = [];
+        $openVulnTotalCount = 0;
         try {
             $pdo = Database::getConnection();
             $compRepo = new CiSoftwareComponentRepository($pdo);
@@ -306,11 +393,13 @@ final readonly class CmdbController
                 $vulnAccess = new VulnerabilityAccessService(new ServiceCenterRepository($pdo), new CmdbRepository($pdo));
                 $allowedSc = $vulnAccess->resolveAllowedServiceCenterIds($userId, $roleSlug, $perms);
                 $ownedCis = $vulnAccess->resolveOwnedCiIdsForScope($userId, $roleSlug, $perms);
-                $openVulnerabilities = (new VulnerabilityFindingRepository($pdo))->search(
-                    new VulnerabilityFindingFilterDto(status: 'active', ciId: $id, page: 1, perPage: 25),
+                $vulnSearchRes = (new VulnerabilityFindingRepository($pdo))->search(
+                    new VulnerabilityFindingFilterDto(status: 'active', ciId: $id, page: 1, perPage: 10),
                     $allowedSc,
                     $ownedCis
-                )['items'];
+                );
+                $openVulnerabilities = $vulnSearchRes['items'];
+                $openVulnTotalCount = (int) ($vulnSearchRes['total'] ?? count($openVulnerabilities));
             }
         } catch (Throwable) {
             $softwareComponents = [];
@@ -411,6 +500,18 @@ final readonly class CmdbController
             'relationships'            => $relationships,
             'allCis'                   => $allCis,
             'recentTickets'            => $recentTickets,
+            'totalTicketsCount'        => $totalTicketsCount,
+            'showAllTickets'           => $showAllTickets,
+            'locations'                => $locations,
+            'activeUsers'              => $activeUsers,
+            'activeAssignment'         => $activeAssignment,
+            'assignmentHistory'        => $assignmentHistory,
+            'assignmentTotalCount'     => $assignmentTotalCount,
+            'showAllAssignments'       => $showAllAssignments,
+            'assignedUserLocationPath' => $assignedUserLocationPath,
+            'showAllRelations'         => $showAllRelations,
+            'showAllContracts'         => $showAllContracts,
+            'expandSection'            => $expandSection,
             'relationTypes'            => CiRelationType::cases(),
             'ciTypes'                  => $this->cmdbService->getAvailableCiTypes(),
             'ciStatuses'               => CiStatus::cases(),
@@ -425,6 +526,8 @@ final readonly class CmdbController
             'isChangeModuleActive'     => $isChangeModuleActive,
             'canViewChanges'           => $canViewChanges,
             'linkedChanges'            => $linkedChanges,
+            'totalChangesCount'        => $totalChangesCount,
+            'showAllChanges'           => $showAllChanges,
             'isVulnModuleActive'       => $isVulnModuleActive,
             'canManageSbom'            => $canManageSbom,
             'canViewVulnerabilities'   => $canViewVulnerabilities,
@@ -440,6 +543,8 @@ final readonly class CmdbController
             'sbomEco'                  => $sbomEco,
             'sbomDoc'                  => $sbomDoc,
             'openVulnerabilities'      => $openVulnerabilities,
+            'openVulnTotalCount'       => $openVulnTotalCount,
+            'canViewFullCmdb'          => $canViewFullCmdb,
             'isIrmModuleActive'        => $isIrmModuleActive,
             'canViewIrmConnectors'     => $canViewIrmConnectors,
             'canManageIrmConnectors'   => $canManageIrmConnectors,
@@ -933,6 +1038,15 @@ final readonly class CmdbController
         $positions = $this->cmdbService->getAllOrgPositions();
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
         $numberPreviews = $this->cmdbService->getAllNumberPreviews();
+        $locations = [];
+        $activeUsers = [];
+        try {
+            $pdo = Database::getConnection();
+            $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            $activeUsers = (new UserRepository($pdo))->findAllActive();
+        } catch (Throwable) {
+            // Tolerant
+        }
 
         View::render('cmdb/edit', [
             'pageTitle'             => Translator::trans('cmdb.page_titles.edit', ['name' => $ci->name]),
@@ -941,6 +1055,8 @@ final readonly class CmdbController
             'ciStatuses'            => CiStatus::cases(),
             'accessControlStatuses' => CiAccessControlStatus::cases(),
             'positions'             => $positions,
+            'locations'             => $locations,
+            'activeUsers'           => $activeUsers,
             'typeTemplates'         => $typeTemplates,
             'numberPreviews'        => $numberPreviews,
         ]);
@@ -984,6 +1100,12 @@ final readonly class CmdbController
             $acStatus = CiAccessControlStatus::tryFrom(trim((string) $request->input('access_control_status', 'unknown')))
                 ?? CiAccessControlStatus::UNKNOWN;
 
+            $locRaw = $request->input('location_id');
+            $locationId = ($locRaw !== null && $locRaw !== '' && is_numeric($locRaw) && (int) $locRaw > 0) ? (int) $locRaw : null;
+            $assignedRaw = $request->input('assigned_user_id');
+            $assignedUserId = ($assignedRaw !== null && $assignedRaw !== '' && is_numeric($assignedRaw) && (int) $assignedRaw > 0) ? (int) $assignedRaw : null;
+            $assignmentNote = trim((string) $request->input('assignment_note', '')) ?: null;
+
             $dto = new CreateConfigurationItemDto(
                 ciNumber:                 trim((string) $request->input('ci_number', '')),
                 name:                     trim((string) $request->input('name', '')),
@@ -999,6 +1121,9 @@ final readonly class CmdbController
                 technicalOwnerPositionId: $toPosId,
                 accessManagerPositionId:  $amPosId,
                 accessControlStatus:      $acStatus,
+                locationId:               $locationId,
+                assignedUserId:           $assignedUserId,
+                assignmentNote:           $assignmentNote,
             );
 
             $createdRes = $this->cmdbService->createCiWithRecorrelation($dto, $userId);
@@ -1056,6 +1181,14 @@ final readonly class CmdbController
             $acReasonRaw = trim((string) $request->input('access_control_change_reason', ''));
             $generateAssetTag = (string) $request->input('generate_asset_tag', '') === '1';
 
+            $locRaw = $request->input('location_id');
+            $locationIdProvided = $request->has('location_id');
+            $locationId = ($locRaw !== null && $locRaw !== '' && is_numeric($locRaw) && (int) $locRaw > 0) ? (int) $locRaw : null;
+            $assignedRaw = $request->input('assigned_user_id');
+            $assignedUserIdProvided = $request->has('assigned_user_id');
+            $assignedUserId = ($assignedRaw !== null && $assignedRaw !== '' && is_numeric($assignedRaw) && (int) $assignedRaw > 0) ? (int) $assignedRaw : null;
+            $assignmentNote = trim((string) $request->input('assignment_note', '')) ?: null;
+
             $dto = new UpdateConfigurationItemDto(
                 id:                        $ciId,
                 ciNumber:                  trim((string) $request->input('ci_number', '')),
@@ -1073,6 +1206,11 @@ final readonly class CmdbController
                 accessControlStatus:       $acStatus,
                 accessControlChangeReason: $acReasonRaw !== '' ? $acReasonRaw : null,
                 generateAssetTag:          $generateAssetTag,
+                locationId:                $locationId,
+                locationIdProvided:        $locationIdProvided,
+                assignedUserId:            $assignedUserId,
+                assignedUserIdProvided:    $assignedUserIdProvided,
+                assignmentNote:            $assignmentNote,
             );
 
             $updatedRes = $this->cmdbService->updateCiWithRecorrelation($dto, $userId);
@@ -1086,6 +1224,76 @@ final readonly class CmdbController
         }
 
         Response::redirect("/cmdb/{$ciId}");
+    }
+
+    /**
+     * Weist ein CI persönlich einem aktiven Benutzer zu oder weist es atomar um (F-126).
+     */
+    public function assignUser(Request $request, string $id): void
+    {
+        if (Session::isReadOnlyRevisor() || !Session::hasPermission('cmdb.manage')) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_access_denied'));
+            return;
+        }
+
+        $ciId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $targetUserId = (int) $request->input('assigned_user_id', 0);
+        $note = trim((string) $request->input('assignment_note', '')) ?: null;
+
+        try {
+            $assignService = new CiAssignmentService(Database::getConnection());
+            $assignment = $assignService->assignCiToUser(new AssignCiUserDto(
+                ciId:        $ciId,
+                userId:      $targetUserId,
+                note:        $note,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('cmdb.assignments.messages.assigned', [
+                'user' => $assignment->userDisplayName,
+            ]));
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('cmdb.assignments.messages.error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect("/cmdb/{$ciId}?expand=ci-personal-assignment#ci-personal-assignment");
+    }
+
+    /**
+     * Erfasst die Rücknahme einer persönlichen CI-Zuordnung (F-126).
+     */
+    public function unassignUser(Request $request, string $id): void
+    {
+        if (Session::isReadOnlyRevisor() || !Session::hasPermission('cmdb.manage')) {
+            Response::abort($request, 403, Translator::trans('cmdb.messages.ci_access_denied'));
+            return;
+        }
+
+        $ciId = (int) $id;
+        $actorUserId = (int) Session::get('user_id', 0);
+        $note = trim((string) $request->input('return_note', '')) ?: null;
+
+        try {
+            $assignService = new CiAssignmentService(Database::getConnection());
+            $assignService->unassignCiUser(new UnassignCiUserDto(
+                ciId:        $ciId,
+                note:        $note,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            ));
+            Session::flash('success', Translator::trans('cmdb.assignments.messages.unassigned'));
+        } catch (NotFoundException|ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('cmdb.assignments.messages.error', ['message' => $e->getMessage()]));
+        }
+
+        Response::redirect("/cmdb/{$ciId}?expand=ci-personal-assignment#ci-personal-assignment");
     }
 
     /**
@@ -1422,7 +1630,7 @@ final readonly class CmdbController
             return true;
         }
         $userId = (int) Session::get('user_id', 0);
-        return $userId > 0 && $ci->ownerId === $userId;
+        return $userId > 0 && ($ci->ownerId === $userId || $ci->assignedUserId === $userId);
     }
 
     /**

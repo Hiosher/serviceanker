@@ -80,6 +80,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── KpiController.php
 │   │   │   ├── LdapApiController.php
 │   │   │   ├── LlmApiController.php
+│   │   │   ├── LocationApiController.php
 │   │   │   ├── MacroApiController.php
 │   │   │   ├── MailAccountApiController.php
 │   │   │   ├── MailMonitorApiController.php
@@ -118,6 +119,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── KnowledgeBaseController.php
 │   │   ├── LicenseController.php
 │   │   ├── LocaleController.php
+│   │   ├── LocationController.php
 │   │   ├── MajorIncidentController.php
 │   │   ├── OrderController.php
 │   │   ├── PasswordResetController.php
@@ -185,6 +187,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ApplyWorkaroundDto.php
 │   │   ├── Approval/
 │   │   │   └── ApprovalHubSummaryDto.php
+│   │   ├── AssignCiUserDto.php
 │   │   ├── AssignTicketDto.php
 │   │   ├── AssignUserPositionDto.php
 │   │   ├── AuditLogFilterDto.php
@@ -228,6 +231,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CreateIrmProvisioningConnectorDto.php
 │   │   ├── CreateKbArticleDto.php
 │   │   ├── CreateKnownErrorDto.php
+│   │   ├── CreateLocationDto.php
 │   │   ├── CreateMonitoringTokenDto.php
 │   │   ├── CreateOrgPositionDto.php
 │   │   ├── CreateProblemOrChangeDto.php
@@ -444,6 +448,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketStateMachineConfigDto.php
 │   │   ├── TrackDeflectionEventDto.php
 │   │   ├── TransferTicketServiceCenterDto.php
+│   │   ├── UnassignCiUserDto.php
 │   │   ├── UpdateAiTaskConfigDto.php
 │   │   ├── UpdateChangeRequestDto.php
 │   │   ├── UpdateCiAccessControlDto.php
@@ -458,6 +463,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateKbArticleDto.php
 │   │   ├── UpdateLlmConfigDto.php
 │   │   ├── UpdateLocalizationSettingsDto.php
+│   │   ├── UpdateLocationDto.php
 │   │   ├── UpdateMaintenanceScheduleDto.php
 │   │   ├── UpdateOrgPositionDto.php
 │   │   ├── UpdateRoleDto.php
@@ -467,6 +473,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── UpdateTargetImportTemplateDto.php
 │   │   ├── UpdateUserDto.php
 │   │   ├── UpdateUserLocaleDto.php
+│   │   ├── UpdateUserLocationDto.php
 │   │   ├── UpdateWebhookSubscriptionDto.php
 │   │   ├── UploadedFileDto.php
 │   │   ├── UserNotificationPreferencesDto.php
@@ -594,6 +601,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── LdapSyncStatus.php
 │   │   ├── LicenseModel.php
 │   │   ├── LlmProvider.php
+│   │   ├── LocationType.php
 │   │   ├── MacroActionType.php
 │   │   ├── MailAuthCheckMode.php
 │   │   ├── MailPostProcessAction.php
@@ -744,6 +752,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiSoftwareComponent.php
 │   │   ├── CiTopologyEdge.php
 │   │   ├── CiTopologyNode.php
+│   │   ├── CiUserAssignment.php
 │   │   ├── CmdbApiKey.php
 │   │   ├── CmdbExternalConnector.php
 │   │   ├── CmdbSyncConflict.php
@@ -778,6 +787,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── LdapUserRecord.php
 │   │   ├── LicenseAssignment.php
 │   │   ├── LlmConfiguration.php
+│   │   ├── Location.php
 │   │   ├── MailAccount.php
 │   │   ├── MailCenterProfile.php
 │   │   ├── MailIngestLog.php
@@ -875,6 +885,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CiPolicyRepository.php
 │   │   ├── CiSoftwareComponentRepository.php
 │   │   ├── CiTopologyRepository.php
+│   │   ├── CiUserAssignmentRepository.php
 │   │   ├── CmdbApiKeyRepository.php
 │   │   ├── CmdbExternalConnectorRepository.php
 │   │   ├── CmdbNumberSequenceRepository.php
@@ -898,6 +909,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── LdapConfigRepository.php
 │   │   ├── LdapGroupMappingRepository.php
 │   │   ├── LlmConfigurationRepository.php
+│   │   ├── LocationRepository.php
 │   │   ├── MailAccountRepository.php
 │   │   ├── MailCenterProfileRepository.php
 │   │   ├── MailMonitorRepository.php
@@ -973,6 +985,7 @@ serviceanker/                       # Repository-Root
 │       ├── ChangeManagementService.php
 │       ├── ChangeTemplateService.php
 │       ├── ChangeWorkflowService.php
+│       ├── CiAssignmentService.php
 │       ├── CiBaselineService.php
 │       ├── CiChangeExecutionService.php
 │       ├── CiDriftDetectionService.php
@@ -1035,6 +1048,7 @@ serviceanker/                       # Repository-Root
 │       │   └── OllamaClient.php
 │       ├── LlmConfigurationService.php
 │       ├── LocaleService.php
+│       ├── LocationService.php
 │       ├── LogRotationService.php
 │       ├── MacroExecutionService.php
 │       ├── MailAccountService.php
@@ -1277,6 +1291,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 103_add_ticket_follow_ups.sql
 │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
 │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
+│   │   ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1381,7 +1396,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   │   ├── 103_add_ticket_follow_ups.sql
 │   │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
-│   │   │   └── 105_irm_internal_connector_dual_control_bridge.sql
+│   │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
+│   │   │   └── 106_add_locations_and_personal_ci_assignments.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1486,7 +1502,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   │   ├── 103_add_ticket_follow_ups.sql
 │   │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
-│   │   │   └── 105_irm_internal_connector_dual_control_bridge.sql
+│   │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
+│   │   │   └── 106_add_locations_and_personal_ci_assignments.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1591,7 +1608,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │       ├── 103_add_ticket_follow_ups.sql
 │   │       ├── 104_add_irm_internal_serviceanker_connector.sql
-│   │       └── 105_irm_internal_connector_dual_control_bridge.sql
+│   │       ├── 105_irm_internal_connector_dual_control_bridge.sql
+│   │       └── 106_add_locations_and_personal_ci_assignments.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1786,6 +1804,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 123-enterprise-scalability-quick-wins.md
 │   │   ├── 124-irm-internal-serviceanker-connector.md
 │   │   ├── 125-irm-serviceanker-connector-dual-control-bridge.md
+│   │   ├── 126-locations-and-personal-ci-assignments.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1853,6 +1872,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── irm.php
 │   │   ├── js.php
 │   │   ├── kb.php
+│   │   ├── locations.php
 │   │   ├── manifest.php
 │   │   ├── navigation.php
 │   │   ├── pdf.php
@@ -1879,6 +1899,7 @@ serviceanker/                       # Repository-Root
 │       ├── irm.php
 │       ├── js.php
 │       ├── kb.php
+│       ├── locations.php
 │       ├── manifest.php
 │       ├── navigation.php
 │       ├── pdf.php
@@ -1923,6 +1944,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── i18n.js
 │   │       │   ├── irm.js
 │   │       │   ├── ldap.js
+│   │       │   ├── locations.js
 │   │       │   ├── major_incidents.js
 │   │       │   ├── modal.js
 │   │       │   ├── portal_profile.js
@@ -2050,6 +2072,7 @@ serviceanker/                       # Repository-Root
 │       ├── LdapIntegrationTest.php
 │       ├── LinuxSbomAndDistroCorrelationTest.php
 │       ├── LocaleAndTranslatorTest.php
+│       ├── LocationAndPersonalCiAssignmentTest.php
 │       ├── LogRotationAndOverflowProtectionTest.php
 │       ├── MailAccountIntegrationTest.php
 │       ├── MailAdministrationAndMonitorTest.php
@@ -2283,6 +2306,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── edit.php
 │   │   ├── index.php
 │   │   └── show.php
+│   ├── locations/
+│   │   └── index.php
 │   ├── maintenance.php
 │   ├── major_incidents/
 │   │   ├── index.php

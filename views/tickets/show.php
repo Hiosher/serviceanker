@@ -1858,6 +1858,9 @@ if ($catalogItem !== null) {
                                     <?php if ($ticket->requesterEmail !== null && $ticket->requesterEmail !== ''): ?>
                                         <?= e($ticket->requesterEmail) ?>
                                     <?php endif; ?>
+                                    <?php if (!empty($requesterLocationPath)): ?>
+                                        <br><?= svg_icon('map-pin') ?> <?= e((string) $requesterLocationPath) ?>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>

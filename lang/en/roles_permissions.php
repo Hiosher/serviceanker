@@ -220,5 +220,7 @@ return [
         'vulnerability__exception__approve'  => 'Approve or reject risk acceptances and exceptions under dual control',
         'vulnerability__settings__manage'    => 'Configure remediation SLAs, public feeds, scanner connectors, and automation rules',
         'vulnerability__report'              => 'Access vulnerability KPIs and export compliance PDF and CSV reports',
+        'location__view'                     => 'View sites, buildings, floors, and rooms',
+        'location__manage'                   => 'Create, edit, deactivate, and delete sites, buildings, floors, and rooms',
     ],
 ];

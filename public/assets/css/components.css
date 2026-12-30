@@ -17777,5 +17777,60 @@ body.has-table-fullscreen .app-scroll-area {
     line-height: 1.35;
 }
 
+/* F-126: Hierarchische Standorte & einklappbare CMDB-Detailkarten */
+.loc-tree-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+}
+
+.loc-depth-1 {
+    padding-left: 1.25rem;
+}
+
+.loc-depth-2 {
+    padding-left: 2.5rem;
+}
+
+.loc-depth-3 {
+    padding-left: 3.75rem;
+}
+
+.loc-tree-icon {
+    color: var(--text-muted);
+    margin-top: 0.1rem;
+    flex-shrink: 0;
+}
+
+.loc-row-inactive {
+    opacity: 0.65;
+}
+
+.cmdb-collapsible-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.cmdb-card-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.cmdb-assignment-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.cmdb-list-footer {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border-color);
+}
+
+
 
 

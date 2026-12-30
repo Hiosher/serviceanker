@@ -150,6 +150,9 @@ Hast du dein Kennwort vergessen, kannst du es selbstständig zurücksetzen:
 
 ### 1.3 Eigenes Profil, Darstellungsmodus (Dark-Mode) & Passwort ändern
 Unter **Mein Profil** (`/profile`, `ProfileController`) sowie direkt im Benutzer-Dropdown oben rechts:
+
+* **Mein Arbeitsplatz / Standort:** Du kannst freiwillig deinen aktuellen Arbeitsplatz-Standort (z. B. *Hauptsitz › Gebäude B › 2. OG › Raum 214*) hinterlegen, ändern oder wieder entfernen. Der Standort unterstützt das Service-Team bei Vor-Ort-Hilfe und erscheint für Bearbeiter direkt in der Melder-Karte eines Tickets.
+* **Meine zugewiesenen Geräte:** Bei aktivem CMDB-Modul siehst du im Profil kompakt alle Geräte, die dir aktuell persönlich zugewiesen sind – inklusive 1-Klick-Einstieg *„Störung melden“* für das jeweilige Gerät.
 * **Stammdaten:** Hier siehst du deinen Benutzernamen, deine E-Mail-Adresse, deine zugewiesene Rolle sowie deine Organisationsposition.
 * **Erscheinungsbild & Darstellung (System / Hell / Dunkel):** Über den dreistufigen Umschalter im aufgeklappten Benutzer-Menü oben rechts oder im Abschnitt *„Erscheinungsbild & Darstellung“* unter `/profile` wechselst du verzögerungsfrei ohne Seiten-Reload zwischen **System** (Standard – folgt automatisch der Hell-/Dunkel-Einstellung deines Betriebssystems), **Hell** und **Dunkel** (kontraststarkes Slate-Dark-Theme). Das zentral konfigurierte Corporate-Farbschema wird dabei automatisch über `AppearanceController` (`/appearance/custom-scheme.css`) geladen. Druckansichten und PDF-Dossiers werden automatisch immer im hellen Drucklayout ausgegeben.
 * **Anzeigesprache wechseln (`LocaleController`, `POST /locale`):** ServiceAnker steht standardmäßig auf Deutsch und Englisch bereit (abhängig von den durch die Administration freigegebenen Sprachen). Du kannst deine persönliche Anzeigesprache jederzeit direkt im Benutzer-Dropdown, unter *„Mein Profil → Sprache & Region“*, auf der Anmeldeseite oder im Demo-Banner umschalten. Die Auswahl wird für angemeldete Konten dauerhaft gespeichert (im Demo- und Prüfmodus isoliert per Session/Cookie) und steuert neben der Oberfläche auch Datums-/Zahlenformate, persönliche E-Mail-Benachrichtigungen, interaktive PDF-/CSV-Exporte sowie KI-Antwortentwürfe.
@@ -222,6 +225,7 @@ Zur Orientierung für Anwender und Entwickler bildet die folgende Übersicht die
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset-Inventar** | `/cmdb/*` | `CmdbController` | Agent, Teamlead, Asset Manager |
+| **Standorte & Räume** | `/locations` | `LocationController` | Agent, Teamlead, Asset Manager, Facility Management (Custom-Rolle), Revisor, Admin |
 | **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Asset Manager, Approver, Revisor, Admin |
 | **Identity & Rights Management (IRM)** | `/irm/request`, `/irm/my-access`, `/irm/team-access`, `/irm/entitlements`, `/irm/entitlements/connectors`, `/irm/positions` (Fallback bei deaktiviertem IRM: `/admin/settings/positions`), `/irm/actual-entitlements`, `/irm/certification`, `/irm/queue` | `AccessRequestController`, `EntitlementController`, `ProvisioningConnectorController`, `PositionController`, `TargetSystemImportController`, `CertificationController`, `ProvisioningQueueController` | Requester, Approver, Agent, Teamlead, Revisor, Admin |
 | **IT-Vertragsmanagement** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
@@ -883,6 +887,9 @@ Das Modul für Vertragsmanagement und Software-Lizenz-Compliance erweitert Servi
 * **Zuweisungen:** In der Detailansicht (`/licenses/{id}`) weist du Lizenzen flexibel benannten Benutzern oder Endgeräten (CIs) zu.
 
 ### 10.3.3 Revisionssicherer DIN 66399 Entsorgungsnachweis (`CmdbController`, `/cmdb/{id}`)
+
+> **Hinweis zu Standorten, persönlicher Zuordnung & kompakter Detailansicht:**  
+> Über den eigenständigen Menüpunkt **Standorte & Räume** (`/locations`, `LocationController`) werden Standorte, Gebäude, Etagen und Räume zentral gepflegt — inklusive **Standort- und Gebäude-Vorfilter** (zur schnellen Eingrenzung großer Baumstrukturen), einheitlicher Seiten-Paginierung (`Auto / 25 / 50 / 100`) und **Tabellen-Vollbildmodus** — und können CIs sowie Benutzern zugeordnet werden (inkl. hierarchischem Filter im CMDB-Inventar). Arbeitsplatz-Geräte lassen sich direkt am CI einem aktiven Benutzer persönlich zuweisen, umzuweisen oder zurücknehmen; die zugehörige **Ausgabehistorie** ist direkt in der CI-Detailansicht (`/cmdb/{id}`) für berechtigte Bearbeiter einsehbar. Zur besseren Übersicht starten alle verknüpften Detail-Karten auf `/cmdb/{id}` standardmäßig eingeklappt mit Zähler-/Status-Badges (inkl. *„Alle auf-/einklappen“*) und laden wachsende Tabellen wie verknüpfte Tickets, Changes, Schwachstellen und die Ausgabehistorie initial auf die **10 aktuellsten Einträge** begrenzt mit Option zum Einblenden aller Datensätze.
 * **Asset-Ausmusterung:** In der CMDB-Detailansicht eines CIs (`/cmdb/{id}`) steht autorisierten Bearbeitern die Aktion **„DIN 66399 Ausmusterung“** zur Verfügung.
 * **Zertifikatshinterlegung:** Unter Angabe von Entsorgungsfachbetrieb, Vernichtungszertifikatsnummer und Sicherheitsstufe (z. B. `H-5` für Festplatten/Elektronik) wird das Asset unwiderruflich auf `decommissioned` (Außer Betrieb) gesetzt und im Audit-Trail dokumentiert.
 

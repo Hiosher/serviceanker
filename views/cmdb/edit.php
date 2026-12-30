@@ -145,8 +145,52 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                     <input type="text" id="ip_address" name="ip_address" class="form-control" value="<?= e($ci->ipAddress ?? '') ?>" placeholder="<?= _e('cmdb.form.ip_address_ph') ?>">
                 </div>
                 <div class="form-group mb-none">
-                    <label for="location"><?= _e('cmdb.form.location') ?></label>
-                    <input type="text" id="location" name="location" class="form-control" value="<?= e($ci->location ?? '') ?>" placeholder="<?= _e('cmdb.form.location_ph') ?>">
+                    <label for="location_id"><?= _e('cmdb.form.location_structured') ?></label>
+                    <?php $editLocations = $locations ?? []; ?>
+                    <?php if ($editLocations !== [] || $ci->locationId !== null): ?>
+                        <select id="location_id" name="location_id" class="form-control" data-searchable="true">
+                            <option value=""><?= _e('cmdb.form.location_none') ?></option>
+                            <?php $locFound = false; ?>
+                            <?php foreach ($editLocations as $locOpt): ?>
+                                <?php if ($ci->locationId === $locOpt->id) { $locFound = true; } ?>
+                                <option value="<?= (int) $locOpt->id ?>" <?= $ci->locationId === $locOpt->id ? 'selected' : '' ?>>
+                                    <?= e($locOpt->fullPath) ?>
+                                </option>
+                            <?php endforeach; ?>
+                            <?php if ($ci->locationId !== null && !$locFound && $ci->locationPath !== null): ?>
+                                <option value="<?= (int) $ci->locationId ?>" selected><?= e($ci->locationPath) ?></option>
+                            <?php endif; ?>
+                        </select>
+                        <?php if ($ci->locationId === null && $ci->location !== null && trim($ci->location) !== ''): ?>
+                            <input type="hidden" name="location" value="<?= e($ci->location) ?>">
+                            <small class="form-hint text-muted"><?= _e('cmdb.form.location_legacy_hint', ['value' => $ci->location]) ?></small>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <input type="text" id="location" name="location" class="form-control" value="<?= e($ci->location ?? '') ?>" placeholder="<?= _e('cmdb.form.location_ph') ?>">
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="assigned_user_id"><?= _e('cmdb.form.assigned_user') ?></label>
+                    <select id="assigned_user_id" name="assigned_user_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.assigned_user_none') ?></option>
+                        <?php $assignedFound = false; ?>
+                        <?php foreach (($activeUsers ?? []) as $uOpt): ?>
+                            <?php if ($ci->assignedUserId === $uOpt->id) { $assignedFound = true; } ?>
+                            <option value="<?= (int) $uOpt->id ?>" <?= $ci->assignedUserId === $uOpt->id ? 'selected' : '' ?>>
+                                <?= e($uOpt->fullName()) ?><?= $uOpt->department ? ' (' . e($uOpt->department) . ')' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                        <?php if ($ci->assignedUserId !== null && !$assignedFound && $ci->assignedUserName !== null): ?>
+                            <option value="<?= (int) $ci->assignedUserId ?>" selected><?= e($ci->assignedUserName) ?></option>
+                        <?php endif; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-none">
+                    <label for="assignment_note"><?= _e('cmdb.form.assignment_note') ?></label>
+                    <input type="text" id="assignment_note" name="assignment_note" class="form-control" maxlength="500" placeholder="<?= _e('cmdb.form.assignment_note_ph') ?>">
                 </div>
             </div>
 

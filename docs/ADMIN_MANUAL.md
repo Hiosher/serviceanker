@@ -186,6 +186,7 @@ Die Administrations-Navigation ist klar in vier Bereiche gegliedert: **Service-K
 | **SLA-Profile & Fristen** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB-Vorlagen & API-Keys** | `/admin/cmdb/templates`, `/admin/cmdb/templates/create`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **Externe CMDB-Connectors & Föderierung** | `/admin/cmdb/external` | `ExternalCmdbController` | `can:cmdb.external.manage` / `can:cmdb.external.sync` |
+| **Standorte & Räume (Hierarchie)** | `/locations` | `LocationController` | `can:location.view` / `can:location.manage` (auch delegierbar an Fachbereiche wie Facility Management) |
 | **Change-Deployment-Typen** | `/admin/change-deployment-types` | `DeploymentTypeController` | `can:change.manage` |
 | **Change-Vorlagen** | `/admin/change-templates` | `ChangeTemplateController` | `can:change.manage` |
 | **E-Mail-Administration** | `/admin/mail` (Tabs: Übersicht, Postfächer, Service-Center, Vorlagen, Warteschlange, Einstellungen) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |

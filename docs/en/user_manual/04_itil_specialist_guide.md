@@ -176,8 +176,8 @@ The Configuration Management Database (`CmdbController`, `/cmdb`) maps all IT as
 
 ### 4.1 Searching Assets & Understanding the Detail View
 Under **CMDB** (`/cmdb`):
-* Search the entire IT infrastructure by name, serial number, IP address, or asset tag.
-* The detail view displays hardware specifications, status, location, assigned users, and maintenance contracts.
+* Search the entire IT infrastructure by name, serial number, IP address, asset tag, hierarchical location (including all subordinate buildings, floors, and rooms), and personal assignment status or assigned user.
+* The detail view (`/cmdb/{id}`) immediately displays master data including the hierarchical location and active personal assignment at the top. All linked detail cards (Personal Assignment & Handover History, Relationships, Contracts & Licenses, Linked Tickets, Linked Changes, Security & SBOM, IRM Certification, Connectors) start collapsed with counter badges and can be opened individually or via **"Expand all / Collapse all"**. Growing tables initially load only the 10 most recent entries along with the total count and a **"Show all"** control.
 
 ### 4.2 Linking Assets to Tickets
 * When creating or editing a ticket, select affected CIs in the **Asset / CI** field.
@@ -204,6 +204,11 @@ Under **CMDB** (`/cmdb`):
 * **Drift Cockpit (`/cmdb/drifts`):** Monitors unauthorized configuration changes with 1-click remediation (accept into baseline or revert to target value).
 * **Interactive Topology & Blast Radius (`/cmdb/{id}/topology`):** Native SVG cascade analysis for identifying impacted services and SLAs during outages or planned maintenance.
 * **Health & Policies (`/cmdb/health`):** Central dashboard of configurable CMDB data-quality rules (including filters by severity, rule, and device type, rule management for authorized roles, and manual audit execution).
+
+### 4.7 Locations & Rooms (`LocationController`) & Personal Device Assignment
+* **Hierarchical Location Management (`/locations`):** Independently of the CMDB module, authorized roles (such as Admins, Asset Managers, or Facility Management) manage a 4-level location hierarchy (*Site → Building → Floor → Room*) with tree view, **Site & Building pre-filters** for large inventories, unified pagination (`Auto / 25 / 50 / 100`), **Table Fullscreen Focus Mode**, short code, active/inactive status, and deletion protection whenever child nodes, CIs, or users still reference a location.
+* **Personal Device Assignment & Handover History (`/cmdb/{id}`):** End-user devices such as laptops, smartphones, or monitors can be personally assigned to an individual user. Issue, reassignment, and return events are recorded chronologically with timestamps, notes, and optional return reasons in the visible handover history; decommissioning (including DIN 66399) automatically closes any open personal assignment.
+* **Workplace Location & "My Assigned Devices" (`/profile`):** Every user can voluntarily maintain their workplace location in their profile (with a clear purpose notice for faster on-site support) and review their currently assigned devices including 1-click incident reporting.
 
 ---
 

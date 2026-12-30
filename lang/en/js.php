@@ -1123,4 +1123,10 @@ return [
         'dialog_aria'        => 'Table fullscreen view',
         'loading_failed'     => 'Could not refresh table. Reloading page.',
     ],
+    'locations' => [
+        'modal' => [
+            'create_title' => 'Create New Location',
+            'edit_title'   => 'Edit Location',
+        ],
+    ],
 ];

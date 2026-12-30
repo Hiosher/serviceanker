@@ -107,6 +107,18 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                 <input type="hidden" name="form_schema_json" id="form_schema_json" value="<?= e($initialSchemaJson) ?>">
                 <input type="hidden" name="numbering_section_present" value="1">
 
+                <div class="form-group mb-none">
+                    <label class="radio-inline-label">
+                        <input type="checkbox"
+                               id="supports_personal_assignment"
+                               name="supports_personal_assignment"
+                               value="1"
+                               <?= $template->supportsPersonalAssignment ? 'checked' : '' ?>>
+                        <span><?= _e('admin_templates.cmdb_templates.form.field_supports_personal_assignment') ?></span>
+                    </label>
+                    <small class="form-hint text-muted"><?= _e('admin_templates.cmdb_templates.form.field_supports_personal_assignment_hint') ?></small>
+                </div>
+
                 <?php if ($isCreate || !$isSystemType): ?>
                     <div class="adm-cmdb-type-picker">
                         <div class="grid-two-col">

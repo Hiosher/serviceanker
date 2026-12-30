@@ -132,6 +132,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (document.querySelector('[data-cmdb-health-root="true"]')) {
         importModule('./modules/cmdb_health.js').then((m) => m.initCmdbHealth());
     }
+    if (document.querySelector('[data-locations-root="true"], [data-cmdb-detail-cards="true"]')) {
+        importModule('./modules/locations.js').then((m) => m.initLocationsAndCmdbDetails());
+    }
     if (document.querySelector('[data-contract-cost-toggle="true"], [data-contract-health-root="true"]')) {
         importModule('./modules/contracts.js').then((m) => m.initContracts());
     }

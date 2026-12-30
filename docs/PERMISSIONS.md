@@ -274,6 +274,8 @@ Steuert die Verwaltung von Hardware-, Software-, Netzwerk- und Infrastruktur-Ass
 | **`cmdb.external.manage`** | Externe CMDB-Connectors verwalten und Credentials pflegen | Erlaubt die vollständige Verwaltung externer CMDB-Verbindungen (`/admin/cmdb/external`), das Anlegen/Bearbeiten von Providern (z. B. i-doit), Hinterlegen verschlüsselter API-Tokens und Konfigurieren von Abrufintervallen (F-045). | `admin` |
 | **`cmdb.external.sync`** | Manuelle CMDB-Synchronisation auslösen und Status prüfen | Erlaubt das Auslösen manueller Inbound-Synchronisationen (`POST /admin/cmdb/external/{id}/sync-now`) sowie das Einsehen von Synchronisationsstatus und Verbindungsdiagnosen (F-045). | `teamlead`, `admin` |
 | **`cmdb.external.resolve_conflicts`** | CMDB-Attributkonflikte einsehen und auflösen | Berechtigt zum Einsehen der Konfliktliste (`/admin/cmdb/external/conflicts`) und zur Durchführung manueller Konfliktauflösungen (`local_wins`, `remote_wins`, `ignore`, F-045). | `teamlead`, `admin` |
+| **`location.view`** | Standorte, Gebäude, Etagen und Räume einsehen | Gewährt Lesezugriff auf den modulunabhängigen Bereich **Standorte & Räume** (`/locations`, `LocationController`, F-126) inkl. Hierarchie und Verwendungszählern. | `agent`, `teamlead`, `asset_manager`, `revisor`, `admin` |
+| **`location.manage`** | Standorte, Gebäude, Etagen und Räume anlegen, bearbeiten, deaktivieren und löschen | Erlaubt die vollständige Pflege der Standort-Hierarchie (`POST /locations*`, F-126) – bewusst entkoppelt von `system.settings` und `cmdb.manage`, damit z. B. das Facility Management Standorte über eine eigene Rolle pflegen kann. | `asset_manager`, `admin` |
 
 ---
 
@@ -654,6 +656,8 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 143 | `vulnerability.exception.approve` | `vulnerability` | – | – | ✅ | ✅ | – | – | 🔒 |
 | 144 | `vulnerability.report` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
 | 145 | `vulnerability.settings.manage` | `vulnerability` | – | – | – | – | – | – | ✅ |
+| 146 | `location.view` | `location` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
+| 147 | `location.manage` | `location` | – | – | – | – | – | ✅ | ✅ |
 
 ---
 

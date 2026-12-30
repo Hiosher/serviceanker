@@ -19,5 +19,6 @@ final readonly class SaveCmdbTypeTemplateDto
         public ?string $label = null,
         public ?string $icon = null,
         public bool $isNewType = false,
+        public bool $supportsPersonalAssignment = false,
     ) {}
 }

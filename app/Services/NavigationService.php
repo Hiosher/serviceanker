@@ -380,6 +380,13 @@ final class NavigationService
             }
         }
 
+        // F-126: Eigenständige, modulunabhängige Standortverwaltung (auch für Facility Management ohne CMDB/Admin-Rechte)
+        if ($isAdmin || $this->can('location.view', 'location.manage')) {
+            $groups[] = new NavigationGroupDto('locations', Translator::trans('navigation.groups.locations'), 'building', [
+                new NavigationItemDto(Translator::trans('navigation.items.locations'), '/locations', str_starts_with($path, '/locations')),
+            ], str_starts_with($path, '/locations'));
+        }
+
         if ($contracts && $this->can('contract.view', 'license.view')) {
             $items = [];
             if ($this->can('contract.view')) {

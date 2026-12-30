@@ -40,6 +40,9 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
         <?php if (\App\Core\Session::hasPermission('cmdb.view') || \App\Core\Session::hasPermission('cmdb.policy_manage')): ?>
             <a href="/cmdb/health" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_health') ?></a>
         <?php endif; ?>
+        <?php if (\App\Core\Session::hasPermission('location.view') || \App\Core\Session::hasPermission('location.manage')): ?>
+            <a href="/locations" class="btn btn-outline btn-sm"><?= svg_icon('building') ?> <?= _e('locations.nav_label') ?></a>
+        <?php endif; ?>
         <?php if (\App\Core\Session::hasPermission('cmdb.manage')): ?>
             <a href="/admin/cmdb/templates" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_templates') ?></a>
             <a href="/admin/cmdb/api-keys" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_api_keys') ?></a>
@@ -86,9 +89,44 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
             </select>
         </div>
 
+        <?php
+        $selectedLocationId = $selectedLocationId ?? null;
+        $selectedAssignment = $selectedAssignment ?? '';
+        $locationsList = $locations ?? [];
+        $activeUsersList = $activeUsers ?? [];
+        ?>
+        <?php if ($locationsList !== []): ?>
+            <div class="form-group filter-field">
+                <label for="filter-location"><?= _e('cmdb.index.filter_location_label') ?></label>
+                <select id="filter-location" name="location_id" class="form-control form-control-sm" data-submit-on-change="true">
+                    <option value=""><?= _e('cmdb.index.filter_location_all') ?></option>
+                    <?php foreach ($locationsList as $locOpt): ?>
+                        <option value="<?= (int) $locOpt->id ?>" <?= $selectedLocationId === $locOpt->id ? 'selected' : '' ?>>
+                            <?= e($locOpt->fullPath) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        <?php endif; ?>
+
+        <div class="form-group filter-field">
+            <label for="filter-assignment"><?= _e('cmdb.index.filter_assignment_label') ?></label>
+            <select id="filter-assignment" name="assignment" class="form-control form-control-sm" data-submit-on-change="true">
+                <option value=""><?= _e('cmdb.index.filter_assignment_all') ?></option>
+                <option value="assigned" <?= $selectedAssignment === 'assigned' ? 'selected' : '' ?>><?= _e('cmdb.index.filter_assignment_assigned') ?></option>
+                <option value="unassigned" <?= $selectedAssignment === 'unassigned' ? 'selected' : '' ?>><?= _e('cmdb.index.filter_assignment_unassigned') ?></option>
+                <?php foreach ($activeUsersList as $uOpt): ?>
+                    <?php $uVal = 'user:' . (int) $uOpt->id; ?>
+                    <option value="<?= e($uVal) ?>" <?= $selectedAssignment === $uVal ? 'selected' : '' ?>>
+                        <?= e($uOpt->fullName()) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
         <div class="filter-actions">
             <button type="submit" class="btn btn-secondary btn-sm"><?= svg_icon('search') ?> <?= _e('cmdb.common.btn_filter') ?></button>
-            <?php if ($selectedType !== '' || $selectedStatus !== '' || $search !== ''): ?>
+            <?php if ($selectedType !== '' || $selectedStatus !== '' || $search !== '' || $selectedLocationId !== null || $selectedAssignment !== ''): ?>
                 <a href="/cmdb" class="btn btn-outline btn-sm"><?= _e('cmdb.common.btn_reset') ?></a>
             <?php endif; ?>
         </div>
@@ -105,6 +143,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                     <th><?= _e('cmdb.index.col_name') ?></th>
                     <th><?= _e('cmdb.index.col_type') ?></th>
                     <th><?= _e('cmdb.index.col_status') ?></th>
+                    <th><?= _e('cmdb.index.col_assigned_user') ?></th>
                     <th><?= _e('cmdb.index.col_business_owner') ?></th>
                     <th><?= _e('cmdb.index.col_technical_owner') ?></th>
                     <th><?= _e('cmdb.index.col_access_manager') ?></th>
@@ -116,7 +155,7 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
             <tbody>
                 <?php if (empty($cis)): ?>
                     <tr>
-                        <td colspan="11" class="empty-cell"><?= _e('cmdb.index.empty') ?></td>
+                        <td colspan="12" class="empty-cell"><?= _e('cmdb.index.empty') ?></td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($cis as $ci): ?>
@@ -143,11 +182,18 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                                     <?= e($ci->status->label()) ?>
                                 </span>
                             </td>
+                            <td>
+                                <?php if ($ci->assignedUserName !== null): ?>
+                                    <span class="badge badge-info"><?= svg_icon('user-check') ?> <?= e($ci->assignedUserName) ?></span>
+                                <?php else: ?>
+                                    <span class="text-muted">–</span>
+                                <?php endif; ?>
+                            </td>
                             <td><?= e($ci->getFachverantwortlicherLabel()) ?></td>
                             <td><?= e($ci->getTechnischerVerantwortlicherLabel()) ?></td>
                             <td><?= e($ci->getBerechtigungsmanagerLabel()) ?></td>
                             <td><code><?= e($ci->ipAddress ?? '–') ?></code></td>
-                            <td><?= e($ci->location ?? '–') ?></td>
+                            <td><?= e($ci->displayLocation() ?? '–') ?></td>
                             <td class="text-right cell-nowrap">
                                 <div class="action-group">
                                     <a href="/cmdb/<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.common.btn_details') ?></a>
@@ -259,8 +305,35 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                     <input type="text" id="ip_address" name="ip_address" class="form-control" placeholder="<?= _e('cmdb.form.ip_address_ph') ?>">
                 </div>
                 <div class="form-group mb-none">
-                    <label for="location"><?= _e('cmdb.form.location') ?></label>
-                    <input type="text" id="location" name="location" class="form-control" placeholder="<?= _e('cmdb.form.location_ph') ?>">
+                    <label for="create_location_id"><?= _e('cmdb.form.location_structured') ?></label>
+                    <?php if ($locationsList !== []): ?>
+                        <select id="create_location_id" name="location_id" class="form-control" data-searchable="true">
+                            <option value=""><?= _e('cmdb.form.location_none') ?></option>
+                            <?php foreach ($locationsList as $locOpt): ?>
+                                <option value="<?= (int) $locOpt->id ?>"><?= e($locOpt->fullPath) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php else: ?>
+                        <input type="text" id="location" name="location" class="form-control" placeholder="<?= _e('cmdb.form.location_ph') ?>">
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="create_assigned_user_id"><?= _e('cmdb.form.assigned_user') ?></label>
+                    <select id="create_assigned_user_id" name="assigned_user_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.assigned_user_none') ?></option>
+                        <?php foreach ($activeUsersList as $uOpt): ?>
+                            <option value="<?= (int) $uOpt->id ?>">
+                                <?= e($uOpt->fullName()) ?><?= $uOpt->department ? ' (' . e($uOpt->department) . ')' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-none">
+                    <label for="create_assignment_note"><?= _e('cmdb.form.assignment_note') ?></label>
+                    <input type="text" id="create_assignment_note" name="assignment_note" class="form-control" maxlength="500" placeholder="<?= _e('cmdb.form.assignment_note_ph') ?>">
                 </div>
             </div>
 

@@ -54,6 +54,11 @@ final readonly class ConfigurationItem
         public CiSecurityCriticality $securityCriticality = CiSecurityCriticality::NORMAL,
         public CiNetworkExposure $networkExposure = CiNetworkExposure::INTERNAL,
         public CiAccessControlStatus $accessControlStatus = CiAccessControlStatus::UNKNOWN,
+        public ?int $locationId = null,
+        public ?string $locationPath = null,
+        public ?int $assignedUserId = null,
+        public ?string $assignedUserName = null,
+        public ?string $assignedUserEmail = null,
     ) {}
 
     /**
@@ -151,7 +156,30 @@ final readonly class ConfigurationItem
             accessControlStatus: isset($data['access_control_status']) && is_string($data['access_control_status'])
                 ? (CiAccessControlStatus::tryFrom($data['access_control_status']) ?? CiAccessControlStatus::UNKNOWN)
                 : CiAccessControlStatus::UNKNOWN,
+            locationId: isset($data['location_id']) && $data['location_id'] !== null && (int) $data['location_id'] > 0
+                ? (int) $data['location_id']
+                : null,
+            locationPath: isset($data['location_path']) && trim((string) $data['location_path']) !== ''
+                ? trim((string) $data['location_path'])
+                : null,
+            assignedUserId: isset($data['assigned_user_id']) && $data['assigned_user_id'] !== null && (int) $data['assigned_user_id'] > 0
+                ? (int) $data['assigned_user_id']
+                : null,
+            assignedUserName: isset($data['assigned_user_name']) && trim((string) $data['assigned_user_name']) !== ''
+                ? trim((string) $data['assigned_user_name'])
+                : null,
+            assignedUserEmail: isset($data['assigned_user_email']) && trim((string) $data['assigned_user_email']) !== ''
+                ? trim((string) $data['assigned_user_email'])
+                : null,
         );
+    }
+
+    public function displayLocation(): ?string
+    {
+        if ($this->locationPath !== null && trim($this->locationPath) !== '') {
+            return $this->locationPath;
+        }
+        return $this->location !== null && trim($this->location) !== '' ? $this->location : null;
     }
 
     public function getFachverantwortlicherLabel(): string

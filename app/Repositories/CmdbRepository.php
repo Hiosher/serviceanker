@@ -429,10 +429,19 @@ class CmdbRepository
     }
 
     /**
+     * @param list<int>|null $locationIds
      * @return list<ConfigurationItem>
      */
-    public function findPaged(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null, int $limit = 500, int $offset = 0): array
-    {
+    public function findPaged(
+        CiType|CustomCiType|null $type = null,
+        ?CiStatus $status = null,
+        ?string $search = null,
+        int $limit = 500,
+        int $offset = 0,
+        ?array $locationIds = null,
+        ?int $assignedUserId = null,
+        ?string $assignmentStatus = null,
+    ): array {
         $sql = "
             SELECT " . self::CI_SELECT_FIELDS . "
             FROM `configuration_items` ci
@@ -440,7 +449,7 @@ class CmdbRepository
             WHERE 1=1
         ";
         $params = [];
-        $this->appendCiListFilters($sql, $params, $type, $status, $search);
+        $this->appendCiListFilters($sql, $params, $type, $status, $search, $locationIds, $assignedUserId, $assignmentStatus);
 
         $safeLimit  = max(1, min(1000, $limit));
         $safeOffset = max(0, $offset);
@@ -457,13 +466,21 @@ class CmdbRepository
     }
 
     /**
-     * Zählt Configuration Items mit identischen Filterbedingungen für serverseitige Paginierung (F-101).
+     * Zählt Configuration Items mit identischen Filterbedingungen für serverseitige Paginierung (F-101, F-126).
+     *
+     * @param list<int>|null $locationIds
      */
-    public function countAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): int
-    {
+    public function countAll(
+        CiType|CustomCiType|null $type = null,
+        ?CiStatus $status = null,
+        ?string $search = null,
+        ?array $locationIds = null,
+        ?int $assignedUserId = null,
+        ?string $assignmentStatus = null,
+    ): int {
         $sql = "SELECT COUNT(*) FROM `configuration_items` ci WHERE 1=1";
         $params = [];
-        $this->appendCiListFilters($sql, $params, $type, $status, $search);
+        $this->appendCiListFilters($sql, $params, $type, $status, $search, $locationIds, $assignedUserId, $assignmentStatus);
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
@@ -503,6 +520,7 @@ class CmdbRepository
 
     /**
      * @param array<string, mixed> $params
+     * @param list<int>|null $locationIds
      */
     private function appendCiListFilters(
         string &$sql,
@@ -510,6 +528,9 @@ class CmdbRepository
         CiType|CustomCiType|null $type,
         ?CiStatus $status,
         ?string $search,
+        ?array $locationIds = null,
+        ?int $assignedUserId = null,
+        ?string $assignmentStatus = null,
     ): void {
         if ($type !== null) {
             $sql .= " AND ci.type = :type";
@@ -521,6 +542,29 @@ class CmdbRepository
             $params[':status'] = $status->value;
         }
 
+        if ($locationIds !== null) {
+            if ($locationIds === []) {
+                $sql .= " AND 1=0";
+            } else {
+                $locPlaceholders = [];
+                foreach (array_values($locationIds) as $idx => $locId) {
+                    $ph = ':ci_loc_f_' . $idx;
+                    $locPlaceholders[] = $ph;
+                    $params[$ph] = (int) $locId;
+                }
+                $sql .= " AND ci.location_id IN (" . implode(', ', $locPlaceholders) . ")";
+            }
+        }
+
+        if ($assignedUserId !== null && $assignedUserId > 0) {
+            $sql .= " AND ci.assigned_user_id = :ci_assigned_user_id";
+            $params[':ci_assigned_user_id'] = $assignedUserId;
+        } elseif ($assignmentStatus === 'assigned') {
+            $sql .= " AND ci.assigned_user_id IS NOT NULL";
+        } elseif ($assignmentStatus === 'unassigned') {
+            $sql .= " AND ci.assigned_user_id IS NULL";
+        }
+
         if ($search !== null && trim($search) !== '') {
             $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search));
             $searchTerm = '%' . $escaped . '%';
@@ -530,6 +574,104 @@ class CmdbRepository
             $params[':search3'] = $searchTerm;
             $params[':search4'] = $searchTerm;
             $params[':search5'] = $searchTerm;
+        }
+    }
+
+    public function updateLocationLink(int $ciId, ?int $locationId, ?string $locationText, DateTimeImmutable $nowUtc): void
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `configuration_items`
+                SET `location_id` = :location_id,
+                    `location` = :location,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':location_id' => $locationId !== null && $locationId > 0 ? $locationId : null,
+                ':location'    => $locationText !== null && trim($locationText) !== '' ? mb_substr(trim($locationText), 0, 255, 'UTF-8') : null,
+                ':updated_at'  => $nowUtc->format('Y-m-d H:i:s'),
+                ':id'          => $ciId,
+            ]);
+        } catch (\PDOException $e) {
+            $msg = strtolower($e->getMessage());
+            if (!str_contains($msg, 'location_id') && !str_contains($msg, 'no such column') && !str_contains($msg, 'unknown column')) {
+                throw $e;
+            }
+        }
+    }
+
+    public function updateAssignedUserId(int $ciId, ?int $assignedUserId, DateTimeImmutable $nowUtc): void
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `configuration_items`
+                SET `assigned_user_id` = :assigned_user_id,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':assigned_user_id' => $assignedUserId !== null && $assignedUserId > 0 ? $assignedUserId : null,
+                ':updated_at'       => $nowUtc->format('Y-m-d H:i:s'),
+                ':id'               => $ciId,
+            ]);
+        } catch (\PDOException $e) {
+            $msg = strtolower($e->getMessage());
+            if (!str_contains($msg, 'assigned_user_id') && !str_contains($msg, 'no such column') && !str_contains($msg, 'unknown column')) {
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * Liefert alle persönlich einem Benutzer zugewiesenen CIs (F-126).
+     *
+     * @return list<ConfigurationItem>
+     */
+    public function findAssignedToUser(int $userId, bool $excludeDecommissioned = true): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        try {
+            $sql = "
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE ci.`assigned_user_id` = :user_id
+            ";
+            if ($excludeDecommissioned) {
+                $sql .= " AND ci.`status` <> 'decommissioned'";
+            }
+            $sql .= " ORDER BY ci.`name` ASC, ci.`id` ASC";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute([':user_id' => $userId]);
+            return $this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC));
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    public function clearAssignedUserForUser(int $userId, DateTimeImmutable $nowUtc): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `configuration_items`
+                SET `assigned_user_id` = NULL,
+                    `updated_at` = :updated_at
+                WHERE `assigned_user_id` = :user_id
+            ");
+            $stmt->execute([
+                ':updated_at' => $nowUtc->format('Y-m-d H:i:s'),
+                ':user_id'    => $userId,
+            ]);
+        } catch (\Throwable) {
+            // Tolerieren falls Minimal-Testschema ohne assigned_user_id
         }
     }
 
@@ -1014,6 +1156,53 @@ class CmdbRepository
         $stmt->execute($params);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Zählt sichtbare verknüpfte Tickets eines CIs mit identischer Mandanten-/Vertraulichkeits-Logik (F-126).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    public function countRecentTicketsForCi(
+        int $ciId,
+        ?array $allowedServiceCenterIds = null,
+        ?int $onlyRequesterId = null,
+        ?int $viewerUserId = null,
+    ): int {
+        $where = ['tal.ci_id = :ci_id'];
+        $params = [':ci_id' => $ciId];
+
+        if ($onlyRequesterId !== null) {
+            $where[] = 't.requester_id = :only_req_id';
+            $params[':only_req_id'] = $onlyRequesterId;
+        } elseif ($allowedServiceCenterIds !== null) {
+            $scClauses = ['t.service_center_id IS NULL'];
+            if ($allowedServiceCenterIds !== []) {
+                $placeholders = [];
+                foreach (array_values($allowedServiceCenterIds) as $idx => $scId) {
+                    $key = ':ci_tc_sc_' . $idx;
+                    $placeholders[] = $key;
+                    $params[$key] = (int) $scId;
+                }
+                $scClauses[] = 't.service_center_id IN (' . implode(', ', $placeholders) . ')';
+            }
+            if ($viewerUserId !== null && $viewerUserId > 0) {
+                $scClauses[] = 't.requester_id = :viewer_req_id';
+                $params[':viewer_req_id'] = $viewerUserId;
+            }
+            $where[] = '(' . implode(' OR ', $scClauses) . ')';
+        }
+
+        $whereSql = implode(' AND ', $where);
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM `ticket_asset_links` tal
+            INNER JOIN `tickets` t ON tal.ticket_id = t.id
+            WHERE {$whereSql}
+        ");
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
     }
 
     public function updateStatus(int $ciId, CiStatus $status): void
@@ -1910,6 +2099,7 @@ class CmdbRepository
     {
         $rows = [$row];
         $this->enrichCustomTypeMetadata($rows);
+        $this->enrichLocationsAndAssignedUsers($rows);
         return ConfigurationItem::fromDatabaseRow($rows[0]);
     }
 
@@ -1923,10 +2113,82 @@ class CmdbRepository
             return [];
         }
         $this->enrichCustomTypeMetadata($rows);
+        $this->enrichLocationsAndAssignedUsers($rows);
         return array_map(
             static fn(array $r): ConfigurationItem => ConfigurationItem::fromDatabaseRow($r),
             $rows,
         );
+    }
+
+    /**
+     * Löst strukturierte Standortpfade (`location_id`) und persönlich zugewiesene Benutzer (`assigned_user_id`)
+     * gebündelt ohne N+1-Queries und fehlertolerant für Minimal-Test-Schemata auf (F-126).
+     *
+     * @param list<array<string, mixed>> $rows
+     */
+    private function enrichLocationsAndAssignedUsers(array &$rows): void
+    {
+        $locationIds = [];
+        $assignedUserIds = [];
+
+        foreach ($rows as $row) {
+            if (isset($row['location_id']) && $row['location_id'] !== null && (int) $row['location_id'] > 0) {
+                $locationIds[(int) $row['location_id']] = true;
+            }
+            if (isset($row['assigned_user_id']) && $row['assigned_user_id'] !== null && (int) $row['assigned_user_id'] > 0) {
+                $assignedUserIds[(int) $row['assigned_user_id']] = true;
+            }
+        }
+
+        $locationPaths = [];
+        if ($locationIds !== []) {
+            try {
+                $locRepo = new LocationRepository($this->pdo);
+                $locationPaths = $locRepo->resolveFullPathsByIds(array_keys($locationIds));
+            } catch (\Throwable) {
+                $locationPaths = [];
+            }
+        }
+
+        $assignedUsers = [];
+        if ($assignedUserIds !== []) {
+            try {
+                $placeholders = [];
+                $params = [];
+                foreach (array_keys($assignedUserIds) as $idx => $uid) {
+                    $ph = ':au_' . $idx;
+                    $placeholders[] = $ph;
+                    $params[$ph] = $uid;
+                }
+                $stmt = $this->pdo->prepare(
+                    "SELECT `id`, `first_name`, `last_name`, `email` FROM `users` WHERE `id` IN (" . implode(', ', $placeholders) . ")"
+                );
+                if ($stmt !== false) {
+                    $stmt->execute($params);
+                    while ($uRow = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                        $assignedUsers[(int) $uRow['id']] = [
+                            'name'  => trim(((string) ($uRow['first_name'] ?? '')) . ' ' . ((string) ($uRow['last_name'] ?? ''))),
+                            'email' => (string) ($uRow['email'] ?? ''),
+                        ];
+                    }
+                }
+            } catch (\Throwable) {
+                $assignedUsers = [];
+            }
+        }
+
+        foreach ($rows as &$row) {
+            $locId = isset($row['location_id']) && $row['location_id'] !== null ? (int) $row['location_id'] : 0;
+            if ($locId > 0 && isset($locationPaths[$locId])) {
+                $row['location_path'] = $locationPaths[$locId];
+            }
+            $auId = isset($row['assigned_user_id']) && $row['assigned_user_id'] !== null ? (int) $row['assigned_user_id'] : 0;
+            if ($auId > 0 && isset($assignedUsers[$auId])) {
+                $row['assigned_user_name'] = $assignedUsers[$auId]['name'];
+                $row['assigned_user_email'] = $assignedUsers[$auId]['email'];
+            }
+        }
+        unset($row);
     }
 
     /**

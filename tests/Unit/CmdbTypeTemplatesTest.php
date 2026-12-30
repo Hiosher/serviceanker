@@ -475,6 +475,7 @@ final class CmdbTypeTemplatesTest
                 ?string $label = null,
                 ?string $icon = null,
                 ?bool $isSystem = null,
+                ?bool $supportsPersonalAssignment = null,
             ): CmdbTypeTemplate {
                 $normalizedFields = [];
                 foreach ($fields as $f) {

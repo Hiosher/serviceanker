@@ -30,5 +30,8 @@ final readonly class CreateConfigurationItemDto
         public ?int $businessOwnerId = null,
         public ?int $accessManagerId = null,
         public CiAccessControlStatus $accessControlStatus = CiAccessControlStatus::UNKNOWN,
+        public ?int $locationId = null,
+        public ?int $assignedUserId = null,
+        public ?string $assignmentNote = null,
     ) {}
 }

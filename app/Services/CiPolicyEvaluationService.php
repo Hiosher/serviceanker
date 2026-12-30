@@ -397,6 +397,17 @@ class CiPolicyEvaluationService
             }
         }
 
+        // 4. Persönlich zugewiesener Benutzer (F-126)
+        if ($ci->assignedUserId !== null) {
+            $userStatus = $this->policyRepository->findUserStatusById($ci->assignedUserId);
+            if (!$userStatus['exists'] || !$userStatus['is_active']) {
+                $issues[] = Translator::trans('cmdb.health.violations.inactive_owner_user_part', [
+                    'role' => Translator::trans('cmdb.health.core_fields.assigned_user'),
+                    'user' => $userStatus['full_name'],
+                ]);
+            }
+        }
+
         if ($issues === []) {
             return null;
         }

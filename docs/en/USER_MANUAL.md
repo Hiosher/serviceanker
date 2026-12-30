@@ -153,6 +153,9 @@ If you have forgotten your password, you can reset it yourself:
 
 ### 1.3 Personal Profile, Appearance Mode (Dark Mode) & Changing Your Password
 Under **My Profile** (`/profile`, `ProfileController`) and directly in the user dropdown at the top right:
+
+* **My Workplace / Location:** You can voluntarily select, update, or clear your current workplace location (e.g., *Headquarters › Building B › 2nd Floor › Room 214*). This helps the service team with on-site support and is shown to agents directly in the requester card of a ticket.
+* **My Assigned Devices:** When the CMDB module is enabled, your profile displays a concise list of all devices currently assigned to you personally, including a 1-click *Report Incident* shortcut for each device.
 * **Master Data:** View your username, email address, assigned role, and organizational position.
 * **Appearance & Theme (System / Light / Dark):** Use the three-state toggle in the expanded user menu at the top right or under *"Appearance & Theme"* at `/profile` to switch instantaneously without a page reload between **System** (default – automatically follows your operating system's light/dark preference), **Light**, and **Dark** (high-contrast Slate dark theme). The centrally configured corporate color scheme is automatically delivered via `AppearanceController` (`/appearance/custom-scheme.css`). Print views and PDF dossiers are always automatically rendered in the light print layout.
 * **Switching Display Language (`LocaleController`, `POST /locale`):** ServiceAnker is available in German and English by default (depending on the languages enabled by administration). You can switch your personal display language at any time directly from the user dropdown, under *"My Profile → Language & Region"*, on the login page, or in the demo banner. Your selection is persisted permanently for signed-in accounts (and isolated per session/cookie in demo and audit modes) and controls not only the interface but also date/number formats, personal email notifications, interactive PDF/CSV exports, and AI reply drafts.
@@ -225,6 +228,7 @@ For orientation for both users and developers, the following overview maps each 
 | **Problem Management & RCA** | `/problems/*` | `ProblemController` | Agent, Teamlead, Problem Manager |
 | **Change Management (ECM & CAB)** | `/changes/*` | `ChangeController` | Agent, Teamlead, Approver |
 | **CMDB & Asset Inventory** | `/cmdb/*` | `CmdbController` | Agent, Teamlead, Asset Manager |
+| **Locations & Rooms** | `/locations` | `LocationController` | Agent, Teamlead, Asset Manager, Facility Management (Custom Role), Revisor, Admin |
 | **Service Configuration Management (SACM)** | `/cmdb/baselines`, `/cmdb/drifts`, `/cmdb/health`, `/cmdb/{id}/topology` | `SacmController` | Agent, Teamlead, Asset Manager, Approver, Revisor, Admin |
 | **Identity & Rights Management (IRM)** | `/irm/request`, `/irm/my-access`, `/irm/team-access`, `/irm/entitlements`, `/irm/entitlements/connectors`, `/irm/positions` (fallback when IRM is disabled: `/admin/settings/positions`), `/irm/actual-entitlements`, `/irm/certification`, `/irm/queue` | `AccessRequestController`, `EntitlementController`, `ProvisioningConnectorController`, `PositionController`, `TargetSystemImportController`, `CertificationController`, `ProvisioningQueueController` | Requester, Approver, Agent, Teamlead, Revisor, Admin |
 | **IT Contract Management** | `/contracts/*` | `ContractController` | Teamlead, Asset Manager, Revisor |
@@ -890,6 +894,9 @@ The Contract Management and Software License Compliance module extends ServiceAn
 * **Assignments:** In the detail view (`/licenses/{id}`), flexibly assign licenses to named users or endpoint devices (CIs).
 
 ### 10.3.3 Audit-Proof DIN 66399 Decommissioning Certificate (`CmdbController`, `/cmdb/{id}`)
+
+> **Note on Locations, Personal Device Assignments & Streamlined Detail View:**  
+> Via the dedicated **Locations & Rooms** entry (`/locations`, `LocationController`), sites, buildings, floors, and rooms are maintained centrally — complete with **Site and Building pre-filters** (to quickly scope large trees), unified pagination (`Auto / 25 / 50 / 100`), and **Table Fullscreen Focus Mode** — and can be linked to both CIs and users (including hierarchical filtering in the CMDB inventory). Workplace devices can be personally assigned, reassigned, or returned directly on a CI, with the chronological **Handover History** visible directly in the CI detail view (`/cmdb/{id}`) for authorized staff. To keep the detail page uncluttered, all linked sections on `/cmdb/{id}` start collapsed with summary count/status badges (plus an *Expand all / Collapse all* toggle) and initially load the **10 most recent records** for growing tables such as linked tickets, changes, vulnerabilities, and handover history with an option to show all entries.
 * **Asset Decommissioning:** On a CI's CMDB detail page (`/cmdb/{id}`), authorized staff have access to the **"DIN 66399 Decommissioning"** action.
 * **Certificate Recording:** By specifying the certified disposal vendor, destruction certificate number, and security level (e.g., `H-5` for hard drives/electronics), the asset is permanently transitioned to `decommissioned` and documented in the Audit Trail.
 

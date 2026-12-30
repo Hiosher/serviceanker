@@ -901,7 +901,7 @@ class ChangeManagementRepository
             $this->appendConfidentialCenterScope($sql, $params, $allowedServiceCenterIds, 'c', 'ci_chg_sc', $viewerUserId);
         }
 
-        $safeLimit = max(1, min(50, $limit));
+        $safeLimit = max(1, min(500, $limit));
         $sql .= " ORDER BY c.`planned_start_at` DESC, c.`id` DESC LIMIT {$safeLimit}";
 
         $stmt = $this->pdo->prepare($sql);
@@ -913,6 +913,45 @@ class ChangeManagementRepository
         }
 
         return $results;
+    }
+
+    /**
+     * Zählt sichtbare verknüpfte Changes eines CIs mit identischer Vertraulichkeits-/Melder-Logik (F-126).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    public function countChangesForCi(
+        int $ciId,
+        ?array $allowedServiceCenterIds = null,
+        ?int $viewerUserId = null,
+        bool $onlyRequester = false,
+    ): int {
+        if ($ciId <= 0) {
+            return 0;
+        }
+
+        $sql = "
+            SELECT COUNT(DISTINCT c.`id`)
+            FROM `changes` c
+            INNER JOIN `change_asset_links` cal_ci ON cal_ci.`change_id` = c.`id`
+            WHERE cal_ci.`ci_id` = :ci_id
+        ";
+        $params = [':ci_id' => $ciId];
+
+        if ($onlyRequester) {
+            if ($viewerUserId === null || $viewerUserId <= 0) {
+                return 0;
+            }
+            $sql .= " AND c.`requester_id` = :ci_req_id";
+            $params[':ci_req_id'] = $viewerUserId;
+        } else {
+            $this->appendConfidentialCenterScope($sql, $params, $allowedServiceCenterIds, 'c', 'ci_chgc_sc', $viewerUserId);
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
     }
 
     public function linkTicket(int $changeId, int $ticketId, ?int $userId): void

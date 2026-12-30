@@ -650,18 +650,41 @@ class ReportingRepository
             ':id'       => $userId,
         ]);
 
-        // Externe Identitäts-IDs (OIDC/LDAP/SCIM) bereinigen (tolerant falls älteres Testschema)
+        // Externe Identitäts-IDs (OIDC/LDAP/SCIM) sowie Standort- & persönliche CI-Zuordnungen bereinigen (F-126)
         try {
             $this->pdo->prepare("
                 UPDATE `users`
                 SET `oidc_sub` = NULL,
                     `ldap_dn` = NULL,
                     `ldap_guid` = NULL,
-                    `scim_external_id` = NULL
+                    `scim_external_id` = NULL,
+                    `location_id` = NULL
                 WHERE `id` = :id
             ")->execute([':id' => $userId]);
         } catch (\Throwable) {
-            // Optionales Feld-Scrubbing
+            try {
+                $this->pdo->prepare("
+                    UPDATE `users`
+                    SET `oidc_sub` = NULL,
+                        `ldap_dn` = NULL,
+                        `ldap_guid` = NULL,
+                        `scim_external_id` = NULL
+                    WHERE `id` = :id
+                ")->execute([':id' => $userId]);
+            } catch (\Throwable) {
+                // Optionales Feld-Scrubbing
+            }
+        }
+
+        // Persönliche CI-Zuweisungen lösen & Namens-Snapshots in der Ausgabehistorie pseudonymisieren (Art. 17 DSGVO, F-126)
+        try {
+            $nowUtc = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+            $assignRepo = new CiUserAssignmentRepository($this->pdo);
+            $assignRepo->closeAllActiveForUser($userId, null, 'DSGVO-Anonymisierung', $nowUtc);
+            $assignRepo->anonymizeUserSnapshots($userId, "Ehemaliger Mitarbeiter (DSGVO #{$userId})", $nowUtc);
+            (new CmdbRepository($this->pdo))->clearAssignedUserForUser($userId, $nowUtc);
+        } catch (\Throwable) {
+            // Tolerant falls Tabellen im Minimaltest nicht existieren
         }
 
         if ($oldEmail !== null) {

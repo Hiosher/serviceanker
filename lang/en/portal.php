@@ -400,6 +400,8 @@ return [
         'profile_load_failed'         => 'Unable to load user profile.',
         'profile_account_not_found'   => 'User account could not be found.',
         'profile_password_updated'    => 'Your password has been updated successfully.',
+        'profile_location_updated'    => 'Your workplace location has been saved.',
+        'profile_location_cleared'    => 'Your workplace location has been removed.',
 
         'mfa_session_expired'         => 'The setup session has expired. Please try again.',
         'mfa_enabled'                 => 'Two-factor authentication (TOTP) has been enabled successfully!',

@@ -54,8 +54,9 @@ Anhand dieses Graphen berechnet der `SacmController` bei Störungen oder geplant
 
 ### 3.1 Für Asset Manager & Agents: CIs pflegen, verknüpfen & per QR-Code scannen
 1. **CI suchen & Detailakte prüfen (`/cmdb`):**
-   * Filtere nach CI-Typ, Status, Standort oder Kritikalität oder nutze `Strg + K` für die Direktsuche nach Hostname, Seriennummer oder IP-Adresse.
-   * In der Detailansicht (`/cmdb/{id}`) siehst du Stammdaten, dynamische Typ-Attribute, alle verknüpften offenen/historischen Tickets, Changes, Verträge, Lizenzen sowie die Änderungs-Chronologie.
+   * Filtere nach CI-Typ, Status, hierarchischem Standort (inkl. aller untergeordneten Knoten), Zuweisungsstatus, persönlich zugewiesenem Benutzer oder Kritikalität oder nutze `Strg + K` für die Direktsuche nach Hostname, Seriennummer oder IP-Adresse.
+   * In der Detailansicht (`/cmdb/{id}`) siehst du oben die Stammdaten (inkl. hierarchischem Standortpfad und aktiver persönlicher Zuordnung) sowie dynamische Typ-Attribute. Alle verknüpften Detail-Karten (**Persönliche Zuordnung & Ausgabehistorie**, Beziehungen, Verträge & Lizenzen, Tickets, Changes, Sicherheit & SBOM, IRM-Zertifizierung, Konnektoren) starten eingeklappt mit Zähler-Badges, lassen sich einzeln oder per **„Alle aufklappen / Alle einklappen“** öffnen und laden wachsende Tabellen initial mit den **10 aktuellsten Einträgen** (mit Gesamtanzahl und **„Alle anzeigen“**-Link).
+   * Über die Karte **Persönliche Zuordnung & Ausgabehistorie** weist du Endgeräte einem Benutzer zu, übergibst sie an eine neue Person oder buchst die Rücknahme inkl. optionaler Notiz und Rückgabegrund. Beim Ausmustern (inkl. DIN 66399) wird eine offene Zuordnung automatisch geschlossen.
 2. **Neues CI erfassen, Nummern-Vorschau nutzen & Beziehungen anlegen (`/cmdb`):**
    * Klicke auf **Neues Gerät anlegen** und wähle zuerst den **Gerätetyp** – die Live-Vorschau zeigt dir sofort die nächste automatische CI-Nummer (und ggf. Inventarnummer) an. Lass das Feld für die automatische Vergabe leer oder überschreibe es manuell, sofern die Vorlage dies erlaubt.
    * Bestehende CIs behalten beim Bearbeiten (`/cmdb/{id}/edit`) ihre Nummern; fehlt noch eine Inventarnummer und die Vorlage definiert ein Schema, kannst du sie per Option *„Inventarnummer beim Speichern automatisch vergeben“* sauber nachgenerieren.

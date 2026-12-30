@@ -824,6 +824,8 @@ return [
         'leaver_field_effective_date'            => 'Austrittsdatum (wirksam ab) *',
         'leaver_field_deactivate_account'        => 'Benutzerkonto gleichzeitig deaktivieren',
         'leaver_deactivate_no_permission_hint'   => 'Für die Konto-Deaktivierung ist zusätzlich die Berechtigung user.manage erforderlich. Stellen und IRM-Rechte werden dennoch vollständig beendet.',
+        'leaver_field_unassign_personal_cis'     => 'Persönlich zugewiesene CMDB-Geräte direkt als zurückgegeben markieren',
+        'leaver_field_unassign_personal_cis_hint'=> 'Beendet alle offenen persönlichen Geräte-Zuordnungen der Person in der CMDB mit Ausgabehistorien-Eintrag.',
         'leaver_deactivate_self_hint'            => 'Dein eigenes Benutzerkonto kann hier nicht deaktiviert werden.',
         'leaver_deactivate_already_inactive_hint'=> 'Dieses Benutzerkonto ist bereits deaktiviert.',
         'leaver_field_comment'                   => 'Begründung / Referenz (optional)',

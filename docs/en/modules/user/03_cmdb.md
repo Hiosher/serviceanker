@@ -54,8 +54,9 @@ Using this graph, `SacmController` immediately calculates the **Upstream and Dow
 
 ### 3.1 For Asset Managers & Agents: Maintaining, Linking & QR-Scanning CIs
 1. **Search CIs & Review Asset Dossier (`/cmdb`):**
-   * Filter by CI type, status, location, or criticality, or press `Ctrl + K` to search directly by hostname, serial number, or IP address.
-   * In the detail view (`/cmdb/{id}`), you can view master data, dynamic type attributes, all linked open and historical tickets, Changes, contracts, licenses, and the full change history.
+   * Filter by CI type, status, hierarchical location (including all descendant nodes), assignment status, personally assigned user, or criticality, or press `Ctrl + K` to search directly by hostname, serial number, or IP address.
+   * In the detail view (`/cmdb/{id}`), core master data (including the hierarchical location path and active personal assignment) and dynamic type attributes are displayed immediately at the top. All linked detail cards (**Personal Assignment & Handover History**, Relationships, Contracts & Licenses, Tickets, Changes, Security & SBOM, IRM Certification, Connectors) start collapsed with counter badges, can be toggled individually or via **"Expand all / Collapse all"**, and initially load growing tables with the **10 most recent entries** (plus total count and a **"Show all"** link).
+   * Use the **Personal Assignment & Handover History** card to assign endpoint devices to a user, reassign them, or record returns with optional notes and return reasons. Decommissioning (including DIN 66399) automatically closes any active personal assignment.
 2. **Create a New CI with Live Number Preview & Define Relationships (`/cmdb`):**
    * Click **New CI** and select the **CI Type** first — the live preview immediately displays the next automatic CI number (and optional asset tag). Leave the field empty for automatic assignment on save, or enter a manual value if allowed by the template.
    * Existing CIs keep their numbers when edited (`/cmdb/{id}/edit`); if an asset tag is still empty and the type template defines a scheme, enable *"Assign asset tag automatically on save"* to generate one cleanly on save.

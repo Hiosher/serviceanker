@@ -25,5 +25,6 @@ final readonly class CreateUserRequestDto
         public ?int $roleId = null,
         public ?UserRole $actorBaseRole = null,
         public ?array $actorPermissions = null,
+        public ?int $locationId = null,
     ) {}
 }

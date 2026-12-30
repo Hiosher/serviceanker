@@ -824,6 +824,8 @@ return [
         'leaver_field_effective_date'            => 'Departure Date (effective from) *',
         'leaver_field_deactivate_account'        => 'Also deactivate user account',
         'leaver_deactivate_no_permission_hint'   => 'Deactivating the user account additionally requires the user.manage permission. Positions and IRM entitlements will still be terminated completely.',
+        'leaver_field_unassign_personal_cis'     => 'Mark personally assigned CMDB devices as returned immediately',
+        'leaver_field_unassign_personal_cis_hint'=> 'Closes all active personal device assignments of this user in the CMDB with an assignment history entry.',
         'leaver_deactivate_self_hint'            => 'Your own user account cannot be deactivated here.',
         'leaver_deactivate_already_inactive_hint'=> 'This user account is already deactivated.',
         'leaver_field_comment'                   => 'Reason / Reference (optional)',

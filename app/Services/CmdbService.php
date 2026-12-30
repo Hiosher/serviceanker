@@ -138,6 +138,16 @@ final readonly class CmdbService
             }
         }
 
+        $resolvedLocation = null;
+        if ($dto->locationId !== null && $dto->locationId > 0) {
+            $locService = new LocationService($this->pdo, null, null, $this->clock);
+            $resolvedLocation = $locService->assertActiveLocation($dto->locationId);
+        }
+
+        $effectiveLocationText = $resolvedLocation !== null
+            ? $resolvedLocation->fullPath
+            : $dto->location;
+
         $this->pdo->beginTransaction();
         try {
             // Atomare Nummernvergabe innerhalb derselben Transaktion (Rollback erhält Sequenzstand bei Fehlern, F-107)
@@ -162,7 +172,7 @@ final readonly class CmdbService
                 type:                     $dto->type,
                 status:                   $dto->status,
                 ownerId:                  $dto->ownerId,
-                location:                 $dto->location,
+                location:                 $effectiveLocationText,
                 ipAddress:                $dto->ipAddress,
                 attributes:               $dto->attributes,
                 assetTag:                 $effectiveAssetTag,
@@ -173,6 +183,9 @@ final readonly class CmdbService
                 businessOwnerId:          $dto->businessOwnerId,
                 accessManagerId:          $dto->accessManagerId,
                 accessControlStatus:      $dto->accessControlStatus,
+                locationId:               $resolvedLocation?->id,
+                assignedUserId:           $dto->assignedUserId,
+                assignmentNote:           $dto->assignmentNote,
             );
 
             $techUserId = $effectiveDto->ownerId;
@@ -212,6 +225,10 @@ final readonly class CmdbService
                 );
             }
 
+            if ($resolvedLocation !== null) {
+                $this->cmdbRepository->updateLocationLink($ciId, $resolvedLocation->id, $resolvedLocation->fullPath, $this->clock->now());
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $userId,
                 entityType:  'configuration_item',
@@ -224,6 +241,9 @@ final readonly class CmdbService
                     'type'                        => $effectiveDto->type->value,
                     'status'                      => $effectiveDto->status->value,
                     'asset_tag'                   => $effectiveAssetTag,
+                    'location_id'                 => $resolvedLocation?->id,
+                    'location'                    => $effectiveLocationText,
+                    'assigned_user_id'            => $dto->assignedUserId,
                     'business_owner_position_id'  => $effectiveDto->businessOwnerPositionId,
                     'technical_owner_position_id' => $effectiveDto->technicalOwnerPositionId,
                     'access_manager_position_id'  => $effectiveDto->accessManagerPositionId,
@@ -232,6 +252,16 @@ final readonly class CmdbService
                 ipAddress:   '127.0.0.1',
                 userAgent:   'CLI/App',
             ));
+
+            if ($dto->assignedUserId !== null && $dto->assignedUserId > 0) {
+                $assignService = new CiAssignmentService($this->pdo, $this->cmdbRepository, null, null, null, $this->clock);
+                $assignService->assignCiToUser(new \App\DTOs\AssignCiUserDto(
+                    ciId:        $ciId,
+                    userId:      $dto->assignedUserId,
+                    note:        $dto->assignmentNote,
+                    actorUserId: $userId,
+                ));
+            }
 
             $this->pdo->commit();
 
@@ -295,6 +325,26 @@ final readonly class CmdbService
         $barcodeData = $dto->barcodeData !== null && trim($dto->barcodeData) !== '' ? trim($dto->barcodeData) : null;
         $location = $dto->location !== null && trim($dto->location) !== '' ? trim($dto->location) : null;
         $ipAddress = $dto->ipAddress !== null && trim($dto->ipAddress) !== '' ? trim($dto->ipAddress) : null;
+
+        $effectiveLocationId = $existing->locationId;
+        if ($dto->locationIdProvided) {
+            if ($dto->locationId !== null && $dto->locationId > 0) {
+                if ($dto->locationId !== $existing->locationId) {
+                    $locService = new LocationService($this->pdo, null, null, $this->clock);
+                    $resolvedLoc = $locService->assertActiveLocation($dto->locationId);
+                    $effectiveLocationId = $resolvedLoc->id;
+                    $location = $resolvedLoc->fullPath;
+                } else {
+                    $locService = new LocationService($this->pdo, null, null, $this->clock);
+                    $resolvedLoc = $locService->getById($dto->locationId);
+                    if ($resolvedLoc !== null) {
+                        $location = $resolvedLoc->fullPath;
+                    }
+                }
+            } else {
+                $effectiveLocationId = null;
+            }
+        }
 
         $techUserId = $dto->ownerId ?? $existing->ownerId;
         if ($dto->technicalOwnerPositionId !== null) {
@@ -365,8 +415,37 @@ final readonly class CmdbService
 
             $this->cmdbRepository->updateCi($cleanDto);
 
+            if ($dto->locationIdProvided) {
+                $this->cmdbRepository->updateLocationLink($dto->id, $effectiveLocationId, $location, $this->clock->now());
+            }
+
             if ($accessControlChanged && $targetAccessControl !== null) {
                 $this->cmdbRepository->updateAccessControlStatus($dto->id, $targetAccessControl);
+            }
+
+            // Ausmusterung beendet ggf. offene persönliche Zuweisungen atomar (F-126)
+            if ($dto->status === CiStatus::DECOMMISSIONED) {
+                $assignService = new CiAssignmentService($this->pdo, $this->cmdbRepository, null, null, null, $this->clock);
+                $assignService->closeActiveAssignmentForDecommissioning($dto->id, $userId);
+            } elseif ($dto->assignedUserIdProvided) {
+                $targetAssignedUserId = $dto->assignedUserId !== null && $dto->assignedUserId > 0 ? $dto->assignedUserId : null;
+                if ($targetAssignedUserId !== $existing->assignedUserId) {
+                    $assignService = new CiAssignmentService($this->pdo, $this->cmdbRepository, null, null, null, $this->clock);
+                    if ($targetAssignedUserId !== null) {
+                        $assignService->assignCiToUser(new \App\DTOs\AssignCiUserDto(
+                            ciId:        $dto->id,
+                            userId:      $targetAssignedUserId,
+                            note:        $dto->assignmentNote,
+                            actorUserId: $userId,
+                        ));
+                    } else {
+                        $assignService->unassignCiUser(new \App\DTOs\UnassignCiUserDto(
+                            ciId:        $dto->id,
+                            note:        $dto->assignmentNote,
+                            actorUserId: $userId,
+                        ));
+                    }
+                }
             }
 
             $oldAudit = [
@@ -375,6 +454,8 @@ final readonly class CmdbService
                 'name'                        => $existing->name,
                 'type'                        => $existing->type->value,
                 'status'                      => $existing->status->value,
+                'location_id'                 => $existing->locationId,
+                'location'                    => $existing->location,
                 'business_owner_position_id'  => $existing->businessOwnerPositionId,
                 'technical_owner_position_id' => $existing->technicalOwnerPositionId,
                 'access_manager_position_id'  => $existing->accessManagerPositionId,
@@ -385,6 +466,8 @@ final readonly class CmdbService
                 'name'                        => $name,
                 'type'                        => $dto->type->value,
                 'status'                      => $dto->status->value,
+                'location_id'                 => $effectiveLocationId,
+                'location'                    => $location,
                 'business_owner_position_id'  => $dto->businessOwnerPositionId,
                 'technical_owner_position_id' => $dto->technicalOwnerPositionId,
                 'access_manager_position_id'  => $dto->accessManagerPositionId,
@@ -553,6 +636,11 @@ final readonly class CmdbService
         $this->pdo->beginTransaction();
         try {
             $this->cmdbRepository->updateStatus($dto->ciId, $dto->status);
+
+            if ($dto->status === CiStatus::DECOMMISSIONED) {
+                $assignService = new CiAssignmentService($this->pdo, $this->cmdbRepository, null, null, null, $this->clock);
+                $assignService->closeActiveAssignmentForDecommissioning($dto->ciId, $dto->userId);
+            }
 
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->userId,
@@ -738,17 +826,50 @@ final readonly class CmdbService
         ?string $search = null,
         ?int $limit = null,
         int $offset = 0,
+        ?int $locationId = null,
+        ?int $assignedUserId = null,
+        ?string $assignmentStatus = null,
     ): array {
-        if ($limit !== null) {
-            return $this->cmdbRepository->findPaged($type, $status, $search, $limit, $offset);
+        $locationIds = $locationId !== null && $locationId > 0
+            ? (new LocationService($this->pdo, null, null, $this->clock))->getSubtreeIds($locationId)
+            : null;
+
+        if ($limit !== null || $locationIds !== null || $assignedUserId !== null || $assignmentStatus !== null) {
+            return $this->cmdbRepository->findPaged(
+                type:             $type,
+                status:           $status,
+                search:           $search,
+                limit:            $limit ?? 500,
+                offset:           $offset,
+                locationIds:      $locationIds,
+                assignedUserId:   $assignedUserId,
+                assignmentStatus: $assignmentStatus,
+            );
         }
 
         return $this->cmdbRepository->findAll($type, $status, $search);
     }
 
-    public function countCis(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): int
-    {
-        return $this->cmdbRepository->countAll($type, $status, $search);
+    public function countCis(
+        CiType|CustomCiType|null $type = null,
+        ?CiStatus $status = null,
+        ?string $search = null,
+        ?int $locationId = null,
+        ?int $assignedUserId = null,
+        ?string $assignmentStatus = null,
+    ): int {
+        $locationIds = $locationId !== null && $locationId > 0
+            ? (new LocationService($this->pdo, null, null, $this->clock))->getSubtreeIds($locationId)
+            : null;
+
+        return $this->cmdbRepository->countAll(
+            type:             $type,
+            status:           $status,
+            search:           $search,
+            locationIds:      $locationIds,
+            assignedUserId:   $assignedUserId,
+            assignmentStatus: $assignmentStatus,
+        );
     }
 
     /**
@@ -866,7 +987,7 @@ final readonly class CmdbService
      */
     public function getRecentTicketsForCi(
         int $ciId,
-        int $limit = 5,
+        int $limit = 10,
         ?array $allowedServiceCenterIds = null,
         ?int $onlyRequesterId = null,
         ?int $viewerUserId = null,
@@ -875,6 +996,23 @@ final readonly class CmdbService
             ciId:                    $ciId,
             limit:                   $limit,
             offset:                  0,
+            allowedServiceCenterIds: $allowedServiceCenterIds,
+            onlyRequesterId:         $onlyRequesterId,
+            viewerUserId:            $viewerUserId,
+        );
+    }
+
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    public function countRecentTicketsForCi(
+        int $ciId,
+        ?array $allowedServiceCenterIds = null,
+        ?int $onlyRequesterId = null,
+        ?int $viewerUserId = null,
+    ): int {
+        return $this->cmdbRepository->countRecentTicketsForCi(
+            ciId:                    $ciId,
             allowedServiceCenterIds: $allowedServiceCenterIds,
             onlyRequesterId:         $onlyRequesterId,
             viewerUserId:            $viewerUserId,
@@ -1129,6 +1267,7 @@ final readonly class CmdbService
                 $effectiveLabel,
                 $effectiveIcon,
                 $isSystem,
+                $dto->supportsPersonalAssignment,
             );
 
             $ciPattern = $validatedPatterns['ci_pattern'];

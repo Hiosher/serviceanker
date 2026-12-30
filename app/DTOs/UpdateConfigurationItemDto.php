@@ -33,5 +33,10 @@ final readonly class UpdateConfigurationItemDto
         public ?CiAccessControlStatus $accessControlStatus = null,
         public ?string $accessControlChangeReason = null,
         public bool $generateAssetTag = false,
+        public ?int $locationId = null,
+        public bool $locationIdProvided = false,
+        public ?int $assignedUserId = null,
+        public bool $assignedUserIdProvided = false,
+        public ?string $assignmentNote = null,
     ) {}
 }

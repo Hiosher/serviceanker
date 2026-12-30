@@ -34,7 +34,9 @@ use App\Controllers\AppearanceController;
 use App\Controllers\AuditLogController;
 use App\Controllers\AuthController;
 use App\Controllers\ChangeController;
+use App\Controllers\Api\LocationApiController;
 use App\Controllers\CmdbController;
+use App\Controllers\LocationController;
 use App\Controllers\ContractController;
 use App\Controllers\DashboardController;
 use App\Controllers\DataManagementController;
@@ -84,6 +86,15 @@ $router->post('/password-reset/{token}', [PasswordResetController::class, 'submi
 $router->get('/', [DashboardController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/profile', [ProfileController::class, 'show'], [AuthMiddleware::class]);
 $router->post('/profile/password', [ProfileController::class, 'updatePassword'], [AuthMiddleware::class]);
+$router->post('/profile/location', [ProfileController::class, 'updateLocation'], [AuthMiddleware::class]);
+
+// Eigenständige, modulunabhängige Standortverwaltung (F-126)
+$router->get('/locations', [LocationController::class, 'index'], [AuthMiddleware::class, 'can:location.view,location.manage']);
+$router->post('/locations', [LocationController::class, 'store'], [AuthMiddleware::class, 'can:location.manage']);
+$router->post('/locations/{id}', [LocationController::class, 'update'], [AuthMiddleware::class, 'can:location.manage']);
+$router->post('/locations/{id}/toggle', [LocationController::class, 'toggle'], [AuthMiddleware::class, 'can:location.manage']);
+$router->post('/locations/{id}/delete', [LocationController::class, 'delete'], [AuthMiddleware::class, 'can:location.manage']);
+$router->get('/api/locations/active', [LocationApiController::class, 'active'], [AuthMiddleware::class]);
 $router->get('/profile/mfa', [ProfileMfaController::class, 'index'], [AuthMiddleware::class, 'can:user.self_mfa']);
 $router->post('/profile/mfa/enable', [ProfileMfaController::class, 'enable'], [AuthMiddleware::class, 'can:user.self_mfa']);
 $router->post('/profile/mfa/disable', [ProfileMfaController::class, 'disable'], [AuthMiddleware::class, 'can:user.self_mfa']);
@@ -297,6 +308,8 @@ $router->get('/cmdb/sbom/linux-script', [CmdbController::class, 'downloadLinuxSb
 $router->get('/cmdb/{id}/edit', [CmdbController::class, 'edit'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}', [CmdbController::class, 'update'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/status', [CmdbController::class, 'updateStatus'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
+$router->post('/cmdb/{id}/assign-user', [CmdbController::class, 'assignUser'], [AuthMiddleware::class, 'can:cmdb.manage', 'module:cmdb']);
+$router->post('/cmdb/{id}/unassign-user', [CmdbController::class, 'unassignUser'], [AuthMiddleware::class, 'can:cmdb.manage', 'module:cmdb']);
 $router->post('/cmdb/{id}/relationships', [CmdbController::class, 'addRelationship'], [AuthMiddleware::class, 'can:cmdb.manage,ticket.work', 'module:cmdb']);
 $router->post('/cmdb/{id}/dispose', [CmdbController::class, 'dispose'], [AuthMiddleware::class, 'can:asset.dispose', 'module:contract_and_license_management']);
 $router->post('/cmdb/{id}/security-classification', [CmdbController::class, 'updateSecurityClassification'], [AuthMiddleware::class, 'can:cmdb.sbom.manage,cmdb.manage', 'module:cmdb']);

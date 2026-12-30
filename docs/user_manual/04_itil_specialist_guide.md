@@ -176,8 +176,8 @@ Die Configuration Management Database (`CmdbController`, `/cmdb`) bildet sämtli
 
 ### 4.1 Assets suchen & Detailansicht verstehen
 Unter **CMDB** (`/cmdb`):
-* Durchsuche die gesamte IT-Infrastruktur nach Name, Seriennummer, IP oder Asset-Tag.
-* Detailansicht zeigt Hardware-Spezifikationen, Status, Standort, zugewiesene Benutzer und Wartungsverträge.
+* Durchsuche die gesamte IT-Infrastruktur nach Name, Seriennummer, IP, Asset-Tag, hierarchischem Standort (inkl. aller untergeordneten Gebäude, Etagen und Räume) sowie nach dem persönlichen Zuweisungsstatus bzw. persönlich zugewiesenen Benutzern.
+* Die Detailansicht (`/cmdb/{id}`) zeigt oben direkt die Stammdaten inkl. hierarchischem Standort und aktiver persönlicher Zuordnung. Alle verknüpften Detail-Karten (Persönliche Zuordnung & Ausgabehistorie, Beziehungen, Verträge & Lizenzen, Verknüpfte Tickets, Verknüpfte Changes, Sicherheit & SBOM, IRM-Zertifizierung, Konnektoren) starten eingeklappt mit Zähler-Badges und lassen sich gezielt oder über **„Alle aufklappen / Alle einklappen“** öffnen. Wachsende Tabellen laden initial die 10 aktuellsten Datensätze mit Gesamtanzahl und **„Alle anzeigen“**-Schalter.
 
 ### 4.2 Assets mit Tickets verknüpfen
 * Beim Erstellen oder Bearbeiten eines Tickets kannst du betroffene CIs im Feld **Asset / CI** auswählen.
@@ -204,6 +204,11 @@ Unter **CMDB** (`/cmdb`):
 * **Drift Cockpit (`/cmdb/drifts`):** Überwachung unautorisierter Änderungen mit 1-Klick-Behebung (Übernahme in die Baseline oder Rücksetzen auf den Soll-Wert).
 * **Interaktive Topologie & Blast-Radius (`/cmdb/{id}/topology`):** Native SVG-Kaskadenanalyse zur Erkennung gefährdeter Services und SLAs im Störungs- oder Wartungsfall.
 * **Health & Policies (`/cmdb/health`):** Zentrale Übersicht über konfigurierbare Prüfregeln zur CMDB-Datenqualität (inkl. Filter nach Schweregrad, Regel und Gerätetyp, Regel-Verwaltung für berechtigte Rollen sowie manuellem Audit-Start).
+
+### 4.7 Standorte & Räume (`LocationController`) & Persönliche Geräte-Zuordnung
+* **Hierarchische Standortverwaltung (`/locations`):** Unabhängig vom CMDB-Modul steht berechtigten Rollen (z. B. Admins, Asset Manager oder Facility Management) eine 4-stufige Standort-Hierarchie (*Standort → Gebäude → Etage → Raum*) mit Baumansicht, **Standort- & Gebäude-Vorfilter** für große Bestände, einheitlicher Paginierung (`Auto / 25 / 50 / 100`), **Tabellen-Vollbildmodus**, Kurzcode, Aktiv-/Inaktiv-Status und Löschschutz bei bestehenden Unterknoten, CIs oder Benutzern zur Verfügung.
+* **Persönliche Geräte-Zuordnung & Ausgabehistorie (`/cmdb/{id}`):** Endgeräte wie Notebooks, Smartphones oder Monitore können einem einzelnen Benutzer persönlich zugewiesen werden. Ausgabe, Weitergabe und Rücknahme werden mit Zeitstempel, Notiz und optionalem Rückgabegrund lückenlos in der sichtbaren Ausgabehistorie protokolliert; beim Ausmustern (inkl. DIN 66399) schließt das System offene Zuordnungen automatisch.
+* **Arbeitsplatz-Standort & „Meine zugewiesenen Geräte“ (`/profile`):** Jeder Benutzer kann seinen Arbeitsplatz-Standort freiwillig im eigenen Profil pflegen (mit Hinweis auf den Zweck für schnelle Vor-Ort-Hilfe) und sieht dort seine aktuell zugewiesenen Geräte inkl. 1-Klick-Störungsmeldung.
 
 ---
 

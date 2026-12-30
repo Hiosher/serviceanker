@@ -975,6 +975,7 @@ final class CmdbNumberingTemplatesTest
                 ?string $label = null,
                 ?string $icon = null,
                 ?bool $isSystem = null,
+                ?bool $supportsPersonalAssignment = null,
             ): CmdbTypeTemplate {
                 $existing = $this->templates[$type->value] ?? null;
                 $normalized = [];

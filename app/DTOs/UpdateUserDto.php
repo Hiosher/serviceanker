@@ -26,5 +26,7 @@ final readonly class UpdateUserDto
         public string $userAgent,
         public ?UserRole $actorBaseRole = null,
         public ?array $actorPermissions = null,
+        public ?int $locationId = null,
+        public bool $locationIdProvided = false,
     ) {}
 }

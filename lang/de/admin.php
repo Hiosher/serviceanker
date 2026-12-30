@@ -117,6 +117,9 @@ return [
         'field_department_ph'        => 'z. B. IT Service Desk',
         'field_phone'                => 'Telefon',
         'field_phone_ph'             => 'Optional',
+        'field_location'             => 'Arbeitsplatz-Standort (Optional)',
+        'field_location_none'        => '– Kein Standort zugeordnet –',
+        'assigned_devices_badge'     => '{count, plural, one {1 Gerät zugewiesen} other {# Geräte zugewiesen}}',
         'field_password_create'      => 'Passwort (mind. 8 Zeichen) *',
         'btn_create_submit'          => 'Benutzer anlegen',
 
@@ -132,6 +135,7 @@ return [
             'badge_local'                 => 'Lokales Konto',
             'ldap_readonly_notice'        => 'Dieses Konto wird extern über LDAP verwaltet. Kennwörter können hier nicht geändert werden.',
             'legend_master_data'          => 'Stammdaten',
+            'legend_assigned_devices'     => 'Persönlich zugewiesene Geräte ({count})',
             'field_phone_ph'              => '+49 ...',
             'legend_role'                 => 'Rolle',
             'field_assigned_role'         => 'Zugewiesene Rolle *',

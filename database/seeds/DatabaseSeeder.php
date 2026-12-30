@@ -427,6 +427,9 @@ final class DatabaseSeeder
                 ['slug' => 'vulnerability.settings.manage','module' => 'vulnerability',   'description' => 'Remediation-SLAs, öffentliche Feeds, Scanner-Connectoren und Automationsregeln konfigurieren'],
                 ['slug' => 'vulnerability.report',         'module' => 'vulnerability',   'description' => 'Schwachstellen-KPIs einsehen sowie Compliance-PDF- und CSV-Berichte exportieren'],
                 ['slug' => 'cmdb.sbom.manage',             'module' => 'cmdb',            'description' => 'Software- und SBOM-Komponenten (CycloneDX/SPDX) sowie Schutzbedarf an CMDB-Assets pflegen'],
+                // Hierarchische Standorte & Räume (F-126)
+                ['slug' => 'location.view',                'module' => 'location',        'description' => 'Standorte, Gebäude, Etagen und Räume einsehen'],
+                ['slug' => 'location.manage',              'module' => 'location',        'description' => 'Standorte, Gebäude, Etagen und Räume anlegen, bearbeiten, deaktivieren und löschen'],
             ];
 
             if ($isEn) {
@@ -491,7 +494,7 @@ final class DatabaseSeeder
                 'agent' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
                     'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
-                    'cmdb.drift_view', 'cmdb.topology_view', 'category.view',
+                    'cmdb.drift_view', 'cmdb.topology_view', 'category.view', 'location.view',
                     'kb.view', 'kb.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'ticket.reclassify', 'ticket.collaborate', 'ticket.approval.request', 'ticket.email.send', 'deflection.use',
                     'service_status.view',
@@ -511,7 +514,7 @@ final class DatabaseSeeder
                     'ticket.create', 'ticket.view.own', 'ticket.view.all', 'ticket.work',
                     'ticket.assign', 'ticket.link_master', 'cmdb.view', 'cmdb.manage',
                     'cmdb.baseline_manage', 'cmdb.drift_view', 'cmdb.topology_view',
-                    'cmdb.external.sync', 'cmdb.external.resolve_conflicts', 'category.view',
+                    'cmdb.external.sync', 'cmdb.external.resolve_conflicts', 'category.view', 'location.view',
                     'kb.view', 'kb.manage', 'sla.override', 'report.view', 'report.export',
                     'user.view', 'template.manage', 'template.use', 'template.view',
                     'ticket.transfer_center', 'ticket.reclassify', 'ticket.collaborate', 'ticket.approval.request', 'mail_monitor.view', 'ticket.email.send',
@@ -554,7 +557,7 @@ final class DatabaseSeeder
                 'revisor' => [
                     'ticket.create', 'ticket.view.own', 'ticket.view.all',
                     'approval.decide',
-                    'cmdb.view', 'cmdb.drift_view', 'cmdb.topology_view', 'category.view',
+                    'cmdb.view', 'cmdb.drift_view', 'cmdb.topology_view', 'category.view', 'location.view',
                     'kb.view', 'report.view',
                     'report.export', 'audit.view', 'user.view', 'template.view',
                     'service_center.view_all', 'ldap.view', 'mail_account.view', 'mail_monitor.view',
@@ -574,6 +577,7 @@ final class DatabaseSeeder
                 ],
                 'asset_manager' => [
                     'cmdb.view', 'cmdb.manage', 'cmdb.api_ingest', 'cmdb.sbom.manage',
+                    'location.view', 'location.manage',
                     'cmdb.topology_view', 'cmdb.baseline_manage', 'cmdb.drift_view', 'cmdb.drift_manage',
                     'cmdb.external.sync', 'cmdb.external.resolve_conflicts',
                     'contract.view', 'contract.create', 'contract.edit', 'contract.manage', 'contract.policy_manage',
@@ -4888,6 +4892,8 @@ final class DatabaseSeeder
             'vulnerability.settings.manage'     => 'Configure remediation SLAs, public feeds, scanner connectors, and automation rules',
             'vulnerability.report'              => 'Access vulnerability KPIs and export compliance PDF and CSV reports',
             'cmdb.sbom.manage'                  => 'Maintain software/SBOM components (CycloneDX/SPDX) and security criticality on CMDB assets',
+            'location.view'                     => 'View sites, buildings, floors, and rooms',
+            'location.manage'                   => 'Create, edit, deactivate, and delete sites, buildings, floors, and rooms',
         ];
     }
 

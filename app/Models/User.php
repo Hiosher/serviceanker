@@ -44,6 +44,8 @@ final readonly class User
         public ?string $totpRecoveryCodesHash = null,
         public ?string $locale = null,
         ?string $roleSlug = null,
+        public ?int $locationId = null,
+        public ?string $locationPath = null,
     ) {
         // Warum: Trennt den echten Rollen-Slug (`roles.slug`) strikt von der Basisrolle (`roles.base_role`),
         // damit benutzerdefinierte Rollen mit `base_role = 'admin'` keine Admin-Wildcard erhalten und

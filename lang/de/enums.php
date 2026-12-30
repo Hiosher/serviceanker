@@ -1467,4 +1467,12 @@ return [
             'ci'        => 'CMDB-Asset / SBOM',
         ],
     ],
+    'location_type' => [
+        'label' => [
+            'site'     => 'Standort',
+            'building' => 'Gebäude',
+            'floor'    => 'Etage',
+            'room'     => 'Raum',
+        ],
+    ],
 ];

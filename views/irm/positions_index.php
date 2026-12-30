@@ -314,6 +314,16 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
                 </small>
             </div>
 
+            <?php if (is_module_enabled(\App\Enums\SystemModule::CMDB) && !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') || (string) \App\Core\Session::get('role_slug', '') === 'admin')): ?>
+                <div class="form-group mb-none">
+                    <label class="irm-checkbox-label">
+                        <input type="checkbox" id="leaver_unassign_personal_cis" name="unassign_personal_cis" value="1">
+                        <span><?= _e('irm.positions_jml.leaver_field_unassign_personal_cis') ?></span>
+                    </label>
+                    <small class="text-muted"><?= _e('irm.positions_jml.leaver_field_unassign_personal_cis_hint') ?></small>
+                </div>
+            <?php endif; ?>
+
             <div class="form-group mb-none">
                 <label for="leaver_comment"><?= _e('irm.positions_jml.leaver_field_comment') ?></label>
                 <textarea id="leaver_comment" name="comment" class="form-control" rows="2" maxlength="1000" placeholder="<?= _e('irm.positions_jml.leaver_field_comment_ph') ?>"></textarea>

@@ -400,6 +400,8 @@ return [
         'profile_load_failed'         => 'Benutzerprofil konnte nicht geladen werden.',
         'profile_account_not_found'   => 'Benutzerkonto konnte nicht gefunden werden.',
         'profile_password_updated'    => 'Dein Kennwort wurde erfolgreich aktualisiert.',
+        'profile_location_updated'    => 'Dein Arbeitsplatz-Standort wurde gespeichert.',
+        'profile_location_cleared'    => 'Dein Arbeitsplatz-Standort wurde entfernt.',
 
         'mfa_session_expired'         => 'Die Einrichtungssitzung ist abgelaufen. Bitte erneut versuchen.',
         'mfa_enabled'                 => 'Zwei-Faktor-Authentifizierung (TOTP) wurde erfolgreich aktiviert!',

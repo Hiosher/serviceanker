@@ -81,6 +81,110 @@ $resolvedRoleDisplay = \App\Enums\UserRole::tryFrom($user->role->value)?->label(
             </p>
         </fieldset>
 
+        <?php
+        $profileLocations = $activeLocations ?? [];
+        $profileAssignedCis = $assignedCis ?? [];
+        $profileIsCmdbEnabled = !empty($isCmdbEnabled);
+        $profileIsTicketingEnabled = !empty($isTicketingEnabled);
+        $profileIsRevisor = !empty($isRevisor) || is_revisor();
+        ?>
+        <fieldset class="profile-fieldset">
+            <legend class="profile-legend"><?= _e('common.profile.location_legend') ?></legend>
+
+            <div class="profile-section-row">
+                <div>
+                    <div class="profile-status-line mb-xs">
+                        <strong><?= _e('common.profile.location_current_label') ?></strong>
+                        <?php if ($user->locationPath !== null): ?>
+                            <span class="badge badge-info"><?= svg_icon('map-pin') ?> <?= e($user->locationPath) ?></span>
+                        <?php else: ?>
+                            <span class="badge badge-neutral"><?= _e('common.profile.location_none_badge') ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <p class="text-muted text-sm mb-none">
+                        <?= _e('common.profile.location_purpose_hint') ?>
+                    </p>
+                </div>
+                <?php if (!$profileIsRevisor && $profileLocations !== []): ?>
+                    <div>
+                        <form method="post" action="/profile/location" class="profile-locale-form">
+                            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+                            <select name="location_id" id="profile-location-select" class="form-control" data-searchable="true" aria-label="<?= _e('common.profile.location_select_aria') ?>">
+                                <option value=""><?= _e('common.profile.location_none_option') ?></option>
+                                <?php foreach ($profileLocations as $pLoc): ?>
+                                    <option value="<?= (int) $pLoc->id ?>" <?= $user->locationId === $pLoc->id ? 'selected' : '' ?>>
+                                        <?= e($pLoc->fullPath) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="submit" class="btn btn-secondary">
+                                <?= svg_icon('map-pin') ?> <?= _e('common.profile.location_save_btn') ?>
+                            </button>
+                        </form>
+                    </div>
+                <?php elseif ($profileLocations === []): ?>
+                    <p class="text-muted text-xs mb-none"><?= _e('common.profile.location_empty_catalog') ?></p>
+                <?php endif; ?>
+            </div>
+        </fieldset>
+
+        <?php if ($profileIsCmdbEnabled): ?>
+            <fieldset class="profile-fieldset">
+                <legend class="profile-legend"><?= _e('common.profile.assigned_devices_legend') ?></legend>
+                <?php if ($profileAssignedCis === []): ?>
+                    <p class="text-muted text-sm mb-none"><?= _e('common.profile.assigned_devices_empty') ?></p>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-none">
+                            <thead>
+                                <tr>
+                                    <th><?= _e('common.profile.assigned_devices_col_name') ?></th>
+                                    <th><?= _e('common.profile.assigned_devices_col_type') ?></th>
+                                    <th><?= _e('common.profile.assigned_devices_col_number') ?></th>
+                                    <th><?= _e('common.profile.assigned_devices_col_location') ?></th>
+                                    <th><?= _e('common.profile.assigned_devices_col_since') ?></th>
+                                    <?php if ($profileIsTicketingEnabled && !$profileIsRevisor && \App\Core\Session::hasPermission('ticket.create')): ?>
+                                        <th class="text-right"><?= _e('common.profile.assigned_devices_col_action') ?></th>
+                                    <?php endif; ?>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($profileAssignedCis as $devRow): ?>
+                                    <?php
+                                    /** @var \App\Models\ConfigurationItem $devCi */
+                                    $devCi = $devRow['ci'];
+                                    $devSince = $devRow['assigned_at'] ?? null;
+                                    ?>
+                                    <tr>
+                                        <td class="text-bold"><?= e($devCi->name) ?></td>
+                                        <td>
+                                            <span><?= $devCi->type->svg() ?></span>
+                                            <span class="text-sm text-muted"><?= e($devCi->type->label()) ?></span>
+                                        </td>
+                                        <td class="text-mono text-sm">
+                                            <?= e($devCi->ciNumber) ?>
+                                            <?php if ($devCi->assetTag !== null): ?>
+                                                <div class="text-xs text-muted"><?= e($devCi->assetTag) ?></div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-sm"><?= e($devCi->displayLocation() ?? '–') ?></td>
+                                        <td class="text-sm"><?= $devSince instanceof \DateTimeImmutable ? e(format_date($devSince)) : '–' ?></td>
+                                        <?php if ($profileIsTicketingEnabled && !$profileIsRevisor && \App\Core\Session::hasPermission('ticket.create')): ?>
+                                            <td class="text-right cell-nowrap">
+                                                <a href="/tickets/create-incident?ci_id=<?= (int) $devCi->id ?>" class="btn btn-outline btn-xs">
+                                                    <?= svg_icon('alert-triangle') ?> <?= _e('common.profile.assigned_devices_btn_report') ?>
+                                                </a>
+                                            </td>
+                                        <?php endif; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </fieldset>
+        <?php endif; ?>
+
         <fieldset class="profile-fieldset">
             <legend class="profile-legend"><?= _e('common.profile.appearance_legend') ?></legend>
 

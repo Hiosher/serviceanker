@@ -199,7 +199,14 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(155, count($order), 'Genau 155 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(157, count($order), 'Genau 157 Tabellen im geordneten ETL-Transfer');
+        $idxLocations = array_search('locations', $order, true);
+        $idxUsersF126 = array_search('users', $order, true);
+        $idxCisF126 = array_search('configuration_items', $order, true);
+        $idxCiUserAssignments = array_search('ci_user_assignments', $order, true);
+        $this->assertTrue($idxLocations !== false && $idxUsersF126 !== false && $idxLocations < $idxUsersF126, 'locations muss vor users übertragen werden');
+        $this->assertTrue($idxLocations !== false && $idxCisF126 !== false && $idxLocations < $idxCisF126, 'locations muss vor configuration_items übertragen werden');
+        $this->assertTrue($idxCisF126 !== false && $idxCiUserAssignments !== false && $idxCisF126 < $idxCiUserAssignments, 'configuration_items muss vor ci_user_assignments übertragen werden');
         $idxTicketsF117 = array_search('tickets', $order, true);
         $idxTicketFollowUps = array_search('ticket_follow_ups', $order, true);
         $this->assertTrue($idxTicketsF117 !== false && $idxTicketFollowUps !== false && $idxTicketsF117 < $idxTicketFollowUps, 'tickets muss vor ticket_follow_ups übertragen werden');

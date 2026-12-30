@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Controllers\Admin;
 
+use App\Core\Database;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -21,6 +22,8 @@ use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuthService;
+use App\Services\CiAssignmentService;
+use App\Services\LocationService;
 use App\Services\PasswordResetService;
 use App\Services\UserService;
 use DateTimeImmutable;
@@ -89,6 +92,34 @@ final readonly class UserController
             }
         }
 
+        $activeLocations = [];
+        $assignedCiCounts = [];
+        try {
+            $pdo = Database::getConnection();
+            $activeLocations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            if ($users !== []) {
+                $uIds = array_map(static fn($u): int => $u->id, $users);
+                $ph = [];
+                $p = [];
+                foreach ($uIds as $idx => $uid) {
+                    $key = ':au_' . $idx;
+                    $ph[] = $key;
+                    $p[$key] = $uid;
+                }
+                $stmt = $pdo->prepare(
+                    "SELECT `assigned_user_id`, COUNT(*) AS `cnt` FROM `configuration_items` WHERE `assigned_user_id` IN (" . implode(', ', $ph) . ") AND `status` <> 'decommissioned' GROUP BY `assigned_user_id`"
+                );
+                if ($stmt !== false) {
+                    $stmt->execute($p);
+                    while ($r = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                        $assignedCiCounts[(int) $r['assigned_user_id']] = (int) $r['cnt'];
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Tolerant bei Minimal-Testumgebungen
+        }
+
         View::render('admin/users', [
             'pageTitle'             => Translator::trans('admin.users.page_title'),
             'users'                 => $users,
@@ -97,6 +128,8 @@ final readonly class UserController
             'roles'                 => $this->roleRepository->findAll(),
             'assignableStaff'       => $this->userRepository->findAssignableStaff(),
             'userCenterMemberships' => $userCenterMemberships,
+            'activeLocations'       => $activeLocations,
+            'assignedCiCounts'      => $assignedCiCounts,
             'nowUtc'                => new DateTimeImmutable('now', new DateTimeZone('UTC')),
             'filters'         => [
                 'is_active'   => $isActiveRaw !== null && $isActiveRaw !== '' ? (string) $isActiveRaw : '',
@@ -122,6 +155,11 @@ final readonly class UserController
             $roleId = $roleObj?->id ?? 0;
         }
 
+        $locationRaw = $request->input('location_id');
+        $locationId = ($locationRaw !== null && $locationRaw !== '' && is_numeric($locationRaw) && (int) $locationRaw > 0)
+            ? (int) $locationRaw
+            : null;
+
         $dto = new CreateUserRequestDto(
             username:         (string) $request->input('username', ''),
             email:            (string) $request->input('email', ''),
@@ -137,6 +175,7 @@ final readonly class UserController
             roleId:           $roleId > 0 ? $roleId : null,
             actorBaseRole:    $this->resolveActorBaseRole(),
             actorPermissions: $this->resolveActorPermissions(),
+            locationId:       $locationId,
         );
 
         try {
@@ -188,12 +227,23 @@ final readonly class UserController
 
         $permRepo = $this->permissionRepository ?? \App\Core\Container::getInstance()->get(PermissionRepository::class);
         $dualControlSlugs = $permRepo->findDualControlSlugs();
+        $activeLocations = [];
+        $assignedCis = [];
+        try {
+            $pdo = Database::getConnection();
+            $activeLocations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            $assignedCis = (new CiAssignmentService($pdo))->getActiveAssignedCisForUser($user->id);
+        } catch (\Throwable) {
+            // Tolerant
+        }
 
         View::render('admin/user_edit', [
             'pageTitle'        => Translator::trans('admin.users.edit_page_title', ['name' => $user->fullName()]),
             'user'             => $user,
             'roles'            => $this->roleRepository->findAll(),
             'dualControlSlugs' => $dualControlSlugs,
+            'activeLocations'  => $activeLocations,
+            'assignedCis'      => $assignedCis,
             'nowUtc'           => new DateTimeImmutable('now', new DateTimeZone('UTC')),
         ]);
     }
@@ -202,6 +252,12 @@ final readonly class UserController
     {
         $userId = (int) $id;
         $newPassword = $request->input('password');
+
+        $locationRaw = $request->input('location_id');
+        $locationIdProvided = $request->has('location_id');
+        $locationId = ($locationRaw !== null && $locationRaw !== '' && is_numeric($locationRaw) && (int) $locationRaw > 0)
+            ? (int) $locationRaw
+            : null;
 
         $dto = new UpdateUserDto(
             userId:              $userId,
@@ -219,6 +275,8 @@ final readonly class UserController
             userAgent:           $request->userAgent(),
             actorBaseRole:       $this->resolveActorBaseRole(),
             actorPermissions:    $this->resolveActorPermissions(),
+            locationId:          $locationId,
+            locationIdProvided:  $locationIdProvided,
         );
 
         try {

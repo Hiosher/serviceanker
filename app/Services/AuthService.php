@@ -379,6 +379,12 @@ final readonly class AuthService
             }
         }
 
+        $resolvedLocationId = null;
+        if ($dto->locationId !== null && $dto->locationId > 0) {
+            (new LocationService($this->pdo, null, null, $this->clock))->assertActiveLocation($dto->locationId);
+            $resolvedLocationId = $dto->locationId;
+        }
+
         $algo = defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT;
         $passwordHash = password_hash($dto->plainPassword, $algo);
         $now = $this->clock->now();
@@ -397,6 +403,10 @@ final readonly class AuthService
                 nowUtc:       $now,
             );
 
+            if ($resolvedLocationId !== null) {
+                $this->userRepository->updateLocationId($newUserId, $resolvedLocationId, $now);
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $dto->actorUserId,
                 entityType:  'user',
@@ -404,12 +414,13 @@ final readonly class AuthService
                 action:      'created',
                 oldValues:   null,
                 newValues:   [
-                    'username'   => $username,
-                    'email'      => $email,
-                    'role'       => $requiresDualControl ? UserRole::REQUESTER->value : $dto->role->value,
-                    'first_name' => $firstName,
-                    'last_name'  => $lastName,
-                    'department' => $dto->department,
+                    'username'    => $username,
+                    'email'       => $email,
+                    'role'        => $requiresDualControl ? UserRole::REQUESTER->value : $dto->role->value,
+                    'first_name'  => $firstName,
+                    'last_name'   => $lastName,
+                    'department'  => $dto->department,
+                    'location_id' => $resolvedLocationId,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,

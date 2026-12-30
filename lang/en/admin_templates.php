@@ -577,6 +577,8 @@ return [
             'field_device_type_key_hint'      => 'Generated automatically from the display name. Cannot be changed after creation.',
             'field_device_type_key_immutable' => 'The technical key cannot be changed after creation.',
             'field_device_type_icon'          => 'Icon *',
+            'field_supports_personal_assignment'      => 'Highlight personal device assignment (e.g. workplace hardware)',
+            'field_supports_personal_assignment_hint' => 'Marks this device type as typically assigned to individual users (e.g. laptop, smartphone, monitor).',
             'ci_type_option_existing'         => '{label} ({value}) – Template exists',
             'ci_type_option'                  => '{label} ({value})',
             'field_badge_numbered'            => 'Field #{number}',

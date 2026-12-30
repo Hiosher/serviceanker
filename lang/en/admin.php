@@ -117,6 +117,9 @@ return [
         'field_department_ph'        => 'e.g. IT Service Desk',
         'field_phone'                => 'Phone',
         'field_phone_ph'             => 'Optional',
+        'field_location'             => 'Workplace Location (Optional)',
+        'field_location_none'        => '– No location assigned –',
+        'assigned_devices_badge'     => '{count, plural, one {1 device assigned} other {# devices assigned}}',
         'field_password_create'      => 'Password (min. 8 characters) *',
         'btn_create_submit'          => 'Create user',
 
@@ -132,6 +135,7 @@ return [
             'badge_local'                 => 'Local Account',
             'ldap_readonly_notice'        => 'This account is managed externally via LDAP. Passwords cannot be changed here.',
             'legend_master_data'          => 'Master Data',
+            'legend_assigned_devices'     => 'Personally Assigned Devices ({count})',
             'field_phone_ph'              => '+1 ...',
             'legend_role'                 => 'Role',
             'field_assigned_role'         => 'Assigned Role *',

@@ -691,7 +691,7 @@ final readonly class TicketController
             } elseif ($assetTagParam !== null && trim((string) $assetTagParam) !== '') {
                 $candidateCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
             }
-            if ($candidateCi !== null && ($canViewCmdb || ($currentUserId > 0 && $candidateCi->ownerId === $currentUserId))) {
+            if ($candidateCi !== null && ($canViewCmdb || ($currentUserId > 0 && ($candidateCi->ownerId === $currentUserId || $candidateCi->assignedUserId === $currentUserId)))) {
                 $selectedCi = $candidateCi;
             }
         }
@@ -1414,9 +1414,19 @@ final readonly class TicketController
         }
         $coRequesterCcEmails = implode(', ', array_values(array_unique($coRequesterCcList)));
 
+        $requesterLocationPath = null;
+        if ($this->userRepository !== null && $details['ticket']->requesterId > 0) {
+            try {
+                $requesterLocationPath = $this->userRepository->findById($details['ticket']->requesterId)?->locationPath;
+            } catch (Throwable) {
+                $requesterLocationPath = null;
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'                          => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'                             => $details['ticket'],
+            'requesterLocationPath'              => $requesterLocationPath,
             'catalogItem'                        => $details['catalogItem'],
             'formattedCustomFields'              => $formattedCustomFields,
             'changeDetail'                       => $changeDetail,

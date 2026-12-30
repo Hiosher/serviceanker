@@ -1123,4 +1123,10 @@ return [
         'dialog_aria'        => 'Tabellen-Vollbildansicht',
         'loading_failed'     => 'Tabelle konnte nicht aktualisiert werden. Seite wird neu geladen.',
     ],
+    'locations' => [
+        'modal' => [
+            'create_title' => 'Neuen Standort anlegen',
+            'edit_title'   => 'Standort bearbeiten',
+        ],
+    ],
 ];

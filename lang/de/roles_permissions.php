@@ -220,5 +220,7 @@ return [
         'vulnerability__exception__approve'  => 'Risikoakzeptanzen und Ausnahmen im Vier-Augen-Prinzip freigeben oder ablehnen',
         'vulnerability__settings__manage'    => 'Remediation-SLAs, öffentliche Feeds, Scanner-Connectoren und Automationsregeln konfigurieren',
         'vulnerability__report'              => 'Schwachstellen-KPIs einsehen sowie Compliance-PDF- und CSV-Berichte exportieren',
+        'location__view'                     => 'Standorte, Gebäude, Etagen und Räume einsehen',
+        'location__manage'                   => 'Standorte, Gebäude, Etagen und Räume anlegen, bearbeiten, deaktivieren und löschen',
     ],
 ];

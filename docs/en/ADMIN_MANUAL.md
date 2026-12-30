@@ -193,6 +193,7 @@ The administration navigation is organized into four clear domain groups: **Serv
 | **SLA Profiles & Deadlines** | `/admin/sla` | `SlaProfileController` | `can:system.settings` |
 | **CMDB Templates & API Keys** | `/admin/cmdb/templates`, `/admin/cmdb/templates/create`, `/admin/cmdb/api-keys` | `CmdbTemplateController`, `CmdbApiKeyController` | `can:cmdb.manage` |
 | **External CMDB Connectors & Federation** | `/admin/cmdb/external` | `ExternalCmdbController` | `can:cmdb.external.manage` / `can:cmdb.external.sync` |
+| **Locations & Rooms (Hierarchy)** | `/locations` | `LocationController` | `can:location.view` / `can:location.manage` (can also be delegated to departments such as Facility Management) |
 | **Change Deployment Types** | `/admin/change-deployment-types` | `DeploymentTypeController` | `can:change.manage` |
 | **Change Templates** | `/admin/change-templates` | `ChangeTemplateController` | `can:change.manage` |
 | **Email Administration** | `/admin/mail` (Tabs: Overview, Mailboxes, Service Centers, Templates, Queue, Settings) | `MailAdministrationController`, `MailAccountController`, `MailMonitorController` | `can:mail.manage` / `can:mail_account.view` / `can:mail_monitor.view` |

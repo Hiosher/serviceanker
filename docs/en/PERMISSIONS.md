@@ -275,6 +275,8 @@ Controls management of hardware, software, network, and infrastructure assets (`
 | **`cmdb.external.manage`** | Manage external CMDB connectors and credentials | Permits full administration of external CMDB connections (`/admin/cmdb/external`), adding/editing providers (e.g., i-doit), storing encrypted API tokens, and configuring sync intervals (F-045). | `admin` |
 | **`cmdb.external.sync`** | Trigger manual CMDB synchronization and check status | Permits triggering manual inbound synchronizations (`POST /admin/cmdb/external/{id}/sync-now`) and reviewing sync status and connection diagnostics (F-045). | `teamlead`, `admin` |
 | **`cmdb.external.resolve_conflicts`** | View and resolve CMDB attribute conflicts | Authorizes viewing the conflict queue (`/admin/cmdb/external/conflicts`) and applying manual conflict resolutions (`local_wins`, `remote_wins`, `ignore`, F-045). | `teamlead`, `admin` |
+| **`location.view`** | View sites, buildings, floors, and rooms | Grants read access to the module-independent **Locations & Rooms** section (`/locations`, `LocationController`, F-126) including hierarchy and usage counts. | `agent`, `teamlead`, `asset_manager`, `revisor`, `admin` |
+| **`location.manage`** | Create, edit, deactivate, and delete sites, buildings, floors, and rooms | Allows full maintenance of the location hierarchy (`POST /locations*`, F-126) – deliberately decoupled from `system.settings` and `cmdb.manage` so teams such as Facility Management can maintain locations via a dedicated custom role. | `asset_manager`, `admin` |
 
 ---
 
@@ -657,6 +659,8 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 146 | `vulnerability.exception.approve` | `vulnerability` | – | – | ✅ | ✅ | – | – | 🔒 |
 | 147 | `vulnerability.report` | `vulnerability` | – | – | ✅ | – | 📖 | – | ✅ |
 | 148 | `vulnerability.settings.manage` | `vulnerability` | – | – | – | – | – | – | ✅ |
+| 149 | `location.view` | `location` | – | ✅ | ✅ | – | 📖 | ✅ | ✅ |
+| 150 | `location.manage` | `location` | – | – | – | – | – | ✅ | ✅ |
 
 ---
 

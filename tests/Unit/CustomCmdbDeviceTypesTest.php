@@ -403,6 +403,7 @@ final class CustomCmdbDeviceTypesTest
                 ?string $label = null,
                 ?string $icon = null,
                 ?bool $isSystem = null,
+                ?bool $supportsPersonalAssignment = null,
             ): CmdbTypeTemplate {
                 $existing = $this->store->templates[$type->value] ?? null;
                 $normalized = [];

@@ -93,7 +93,64 @@ $userRoleDisplay = $roleNameById[$user->roleId] ?? (string) $user->roleName;
                     <input type="text" id="phone" name="phone" class="form-control" value="<?= e((string) ($user->phone ?? '')) ?>" placeholder="<?= _e('admin.users.edit.field_phone_ph') ?>">
                 </div>
             </div>
+
+            <div class="form-group adm-usr-grid-spaced">
+                <label for="edit_user_location_id"><?= _e('admin.users.field_location') ?></label>
+                <select id="edit_user_location_id" name="location_id" class="form-control" data-searchable="true">
+                    <option value=""><?= _e('admin.users.field_location_none') ?></option>
+                    <?php foreach (($activeLocations ?? []) as $locOpt): ?>
+                        <option value="<?= (int) $locOpt->id ?>" <?= $user->locationId === $locOpt->id ? 'selected' : '' ?>>
+                            <?= e($locOpt->fullPath) ?>
+                        </option>
+                    <?php endforeach; ?>
+                    <?php if ($user->locationId !== null && $user->locationPath !== null): ?>
+                        <?php
+                        $locInActive = false;
+                        foreach (($activeLocations ?? []) as $locOpt) {
+                            if ($locOpt->id === $user->locationId) {
+                                $locInActive = true;
+                                break;
+                            }
+                        }
+                        ?>
+                        <?php if (!$locInActive): ?>
+                            <option value="<?= (int) $user->locationId ?>" selected><?= e($user->locationPath) ?></option>
+                        <?php endif; ?>
+                    <?php endif; ?>
+                </select>
+            </div>
         </fieldset>
+
+        <?php if (!empty($assignedCis)): ?>
+            <fieldset class="adm-usr-fieldset">
+                <legend class="adm-usr-legend"><?= _e('admin.users.edit.legend_assigned_devices', ['count' => count($assignedCis)]) ?></legend>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.index.col_number') ?></th>
+                                <th><?= _e('cmdb.index.col_name') ?></th>
+                                <th><?= _e('cmdb.index.col_type') ?></th>
+                                <th><?= _e('cmdb.assignments.col_assigned_at') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($assignedCis as $devRow): ?>
+                                <?php $devCi = $devRow['ci']; $devSince = $devRow['assigned_at'] ?? null; ?>
+                                <tr>
+                                    <td class="text-mono">
+                                        <a href="/cmdb/<?= (int) $devCi->id ?>" class="text-bold"><?= e($devCi->ciNumber) ?></a>
+                                    </td>
+                                    <td><?= e($devCi->name) ?></td>
+                                    <td><?= e($devCi->type->label()) ?></td>
+                                    <td class="text-sm"><?= $devSince instanceof \DateTimeImmutable ? e(format_datetime($devSince)) : '–' ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </fieldset>
+        <?php endif; ?>
 
         <fieldset class="adm-usr-fieldset">
             <legend class="adm-usr-legend"><?= _e('admin.users.edit.legend_role') ?></legend>

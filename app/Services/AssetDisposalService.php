@@ -80,9 +80,17 @@ class AssetDisposalService
 
         $this->beginTransaction();
         try {
-            // 1. Status des CIs irreversibel auf decommissioned setzen
+            // 1. Status des CIs irreversibel auf decommissioned setzen & persönliche Zuweisung abschließen (F-126)
             $oldStatus = $ci->status;
             $this->cmdbRepository->updateStatus($dto->ciItemId, CiStatus::DECOMMISSIONED);
+
+            $assignmentService = new CiAssignmentService($this->pdo, $this->cmdbRepository, null, null, $this->auditLogRepository, $this->clock);
+            $assignmentService->closeActiveAssignmentForDecommissioning(
+                ciId:        $dto->ciItemId,
+                actorUserId: $actorUserId ?? $dto->disposedByUserId,
+                ipAddress:   $ip,
+                userAgent:   $ua,
+            );
 
             // 2. Entsorgungsnachweis anlegen
             $id = $this->disposalRepository->insert($dto);

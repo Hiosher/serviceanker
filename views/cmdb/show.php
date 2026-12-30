@@ -27,6 +27,31 @@ $softwareComponents = $softwareComponents ?? [];
 $openVulnerabilities = $openVulnerabilities ?? [];
 $securityCriticalities = $securityCriticalities ?? [];
 $networkExposures = $networkExposures ?? [];
+$locationsList = $locations ?? [];
+$activeUsersList = $activeUsers ?? [];
+$activeAssignment = $activeAssignment ?? null;
+$assignmentHistory = $assignmentHistory ?? [];
+$assignmentTotalCount = (int) ($assignmentTotalCount ?? count($assignmentHistory));
+$showAllAssignments = !empty($showAllAssignments);
+$assignedUserLocationPath = $assignedUserLocationPath ?? null;
+$totalTicketsCount = (int) ($totalTicketsCount ?? count($recentTickets ?? []));
+$showAllTickets = !empty($showAllTickets);
+$totalChangesCount = (int) ($totalChangesCount ?? count($linkedChanges));
+$showAllChanges = !empty($showAllChanges);
+$openVulnTotalCount = (int) ($openVulnTotalCount ?? count($openVulnerabilities));
+$showAllRelations = !empty($showAllRelations);
+$showAllContracts = !empty($showAllContracts);
+$expandSection = (string) ($expandSection ?? '');
+$canManagePersonalAssignment = !is_revisor() && \App\Core\Session::hasPermission('cmdb.manage');
+$canViewFullCmdbView = !empty($canViewFullCmdb);
+$isSbomFilterActive = ($sbomSearch ?? '') !== '' || ($sbomEco ?? '') !== '' || ($sbomDoc ?? '') !== '' || (isset($sbomPagination) && $sbomPagination instanceof \App\DTOs\PaginationDto && $sbomPagination->page > 1);
+
+$totalRelationsCount = count($relationships);
+$visibleRelationships = $showAllRelations ? $relationships : array_slice($relationships, 0, 10);
+$totalContractsCount = count($linkedContracts);
+$visibleContracts = $showAllContracts ? $linkedContracts : array_slice($linkedContracts, 0, 10);
+$totalLicensesCount = count($assignedLicenses);
+$visibleLicenses = $showAllContracts ? $assignedLicenses : array_slice($assignedLicenses, 0, 10);
 $typeTemplatesData = [];
 if (!empty($typeTemplates)) {
     foreach ($typeTemplates as $k => $tpl) {
@@ -154,7 +179,24 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <dd><code><?= e($ci->ipAddress ?? '–') ?></code></dd>
 
                 <dt><?= _e('cmdb.show.meta_location') ?></dt>
-                <dd><?= e($ci->location ?? '–') ?></dd>
+                <dd>
+                    <?php if ($ci->displayLocation() !== null): ?>
+                        <?= svg_icon('map-pin') ?> <?= e($ci->displayLocation()) ?>
+                    <?php else: ?>
+                        –
+                    <?php endif; ?>
+                </dd>
+
+                <dt><?= _e('cmdb.show.meta_assigned_user') ?></dt>
+                <dd>
+                    <?php if ($ci->assignedUserName !== null): ?>
+                        <a href="#ci-personal-assignment" class="badge badge-info">
+                            <?= svg_icon('user-check') ?> <?= e($ci->assignedUserName) ?>
+                        </a>
+                    <?php else: ?>
+                        <span class="text-muted"><?= _e('cmdb.assignments.unassigned_label') ?></span>
+                    <?php endif; ?>
+                </dd>
 
                 <dt><?= _e('cmdb.show.meta_security_criticality') ?></dt>
                 <dd><span class="badge <?= e($ci->securityCriticality->badgeClass()) ?>"><?= e($ci->securityCriticality->label()) ?></span></dd>
@@ -276,60 +318,238 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
     <?php endif; ?>
 </div>
 
-<div class="card mb-lg">
-    <div class="card-header flex-between">
-        <h3><?= _e('cmdb.show.relations_title') ?></h3>
-        <?php if ($canEditCi): ?>
-            <button type="button" class="btn btn-outline btn-sm" data-modal-open="modal-add-relation">
-                <?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_relation') ?>
-            </button>
-        <?php endif; ?>
+<div class="cmdb-detail-cards-wrap" data-cmdb-detail-cards="true">
+    <div class="cmdb-collapsible-bar mb-md">
+        <span class="text-muted text-sm"><?= _e('cmdb.show.linked_sections_heading') ?></span>
+        <button type="button"
+                class="btn btn-outline btn-xs"
+                data-cmdb-toggle-all-cards="true"
+                data-label-expand="<?= _e('cmdb.show.btn_expand_all_cards') ?>"
+                data-label-collapse="<?= _e('cmdb.show.btn_collapse_all_cards') ?>">
+            <span data-toggle-label="true"><?= _e('cmdb.show.btn_expand_all_cards') ?></span>
+        </button>
     </div>
-    <div class="table-responsive">
-        <table class="table table-hover mb-none">
-            <thead>
-                <tr>
-                    <th><?= _e('cmdb.show.rel_col_parent') ?></th>
-                    <th><?= _e('cmdb.show.rel_col_type') ?></th>
-                    <th><?= _e('cmdb.show.rel_col_child') ?></th>
-                    <th><?= _e('cmdb.show.rel_col_created') ?></th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($relationships)): ?>
-                    <tr>
-                        <td colspan="4" class="empty-cell"><?= _e('cmdb.show.rel_empty') ?></td>
-                    </tr>
-                <?php else: ?>
-                    <?php foreach ($relationships as $rel): ?>
-                        <tr>
-                            <td>
-                                <a href="/cmdb/<?= (int) $rel->parentCiId ?>" class="text-bold">
-                                    <?= e($rel->parentCiNumber) ?> (<?= e($rel->parentCiName) ?>)
-                                </a>
-                            </td>
-                            <td>
-                                <span class="badge badge-neutral"><?= e($rel->relationType->label()) ?></span>
-                            </td>
-                            <td>
-                                <a href="/cmdb/<?= (int) $rel->childCiId ?>" class="text-bold">
-                                    <?= e($rel->childCiNumber) ?> (<?= e($rel->childCiName) ?>)
-                                </a>
-                            </td>
-                            <td><?= e(format_datetime($rel->createdAt)) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
+
+    <?php if ($canViewFullCmdbView): ?>
+        <?php $openPersonalCard = $expandSection === 'ci-personal-assignment' || $showAllAssignments; ?>
+        <details class="card card-collapsible mb-lg" id="ci-personal-assignment" <?= $openPersonalCard ? 'open' : '' ?>>
+            <summary class="card-header cursor-pointer flex-between">
+                <div class="card-summary-left">
+                    <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                    <?= svg_icon('user-check') ?>
+                    <strong><?= _e('cmdb.assignments.card_heading') ?></strong>
+                </div>
+                <div class="card-summary-right badge-list">
+                    <?php if ($ci->assignedUserName !== null): ?>
+                        <span class="badge badge-info"><?= e($ci->assignedUserName) ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-neutral"><?= _e('cmdb.assignments.unassigned_label') ?></span>
+                    <?php endif; ?>
+                    <span class="badge badge-neutral"><?= _e('cmdb.assignments.history_count_badge', ['count' => $assignmentTotalCount]) ?></span>
+                </div>
+            </summary>
+
+            <div class="card-collapsible-content">
+                <div class="cmdb-card-toolbar flex-between mb-md">
+                    <div class="cmdb-assignment-summary">
+                        <?php if ($ci->assignedUserName !== null): ?>
+                            <div>
+                                <strong><?= e($ci->assignedUserName) ?></strong>
+                                <?php if ($activeAssignment !== null && $activeAssignment->userDepartment !== null): ?>
+                                    <span class="text-muted text-sm">· <?= e($activeAssignment->userDepartment) ?></span>
+                                <?php endif; ?>
+                                <?php if ($activeAssignment !== null && $activeAssignment->userIsActive === false): ?>
+                                    <span class="badge badge-warning"><?= _e('cmdb.assignments.badge_user_inactive') ?></span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="text-muted text-xs">
+                                <?php if ($activeAssignment !== null): ?>
+                                    <?= _e('cmdb.assignments.assigned_since', ['datetime' => format_datetime($activeAssignment->assignedAt)]) ?>
+                                    <?php if ($activeAssignment->assignNote !== null): ?>
+                                        · <?= e($activeAssignment->assignNote) ?>
+                                    <?php endif; ?>
+                                <?php endif; ?>
+                                <?php if ($assignedUserLocationPath !== null): ?>
+                                    · <?= svg_icon('map-pin') ?> <?= e($assignedUserLocationPath) ?>
+                                <?php endif; ?>
+                            </div>
+                        <?php else: ?>
+                            <span class="text-muted text-sm"><?= _e('cmdb.assignments.current_none_hint') ?></span>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ($canManagePersonalAssignment && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED): ?>
+                        <div class="action-group">
+                            <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-assign-ci-user">
+                                <?= svg_icon('user-check') ?> <?= $ci->assignedUserId !== null ? _e('cmdb.assignments.btn_reassign') : _e('cmdb.assignments.btn_assign') ?>
+                            </button>
+                            <?php if ($ci->assignedUserId !== null): ?>
+                                <button type="button" class="btn btn-outline btn-xs text-danger" data-modal-open="modal-unassign-ci-user">
+                                    <?= svg_icon('x') ?> <?= _e('cmdb.assignments.btn_unassign') ?>
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <h4 class="mt-none mb-sm"><?= _e('cmdb.assignments.history_heading') ?></h4>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.assignments.col_user') ?></th>
+                                <th><?= _e('cmdb.assignments.col_assigned_at') ?></th>
+                                <th><?= _e('cmdb.assignments.col_unassigned_at') ?></th>
+                                <th><?= _e('cmdb.assignments.col_actors') ?></th>
+                                <th><?= _e('cmdb.assignments.col_notes') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if ($assignmentHistory === []): ?>
+                                <tr>
+                                    <td colspan="5" class="empty-cell"><?= _e('cmdb.assignments.history_empty') ?></td>
+                                </tr>
+                            <?php else: ?>
+                                <?php foreach ($assignmentHistory as $hist): ?>
+                                    <tr>
+                                        <td>
+                                            <strong><?= e($hist->userDisplayName) ?></strong>
+                                            <?php if ($hist->isActive()): ?>
+                                                <span class="badge badge-success"><?= _e('cmdb.assignments.badge_current') ?></span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-sm text-mono"><?= e(format_datetime($hist->assignedAt)) ?></td>
+                                        <td class="text-sm text-mono">
+                                            <?= $hist->unassignedAt !== null ? e(format_datetime($hist->unassignedAt)) : _e('cmdb.assignments.active_ongoing') ?>
+                                        </td>
+                                        <td class="text-xs text-muted">
+                                            <?php if ($hist->assignedByUserName !== null): ?>
+                                                <div><?= _e('cmdb.assignments.actor_out', ['name' => $hist->assignedByUserName]) ?></div>
+                                            <?php endif; ?>
+                                            <?php if ($hist->unassignedByUserName !== null): ?>
+                                                <div><?= _e('cmdb.assignments.actor_in', ['name' => $hist->unassignedByUserName]) ?></div>
+                                            <?php endif; ?>
+                                            <?php if ($hist->assignedByUserName === null && $hist->unassignedByUserName === null): ?>
+                                                –
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-xs">
+                                            <?php if ($hist->assignNote !== null): ?>
+                                                <div><?= _e('cmdb.assignments.note_out_prefix') ?> <?= e($hist->assignNote) ?></div>
+                                            <?php endif; ?>
+                                            <?php if ($hist->returnNote !== null): ?>
+                                                <div class="text-muted"><?= _e('cmdb.assignments.note_in_prefix') ?> <?= e($hist->returnNote) ?></div>
+                                            <?php endif; ?>
+                                            <?php if ($hist->assignNote === null && $hist->returnNote === null): ?>
+                                                <span class="text-muted">–</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <?php if (!$showAllAssignments && $assignmentTotalCount > count($assignmentHistory)): ?>
+                    <div class="cmdb-list-footer flex-between mt-sm">
+                        <span class="text-muted text-xs"><?= _e('cmdb.show.showing_top_x_of_y', ['shown' => count($assignmentHistory), 'total' => $assignmentTotalCount]) ?></span>
+                        <a href="<?= safe_href('/cmdb/' . (int) $ci->id . '?all_assignments=1&expand=ci-personal-assignment#ci-personal-assignment') ?>" class="btn btn-outline btn-xs">
+                            <?= _e('cmdb.show.btn_show_all_entries', ['total' => $assignmentTotalCount]) ?>
+                        </a>
+                    </div>
                 <?php endif; ?>
-            </tbody>
-        </table>
-    </div>
-</div>
+            </div>
+        </details>
+    <?php endif; ?>
+
+    <?php $openRelCard = $expandSection === 'ci-relationships' || $showAllRelations; ?>
+    <details class="card card-collapsible mb-lg" id="ci-relationships" <?= $openRelCard ? 'open' : '' ?>>
+        <summary class="card-header cursor-pointer flex-between">
+            <div class="card-summary-left">
+                <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                <?= svg_icon('link') ?>
+                <strong><?= _e('cmdb.show.relations_title') ?></strong>
+            </div>
+            <div class="card-summary-right">
+                <span class="badge <?= $totalRelationsCount > 0 ? 'badge-info' : 'badge-neutral' ?>"><?= $totalRelationsCount ?></span>
+            </div>
+        </summary>
+        <div class="card-collapsible-content">
+            <?php if ($canEditCi): ?>
+                <div class="cmdb-card-toolbar flex-end mb-sm">
+                    <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-add-relation">
+                        <?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_relation') ?>
+                    </button>
+                </div>
+            <?php endif; ?>
+            <div class="table-responsive">
+                <table class="table table-hover mb-none">
+                    <thead>
+                        <tr>
+                            <th><?= _e('cmdb.show.rel_col_parent') ?></th>
+                            <th><?= _e('cmdb.show.rel_col_type') ?></th>
+                            <th><?= _e('cmdb.show.rel_col_child') ?></th>
+                            <th><?= _e('cmdb.show.rel_col_created') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($visibleRelationships)): ?>
+                            <tr>
+                                <td colspan="4" class="empty-cell"><?= _e('cmdb.show.rel_empty') ?></td>
+                            </tr>
+                        <?php else: ?>
+                            <?php foreach ($visibleRelationships as $rel): ?>
+                                <tr>
+                                    <td>
+                                        <a href="/cmdb/<?= (int) $rel->parentCiId ?>" class="text-bold">
+                                            <?= e($rel->parentCiNumber) ?> (<?= e($rel->parentCiName) ?>)
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-neutral"><?= e($rel->relationType->label()) ?></span>
+                                    </td>
+                                    <td>
+                                        <a href="/cmdb/<?= (int) $rel->childCiId ?>" class="text-bold">
+                                            <?= e($rel->childCiNumber) ?> (<?= e($rel->childCiName) ?>)
+                                        </a>
+                                    </td>
+                                    <td><?= e(format_datetime($rel->createdAt)) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php if (!$showAllRelations && $totalRelationsCount > count($visibleRelationships)): ?>
+                <div class="cmdb-list-footer flex-between mt-sm">
+                    <span class="text-muted text-xs"><?= _e('cmdb.show.showing_top_x_of_y', ['shown' => count($visibleRelationships), 'total' => $totalRelationsCount]) ?></span>
+                    <a href="<?= safe_href('/cmdb/' . (int) $ci->id . '?all_relations=1&expand=ci-relationships#ci-relationships') ?>" class="btn btn-outline btn-xs">
+                        <?= _e('cmdb.show.btn_show_all_entries', ['total' => $totalRelationsCount]) ?>
+                    </a>
+                </div>
+            <?php endif; ?>
+        </div>
+    </details>
 
 <?php if (!empty($isContractModuleActive) && (!empty($canViewContracts) || !empty($canViewLicenses))): ?>
-    <div class="card mb-lg">
-        <div class="card-header flex-between">
-            <h3><?= _e('cmdb.show.contracts_licenses_title') ?></h3>
-            <div class="action-group">
+    <?php
+    $openContractCard = $expandSection === 'ci-contracts-licenses' || $showAllContracts;
+    $contractsAndLicensesTotal = $totalContractsCount + $totalLicensesCount;
+    ?>
+    <details class="card card-collapsible mb-lg" id="ci-contracts-licenses" <?= $openContractCard ? 'open' : '' ?>>
+        <summary class="card-header cursor-pointer flex-between">
+            <div class="card-summary-left">
+                <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                <?= svg_icon('file-text') ?>
+                <strong><?= _e('cmdb.show.contracts_licenses_title') ?></strong>
+            </div>
+            <div class="card-summary-right badge-list">
+                <span class="badge <?= $contractsAndLicensesTotal > 0 ? 'badge-info' : 'badge-neutral' ?>"><?= $contractsAndLicensesTotal ?></span>
+            </div>
+        </summary>
+        <div class="card-collapsible-content">
+            <div class="cmdb-card-toolbar flex-end mb-md action-group">
                 <?php if (!empty($canViewContracts)): ?>
                     <a href="/contracts" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_all_contracts') ?></a>
                 <?php endif; ?>
@@ -337,10 +557,8 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <a href="/licenses" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_license_management') ?></a>
                 <?php endif; ?>
             </div>
-        </div>
-        <div class="card-body">
             <?php if (!empty($canViewContracts)): ?>
-            <h4><?= _e('cmdb.show.linked_contracts_heading', ['count' => count($linkedContracts)]) ?></h4>
+            <h4><?= _e('cmdb.show.linked_contracts_heading', ['count' => $totalContractsCount]) ?></h4>
             <div class="table-responsive mb-lg">
                 <table class="table table-hover mb-none">
                     <thead>
@@ -354,10 +572,10 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if (empty($linkedContracts)): ?>
+                        <?php if (empty($visibleContracts)): ?>
                             <tr><td colspan="6" class="empty-cell"><?= _e('cmdb.show.linked_contracts_empty') ?></td></tr>
                         <?php else: ?>
-                            <?php foreach ($linkedContracts as $c): ?>
+                            <?php foreach ($visibleContracts as $c): ?>
                                 <tr>
                                     <td><a href="/contracts/<?= (int) $c->id ?>" class="text-mono text-bold"><?= e($c->contractNumber) ?></a></td>
                                     <td><a href="/contracts/<?= (int) $c->id ?>"><?= e($c->title) ?></a></td>
@@ -374,7 +592,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <?php endif; ?>
 
             <?php if (!empty($canViewLicenses)): ?>
-            <h4><?= _e('cmdb.show.assigned_licenses_heading', ['count' => count($assignedLicenses)]) ?></h4>
+            <h4><?= _e('cmdb.show.assigned_licenses_heading', ['count' => $totalLicensesCount]) ?></h4>
             <div class="table-responsive">
                 <table class="table table-hover mb-none">
                     <thead>
@@ -385,10 +603,10 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         </tr>
                     </thead>
                     <tbody>
-                        <?php if (empty($assignedLicenses)): ?>
+                        <?php if (empty($visibleLicenses)): ?>
                             <tr><td colspan="3" class="empty-cell"><?= _e('cmdb.show.assigned_licenses_empty') ?></td></tr>
                         <?php else: ?>
-                            <?php foreach ($assignedLicenses as $lic): ?>
+                            <?php foreach ($visibleLicenses as $lic): ?>
                                 <tr>
                                     <td><a href="/licenses/<?= (int) $lic->licenseId ?>" class="text-bold"><?= e($lic->licenseName ?? __('cmdb.common.license_fallback_id', ['id' => (int) $lic->licenseId])) ?></a></td>
                                     <td><?= e(format_datetime($lic->assignedAt)) ?></td>
@@ -400,130 +618,190 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </table>
             </div>
             <?php endif; ?>
+
+            <?php if (!$showAllContracts && ($totalContractsCount > count($visibleContracts) || $totalLicensesCount > count($visibleLicenses))): ?>
+                <div class="cmdb-list-footer flex-between mt-sm">
+                    <span class="text-muted text-xs"><?= _e('cmdb.show.showing_top_x_of_y', ['shown' => count($visibleContracts) + count($visibleLicenses), 'total' => $contractsAndLicensesTotal]) ?></span>
+                    <a href="<?= safe_href('/cmdb/' . (int) $ci->id . '?all_contracts=1&expand=ci-contracts-licenses#ci-contracts-licenses') ?>" class="btn btn-outline btn-xs">
+                        <?= _e('cmdb.show.btn_show_all_entries', ['total' => $contractsAndLicensesTotal]) ?>
+                    </a>
+                </div>
+            <?php endif; ?>
         </div>
-    </div>
+    </details>
 <?php endif; ?>
 
 <?php if (is_module_enabled(\App\Enums\SystemModule::TICKETING)): ?>
-    <?php $recentTickets = $recentTickets ?? []; ?>
-    <div class="card mb-lg" id="ci-recent-tickets">
-        <div class="card-header flex-between">
-            <h3><?= svg_icon('ticket') ?> <?= _e('cmdb.show.linked_tickets_title', ['count' => count($recentTickets)]) ?></h3>
-            <div class="action-group">
-                <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
-                    <a href="/tickets/create-incident?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_report_incident_ci') ?></a>
-                <?php endif; ?>
+    <?php
+    $recentTickets = $recentTickets ?? [];
+    $openTicketsCard = $expandSection === 'ci-recent-tickets' || $showAllTickets;
+    ?>
+    <details class="card card-collapsible mb-lg" id="ci-recent-tickets" <?= $openTicketsCard ? 'open' : '' ?>>
+        <summary class="card-header cursor-pointer flex-between">
+            <div class="card-summary-left">
+                <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                <?= svg_icon('ticket') ?>
+                <strong><?= _e('cmdb.show.linked_tickets_title', ['count' => $totalTicketsCount]) ?></strong>
             </div>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-hover mb-none">
-                <thead>
-                    <tr>
-                        <th><?= _e('cmdb.show.ticket_col_number') ?></th>
-                        <th><?= _e('cmdb.show.ticket_col_title') ?></th>
-                        <th><?= _e('cmdb.show.ticket_col_type') ?></th>
-                        <th><?= _e('cmdb.show.ticket_col_status') ?></th>
-                        <th><?= _e('cmdb.show.ticket_col_created') ?></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($recentTickets)): ?>
-                        <tr><td colspan="5" class="empty-cell"><?= _e('cmdb.show.linked_tickets_empty') ?></td></tr>
-                    <?php else: ?>
-                        <?php foreach ($recentTickets as $rt): ?>
-                            <?php
-                            $rtStatus = \App\Enums\TicketStatus::tryFrom((string) ($rt['status'] ?? ''));
-                            $rtType   = \App\Enums\TicketType::tryFrom((string) ($rt['type'] ?? ''));
-                            $rtCreatedRaw = (string) ($rt['created_at'] ?? '');
-                            $rtCreatedFormatted = '–';
-                            if ($rtCreatedRaw !== '') {
-                                try {
-                                    $rtCreatedFormatted = format_datetime(new \DateTimeImmutable($rtCreatedRaw, new \DateTimeZone('UTC')));
-                                } catch (\Throwable) {
-                                    $rtCreatedFormatted = substr($rtCreatedRaw, 0, 16);
+            <div class="card-summary-right">
+                <span class="badge <?= $totalTicketsCount > 0 ? 'badge-info' : 'badge-neutral' ?>"><?= $totalTicketsCount ?></span>
+            </div>
+        </summary>
+        <div class="card-collapsible-content">
+            <?php if (\App\Core\Session::hasPermission('ticket.create')): ?>
+                <div class="cmdb-card-toolbar flex-end mb-sm">
+                    <a href="/tickets/create-incident?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_report_incident_ci') ?></a>
+                </div>
+            <?php endif; ?>
+            <div class="table-responsive">
+                <table class="table table-hover mb-none">
+                    <thead>
+                        <tr>
+                            <th><?= _e('cmdb.show.ticket_col_number') ?></th>
+                            <th><?= _e('cmdb.show.ticket_col_title') ?></th>
+                            <th><?= _e('cmdb.show.ticket_col_type') ?></th>
+                            <th><?= _e('cmdb.show.ticket_col_status') ?></th>
+                            <th><?= _e('cmdb.show.ticket_col_created') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($recentTickets)): ?>
+                            <tr><td colspan="5" class="empty-cell"><?= _e('cmdb.show.linked_tickets_empty') ?></td></tr>
+                        <?php else: ?>
+                            <?php foreach ($recentTickets as $rt): ?>
+                                <?php
+                                $rtStatus = \App\Enums\TicketStatus::tryFrom((string) ($rt['status'] ?? ''));
+                                $rtType   = \App\Enums\TicketType::tryFrom((string) ($rt['type'] ?? ''));
+                                $rtCreatedRaw = (string) ($rt['created_at'] ?? '');
+                                $rtCreatedFormatted = '–';
+                                if ($rtCreatedRaw !== '') {
+                                    try {
+                                        $rtCreatedFormatted = format_datetime(new \DateTimeImmutable($rtCreatedRaw, new \DateTimeZone('UTC')));
+                                    } catch (\Throwable) {
+                                        $rtCreatedFormatted = substr($rtCreatedRaw, 0, 16);
+                                    }
                                 }
-                            }
-                            ?>
-                            <tr>
-                                <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>" class="text-mono text-bold"><?= e((string) ($rt['ticket_number'] ?? ('#' . ($rt['id'] ?? 0)))) ?></a></td>
-                                <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>"><?= e((string) ($rt['title'] ?? '')) ?></a></td>
-                                <td>
-                                    <?php if ($rtType !== null): ?>
-                                        <span class="badge badge-neutral"><?= e($rtType->label()) ?></span>
-                                    <?php else: ?>
-                                        <span class="text-muted text-sm"><?= e((string) ($rt['type'] ?? '–')) ?></span>
-                                    <?php endif; ?>
-                                </td>
-                                <td>
-                                    <?php if ($rtStatus !== null): ?>
-                                        <span class="badge <?= e($rtStatus->badgeClass()) ?>"><?= e($rtStatus->label()) ?></span>
-                                    <?php else: ?>
-                                        <span class="badge badge-neutral"><?= e((string) ($rt['status'] ?? '–')) ?></span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="text-sm text-mono"><?= e($rtCreatedFormatted) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
+                                ?>
+                                <tr>
+                                    <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>" class="text-mono text-bold"><?= e((string) ($rt['ticket_number'] ?? ('#' . ($rt['id'] ?? 0)))) ?></a></td>
+                                    <td><a href="/tickets/<?= (int) ($rt['id'] ?? 0) ?>"><?= e((string) ($rt['title'] ?? '')) ?></a></td>
+                                    <td>
+                                        <?php if ($rtType !== null): ?>
+                                            <span class="badge badge-neutral"><?= e($rtType->label()) ?></span>
+                                        <?php else: ?>
+                                            <span class="text-muted text-sm"><?= e((string) ($rt['type'] ?? '–')) ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($rtStatus !== null): ?>
+                                            <span class="badge <?= e($rtStatus->badgeClass()) ?>"><?= e($rtStatus->label()) ?></span>
+                                        <?php else: ?>
+                                            <span class="badge badge-neutral"><?= e((string) ($rt['status'] ?? '–')) ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-sm text-mono"><?= e($rtCreatedFormatted) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php if (!$showAllTickets && $totalTicketsCount > count($recentTickets)): ?>
+                <div class="cmdb-list-footer flex-between mt-sm">
+                    <span class="text-muted text-xs"><?= _e('cmdb.show.showing_top_x_of_y', ['shown' => count($recentTickets), 'total' => $totalTicketsCount]) ?></span>
+                    <a href="<?= safe_href('/cmdb/' . (int) $ci->id . '?all_tickets=1&expand=ci-recent-tickets#ci-recent-tickets') ?>" class="btn btn-outline btn-xs">
+                        <?= _e('cmdb.show.btn_show_all_entries', ['total' => $totalTicketsCount]) ?>
+                    </a>
+                </div>
+            <?php endif; ?>
         </div>
-    </div>
+    </details>
 <?php endif; ?>
 
 <?php if (!empty($canViewChanges)): ?>
-    <div class="card mb-lg" id="ci-linked-changes">
-        <div class="card-header flex-between">
-            <h3><?= svg_icon('git-branch') ?> <?= _e('cmdb.show.linked_changes_title', ['count' => count($linkedChanges)]) ?></h3>
-            <div class="action-group">
+    <?php $openChangesCard = $expandSection === 'ci-linked-changes' || $showAllChanges; ?>
+    <details class="card card-collapsible mb-lg" id="ci-linked-changes" <?= $openChangesCard ? 'open' : '' ?>>
+        <summary class="card-header cursor-pointer flex-between">
+            <div class="card-summary-left">
+                <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+                <?= svg_icon('git-branch') ?>
+                <strong><?= _e('cmdb.show.linked_changes_title', ['count' => $totalChangesCount]) ?></strong>
+            </div>
+            <div class="card-summary-right">
+                <span class="badge <?= $totalChangesCount > 0 ? 'badge-info' : 'badge-neutral' ?>"><?= $totalChangesCount ?></span>
+            </div>
+        </summary>
+        <div class="card-collapsible-content">
+            <div class="cmdb-card-toolbar flex-end mb-sm">
                 <a href="/changes" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_all_changes') ?></a>
             </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-none">
+                    <thead>
+                        <tr>
+                            <th><?= _e('cmdb.show.change_col_number') ?></th>
+                            <th><?= _e('cmdb.show.change_col_title') ?></th>
+                            <th><?= _e('cmdb.show.change_col_category') ?></th>
+                            <th><?= _e('cmdb.show.change_col_phase') ?></th>
+                            <th><?= _e('cmdb.show.change_col_window') ?></th>
+                            <th><?= _e('cmdb.show.change_col_outcome') ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($linkedChanges)): ?>
+                            <tr><td colspan="6" class="empty-cell"><?= _e('cmdb.show.linked_changes_empty') ?></td></tr>
+                        <?php else: ?>
+                            <?php foreach ($linkedChanges as $chg): ?>
+                                <tr>
+                                    <td><a href="/changes/<?= (int) $chg->id ?>" class="text-mono text-bold"><?= e($chg->changeNumber) ?></a></td>
+                                    <td><a href="/changes/<?= (int) $chg->id ?>"><?= e($chg->title) ?></a></td>
+                                    <td><span class="badge <?= e($chg->changeCategory->badgeClass()) ?>"><?= e($chg->changeCategory->label()) ?></span></td>
+                                    <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
+                                    <td class="text-sm">
+                                        <?= e(format_datetime($chg->plannedStartAt)) ?> – <?= e(format_datetime($chg->plannedEndAt)) ?>
+                                    </td>
+                                    <td>
+                                        <?php if ($chg->outcome !== null): ?>
+                                            <span class="badge <?= e($chg->outcome->badgeClass()) ?>"><?= e($chg->outcome->label()) ?></span>
+                                        <?php else: ?>
+                                            <span class="text-muted text-sm">–</span>
+                                        <?php endif; ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+            <?php if (!$showAllChanges && $totalChangesCount > count($linkedChanges)): ?>
+                <div class="cmdb-list-footer flex-between mt-sm">
+                    <span class="text-muted text-xs"><?= _e('cmdb.show.showing_top_x_of_y', ['shown' => count($linkedChanges), 'total' => $totalChangesCount]) ?></span>
+                    <a href="<?= safe_href('/cmdb/' . (int) $ci->id . '?all_changes=1&expand=ci-linked-changes#ci-linked-changes') ?>" class="btn btn-outline btn-xs">
+                        <?= _e('cmdb.show.btn_show_all_entries', ['total' => $totalChangesCount]) ?>
+                    </a>
+                </div>
+            <?php endif; ?>
         </div>
-        <div class="table-responsive">
-            <table class="table table-hover mb-none">
-                <thead>
-                    <tr>
-                        <th><?= _e('cmdb.show.change_col_number') ?></th>
-                        <th><?= _e('cmdb.show.change_col_title') ?></th>
-                        <th><?= _e('cmdb.show.change_col_category') ?></th>
-                        <th><?= _e('cmdb.show.change_col_phase') ?></th>
-                        <th><?= _e('cmdb.show.change_col_window') ?></th>
-                        <th><?= _e('cmdb.show.change_col_outcome') ?></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($linkedChanges)): ?>
-                        <tr><td colspan="6" class="empty-cell"><?= _e('cmdb.show.linked_changes_empty') ?></td></tr>
-                    <?php else: ?>
-                        <?php foreach ($linkedChanges as $chg): ?>
-                            <tr>
-                                <td><a href="/changes/<?= (int) $chg->id ?>" class="text-mono text-bold"><?= e($chg->changeNumber) ?></a></td>
-                                <td><a href="/changes/<?= (int) $chg->id ?>"><?= e($chg->title) ?></a></td>
-                                <td><span class="badge <?= e($chg->changeCategory->badgeClass()) ?>"><?= e($chg->changeCategory->label()) ?></span></td>
-                                <td><span class="badge <?= e($chg->changePhase->badgeClass()) ?>"><?= e($chg->changePhase->label()) ?></span></td>
-                                <td class="text-sm">
-                                    <?= e(format_datetime($chg->plannedStartAt)) ?> – <?= e(format_datetime($chg->plannedEndAt)) ?>
-                                </td>
-                                <td>
-                                    <?php if ($chg->outcome !== null): ?>
-                                        <span class="badge <?= e($chg->outcome->badgeClass()) ?>"><?= e($chg->outcome->label()) ?></span>
-                                    <?php else: ?>
-                                        <span class="text-muted text-sm">–</span>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    </details>
 <?php endif; ?>
 
-<div class="card mb-lg" id="ci-security-sbom">
-    <div class="card-header flex-between">
-        <h3><?= svg_icon('shield-check') ?> <?= _e('cmdb.show.security_sbom_title') ?></h3>
-        <div class="action-group">
+<?php $openSecurityCard = $expandSection === 'ci-security-sbom' || $isSbomFilterActive; ?>
+<details class="card card-collapsible mb-lg" id="ci-security-sbom" <?= $openSecurityCard ? 'open' : '' ?>>
+    <summary class="card-header cursor-pointer flex-between">
+        <div class="card-summary-left">
+            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+            <?= svg_icon('shield-check') ?>
+            <strong><?= _e('cmdb.show.security_sbom_title') ?></strong>
+        </div>
+        <div class="card-summary-right badge-list">
+            <?php if ($canViewVulnerabilities && $openVulnTotalCount > 0): ?>
+                <span class="badge badge-danger"><?= _e('cmdb.show.open_vulns_badge', ['count' => $openVulnTotalCount]) ?></span>
+            <?php endif; ?>
+            <span class="badge <?= $sbomTotalCount > 0 ? 'badge-info' : 'badge-neutral' ?>"><?= _e('cmdb.show.sbom_count_badge', ['count' => $sbomTotalCount]) ?></span>
+        </div>
+    </summary>
+    <div class="card-collapsible-content">
+        <div class="cmdb-card-toolbar flex-end mb-md action-group">
             <?php if ($canViewVulnerabilities): ?>
                 <a href="<?= safe_href('/vulnerabilities?ci_id=' . (int) $ci->id) ?>" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_open_vuln_cockpit') ?></a>
             <?php endif; ?>
@@ -539,8 +817,6 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 <button type="button" class="btn btn-outline btn-xs" data-modal-open="modal-add-component"><?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_add_component') ?></button>
             <?php endif; ?>
         </div>
-    </div>
-    <div class="card-body">
         <?php if ($canManageSbom && !empty($securityCriticalities) && !empty($networkExposures)): ?>
             <form method="post" action="/cmdb/<?= (int) $ci->id ?>/security-classification" class="filter-bar mb-lg">
                 <?= \App\Core\Csrf::tokenField() ?>
@@ -567,7 +843,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         <?php endif; ?>
 
         <?php if ($canViewVulnerabilities): ?>
-            <h4><?= _e('cmdb.show.open_vulns_heading', ['count' => count($openVulnerabilities)]) ?></h4>
+            <h4><?= _e('cmdb.show.open_vulns_heading', ['count' => $openVulnTotalCount]) ?></h4>
             <div class="table-responsive mb-lg">
                 <table class="table table-hover mb-none">
                     <thead>
@@ -766,7 +1042,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         ?>
         </div>
     </div>
-</div>
+</details>
 
 <?php if (!empty($isIrmModuleActive) && isset($irmCertScheduleRow) && $irmCertScheduleRow instanceof \App\DTOs\CertificationScheduleOverviewRowDto): ?>
 <?php
@@ -781,15 +1057,23 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
     );
 ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between">
-        <h3><?= svg_icon('calendar') ?> <?= _e('cmdb.show.irm_cert_schedule_heading') ?></h3>
-        <div class="action-group">
+<details class="card card-collapsible mb-lg" id="ci-irm-cert-schedule" <?= $expandSection === 'ci-irm-cert-schedule' ? 'open' : '' ?>>
+    <summary class="card-header cursor-pointer flex-between">
+        <div class="card-summary-left">
+            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+            <?= svg_icon('calendar') ?>
+            <strong><?= _e('cmdb.show.irm_cert_schedule_heading') ?></strong>
+        </div>
+        <div class="card-summary-right badge-list">
             <span class="badge <?= e($irmCertScheduleRow->complianceStatus->badgeClass()) ?>">
                 <?= e($irmCertScheduleRow->complianceStatus->label()) ?>
             </span>
+        </div>
+    </summary>
+    <div class="card-collapsible-content">
+        <div class="cmdb-card-toolbar flex-end mb-md action-group">
             <?php if ($irmCertScheduleRow->activeCampaign !== null): ?>
-                <a href="<?= safe_href('/irm/certification/' . (int) $irmCertScheduleRow->activeCampaign->id) ?>" class="btn btn-sm btn-outline">
+                <a href="<?= safe_href('/irm/certification/' . (int) $irmCertScheduleRow->activeCampaign->id) ?>" class="btn btn-xs btn-outline">
                     <?= _e('irm.schedules.btn_open_active') ?>
                 </a>
             <?php elseif ($irmCertScheduleRow->canQuickStart && $ci->accessControlStatus->allowsRecertification()): ?>
@@ -797,7 +1081,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <?= \App\Core\Csrf::tokenField() ?>
                     <input type="hidden" name="return_to" value="cmdb">
                     <button type="submit"
-                            class="btn btn-sm btn-outline"
+                            class="btn btn-xs btn-outline"
                             data-confirm="<?= _e('irm.schedules.quick_start_confirm', ['ci' => $ci->name]) ?>"
                             data-confirm-title="<?= _e('irm.schedules.quick_start_confirm_title') ?>">
                         <?= svg_icon('play') ?> <?= _e('irm.schedules.btn_quick_start') ?>
@@ -805,23 +1089,21 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </form>
             <?php endif; ?>
             <?php if ($irmCertScheduleRow->canEdit && $ci->accessControlStatus->allowsRecertification()): ?>
-                <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-cmdb-irm-schedule">
+                <button type="button" class="btn btn-xs btn-outline" data-modal-open="modal-cmdb-irm-schedule">
                     <?= svg_icon('edit') ?> <?= _e('cmdb.show.irm_cert_schedule_edit_btn') ?>
                 </button>
             <?php endif; ?>
             <?php if (!empty($canEditAccessControl)): ?>
-                <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-cmdb-access-control">
+                <button type="button" class="btn btn-xs btn-outline" data-modal-open="modal-cmdb-access-control">
                     <?= svg_icon('shield') ?> <?= _e('cmdb.show.btn_edit_access_control') ?>
                 </button>
             <?php endif; ?>
             <?php if (!empty($canViewIrmCertPlanning)): ?>
-                <a href="/irm/certification?tab=schedules" class="btn btn-sm btn-outline">
+                <a href="/irm/certification?tab=schedules" class="btn btn-xs btn-outline">
                     <?= svg_icon('external-link') ?> <?= _e('cmdb.show.irm_cert_schedule_planning_link') ?>
                 </a>
             <?php endif; ?>
         </div>
-    </div>
-    <div class="card-body">
         <dl class="meta-list">
             <dt><?= _e('cmdb.show.meta_access_control') ?></dt>
             <dd><span class="badge <?= e($ci->accessControlStatus->badgeClass()) ?>"><?= e($ci->accessControlStatus->label()) ?></span></dd>
@@ -885,7 +1167,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <p class="text-muted mb-none mt-sm"><?= _e('cmdb.show.irm_cert_schedule_readonly_hint') ?></p>
         <?php endif; ?>
     </div>
-</div>
+</details>
 
 <?php if ($irmCertScheduleRow->canEdit): ?>
 <div id="modal-cmdb-irm-schedule" class="app-modal-overlay" data-modal-overlay="true">
@@ -1018,16 +1300,26 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 <?php endif; ?>
 
 <?php if (!empty($isIrmModuleActive) && !empty($canViewIrmConnectors)): ?>
-<div class="card mb-lg">
-    <div class="card-header flex-between">
-        <h3><?= svg_icon('plug') ?> <?= _e('cmdb.show.irm_connectors_heading', ['count' => count($irmConnectors ?? [])]) ?></h3>
+<?php $irmConnectorsCount = count($irmConnectors ?? []); ?>
+<details class="card card-collapsible mb-lg" id="ci-irm-connectors" <?= $expandSection === 'ci-irm-connectors' ? 'open' : '' ?>>
+    <summary class="card-header cursor-pointer flex-between">
+        <div class="card-summary-left">
+            <span class="collapse-chevron"><?= svg_icon('chevron-right') ?></span>
+            <?= svg_icon('plug') ?>
+            <strong><?= _e('cmdb.show.irm_connectors_heading', ['count' => $irmConnectorsCount]) ?></strong>
+        </div>
+        <div class="card-summary-right">
+            <span class="badge <?= $irmConnectorsCount > 0 ? 'badge-info' : 'badge-neutral' ?>"><?= $irmConnectorsCount ?></span>
+        </div>
+    </summary>
+    <div class="card-collapsible-content">
         <?php if (!empty($canManageIrmConnectors)): ?>
-            <a href="<?= safe_href('/irm/entitlements/connectors?ci_id=' . (int) $ci->id) ?>" class="btn btn-sm btn-outline">
-                <?= svg_icon('external-link') ?> <?= _e('cmdb.show.irm_connectors_manage') ?>
-            </a>
+            <div class="cmdb-card-toolbar flex-end mb-sm">
+                <a href="<?= safe_href('/irm/entitlements/connectors?ci_id=' . (int) $ci->id) ?>" class="btn btn-xs btn-outline">
+                    <?= svg_icon('external-link') ?> <?= _e('cmdb.show.irm_connectors_manage') ?>
+                </a>
+            </div>
         <?php endif; ?>
-    </div>
-    <div class="card-body p-none">
         <div class="table-responsive">
             <table class="table table-hover mb-none">
                 <thead>
@@ -1075,8 +1367,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </table>
         </div>
     </div>
-</div>
+</details>
 <?php endif; ?>
+</div>
 
 <?php if ($canManageSbom): ?>
 <?php $sbomBaseUrlVal = (string) ($sbomBaseUrl ?? 'https://serviceanker.example.local'); ?>
@@ -1424,8 +1717,51 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <input type="text" id="edit_ip_address" name="ip_address" class="form-control" value="<?= e($ci->ipAddress ?? '') ?>">
                 </div>
                 <div class="form-group mb-none">
-                    <label for="edit_location"><?= _e('cmdb.form.location') ?></label>
-                    <input type="text" id="edit_location" name="location" class="form-control" value="<?= e($ci->location ?? '') ?>">
+                    <label for="edit_location_id"><?= _e('cmdb.form.location_structured') ?></label>
+                    <?php if ($locationsList !== [] || $ci->locationId !== null): ?>
+                        <select id="edit_location_id" name="location_id" class="form-control" data-searchable="true">
+                            <option value=""><?= _e('cmdb.form.location_none') ?></option>
+                            <?php $modalLocFound = false; ?>
+                            <?php foreach ($locationsList as $locOpt): ?>
+                                <?php if ($ci->locationId === $locOpt->id) { $modalLocFound = true; } ?>
+                                <option value="<?= (int) $locOpt->id ?>" <?= $ci->locationId === $locOpt->id ? 'selected' : '' ?>>
+                                    <?= e($locOpt->fullPath) ?>
+                                </option>
+                            <?php endforeach; ?>
+                            <?php if ($ci->locationId !== null && !$modalLocFound && $ci->locationPath !== null): ?>
+                                <option value="<?= (int) $ci->locationId ?>" selected><?= e($ci->locationPath) ?></option>
+                            <?php endif; ?>
+                        </select>
+                        <?php if ($ci->locationId === null && $ci->location !== null && trim($ci->location) !== ''): ?>
+                            <input type="hidden" name="location" value="<?= e($ci->location) ?>">
+                            <small class="form-hint text-muted"><?= _e('cmdb.form.location_legacy_hint', ['value' => $ci->location]) ?></small>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <input type="text" id="edit_location" name="location" class="form-control" value="<?= e($ci->location ?? '') ?>">
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="edit_assigned_user_id"><?= _e('cmdb.form.assigned_user') ?></label>
+                    <select id="edit_assigned_user_id" name="assigned_user_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.assigned_user_none') ?></option>
+                        <?php $modalAuFound = false; ?>
+                        <?php foreach ($activeUsersList as $uOpt): ?>
+                            <?php if ($ci->assignedUserId === $uOpt->id) { $modalAuFound = true; } ?>
+                            <option value="<?= (int) $uOpt->id ?>" <?= $ci->assignedUserId === $uOpt->id ? 'selected' : '' ?>>
+                                <?= e($uOpt->fullName()) ?><?= $uOpt->department ? ' (' . e($uOpt->department) . ')' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                        <?php if ($ci->assignedUserId !== null && !$modalAuFound && $ci->assignedUserName !== null): ?>
+                            <option value="<?= (int) $ci->assignedUserId ?>" selected><?= e($ci->assignedUserName) ?></option>
+                        <?php endif; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-none">
+                    <label for="edit_assignment_note"><?= _e('cmdb.form.assignment_note') ?></label>
+                    <input type="text" id="edit_assignment_note" name="assignment_note" class="form-control" maxlength="500" placeholder="<?= _e('cmdb.form.assignment_note_ph') ?>">
                 </div>
             </div>
 
@@ -1493,3 +1829,67 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         </form>
     </div>
 </div>
+
+<?php if ($canManagePersonalAssignment && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED): ?>
+<div id="modal-assign-ci-user" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="assign-ci-user-title">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="assign-ci-user-title" class="mt-none mb-none">
+                <?= $ci->assignedUserId !== null ? _e('cmdb.assignments.modal_reassign_title') : _e('cmdb.assignments.modal_assign_title') ?>
+            </h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-assign-ci-user" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="post" action="/cmdb/<?= (int) $ci->id ?>/assign-user" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <div class="form-group mb-none">
+                <label for="modal_assign_user_id"><?= _e('cmdb.assignments.field_user') ?></label>
+                <select id="modal_assign_user_id" name="assigned_user_id" class="form-control" data-searchable="true" required>
+                    <option value=""><?= _e('cmdb.assignments.field_user_placeholder') ?></option>
+                    <?php foreach ($activeUsersList as $uOpt): ?>
+                        <option value="<?= (int) $uOpt->id ?>" <?= $ci->assignedUserId === $uOpt->id ? 'selected' : '' ?>>
+                            <?= e($uOpt->fullName()) ?><?= $uOpt->department ? ' (' . e($uOpt->department) . ')' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="form-group mb-none">
+                <label for="modal_assign_note"><?= _e('cmdb.assignments.field_assign_note') ?></label>
+                <textarea id="modal_assign_note" name="assignment_note" class="form-control" rows="2" maxlength="500" placeholder="<?= _e('cmdb.assignments.field_assign_note_ph') ?>"></textarea>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-assign-ci-user"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('cmdb.assignments.btn_submit_assign') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php if ($ci->assignedUserId !== null): ?>
+<div id="modal-unassign-ci-user" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="unassign-ci-user-title">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 id="unassign-ci-user-title" class="mt-none mb-none"><?= _e('cmdb.assignments.modal_unassign_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-unassign-ci-user" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="post" action="/cmdb/<?= (int) $ci->id ?>/unassign-user" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <p class="mb-none text-sm"><?= _e('cmdb.assignments.modal_unassign_desc', ['user' => (string) ($ci->assignedUserName ?? '')]) ?></p>
+
+            <div class="form-group mb-none">
+                <label for="modal_return_note"><?= _e('cmdb.assignments.field_return_note') ?></label>
+                <textarea id="modal_return_note" name="return_note" class="form-control" rows="2" maxlength="500" placeholder="<?= _e('cmdb.assignments.field_return_note_ph') ?>"></textarea>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-unassign-ci-user"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-danger"><?= _e('cmdb.assignments.btn_submit_unassign') ?></button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+<?php endif; ?>

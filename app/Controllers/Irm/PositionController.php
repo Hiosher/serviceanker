@@ -476,18 +476,53 @@ final readonly class PositionController
                 actorCanManageUsers:      $this->canCurrentActorDeactivateUsers(),
             );
 
+            // F-126: Hinweis / optionale Rücknahme aktiv persönlich zugewiesener CMDB-Geräte beim Austritt
+            $unassignPersonalCis = (string) $request->input('unassign_personal_cis', '0') === '1';
+            $personalCiSuffix = '';
+            try {
+                $assignService = new \App\Services\CiAssignmentService(\App\Core\Database::getConnection());
+                $assignedDevices = $assignService->getActiveAssignedCisForUser($userId);
+                if ($assignedDevices !== []) {
+                    $canUnassignCis = !Session::isReadOnlyRevisor() && (
+                        Session::hasPermission('cmdb.manage') || (string) Session::get('role_slug', '') === 'admin'
+                    );
+                    if ($unassignPersonalCis && $canUnassignCis) {
+                        $returnedCount = $assignService->unassignAllForUser(
+                            userId:      $userId,
+                            returnNote:  $comment !== '' ? $comment : Translator::trans('cmdb.assignments.leaver_auto_note'),
+                            actorUserId: $actorUserId,
+                            ipAddress:   $request->ip(),
+                            userAgent:   $request->userAgent(),
+                        );
+                        if ($returnedCount > 0) {
+                            $personalCiSuffix = ' ' . Translator::trans('cmdb.assignments.messages.leaver_unassigned_suffix', [
+                                'count' => $returnedCount,
+                            ]);
+                        }
+                    } else {
+                        $ciNumbers = array_map(static fn(array $r): string => $r['ci']->ciNumber, $assignedDevices);
+                        $personalCiSuffix = ' ' . Translator::trans('cmdb.assignments.messages.leaver_open_devices_suffix', [
+                            'count' => count($assignedDevices),
+                            'list'  => implode(', ', array_slice($ciNumbers, 0, 5)),
+                        ]);
+                    }
+                }
+            } catch (Throwable) {
+                // Tolerant falls CMDB/Tabellen nicht aktiv
+            }
+
             if ($isIrmEnabled) {
                 $msgKey = $deactivateAccount
                     ? 'irm.messages.position_user_leaver_irm_deactivated'
                     : 'irm.messages.position_user_leaver_irm_kept_active';
                 Session::flash('success', Translator::trans($msgKey, [
                     'revoked' => count($delta->revokedEntitlementIds),
-                ]));
+                ]) . $personalCiSuffix);
             } else {
                 $msgKey = $deactivateAccount
                     ? 'irm.messages.position_user_leaver_deactivated'
                     : 'irm.messages.position_user_leaver_kept_active';
-                Session::flash('success', Translator::trans($msgKey));
+                Session::flash('success', Translator::trans($msgKey) . $personalCiSuffix);
             }
         } catch (AuthorizationException $e) {
             Response::abort($request, 403, $e->getMessage());
