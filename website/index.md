@@ -46,7 +46,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
 <div class="sa-grid" markdown="0">
   <div class="sa-card">
     <h3>Service Desk &amp; Ticketing</h3>
-    <p>Strikte Trennung Störung (Incident) vs. Serviceanfrage, rollenadaptive Startseite, zentraler 5-Domänen-Genehmigungs-Hub, dynamischer Service-Katalog, Self-Service-Aufträge, Netto-SLA mit Geschäftszeiten &amp; Feiertagen, Textbausteine, 1-Klick-Makros, Echtzeit-Kollisionsschutz, dynamische Viewport-Paginierung und mandantenfähige Service-Center mit Scoped-Teamlead-Steuerung und Vertraulichkeitssperren.</p>
+    <p>Strikte Trennung Störung (Incident) vs. Serviceanfrage, geführte 3-stufige Störungserfassung mit CI-1st-/2nd-Level-Routing, rollenadaptive Startseite, zentraler 5-Domänen-Genehmigungs-Hub, dynamischer Service-Katalog, Self-Service-Aufträge, Mitmelder &amp; „Im Auftrag melden“, Wiedervorlagen, Auto-Close, Umklassifizierung mit Nummern-Alias, Netto-SLA mit Geschäftszeiten &amp; Feiertagen, Textbausteine, 1-Klick-Makros, Echtzeit-Kollisionsschutz, Viewport-Paginierung inkl. Tabellen-Vollbildmodus und mandantenfähige Service-Center mit Scoped-Teamlead-Steuerung und Vertraulichkeitssperren.</p>
   </div>
   <div class="sa-card">
     <h3>Change, Problem &amp; Major Incident</h3>
@@ -54,15 +54,15 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>CMDB, SACM &amp; Verträge (SAM)</h3>
-    <p>Dynamische CI-Typ-Vorlagen, interaktive Topologie- &amp; Blast-Radius-Analyse, QR-/Barcode-Etiketten, Discovery-API, SBOM-Software-Inventar (CycloneDX/SPDX), Konfigurations-Baselines &amp; Drift-Audits, bidirektionaler i-doit-Connector, IT-Verträge (90/60/30-Tage-Fristen), Lizenzpools und DIN-66399-Ausmusterung.</p>
+    <p>Benutzerdefinierte CI-Gerätetypen, dynamische Vorlagen &amp; konfigurierbare Nummernkreise, hierarchische Standorte &amp; persönliche Gerätezuordnung, interaktive Topologie- &amp; Blast-Radius-Analyse, QR-/Barcode-Etiketten, Discovery-API, SBOM-Inventar (CycloneDX/SPDX) inkl. Linux-SBOM-Generator &amp; Flotten-Ingest, CMDB- &amp; Vertrags-Health-Policies, Baselines &amp; Drift-Audits, bidirektionaler i-doit-Connector, IT-Verträge mit Dokumenten (90/60/30-Tage-Fristen), Lizenzpools und DIN-66399-Ausmusterung.</p>
   </div>
   <div class="sa-card">
     <h3>Schwachstellenmanagement</h3>
-    <p>Öffentliche Feeds (CERT-Bund/BSI WID CSAF 2.0 &amp; RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev inkl. Air-Gap-Import), 8 externe Scanner-Adapter (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON), CMDB-/SBOM-/Watchlist-Korrelation &amp; Rekorrelation, Hersteller-/Produkt-Bulk-Triage, geprüfte Ausschlussregeln, Shadow-IT-Queue, Kontext-Risiko-Scoring, Remediation-SLAs, 4AP-Ausnahmen, Closed-Loop-ITSM sowie ISO-PDF &amp; OpenVEX-/CSAF-VEX-Exporte.</p>
+    <p>Öffentliche Feeds (CERT-Bund/BSI WID CSAF 2.0 &amp; RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev inkl. Distro-Versionsabgleich &amp; Air-Gap-Import), 8 externe Scanner-Adapter (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON), CMDB-/SBOM-/Watchlist-Korrelation &amp; Rekorrelation, Hersteller-/Produkt-Bulk-Triage, geprüfte Ausschlussregeln, Shadow-IT-Queue, Kontext-Risiko-Scoring, Remediation-SLAs, 4AP-Ausnahmen, Closed-Loop-ITSM sowie ISO-PDF &amp; OpenVEX-/CSAF-VEX-Exporte.</p>
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
-    <p>Organigramm, Stellenprofile &amp; JML-Workflows (Mover/Leaver), anwendungsbezogene Sollkonzepte, Soll-/Ist-Abgleich (Delta- &amp; Wildwuchs-Erkennung), empfängergeführte Berechtigungsanträge, turnusgesteuerte &amp; zweistufige Kombi-Rezertifizierung, LDAP- &amp; Webhook-Provisionierung sowie SCIM 2.0.</p>
+    <p>Organigramm, Stellenprofile &amp; JML-Workflows (Mover/Leaver), anwendungsbezogene Sollkonzepte, Soll-/Ist-Abgleich (Delta- &amp; Wildwuchs-Erkennung), empfängergeführte Berechtigungsanträge, integrierter ServiceAnker-Konnektor mit 4AP-Brücke &amp; Live-Ist-Snapshot, turnusgesteuerte &amp; zweistufige Kombi-Rezertifizierung, LDAP- &amp; Webhook-Provisionierung sowie SCIM 2.0.</p>
   </div>
   <div class="sa-card">
     <h3>Anwendungsbeschaffung &amp; Governance</h3>
@@ -70,11 +70,11 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>Wissen, E-Mail &amp; On-Premise KI</h3>
-    <p>Wissensdatenbank mit Ticket-Deflection, Multi-Postfach-Ingest (IMAP &amp; MS Graph), asynchrone SMTP-Queue, Webhooks, CSAT-Feedback-Loop und optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop).</p>
+    <p>Wissensdatenbank mit Ticket-Deflection, Multi-Postfach-Ingest (IMAP &amp; MS Graph) mit RFC-8601-Mail-Auth &amp; Ingest-Quarantäne, asynchrone SMTP-Queue, Webhooks, CSAT-Feedback-Loop und optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop).</p>
   </div>
   <div class="sa-card">
     <h3>Sicherheit, Audit &amp; Compliance</h3>
-    <p>Feingranulares RBAC inkl. Read-Only-Revisor &amp; Evidence-Hub, revisionssicherer Append-Only Audit-Trail, technisches 4-Augen-Prinzip mit Selbstfreigabesperre, LDAP/AD, OIDC-SSO, TOTP-MFA, AES-256-GCM Secrets-at-Rest, automatische Log-Rotation, Read-Only-Härtungsdiagnose und DSGVO-Pseudonymisierung.</p>
+    <p>Feingranulares RBAC inkl. Read-Only-Revisor &amp; Evidence-Hub, revisionssicherer Append-Only Audit-Trail, technisches 4-Augen-Prinzip mit Selbstfreigabesperre, LDAP/AD, OIDC-SSO, TOTP-MFA, AES-256-GCM Secrets-at-Rest, Lazy Sessions &amp; granulare API-Scopes, Web-GUI-System-Log-Viewer (4AP), Dual-Mode Corporate-Design-Studio &amp; White-Labeling, automatische Log-Rotation, Read-Only-Härtungsdiagnose und DSGVO-Pseudonymisierung.</p>
   </div>
   <div class="sa-card">
     <h3>Zero-Dependency &amp; Multi-DBMS</h3>

@@ -45,7 +45,7 @@ Every functional domain can be enabled or disabled individually via feature togg
 <div class="sa-grid" markdown="0">
   <div class="sa-card">
     <h3>Service Desk &amp; Ticketing</h3>
-    <p>Strict Incident vs. Service Request separation, role-adaptive dashboard, central 5-domain approval hub, dynamic service catalog, self-service orders, business-hour net SLA engine with holidays, canned responses, 1-click macros, real-time collision detection, adaptive viewport pagination, and multi-tenant service centers with scoped teamlead governance and confidentiality isolation.</p>
+    <p>Strict Incident vs. Service Request separation, guided 3-step incident intake with CI 1st/2nd-level routing, role-adaptive dashboard, central 5-domain approval hub, dynamic service catalog, self-service orders, co-requesters &amp; on-behalf-of reporting, follow-ups &amp; snooze, auto-close, reclassification with number aliases, business-hour net SLA engine with holidays, canned responses, 1-click macros, real-time collision detection, adaptive viewport pagination with table fullscreen mode, and multi-tenant service centers with scoped teamlead governance and confidentiality isolation.</p>
   </div>
   <div class="sa-card">
     <h3>Change, Problem &amp; Major Incidents</h3>
@@ -53,15 +53,15 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>CMDB, SACM &amp; SAM</h3>
-    <p>Dynamic CI type templates, interactive topology &amp; blast-radius visualization, printable QR/barcode labels, Discovery REST API, SBOM software inventory (CycloneDX/SPDX), configuration baselines &amp; drift audits, bidirectional i-doit connector, IT contracts (90/60/30-day alerts), software license pools, and DIN-66399 disposal records.</p>
+    <p>Custom CI device types, dynamic templates &amp; configurable numbering schemes, hierarchical locations &amp; personal device assignments, interactive topology &amp; blast-radius visualization, printable QR/barcode labels, Discovery REST API, SBOM software inventory (CycloneDX/SPDX) with Linux SBOM generator &amp; fleet ingest, configurable CMDB &amp; contract health policies, baselines &amp; drift audits, bidirectional i-doit connector, IT contracts with document management (90/60/30-day alerts), software license pools, and DIN-66399 disposal records.</p>
   </div>
   <div class="sa-card">
     <h3>Vulnerability Management</h3>
-    <p>Public feeds (CERT-Bund/BSI WID CSAF 2.0 &amp; RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev incl. air-gap offline bundles), 8 external scanner adapters (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON), CMDB/SBOM/watchlist correlation &amp; recorrelation, vendor/product bulk triage, time-bound exclusion rules, shadow-IT queue, context risk scoring, remediation SLAs, 4-eyes exceptions, closed-loop ITSM, compliance PDF, and OpenVEX/CSAF VEX exports.</p>
+    <p>Public feeds (CERT-Bund/BSI WID CSAF 2.0 &amp; RSS, CISA KEV, NVD 2.0, FIRST EPSS, OSV.dev with distro-aware version matching &amp; air-gap offline bundles), 8 external scanner adapters (OpenVAS, Tenable, Defender TVM, Qualys, Wazuh, SARIF, CSV, JSON), CMDB/SBOM/watchlist correlation &amp; recorrelation, vendor/product bulk triage, time-bound exclusion rules, shadow-IT queue, context risk scoring, remediation SLAs, 4-eyes exceptions, closed-loop ITSM, compliance PDF, and OpenVEX/CSAF VEX exports.</p>
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
-    <p>Org chart, job positions &amp; JML workflows (Mover/Leaver), target permission blueprints, target-vs-actual reconciliation, recipient-first access requests, scheduled &amp; two-phase combined recertification campaigns, LDAP &amp; webhook provisioning, and SCIM 2.0 API.</p>
+    <p>Org chart, job positions &amp; JML workflows (Mover/Leaver), target permission blueprints, target-vs-actual reconciliation, recipient-first access requests, built-in ServiceAnker connector with 4-eyes bridge &amp; live actual snapshot, scheduled &amp; two-phase combined recertification campaigns, LDAP &amp; webhook provisioning, and SCIM 2.0 API.</p>
   </div>
   <div class="sa-card">
     <h3>Application Procurement</h3>
@@ -69,11 +69,11 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>Knowledge, Email &amp; On-Premise AI</h3>
-    <p>Knowledge Base with live ticket deflection, multi-mailbox ingest (IMAP &amp; MS Graph), asynchronous SMTP queue with multilingual system templates, webhooks, CSAT feedback loops, and optional on-premise LLM assistants (Ollama-first, human-in-the-loop).</p>
+    <p>Knowledge Base with live ticket deflection, multi-mailbox ingest (IMAP &amp; MS Graph) with RFC 8601 mail auth &amp; ingest quarantine, asynchronous SMTP queue with multilingual system templates, webhooks, CSAT feedback loops, and optional on-premise LLM assistants (Ollama-first, human-in-the-loop).</p>
   </div>
   <div class="sa-card">
     <h3>Security, Audit &amp; Compliance</h3>
-    <p>Fine-grained RBAC including read-only Auditor &amp; Evidence Hub, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, automatic log rotation, read-only hardening diagnostics, and GDPR anonymization.</p>
+    <p>Fine-grained RBAC including read-only Auditor &amp; Evidence Hub, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, lazy sessions &amp; granular machine API scopes, Web GUI system log viewer (4-eyes), dual-mode Corporate Design Studio &amp; white-labeling, automatic log rotation, read-only hardening diagnostics, and GDPR anonymization.</p>
   </div>
   <div class="sa-card">
     <h3>Zero-Dependency, Multi-DBMS &amp; i18n</h3>
