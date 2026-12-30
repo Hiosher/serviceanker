@@ -320,7 +320,7 @@ Eine Serviceanfrage liegt vor, wenn du etwas Neues bestellen oder anfordern möc
 2. Wähle die gewünschte Leistung aus dem **Servicekatalog**.
 3. Im Erfassungsformular findest du dasselbe **2-Spalten-Layout** wie bei Störungen und in der Ticket-Bearbeitungssicht:
    * **Links:** Leistungs-Kopf (inkl. Wechsel zurück zum Katalog), **Betreff**, **Begründung** (ebenfalls mit direktem Screenshot-Einfügen per `Strg+V`) sowie – sofern die Vorlage zusätzliche Felder definiert – eine eigene Karte **Zusatzangaben** direkt darunter (z. B. Lieferort, Kostenstelle, CMDB-Auswahl).
-   * **Rechts (Seitenleiste):** **Melder & Mitmelder** (optional *Im Namen von* und weitere Mitmelder, sofern Service-Center und Vorlage es zulassen), **Klassifizierung** (Service-Center, feste Kategorie, Genehmigungshinweis und Dringlichkeit mit Live-Badge) sowie **Dateianhänge**.
+   * **Rechts (Seitenleiste):** **Melder & Mitmelder** (optional *Im Namen von* und weitere Mitmelder, sofern Service-Center und Vorlage es zulassen), **Klassifizierung** (Service-Center, feste Kategorie, ggf. Workflow-Hinweis und Dringlichkeit mit Live-Badge) sowie **Dateianhänge**.
 4. Klicke in der fixen Fußzeile unten rechts auf **„Anfrage einreichen“**. Falls für die Leistung eine Freigabe erforderlich ist, wird das Ticket automatisch dem Vorgesetzten des Hauptmelders zur Genehmigung vorgelegt.
 
 ### 2.3 Eigene Tickets einsehen & verfolgen

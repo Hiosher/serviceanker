@@ -324,7 +324,7 @@ A Service Request applies when you want to order or request something new (e.g.,
 2. Choose the desired offering from the **Service Catalog**.
 3. The request form follows the same **two-column layout** as incident creation and the ticket detail view:
    * **Left column:** Selected service header (with quick link back to the catalog), **Subject**, **Justification** (also supporting direct `Ctrl+V` screenshot paste), and—whenever the template defines extra fields—a dedicated **Additional Information** card directly below (e.g., delivery location, cost center, CMDB selection).
-   * **Right sidebar:** **Requester & Co-Requesters** (optional *On Behalf Of* and additional co-requesters when permitted by the Service Center and template), **Classification** (Service Center, fixed category, approval indicator, and urgency with live badge), and **Attachments**.
+   * **Right sidebar:** **Requester & Co-Requesters** (optional *On Behalf Of* and additional co-requesters when permitted by the Service Center and template), **Classification** (Service Center, fixed category, optional workflow indicator, and urgency with live badge), and **Attachments**.
 4. Click **"Submit Request"** in the sticky footer bar at the bottom right. If the service requires approval, the ticket is automatically routed to the primary requester's supervisor for authorization.
 
 ### 2.3 Viewing & Tracking Your Own Tickets

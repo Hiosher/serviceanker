@@ -143,7 +143,7 @@ Eine Serviceanfrage liegt vor, wenn du etwas Neues bestellen, erweitern oder anf
 
 1. Klicke auf **Tickets → Serviceanfrage stellen** (`/tickets/create-request`).
 2. Wähle die gewünschte Leistung aus den Kategorien des **Servicekatalogs**.
-3. Fülle im 2-Spalten-Formular links **Betreff**, **Begründung** (inkl. Screenshot-Einfügen per `Strg+V`) und – sofern vorhanden – die separate Karte **Zusatzangaben** direkt darunter aus (z. B. Kostenstelle, Lieferort). Rechts in der mitlaufenden Seitenleiste steuerst du an derselben Stelle wie bei Störungen und in der Bearbeitungssicht **Melder & Mitmelder** (optional *Im Namen von* und Mitmelder, sofern Service-Center und Vorlage es erlauben), **Klassifizierung** (Service-Center, Kategorie, Genehmigungshinweis und Dringlichkeit) sowie **Dateianhänge**.
+3. Fülle im 2-Spalten-Formular links **Betreff**, **Begründung** (inkl. Screenshot-Einfügen per `Strg+V`) und – sofern vorhanden – die separate Karte **Zusatzangaben** direkt darunter aus (z. B. Kostenstelle, Lieferort). Rechts in der mitlaufenden Seitenleiste steuerst du an derselben Stelle wie bei Störungen und in der Bearbeitungssicht **Melder & Mitmelder** (optional *Im Namen von* und Mitmelder, sofern Service-Center und Vorlage es erlauben), **Klassifizierung** (Service-Center, Kategorie, ggf. Workflow-Hinweis und Dringlichkeit) sowie **Dateianhänge**.
 4. Klicke in der fixen Fußzeile unten rechts auf **„Anfrage einreichen“**.
 5. *Automatischer Genehmigungsprozess:* Ist für die Leistung eine Freigabe erforderlich (z. B. Budget über 50 €), wird der Antrag automatisch deinem disziplinarischen Vorgesetzten bzw. dem Kostenstellenleiter zur Genehmigung vorgelegt. Du wirst per E-Mail informiert, sobald die Freigabe erfolgt ist.
 

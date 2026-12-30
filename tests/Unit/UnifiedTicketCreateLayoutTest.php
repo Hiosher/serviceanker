@@ -244,15 +244,17 @@ final class UnifiedTicketCreateLayoutTest
         $this->assert($posTitle !== false && $posDesc !== false && $posCf !== false, 'Betreff, Begründung und separate Zusatzangaben-Karte vorhanden');
         $this->assert($posTitle < $posDesc && $posDesc < $posCf, 'Reihenfolge links entspricht der Bearbeitungssicht (Betreff → Begründung → Zusatzangaben)');
         $this->assert(str_contains($leftHtml, 'Strg'), 'Screenshot-Paste-Hinweis auch bei Service-Anfragen vorhanden');
+        $this->assert(str_contains($leftHtml, 'Workflow') && !str_contains($leftHtml, 'Genehmigung'), 'Leistungs-Kopf zeigt neutrales Workflow-Badge statt Genehmigung');
 
-        // Rechte Spalte: Melder & Mitmelder → Klassifizierung (inkl. feste Kategorie & Genehmigung) → Dateianhänge
+        // Rechte Spalte: Melder & Mitmelder → Klassifizierung (inkl. feste Kategorie & Workflow-Hinweis) → Dateianhänge
         $posCoReq = strpos($sidebarHtml, 'id="ticket-co-requesters-card"');
         $posClass = strpos($sidebarHtml, 'id="ticket-create-classification-card"');
         $posAtt   = strpos($sidebarHtml, 'id="ticket-create-attachments-card"');
         $this->assert($posCoReq !== false && $posClass !== false && $posAtt !== false, 'Alle 3 Seitenleisten-Karten bei Anfrage vorhanden');
         $this->assert($posCoReq < $posClass && $posClass < $posAtt, 'Reihenfolge rechts ist Melder & Mitmelder → Klassifizierung → Dateianhänge');
         $this->assert(str_contains($sidebarHtml, 'data-live-urgency-badge="true"'), 'Klassifizierung zeigt Live-Dringlichkeits-Badge');
-        $this->assert(str_contains($sidebarHtml, 'ticket-create-meta-list'), 'Klassifizierung zeigt feste Kategorie & Genehmigungshinweis');
+        $this->assert(str_contains($sidebarHtml, 'ticket-create-meta-list'), 'Klassifizierung zeigt feste Kategorie & Workflow-Hinweis');
+        $this->assert(str_contains($sidebarHtml, '<dt>Ablauf</dt>') && str_contains($sidebarHtml, 'Workflow') && !str_contains($sidebarHtml, 'Genehmigung'), 'Klassifizierung zeigt Ablauf/Workflow statt Genehmigung');
         $this->assert(str_contains($sidebarHtml, 'id="request-screenshot-preview"'), 'Anhang-Vorschau liegt in der rechten Karte Dateianhänge');
 
         // Sticky-Footer
@@ -261,6 +263,7 @@ final class UnifiedTicketCreateLayoutTest
         $footerHtml = substr($html, (int) $footerPos);
         $this->assert(str_contains($footerHtml, 'badge-type-request'), 'Sticky-Fußzeile zeigt Anfrage-Typ-Badge');
         $this->assert(str_contains($footerHtml, 'Software-Lizenz bestellen'), 'Sticky-Fußzeile zeigt gewählte Leistung');
+        $this->assert(str_contains($footerHtml, 'Workflow') && !str_contains($footerHtml, 'Genehmigung'), 'Sticky-Fußzeile zeigt Workflow-Badge statt Genehmigung');
         $this->assert(substr_count($html, 'btn-primary') === 1, 'Genau ein .btn-primary im Anfrageformular');
     }
 
@@ -328,6 +331,7 @@ final class UnifiedTicketCreateLayoutTest
 
         $this->assert(str_contains($enHtml, 'Requester &amp; Co-Requesters'), 'EN-Überschrift Requester & Co-Requesters gerendert');
         $this->assert(str_contains($enHtml, 'Classification'), 'EN-Überschrift Classification gerendert');
+        $this->assert(str_contains($enHtml, '<dt>Process</dt>') && str_contains($enHtml, 'Workflow') && !str_contains($enHtml, 'Approval'), 'EN-Anfrageformular rendert Process/Workflow statt Approval');
         $this->assert(str_contains($enHtml, 'Attachments'), 'EN-Überschrift Attachments gerendert');
         $this->assert(str_contains($enHtml, 'Select files up to 10 MB'), 'EN-Hinweis für Dateianhänge gerendert');
     }

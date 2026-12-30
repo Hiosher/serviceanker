@@ -103,9 +103,6 @@ $selectedCategory = $selectedCategory ?? '';
                              style="<?= $matchesServer ? '' : 'display:none;' ?>">
                         <div class="catalog-card-header">
                             <span class="badge badge-neutral"><?= e($item->category) ?></span>
-                            <?php if ($item->requiresApproval): ?>
-                                <span class="badge badge-warning" title="<?= _e('tickets.create_request.requires_approval_title') ?>"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_short') ?></span>
-                            <?php endif; ?>
                         </div>
                         <div class="catalog-card-body">
                             <h3 class="catalog-card-title"><?= e($item->name) ?></h3>
@@ -226,7 +223,7 @@ $selectedCategory = $selectedCategory ?? '';
                                 <strong><?= e($activeItem->name) ?></strong>
                                 <span class="badge badge-neutral"><?= e($activeItem->category) ?></span>
                                 <?php if ($activeItem->requiresApproval): ?>
-                                    <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_full') ?></span>
+                                    <span class="badge badge-info" title="<?= _e('tickets.create_request.workflow_badge_title') ?>"><?= svg_icon('git-branch', ['class' => 'icon']) ?> <?= _e('tickets.create_request.workflow_badge') ?></span>
                                 <?php endif; ?>
                             </div>
                             <p class="text-muted ticket-create-catalog-desc">
@@ -498,10 +495,10 @@ $selectedCategory = $selectedCategory ?? '';
                             <dd><span class="badge badge-neutral"><?= e($activeItem->category) ?></span></dd>
 
                             <?php if ($activeItem->requiresApproval): ?>
-                                <dt><?= _e('tickets.create_request.classification_approval_label') ?></dt>
+                                <dt><?= _e('tickets.create_request.classification_workflow_label') ?></dt>
                                 <dd>
-                                    <span class="badge badge-warning">
-                                        <?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_short') ?>
+                                    <span class="badge badge-info" title="<?= _e('tickets.create_request.workflow_badge_title') ?>">
+                                        <?= svg_icon('git-branch', ['class' => 'icon']) ?> <?= _e('tickets.create_request.workflow_badge') ?>
                                     </span>
                                 </dd>
                             <?php endif; ?>
@@ -538,7 +535,7 @@ $selectedCategory = $selectedCategory ?? '';
                         <span class="badge <?= e(TicketType::SERVICE_REQUEST->badgeClass()) ?>"><?= e(TicketType::SERVICE_REQUEST->shortLabel()) ?></span>
                         <strong class="ticket-create-sticky-service-name"><?= e($activeItem->name) ?></strong>
                         <?php if ($activeItem->requiresApproval): ?>
-                            <span class="badge badge-warning"><?= svg_icon('shield', ['class' => 'icon']) ?> <?= _e('tickets.create_request.requires_approval_short') ?></span>
+                            <span class="badge badge-info" title="<?= _e('tickets.create_request.workflow_badge_title') ?>"><?= svg_icon('git-branch', ['class' => 'icon']) ?> <?= _e('tickets.create_request.workflow_badge') ?></span>
                         <?php endif; ?>
                     </div>
                     <div class="ticket-sticky-bar-secondary">

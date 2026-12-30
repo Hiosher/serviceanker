@@ -78,7 +78,7 @@ final class ServiceCatalogViewAndSearchTest
 
     private function testCatalogOverviewRendersWhenNoItemSelected(): void
     {
-        $item1 = $this->createSampleCatalogItem(1, 'Laptop bestellen', 'Hardware', 'Neuer Standard-Laptop für Mitarbeiter');
+        $item1 = $this->createSampleCatalogItem(1, 'Laptop bestellen', 'Hardware', 'Neuer Standard-Laptop für Mitarbeiter', requiresApproval: true);
         $item2 = $this->createSampleCatalogItem(2, 'VPN-Zugang', 'Netzwerk', 'VPN für mobiles Arbeiten');
 
         $html = $this->renderCreateRequestView([
@@ -97,6 +97,8 @@ final class ServiceCatalogViewAndSearchTest
         $this->assertStringContains('id="catalog-grid"', $html, 'Katalog-Grid vorhanden');
         $this->assertStringContains('Laptop bestellen', $html, 'Item 1 Titel gerendert');
         $this->assertStringContains('VPN-Zugang', $html, 'Item 2 Titel gerendert');
+        $this->assertStringNotContains('Genehmigung', $html, 'Keine Genehmigungs-Pille in der Servicekatalog-Übersicht');
+        $this->assertStringNotContains('Workflow', $html, 'Keine Workflow-Pille in der Servicekatalog-Übersicht');
         $this->assertStringContains('/tickets/create-request?catalog_item_id=1', $html, 'Auswahl-Link für Item 1 vorhanden');
         $this->assertStringContains('/tickets/create-request?catalog_item_id=2', $html, 'Auswahl-Link für Item 2 vorhanden');
         $this->assertStringNotContains('<form method="post" action="/tickets/request"', $html, 'Kein Erfassungsformular im Katalog-Modus');
@@ -164,7 +166,9 @@ final class ServiceCatalogViewAndSearchTest
 
         $this->assertStringNotContains('<h2>Anfrage stellen</h2>', $html, 'Keine redundante Anfrage-stellen-Überschrift');
         $this->assertStringContains('Software-Lizenz', $html, 'Aktiver Leistungstitel vorhanden');
-        $this->assertStringContains('Genehmigung erforderlich', $html, 'Genehmigungshinweis vorhanden');
+        $this->assertStringContains('Workflow', $html, 'Workflow-Hinweis im Erfassungsformular vorhanden');
+        $this->assertStringContains('badge-info', $html, 'Workflow-Badge nutzt semantische Info-Klasse');
+        $this->assertStringNotContains('Genehmigung', $html, 'Kein Genehmigung-Badge mehr im Erfassungsformular');
         $this->assertStringContains('<form method="post" action="/tickets/request"', $html, 'Formular für Ticketerstellung vorhanden');
         $this->assertStringContains('name="catalog_item_id" value="5"', $html, 'Hidden field für catalog_item_id korrekt');
         $this->assertStringNotContains('id="catalog-grid"', $html, 'Kein Katalog-Grid im Formular-Modus');

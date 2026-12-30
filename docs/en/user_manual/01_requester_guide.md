@@ -143,7 +143,7 @@ A **Service Request** is used when you want to order, expand, or request somethi
 
 1. Click **Tickets → Service Catalog** (`/tickets/create-request`).
 2. Select the desired service from the **Service Catalog** categories.
-3. In the two-column form, fill out **Subject**, **Justification** (including direct `Ctrl+V` screenshot paste), and—if defined by the service—the dedicated **Additional Information** card directly below on the left (e.g., cost center, delivery location). In the sticky right sidebar you manage **Requester & Co-Requesters** (optional *On Behalf Of* and co-requesters when permitted by the Service Center and template), **Classification** (Service Center, category, approval notice, and urgency), and **Attachments** in the exact same positions as in incident creation and the ticket detail view.
+3. In the two-column form, fill out **Subject**, **Justification** (including direct `Ctrl+V` screenshot paste), and—if defined by the service—the dedicated **Additional Information** card directly below on the left (e.g., cost center, delivery location). In the sticky right sidebar you manage **Requester & Co-Requesters** (optional *On Behalf Of* and co-requesters when permitted by the Service Center and template), **Classification** (Service Center, category, optional workflow indicator, and urgency), and **Attachments** in the exact same positions as in incident creation and the ticket detail view.
 4. Click **"Submit Request"** in the sticky footer bar at the bottom right.
 5. *Automated approval workflow:* If the service requires approval (e.g., budget exceeding €50), the request is automatically routed to your line manager or cost center owner for approval. You will be notified by email as soon as approval is granted.
 

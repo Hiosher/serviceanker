@@ -512,7 +512,8 @@ final class LocaleAndTranslatorTest
         });
         $this->assertTrue(str_contains($enCatalogHtml, 'Back to Overview'), 'EN Katalog rendert Back to Overview');
         $this->assertTrue(str_contains($enCatalogHtml, '1 Service'), 'EN Katalog rendert 1 Service');
-        $this->assertTrue(str_contains($enCatalogHtml, 'Approval'), 'EN Katalog rendert Approval Badge');
+        $this->assertTrue(str_contains($enCatalogHtml, 'Select'), 'EN Katalog rendert Select-Button');
+        $this->assertTrue(!str_contains($enCatalogHtml, 'Approval') && !str_contains($enCatalogHtml, 'Workflow'), 'EN Katalog-Übersicht blendet Genehmigungs-/Workflow-Pille aus');
 
         $sampleArticle = new KbArticle(
             id: 7, slug: 'vpn-help', title: 'VPN Troubleshooting', category: 'Netzwerk & VPN',
