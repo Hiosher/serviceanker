@@ -5,9 +5,8 @@
 Verantwortlicher im Sinne der Datenschutz-Grundverordnung (DSGVO) für die Website **serviceanker.org** sowie die öffentliche Demo-Instanz **demo.serviceanker.org** ist:
 
 **Sven Stutmann**  
-c/o IP-Management #10668  
-Ludwig-Erhard-Straße 18  
-20459 Hamburg  
+Schusterfeld 39  
+32139 Spenge  
 Deutschland  
 E-Mail: [kontakt@serviceanker.org](mailto:kontakt@serviceanker.org)
 
