@@ -217,6 +217,8 @@ final readonly class CmdbController
             || Session::hasPermission('cmdb.view')
             || Session::hasPermission('cmdb.manage')
             || Session::hasPermission('ticket.work');
+        $canEditCi = !Session::isReadOnlyRevisor()
+            && (Session::hasPermission('cmdb.manage') || Session::hasPermission('ticket.work'));
         $canViewContracts = $isGlobalPrivileged
             || Session::hasPermission('contract.view')
             || Session::hasPermission('contract.manage');
@@ -232,12 +234,12 @@ final readonly class CmdbController
         $expandSection      = trim((string) $request->input('expand', ''));
 
         $relationships = $this->cmdbService->getCiRelationships($id);
-        $allCis        = $canViewFullCmdb ? $this->cmdbService->getAllCis() : [];
+        $allCis        = $canEditCi ? $this->cmdbService->getCiSelectionOptions(excludeCiId: $id) : [];
         [$allowedScIds, $onlyRequesterId, $viewerUserId] = $this->resolveTicketVisibilityScope();
         $recentTicketsLimit = $showAllTickets ? 200 : 10;
         $recentTickets = $this->cmdbService->getRecentTicketsForCi($id, $recentTicketsLimit, $allowedScIds, $onlyRequesterId, $viewerUserId);
         $totalTicketsCount = $this->cmdbService->countRecentTicketsForCi($id, $allowedScIds, $onlyRequesterId, $viewerUserId);
-        $positions     = $this->cmdbService->getAllOrgPositions();
+        $positions     = $canEditCi ? $this->cmdbService->getAllOrgPositions() : [];
         $typeTemplates = $this->cmdbService->getAllTypeTemplates();
 
         $locations = [];
@@ -250,7 +252,9 @@ final readonly class CmdbController
         $assignedUserLocationPath = null;
         try {
             $pdo = Database::getConnection();
-            $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            if ($canEditCi) {
+                $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            }
             $serviceCenters = (new ServiceCenterRepository($pdo))->findAllActive();
             $centersById = [];
             foreach ($serviceCenters as $scItem) {
@@ -263,7 +267,9 @@ final readonly class CmdbController
             );
             $userRepoForCi = new UserRepository($pdo);
             if ($canViewFullCmdb) {
-                $activeUsers = $userRepoForCi->findAllActive();
+                if ($canEditCi) {
+                    $activeUsers = $userRepoForCi->findAllActive();
+                }
                 $assignService = new CiAssignmentService($pdo);
                 $activeAssignment = $assignService->getActiveAssignment($id);
                 $assignmentTotalCount = $assignService->countHistory($id);
@@ -503,7 +509,7 @@ final readonly class CmdbController
                 );
                 $irmCertScheduleSettings = $scheduleService->getGlobalSettings();
                 if ($irmCertScheduleRow !== null && $irmCertScheduleRow->canEdit) {
-                    $irmActiveUsers = $userRepo->findAllActive();
+                    $irmActiveUsers = $activeUsers !== [] ? $activeUsers : $userRepo->findAllActive();
                 }
             } catch (Throwable) {
                 $irmCertScheduleRow = null;
@@ -1161,7 +1167,9 @@ final readonly class CmdbController
                 incidentSelectable:        $incidentSelectable,
             );
 
-            $createdRes = $this->cmdbService->createCiWithRecorrelation($dto, $userId);
+            $createdRes = Session::withUnlockedSession(
+                fn(): array => $this->cmdbService->createCiWithRecorrelation($dto, $userId)
+            );
             $ci = $createdRes['ci'];
             $msg = Translator::trans('cmdb.messages.ci_created', ['ci_number' => $ci->ciNumber]);
             $msg .= $this->formatRecorrelationSuffix($createdRes['recorrelation']);
@@ -1266,7 +1274,9 @@ final readonly class CmdbController
                 routingFieldsProvided:      $routingFieldsProvided,
             );
 
-            $updatedRes = $this->cmdbService->updateCiWithRecorrelation($dto, $userId);
+            $updatedRes = Session::withUnlockedSession(
+                fn(): array => $this->cmdbService->updateCiWithRecorrelation($dto, $userId)
+            );
             $msg = Translator::trans('cmdb.messages.ci_updated', ['ci_number' => $dto->ciNumber]);
             $msg .= $this->formatRecorrelationSuffix($updatedRes['recorrelation']);
             Session::flash('success', $msg);
@@ -1454,12 +1464,14 @@ final readonly class CmdbController
         }
 
         try {
-            $rec = $this->cmdbService->updateCiStatusWithRecorrelation(new UpdateConfigurationItemStatusDto(
-                ciId:   $ciId,
-                status: $status,
-                reason: $reason !== '' ? $reason : null,
-                userId: $userId,
-            ));
+            $rec = Session::withUnlockedSession(
+                fn() => $this->cmdbService->updateCiStatusWithRecorrelation(new UpdateConfigurationItemStatusDto(
+                    ciId:   $ciId,
+                    status: $status,
+                    reason: $reason !== '' ? $reason : null,
+                    userId: $userId,
+                ))
+            );
             $msg = Translator::trans('cmdb.messages.ci_status_updated');
             $msg .= $this->formatRecorrelationSuffix($rec);
             Session::flash('success', $msg);

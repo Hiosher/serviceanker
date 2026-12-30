@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Translator;
+use App\DTOs\CiSelectionOptionDto;
 use App\DTOs\CmdbNumberPreviewDto;
 use App\DTOs\CreateCiRelationshipDto;
 use App\DTOs\CreateConfigurationItemDto;
@@ -283,7 +284,9 @@ final readonly class CmdbService
                 throw new NotFoundException("Neu erstelltes CI {$ciId} nicht gefunden.");
             }
 
-            $recorrelation = $this->triggerVulnerabilityRecorrelation($ci->id, 'cmdb_ci_created', $userId);
+            $recorrelation = $this->isCorrelationActiveStatus($ci->status)
+                ? $this->triggerVulnerabilityRecorrelation($ci->id, 'cmdb_ci_created', $userId)
+                : null;
             $this->reEvaluateCiPoliciesSafely($ci->id);
             return ['ci' => $ci, 'recorrelation' => $recorrelation];
         } catch (Throwable $e) {
@@ -517,7 +520,9 @@ final readonly class CmdbService
             $this->pdo->commit();
 
             $updatedCi = $this->cmdbRepository->findById($dto->id) ?? throw new NotFoundException("CI #{$dto->id} nach Aktualisierung nicht gefunden.");
-            $recorrelation = $this->triggerVulnerabilityRecorrelation($updatedCi->id, 'cmdb_ci_updated', $userId);
+            $recorrelation = $this->hasCorrelationRelevantCiChanges($existing, $updatedCi)
+                ? $this->triggerVulnerabilityRecorrelation($updatedCi->id, 'cmdb_ci_updated', $userId)
+                : null;
             $this->reEvaluateCiPoliciesSafely($updatedCi->id);
             return ['ci' => $updatedCi, 'recorrelation' => $recorrelation];
         } catch (Throwable $e) {
@@ -687,9 +692,51 @@ final readonly class CmdbService
             throw $e;
         }
 
-        $recorrelation = $this->triggerVulnerabilityRecorrelation($dto->ciId, 'cmdb_ci_status_changed', $dto->userId);
+        $recorrelation = $this->isCorrelationActiveStatus($oldStatus) !== $this->isCorrelationActiveStatus($dto->status)
+            ? $this->triggerVulnerabilityRecorrelation($dto->ciId, 'cmdb_ci_status_changed', $dto->userId)
+            : null;
         $this->reEvaluateCiPoliciesSafely($dto->ciId);
         return $recorrelation;
+    }
+
+    private function isCorrelationActiveStatus(CiStatus $status): bool
+    {
+        return !in_array($status->value, ['decommissioned', 'retired'], true);
+    }
+
+    /**
+     * Prüft, ob sich korrelationsrelevante CI-Daten geändert haben (Aktiv-/Stilllegungswechsel oder
+     * durchsuchbarer Text aus Name & Attributwerten), damit rein organisatorische Änderungen
+     * (Standort, Zuweisung, Service-Center, Owner, Asset-Tag, IP) keinen Advisory-Scan auslösen.
+     */
+    private function hasCorrelationRelevantCiChanges(ConfigurationItem $before, ConfigurationItem $after): bool
+    {
+        $wasActive = $this->isCorrelationActiveStatus($before->status);
+        $isActive  = $this->isCorrelationActiveStatus($after->status);
+        if ($wasActive !== $isActive) {
+            return true;
+        }
+        if (!$isActive) {
+            return false;
+        }
+
+        $beforeAttrsJson = $before->attributes !== null
+            ? json_encode($before->attributes, JSON_UNESCAPED_UNICODE)
+            : null;
+        $afterAttrsJson = $after->attributes !== null
+            ? json_encode($after->attributes, JSON_UNESCAPED_UNICODE)
+            : null;
+
+        $beforeText = VulnerabilityCorrelationService::extractSearchableCiText(
+            $before->name,
+            is_string($beforeAttrsJson) ? $beforeAttrsJson : null
+        );
+        $afterText = VulnerabilityCorrelationService::extractSearchableCiText(
+            $after->name,
+            is_string($afterAttrsJson) ? $afterAttrsJson : null
+        );
+
+        return $beforeText !== $afterText;
     }
 
     private function triggerVulnerabilityRecorrelation(int $ciId, string $triggerMode, int $actorUserId): ?RecorrelationResultDto
@@ -871,6 +918,17 @@ final readonly class CmdbService
         }
 
         return $this->cmdbRepository->findAll($type, $status, $search);
+    }
+
+    /**
+     * Liefert eine schlanke CI-Auswahlliste ohne Owner-/Stellen-/Standort-Joins für Dropdowns
+     * (z. B. Beziehungs-Modal in der CMDB-Detailansicht).
+     *
+     * @return list<CiSelectionOptionDto>
+     */
+    public function getCiSelectionOptions(?int $excludeCiId = null, int $limit = 500): array
+    {
+        return $this->cmdbRepository->findSelectionOptions($excludeCiId, $limit);
     }
 
     public function countCis(

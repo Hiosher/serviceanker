@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\DTOs\CiSelectionOptionDto;
 use App\DTOs\CreateConfigurationItemDto;
 use App\DTOs\UpdateConfigurationItemDto;
 use App\Enums\ApprovalStatus;
@@ -418,6 +419,62 @@ class CmdbRepository
     public function findAll(CiType|CustomCiType|null $type = null, ?CiStatus $status = null, ?string $search = null): array
     {
         return $this->findPaged($type, $status, $search, 500, 0);
+    }
+
+    /**
+     * Schlanke CI-Projektion ohne Owner-/Stellen-/Standort-Joins oder JSON-Attribut-Hydrierung
+     * für Auswahl-Dropdowns (z. B. Beziehungs-Modal in der CMDB-Detailansicht).
+     *
+     * @return list<CiSelectionOptionDto>
+     */
+    public function findSelectionOptions(?int $excludeCiId = null, int $limit = 500): array
+    {
+        $safeLimit = max(1, min(1000, $limit));
+        $where = '';
+        $params = [];
+        if ($excludeCiId !== null && $excludeCiId > 0) {
+            $where = 'WHERE `id` <> :exclude_id';
+            $params[':exclude_id'] = $excludeCiId;
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT `id`, `ci_number`, `name`, `type`
+            FROM `configuration_items`
+            {$where}
+            ORDER BY `name` ASC, `id` ASC
+            LIMIT {$safeLimit}
+        ");
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($rows === []) {
+            return [];
+        }
+
+        $this->enrichCustomTypeMetadata($rows);
+
+        $options = [];
+        foreach ($rows as $row) {
+            $rawType = strtolower(trim((string) ($row['type'] ?? '')));
+            $builtIn = CiType::tryFrom($rawType);
+            if ($builtIn !== null) {
+                $typeLabel = $builtIn->label();
+            } else {
+                $customLabel = isset($row['_custom_type_label']) && is_string($row['_custom_type_label']) && trim($row['_custom_type_label']) !== ''
+                    ? trim($row['_custom_type_label'])
+                    : null;
+                $typeLabel = $customLabel ?? CustomCiType::fromKey($rawType)->label();
+            }
+
+            $options[] = new CiSelectionOptionDto(
+                id:        (int) $row['id'],
+                ciNumber:  (string) ($row['ci_number'] ?? ''),
+                name:      (string) ($row['name'] ?? ''),
+                typeValue: $rawType,
+                typeLabel: $typeLabel,
+            );
+        }
+
+        return $options;
     }
 
     /**

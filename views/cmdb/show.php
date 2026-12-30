@@ -4,7 +4,7 @@ declare(strict_types=1);
  * @var string|null $pageTitle
  * @var \App\Models\ConfigurationItem $ci
  * @var list<\App\Models\CiRelationship> $relationships
- * @var list<\App\Models\ConfigurationItem> $allCis
+ * @var list<\App\DTOs\CiSelectionOptionDto|\App\Models\ConfigurationItem> $allCis
  * @var list<\App\Enums\CiRelationType> $relationTypes
  * @var list<\App\Enums\CiStatus> $ciStatuses
  * @var array<string, \App\Models\CmdbTypeTemplate> $typeTemplates
@@ -1581,6 +1581,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 </div>
 <?php endif; ?>
 
+<?php if ($canEditCi): ?>
 <div id="modal-add-relation" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
@@ -1610,8 +1611,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <option value=""><?= _e('cmdb.common.none_selected') ?></option>
                     <?php foreach ($allCis as $other): ?>
                         <?php if ($other->id !== $ci->id): ?>
+                            <?php $otherTypeLabel = $other instanceof \App\DTOs\CiSelectionOptionDto ? $other->typeLabel : $other->type->label(); ?>
                             <option value="<?= (int) $other->id ?>">
-                                <?= e($other->ciNumber) ?> – <?= e($other->name) ?> (<?= e($other->type->label()) ?>)
+                                <?= e($other->ciNumber) ?> – <?= e($other->name) ?> (<?= e($otherTypeLabel) ?>)
                             </option>
                         <?php endif; ?>
                     <?php endforeach; ?>
@@ -1625,6 +1627,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         </form>
     </div>
 </div>
+<?php endif; ?>
 
 <div id="modal-dispose-asset" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
@@ -1673,6 +1676,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
     </div>
 </div>
 
+<?php if ($canEditCi): ?>
 <div id="modal-edit-ci" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog app-modal-dialog-lg">
         <div class="flex-between mb-lg">
@@ -1904,6 +1908,7 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
         </form>
     </div>
 </div>
+<?php endif; ?>
 
 <?php if ($canManagePersonalAssignment && $ci->status !== \App\Enums\CiStatus::DECOMMISSIONED): ?>
 <div id="modal-assign-ci-user" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="assign-ci-user-title">

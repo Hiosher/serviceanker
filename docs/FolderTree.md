@@ -202,6 +202,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ChangePasswordDto.php
 │   │   ├── ChangePrimaryRequesterDto.php
 │   │   ├── ChangeTicketStatusDto.php
+│   │   ├── CiSelectionOptionDto.php
 │   │   ├── CmdbDiscoveryPayloadDto.php
 │   │   ├── CmdbNumberingRuleDto.php
 │   │   ├── CmdbNumberPreviewDto.php
