@@ -17,7 +17,8 @@ Das Modul **Incident- & Request-Management (`ticketing`)** steuert die gesamte V
 | **SLA-Profile, Geschäftszeiten & Feiertage** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
 | **Automatische Routing-Regeln** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
 | **Ticket-Statusmaschine, Auto-Close & Wiedervorlagen** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine`, `TicketAutoCloseService`, `TicketFollowUpService` (`system_settings`) |
-| **Service-Center & Kategorien-Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
+| **Störungs-Einstiegsbereiche (Stufe 1)** | `/admin/incident-intake-areas` | `IncidentIntakeAreaController` | `IncidentIntakeAreaService`, `IncidentIntakeService` (`incident_intake_areas`) |
+| **Service-Center (1st-/2nd-Level) & Kategorien-Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
 | **E-Mail-Konten (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
 | **Zentrale Mail-Administration & Signaturen** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
 | **Interaktiver Mail-Monitor (Ingest & Queue)** | `/admin/mail-monitor` | `MailMonitorController`, `MailMonitorApiController` | `MailIngestService`, `SmtpQueueService` (`mail_queue`, `mail_ingest_logs`) |
@@ -29,9 +30,13 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 
 ## 2. Admin-GUI & Modul-Konfiguration
 
-### 2.1 Dynamische Vorlagen & Parallele DAG-Workflows (`/admin/templates`)
-1. **Vorlagentyp & Service-Center festlegen:**
-   * Erstelle Vorlagen für **Incidents** oder **Service Requests** und ordne sie einem Service-Center sowie einer Kategorie zu.
+### 2.1 Dynamische Vorlagen, Störungs-Einstiegsbereiche & Parallele DAG-Workflows (`/admin/templates`, `/admin/incident-intake-areas`)
+1. **Störungs-Einstiegsbereiche & Service-Center-Support-Level pflegen:**
+   * Klassifiziere Service-Center unter `/admin/service-centers` als **1st-Level** (Erstkontakt) oder **2nd-Level** (Fachteam / Eskalation). Melder dürfen bei manueller Auswahl in der Störungserfassung ausschließlich aktive 1st-Level-Service-Center wählen.
+   * Pflege unter **Service-Konfiguration → Störungs-Einstiegsbereiche** (`/admin/incident-intake-areas`, exklusiv für Administratoren mit `system.settings`) die schlanken Einstiegskarten für Stufe 1 (z. B. *Hardware & Arbeitsplatz*, *Software & Anwendungen*, *Sonstiges*, optional weitere Fachbereiche wie *Facilitymanagement*; gegen Wildwuchs auf maximal 8 aktive Bereiche begrenzt).
+   * Hinterlege bei Bedarf an **CMDB-Typ-Vorlagen** (`/admin/cmdb/templates`) sowie an einzelnen **Geräten/Systemen** (`/cmdb/{id}`) ein zuständiges **1st-Level-** und **2nd-Level-Service-Center** sowie die Melder-Sichtbarkeit. Beim Routing einer Störung gilt verbindlich: **Gerät (CI) gewinnt vor Vorlage** (am CI zuerst 1st-Level; ist nur 2nd-Level gepflegt, direkt 2nd-Level), erst danach greift das optionale Service-Center der Vorlage bzw. die manuelle 1st-Level-Auswahl.
+2. **Vorlagentyp, Bereich & Service-Center festlegen (`/admin/templates`):**
+   * Erstelle Vorlagen für **Incidents** (Service-Center und Kategorie sind hier optional; optionaler **Einstiegsbereich** für die Störungserfassung) oder **Service Requests** (mit Service-Center und Kategorie).
    * **Fristfreie Vorlagen (`is_sla_exempt`):** Deaktiviere bei Bedarf den Schalter *„SLA- & Fristenberechnung aktiv“* für Vorlagen ohne feste Durchlaufzeit (z. B. Langzeit-Beschaffungen).
    * **Mitmelder & „Im Auftrag melden“ (`allow_co_requesters`, `allow_on_behalf_of`):** Lege je Vorlage fest, ob Endanwender zusätzliche Mitmelder beteiligen oder die Leistung im Auftrag einer anderen Person anfordern dürfen (ergänzend zur Service-Center-Einstellung `allow_requester_co_requesters`, die bei vertraulichen Centern standardmäßig deaktiviert ist).
 2. **Dynamischer Formular-Designer (`form_schema`):**

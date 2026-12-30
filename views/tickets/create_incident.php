@@ -1,32 +1,144 @@
 <?php
 declare(strict_types=1);
+
 use App\Enums\Impact;
 use App\Enums\Priority;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
 
 /**
+ * Geführte 3-Stufen-Störungserfassung (F-127) im einheitlichen 2-Spalten-Layout (F-115).
+ *
  * @var list<Impact> $impacts
  * @var list<Urgency> $urgencies
- * @var list<string> $categories
  * @var list<\App\Models\ServiceCatalogItem> $templates
+ * @var list<\App\Models\IncidentIntakeArea>|null $intakeAreas
+ * @var int|null $initialAreaId
  * @var list<\App\Models\ServiceCenter> $serviceCenters
+ * @var array<int, \App\Models\ServiceCenter>|null $allServiceCentersMap
  * @var \App\Models\ConfigurationItem|null $selectedCi
+ * @var list<array<string, mixed>>|null $selectableCis
+ * @var list<\App\Models\ConfigurationItem>|null $availableCis
  * @var \App\Models\User|null $currentUser
  * @var bool|null $isCmdbModuleEnabled
  * @var string|null $initialTitle
  * @var string|null $initialDescription
  */
 
-$templates           = $templates ?? [];
-$serviceCenters      = $serviceCenters ?? [];
-$selectedCi          = $selectedCi ?? null;
-$activeUsers         = $activeUsers ?? [];
-$availableCis        = $availableCis ?? [];
-$isStaff             = !empty($isStaff);
-$isCmdbModuleEnabled = isset($isCmdbModuleEnabled) ? (bool) $isCmdbModuleEnabled : is_module_enabled(\App\Enums\SystemModule::CMDB);
-$currentUserId       = $currentUserId ?? (int) \App\Core\Session::get('user_id', 0);
-$currentUser         = ($currentUser ?? null) instanceof \App\Models\User ? $currentUser : null;
+$templates            = $templates ?? [];
+$intakeAreas          = $intakeAreas ?? [];
+$initialAreaId        = isset($initialAreaId) && is_numeric($initialAreaId) ? (int) $initialAreaId : null;
+$serviceCenters       = $serviceCenters ?? [];
+$allServiceCentersMap = $allServiceCentersMap ?? [];
+$selectedCi           = $selectedCi ?? null;
+$activeUsers          = $activeUsers ?? [];
+$availableCis         = $availableCis ?? [];
+$isStaff              = !empty($isStaff);
+$isCmdbModuleEnabled  = isset($isCmdbModuleEnabled) ? (bool) $isCmdbModuleEnabled : is_module_enabled(\App\Enums\SystemModule::CMDB);
+$currentUserId        = $currentUserId ?? (int) \App\Core\Session::get('user_id', 0);
+$currentUser          = ($currentUser ?? null) instanceof \App\Models\User ? $currentUser : null;
+
+// Service-Center-Lookup für Vorlagen-/CI-Anzeige (inkl. 2nd-Level-Ziele)
+$scMetaById = [];
+foreach ($allServiceCentersMap as $scId => $scObj) {
+    $scMetaById[(int) $scId] = [
+        'id'                         => $scObj->id,
+        'name'                       => $scObj->name,
+        'code_prefix'                => $scObj->codePrefix,
+        'support_level'              => $scObj->supportLevel->value,
+        'support_level_short'        => $scObj->supportLevel->shortLabel(),
+        'allow_requester_co_req'     => $scObj->allowRequesterCoRequesters,
+        'is_confidential'            => $scObj->isConfidential,
+    ];
+}
+foreach ($serviceCenters as $scObj) {
+    if (!isset($scMetaById[$scObj->id])) {
+        $scMetaById[$scObj->id] = [
+            'id'                         => $scObj->id,
+            'name'                       => $scObj->name,
+            'code_prefix'                => $scObj->codePrefix,
+            'support_level'              => $scObj->supportLevel->value,
+            'support_level_short'        => $scObj->supportLevel->shortLabel(),
+            'allow_requester_co_req'     => $scObj->allowRequesterCoRequesters,
+            'is_confidential'            => $scObj->isConfidential,
+        ];
+    }
+}
+
+// Datensparsame CI-Optionen normalisieren (abwärtskompatibel für View-Tests mit $availableCis / $selectedCi)
+$selectableCis = is_array($selectableCis ?? null) ? $selectableCis : null;
+if ($selectableCis === null) {
+    $selectableCis = [];
+    foreach ($availableCis as $ciObj) {
+        $effScId = $ciObj->firstLevelServiceCenterId ?? $ciObj->secondLevelServiceCenterId;
+        $effSource = $ciObj->firstLevelServiceCenterId !== null
+            ? 'ci_first_level'
+            : ($ciObj->secondLevelServiceCenterId !== null ? 'ci_second_level' : null);
+        $effScName = $effScId !== null ? ($scMetaById[$effScId]['name'] ?? $ciObj->firstLevelServiceCenterName ?? $ciObj->secondLevelServiceCenterName) : null;
+        $selectableCis[] = [
+            'id'                            => $ciObj->id,
+            'ci_number'                     => $ciObj->ciNumber,
+            'name'                          => $ciObj->name,
+            'type'                          => $ciObj->type->value,
+            'type_label'                    => $ciObj->type->label(),
+            'icon'                          => $ciObj->type->iconKey(),
+            'location_path'                 => $ciObj->displayLocation(),
+            'group'                         => ($currentUserId > 0 && ($ciObj->assignedUserId === $currentUserId || $ciObj->ownerId === $currentUserId)) ? 'mine' : ($isStaff ? 'all' : 'shared'),
+            'effective_service_center_id'   => $effScId,
+            'effective_service_center_name' => $effScName,
+            'effective_source'              => $effSource,
+            'effective_support_level'       => $effScId !== null ? ($scMetaById[$effScId]['support_level'] ?? null) : null,
+        ];
+    }
+}
+if ($selectedCi !== null) {
+    $hasSelectedInList = false;
+    foreach ($selectableCis as $entry) {
+        if ((int) ($entry['id'] ?? 0) === $selectedCi->id) {
+            $hasSelectedInList = true;
+            break;
+        }
+    }
+    if (!$hasSelectedInList) {
+        $effScId = $selectedCi->firstLevelServiceCenterId ?? $selectedCi->secondLevelServiceCenterId;
+        $effSource = $selectedCi->firstLevelServiceCenterId !== null
+            ? 'ci_first_level'
+            : ($selectedCi->secondLevelServiceCenterId !== null ? 'ci_second_level' : null);
+        $effScName = $effScId !== null ? ($scMetaById[$effScId]['name'] ?? $selectedCi->firstLevelServiceCenterName ?? $selectedCi->secondLevelServiceCenterName) : null;
+        array_unshift($selectableCis, [
+            'id'                            => $selectedCi->id,
+            'ci_number'                     => $selectedCi->ciNumber,
+            'name'                          => $selectedCi->name,
+            'type'                          => $selectedCi->type->value,
+            'type_label'                    => $selectedCi->type->label(),
+            'icon'                          => $selectedCi->type->iconKey(),
+            'location_path'                 => $selectedCi->displayLocation(),
+            'group'                         => 'mine',
+            'effective_service_center_id'   => $effScId,
+            'effective_service_center_name' => $effScName,
+            'effective_source'              => $effSource,
+            'effective_support_level'       => $effScId !== null ? ($scMetaById[$effScId]['support_level'] ?? null) : null,
+        ]);
+    }
+}
+
+$cisByGroup = [
+    'mine'     => [],
+    'location' => [],
+    'shared'   => [],
+    'all'      => [],
+];
+$selectedCiPayload = null;
+foreach ($selectableCis as $ciRow) {
+    $grp = (string) ($ciRow['group'] ?? 'shared');
+    if (!isset($cisByGroup[$grp])) {
+        $grp = 'shared';
+    }
+    $cisByGroup[$grp][] = $ciRow;
+    if ($selectedCi !== null && (int) ($ciRow['id'] ?? 0) === $selectedCi->id) {
+        $selectedCiPayload = $ciRow;
+    }
+}
 
 $primaryName = $currentUser !== null
     ? $currentUser->fullName()
@@ -78,28 +190,71 @@ foreach (Priority::cases() as $pCase) {
         'badgeClass' => $priorityBadgeMap[$pCase->value] ?? 'badge-neutral',
     ];
 }
-$initialPriority = $isStaffForPriority
-    ? Priority::fromImpactAndUrgency(Impact::MEDIUM, Urgency::MEDIUM)
-    : Priority::P4_LOW;
+$defaultImpact  = $isStaffForPriority ? Impact::MEDIUM : Impact::LOW;
+$defaultUrgency = $isStaffForPriority ? Urgency::MEDIUM : Urgency::LOW;
+$initialPriority = Priority::fromImpactAndUrgency($defaultImpact, $defaultUrgency);
 $initialPriorityBadgeClass = $priorityBadgeMap[$initialPriority->value] ?? 'badge-neutral';
 
-$showCmdbCard = $selectedCi !== null || ($isCmdbModuleEnabled && !empty($availableCis));
+$showCiPicker = $isCmdbModuleEnabled && $selectableCis !== [];
+$showCmdbCard = $selectedCi !== null || $showCiPicker;
 
-$incidentTemplatesJson = json_encode(array_map(fn($t) => [
-    'id'                           => $t->id,
-    'name'                         => $t->name,
-    'category'                     => $t->category,
-    'default_title_prefix'         => $t->defaultTitlePrefix,
-    'default_description_template' => $t->defaultDescriptionTemplate,
-    'default_impact'               => $t->defaultImpact->value,
-    'default_urgency'              => $t->defaultUrgency->value,
-    'default_service_center_id'    => $t->defaultServiceCenterId,
-], $templates), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+// Initiales Routing für Erst-Rendering berechnen (No-JS & Flash-Free)
+$initialRoutingScName = $initialSelectedSc?->name;
+$initialRoutingSource = $initialSelectedSc !== null ? 'manual' : 'fallback';
+$initialHideManualSc  = false;
+if ($selectedCiPayload !== null && !empty($selectedCiPayload['effective_service_center_id'])) {
+    $initialRoutingScName = (string) ($selectedCiPayload['effective_service_center_name'] ?? '');
+    $initialRoutingSource = (string) ($selectedCiPayload['effective_source'] ?? 'ci_first_level');
+    $initialHideManualSc  = true;
+}
 
-$priorityMetaJson = json_encode(
-    $priorityMeta,
-    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE
-);
+$incidentTemplatesJson = json_encode(array_map(static function ($t) use ($scMetaById): array {
+    $scId = $t->defaultServiceCenterId;
+    return [
+        'id'                           => $t->id,
+        'name'                         => $t->name,
+        'category'                     => $t->category,
+        'intake_area_id'               => $t->intakeAreaId,
+        'default_title_prefix'         => $t->defaultTitlePrefix,
+        'default_description_template' => $t->defaultDescriptionTemplate,
+        'default_impact'               => $t->defaultImpact->value,
+        'default_urgency'              => $t->defaultUrgency->value,
+        'default_service_center_id'    => $scId,
+        'default_service_center_name'  => $scId !== null ? ($scMetaById[$scId]['name'] ?? null) : null,
+    ];
+}, $templates), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+
+$intakeAreasJson = json_encode(array_map(static fn($a): array => [
+    'id'                        => $a->id,
+    'slug'                      => $a->slug,
+    'name'                      => $a->name,
+    'ci_types'                  => $a->ciTypes,
+    'default_service_center_id' => $a->defaultServiceCenterId,
+    'default_service_center_name' => $a->defaultServiceCenterName
+        ?? ($a->defaultServiceCenterId !== null ? ($scMetaById[$a->defaultServiceCenterId]['name'] ?? null) : null),
+], $intakeAreas), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+
+$selectableCisJson = json_encode($selectableCis, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+$scMetaJson        = json_encode($scMetaById, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+$priorityMetaJson  = json_encode($priorityMeta, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+
+$impactLabels = [];
+foreach ($impacts as $impCase) {
+    $impactLabels[$impCase->value] = $impCase->label();
+}
+$urgencyLabels = [];
+foreach ($urgencies as $urgCase) {
+    $urgencyLabels[$urgCase->value] = $urgCase->label();
+}
+$impactLabelsJson  = json_encode($impactLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+$urgencyLabelsJson = json_encode($urgencyLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
+
+$ciGroupLabels = [
+    'mine'     => __('tickets.create_incident.ci_group_mine'),
+    'location' => __('tickets.create_incident.ci_group_location'),
+    'shared'   => __('tickets.create_incident.ci_group_shared'),
+    'all'      => __('tickets.create_incident.ci_group_all'),
+];
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
@@ -115,26 +270,156 @@ $priorityMetaJson = json_encode(
       class="ticket-create-form"
       data-ticket-create-form="incident"
       data-incident-templates="<?= e($incidentTemplatesJson ?: '[]') ?>"
-      data-priority-meta="<?= e($priorityMetaJson ?: '{}') ?>">
+      data-intake-areas="<?= e($intakeAreasJson ?: '[]') ?>"
+      data-selectable-cis="<?= e($selectableCisJson ?: '[]') ?>"
+      data-service-centers-meta="<?= e($scMetaJson ?: '{}') ?>"
+      data-priority-meta="<?= e($priorityMetaJson ?: '{}') ?>"
+      data-impact-labels="<?= e($impactLabelsJson ?: '{}') ?>"
+      data-urgency-labels="<?= e($urgencyLabelsJson ?: '{}') ?>">
     <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
     <div class="grid-ticket-detail">
-        <!-- Linke Hauptspalte: Vorlage, Betreff (+ Live-Deflection), Service-Center, Kategorie & Beschreibung -->
+        <!-- Linke Hauptspalte: Geführte 3-Stufen-Erfassung (Bereich / Vorlage & CI / Beschreibung) -->
         <div class="form-stack">
-            <section class="card form-stack">
-                <?php if ($templates !== []): ?>
-                    <div class="form-group template-picker-box">
-                        <label for="template_selector" class="text-bold"><?= _e('tickets.create_incident.template_label') ?></label>
-                        <select id="template_selector" class="form-control" data-searchable="true">
-                            <option value=""><?= _e('tickets.create_incident.template_none') ?></option>
-                            <?php foreach ($templates as $tmpl): ?>
-                                <option value="<?= e($tmpl->id) ?>">[<?= e($tmpl->category) ?>] <?= e($tmpl->name) ?></option>
+            <?php if ($intakeAreas !== []): ?>
+                <section class="card intake-step-card" data-intake-step="1">
+                    <div class="intake-step-header">
+                        <span class="intake-step-num" aria-hidden="true">1</span>
+                        <h3 class="intake-step-title"><?= _e('tickets.create_incident.step1_heading') ?></h3>
+                    </div>
+
+                    <div class="intake-area-grid" role="radiogroup" aria-label="<?= _e('tickets.create_incident.step1_heading') ?>">
+                        <?php foreach ($intakeAreas as $area): ?>
+                            <?php $isAreaSelected = ($initialAreaId !== null && $initialAreaId === $area->id); ?>
+                            <label class="intake-area-card<?= $isAreaSelected ? ' is-selected' : '' ?>" data-intake-area-card="<?= (int) $area->id ?>">
+                                <input type="radio"
+                                       name="intake_area_id"
+                                       value="<?= (int) $area->id ?>"
+                                       data-intake-area-radio="true"
+                                       <?= $isAreaSelected ? 'checked' : '' ?>>
+                                <span class="intake-area-icon"><?= svg_icon($area->icon) ?></span>
+                                <span class="intake-area-body">
+                                    <span class="intake-area-name"><?= e($area->name) ?></span>
+                                    <?php if ($area->description !== null && $area->description !== ''): ?>
+                                        <span class="intake-area-desc"><?= e($area->description) ?></span>
+                                    <?php endif; ?>
+                                </span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
+            <?php endif; ?>
+
+            <section class="card intake-step-card" data-intake-step="2">
+                <div class="intake-step-header">
+                    <span class="intake-step-num" aria-hidden="true"><?= $intakeAreas !== [] ? '2' : '1' ?></span>
+                    <h3 class="intake-step-title"><?= _e('tickets.create_incident.step2_heading') ?></h3>
+                </div>
+
+                <div class="<?= ($templates !== [] && $showCiPicker) ? 'grid-two-col' : 'form-stack' ?>">
+                    <?php if ($templates !== []): ?>
+                        <div class="form-group mb-none">
+                            <label for="template_selector" class="text-bold"><?= _e('tickets.create_incident.template_label') ?></label>
+                            <select id="template_selector" name="template_id" class="form-control" data-searchable="true">
+                                <option value=""><?= _e('tickets.create_incident.template_none') ?></option>
+                                <?php foreach ($templates as $tmpl): ?>
+                                    <option value="<?= (int) $tmpl->id ?>"
+                                            data-intake-area-id="<?= $tmpl->intakeAreaId !== null ? (int) $tmpl->intakeAreaId : '' ?>"
+                                            data-service-center-id="<?= $tmpl->defaultServiceCenterId !== null ? (int) $tmpl->defaultServiceCenterId : '' ?>">
+                                        <?= e($tmpl->name) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <small class="form-hint text-muted"><?= _e('tickets.create_incident.template_hint') ?></small>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($showCiPicker): ?>
+                        <div class="form-group mb-none">
+                            <label for="incident_ci_id" class="text-bold"><?= _e('tickets.create_incident.select_ci_label') ?></label>
+                            <select id="incident_ci_id" name="ci_id" class="form-control" data-searchable="true" data-cmdb-ci-select="true">
+                                <option value=""><?= _e('tickets.create_incident.select_ci_none') ?></option>
+                                <?php foreach (['mine', 'location', 'shared', 'all'] as $groupKey): ?>
+                                    <?php if ($cisByGroup[$groupKey] === []) continue; ?>
+                                    <optgroup label="<?= e($ciGroupLabels[$groupKey]) ?>">
+                                        <?php foreach ($cisByGroup[$groupKey] as $ciOpt): ?>
+                                            <?php
+                                            $optId = (int) $ciOpt['id'];
+                                            $optLabel = (string) $ciOpt['name'] . ' (' . (string) $ciOpt['ci_number'] . ')';
+                                            if (!empty($ciOpt['location_path']) && $groupKey === 'location') {
+                                                $optLabel .= ' – ' . (string) $ciOpt['location_path'];
+                                            }
+                                            ?>
+                                            <option value="<?= $optId ?>"
+                                                    data-ci-type="<?= e((string) ($ciOpt['type'] ?? '')) ?>"
+                                                    data-ci-group="<?= e($groupKey) ?>"
+                                                    <?= ($selectedCi !== null && $selectedCi->id === $optId) ? 'selected' : '' ?>>
+                                                <?= e($optLabel) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endforeach; ?>
+                            </select>
+                            <small class="form-hint text-muted"><?= _e('tickets.create_incident.select_ci_hint') ?></small>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Live-Zuständigkeitsanzeige -->
+                <div id="incident-routing-banner" class="intake-routing-banner" role="status" aria-live="polite" data-routing-banner="true">
+                    <div class="intake-routing-banner-main">
+                        <?= svg_icon('git-branch', ['class' => 'icon']) ?>
+                        <div class="intake-routing-banner-text">
+                            <span class="text-xs text-muted" data-routing-reason="true">
+                                <?php if ($initialRoutingSource === 'ci_first_level'): ?>
+                                    <?= _e('tickets.create_incident.routing_reason_ci_first') ?>
+                                <?php elseif ($initialRoutingSource === 'ci_second_level'): ?>
+                                    <?= _e('tickets.create_incident.routing_reason_ci_second') ?>
+                                <?php else: ?>
+                                    <?= _e('tickets.create_incident.routing_reason_manual') ?>
+                                <?php endif; ?>
+                            </span>
+                            <strong data-routing-target="true">
+                                <?= $initialRoutingScName !== null && $initialRoutingScName !== ''
+                                    ? e($initialRoutingScName)
+                                    : _e('tickets.create_incident.routing_auto_fallback') ?>
+                            </strong>
+                        </div>
+                    </div>
+                    <span class="badge <?= $initialHideManualSc ? 'badge-success' : 'badge-info' ?>" data-routing-source-badge="true">
+                        <?= $initialHideManualSc
+                            ? _e('tickets.create_incident.routing_badge_auto')
+                            : _e('tickets.create_incident.routing_badge_manual') ?>
+                    </span>
+                </div>
+
+                <?php if (!empty($serviceCenters)): ?>
+                    <div id="incident-manual-sc-wrap" class="form-group mb-none<?= $initialHideManualSc ? ' is-hidden' : '' ?>" data-manual-sc-wrap="true">
+                        <label for="service_center_id"><?= _e('tickets.create_incident.service_center_label') ?></label>
+                        <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
+                            <?php foreach ($serviceCenters as $sc): ?>
+                                <option value="<?= (int) $sc->id ?>"
+                                        data-allow-co-requesters="<?= $sc->allowRequesterCoRequesters ? '1' : '0' ?>"
+                                        data-support-level="<?= e($sc->supportLevel->value) ?>"
+                                        <?= ($initialSelectedSc !== null && $sc->id === $initialSelectedSc->id) ? 'selected' : '' ?>>
+                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $isStaff ? ' · ' . e($sc->supportLevel->shortLabel()) : '' ?><?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
+                                </option>
                             <?php endforeach; ?>
                         </select>
+                        <?php if (!$isStaff): ?>
+                            <small class="form-hint text-muted"><?= _e('tickets.create_incident.service_center_first_level_hint') ?></small>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
+            </section>
 
-                <div class="form-group">
+            <section class="card intake-step-card" data-intake-step="3">
+                <div class="intake-step-header">
+                    <span class="intake-step-num" aria-hidden="true"><?= $intakeAreas !== [] ? '3' : '2' ?></span>
+                    <h3 class="intake-step-title"><?= _e('tickets.create_incident.step3_heading') ?></h3>
+                </div>
+
+                <div class="form-group mb-none">
                     <label for="title"><?= _e('tickets.common.title_required') ?></label>
                     <input type="text" id="title" name="title" class="form-control" required minlength="5" maxlength="255"
                            value="<?= e($initialTitle ?? '') ?>"
@@ -142,43 +427,7 @@ $priorityMetaJson = json_encode(
                     <div id="deflection-suggestions" class="mt-sm ticket-deflection-slot"></div>
                 </div>
 
-                <div class="<?= !empty($serviceCenters) ? 'grid-two-col' : '' ?>">
-                    <?php if (!empty($serviceCenters)): ?>
-                        <div class="form-group">
-                            <label for="service_center_id"><?= _e('tickets.common.service_center') ?></label>
-                            <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
-                                <?php foreach ($serviceCenters as $sc): ?>
-                                    <option value="<?= e($sc->id) ?>"
-                                            data-allow-co-requesters="<?= $sc->allowRequesterCoRequesters ? '1' : '0' ?>"
-                                            <?= ($initialSelectedSc !== null && $sc->id === $initialSelectedSc->id) ? 'selected' : '' ?>>
-                                        <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    <?php endif; ?>
-
-                    <div class="form-group">
-                        <label for="category"><?= _e('tickets.common.category_required') ?></label>
-                        <select id="category" name="category" class="form-control" data-searchable="true" required>
-                            <?php if (!empty($structuredCategories)): ?>
-                                <?php foreach ($structuredCategories as $scat): ?>
-                                    <option value="<?= e($scat->name) ?>"
-                                            data-global="<?= $scat->isGlobal ? '1' : '0' ?>"
-                                            data-centers="<?= e(implode(',', $scat->serviceCenterIds)) ?>">
-                                        <?= e($scat->name) ?><?= $scat->isGlobal ? _e('tickets.common.global_suffix') : '' ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            <?php else: ?>
-                                <?php foreach ($categories as $cat): ?>
-                                    <option value="<?= e($cat) ?>"><?= e($cat) ?></option>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="form-group">
+                <div class="form-group mb-none">
                     <label for="description"><?= _e('tickets.common.description_required') ?></label>
                     <textarea id="description" name="description" rows="8" class="form-control" required minlength="10"
                               placeholder="<?= _e('tickets.create_incident.description_placeholder') ?>"><?= e(!empty($initialDescription) ? $initialDescription : (!empty($initialTitle) ? $initialTitle : '')) ?></textarea>
@@ -187,6 +436,29 @@ $priorityMetaJson = json_encode(
                         <span><?= _e('tickets.common.screenshot_tip_prefix') ?> <kbd><?= _e('tickets.common.screenshot_tip_key_mod') ?></kbd>+<kbd><?= _e('tickets.common.screenshot_tip_key_v') ?></kbd> <?= _e('tickets.common.screenshot_tip_suffix') ?></span>
                     </small>
                 </div>
+
+                <div class="grid-two-col" data-objective-priority-questions="true">
+                    <div class="form-group mb-none">
+                        <label for="impact" class="text-bold"><?= _e('tickets.create_incident.objective_impact_label') ?></label>
+                        <select id="impact" name="impact" class="form-control" required>
+                            <option value="<?= e(Impact::LOW->value) ?>" <?= $defaultImpact === Impact::LOW ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_impact_low') ?></option>
+                            <option value="<?= e(Impact::MEDIUM->value) ?>" <?= $defaultImpact === Impact::MEDIUM ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_impact_medium') ?></option>
+                            <option value="<?= e(Impact::HIGH->value) ?>" <?= $defaultImpact === Impact::HIGH ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_impact_high') ?></option>
+                            <option value="<?= e(Impact::CRITICAL->value) ?>" <?= $defaultImpact === Impact::CRITICAL ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_impact_critical') ?></option>
+                        </select>
+                    </div>
+
+                    <div class="form-group mb-none">
+                        <label for="urgency" class="text-bold"><?= _e('tickets.create_incident.objective_urgency_label') ?></label>
+                        <select id="urgency" name="urgency" class="form-control" required>
+                            <option value="<?= e(Urgency::LOW->value) ?>" <?= $defaultUrgency === Urgency::LOW ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_urgency_low') ?></option>
+                            <option value="<?= e(Urgency::MEDIUM->value) ?>" <?= $defaultUrgency === Urgency::MEDIUM ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_urgency_medium') ?></option>
+                            <option value="<?= e(Urgency::HIGH->value) ?>" <?= $defaultUrgency === Urgency::HIGH ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_urgency_high') ?></option>
+                            <option value="<?= e(Urgency::CRITICAL->value) ?>" <?= $defaultUrgency === Urgency::CRITICAL ? 'selected' : '' ?>><?= _e('tickets.create_incident.objective_urgency_critical') ?></option>
+                        </select>
+                    </div>
+                </div>
+                <small class="form-hint text-muted"><?= _e('tickets.create_incident.objective_priority_help') ?></small>
             </section>
         </div>
 
@@ -286,7 +558,7 @@ $priorityMetaJson = json_encode(
                 </div>
             </details>
 
-            <!-- 2. Klassifizierung -->
+            <!-- 2. Klassifizierung (Live-ITIL-Einwertung aus den beiden objektiven Fragen in Schritt 3) -->
             <details class="card card-collapsible" id="ticket-create-classification-card" open>
                 <summary class="card-header cursor-pointer flex-between">
                     <div class="card-summary-left">
@@ -299,48 +571,25 @@ $priorityMetaJson = json_encode(
                 </summary>
 
                 <div class="card-collapsible-content form-stack">
-                    <?php if (!$isStaffForPriority): ?>
-                        <div class="form-group">
-                            <label for="user_priority"><?= _e('tickets.create_incident.user_priority_label') ?></label>
-                            <select id="user_priority" name="user_priority" class="form-control">
-                                <option value="low" selected><?= _e('tickets.create_incident.user_priority_low') ?></option>
-                                <option value="medium"><?= _e('tickets.create_incident.user_priority_medium') ?></option>
-                                <option value="high"><?= _e('tickets.create_incident.user_priority_high') ?></option>
-                                <option value="critical"><?= _e('tickets.create_incident.user_priority_critical') ?></option>
-                            </select>
-                            <small class="text-muted ticket-create-priority-help">
-                                <?= _e('tickets.create_incident.user_priority_help') ?>
-                            </small>
-                            <input type="hidden" id="impact" name="impact" value="">
-                            <input type="hidden" id="urgency" name="urgency" value="">
-                        </div>
-                    <?php else: ?>
-                        <div class="form-group">
-                            <label for="impact"><?= _e('tickets.common.impact_required') ?></label>
-                            <select id="impact" name="impact" class="form-control" required>
-                                <?php foreach ($impacts as $impact): ?>
-                                    <option value="<?= e($impact->value) ?>" <?= $impact === Impact::MEDIUM ? 'selected' : '' ?>>
-                                        <?= e($impact->label()) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
+                    <dl class="meta-list ticket-create-meta-list">
+                        <dt><?= _e('tickets.show.meta_impact') ?></dt>
+                        <dd data-live-impact-label="true"><?= e($defaultImpact->label()) ?></dd>
 
-                        <div class="form-group">
-                            <label for="urgency"><?= _e('tickets.common.urgency_required') ?></label>
-                            <select id="urgency" name="urgency" class="form-control" required>
-                                <?php foreach ($urgencies as $urgency): ?>
-                                    <option value="<?= e($urgency->value) ?>" <?= $urgency === Urgency::MEDIUM ? 'selected' : '' ?>>
-                                        <?= e($urgency->label()) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    <?php endif; ?>
+                        <dt><?= _e('tickets.show.meta_urgency') ?></dt>
+                        <dd data-live-urgency-label="true"><?= e($defaultUrgency->label()) ?></dd>
+
+                        <dt><?= _e('tickets.show.meta_priority') ?></dt>
+                        <dd>
+                            <span class="badge <?= e($initialPriorityBadgeClass) ?>" data-live-priority-badge="true"><?= e($initialPriority->label()) ?></span>
+                        </dd>
+                    </dl>
+                    <small class="text-muted ticket-create-priority-help">
+                        <?= _e('tickets.create_incident.classification_auto_hint') ?>
+                    </small>
                 </div>
             </details>
 
-            <!-- 3. Verknüpfte Geräte / Systeme (CMDB) -->
+            <!-- 3. Verknüpfte Geräte / Systeme (CMDB-Spiegelung der Schritt-2-Auswahl) -->
             <?php if ($showCmdbCard): ?>
                 <details class="card card-collapsible" id="ticket-linked-assets-card" <?= $selectedCi !== null ? 'open' : '' ?>>
                     <summary class="card-header cursor-pointer flex-between">
@@ -354,35 +603,30 @@ $priorityMetaJson = json_encode(
                     </summary>
 
                     <div class="card-collapsible-content form-stack">
-                        <?php if ($selectedCi !== null): ?>
-                            <input type="hidden" name="ci_id" value="<?= e($selectedCi->id) ?>">
-                            <ul class="attachment-list">
-                                <li class="attachment-item">
-                                    <div class="ticket-create-ci-info">
-                                        <span class="attachment-link">
-                                            <?= svg_icon('server') ?> <strong><?= e($selectedCi->name) ?></strong>
-                                        </span>
-                                        <div class="text-muted text-sm text-mono">
-                                            <?= e($selectedCi->ciNumber) ?>
-                                            <?php if ($selectedCi->assetTag): ?>
-                                                · <?= e($selectedCi->assetTag) ?>
-                                            <?php endif; ?>
-                                        </div>
+                        <ul class="attachment-list<?= $selectedCi === null ? ' is-hidden' : '' ?>" data-cmdb-selected-list="true">
+                            <li class="attachment-item">
+                                <div class="ticket-create-ci-info">
+                                    <span class="attachment-link">
+                                        <?= svg_icon('server') ?>
+                                        <strong data-cmdb-selected-name="true"><?= e($selectedCi?->name ?? '') ?></strong>
+                                    </span>
+                                    <div class="text-muted text-sm text-mono" data-cmdb-selected-meta="true">
+                                        <?= e($selectedCi?->ciNumber ?? '') ?>
+                                        <?php if ($selectedCi?->assetTag): ?>
+                                            · <?= e($selectedCi->assetTag) ?>
+                                        <?php endif; ?>
                                     </div>
-                                    <span class="badge <?= e($selectedCi->status->badgeClass()) ?>"><?= e($selectedCi->status->label()) ?></span>
-                                </li>
-                            </ul>
-                        <?php elseif (!empty($availableCis)): ?>
-                            <div class="form-group">
-                                <label for="incident_ci_id"><?= _e('tickets.create_incident.select_ci_label') ?></label>
-                                <select id="incident_ci_id" name="ci_id" class="form-control" data-searchable="true" data-cmdb-ci-select="true">
-                                    <option value=""><?= _e('tickets.create_incident.select_ci_none') ?></option>
-                                    <?php foreach ($availableCis as $ciOpt): ?>
-                                        <option value="<?= (int) $ciOpt->id ?>"><?= e($ciOpt->ciNumber) ?> – <?= e($ciOpt->name) ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        <?php endif; ?>
+                                </div>
+                                <?php if ($selectedCi !== null): ?>
+                                    <span class="badge <?= e($selectedCi->status->badgeClass()) ?>" data-cmdb-selected-badge="true"><?= e($selectedCi->status->label()) ?></span>
+                                <?php else: ?>
+                                    <span class="badge badge-info" data-cmdb-selected-badge="true"></span>
+                                <?php endif; ?>
+                            </li>
+                        </ul>
+                        <p class="text-muted text-sm mb-none<?= $selectedCi !== null ? ' is-hidden' : '' ?>" data-cmdb-empty-hint="true">
+                            <?= _e('tickets.create_incident.cmdb_sidebar_empty') ?>
+                        </p>
                     </div>
                 </details>
             <?php endif; ?>
@@ -404,6 +648,11 @@ $priorityMetaJson = json_encode(
                 <div class="ticket-sticky-bar-primary ticket-create-sticky-context">
                     <span class="badge <?= e(TicketType::INCIDENT->badgeClass()) ?>"><?= e(TicketType::INCIDENT->shortLabel()) ?></span>
                     <span class="badge <?= e($initialPriorityBadgeClass) ?>" data-live-priority-badge="true"><?= e($initialPriority->label()) ?></span>
+                    <?php if ($initialRoutingScName !== null && $initialRoutingScName !== ''): ?>
+                        <span class="badge badge-neutral" data-live-routing-badge="true"><?= e($initialRoutingScName) ?></span>
+                    <?php else: ?>
+                        <span class="badge badge-neutral is-hidden" data-live-routing-badge="true"></span>
+                    <?php endif; ?>
                 </div>
                 <div class="ticket-sticky-bar-secondary">
                     <a href="/tickets" class="btn btn-outline btn-sm"><?= _e('tickets.common.cancel') ?></a>

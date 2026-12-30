@@ -502,9 +502,7 @@ final readonly class TicketService
         if (strlen($description) < 10) {
             $errors['description'] = 'Bitte die Störung detailliert beschreiben (mindestens 10 Zeichen).';
         }
-        if ($category === '') {
-            $errors['category'] = 'Bitte eine Störungskategorie auswählen.';
-        }
+        // Kategorie ist seit F-127 (Option A) bei Störungen optional (Abwärtskompatibilität für Bestands-API/Vorlagen gewahrt)
 
         if ($errors !== []) {
             throw new ValidationException(reset($errors), $errors);
@@ -514,18 +512,94 @@ final readonly class TicketService
         $now      = $this->clock->now();
         $tempNum  = 'TMP-' . bin2hex(random_bytes(8));
 
-        $serviceCenterId = $this->resolveServiceCenterId(null, $category, $dto->serviceCenterId);
         $effectiveCreatorId = ($dto->createdByUserId !== null && $dto->createdByUserId > 0)
             ? $dto->createdByUserId
             : $dto->requesterId;
         $isOnBehalf = ($effectiveCreatorId !== $dto->requesterId);
         $isStaffCreator = $this->isStaffCreatorUser($effectiveCreatorId);
 
-        if ($isOnBehalf) {
-            $targetPrimary = $this->userRepository->findById($dto->requesterId);
-            if ($targetPrimary === null || !$targetPrimary->isActive || $targetPrimary->isAnonymized) {
-                throw new ValidationException(\App\Core\Translator::trans('tickets.co_requesters.errors.invalid_user'));
+        $primaryRequester = null;
+        try {
+            $primaryRequester = $this->userRepository->findById($dto->requesterId);
+        } catch (Throwable) {
+            $primaryRequester = null;
+        }
+        if ($isOnBehalf && ($primaryRequester === null || !$primaryRequester->isActive || $primaryRequester->isAnonymized)) {
+            throw new ValidationException(\App\Core\Translator::trans('tickets.co_requesters.errors.invalid_user'));
+        }
+
+        // F-127: Einheitliche Routing-Auflösung (CI 1st -> CI 2nd -> Vorlage -> Manuell 1st-Level -> Bereich -> Regel -> Fallback)
+        $intakeService = new IncidentIntakeService(
+            pdo:                     $this->pdo,
+            serviceCenterRepository: $this->serviceCenterRepository,
+            ticketRepository:        $this->ticketRepository,
+            slaRepository:           $this->slaRepository,
+        );
+        $resolvedRouting = $intakeService->resolveRouting(
+            ciId:                  $dto->ciId,
+            catalogItemId:         $dto->catalogItemId,
+            intakeAreaId:          $dto->intakeAreaId,
+            manualServiceCenterId: $dto->serviceCenterId,
+            category:              $category,
+            isStaffCreator:        $isStaffCreator,
+            requesterUser:         $primaryRequester,
+            canViewAllCmdb:        $isStaffCreator,
+        );
+        $serviceCenterId = $resolvedRouting->serviceCenterId;
+        $resolvedCatalogItemId = $resolvedRouting->catalogItemId;
+        $resolvedIntakeAreaId = $resolvedRouting->intakeAreaId;
+        $resolvedCiId = $resolvedRouting->ciId;
+
+        $resolvedCatalogItem = null;
+        if ($resolvedCatalogItemId !== null) {
+            try {
+                $resolvedCatalogItem = $this->ticketRepository->findCatalogItemById($resolvedCatalogItemId);
+                // Optionale Vorlagen-Kategorie im Hintergrund übernehmen, falls im Formular keine Kategorie erfasst wurde
+                if ($category === '' && $resolvedCatalogItem !== null && trim($resolvedCatalogItem->category) !== '') {
+                    $category = trim($resolvedCatalogItem->category);
+                }
+            } catch (Throwable) {}
+        }
+
+        // F-127: Unveränderlichen Erfassungs-Snapshot bei Portal-Störungen zusammenstellen
+        $intakeSnapshot = null;
+        if ($dto->captureIntakeSnapshot) {
+            $snapshotAreaName = null;
+            if ($resolvedIntakeAreaId !== null) {
+                try {
+                    $snapshotAreaName = (new \App\Repositories\IncidentIntakeAreaRepository($this->pdo))
+                        ->findById($resolvedIntakeAreaId)?->name;
+                } catch (Throwable) {
+                    $snapshotAreaName = null;
+                }
             }
+            $snapshotCiNumber = null;
+            $snapshotCiName = null;
+            $snapshotCiLocation = null;
+            if ($resolvedCiId !== null) {
+                try {
+                    $ciForSnapshot = (new \App\Repositories\CmdbRepository($this->pdo))->findById($resolvedCiId);
+                    if ($ciForSnapshot !== null) {
+                        $snapshotCiNumber = $ciForSnapshot->ciNumber;
+                        $snapshotCiName = $ciForSnapshot->name;
+                        $snapshotCiLocation = $ciForSnapshot->displayLocation();
+                    }
+                } catch (Throwable) {
+                }
+            }
+            $intakeSnapshot = new \App\DTOs\TicketIntakeSnapshotDto(
+                impact:            $dto->impact,
+                urgency:           $dto->urgency,
+                intakeAreaId:      $resolvedIntakeAreaId,
+                intakeAreaName:    $snapshotAreaName,
+                catalogItemId:     $resolvedCatalogItemId,
+                catalogItemName:   $resolvedCatalogItem?->name,
+                ciId:              $resolvedCiId,
+                ciNumber:          $snapshotCiNumber,
+                ciName:            $snapshotCiName,
+                ciLocation:        $snapshotCiLocation,
+                requesterLocation: $primaryRequester?->locationPath,
+            );
         }
 
         $initialCoRequesterIds = $this->coRequesterService !== null
@@ -534,7 +608,7 @@ final readonly class TicketService
                 creatorUserId:           $effectiveCreatorId,
                 isStaffCreator:          $isStaffCreator,
                 serviceCenterId:         $serviceCenterId,
-                catalogItemId:           null,
+                catalogItemId:           $resolvedCatalogItemId,
                 requestedCoRequesterIds: $dto->coRequesterUserIds,
             )
             : [];
@@ -545,7 +619,7 @@ final readonly class TicketService
             $ticketId = $this->ticketRepository->insertTicket(
                 ticketNumber:    $tempNum,
                 type:            TicketType::INCIDENT,
-                catalogItemId:   null,
+                catalogItemId:   $resolvedCatalogItemId,
                 requesterId:     $dto->requesterId,
                 assignedAgentId: null,
                 title:           $title,
@@ -563,6 +637,22 @@ final readonly class TicketService
             try {
                 $this->ticketRepository->setCreatedByUserId($ticketId, $effectiveCreatorId);
             } catch (Throwable) {}
+
+            if ($resolvedIntakeAreaId !== null) {
+                $this->ticketRepository->setIntakeAreaId($ticketId, $resolvedIntakeAreaId);
+            }
+
+            if ($intakeSnapshot !== null) {
+                $this->ticketRepository->setIntakeSnapshot($ticketId, $intakeSnapshot);
+            }
+
+            if ($resolvedCiId !== null) {
+                try {
+                    (new \App\Repositories\CmdbRepository($this->pdo))->linkTicketToAsset($ticketId, $resolvedCiId, 'affected');
+                } catch (Throwable) {
+                    // Minimal-Schema ohne ticket_asset_links tolerieren
+                }
+            }
 
             if ($initialCoRequesterIds !== [] && $this->coRequesterService !== null) {
                 $this->coRequesterService->persistInitialCoRequestersInTransaction(
@@ -608,6 +698,10 @@ final readonly class TicketService
                     'ticket_number'         => $ticketNumber,
                     'type'                  => TicketType::INCIDENT->value,
                     'service_center_id'     => $serviceCenterId,
+                    'routing_source'        => $resolvedRouting->routingSource,
+                    'ci_id'                 => $resolvedCiId,
+                    'catalog_item_id'       => $resolvedCatalogItemId,
+                    'intake_area_id'        => $resolvedIntakeAreaId,
                     'requester_id'          => $dto->requesterId,
                     'created_by_user_id'    => $effectiveCreatorId,
                     'on_behalf'             => $isOnBehalf,

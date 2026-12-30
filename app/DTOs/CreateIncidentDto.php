@@ -24,5 +24,9 @@ final readonly class CreateIncidentDto
         public ?int $serviceCenterId = null,
         public ?int $createdByUserId = null,
         public array $coRequesterUserIds = [],
+        public ?int $ciId = null,
+        public ?int $catalogItemId = null,
+        public ?int $intakeAreaId = null,
+        public bool $captureIntakeSnapshot = false,
     ) {}
 }

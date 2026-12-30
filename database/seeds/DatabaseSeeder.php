@@ -992,6 +992,39 @@ final class DatabaseSeeder
             }
 
             // ------------------------------------------------------------------------
+            // 5b. Standard-Störungs-Einstiegsbereiche (F-127, idempotent)
+            // ------------------------------------------------------------------------
+            if (self::tableExists($pdo, 'incident_intake_areas')) {
+                $defaultIntakeAreas = $isEn ? [
+                    ['hardware', 'Hardware & Workplace', 'PC, laptop, monitor, printer, phone, or accessories', 'monitor', '["workstation","network"]', 10],
+                    ['software', 'Software & Applications', 'Apps, email, business software, access, or cloud services', 'layers', '["software","cloud_service"]', 20],
+                    ['other', 'Other', 'General incidents or when no area clearly matches', 'help-circle', null, 90],
+                ] : [
+                    ['hardware', 'Hardware & Arbeitsplatz', 'PC, Notebook, Monitor, Drucker, Telefon oder Zubehör', 'monitor', '["workstation","network"]', 10],
+                    ['software', 'Software & Anwendungen', 'Programme, E-Mail, Fachanwendungen, Zugriffe oder Cloud-Dienste', 'layers', '["software","cloud_service"]', 20],
+                    ['other', 'Sonstiges', 'Allgemeine Störungen oder wenn kein Bereich eindeutig passt', 'help-circle', null, 90],
+                ];
+                $stmtCheckArea = $pdo->prepare("SELECT `id` FROM `incident_intake_areas` WHERE `slug` = :slug LIMIT 1");
+                $stmtInsertArea = $pdo->prepare("
+                    INSERT INTO `incident_intake_areas` (`slug`, `name`, `description`, `icon`, `ci_types_json`, `sort_order`, `is_active`)
+                    VALUES (:slug, :name, :description, :icon, :ci_types_json, :sort_order, 1)
+                ");
+                foreach ($defaultIntakeAreas as [$aSlug, $aName, $aDesc, $aIcon, $aCiTypes, $aSort]) {
+                    $stmtCheckArea->execute([':slug' => $aSlug]);
+                    if (!$stmtCheckArea->fetchColumn()) {
+                        $stmtInsertArea->execute([
+                            ':slug'          => $aSlug,
+                            ':name'          => $aName,
+                            ':description'   => $aDesc,
+                            ':icon'          => $aIcon,
+                            ':ci_types_json' => $aCiTypes,
+                            ':sort_order'    => $aSort,
+                        ]);
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------------------
             // 6. Service-Katalog- & Incident-Vorlagen (System-Definitionen)
             // ------------------------------------------------------------------------
             $hasCatalogTable = self::tableExists($pdo, 'service_catalog_items');

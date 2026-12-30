@@ -34,6 +34,9 @@ final readonly class CmdbTypeTemplate
         public ?string $icon = null,
         public bool $isSystem = false,
         public bool $supportsPersonalAssignment = false,
+        public ?int $defaultFirstLevelServiceCenterId = null,
+        public ?int $defaultSecondLevelServiceCenterId = null,
+        public bool $incidentIntakeVisible = false,
     ) {}
 
     /**
@@ -90,24 +93,37 @@ final readonly class CmdbTypeTemplate
             ? (bool) ((int) $data['supports_personal_assignment'])
             : ($ciType === CiType::WORKSTATION);
 
+        $defaultFirstLevelScId = isset($data['default_first_level_service_center_id']) && $data['default_first_level_service_center_id'] !== null && (int) $data['default_first_level_service_center_id'] > 0
+            ? (int) $data['default_first_level_service_center_id']
+            : null;
+        $defaultSecondLevelScId = isset($data['default_second_level_service_center_id']) && $data['default_second_level_service_center_id'] !== null && (int) $data['default_second_level_service_center_id'] > 0
+            ? (int) $data['default_second_level_service_center_id']
+            : null;
+        $incidentIntakeVisible = array_key_exists('incident_intake_visible', $data)
+            ? (bool) ((int) $data['incident_intake_visible'])
+            : in_array($ciType->value, [CiType::SOFTWARE->value, CiType::CLOUD_SERVICE->value], true);
+
         return new self(
-            id:                         (int) ($data['id'] ?? 0),
-            ciType:                     $ciType,
-            fields:                     $fields,
-            createdAt:                  !empty($data['created_at']) ? new DateTimeImmutable((string) $data['created_at']) : null,
-            updatedAt:                  !empty($data['updated_at']) ? new DateTimeImmutable((string) $data['updated_at']) : null,
-            ciNumberPattern:            $ciPatternRaw !== '' ? $ciPatternRaw : null,
-            ciNumberResetPeriod:        $ciReset,
-            ciNumberAllowManual:        $ciAllowManual,
-            assetTagPattern:            $assetPatternRaw !== '' ? $assetPatternRaw : null,
-            assetTagResetPeriod:        $assetReset,
-            assetTagCounterScope:       $assetScope,
-            assetTagAllowManual:        $assetAllowManual,
-            assetTagAutoChannels:       $assetAutoChannels,
-            label:                      $label,
-            icon:                       $icon,
-            isSystem:                   $isSystem,
-            supportsPersonalAssignment: $supportsPersonalAssignment,
+            id:                                (int) ($data['id'] ?? 0),
+            ciType:                            $ciType,
+            fields:                            $fields,
+            createdAt:                         !empty($data['created_at']) ? new DateTimeImmutable((string) $data['created_at']) : null,
+            updatedAt:                         !empty($data['updated_at']) ? new DateTimeImmutable((string) $data['updated_at']) : null,
+            ciNumberPattern:                   $ciPatternRaw !== '' ? $ciPatternRaw : null,
+            ciNumberResetPeriod:               $ciReset,
+            ciNumberAllowManual:               $ciAllowManual,
+            assetTagPattern:                   $assetPatternRaw !== '' ? $assetPatternRaw : null,
+            assetTagResetPeriod:               $assetReset,
+            assetTagCounterScope:              $assetScope,
+            assetTagAllowManual:               $assetAllowManual,
+            assetTagAutoChannels:              $assetAutoChannels,
+            label:                             $label,
+            icon:                              $icon,
+            isSystem:                          $isSystem,
+            supportsPersonalAssignment:        $supportsPersonalAssignment,
+            defaultFirstLevelServiceCenterId:  $defaultFirstLevelScId,
+            defaultSecondLevelServiceCenterId: $defaultSecondLevelScId,
+            incidentIntakeVisible:             $incidentIntakeVisible,
         );
     }
 

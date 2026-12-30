@@ -676,6 +676,67 @@ class CmdbRepository
     }
 
     /**
+     * Aktualisiert das CI-1st-/2nd-Level-Service-Center-Routing sowie die optionale
+     * Melder-Auswählbarkeit (`incident_selectable`) fehlertolerant (F-127).
+     */
+    public function updateIncidentRoutingFields(
+        int $ciId,
+        ?int $firstLevelServiceCenterId,
+        ?int $secondLevelServiceCenterId,
+        ?bool $incidentSelectable,
+        DateTimeImmutable $nowUtc,
+    ): void {
+        if ($ciId <= 0) {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `configuration_items`
+                SET `first_level_service_center_id` = :first_sc_id,
+                    `second_level_service_center_id` = :second_sc_id,
+                    `incident_selectable` = :incident_selectable,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':first_sc_id'         => $firstLevelServiceCenterId !== null && $firstLevelServiceCenterId > 0 ? $firstLevelServiceCenterId : null,
+                ':second_sc_id'        => $secondLevelServiceCenterId !== null && $secondLevelServiceCenterId > 0 ? $secondLevelServiceCenterId : null,
+                ':incident_selectable' => $incidentSelectable === null ? null : ($incidentSelectable ? 1 : 0),
+                ':updated_at'          => $nowUtc->format('Y-m-d H:i:s'),
+                ':id'                  => $ciId,
+            ]);
+        } catch (\Throwable) {
+            // Tolerieren falls Minimal-Testschema ohne F-127-Routing-Spalten
+        }
+    }
+
+    /**
+     * Liefert alle nicht-ausgemusterten CIs für die Störungserfassung (F-127).
+     *
+     * @return list<ConfigurationItem>
+     */
+    public function findActiveForIncidentIntake(int $limit = 1000): array
+    {
+        $safeLimit = max(1, min(2000, $limit));
+        try {
+            $stmt = $this->pdo->query("
+                SELECT " . self::CI_SELECT_FIELDS . "
+                FROM `configuration_items` ci
+                " . self::CI_JOINS . "
+                WHERE ci.`status` <> 'decommissioned'
+                ORDER BY ci.`name` ASC, ci.`id` ASC
+                LIMIT {$safeLimit}
+            ");
+            if ($stmt === false) {
+                return [];
+            }
+            return $this->hydrateCiRows($stmt->fetchAll(PDO::FETCH_ASSOC));
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
      * @param array<string, mixed>|null $attributes
      */
     public function insertCi(
@@ -2189,6 +2250,55 @@ class CmdbRepository
             }
         }
         unset($row);
+
+        // Batch-Auflösung der 1st-/2nd-Level-Service-Center-Namen (F-127, kein N+1)
+        $scIds = [];
+        foreach ($rows as $row) {
+            foreach (['first_level_service_center_id', 'second_level_service_center_id'] as $col) {
+                $scId = isset($row[$col]) && $row[$col] !== null ? (int) $row[$col] : 0;
+                if ($scId > 0) {
+                    $scIds[$scId] = true;
+                }
+            }
+        }
+        if ($scIds !== []) {
+            $scNames = [];
+            try {
+                $placeholders = [];
+                $params = [];
+                foreach (array_keys($scIds) as $idx => $sid) {
+                    $ph = ':ci_sc_' . $idx;
+                    $placeholders[] = $ph;
+                    $params[$ph] = $sid;
+                }
+                $stmt = $this->pdo->prepare(
+                    "SELECT `id`, `name` FROM `service_centers` WHERE `id` IN (" . implode(', ', $placeholders) . ")"
+                );
+                $stmt->execute($params);
+                while ($scRow = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                    $scNames[(int) $scRow['id']] = (string) ($scRow['name'] ?? '');
+                }
+            } catch (\Throwable) {
+                $scNames = [];
+            }
+            if ($scNames !== []) {
+                foreach ($rows as &$row) {
+                    $firstId = isset($row['first_level_service_center_id']) && $row['first_level_service_center_id'] !== null
+                        ? (int) $row['first_level_service_center_id']
+                        : 0;
+                    if ($firstId > 0 && isset($scNames[$firstId])) {
+                        $row['first_level_service_center_name'] = $scNames[$firstId];
+                    }
+                    $secondId = isset($row['second_level_service_center_id']) && $row['second_level_service_center_id'] !== null
+                        ? (int) $row['second_level_service_center_id']
+                        : 0;
+                    if ($secondId > 0 && isset($scNames[$secondId])) {
+                        $row['second_level_service_center_name'] = $scNames[$secondId];
+                    }
+                }
+                unset($row);
+            }
+        }
     }
 
     /**

@@ -116,10 +116,10 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="form-group">
+                    <div class="form-group" id="section-template-category">
                         <label for="category"><?= _e('admin_templates.templates.form.field_category') ?></label>
                         <?php if ($structuredCategories !== []): ?>
-                            <select id="category" name="category" class="form-control" data-no-search="true" required>
+                            <select id="category" name="category" class="form-control" data-no-search="true" <?= $currentType === TicketType::INCIDENT ? '' : 'required' ?>>
                                 <option value=""><?= _e('admin_templates.templates.form.field_category_select') ?></option>
                                 <?php
                                 $foundCurrent = false;
@@ -145,7 +145,7 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                                 <?php endif; ?>
                             </select>
                         <?php else: ?>
-                            <input type="text" id="category" name="category" class="form-control" required maxlength="100"
+                            <input type="text" id="category" name="category" class="form-control" <?= $currentType === TicketType::INCIDENT ? '' : 'required' ?> maxlength="100"
                                    value="<?= e((string) ($item?->category ?? '')) ?>"
                                    list="category-suggestions"
                                    placeholder="<?= _e('admin_templates.templates.form.field_category_ph') ?>">
@@ -162,6 +162,20 @@ $initialSubtasksJson = (string) json_encode($item?->subtaskTemplates ?? [], JSON
                         <input type="number" id="sort_order" name="sort_order" class="form-control" min="0" max="99999"
                                value="<?= (int) ($item?->sortOrder ?? 100) ?>">
                     </div>
+                </div>
+
+                <?php $intakeAreasList = $intakeAreas ?? []; ?>
+                <div id="section-incident-intake-area" class="form-group<?= $currentType === TicketType::INCIDENT ? '' : ' is-hidden' ?>">
+                    <label for="intake_area_id"><?= _e('admin_templates.templates.form.field_intake_area') ?></label>
+                    <select id="intake_area_id" name="intake_area_id" class="form-control">
+                        <option value=""><?= _e('admin_templates.templates.form.field_intake_area_none') ?></option>
+                        <?php foreach ($intakeAreasList as $iaOpt): ?>
+                            <option value="<?= (int) $iaOpt->id ?>" <?= $item?->intakeAreaId === $iaOpt->id ? 'selected' : '' ?>>
+                                <?= e($iaOpt->name) ?><?= !$iaOpt->isActive ? ' (' . _e('admin.common.inactive') . ')' : '' ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="form-hint text-muted"><?= _e('admin_templates.templates.form.field_intake_area_hint') ?></small>
                 </div>
 
                 <div class="form-group">

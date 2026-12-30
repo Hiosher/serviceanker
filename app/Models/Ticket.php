@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\DTOs\TicketIntakeSnapshotDto;
 use App\Enums\Impact;
 use App\Enums\Priority;
 use App\Enums\TicketFollowUpStatus;
@@ -71,6 +72,9 @@ final readonly class Ticket
         public ?DateTimeImmutable $followUpAt = null,
         public ?TicketFollowUpStatus $followUpStatus = null,
         public ?DateTimeImmutable $followUpSetAt = null,
+        public ?int $intakeAreaId = null,
+        public ?string $intakeAreaName = null,
+        public ?TicketIntakeSnapshotDto $intakeSnapshot = null,
     ) {}
 
     public function isCreatedOnBehalf(): bool

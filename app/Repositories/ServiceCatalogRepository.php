@@ -242,7 +242,7 @@ class ServiceCatalogRepository
             ':is_public'                    => $item->isPublic ? 1 : 0,
             ':is_active'                    => $item->isActive ? 1 : 0,
             ':sort_order'                   => $item->sortOrder,
-            ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
+            ':default_service_center_id'    => $item->defaultServiceCenterId,
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
             ':workflow_definition'          => $item->workflowDefinition !== null ? json_encode($item->workflowDefinition, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
@@ -260,7 +260,12 @@ class ServiceCatalogRepository
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
 
-        return (int) $this->pdo->lastInsertId();
+        $newId = (int) $this->pdo->lastInsertId();
+        if ($newId > 0) {
+            $this->updateIntakeAreaId($newId, $item->intakeAreaId);
+        }
+
+        return $newId;
     }
 
     public function update(ServiceCatalogItem $item): void
@@ -318,7 +323,7 @@ class ServiceCatalogRepository
             ':is_public'                    => $item->isPublic ? 1 : 0,
             ':is_active'                    => $item->isActive ? 1 : 0,
             ':sort_order'                   => $item->sortOrder,
-            ':default_service_center_id'    => $item->defaultServiceCenterId ?? 1,
+            ':default_service_center_id'    => $item->defaultServiceCenterId,
             ':keywords'                     => $item->keywords !== null && trim($item->keywords) !== '' ? trim($item->keywords) : null,
             ':is_csat_enabled'              => $item->isCsatEnabled ? 1 : 0,
             ':workflow_definition'          => $item->workflowDefinition !== null ? json_encode($item->workflowDefinition, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
@@ -334,6 +339,31 @@ class ServiceCatalogRepository
             ':allow_on_behalf_of'           => $item->allowOnBehalfOf ? 1 : 0,
             ':updated_at'                   => $item->updatedAt->setTimezone($this->utc)->format('Y-m-d H:i:s'),
         ]);
+
+        $this->updateIntakeAreaId($item->id, $item->intakeAreaId);
+    }
+
+    /**
+     * Aktualisiert den optionalen Störungs-Einstiegsbereich (`intake_area_id`) fehlertolerant (F-127).
+     */
+    public function updateIntakeAreaId(int $catalogItemId, ?int $intakeAreaId): void
+    {
+        if ($catalogItemId <= 0) {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `service_catalog_items`
+                SET `intake_area_id` = :intake_area_id
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':intake_area_id' => $intakeAreaId !== null && $intakeAreaId > 0 ? $intakeAreaId : null,
+                ':id'             => $catalogItemId,
+            ]);
+        } catch (\Throwable) {
+            // Tolerieren falls Minimal-Testschema ohne intake_area_id
+        }
     }
 
     public function toggleActive(int $id, bool $isActive, DateTimeImmutable $updatedAt): void
@@ -574,6 +604,12 @@ class ServiceCatalogRepository
             isSlaEnabled:               isset($row['is_sla_enabled']) ? (bool) $row['is_sla_enabled'] : true,
             allowCoRequesters:          isset($row['allow_co_requesters']) ? (bool) $row['allow_co_requesters'] : true,
             allowOnBehalfOf:            isset($row['allow_on_behalf_of']) ? (bool) $row['allow_on_behalf_of'] : true,
+            intakeAreaId:               isset($row['intake_area_id']) && $row['intake_area_id'] !== null && (int) $row['intake_area_id'] > 0
+                ? (int) $row['intake_area_id']
+                : null,
+            intakeAreaName:             isset($row['intake_area_name']) && is_string($row['intake_area_name']) && trim($row['intake_area_name']) !== ''
+                ? trim($row['intake_area_name'])
+                : null,
         );
     }
 

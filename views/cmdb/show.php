@@ -198,6 +198,46 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <?php endif; ?>
                 </dd>
 
+                <?php $ciRoutingMeta = is_array($effectiveCiRouting ?? null) ? $effectiveCiRouting : null; ?>
+                <dt><?= _e('cmdb.show.meta_first_level_sc') ?></dt>
+                <dd>
+                    <?php if (!empty($ciRoutingMeta['first_level_name'])): ?>
+                        <span class="badge badge-info"><?= e((string) $ciRoutingMeta['first_level_name']) ?></span>
+                        <?php if (!empty($ciRoutingMeta['first_level_inherited'])): ?>
+                            <span class="text-xs text-muted"><?= _e('cmdb.show.inherited_suffix') ?></span>
+                        <?php endif; ?>
+                    <?php elseif ($ci->firstLevelServiceCenterName !== null): ?>
+                        <span class="badge badge-info"><?= e($ci->firstLevelServiceCenterName) ?></span>
+                    <?php else: ?>
+                        –
+                    <?php endif; ?>
+                </dd>
+
+                <dt><?= _e('cmdb.show.meta_second_level_sc') ?></dt>
+                <dd>
+                    <?php if (!empty($ciRoutingMeta['second_level_name'])): ?>
+                        <span class="badge badge-neutral"><?= e((string) $ciRoutingMeta['second_level_name']) ?></span>
+                        <?php if (!empty($ciRoutingMeta['second_level_inherited'])): ?>
+                            <span class="text-xs text-muted"><?= _e('cmdb.show.inherited_suffix') ?></span>
+                        <?php endif; ?>
+                    <?php elseif ($ci->secondLevelServiceCenterName !== null): ?>
+                        <span class="badge badge-neutral"><?= e($ci->secondLevelServiceCenterName) ?></span>
+                    <?php else: ?>
+                        –
+                    <?php endif; ?>
+                </dd>
+
+                <dt><?= _e('cmdb.show.meta_incident_selectable') ?></dt>
+                <dd>
+                    <?php if ($ci->incidentSelectable === true): ?>
+                        <span class="badge badge-success"><?= _e('cmdb.form.incident_selectable_yes') ?></span>
+                    <?php elseif ($ci->incidentSelectable === false): ?>
+                        <span class="badge badge-neutral"><?= _e('cmdb.form.incident_selectable_no') ?></span>
+                    <?php else: ?>
+                        <span class="text-muted"><?= _e('cmdb.form.incident_selectable_inherit') ?></span>
+                    <?php endif; ?>
+                </dd>
+
                 <dt><?= _e('cmdb.show.meta_security_criticality') ?></dt>
                 <dd><span class="badge <?= e($ci->securityCriticality->badgeClass()) ?>"><?= e($ci->securityCriticality->label()) ?></span></dd>
 
@@ -1763,6 +1803,41 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <label for="edit_assignment_note"><?= _e('cmdb.form.assignment_note') ?></label>
                     <input type="text" id="edit_assignment_note" name="assignment_note" class="form-control" maxlength="500" placeholder="<?= _e('cmdb.form.assignment_note_ph') ?>">
                 </div>
+            </div>
+
+            <?php $modalServiceCenters = $serviceCenters ?? []; ?>
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="edit_first_level_sc_id"><?= _e('cmdb.form.first_level_sc') ?></label>
+                    <select id="edit_first_level_sc_id" name="first_level_service_center_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.sc_inherit_none') ?></option>
+                        <?php foreach ($modalServiceCenters as $scOpt): ?>
+                            <option value="<?= (int) $scOpt->id ?>" <?= $ci->firstLevelServiceCenterId === $scOpt->id ? 'selected' : '' ?>>
+                                <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-none">
+                    <label for="edit_second_level_sc_id"><?= _e('cmdb.form.second_level_sc') ?></label>
+                    <select id="edit_second_level_sc_id" name="second_level_service_center_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.sc_inherit_none') ?></option>
+                        <?php foreach ($modalServiceCenters as $scOpt): ?>
+                            <option value="<?= (int) $scOpt->id ?>" <?= $ci->secondLevelServiceCenterId === $scOpt->id ? 'selected' : '' ?>>
+                                <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group mb-none">
+                <label for="edit_incident_selectable"><?= _e('cmdb.form.incident_selectable') ?></label>
+                <select id="edit_incident_selectable" name="incident_selectable" class="form-control">
+                    <option value="" <?= $ci->incidentSelectable === null ? 'selected' : '' ?>><?= _e('cmdb.form.incident_selectable_inherit') ?></option>
+                    <option value="1" <?= $ci->incidentSelectable === true ? 'selected' : '' ?>><?= _e('cmdb.form.incident_selectable_yes') ?></option>
+                    <option value="0" <?= $ci->incidentSelectable === false ? 'selected' : '' ?>><?= _e('cmdb.form.incident_selectable_no') ?></option>
+                </select>
             </div>
 
             <div class="form-group mb-none">

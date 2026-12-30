@@ -119,6 +119,48 @@ $currentIconKey = $isCreate ? CustomCiType::DEFAULT_ICON : $template->iconKey();
                     <small class="form-hint text-muted"><?= _e('admin_templates.cmdb_templates.form.field_supports_personal_assignment_hint') ?></small>
                 </div>
 
+                <?php $tplServiceCenters = $serviceCenters ?? []; ?>
+                <fieldset class="schema-fieldset mb-none">
+                    <legend><?= _e('admin_templates.cmdb_templates.form.incident_routing_legend') ?></legend>
+                    <div class="grid-two-col">
+                        <div class="form-group mb-none">
+                            <label for="default_first_level_service_center_id"><?= _e('admin_templates.cmdb_templates.form.field_default_1st_sc') ?></label>
+                            <select id="default_first_level_service_center_id" name="default_first_level_service_center_id" class="form-control">
+                                <option value=""><?= _e('admin_templates.cmdb_templates.form.field_default_sc_none') ?></option>
+                                <?php foreach ($tplServiceCenters as $scOpt): ?>
+                                    <option value="<?= (int) $scOpt->id ?>" <?= $template->defaultFirstLevelServiceCenterId === $scOpt->id ? 'selected' : '' ?>>
+                                        <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="form-group mb-none">
+                            <label for="default_second_level_service_center_id"><?= _e('admin_templates.cmdb_templates.form.field_default_2nd_sc') ?></label>
+                            <select id="default_second_level_service_center_id" name="default_second_level_service_center_id" class="form-control">
+                                <option value=""><?= _e('admin_templates.cmdb_templates.form.field_default_sc_none') ?></option>
+                                <?php foreach ($tplServiceCenters as $scOpt): ?>
+                                    <option value="<?= (int) $scOpt->id ?>" <?= $template->defaultSecondLevelServiceCenterId === $scOpt->id ? 'selected' : '' ?>>
+                                        <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group mt-md mb-none">
+                        <label class="radio-inline-label">
+                            <input type="checkbox"
+                                   id="incident_intake_visible"
+                                   name="incident_intake_visible"
+                                   value="1"
+                                   <?= $template->incidentIntakeVisible ? 'checked' : '' ?>>
+                            <span><?= _e('admin_templates.cmdb_templates.form.field_incident_intake_visible') ?></span>
+                        </label>
+                        <small class="form-hint text-muted"><?= _e('admin_templates.cmdb_templates.form.field_incident_intake_visible_hint') ?></small>
+                    </div>
+                </fieldset>
+
                 <?php if ($isCreate || !$isSystemType): ?>
                     <div class="adm-cmdb-type-picker">
                         <div class="grid-two-col">

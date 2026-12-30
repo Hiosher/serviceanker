@@ -297,17 +297,18 @@ If classic helpdesk ticketing is disabled in your ServiceAnker instance (for exa
 ### 2.1 Reporting an Incident with Live Solution Search
 An incident occurs when an existing IT service is interrupted or not working properly (e.g., a printer stops working or Outlook fails to start).
 
-1. In the navigation menu, click **Tickets → Report Incident** (`/tickets/create-incident`). The creation form uses the same **two-column layout** as the ticket detail view: on the left you enter the optional template, title, Service Center, Category, and description, while the sticky right sidebar consistently places **Requester & Co-Requesters**, **Classification**, **Linked Devices / Systems (CMDB)** (when available or preselected), and **Attachments** in the exact same positions.
-2. Optionally choose a **Template** at the top of the left card, enter a descriptive **Title** (e.g., *"2nd floor printer produces streaky pages"*), and select the appropriate **Service Center** (the **Category** list dynamically filters to enabled categories).
-3. **Smart-Search Ticket Deflection:** Even as you type, the system searches the Knowledge Base in the background:
-   * If a matching solution appears, click it to read the instructions.
-   * If the article solved your issue, click **"Problem Solved (No Ticket Needed)"** – you save waiting time and reduce load on the support team!
-4. If no immediate solution is available:
-   * Describe the issue in the **Description** field on the left (you can paste screenshots directly from your clipboard with `Ctrl+V` – they appear automatically inside the **Attachments** card on the right).
-   * In the **Classification** card on the right, choose your urgency assessment or—for agents—**Impact** and **Urgency**; the live badge immediately displays the resulting priority.
-   * **Optional — Requester & Co-Requesters:** Inside **Requester & Co-Requesters**, you see the current primary requester and—when permitted by the selected Service Center—can submit **On Behalf Of** another user (end users are automatically added as a **co-requester**, and the ticket transparently displays *"Created by … on behalf of …"*) and add up to 20 active users as **Additional Requesters / Co-Requesters**.
-   * Optionally link an affected asset in **Linked Devices / Systems (CMDB)** and upload files up to 10 MB under **Attachments**.
-5. Click **"Report Incident"** in the sticky footer bar at the bottom right. You immediately receive a standardized ticket number (e.g., `INC#2026-10-27-0001`).
+1. In the navigation menu, click **Tickets → Report Incident** (`/tickets/create-incident`). The creation form uses the same **two-column layout** as the ticket detail view: on the left, a guided 3-step structure walks you through reporting, while the sticky right sidebar consistently places **Requester & Co-Requesters**, **Classification**, **Linked Devices / Systems (CMDB)**, and **Attachments** in the exact same positions.
+2. **Step 1 — Choose an Intake Area:** Click the matching area card (e.g., *Hardware & Workplace*, *Software & Applications*, or *Other*). Matching incident templates are filtered automatically.
+3. **Step 2 — Template, Affected Device / System & Routing:**
+   * Optionally choose an **Incident Template** (prefills subject and troubleshooting checklist) and/or select the **affected device / system** from your data-minimized picker (*My Assigned Devices*, *Devices at My Location*, and approved *Shared Systems & Applications*).
+   * The **live routing display** immediately shows which support team will receive your report: if the device (or its asset type) has a 1st-level Service Center assigned, the incident routes there automatically — or directly to its 2nd-level team if only a 2nd-level team is configured; otherwise the selected template's Service Center applies. Only when neither device nor template specifies a Service Center do you manually choose an active **1st-level Service Center**. No confusing category dropdown is required for incidents.
+4. **Step 3 — Describe the Incident & Live Solution Search (Ticket Deflection):**
+   * Enter a descriptive **Title** (e.g., *"2nd floor printer produces streaky pages"*). As you type, matching Knowledge Base articles appear automatically — if one solves your problem, click **"Problem Solved (No Ticket Needed)"** to save waiting time!
+   * Describe the issue in the **Description** field (paste screenshots straight from your clipboard via `Ctrl+V` — they appear automatically inside the **Attachments** card on the right).
+   * Right below in Step 3, answer the two objective questions (**"Who is affected?"** and **"Can you continue working?"**) — the **Classification** card on the right and the live badge immediately show the calculated ITIL Impact, Urgency, and Priority.
+   * **Optional — Requester & Co-Requesters:** Inside **Requester & Co-Requesters**, you see the current primary requester and—when permitted by the target Service Center—can submit **On Behalf Of** another user (end users are automatically added as a **co-requester**) and add up to 20 active users as **Additional Requesters / Co-Requesters**.
+   * Optionally upload files up to 10 MB under **Attachments**.
+5. Click **"Report Incident"** in the sticky footer bar at the bottom right. You immediately receive a standardized ticket number (e.g., `INC#2026-10-27-0001`). Inside the opened ticket, your original submission details (both answers, intake area, template, selected device/system, and your location at submission time) appear immutably right below the description under **"Submitted Intake Details"** for both you and support staff; for linked assets, agents also see any configured **2nd-level Service Center** directly on the ticket and pre-selected as a transfer recommendation.
 
 ### 2.1.1 Standardized Ticket Number Format
 ServiceAnker assigns record numbers using a uniform ITIL format:

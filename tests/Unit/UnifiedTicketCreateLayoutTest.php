@@ -98,12 +98,16 @@ final class UnifiedTicketCreateLayoutTest
         $leftHtml = substr($html, 0, (int) $asidePos);
         $sidebarHtml = substr($html, (int) $asidePos);
 
-        $this->assert(str_contains($leftHtml, 'id="template_selector"'), 'Vorlagen-Auswahl liegt oben in der linken Hauptkarte');
-        $this->assert(str_contains($leftHtml, 'id="title"'), 'Betreff liegt in der linken Hauptkarte');
-        $this->assert(str_contains($leftHtml, 'id="deflection-suggestions"'), 'Deflection-Container liegt in der linken Hauptkarte');
-        $this->assert(str_contains($leftHtml, 'id="service_center_id"'), 'Service-Center liegt bei Störungen in der linken Hauptkarte');
-        $this->assert(str_contains($leftHtml, 'id="category"'), 'Kategorie liegt bei Störungen in der linken Hauptkarte');
-        $this->assert(str_contains($leftHtml, 'id="description"'), 'Beschreibung liegt in der linken Hauptkarte');
+        $this->assert(str_contains($leftHtml, 'id="template_selector"'), 'Vorlagen-Auswahl liegt in der linken Hauptspalte');
+        $this->assert(str_contains($leftHtml, 'id="incident_ci_id"'), 'CI-Auswahl liegt in Stufe 2 der linken Hauptspalte');
+        $this->assert(str_contains($leftHtml, 'id="incident-routing-banner"'), 'Live-Zuständigkeitsanzeige liegt in Stufe 2 der linken Hauptspalte');
+        $this->assert(str_contains($leftHtml, 'id="title"'), 'Betreff liegt in der linken Hauptspalte');
+        $this->assert(str_contains($leftHtml, 'id="deflection-suggestions"'), 'Deflection-Container liegt in der linken Hauptspalte');
+        $this->assert(str_contains($leftHtml, 'id="service_center_id"'), 'Service-Center liegt bei Störungen in der linken Hauptspalte');
+        $this->assert(!str_contains($leftHtml, 'id="category"'), 'Kategorie-Auswahl entfällt bei Störungen (F-127 Option A)');
+        $this->assert(str_contains($leftHtml, 'id="description"'), 'Beschreibung liegt in der linken Hauptspalte');
+        $this->assert(str_contains($leftHtml, 'data-objective-priority-questions="true"') && str_contains($leftHtml, 'Wer ist betroffen?') && str_contains($leftHtml, 'Kannst du weiterarbeiten?'), 'Beide objektiven Fragen erscheinen auch für Staff direkt in Schritt 3');
+        $this->assert(str_contains($sidebarHtml, 'data-live-impact-label="true"') && str_contains($sidebarHtml, 'data-live-urgency-label="true"'), 'Seitenleiste Klassifizierung spiegelt Auswirkung & Dringlichkeit live');
         $this->assert(!str_contains($leftHtml, 'id="description-screenshot-preview"'), 'Screenshot-Vorschau liegt nicht mehr unter der Beschreibung');
         $this->assert(!str_contains($sidebarHtml, 'id="service_center_id"') && !str_contains($sidebarHtml, 'id="category"'), 'Service-Center und Kategorie liegen nicht in der rechten Störungs-Seitenleiste');
 
@@ -169,7 +173,7 @@ final class UnifiedTicketCreateLayoutTest
 
         $this->assert(!str_contains($html, 'linked-ci-banner'), 'Kein separater .linked-ci-banner mehr oben im Formular');
         $this->assert(preg_match('/<details[^>]*id="ticket-linked-assets-card"[^>]*\bopen\b/', $html) === 1, 'CMDB-Karte klappt bei vorausgewähltem CI automatisch auf');
-        $this->assert(str_contains($html, 'name="ci_id" value="99"'), 'Vorausgewähltes CI bleibt als Hidden-Input erhalten');
+        $this->assert(str_contains($html, 'name="ci_id"') && preg_match('/<option value="99"[^>]*selected/', $html) === 1, 'Vorausgewähltes CI ist im ci_id-Feld vorselektiert');
         $this->assert(str_contains($html, 'ThinkPad T14') && str_contains($html, 'INV-0099'), 'CMDB-Karte zeigt Gerätename & Inventarnummer');
         $this->assert(str_contains($html, 'data-cmdb-count-badge="true">1<'), 'CMDB-Badge zeigt 1 bei vorausgewähltem Gerät');
 
@@ -178,9 +182,9 @@ final class UnifiedTicketCreateLayoutTest
         $this->assert(preg_match('/<details[^>]*id="ticket-co-requesters-card"[^>]*\bopen\b/', $html) === 0, 'Melder & Mitmelder startet bei restriktivem Center für Endanwender zugeklappt');
         $this->assert(str_contains($html, 'Erika Enduser'), 'Eigener Hauptmelder ist auch bei Restriktion sichtbar');
 
-        // Melder-Priorität & No-JS Hidden-Defaults
-        $this->assert(str_contains($html, 'id="user_priority"'), 'Endanwender sieht persönliche Prioritätseinschätzung');
-        $this->assert(str_contains($html, 'id="impact" name="impact" value=""') && str_contains($html, 'id="urgency" name="urgency" value=""'), 'Leere Hidden-Defaults gegen No-JS-Downgrade erhalten');
+        // Objektive Melder-Fragen (F-127) statt subjektiver user_priority
+        $this->assert(!str_contains($html, 'id="user_priority"'), 'Subjektives user_priority-Feld wurde durch objektive Fragen abgelöst');
+        $this->assert(str_contains($html, 'id="impact" name="impact"') && str_contains($html, 'id="urgency" name="urgency"'), 'Objektive Auswirkungs- und Dringlichkeitsfelder vorhanden');
         $this->assert(str_contains($html, Priority::P4_LOW->label()), 'Endanwender-Default-Priorität ist P4 – Niedrig');
     }
 

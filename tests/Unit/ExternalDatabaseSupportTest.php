@@ -199,7 +199,12 @@ final class ExternalDatabaseSupportTest
         $service = new DatabaseMigrationService();
         $order = $service->getTableTransferOrder();
 
-        $this->assertSame(157, count($order), 'Genau 157 Tabellen im geordneten ETL-Transfer');
+        $this->assertSame(158, count($order), 'Genau 158 Tabellen im geordneten ETL-Transfer');
+        $idxScF127 = array_search('service_centers', $order, true);
+        $idxIntakeAreasF127 = array_search('incident_intake_areas', $order, true);
+        $idxCatalogItemsF127 = array_search('service_catalog_items', $order, true);
+        $this->assertTrue($idxScF127 !== false && $idxIntakeAreasF127 !== false && $idxScF127 < $idxIntakeAreasF127, 'service_centers muss vor incident_intake_areas übertragen werden');
+        $this->assertTrue($idxCatalogItemsF127 !== false && $idxIntakeAreasF127 < $idxCatalogItemsF127, 'incident_intake_areas muss vor service_catalog_items übertragen werden');
         $idxLocations = array_search('locations', $order, true);
         $idxUsersF126 = array_search('users', $order, true);
         $idxCisF126 = array_search('configuration_items', $order, true);

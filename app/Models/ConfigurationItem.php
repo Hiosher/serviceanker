@@ -59,6 +59,11 @@ final readonly class ConfigurationItem
         public ?int $assignedUserId = null,
         public ?string $assignedUserName = null,
         public ?string $assignedUserEmail = null,
+        public ?int $firstLevelServiceCenterId = null,
+        public ?string $firstLevelServiceCenterName = null,
+        public ?int $secondLevelServiceCenterId = null,
+        public ?string $secondLevelServiceCenterName = null,
+        public ?bool $incidentSelectable = null,
     ) {}
 
     /**
@@ -170,6 +175,21 @@ final readonly class ConfigurationItem
                 : null,
             assignedUserEmail: isset($data['assigned_user_email']) && trim((string) $data['assigned_user_email']) !== ''
                 ? trim((string) $data['assigned_user_email'])
+                : null,
+            firstLevelServiceCenterId: isset($data['first_level_service_center_id']) && $data['first_level_service_center_id'] !== null && (int) $data['first_level_service_center_id'] > 0
+                ? (int) $data['first_level_service_center_id']
+                : null,
+            firstLevelServiceCenterName: isset($data['first_level_service_center_name']) && trim((string) $data['first_level_service_center_name']) !== ''
+                ? trim((string) $data['first_level_service_center_name'])
+                : null,
+            secondLevelServiceCenterId: isset($data['second_level_service_center_id']) && $data['second_level_service_center_id'] !== null && (int) $data['second_level_service_center_id'] > 0
+                ? (int) $data['second_level_service_center_id']
+                : null,
+            secondLevelServiceCenterName: isset($data['second_level_service_center_name']) && trim((string) $data['second_level_service_center_name']) !== ''
+                ? trim((string) $data['second_level_service_center_name'])
+                : null,
+            incidentSelectable: array_key_exists('incident_selectable', $data) && $data['incident_selectable'] !== null && $data['incident_selectable'] !== ''
+                ? (bool) ((int) $data['incident_selectable'])
                 : null,
         );
     }

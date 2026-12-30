@@ -140,6 +140,9 @@ $stateJson = (string) json_encode(
                                     </td>
                                     <td>
                                         <div class="adm-sc-badges">
+                                            <span class="badge <?= e($c->supportLevel->badgeClass()) ?>" title="<?= e($c->supportLevel->label()) ?>">
+                                                <?= e($c->supportLevel->shortLabel()) ?>
+                                            </span>
                                             <?php if ($c->isConfidential): ?>
                                                 <span class="badge badge-danger"><?= svg_icon('lock') ?> <?= _e('admin.service_centers.badge_confidential') ?></span>
                                             <?php else: ?>
@@ -418,6 +421,16 @@ $stateJson = (string) json_encode(
                                     <input type="text" id="sc_center_prefix" name="code_prefix" class="form-control adm-sc-uppercase" required minlength="1" maxlength="10"
                                            placeholder="<?= _e('admin.service_centers.field_prefix_ph') ?>">
                                 </div>
+                            </div>
+
+                            <div class="form-group mb-none">
+                                <label for="sc_center_support_level"><?= _e('admin.service_centers.field_support_level') ?></label>
+                                <select id="sc_center_support_level" name="support_level" class="form-control">
+                                    <?php foreach (\App\Enums\ServiceCenterSupportLevel::cases() as $lvl): ?>
+                                        <option value="<?= e($lvl->value) ?>"><?= e($lvl->label()) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <small class="form-hint text-muted"><?= _e('admin.service_centers.field_support_level_hint') ?></small>
                             </div>
 
                             <div class="form-group mb-none">

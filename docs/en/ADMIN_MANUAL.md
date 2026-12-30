@@ -183,7 +183,8 @@ The administration navigation is organized into four clear domain groups: **Serv
 | **Documentation Center (/docs)** | `/documentation/admin` (Sidebar footer `/documentation`, alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` or role `admin`/`revisor` |
 | **User Management** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Roles & Permissions** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
-| **Service Centers (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
+| **Service Centers (ESM & 1st/2nd Support Level)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
+| **Incident Intake Areas (Step 1)** | `/admin/incident-intake-areas` | `IncidentIntakeAreaController` | `can:system.settings` (max. 8 active areas to prevent sprawl) |
 | **Category Management** | `/admin/categories` | `CategoryController` | `can:category.view` / `can:category.manage` |
 | **Ticket & Catalog Templates** | `/admin/templates` | `TemplateController` | `can:template.manage` |
 | **Procurement Configuration (Blueprints & Compliance PDF)** | `/admin/app-procurement/blueprints` (`?tab=blueprints\|pdf`) | `AppProcurementBlueprintController`, `SystemSettingsController` | `can:procurement.blueprint.manage` / `can:system.settings` |

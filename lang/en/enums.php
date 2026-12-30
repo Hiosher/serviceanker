@@ -1475,4 +1475,14 @@ return [
             'room'     => 'Room',
         ],
     ],
+    'service_center_support_level' => [
+        'label' => [
+            'first_level'  => '1st-Level (First Contact / Service Desk)',
+            'second_level' => '2nd-Level (Specialist Team / Escalation)',
+        ],
+        'short' => [
+            'first_level'  => '1st-Level',
+            'second_level' => '2nd-Level',
+        ],
+    ],
 ];

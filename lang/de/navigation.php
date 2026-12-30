@@ -93,6 +93,7 @@ return [
         'export'                   => 'Export',
         'data_history'             => 'Verlauf & Historie',
         'service_centers'          => 'Service-Center',
+        'incident_intake_areas'    => 'Störungs-Einstiegsbereiche',
         'categories'               => 'Kategorien',
         'ticket_templates'         => 'Ticket-Vorlagen',
         'change_configuration'     => 'Change-Konfiguration',

@@ -18,12 +18,14 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\CmdbTypeTemplate;
 use App\Models\CustomCiType;
+use App\Repositories\ServiceCenterRepository;
 use App\Services\CmdbService;
 
 final readonly class CmdbTemplateController
 {
     public function __construct(
         private CmdbService $cmdbService,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -79,6 +81,7 @@ final readonly class CmdbTemplateController
             'numberCounterScopes' => CmdbNumberCounterScope::cases(),
             'numberingMeta'       => $this->cmdbService->getNumberingAdminMetadata(null, $template),
             'customFieldTypes'    => $this->customFieldTypes(),
+            'serviceCenters'      => $this->loadActiveServiceCenters(),
         ]);
     }
 
@@ -161,6 +164,7 @@ final readonly class CmdbTemplateController
             'numberCounterScopes' => CmdbNumberCounterScope::cases(),
             'numberingMeta'       => $this->cmdbService->getNumberingAdminMetadata($ciType, $template),
             'customFieldTypes'    => $this->customFieldTypes(),
+            'serviceCenters'      => $this->loadActiveServiceCenters(),
         ]);
     }
 
@@ -282,11 +286,20 @@ final readonly class CmdbTemplateController
         $assetNextCounter = $assetNextRaw !== '' && is_numeric($assetNextRaw) ? (int) $assetNextRaw : null;
 
         $supportsPersonalAssignment = (string) $request->input('supports_personal_assignment', '0') === '1';
+        $firstScRaw = $request->input('default_first_level_service_center_id');
+        $defaultFirstScId = ($firstScRaw !== null && $firstScRaw !== '' && is_numeric($firstScRaw) && (int) $firstScRaw > 0)
+            ? (int) $firstScRaw
+            : null;
+        $secondScRaw = $request->input('default_second_level_service_center_id');
+        $defaultSecondScId = ($secondScRaw !== null && $secondScRaw !== '' && is_numeric($secondScRaw) && (int) $secondScRaw > 0)
+            ? (int) $secondScRaw
+            : null;
+        $incidentIntakeVisible = (string) $request->input('incident_intake_visible', '0') === '1';
 
         return new SaveCmdbTypeTemplateDto(
-            ciType:                     $ciType,
-            fields:                     $fieldsArray,
-            ciNumberRule:               new CmdbNumberingRuleDto(
+            ciType:                            $ciType,
+            fields:                            $fieldsArray,
+            ciNumberRule:                      new CmdbNumberingRuleDto(
                 pattern:                 $ciPattern !== '' ? $ciPattern : null,
                 resetPeriod:             $ciReset,
                 allowManual:             $ciAllowManual,
@@ -294,7 +307,7 @@ final readonly class CmdbTemplateController
                 autoOnAutomatedChannels: true,
                 nextCounter:             $ciNextCounter,
             ),
-            assetTagRule:               new CmdbNumberingRuleDto(
+            assetTagRule:                      new CmdbNumberingRuleDto(
                 pattern:                 $assetPattern !== '' ? $assetPattern : null,
                 resetPeriod:             $assetReset,
                 allowManual:             $assetAllowManual,
@@ -302,10 +315,27 @@ final readonly class CmdbTemplateController
                 autoOnAutomatedChannels: $assetAutoChannels,
                 nextCounter:             $assetNextCounter,
             ),
-            label:                      $label,
-            icon:                       $icon,
-            isNewType:                  $isNewType,
-            supportsPersonalAssignment: $supportsPersonalAssignment,
+            label:                             $label,
+            icon:                              $icon,
+            isNewType:                         $isNewType,
+            supportsPersonalAssignment:        $supportsPersonalAssignment,
+            defaultFirstLevelServiceCenterId:  $defaultFirstScId,
+            defaultSecondLevelServiceCenterId: $defaultSecondScId,
+            incidentIntakeVisible:             $incidentIntakeVisible,
         );
+    }
+
+    /**
+     * @return list<\App\Models\ServiceCenter>
+     */
+    private function loadActiveServiceCenters(): array
+    {
+        try {
+            $repo = $this->serviceCenterRepository
+                ?? new ServiceCenterRepository(\App\Core\Database::getConnection());
+            return $repo->findAllActive();
+        } catch (\Throwable) {
+            return [];
+        }
     }
 }

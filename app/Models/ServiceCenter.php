@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\ServiceCenterSupportLevel;
 use DateTimeImmutable;
 
 /**
@@ -31,7 +32,18 @@ final readonly class ServiceCenter
         public bool $aiEnabled = true,
         public int $leadCount = 0,
         public bool $allowRequesterCoRequesters = true,
+        public ServiceCenterSupportLevel $supportLevel = ServiceCenterSupportLevel::FIRST_LEVEL,
     ) {}
+
+    public function isFirstLevel(): bool
+    {
+        return $this->supportLevel->isFirstLevel();
+    }
+
+    public function isSecondLevel(): bool
+    {
+        return $this->supportLevel->isSecondLevel();
+    }
 
     public function isDecommissioned(): bool
     {

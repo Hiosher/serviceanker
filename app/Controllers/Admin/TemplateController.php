@@ -23,6 +23,7 @@ use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Repositories\ChangeManagementRepository;
 use App\Repositories\CustomGroupRepository;
+use App\Repositories\IncidentIntakeAreaRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\ServiceCenterRepository;
@@ -48,6 +49,7 @@ final readonly class TemplateController
         private ?CategoryService $categoryService = null,
         private ?ServiceCenterScopeService $scopeService = null,
         private ?\App\Repositories\CmdbTypeTemplateRepository $cmdbTypeTemplateRepository = null,
+        private ?IncidentIntakeAreaRepository $intakeAreaRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -108,6 +110,7 @@ final readonly class TemplateController
         $allUsers = $this->userRepository?->findAllActive() ?? [];
         $catService = $this->categoryService ?? \App\Core\Container::getInstance()->get(CategoryService::class);
         $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
+        $intakeAreas = $this->intakeAreaRepository?->findAll(onlyActive: false) ?? [];
 
         View::render('admin/templates/form', [
             'pageTitle'            => Translator::trans('admin_templates.page_titles.templates_create'),
@@ -118,6 +121,7 @@ final readonly class TemplateController
             'urgencies'            => Urgency::cases(),
             'categories'           => $this->templateService->listCategories(),
             'structuredCategories' => $structuredCategories,
+            'intakeAreas'          => $intakeAreas,
             'customFieldTypes' => CustomFieldType::cases(),
             'serviceCenters'   => $serviceCenters,
             'allTemplates'     => $allTemplates,
@@ -186,6 +190,7 @@ final readonly class TemplateController
             $allUsers = $this->userRepository?->findAllActive() ?? [];
             $catService = $this->categoryService ?? \App\Core\Container::getInstance()->get(CategoryService::class);
             $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
+            $intakeAreas = $this->intakeAreaRepository?->findAll(onlyActive: false) ?? [];
 
             View::render('admin/templates/form', [
                 'pageTitle'            => Translator::trans('admin_templates.page_titles.templates_edit', ['name' => $item->name]),
@@ -196,6 +201,7 @@ final readonly class TemplateController
                 'urgencies'            => Urgency::cases(),
                 'categories'           => $this->templateService->listCategories(),
                 'structuredCategories' => $structuredCategories,
+                'intakeAreas'          => $intakeAreas,
                 'customFieldTypes' => CustomFieldType::cases(),
                 'serviceCenters'   => $serviceCenters,
                 'allTemplates'     => $allTemplates,
@@ -204,6 +210,7 @@ final readonly class TemplateController
                 'allCustomGroups'  => $allCustomGroups,
                 'allLdapGroups'    => $allLdapGroups,
                 'allUsers'         => $allUsers,
+                'ciTypes'          => $this->cmdbTypeTemplateRepository?->getAvailableTypes() ?? \App\Enums\CiType::cases(),
             ]);
         } catch (NotFoundException $e) {
             Session::flash('error', $e->getMessage());
@@ -417,6 +424,11 @@ final readonly class TemplateController
             ? !empty($request->input('allow_on_behalf_of'))
             : ($request->input('allow_on_behalf_of') !== null ? !empty($request->input('allow_on_behalf_of')) : true);
 
+        $rawIntakeArea = $request->input('intake_area_id');
+        $intakeAreaId = ($rawIntakeArea !== null && is_numeric($rawIntakeArea) && (int) $rawIntakeArea > 0)
+            ? (int) $rawIntakeArea
+            : null;
+
         return new SaveTicketTemplateDto(
             name:                       (string) $request->input('name', ''),
             slug:                       (string) $request->input('slug', ''),
@@ -445,6 +457,7 @@ final readonly class TemplateController
             isSlaEnabled:               $isSlaEnabled,
             allowCoRequesters:          $allowCoRequesters,
             allowOnBehalfOf:            $allowOnBehalfOf,
+            intakeAreaId:               $intakeAreaId,
         );
     }
 }

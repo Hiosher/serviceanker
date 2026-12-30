@@ -229,6 +229,16 @@ final readonly class CmdbService
                 $this->cmdbRepository->updateLocationLink($ciId, $resolvedLocation->id, $resolvedLocation->fullPath, $this->clock->now());
             }
 
+            if ($dto->firstLevelServiceCenterId !== null || $dto->secondLevelServiceCenterId !== null || $dto->incidentSelectable !== null) {
+                $this->cmdbRepository->updateIncidentRoutingFields(
+                    $ciId,
+                    $dto->firstLevelServiceCenterId,
+                    $dto->secondLevelServiceCenterId,
+                    $dto->incidentSelectable,
+                    $this->clock->now(),
+                );
+            }
+
             $this->auditLogger->record(new RecordAuditLogDto(
                 actorUserId: $userId,
                 entityType:  'configuration_item',
@@ -242,6 +252,9 @@ final readonly class CmdbService
                     'status'                      => $effectiveDto->status->value,
                     'asset_tag'                   => $effectiveAssetTag,
                     'location_id'                 => $resolvedLocation?->id,
+                    'first_level_service_center_id'  => $dto->firstLevelServiceCenterId,
+                    'second_level_service_center_id' => $dto->secondLevelServiceCenterId,
+                    'incident_selectable'            => $dto->incidentSelectable,
                     'location'                    => $effectiveLocationText,
                     'assigned_user_id'            => $dto->assignedUserId,
                     'business_owner_position_id'  => $effectiveDto->businessOwnerPositionId,
@@ -417,6 +430,16 @@ final readonly class CmdbService
 
             if ($dto->locationIdProvided) {
                 $this->cmdbRepository->updateLocationLink($dto->id, $effectiveLocationId, $location, $this->clock->now());
+            }
+
+            if ($dto->routingFieldsProvided) {
+                $this->cmdbRepository->updateIncidentRoutingFields(
+                    $dto->id,
+                    $dto->firstLevelServiceCenterId,
+                    $dto->secondLevelServiceCenterId,
+                    $dto->incidentSelectable,
+                    $this->clock->now(),
+                );
             }
 
             if ($accessControlChanged && $targetAccessControl !== null) {
@@ -1269,6 +1292,14 @@ final readonly class CmdbService
                 $isSystem,
                 $dto->supportsPersonalAssignment,
             );
+
+            $this->templateRepository->updateIncidentRoutingSettings(
+                $effectiveCiType->value,
+                $dto->defaultFirstLevelServiceCenterId,
+                $dto->defaultSecondLevelServiceCenterId,
+                $dto->incidentIntakeVisible,
+            );
+            $template = $this->templateRepository->findByType($effectiveCiType) ?? $template;
 
             $ciPattern = $validatedPatterns['ci_pattern'];
             $assetPattern = $validatedPatterns['asset_pattern'];

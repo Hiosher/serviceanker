@@ -171,6 +171,7 @@ function initServiceCentersAdmin() {
     const centerSlugInput = document.getElementById('sc_center_slug');
     const centerPrefixInput = document.getElementById('sc_center_prefix');
     const centerDescInput = document.getElementById('sc_center_desc');
+    const centerSupportLevelSelect = document.getElementById('sc_center_support_level');
     const centerActiveWrap = document.getElementById('sc-center-active-wrap');
     const centerActiveInput = document.getElementById('sc_center_active');
     const centerConfInput = document.getElementById('sc_center_confidential');
@@ -191,6 +192,7 @@ function initServiceCentersAdmin() {
         if (centerActiveInput instanceof HTMLInputElement) centerActiveInput.checked = true;
         if (centerConfInput instanceof HTMLInputElement) centerConfInput.checked = false;
         if (centerAllowCoReqInput instanceof HTMLInputElement) centerAllowCoReqInput.checked = true;
+        if (centerSupportLevelSelect instanceof HTMLSelectElement) centerSupportLevelSelect.value = 'first_level';
         if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = false;
         if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = true;
         if (centerMailBox) centerMailBox.classList.add('is-hidden');
@@ -216,6 +218,9 @@ function initServiceCentersAdmin() {
             centerAllowCoReqInput.checked = center.allowRequesterCoRequesters !== undefined
                 ? Boolean(center.allowRequesterCoRequesters)
                 : !Boolean(center.isConfidential);
+        }
+        if (centerSupportLevelSelect instanceof HTMLSelectElement) {
+            centerSupportLevelSelect.value = center.supportLevel === 'second_level' ? 'second_level' : 'first_level';
         }
         if (centerCsatInput instanceof HTMLInputElement) centerCsatInput.checked = Boolean(center.isCsatEnabled);
         if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = Boolean(center.aiEnabled);
@@ -1491,9 +1496,87 @@ function bindGlobalDelegatedEvents() {
     });
 }
 
+function initIncidentIntakeAreasAdmin() {
+    const root = document.getElementById('admin-intake-areas-root');
+    if (!root) return;
+
+    const modal = document.getElementById('modal-intake-area');
+    const form = document.getElementById('form-intake-area');
+    if (!(modal instanceof HTMLElement) || !(form instanceof HTMLFormElement)) return;
+
+    let areasMap = {};
+    try {
+        areasMap = JSON.parse(root.getAttribute('data-intake-areas') || '{}');
+    } catch {
+        areasMap = {};
+    }
+
+    const titleEl = document.getElementById('intake-area-modal-title');
+    const nameInput = document.getElementById('ia_name');
+    const slugInput = document.getElementById('ia_slug');
+    const descInput = document.getElementById('ia_description');
+    const iconSelect = document.getElementById('ia_icon');
+    const scSelect = document.getElementById('ia_default_sc');
+    const sortInput = document.getElementById('ia_sort_order');
+    const activeSelect = document.getElementById('ia_is_active');
+    const ciTypeChecks = form.querySelectorAll('input[data-ia-ci-type]');
+
+    const openModal = () => {
+        modal.style.display = modal.getAttribute('data-modal-display') || 'flex';
+        if (nameInput instanceof HTMLInputElement) nameInput.focus();
+    };
+
+    root.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+
+        const createBtn = event.target.closest('[data-intake-area-create="true"]');
+        if (createBtn) {
+            form.action = '/admin/incident-intake-areas';
+            form.reset();
+            if (titleEl) titleEl.textContent = t('admin_routing.intake_area_create_title', {}, 'Neuen Einstiegsbereich anlegen');
+            if (iconSelect instanceof HTMLSelectElement) iconSelect.value = 'help-circle';
+            if (scSelect instanceof HTMLSelectElement) scSelect.value = '';
+            if (sortInput instanceof HTMLInputElement) sortInput.value = '100';
+            if (activeSelect instanceof HTMLSelectElement) activeSelect.value = '1';
+            ciTypeChecks.forEach((cb) => {
+                if (cb instanceof HTMLInputElement) cb.checked = false;
+            });
+            openModal();
+            return;
+        }
+
+        const editBtn = event.target.closest('[data-intake-area-edit]');
+        if (editBtn) {
+            const areaId = editBtn.getAttribute('data-intake-area-edit') || '';
+            const area = areasMap[areaId];
+            if (!area) return;
+
+            form.action = `/admin/incident-intake-areas/${encodeURIComponent(areaId)}`;
+            if (titleEl) {
+                titleEl.textContent = t('admin_routing.intake_area_edit_title', { name: area.name || '' }, 'Einstiegsbereich bearbeiten');
+            }
+            if (nameInput instanceof HTMLInputElement) nameInput.value = area.name || '';
+            if (slugInput instanceof HTMLInputElement) slugInput.value = area.slug || '';
+            if (descInput instanceof HTMLInputElement) descInput.value = area.description || '';
+            if (iconSelect instanceof HTMLSelectElement) iconSelect.value = area.icon || 'help-circle';
+            if (scSelect instanceof HTMLSelectElement) scSelect.value = area.defaultServiceCenterId ? String(area.defaultServiceCenterId) : '';
+            if (sortInput instanceof HTMLInputElement) sortInput.value = String(area.sortOrder ?? 100);
+            if (activeSelect instanceof HTMLSelectElement) activeSelect.value = area.isActive ? '1' : '0';
+            const selectedTypes = Array.isArray(area.ciTypes) ? area.ciTypes : [];
+            ciTypeChecks.forEach((cb) => {
+                if (cb instanceof HTMLInputElement) {
+                    cb.checked = selectedTypes.includes(cb.value);
+                }
+            });
+            openModal();
+        }
+    });
+}
+
 export function initAdminServiceRouting() {
     bindGlobalDelegatedEvents();
     initServiceCentersAdmin();
+    initIncidentIntakeAreasAdmin();
     initServicesAndBroadcasts();
     initRoutingRules();
     initSlaProfilesAndHolidays();

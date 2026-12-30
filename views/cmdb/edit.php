@@ -194,6 +194,41 @@ $currentTypePreview = $numberPreviews[$ci->type->value] ?? null;
                 </div>
             </div>
 
+            <?php $editServiceCenters = $serviceCenters ?? []; ?>
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="first_level_service_center_id"><?= _e('cmdb.form.first_level_sc') ?></label>
+                    <select id="first_level_service_center_id" name="first_level_service_center_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.sc_inherit_none') ?></option>
+                        <?php foreach ($editServiceCenters as $scOpt): ?>
+                            <option value="<?= (int) $scOpt->id ?>" <?= $ci->firstLevelServiceCenterId === $scOpt->id ? 'selected' : '' ?>>
+                                <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-none">
+                    <label for="second_level_service_center_id"><?= _e('cmdb.form.second_level_sc') ?></label>
+                    <select id="second_level_service_center_id" name="second_level_service_center_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.sc_inherit_none') ?></option>
+                        <?php foreach ($editServiceCenters as $scOpt): ?>
+                            <option value="<?= (int) $scOpt->id ?>" <?= $ci->secondLevelServiceCenterId === $scOpt->id ? 'selected' : '' ?>>
+                                <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group mb-none">
+                <label for="incident_selectable"><?= _e('cmdb.form.incident_selectable') ?></label>
+                <select id="incident_selectable" name="incident_selectable" class="form-control">
+                    <option value="" <?= $ci->incidentSelectable === null ? 'selected' : '' ?>><?= _e('cmdb.form.incident_selectable_inherit') ?></option>
+                    <option value="1" <?= $ci->incidentSelectable === true ? 'selected' : '' ?>><?= _e('cmdb.form.incident_selectable_yes') ?></option>
+                    <option value="0" <?= $ci->incidentSelectable === false ? 'selected' : '' ?>><?= _e('cmdb.form.incident_selectable_no') ?></option>
+                </select>
+            </div>
+
             <div class="form-group mb-none">
                 <label for="business_owner_position_id"><?= _e('cmdb.form.business_owner_org') ?></label>
                 <select id="business_owner_position_id" name="business_owner_position_id" class="form-control" data-searchable="true">

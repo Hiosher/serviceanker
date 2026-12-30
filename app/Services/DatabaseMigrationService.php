@@ -33,6 +33,7 @@ final class DatabaseMigrationService
         'sla_profiles',
         'holidays',
         'service_centers',
+        'incident_intake_areas',
         'locations',
         'users',
         'service_center_users',

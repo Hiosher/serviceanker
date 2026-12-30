@@ -5,6 +5,7 @@ namespace App\Repositories;
 
 use App\DTOs\SaveServiceCenterDto;
 use App\Enums\ServiceCenterMemberRole;
+use App\Enums\ServiceCenterSupportLevel;
 use App\Models\CustomGroup;
 use App\Models\ServiceCenter;
 use App\Models\ServiceCenterGroup;
@@ -103,6 +104,44 @@ class ServiceCenterRepository
         }
 
         return $centers;
+    }
+
+    /**
+     * Liefert alle aktiven Service-Center einer bestimmten Support-Ebene (F-127: 1st-Level vs. 2nd-Level).
+     *
+     * @return list<ServiceCenter>
+     */
+    public function findAllActiveBySupportLevel(ServiceCenterSupportLevel $level): array
+    {
+        return array_values(array_filter(
+            $this->findAllActive(),
+            static fn(ServiceCenter $sc): bool => $sc->supportLevel === $level
+        ));
+    }
+
+    /**
+     * Aktualisiert das Support-Level (`first_level` | `second_level`) eines Service-Centers fehlertolerant (F-127).
+     */
+    public function updateSupportLevel(int $centerId, ServiceCenterSupportLevel $supportLevel, DateTimeImmutable $nowUtc): void
+    {
+        if ($centerId <= 0) {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `service_centers`
+                SET `support_level` = :support_level,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+            ");
+            $stmt->execute([
+                ':support_level' => $supportLevel->value,
+                ':updated_at'    => $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s'),
+                ':id'            => $centerId,
+            ]);
+        } catch (\Throwable) {
+            // Tolerieren falls Minimal-Testschema ohne support_level-Spalte
+        }
     }
 
     /**
@@ -825,7 +864,12 @@ class ServiceCenterRepository
             ]);
         }
 
-        return (int) $this->pdo->lastInsertId();
+        $newId = (int) $this->pdo->lastInsertId();
+        if ($newId > 0) {
+            $this->updateSupportLevel($newId, $dto->supportLevel, $nowUtc);
+        }
+
+        return $newId;
     }
 
     public function update(SaveServiceCenterDto $dto, DateTimeImmutable $nowUtc): void
@@ -901,6 +945,8 @@ class ServiceCenterRepository
                 ':updated_at'             => $nowStr,
             ]);
         }
+
+        $this->updateSupportLevel($dto->id, $dto->supportLevel, $nowUtc);
     }
 
     /**
@@ -1208,6 +1254,9 @@ class ServiceCenterRepository
             allowRequesterCoRequesters:  isset($row['allow_requester_co_requesters'])
                 ? (bool) $row['allow_requester_co_requesters']
                 : !(bool) ($row['is_confidential'] ?? false),
+            supportLevel:                isset($row['support_level']) && is_string($row['support_level'])
+                ? (ServiceCenterSupportLevel::tryFrom($row['support_level']) ?? ServiceCenterSupportLevel::FIRST_LEVEL)
+                : ServiceCenterSupportLevel::FIRST_LEVEL,
         );
     }
 }

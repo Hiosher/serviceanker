@@ -12,6 +12,7 @@ use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\SaveCustomGroupDto;
 use App\DTOs\SaveServiceCenterDto;
 use App\DTOs\SyncServiceCenterHandlersDto;
+use App\Enums\ServiceCenterSupportLevel;
 use App\Exceptions\ValidationException;
 use App\Models\MailCenterProfile;
 use App\Repositories\CsatRepository;
@@ -179,6 +180,7 @@ final readonly class ServiceCenterController
                 'description'        => $center->description ?? '',
                 'isConfidential'             => $center->isConfidential,
                 'allowRequesterCoRequesters' => $center->allowRequesterCoRequesters,
+                'supportLevel'               => $center->supportLevel->value,
                 'isActive'                   => $center->isActive,
                 'isCsatEnabled'      => $center->isCsatEnabled,
                 'aiEnabled'          => $center->aiEnabled,
@@ -272,6 +274,9 @@ final readonly class ServiceCenterController
                 ? (bool) $request->input('allow_requester_co_requesters')
                 : !$isConfidential);
 
+        $supportLevel = ServiceCenterSupportLevel::tryFrom(trim((string) $request->input('support_level', '')))
+            ?? ServiceCenterSupportLevel::FIRST_LEVEL;
+
         $dto = new SaveServiceCenterDto(
             id:                         null,
             slug:                       trim((string) $request->input('slug', '')),
@@ -289,6 +294,7 @@ final readonly class ServiceCenterController
             customGroupIds:             $customGroupIds,
             ldapGroupNames:             $ldapGroupNames,
             allowRequesterCoRequesters: $allowRequesterCoRequesters,
+            supportLevel:               $supportLevel,
         );
 
         try {
@@ -332,6 +338,9 @@ final readonly class ServiceCenterController
                     ? (bool) $request->input('allow_requester_co_requesters')
                     : $existing->allowRequesterCoRequesters);
 
+            $supportLevelUpdate = ServiceCenterSupportLevel::tryFrom(trim((string) $request->input('support_level', '')))
+                ?? $existing->supportLevel;
+
             $dto = new SaveServiceCenterDto(
                 id:                         $centerId,
                 slug:                       trim((string) $request->input('slug', '')),
@@ -345,6 +354,7 @@ final readonly class ServiceCenterController
                 isCsatEnabled:              (bool) $request->input('is_csat_enabled', false),
                 aiEnabled:                  (bool) $request->input('ai_enabled', false),
                 allowRequesterCoRequesters: $allowCoReqUpdate,
+                supportLevel:               $supportLevelUpdate,
             );
 
             $center = $this->serviceCenterService->updateCenter(

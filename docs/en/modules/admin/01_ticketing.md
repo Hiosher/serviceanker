@@ -17,7 +17,8 @@ The **Incident & Request Management (`ticketing`)** module controls the entire t
 | **SLA Profiles, Business Hours & Holidays** | `/admin/sla` | `SlaProfileController` | `SlaCalculatorService`, `PriorityMatrixService` (`sla_profiles`, `holidays`) |
 | **Automated Routing Rules** | `/admin/routing-rules` | `RoutingRuleController` | `RoutingRuleService` (`routing_rules`) |
 | **Ticket State Machine, Auto-Close & Follow-ups** | `/admin/transitions` | `SystemSettingsController` | `TicketStateMachine`, `TicketAutoCloseService`, `TicketFollowUpService` (`system_settings`) |
-| **Service Centers & Category Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
+| **Incident Intake Areas (Step 1)** | `/admin/incident-intake-areas` | `IncidentIntakeAreaController` | `IncidentIntakeAreaService`, `IncidentIntakeService` (`incident_intake_areas`) |
+| **Service Centers (1st/2nd Level) & Category Mapping** | `/admin/service-centers`, `/admin/categories` | `ServiceCenterController`, `CategoryController` | `ServiceCenterService`, `CategoryService` |
 | **Email Accounts (MS Graph & IMAP/SMTP)** | `/admin/mail-accounts` | `MailAccountController`, `MailAccountApiController` | `MailAccountService`, `MsGraphClientService` (`mail_accounts`) |
 | **Central Email Administration & Signatures** | `/admin/mail` | `MailAdministrationController` | `TicketEmailService`, `SmtpQueueService` |
 | **Interactive Mail Monitor (Ingest & Queue)** | `/admin/mail-monitor` | `MailMonitorController`, `MailMonitorApiController` | `MailIngestService`, `SmtpQueueService` (`mail_queue`, `mail_ingest_logs`) |
@@ -29,9 +30,13 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 
 ## 2. Admin GUI & Module Configuration
 
-### 2.1 Dynamic Templates & Parallel DAG Workflows (`/admin/templates`)
-1. **Define Template Type & Service Center:**
-   * Create templates for **Incidents** or **Service Requests** and assign them to a Service Center and a category.
+### 2.1 Dynamic Templates, Incident Intake Areas & Parallel DAG Workflows (`/admin/templates`, `/admin/incident-intake-areas`)
+1. **Configure Incident Intake Areas & Service Center Support Levels:**
+   * Classify Service Centers under `/admin/service-centers` as **1st-Level** (first contact) or **2nd-Level** (specialist team / escalation). During incident reporting, requesters may manually pick active 1st-level Service Centers only.
+   * Maintain slim Step 1 intake cards under **Service Configuration → Incident Intake Areas** (`/admin/incident-intake-areas`, exclusively for administrators with `system.settings`, e.g., *Hardware & Workplace*, *Software & Applications*, *Other*, or additional departments like *Facility Management*; capped at 8 active areas to prevent sprawl).
+   * Optionally configure default **1st-level** and **2nd-level Service Centers** plus requester visibility on **CMDB Type Templates** (`/admin/cmdb/templates`) and individual **assets/systems** (`/cmdb/{id}`). Incident routing enforces: **Asset (CI) wins over Template** (1st-level first; direct 2nd-level if 1st-level is empty), followed by the optional template Service Center or manual 1st-level selection.
+2. **Define Template Type, Area & Service Center (`/admin/templates`):**
+   * Create templates for **Incidents** (Service Center and category are optional; optional **Intake Area** for Step 1 filtering) or **Service Requests** (with Service Center and category).
    * **SLA-Exempt Templates (`is_sla_exempt`):** Disable the *“SLA & Deadline Calculation Active”* toggle when needed for templates without fixed turnaround times (e.g., long-term procurements).
    * **Co-Requesters & "On Behalf Of" (`allow_co_requesters`, `allow_on_behalf_of`):** Control per template whether end users may attach co-requesters or submit the offering on behalf of another person (working alongside the Service Center switch `allow_requester_co_requesters`, which defaults to disabled on confidential centers).
 2. **Dynamic Form Designer (`form_schema`):**

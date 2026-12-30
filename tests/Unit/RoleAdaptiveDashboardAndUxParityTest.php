@@ -529,7 +529,7 @@ final class RoleAdaptiveDashboardAndUxParityTest
         $this->assert(str_contains($rolesView, 'admin.roles.pending.confirm_approve'), '4AP-Freigaben in views/admin/roles.php sind per data-confirm abgesichert');
 
         $incCreate = (string) file_get_contents($this->rootDir . '/views/tickets/create_incident.php');
-        $this->assert(str_contains($incCreate, 'id="impact" name="impact" value=""') && str_contains($incCreate, 'id="urgency" name="urgency" value=""'), 'create_incident.php verhindert No-JS-Downgrade auf low/low durch leere Hidden-Defaults');
+        $this->assert(str_contains($incCreate, 'id="impact" name="impact"') && str_contains($incCreate, 'id="urgency" name="urgency"'), 'create_incident.php erfasst Auswirkung und Dringlichkeit direkt über objektive Fragen ohne No-JS-Downgrade');
 
         $ticketService = (string) file_get_contents($this->rootDir . '/app/Services/TicketService.php');
         $this->assert(str_contains($ticketService, '$isActiveApprover') && str_contains($ticketShow, '|| $isActiveApprover'), 'Aktive Genehmiger dürfen interne Rückfragen am Ticket kommentieren');

@@ -47,6 +47,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── DeploymentTypeController.php
 │   │   │   ├── ExternalCmdbController.php
 │   │   │   ├── GdprController.php
+│   │   │   ├── IncidentIntakeAreaController.php
 │   │   │   ├── LdapController.php
 │   │   │   ├── LlmController.php
 │   │   │   ├── MacroAdminController.php
@@ -389,6 +390,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ResetFailedLoginAttemptsDto.php
 │   │   ├── ResolveCiDriftDto.php
 │   │   ├── ResolveConflictDto.php
+│   │   ├── ResolvedIncidentRoutingDto.php
 │   │   ├── ResolveTicketFollowUpDto.php
 │   │   ├── SaveAppearanceSettingsDto.php
 │   │   ├── SaveBrandingSettingsDto.php
@@ -405,6 +407,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveGlobalMailSettingsDto.php
 │   │   ├── SaveHttpsEnforcementDto.php
 │   │   ├── SaveImportExportTemplateDto.php
+│   │   ├── SaveIncidentIntakeAreaDto.php
 │   │   ├── SaveLdapConfigDto.php
 │   │   ├── SaveLdapGroupMappingDto.php
 │   │   ├── SaveMailAccountDto.php
@@ -444,6 +447,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── TicketFollowUpConfigDto.php
 │   │   ├── TicketFollowUpRunResultDto.php
 │   │   ├── TicketHeartbeatDto.php
+│   │   ├── TicketIntakeSnapshotDto.php
 │   │   ├── TicketReclassificationEligibilityDto.php
 │   │   ├── TicketStateMachineConfigDto.php
 │   │   ├── TrackDeflectionEventDto.php
@@ -630,6 +634,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ScannerProviderType.php
 │   │   ├── ScanScope.php
 │   │   ├── ServiceCenterMemberRole.php
+│   │   ├── ServiceCenterSupportLevel.php
 │   │   ├── ServiceHealthStatus.php
 │   │   ├── SlaStatus.php
 │   │   ├── SoftwareComponentSource.php
@@ -770,6 +775,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Holiday.php
 │   │   ├── ImportExportTemplate.php
 │   │   ├── ImportJob.php
+│   │   ├── IncidentIntakeArea.php
 │   │   ├── IrmCertificationCampaign.php
 │   │   ├── IrmCertificationItem.php
 │   │   ├── IrmCertificationSchedule.php
@@ -901,6 +907,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── EmailNotificationTemplateRepository.php
 │   │   ├── ImportExportTemplateRepository.php
 │   │   ├── ImportJobRepository.php
+│   │   ├── IncidentIntakeAreaRepository.php
 │   │   ├── IrmCertificationScheduleRepository.php
 │   │   ├── IrmProvisioningConnectorRepository.php
 │   │   ├── IrmRepository.php
@@ -1031,6 +1038,8 @@ serviceanker/                       # Repository-Root
 │       │   └── ValidationResultDto.php
 │       ├── ImportExportTemplateService.php
 │       ├── ImportService.php
+│       ├── IncidentIntakeAreaService.php
+│       ├── IncidentIntakeService.php
 │       ├── IrmCertificationScheduleService.php
 │       ├── IrmLifecycleService.php
 │       ├── IrmProvisioningConnectorService.php
@@ -1292,6 +1301,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
 │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
 │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
+│   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
+│   │   ├── 108_add_ticket_intake_snapshot.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1397,7 +1408,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 103_add_ticket_follow_ups.sql
 │   │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
 │   │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
-│   │   │   └── 106_add_locations_and_personal_ci_assignments.sql
+│   │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
+│   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
+│   │   │   └── 108_add_ticket_intake_snapshot.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1503,7 +1516,9 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 103_add_ticket_follow_ups.sql
 │   │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
 │   │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
-│   │   │   └── 106_add_locations_and_personal_ci_assignments.sql
+│   │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
+│   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
+│   │   │   └── 108_add_ticket_intake_snapshot.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1609,7 +1624,9 @@ serviceanker/                       # Repository-Root
 │   │       ├── 103_add_ticket_follow_ups.sql
 │   │       ├── 104_add_irm_internal_serviceanker_connector.sql
 │   │       ├── 105_irm_internal_connector_dual_control_bridge.sql
-│   │       └── 106_add_locations_and_personal_ci_assignments.sql
+│   │       ├── 106_add_locations_and_personal_ci_assignments.sql
+│   │       ├── 107_add_guided_incident_intake_and_ci_routing.sql
+│   │       └── 108_add_ticket_intake_snapshot.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1805,6 +1822,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 124-irm-internal-serviceanker-connector.md
 │   │   ├── 125-irm-serviceanker-connector-dual-control-bridge.md
 │   │   ├── 126-locations-and-personal-ci-assignments.md
+│   │   ├── 127-guided-incident-intake-and-ci-routing.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2056,6 +2074,7 @@ serviceanker/                       # Repository-Root
 │       ├── ExternalCmdbIntegrationTest.php
 │       ├── ExternalDatabaseSupportTest.php
 │       ├── FlexibleBlueprintWorkflowAndTriageTest.php
+│       ├── GuidedIncidentIntakeAndCiRoutingTest.php
 │       ├── HybridErrorModalTest.php
 │       ├── I18nIntegrityTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
@@ -2186,6 +2205,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── csat/
 │   │   │   └── index.php
 │   │   ├── gdpr.php
+│   │   ├── incident_intake_areas/
+│   │   │   └── index.php
 │   │   ├── ldap.php
 │   │   ├── llm/
 │   │   │   └── index.php

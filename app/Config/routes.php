@@ -12,6 +12,7 @@ use App\Controllers\Admin\OidcSecurityController;
 use App\Controllers\Admin\RoleController;
 use App\Controllers\Admin\RoutingRuleController;
 use App\Controllers\Admin\ScimAdminController;
+use App\Controllers\Admin\IncidentIntakeAreaController;
 use App\Controllers\Admin\ServiceCenterController;
 use App\Controllers\Admin\SlaProfileController;
 use App\Controllers\Admin\SystemSettingsController;
@@ -458,6 +459,13 @@ $router->post('/admin/cmdb/external/conflicts/{id}/resolve', [ExternalCmdbContro
 
 // F-045 API: Externer CMDB Webhook
 $router->post('/api/cmdb/external/webhook', [ExternalCmdbApiController::class, 'webhook'], ['module:cmdb']);
+
+// F-127: Admin-konfigurierbare Störungs-Einstiegsbereiche (Stufe 1)
+$router->get('/admin/incident-intake-areas', [IncidentIntakeAreaController::class, 'index'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
+$router->post('/admin/incident-intake-areas', [IncidentIntakeAreaController::class, 'store'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
+$router->post('/admin/incident-intake-areas/{id}', [IncidentIntakeAreaController::class, 'update'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
+$router->post('/admin/incident-intake-areas/{id}/toggle', [IncidentIntakeAreaController::class, 'toggle'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
+$router->post('/admin/incident-intake-areas/{id}/delete', [IncidentIntakeAreaController::class, 'delete'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
 
 // F-002: Multi-Service-Center (ESM) Administration & Agent-Zuweisung
 $router->get('/admin/service-centers', [ServiceCenterController::class, 'index'], [AuthMiddleware::class, 'can:service_center.manage']);

@@ -52,6 +52,8 @@ use App\Services\ApprovalWorkflowService;
 use App\Services\CategoryService;
 use App\Services\ChangeManagementService;
 use App\Services\CmdbService;
+use App\Services\IncidentIntakeAreaService;
+use App\Services\IncidentIntakeService;
 use App\Services\ServiceCenterService;
 use App\Services\StatusPageService;
 use App\Services\TemplateManagementService;
@@ -106,6 +108,8 @@ final readonly class TicketController
         private ?TicketReclassificationService $reclassificationService = null,
         private ?CategoryService $categoryService = null,
         private ?TicketFollowUpService $ticketFollowUpService = null,
+        private ?IncidentIntakeService $incidentIntakeService = null,
+        private ?IncidentIntakeAreaService $incidentIntakeAreaService = null,
     ) {}
 
     public function index(Request $request): void
@@ -631,31 +635,29 @@ final readonly class TicketController
             ? $this->templateService->listActiveTemplates(TicketType::INCIDENT, onlyPublic: !$isStaff)
             : [];
 
-        // Kategorien aus zentraler Verwaltung laden (F-044)
-        $structuredCategories = [];
-        try {
-            $catService = \App\Core\Container::getInstance()->get(\App\Services\CategoryService::class);
-            $structuredCategories = $catService->listCategories(scope: 'tickets', onlyActive: true);
-        } catch (\Throwable) {
-            // Tolerant
-        }
-
-        // Kategorien aus aktiven Vorlagen & Standardkategorien ergänzen
-        $templateCategories = array_map(fn($t) => $t->category, $templates);
-        $centralCategoryNames = array_map(fn($c) => $c->name, $structuredCategories);
-        $defaultCategories = [
-            'Netzwerk & VPN',
-            'Arbeitsplatz & Hardware',
-            'Server & Cloud-Infrastruktur',
-            'E-Mail & Kommunikation',
-            'ERP & Fachanwendungen',
-            'IT-Sicherheit & Zugriff',
-        ];
-        $allCategories = array_values(array_unique(array_merge($centralCategoryNames, $defaultCategories, $templateCategories)));
-
-        $activeServiceCenters = $this->serviceCenterService !== null
+        $allActiveServiceCenters = $this->serviceCenterService !== null
             ? $this->serviceCenterService->listActiveCenters()
             : [];
+
+        $serviceCentersById = [];
+        $firstLevelServiceCenters = [];
+        foreach ($allActiveServiceCenters as $sc) {
+            $serviceCentersById[$sc->id] = $sc;
+            if ($sc->isFirstLevel()) {
+                $firstLevelServiceCenters[] = $sc;
+            }
+        }
+        // F-127: Endanwender dürfen manuell nur aktive 1st-Level-Service-Center auswählen
+        $selectableServiceCenters = $isStaff
+            ? $allActiveServiceCenters
+            : ($firstLevelServiceCenters !== [] ? $firstLevelServiceCenters : $allActiveServiceCenters);
+
+        $intakeAreas = [];
+        try {
+            $intakeAreas = $this->resolveIncidentIntakeAreaService()->listActive();
+        } catch (Throwable) {
+            $intakeAreas = [];
+        }
 
         $activeBanners = $this->statusPageService !== null
             ? $this->statusPageService->getActivePortalBanners()
@@ -670,29 +672,51 @@ final readonly class TicketController
         }
         $currentUser = $this->resolveCurrentUserForView($currentUserId, $activeUsers);
 
-        $availableCis = [];
         $modService = new \App\Services\ModuleManagementService();
         $isCmdbModuleEnabled = $modService->isEnabled(\App\Enums\SystemModule::CMDB);
         $canViewCmdb = $isCmdbModuleEnabled && ($isStaff || Session::hasPermission('cmdb.view') || $roleSlug === 'admin' || Session::isReadOnlyRevisor());
-        if ($canViewCmdb) {
+
+        // SA-M12 & F-127: CI-Vorbelegung nur über datensparsame Zulässigkeitsprüfung (Anti-IDOR)
+        $selectedCi = null;
+        $selectableCis = [];
+        if ($isCmdbModuleEnabled) {
             try {
-                $availableCis = $this->cmdbService->getAllCis();
-            } catch (Throwable) {}
+                $intakeSvc = $this->resolveIncidentIntakeService();
+                $ciIdParam = $request->input('ci_id');
+                $assetTagParam = $request->input('asset_tag');
+                $candidateCiId = null;
+                if ($ciIdParam !== null && is_numeric($ciIdParam) && (int) $ciIdParam > 0) {
+                    $candidateCiId = (int) $ciIdParam;
+                } elseif ($assetTagParam !== null && trim((string) $assetTagParam) !== '') {
+                    $tagCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
+                    $candidateCiId = $tagCi?->id;
+                }
+                if ($candidateCiId !== null) {
+                    $selectedCi = $intakeSvc->canUserSelectCi($candidateCiId, $currentUser, $canViewCmdb);
+                }
+                $selectableCis = $intakeSvc->getSelectableCisForUser($currentUser, $canViewCmdb, $selectedCi);
+            } catch (Throwable) {
+                $selectableCis = [];
+            }
         }
 
-        // SA-M12: CI-Vorbelegung nur bei aktivem CMDB-Modul und cmdb.view (oder eigenem Asset) zulassen
-        $selectedCi = null;
-        if ($isCmdbModuleEnabled) {
-            $ciIdParam = $request->input('ci_id');
-            $assetTagParam = $request->input('asset_tag');
-            $candidateCi = null;
-            if ($ciIdParam !== null && is_numeric($ciIdParam)) {
-                $candidateCi = $this->cmdbService->getCiById((int) $ciIdParam);
-            } elseif ($assetTagParam !== null && trim((string) $assetTagParam) !== '') {
-                $candidateCi = $this->cmdbService->getCiByAssetTag(trim((string) $assetTagParam));
+        // Initialen Einstiegsbereich aus Query-Parameter (?area=slug|id) oder vorausgewähltem CI ableiten
+        $initialAreaId = null;
+        $areaParam = trim((string) ($request->query('area') ?? $request->input('area', '')));
+        if ($areaParam !== '' && $intakeAreas !== []) {
+            foreach ($intakeAreas as $areaOpt) {
+                if ((ctype_digit($areaParam) && (int) $areaParam === $areaOpt->id) || strcasecmp($areaOpt->slug, $areaParam) === 0) {
+                    $initialAreaId = $areaOpt->id;
+                    break;
+                }
             }
-            if ($candidateCi !== null && ($canViewCmdb || ($currentUserId > 0 && ($candidateCi->ownerId === $currentUserId || $candidateCi->assignedUserId === $currentUserId)))) {
-                $selectedCi = $candidateCi;
+        }
+        if ($initialAreaId === null && $selectedCi !== null && $intakeAreas !== []) {
+            foreach ($intakeAreas as $areaOpt) {
+                if (in_array($selectedCi->type->value, $areaOpt->ciTypes, true)) {
+                    $initialAreaId = $areaOpt->id;
+                    break;
+                }
             }
         }
 
@@ -701,13 +725,14 @@ final readonly class TicketController
             'impacts'              => Impact::cases(),
             'urgencies'            => Urgency::cases(),
             'templates'            => $templates,
-            'categories'           => $allCategories,
-            'structuredCategories' => $structuredCategories,
-            'serviceCenters'       => $activeServiceCenters,
+            'intakeAreas'          => $intakeAreas,
+            'initialAreaId'        => $initialAreaId,
+            'serviceCenters'       => $selectableServiceCenters,
+            'allServiceCentersMap' => $serviceCentersById,
             'activeBanners'        => $activeBanners,
             'selectedCi'           => $selectedCi,
+            'selectableCis'        => $selectableCis,
             'activeUsers'          => $activeUsers,
-            'availableCis'         => $availableCis,
             'isCmdbModuleEnabled'  => $isCmdbModuleEnabled,
             'isStaff'              => $isStaff,
             'currentUserId'        => $currentUserId,
@@ -752,10 +777,24 @@ final readonly class TicketController
             ? (int) $request->input('service_center_id')
             : null;
 
+        $ciId = $request->input('ci_id') !== null && is_numeric($request->input('ci_id')) && (int) $request->input('ci_id') > 0
+            ? (int) $request->input('ci_id')
+            : null;
+
+        $templateIdRaw = $request->input('template_id') ?? $request->input('catalog_item_id');
+        $catalogItemId = ($templateIdRaw !== null && is_numeric($templateIdRaw) && (int) $templateIdRaw > 0)
+            ? (int) $templateIdRaw
+            : null;
+
+        $intakeAreaRaw = $request->input('intake_area_id');
+        $intakeAreaId = ($intakeAreaRaw !== null && is_numeric($intakeAreaRaw) && (int) $intakeAreaRaw > 0)
+            ? (int) $intakeAreaRaw
+            : null;
+
         $dto = new CreateIncidentDto(
             title:              (string) $request->input('title', ''),
             description:        (string) $request->input('description', ''),
-            category:           (string) $request->input('category', ''),
+            category:           trim((string) $request->input('category', '')),
             impact:             $impact,
             urgency:            $urgency,
             requesterId:        $effectiveRequesterId,
@@ -765,24 +804,16 @@ final readonly class TicketController
             serviceCenterId:    $serviceCenterId,
             createdByUserId:    $userId,
             coRequesterUserIds: $coRequesterUserIds,
+            ciId:                  $ciId,
+            catalogItemId:         $catalogItemId,
+            intakeAreaId:          $intakeAreaId,
+            captureIntakeSnapshot: true,
         );
 
         try {
+            // F-127: TicketService::createIncident() prüft Routing (CI > Vorlage > Manuell),
+            // validiert ciId fail-closed gegen IDOR und verknüpft das CI atomar in derselben Transaktion.
             $ticket = $this->ticketService->createIncident($dto);
-
-            $ciId = $request->input('ci_id') ? (int) $request->input('ci_id') : null;
-            if ($ciId !== null && $ciId > 0) {
-                try {
-                    $this->cmdbService->linkTicketToAsset(new LinkTicketAssetDto(
-                        ticketId:   $ticket->id,
-                        ciId:       $ciId,
-                        impactType: 'affected',
-                        userId:     $userId,
-                    ));
-                } catch (Throwable) {
-                    // Unkritischer Fehler beim Verknüpfen wird still abgefangen
-                }
-            }
 
             Session::flash(
                 'success',
@@ -1423,10 +1454,33 @@ final readonly class TicketController
             }
         }
 
+        // F-127: 2nd-Level-Eskalationshinweis aus verknüpften CIs für Bearbeiter ermitteln
+        $secondLevelEscalationHint = null;
+        if ($hasStaffCenterAccess && !empty($linkedAssets)) {
+            try {
+                $linkedCiModels = [];
+                foreach ($linkedAssets as $assetLink) {
+                    $ciModel = $this->cmdbService->getCiById($assetLink->ciId);
+                    if ($ciModel !== null) {
+                        $linkedCiModels[] = $ciModel;
+                    }
+                }
+                if ($linkedCiModels !== []) {
+                    $secondLevelEscalationHint = $this->resolveIncidentIntakeService()->getSecondLevelEscalationHint(
+                        $linkedCiModels,
+                        $details['ticket']->serviceCenterId
+                    );
+                }
+            } catch (Throwable) {
+                $secondLevelEscalationHint = null;
+            }
+        }
+
         View::render('tickets/show', [
             'pageTitle'                          => $details['ticket']->ticketNumber . ' – ' . $details['ticket']->title,
             'ticket'                             => $details['ticket'],
             'requesterLocationPath'              => $requesterLocationPath,
+            'secondLevelEscalationHint'          => $secondLevelEscalationHint,
             'catalogItem'                        => $details['catalogItem'],
             'formattedCustomFields'              => $formattedCustomFields,
             'changeDetail'                       => $changeDetail,
@@ -3087,6 +3141,25 @@ final readonly class TicketController
             }
         }
         return null;
+    }
+
+    private function resolveIncidentIntakeService(): IncidentIntakeService
+    {
+        if ($this->incidentIntakeService !== null) {
+            return $this->incidentIntakeService;
+        }
+        return new IncidentIntakeService(
+            pdo:              \App\Core\Database::getConnection(),
+            ticketRepository: $this->ticketRepository,
+        );
+    }
+
+    private function resolveIncidentIntakeAreaService(): IncidentIntakeAreaService
+    {
+        if ($this->incidentIntakeAreaService !== null) {
+            return $this->incidentIntakeAreaService;
+        }
+        return new IncidentIntakeAreaService(\App\Core\Database::getConnection());
     }
 
     private function currentUserRole(): UserRole

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\DTOs;
 
+use App\Enums\ServiceCenterSupportLevel;
+
 /**
  * DTO für das Erstellen und Bearbeiten eines Service-Centers inkl. Agent- & Gruppenzuweisung (F-002).
  */
@@ -36,5 +38,6 @@ final readonly class SaveServiceCenterDto
         public array $leadCustomGroupIds = [],
         public array $leadLdapGroupNames = [],
         public bool $allowRequesterCoRequesters = true,
+        public ServiceCenterSupportLevel $supportLevel = ServiceCenterSupportLevel::FIRST_LEVEL,
     ) {}
 }

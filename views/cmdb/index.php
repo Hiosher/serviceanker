@@ -337,6 +337,41 @@ $numberPreviewsJson = json_encode($numberPreviewsData, JSON_UNESCAPED_UNICODE | 
                 </div>
             </div>
 
+            <?php $createServiceCenters = $serviceCenters ?? []; ?>
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="create_first_level_sc_id"><?= _e('cmdb.form.first_level_sc') ?></label>
+                    <select id="create_first_level_sc_id" name="first_level_service_center_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.sc_inherit_none') ?></option>
+                        <?php foreach ($createServiceCenters as $scOpt): ?>
+                            <option value="<?= (int) $scOpt->id ?>">
+                                <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-none">
+                    <label for="create_second_level_sc_id"><?= _e('cmdb.form.second_level_sc') ?></label>
+                    <select id="create_second_level_sc_id" name="second_level_service_center_id" class="form-control" data-searchable="true">
+                        <option value=""><?= _e('cmdb.form.sc_inherit_none') ?></option>
+                        <?php foreach ($createServiceCenters as $scOpt): ?>
+                            <option value="<?= (int) $scOpt->id ?>">
+                                <?= e($scOpt->name) ?> (<?= e($scOpt->supportLevel->shortLabel()) ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group mb-none">
+                <label for="create_incident_selectable"><?= _e('cmdb.form.incident_selectable') ?></label>
+                <select id="create_incident_selectable" name="incident_selectable" class="form-control">
+                    <option value="" selected><?= _e('cmdb.form.incident_selectable_inherit') ?></option>
+                    <option value="1"><?= _e('cmdb.form.incident_selectable_yes') ?></option>
+                    <option value="0"><?= _e('cmdb.form.incident_selectable_no') ?></option>
+                </select>
+            </div>
+
             <div class="form-group mb-none">
                 <label for="business_owner_position_id"><?= _e('cmdb.form.business_owner_org') ?></label>
                 <select id="business_owner_position_id" name="business_owner_position_id" class="form-control">

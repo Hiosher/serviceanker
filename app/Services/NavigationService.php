@@ -509,6 +509,9 @@ final class NavigationService
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.ticket_templates'), '/admin/templates', str_starts_with($path, '/admin/templates'));
             }
             if ($ticketing && ($isAdmin || $this->can('system.settings'))) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.incident_intake_areas'), '/admin/incident-intake-areas', str_starts_with($path, '/admin/incident-intake-areas'));
+            }
+            if ($ticketing && ($isAdmin || $this->can('system.settings'))) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.status_transitions'), '/admin/transitions', $isTransitionsPage);
             }
             if ($ticketing && ($isAdmin || $this->can('system.settings', 'sla.override'))) {
@@ -532,6 +535,7 @@ final class NavigationService
                     str_starts_with($path, '/admin/service-centers')
                     || str_starts_with($path, '/admin/categories')
                     || str_starts_with($path, '/admin/templates')
+                    || str_starts_with($path, '/admin/incident-intake-areas')
                     || $isTransitionsPage
                     || str_starts_with($path, '/admin/sla')
                     || str_starts_with($path, '/admin/change-templates')

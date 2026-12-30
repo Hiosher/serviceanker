@@ -45,5 +45,6 @@ final readonly class SaveTicketTemplateDto
         public bool $isSlaEnabled = true,
         public bool $allowCoRequesters = true,
         public bool $allowOnBehalfOf = true,
+        public ?int $intakeAreaId = null,
     ) {}
 }

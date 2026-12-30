@@ -408,6 +408,69 @@ if ($catalogItem !== null) {
                     </div>
                 <?php endif; ?>
 
+                <?php $intakeSnap = $ticket->intakeSnapshot; ?>
+                <?php if ($intakeSnap !== null): ?>
+                    <?php
+                    $canLinkSnapshotCi = $intakeSnap->ciId !== null && (
+                        $hasStaffCenterAccess
+                        || is_revisor()
+                        || \App\Core\Session::hasPermission('cmdb.view')
+                        || \App\Core\Session::hasPermission('cmdb.manage')
+                    );
+                    ?>
+                    <div class="mt-lg" id="ticket-intake-snapshot">
+                        <h3 class="custom-fields-heading"><?= _e('tickets.show.intake_snapshot_heading') ?></h3>
+                        <div class="custom-fields-grid">
+                            <div class="custom-field-item">
+                                <span class="custom-field-label"><?= _e('tickets.show.intake_snapshot_impact_label') ?></span>
+                                <span class="custom-field-value"><?= e($intakeSnap->impactAnswerLabel()) ?></span>
+                            </div>
+                            <div class="custom-field-item">
+                                <span class="custom-field-label"><?= _e('tickets.show.intake_snapshot_urgency_label') ?></span>
+                                <span class="custom-field-value"><?= e($intakeSnap->urgencyAnswerLabel()) ?></span>
+                            </div>
+                            <?php if ($intakeSnap->intakeAreaName !== null): ?>
+                                <div class="custom-field-item">
+                                    <span class="custom-field-label"><?= _e('tickets.show.intake_snapshot_area_label') ?></span>
+                                    <span class="custom-field-value"><?= e($intakeSnap->intakeAreaName) ?></span>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($intakeSnap->catalogItemName !== null): ?>
+                                <div class="custom-field-item">
+                                    <span class="custom-field-label"><?= _e('tickets.show.intake_snapshot_template_label') ?></span>
+                                    <span class="custom-field-value"><?= e($intakeSnap->catalogItemName) ?></span>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($intakeSnap->ciName !== null): ?>
+                                <div class="custom-field-item">
+                                    <span class="custom-field-label"><?= _e('tickets.show.intake_snapshot_ci_label') ?></span>
+                                    <span class="custom-field-value">
+                                        <?php if ($canLinkSnapshotCi): ?>
+                                            <a href="/cmdb/<?= (int) $intakeSnap->ciId ?>"><?= e($intakeSnap->ciName) ?></a>
+                                        <?php else: ?>
+                                            <?= e($intakeSnap->ciName) ?>
+                                        <?php endif; ?>
+                                        <?php if ($intakeSnap->ciNumber !== null): ?>
+                                            <span class="text-mono text-muted"> (<?= e($intakeSnap->ciNumber) ?>)</span>
+                                        <?php endif; ?>
+                                        <?php if ($intakeSnap->ciLocation !== null): ?>
+                                            <span class="text-muted"> · <?= e($intakeSnap->ciLocation) ?></span>
+                                        <?php endif; ?>
+                                    </span>
+                                </div>
+                            <?php endif; ?>
+                            <?php if ($intakeSnap->requesterLocation !== null): ?>
+                                <div class="custom-field-item">
+                                    <span class="custom-field-label"><?= _e('tickets.show.intake_snapshot_requester_location_label') ?></span>
+                                    <span class="custom-field-value">
+                                        <?= svg_icon('map-pin', ['class' => 'icon']) ?> <?= e($intakeSnap->requesterLocation) ?>
+                                    </span>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <?php
                 $displayCustomFields = $formattedCustomFields?->fields;
                 $customFieldsContext = $formattedCustomFields !== null
@@ -2219,10 +2282,24 @@ if ($catalogItem !== null) {
                             <span class="badge badge-info">
                                 <?= e($ticket->serviceCenterName ?? __('tickets.common.default_center')) ?>
                             </span>
+                            <?php if (!empty($secondLevelEscalationHint) && $hasStaffCenterAccess): ?>
+                                <div class="text-xs text-muted mt-xs">
+                                    <?= svg_icon('corner-up-right', ['class' => 'icon']) ?>
+                                    <?= _e('tickets.show.second_level_hint', [
+                                        'center' => (string) $secondLevelEscalationHint['service_center_name'],
+                                        'ci'     => (string) $secondLevelEscalationHint['ci_name'],
+                                    ]) ?>
+                                </div>
+                            <?php endif; ?>
                         </dd>
 
+                        <?php if ($ticket->intakeAreaName !== null): ?>
+                            <dt><?= _e('tickets.show.meta_intake_area') ?></dt>
+                            <dd><span class="badge badge-neutral"><?= e($ticket->intakeAreaName) ?></span></dd>
+                        <?php endif; ?>
+
                         <dt><?= _e('tickets.show.meta_category') ?></dt>
-                        <dd><?= e($ticket->category) ?></dd>
+                        <dd><?= trim($ticket->category) !== '' ? e($ticket->category) : '<span class="text-muted">–</span>' ?></dd>
 
                         <dt><?= _e('tickets.show.meta_impact') ?></dt>
                         <dd><?= e($ticket->impact->label()) ?></dd>
@@ -3177,13 +3254,23 @@ if ($catalogItem !== null) {
                                         <option value=""><?= _e('tickets.common.select_placeholder') ?></option>
                                         <?php foreach ($serviceCenters as $sc): ?>
                                             <?php if ($sc->id !== $ticket->serviceCenterId): ?>
+                                                <?php $isRecommendedSecondLevel = !empty($secondLevelEscalationHint) && (int) $secondLevelEscalationHint['service_center_id'] === $sc->id; ?>
                                                 <option value="<?= e($sc->id) ?>"
-                                                        data-restricts-co-requesters="<?= ($sc->isConfidential || !$sc->allowRequesterCoRequesters) ? '1' : '0' ?>">
-                                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?>
+                                                        data-restricts-co-requesters="<?= ($sc->isConfidential || !$sc->allowRequesterCoRequesters) ? '1' : '0' ?>"
+                                                        <?= $isRecommendedSecondLevel ? 'selected' : '' ?>>
+                                                    <?= e($sc->name) ?> (<?= e($sc->codePrefix) ?> · <?= e($sc->supportLevel->shortLabel()) ?>)<?= $sc->isConfidential ? _e('tickets.common.confidential_suffix') : '' ?><?= $isRecommendedSecondLevel ? ' – ' . _e('tickets.show.second_level_recommended_suffix') : '' ?>
                                                 </option>
                                             <?php endif; ?>
                                         <?php endforeach; ?>
                                     </select>
+                                    <?php if (!empty($secondLevelEscalationHint)): ?>
+                                        <small class="form-hint text-muted">
+                                            <?= _e('tickets.show.second_level_drawer_hint', [
+                                                'center' => (string) $secondLevelEscalationHint['service_center_name'],
+                                                'ci'     => (string) $secondLevelEscalationHint['ci_name'],
+                                            ]) ?>
+                                        </small>
+                                    <?php endif; ?>
                                 </div>
 
                                 <div class="form-group m-none">

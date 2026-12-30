@@ -8,6 +8,7 @@ use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveServiceCenterDto;
 use App\DTOs\SyncServiceCenterHandlersDto;
+use App\Enums\ServiceCenterSupportLevel;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\CustomGroup;
@@ -50,6 +51,26 @@ final readonly class ServiceCenterService
     public function listActiveCenters(): array
     {
         return $this->serviceCenterRepository->findAllActive();
+    }
+
+    /**
+     * Liefert ausschließlich aktive 1st-Level-Service-Center (z. B. für die Melder-Auswahl, F-127).
+     *
+     * @return list<ServiceCenter>
+     */
+    public function listActiveFirstLevelCenters(): array
+    {
+        return $this->serviceCenterRepository->findAllActiveBySupportLevel(ServiceCenterSupportLevel::FIRST_LEVEL);
+    }
+
+    /**
+     * Liefert ausschließlich aktive 2nd-Level-Service-Center (Fachgruppen, F-127).
+     *
+     * @return list<ServiceCenter>
+     */
+    public function listActiveSecondLevelCenters(): array
+    {
+        return $this->serviceCenterRepository->findAllActiveBySupportLevel(ServiceCenterSupportLevel::SECOND_LEVEL);
     }
 
     public function getCenterById(int $id): ServiceCenter
@@ -187,6 +208,7 @@ final readonly class ServiceCenterService
                     'contact_email'    => $dto->contactEmail,
                     'is_confidential'               => $dto->isConfidential,
                     'allow_requester_co_requesters' => $dto->allowRequesterCoRequesters,
+                    'support_level'                 => $dto->supportLevel->value,
                     'is_active'                     => $dto->isActive,
                     'is_csat_enabled'  => $dto->isCsatEnabled,
                     'agent_user_ids'   => $dto->agentUserIds,
@@ -255,6 +277,7 @@ final readonly class ServiceCenterService
                     'contact_email'   => $existing->contactEmail,
                     'is_confidential'               => $existing->isConfidential,
                     'allow_requester_co_requesters' => $existing->allowRequesterCoRequesters,
+                    'support_level'                 => $existing->supportLevel->value,
                     'is_active'                     => $existing->isActive,
                     'is_csat_enabled' => $existing->isCsatEnabled,
                 ],
@@ -266,6 +289,7 @@ final readonly class ServiceCenterService
                     'contact_email'    => $dto->contactEmail,
                     'is_confidential'               => $dto->isConfidential,
                     'allow_requester_co_requesters' => $dto->allowRequesterCoRequesters,
+                    'support_level'                 => $dto->supportLevel->value,
                     'is_active'                     => $dto->isActive,
                     'is_csat_enabled'  => $dto->isCsatEnabled,
                     'custom_group_ids' => $dto->customGroupIds,

@@ -38,5 +38,9 @@ final readonly class UpdateConfigurationItemDto
         public ?int $assignedUserId = null,
         public bool $assignedUserIdProvided = false,
         public ?string $assignmentNote = null,
+        public ?int $firstLevelServiceCenterId = null,
+        public ?int $secondLevelServiceCenterId = null,
+        public ?bool $incidentSelectable = null,
+        public bool $routingFieldsProvided = false,
     ) {}
 }

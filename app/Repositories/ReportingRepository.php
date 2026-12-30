@@ -683,6 +683,7 @@ class ReportingRepository
             $assignRepo->closeAllActiveForUser($userId, null, 'DSGVO-Anonymisierung', $nowUtc);
             $assignRepo->anonymizeUserSnapshots($userId, "Ehemaliger Mitarbeiter (DSGVO #{$userId})", $nowUtc);
             (new CmdbRepository($this->pdo))->clearAssignedUserForUser($userId, $nowUtc);
+            (new TicketRepository($this->pdo))->scrubRequesterLocationInSnapshotsForUser($userId);
         } catch (\Throwable) {
             // Tolerant falls Tabellen im Minimaltest nicht existieren
         }

@@ -20,5 +20,8 @@ final readonly class SaveCmdbTypeTemplateDto
         public ?string $icon = null,
         public bool $isNewType = false,
         public bool $supportsPersonalAssignment = false,
+        public ?int $defaultFirstLevelServiceCenterId = null,
+        public ?int $defaultSecondLevelServiceCenterId = null,
+        public bool $incidentIntakeVisible = false,
     ) {}
 }

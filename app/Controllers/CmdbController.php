@@ -66,6 +66,7 @@ use App\Services\CiDriftDetectionService;
 use App\Services\CmdbService;
 use App\Services\ContractService;
 use App\Services\EmailTemplateService;
+use App\Services\IncidentIntakeService;
 use App\Services\IrmCertificationScheduleService;
 use App\Services\LocationService;
 use App\Services\ModuleManagementService;
@@ -163,10 +164,12 @@ final readonly class CmdbController
 
         $locations = [];
         $activeUsers = [];
+        $serviceCenters = [];
         try {
             $pdo = Database::getConnection();
             $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
             $activeUsers = (new UserRepository($pdo))->findAllActive();
+            $serviceCenters = (new ServiceCenterRepository($pdo))->findAllActive();
         } catch (Throwable) {
             // Tolerant
         }
@@ -187,6 +190,7 @@ final readonly class CmdbController
             'positions'             => $positions,
             'locations'             => $locations,
             'activeUsers'           => $activeUsers,
+            'serviceCenters'        => $serviceCenters,
             'typeTemplates'         => $typeTemplates,
             'numberPreviews'        => $numberPreviews,
         ]);
@@ -238,6 +242,8 @@ final readonly class CmdbController
 
         $locations = [];
         $activeUsers = [];
+        $serviceCenters = [];
+        $effectiveCiRouting = null;
         $activeAssignment = null;
         $assignmentHistory = [];
         $assignmentTotalCount = 0;
@@ -245,6 +251,16 @@ final readonly class CmdbController
         try {
             $pdo = Database::getConnection();
             $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
+            $serviceCenters = (new ServiceCenterRepository($pdo))->findAllActive();
+            $centersById = [];
+            foreach ($serviceCenters as $scItem) {
+                $centersById[$scItem->id] = $scItem;
+            }
+            $effectiveCiRouting = (new IncidentIntakeService($pdo))->resolveEffectiveCiRouting(
+                $ci,
+                $typeTemplates,
+                $centersById
+            );
             $userRepoForCi = new UserRepository($pdo);
             if ($canViewFullCmdb) {
                 $activeUsers = $userRepoForCi->findAllActive();
@@ -504,6 +520,8 @@ final readonly class CmdbController
             'showAllTickets'           => $showAllTickets,
             'locations'                => $locations,
             'activeUsers'              => $activeUsers,
+            'serviceCenters'           => $serviceCenters,
+            'effectiveCiRouting'       => $effectiveCiRouting,
             'activeAssignment'         => $activeAssignment,
             'assignmentHistory'        => $assignmentHistory,
             'assignmentTotalCount'     => $assignmentTotalCount,
@@ -1040,10 +1058,12 @@ final readonly class CmdbController
         $numberPreviews = $this->cmdbService->getAllNumberPreviews();
         $locations = [];
         $activeUsers = [];
+        $serviceCenters = [];
         try {
             $pdo = Database::getConnection();
             $locations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
             $activeUsers = (new UserRepository($pdo))->findAllActive();
+            $serviceCenters = (new ServiceCenterRepository($pdo))->findAllActive();
         } catch (Throwable) {
             // Tolerant
         }
@@ -1057,6 +1077,7 @@ final readonly class CmdbController
             'positions'             => $positions,
             'locations'             => $locations,
             'activeUsers'           => $activeUsers,
+            'serviceCenters'        => $serviceCenters,
             'typeTemplates'         => $typeTemplates,
             'numberPreviews'        => $numberPreviews,
         ]);
@@ -1106,24 +1127,38 @@ final readonly class CmdbController
             $assignedUserId = ($assignedRaw !== null && $assignedRaw !== '' && is_numeric($assignedRaw) && (int) $assignedRaw > 0) ? (int) $assignedRaw : null;
             $assignmentNote = trim((string) $request->input('assignment_note', '')) ?: null;
 
+            $firstScRaw = $request->input('first_level_service_center_id');
+            $firstLevelScId = ($firstScRaw !== null && $firstScRaw !== '' && is_numeric($firstScRaw) && (int) $firstScRaw > 0) ? (int) $firstScRaw : null;
+            $secondScRaw = $request->input('second_level_service_center_id');
+            $secondLevelScId = ($secondScRaw !== null && $secondScRaw !== '' && is_numeric($secondScRaw) && (int) $secondScRaw > 0) ? (int) $secondScRaw : null;
+            $incSelRaw = $request->input('incident_selectable');
+            $incidentSelectable = match (is_scalar($incSelRaw) ? trim((string) $incSelRaw) : '') {
+                '1'     => true,
+                '0'     => false,
+                default => null,
+            };
+
             $dto = new CreateConfigurationItemDto(
-                ciNumber:                 trim((string) $request->input('ci_number', '')),
-                name:                     trim((string) $request->input('name', '')),
-                type:                     $type,
-                status:                   $status,
-                ownerId:                  $request->input('owner_id') ? (int) $request->input('owner_id') : null,
-                location:                 trim((string) $request->input('location', '')) ?: null,
-                ipAddress:                trim((string) $request->input('ip_address', '')) ?: null,
-                attributes:               $attrs,
-                assetTag:                 trim((string) $request->input('asset_tag', '')) ?: null,
-                barcodeData:              trim((string) $request->input('barcode_data', '')) ?: null,
-                businessOwnerPositionId:  $boPosId,
-                technicalOwnerPositionId: $toPosId,
-                accessManagerPositionId:  $amPosId,
-                accessControlStatus:      $acStatus,
-                locationId:               $locationId,
-                assignedUserId:           $assignedUserId,
-                assignmentNote:           $assignmentNote,
+                ciNumber:                  trim((string) $request->input('ci_number', '')),
+                name:                      trim((string) $request->input('name', '')),
+                type:                      $type,
+                status:                    $status,
+                ownerId:                   $request->input('owner_id') ? (int) $request->input('owner_id') : null,
+                location:                  trim((string) $request->input('location', '')) ?: null,
+                ipAddress:                 trim((string) $request->input('ip_address', '')) ?: null,
+                attributes:                $attrs,
+                assetTag:                  trim((string) $request->input('asset_tag', '')) ?: null,
+                barcodeData:               trim((string) $request->input('barcode_data', '')) ?: null,
+                businessOwnerPositionId:   $boPosId,
+                technicalOwnerPositionId:  $toPosId,
+                accessManagerPositionId:   $amPosId,
+                accessControlStatus:       $acStatus,
+                locationId:                $locationId,
+                assignedUserId:            $assignedUserId,
+                assignmentNote:            $assignmentNote,
+                firstLevelServiceCenterId: $firstLevelScId,
+                secondLevelServiceCenterId:$secondLevelScId,
+                incidentSelectable:        $incidentSelectable,
             );
 
             $createdRes = $this->cmdbService->createCiWithRecorrelation($dto, $userId);
@@ -1189,28 +1224,46 @@ final readonly class CmdbController
             $assignedUserId = ($assignedRaw !== null && $assignedRaw !== '' && is_numeric($assignedRaw) && (int) $assignedRaw > 0) ? (int) $assignedRaw : null;
             $assignmentNote = trim((string) $request->input('assignment_note', '')) ?: null;
 
+            $routingFieldsProvided = $request->has('first_level_service_center_id')
+                || $request->has('second_level_service_center_id')
+                || $request->has('incident_selectable');
+            $firstScRaw = $request->input('first_level_service_center_id');
+            $firstLevelScId = ($firstScRaw !== null && $firstScRaw !== '' && is_numeric($firstScRaw) && (int) $firstScRaw > 0) ? (int) $firstScRaw : null;
+            $secondScRaw = $request->input('second_level_service_center_id');
+            $secondLevelScId = ($secondScRaw !== null && $secondScRaw !== '' && is_numeric($secondScRaw) && (int) $secondScRaw > 0) ? (int) $secondScRaw : null;
+            $incSelRaw = $request->input('incident_selectable');
+            $incidentSelectable = match (is_scalar($incSelRaw) ? trim((string) $incSelRaw) : '') {
+                '1'     => true,
+                '0'     => false,
+                default => null,
+            };
+
             $dto = new UpdateConfigurationItemDto(
-                id:                        $ciId,
-                ciNumber:                  trim((string) $request->input('ci_number', '')),
-                name:                      trim((string) $request->input('name', '')),
-                type:                      $type,
-                status:                    $status,
-                location:                  trim((string) $request->input('location', '')) ?: null,
-                ipAddress:                 trim((string) $request->input('ip_address', '')) ?: null,
-                attributes:                $attrs,
-                assetTag:                  trim((string) $request->input('asset_tag', '')) ?: null,
-                barcodeData:               trim((string) $request->input('barcode_data', '')) ?: null,
-                businessOwnerPositionId:   $boPosId,
-                technicalOwnerPositionId:  $toPosId,
-                accessManagerPositionId:   $amPosId,
-                accessControlStatus:       $acStatus,
-                accessControlChangeReason: $acReasonRaw !== '' ? $acReasonRaw : null,
-                generateAssetTag:          $generateAssetTag,
-                locationId:                $locationId,
-                locationIdProvided:        $locationIdProvided,
-                assignedUserId:            $assignedUserId,
-                assignedUserIdProvided:    $assignedUserIdProvided,
-                assignmentNote:            $assignmentNote,
+                id:                         $ciId,
+                ciNumber:                   trim((string) $request->input('ci_number', '')),
+                name:                       trim((string) $request->input('name', '')),
+                type:                       $type,
+                status:                     $status,
+                location:                   trim((string) $request->input('location', '')) ?: null,
+                ipAddress:                  trim((string) $request->input('ip_address', '')) ?: null,
+                attributes:                 $attrs,
+                assetTag:                   trim((string) $request->input('asset_tag', '')) ?: null,
+                barcodeData:                trim((string) $request->input('barcode_data', '')) ?: null,
+                businessOwnerPositionId:    $boPosId,
+                technicalOwnerPositionId:   $toPosId,
+                accessManagerPositionId:    $amPosId,
+                accessControlStatus:        $acStatus,
+                accessControlChangeReason:  $acReasonRaw !== '' ? $acReasonRaw : null,
+                generateAssetTag:           $generateAssetTag,
+                locationId:                 $locationId,
+                locationIdProvided:         $locationIdProvided,
+                assignedUserId:             $assignedUserId,
+                assignedUserIdProvided:     $assignedUserIdProvided,
+                assignmentNote:             $assignmentNote,
+                firstLevelServiceCenterId:  $firstLevelScId,
+                secondLevelServiceCenterId: $secondLevelScId,
+                incidentSelectable:         $incidentSelectable,
+                routingFieldsProvided:      $routingFieldsProvided,
             );
 
             $updatedRes = $this->cmdbService->updateCiWithRecorrelation($dto, $userId);

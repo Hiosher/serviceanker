@@ -33,5 +33,8 @@ final readonly class CreateConfigurationItemDto
         public ?int $locationId = null,
         public ?int $assignedUserId = null,
         public ?string $assignmentNote = null,
+        public ?int $firstLevelServiceCenterId = null,
+        public ?int $secondLevelServiceCenterId = null,
+        public ?bool $incidentSelectable = null,
     ) {}
 }

@@ -61,6 +61,8 @@ final readonly class ServiceCatalogItem
         public bool $isSlaEnabled = true,
         public bool $allowCoRequesters = true,
         public bool $allowOnBehalfOf = true,
+        public ?int $intakeAreaId = null,
+        public ?string $intakeAreaName = null,
     ) {}
 
     /**

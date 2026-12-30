@@ -884,30 +884,57 @@ function initCreateIncident() {
     initCollapsibleFormValidation(form);
 
     const incidentTemplates = parseJsonAttribute(form, 'data-incident-templates', []);
+    const intakeAreas = parseJsonAttribute(form, 'data-intake-areas', []);
+    const selectableCis = parseJsonAttribute(form, 'data-selectable-cis', []);
+    const serviceCentersMeta = parseJsonAttribute(form, 'data-service-centers-meta', {});
     const priorityMeta = parseJsonAttribute(form, 'data-priority-meta', {});
+    const impactLabels = parseJsonAttribute(form, 'data-impact-labels', {});
+    const urgencyLabels = parseJsonAttribute(form, 'data-urgency-labels', {});
     const priorityBadges = form.querySelectorAll('[data-live-priority-badge="true"]');
+    const liveImpactEl = form.querySelector('[data-live-impact-label="true"]');
+    const liveUrgencyEl = form.querySelector('[data-live-urgency-label="true"]');
     const priorityBadgeClasses = ['badge-priority-p1', 'badge-priority-p2', 'badge-priority-p3', 'badge-priority-p4', 'badge-neutral'];
     const levelWeights = { low: 1, medium: 2, high: 3, critical: 4 };
 
-    function computePriorityKey() {
-        const userPrioSelect = document.getElementById('user_priority');
-        if (userPrioSelect instanceof HTMLSelectElement) {
-            switch (userPrioSelect.value) {
-                case 'critical':
-                    return 'p1_critical';
-                case 'high':
-                    return 'p2_high';
-                case 'medium':
-                    return 'p3_medium';
-                case 'low':
-                default:
-                    return 'p4_low';
-            }
-        }
+    const areaRadios = Array.from(form.querySelectorAll('[data-intake-area-radio="true"]'));
+    const areaCards = Array.from(form.querySelectorAll('[data-intake-area-card]'));
+    const templateSelect = document.getElementById('template_selector');
+    const cmdbSelect = form.querySelector('[data-cmdb-ci-select="true"]');
+    const scSelect = document.getElementById('service_center_id');
+    const manualScWrap = form.querySelector('[data-manual-sc-wrap="true"]');
+    const routingBanner = form.querySelector('[data-routing-banner="true"]');
+    const routingReasonEl = form.querySelector('[data-routing-reason="true"]');
+    const routingTargetEl = form.querySelector('[data-routing-target="true"]');
+    const routingSourceBadge = form.querySelector('[data-routing-source-badge="true"]');
+    const liveRoutingBadge = form.querySelector('[data-live-routing-badge="true"]');
+    const cmdbCountBadge = form.querySelector('[data-cmdb-count-badge="true"]');
+    const cmdbSelectedList = form.querySelector('[data-cmdb-selected-list="true"]');
+    const cmdbSelectedName = form.querySelector('[data-cmdb-selected-name="true"]');
+    const cmdbSelectedMeta = form.querySelector('[data-cmdb-selected-meta="true"]');
+    const cmdbSelectedBadge = form.querySelector('[data-cmdb-selected-badge="true"]');
+    const cmdbEmptyHint = form.querySelector('[data-cmdb-empty-hint="true"]');
+    const cmdbDetailsCard = document.getElementById('ticket-linked-assets-card');
+    const impactSelect = document.getElementById('impact');
+    const urgencySelect = document.getElementById('urgency');
 
-        const impactEl = document.getElementById('impact');
-        const urgencyEl = document.getElementById('urgency');
-        const score = (levelWeights[impactEl?.value] || 1) + (levelWeights[urgencyEl?.value] || 1);
+    function getSelectedArea() {
+        const checked = areaRadios.find((r) => r instanceof HTMLInputElement && r.checked);
+        if (!checked) return null;
+        return intakeAreas.find((a) => String(a.id) === String(checked.value)) || null;
+    }
+
+    function getSelectedCi() {
+        if (!(cmdbSelect instanceof HTMLSelectElement) || !cmdbSelect.value) return null;
+        return selectableCis.find((c) => String(c.id) === String(cmdbSelect.value)) || null;
+    }
+
+    function getSelectedTemplate() {
+        if (!(templateSelect instanceof HTMLSelectElement) || !templateSelect.value) return null;
+        return incidentTemplates.find((tpl) => String(tpl.id) === String(templateSelect.value)) || null;
+    }
+
+    function computePriorityKey() {
+        const score = (levelWeights[impactSelect?.value] || 1) + (levelWeights[urgencySelect?.value] || 1);
         if (score >= 7) return 'p1_critical';
         if (score >= 5) return 'p2_high';
         if (score >= 3) return 'p3_medium';
@@ -915,6 +942,12 @@ function initCreateIncident() {
     }
 
     function syncIncidentPriorityBadge() {
+        if (liveImpactEl && impactSelect instanceof HTMLSelectElement) {
+            liveImpactEl.textContent = impactLabels[impactSelect.value] || impactSelect.value;
+        }
+        if (liveUrgencyEl && urgencySelect instanceof HTMLSelectElement) {
+            liveUrgencyEl.textContent = urgencyLabels[urgencySelect.value] || urgencySelect.value;
+        }
         if (priorityBadges.length === 0) return;
         const key = computePriorityKey();
         const meta = priorityMeta[key];
@@ -927,31 +960,147 @@ function initCreateIncident() {
         });
     }
 
-    function onUserPriorityChange(val) {
-        const impactEl = document.getElementById('impact');
-        const urgencyEl = document.getElementById('urgency');
-        if (impactEl && urgencyEl) {
-            switch (val) {
-                case 'critical':
-                    impactEl.value = 'critical';
-                    urgencyEl.value = 'critical';
-                    break;
-                case 'high':
-                    impactEl.value = 'medium';
-                    urgencyEl.value = 'high';
-                    break;
-                case 'medium':
-                    impactEl.value = 'medium';
-                    urgencyEl.value = 'medium';
-                    break;
-                case 'low':
-                default:
-                    impactEl.value = 'low';
-                    urgencyEl.value = 'low';
-                    break;
+    function filterTemplatesForArea() {
+        if (!(templateSelect instanceof HTMLSelectElement)) return;
+        const area = getSelectedArea();
+        const areaIdStr = area ? String(area.id) : '';
+        const currentVal = templateSelect.value;
+        let currentStillVisible = !currentVal;
+
+        for (let i = 0; i < templateSelect.options.length; i++) {
+            const opt = templateSelect.options[i];
+            if (!opt.value) {
+                opt.hidden = false;
+                opt.disabled = false;
+                continue;
+            }
+            const tplAreaId = opt.getAttribute('data-intake-area-id') || '';
+            const visible = !areaIdStr || !tplAreaId || tplAreaId === areaIdStr;
+            opt.hidden = !visible;
+            opt.disabled = !visible;
+            if (visible && opt.value === currentVal) {
+                currentStillVisible = true;
             }
         }
-        syncIncidentPriorityBadge();
+
+        if (!currentStillVisible) {
+            templateSelect.value = '';
+        }
+        templateSelect.dispatchEvent(new CustomEvent('searchable-select:sync', { bubbles: true }));
+    }
+
+    function syncCmdbSidebarSummary() {
+        const ci = getSelectedCi();
+        const hasCi = ci !== null;
+
+        if (cmdbCountBadge) {
+            cmdbCountBadge.textContent = hasCi ? '1' : '0';
+            cmdbCountBadge.classList.toggle('badge-info', hasCi);
+            cmdbCountBadge.classList.toggle('badge-neutral', !hasCi);
+        }
+        if (cmdbSelectedList) {
+            cmdbSelectedList.classList.toggle('is-hidden', !hasCi);
+        }
+        if (cmdbEmptyHint) {
+            cmdbEmptyHint.classList.toggle('is-hidden', hasCi);
+        }
+        if (hasCi) {
+            if (cmdbSelectedName) cmdbSelectedName.textContent = ci.name || '';
+            if (cmdbSelectedMeta) {
+                cmdbSelectedMeta.textContent = ci.location_path
+                    ? `${ci.ci_number} · ${ci.location_path}`
+                    : (ci.ci_number || '');
+            }
+            if (cmdbSelectedBadge) {
+                cmdbSelectedBadge.textContent = ci.type_label || '';
+            }
+            if (cmdbDetailsCard instanceof HTMLDetailsElement && !cmdbDetailsCard.open) {
+                cmdbDetailsCard.open = true;
+            }
+        }
+    }
+
+    function syncCoRequesterRestrictionForEffectiveCenter(effectiveScId) {
+        const coReqSection = form.querySelector('[data-co-requester-section="true"]');
+        if (!coReqSection || coReqSection.getAttribute('data-is-staff') === '1') return;
+        const scMeta = effectiveScId ? serviceCentersMeta[String(effectiveScId)] : null;
+        if (!scMeta) return;
+        const allowed = Boolean(scMeta.allow_requester_co_req);
+        const controls = coReqSection.querySelector('[data-co-requester-controls="true"]');
+        const restrictedHint = coReqSection.querySelector('[data-co-requester-restricted-hint="true"]');
+        if (controls) controls.classList.toggle('is-hidden', !allowed);
+        if (restrictedHint) restrictedHint.classList.toggle('is-hidden', allowed);
+    }
+
+    function syncRoutingState() {
+        const ci = getSelectedCi();
+        const tpl = getSelectedTemplate();
+        const area = getSelectedArea();
+
+        let effectiveScId = null;
+        let effectiveScName = '';
+        let reasonText = t('tickets.routing_reason_manual', 'Zuständiges Service-Center (1st-Level)');
+        let autoDetermined = false;
+
+        // Exakte F-127-Vorrangregel: CI 1st -> CI 2nd (wenn 1st leer) -> Vorlage -> Manuell (1st-Level) -> Bereichs-Standard
+        if (ci && ci.effective_service_center_id) {
+            effectiveScId = Number(ci.effective_service_center_id);
+            effectiveScName = ci.effective_service_center_name
+                || (serviceCentersMeta[String(effectiveScId)]?.name || '');
+            autoDetermined = true;
+            reasonText = ci.effective_source === 'ci_second_level'
+                ? t('tickets.routing_reason_ci_second', 'Direkt an 2nd-Level über gewähltes Gerät/System')
+                : t('tickets.routing_reason_ci_first', 'Automatisch über gewähltes Gerät/System (1st-Level)');
+        } else if (tpl && tpl.default_service_center_id) {
+            effectiveScId = Number(tpl.default_service_center_id);
+            effectiveScName = tpl.default_service_center_name
+                || (serviceCentersMeta[String(effectiveScId)]?.name || '');
+            autoDetermined = true;
+            reasonText = t('tickets.routing_reason_template', 'Automatisch über gewählte Störungsvorlage');
+        } else {
+            if (scSelect instanceof HTMLSelectElement && scSelect.value) {
+                effectiveScId = Number(scSelect.value);
+                effectiveScName = serviceCentersMeta[String(effectiveScId)]?.name
+                    || scSelect.options[scSelect.selectedIndex]?.textContent?.trim()
+                    || '';
+                reasonText = t('tickets.routing_reason_manual', 'Manuell gewähltes Service-Center (1st-Level)');
+            } else if (area && area.default_service_center_id) {
+                effectiveScId = Number(area.default_service_center_id);
+                effectiveScName = area.default_service_center_name
+                    || (serviceCentersMeta[String(effectiveScId)]?.name || '');
+                reasonText = t('tickets.routing_reason_area', 'Standard des gewählten Einstiegsbereichs');
+            }
+        }
+
+        if (manualScWrap) {
+            manualScWrap.classList.toggle('is-hidden', autoDetermined);
+        }
+
+        if (routingBanner) {
+            if (routingReasonEl) routingReasonEl.textContent = reasonText;
+            if (routingTargetEl) {
+                routingTargetEl.textContent = effectiveScName
+                    || t('tickets.routing_auto_fallback', 'Wird automatisch zugewiesen');
+            }
+            if (routingSourceBadge) {
+                routingSourceBadge.textContent = autoDetermined
+                    ? t('tickets.routing_badge_auto', 'Automatisch')
+                    : t('tickets.routing_badge_manual', 'Wählbar');
+                routingSourceBadge.classList.toggle('badge-success', autoDetermined);
+                routingSourceBadge.classList.toggle('badge-info', !autoDetermined);
+            }
+        }
+
+        if (liveRoutingBadge) {
+            if (effectiveScName) {
+                liveRoutingBadge.textContent = effectiveScName;
+                liveRoutingBadge.classList.remove('is-hidden');
+            } else {
+                liveRoutingBadge.classList.add('is-hidden');
+            }
+        }
+
+        syncCoRequesterRestrictionForEffectiveCenter(effectiveScId);
     }
 
     function applyTemplateData(data) {
@@ -962,96 +1111,46 @@ function initCreateIncident() {
                 titleEl.dispatchEvent(new Event('input', { bubbles: true }));
             }
         }
-        if (data.default_service_center_id) {
-            const scSelect = document.getElementById('service_center_id');
-            if (scSelect) {
-                scSelect.value = String(data.default_service_center_id);
-                scSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            }
+        if (data.default_impact && impactSelect instanceof HTMLSelectElement) {
+            impactSelect.value = data.default_impact;
         }
-        if (data.category) {
-            const catSelect = document.getElementById('category');
-            if (catSelect) {
-                let found = false;
-                for (let i = 0; i < catSelect.options.length; i++) {
-                    if (catSelect.options[i].value === data.category) {
-                        catSelect.selectedIndex = i;
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    const opt = new Option(data.category, data.category, true, true);
-                    catSelect.add(opt);
-                }
-                catSelect.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-        }
-        if (data.default_impact) {
-            const impSelect = document.getElementById('impact');
-            if (impSelect) impSelect.value = data.default_impact;
-        }
-        if (data.default_urgency) {
-            const urgSelect = document.getElementById('urgency');
-            if (urgSelect) urgSelect.value = data.default_urgency;
-        }
-        const userPrioSelect = document.getElementById('user_priority');
-        if (userPrioSelect && data.default_urgency) {
-            if (data.default_urgency === 'critical' || data.default_impact === 'critical') userPrioSelect.value = 'critical';
-            else if (data.default_urgency === 'high' || data.default_impact === 'high') userPrioSelect.value = 'high';
-            else if (data.default_urgency === 'medium' || data.default_impact === 'medium') userPrioSelect.value = 'medium';
-            else userPrioSelect.value = 'low';
+        if (data.default_urgency && urgencySelect instanceof HTMLSelectElement) {
+            urgencySelect.value = data.default_urgency;
         }
         if (data.default_description_template) {
             const descEl = document.getElementById('description');
             if (descEl) descEl.value = data.default_description_template;
         }
         syncIncidentPriorityBadge();
+        syncRoutingState();
     }
 
-    function filterIncidentCategories() {
-        const scSelect = document.getElementById('service_center_id');
-        const catSelect = document.getElementById('category');
-        if (!catSelect || !scSelect) return;
-
-        const selectedScId = scSelect.value;
-        const currentVal = catSelect.value;
-        let hasCurrentVisible = false;
-
-        for (let i = 0; i < catSelect.options.length; i++) {
-            const opt = catSelect.options[i];
-            if (!opt.value) continue;
-            const isGlobal = opt.getAttribute('data-global') === '1';
-            const centersStr = opt.getAttribute('data-centers');
-            if (centersStr === null) continue;
-
-            const centers = centersStr ? centersStr.split(',') : [];
-            const visible = !selectedScId || isGlobal || centers.includes(selectedScId);
-
-            opt.hidden = !visible;
-            opt.disabled = !visible;
-
-            if (visible && opt.value === currentVal) {
-                hasCurrentVisible = true;
-            }
-        }
-
-        if (!hasCurrentVisible) {
-            for (let i = 0; i < catSelect.options.length; i++) {
-                if (!catSelect.options[i].hidden && !catSelect.options[i].disabled) {
-                    catSelect.value = catSelect.options[i].value;
-                    break;
+    areaRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+            areaCards.forEach((card) => {
+                const isSelected = card.getAttribute('data-intake-area-card') === String(radio.value) && radio.checked;
+                card.classList.toggle('is-selected', isSelected);
+            });
+            const area = getSelectedArea();
+            if (area && area.default_service_center_id && scSelect instanceof HTMLSelectElement) {
+                const optExists = Array.from(scSelect.options).some((o) => String(o.value) === String(area.default_service_center_id));
+                if (optExists) {
+                    scSelect.value = String(area.default_service_center_id);
                 }
             }
-        }
-    }
+            filterTemplatesForArea();
+            syncRoutingState();
+        });
+    });
 
-    const templateSelect = document.getElementById('template_selector');
-    if (templateSelect) {
+    if (templateSelect instanceof HTMLSelectElement) {
         templateSelect.addEventListener('change', () => {
             const templateId = templateSelect.value;
-            if (!templateId) return;
-            const local = incidentTemplates.find((t) => String(t.id) === String(templateId));
+            if (!templateId) {
+                syncRoutingState();
+                return;
+            }
+            const local = incidentTemplates.find((tpl) => String(tpl.id) === String(templateId));
             if (local) {
                 applyTemplateData(local);
             } else {
@@ -1067,13 +1166,17 @@ function initCreateIncident() {
         });
     }
 
-    const userPrio = document.getElementById('user_priority');
-    if (userPrio) {
-        userPrio.addEventListener('change', () => onUserPriorityChange(userPrio.value));
+    if (cmdbSelect instanceof HTMLSelectElement) {
+        cmdbSelect.addEventListener('change', () => {
+            syncCmdbSidebarSummary();
+            syncRoutingState();
+        });
     }
 
-    const impactSelect = document.getElementById('impact');
-    const urgencySelect = document.getElementById('urgency');
+    if (scSelect instanceof HTMLSelectElement) {
+        scSelect.addEventListener('change', syncRoutingState);
+    }
+
     if (impactSelect instanceof HTMLSelectElement) {
         impactSelect.addEventListener('change', syncIncidentPriorityBadge);
     }
@@ -1081,26 +1184,10 @@ function initCreateIncident() {
         urgencySelect.addEventListener('change', syncIncidentPriorityBadge);
     }
 
-    const scSelect = document.getElementById('service_center_id');
-    if (scSelect) {
-        scSelect.addEventListener('change', filterIncidentCategories);
-    }
-
-    const cmdbSelect = form.querySelector('[data-cmdb-ci-select="true"]');
-    const cmdbCountBadge = form.querySelector('[data-cmdb-count-badge="true"]');
-    if (cmdbSelect instanceof HTMLSelectElement && cmdbCountBadge) {
-        const syncCmdbBadge = () => {
-            const hasCi = cmdbSelect.value !== '';
-            cmdbCountBadge.textContent = hasCi ? '1' : '0';
-            cmdbCountBadge.classList.toggle('badge-info', hasCi);
-            cmdbCountBadge.classList.toggle('badge-neutral', !hasCi);
-        };
-        cmdbSelect.addEventListener('change', syncCmdbBadge);
-        syncCmdbBadge();
-    }
-
-    filterIncidentCategories();
+    filterTemplatesForArea();
+    syncCmdbSidebarSummary();
     syncIncidentPriorityBadge();
+    syncRoutingState();
     enableScreenshotPaste('description', 'attachment', 'description-screenshot-preview');
 }
 

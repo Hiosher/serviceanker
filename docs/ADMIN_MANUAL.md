@@ -176,7 +176,8 @@ Die Administrations-Navigation ist klar in vier Bereiche gegliedert: **Service-K
 | **Dokumentations-Center (/docs)** | `/documentation/admin` (Sidebar-Footer `/documentation`, Alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` oder Rolle `admin`/`revisor` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Rollen & Berechtigungen** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
-| **Service-Center (ESM)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
+| **Service-Center (ESM & Support-Level 1st/2nd)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
+| **Störungs-Einstiegsbereiche (Stufe 1)** | `/admin/incident-intake-areas` | `IncidentIntakeAreaController` | `can:system.settings` (max. 8 aktive Bereiche gegen Wildwuchs) |
 | **Kategorien-Verwaltung** | `/admin/categories` | `CategoryController` | `can:category.view` / `can:category.manage` |
 | **Ticket- & Katalog-Vorlagen** | `/admin/templates` | `TemplateController` | `can:template.manage` |
 | **Beschaffungs-Konfiguration (Blueprints & Compliance-PDF)** | `/admin/app-procurement/blueprints` (`?tab=blueprints\|pdf`) | `AppProcurementBlueprintController`, `SystemSettingsController` | `can:procurement.blueprint.manage` / `can:system.settings` |

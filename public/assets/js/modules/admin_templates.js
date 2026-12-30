@@ -122,6 +122,7 @@ export function initAdminTemplates() {
     const typeIncident = document.getElementById('type_incident');
     const typeChange = document.getElementById('type_change');
     const approvalSection = document.getElementById('section-approval');
+    const intakeAreaSection = document.getElementById('section-incident-intake-area');
     const changeDefaultsSection = document.getElementById('section-change-defaults');
     const workflowSection = document.getElementById('section-workflow-builder');
     const requiresApprovalCheckbox = document.getElementById('requires_approval');
@@ -195,7 +196,11 @@ export function initAdminTemplates() {
 
         setVisible(changeDefaultsSection, isChange);
         setVisible(approvalSection, !isIncident);
+        setVisible(intakeAreaSection, isIncident);
         setVisible(workflowSection, !isIncident && isApprChecked);
+        if (catSelect) {
+            catSelect.required = !isIncident;
+        }
 
         if (titlePrefixInput && !titlePrefixInput.value) {
             if (isIncident) {

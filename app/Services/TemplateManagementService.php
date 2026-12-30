@@ -151,6 +151,7 @@ final readonly class TemplateManagementService
             isSlaEnabled:               $dto->isSlaEnabled,
             allowCoRequesters:          $dto->allowCoRequesters,
             allowOnBehalfOf:            $dto->allowOnBehalfOf,
+            intakeAreaId:               $dto->templateType === TicketType::INCIDENT ? $dto->intakeAreaId : null,
         );
 
         $this->pdo->beginTransaction();
@@ -190,6 +191,7 @@ final readonly class TemplateManagementService
                 isSlaEnabled:               $itemToInsert->isSlaEnabled,
                 allowCoRequesters:          $itemToInsert->allowCoRequesters,
                 allowOnBehalfOf:            $itemToInsert->allowOnBehalfOf,
+                intakeAreaId:               $itemToInsert->intakeAreaId,
             );
 
             // Audit-Trail gemäß Architekturregel 5
@@ -280,6 +282,7 @@ final readonly class TemplateManagementService
             isSlaEnabled:               $dto->isSlaEnabled,
             allowCoRequesters:          $dto->allowCoRequesters,
             allowOnBehalfOf:            $dto->allowOnBehalfOf,
+            intakeAreaId:               $dto->templateType === TicketType::INCIDENT ? $dto->intakeAreaId : null,
         );
 
         $this->pdo->beginTransaction();
@@ -448,8 +451,14 @@ final readonly class TemplateManagementService
             $errors['slug'] = 'Der technische Slug darf nur Kleinbuchstaben, Ziffern und einfache Bindestriche enthalten (z.B. hardware-order).';
         }
 
-        $catLen = function_exists('mb_strlen') ? mb_strlen(trim($dto->category)) : strlen(trim($dto->category));
-        if ($catLen < 2 || $catLen > 100) {
+        $catTrimmed = trim($dto->category);
+        $catLen = function_exists('mb_strlen') ? mb_strlen($catTrimmed) : strlen($catTrimmed);
+        if ($dto->templateType === TicketType::INCIDENT) {
+            // Bei Störungsvorlagen ist die Kategorie seit F-127 optional (Option A)
+            if ($catTrimmed !== '' && ($catLen < 2 || $catLen > 100)) {
+                $errors['category'] = 'Die Kategorie muss zwischen 2 und 100 Zeichen lang sein.';
+            }
+        } elseif ($catLen < 2 || $catLen > 100) {
             $errors['category'] = 'Die Kategorie muss zwischen 2 und 100 Zeichen lang sein.';
         }
 
@@ -549,6 +558,7 @@ final readonly class TemplateManagementService
             'is_sla_enabled'               => $item->isSlaEnabled,
             'allow_co_requesters'          => $item->allowCoRequesters,
             'allow_on_behalf_of'           => $item->allowOnBehalfOf,
+            'intake_area_id'               => $item->intakeAreaId,
         ];
     }
 

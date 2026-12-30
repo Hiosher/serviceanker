@@ -573,6 +573,97 @@ class TicketRepository
     }
 
     /**
+     * Speichert den gewählten Störungs-Einstiegsbereich (`intake_area_id`) fehlertolerant (F-127).
+     */
+    public function setIntakeAreaId(int $ticketId, ?int $intakeAreaId): void
+    {
+        if ($ticketId <= 0 || $intakeAreaId === null || $intakeAreaId <= 0) {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `tickets`
+                SET `intake_area_id` = :intake_area_id
+                WHERE `id` = :ticket_id
+            ");
+            $stmt->execute([
+                ':intake_area_id' => $intakeAreaId,
+                ':ticket_id'      => $ticketId,
+            ]);
+        } catch (\Throwable) {
+            // Tolerieren falls Minimal-Testschema ohne intake_area_id
+        }
+    }
+
+    /**
+     * Speichert den unveränderlichen Erfassungs-Snapshot (`intake_snapshot_json`) fehlertolerant (F-127).
+     */
+    public function setIntakeSnapshot(int $ticketId, ?\App\DTOs\TicketIntakeSnapshotDto $snapshot): void
+    {
+        if ($ticketId <= 0 || $snapshot === null) {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                UPDATE `tickets`
+                SET `intake_snapshot_json` = :snapshot_json
+                WHERE `id` = :ticket_id
+            ");
+            $stmt->execute([
+                ':snapshot_json' => $snapshot->toJson(),
+                ':ticket_id'     => $ticketId,
+            ]);
+        } catch (\Throwable) {
+            // Tolerieren falls Minimal-Testschema ohne intake_snapshot_json
+        }
+    }
+
+    /**
+     * Bereinigt bei DSGVO-Anonymisierung den personenbezogenen Melder-Standort in Erfassungs-Snapshots (Art. 17 DSGVO, F-127).
+     */
+    public function scrubRequesterLocationInSnapshotsForUser(int $requesterUserId): void
+    {
+        if ($requesterUserId <= 0) {
+            return;
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT `id`, `intake_snapshot_json`
+                FROM `tickets`
+                WHERE `requester_id` = :uid
+                  AND `intake_snapshot_json` IS NOT NULL
+            ");
+            if ($stmt === false || !$stmt->execute([':uid' => $requesterUserId])) {
+                return;
+            }
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            if (!is_array($rows) || $rows === []) {
+                return;
+            }
+            $upd = $this->pdo->prepare("
+                UPDATE `tickets`
+                SET `intake_snapshot_json` = :snapshot_json
+                WHERE `id` = :ticket_id
+            ");
+            foreach ($rows as $row) {
+                $tid = (int) ($row['id'] ?? 0);
+                $raw = isset($row['intake_snapshot_json']) && is_string($row['intake_snapshot_json'])
+                    ? $row['intake_snapshot_json']
+                    : null;
+                $parsed = \App\DTOs\TicketIntakeSnapshotDto::fromJson($raw);
+                if ($tid > 0 && $parsed !== null && $parsed->requesterLocation !== null) {
+                    $upd->execute([
+                        ':snapshot_json' => $parsed->withoutRequesterLocation()->toJson(),
+                        ':ticket_id'     => $tid,
+                    ]);
+                }
+            }
+        } catch (\Throwable) {
+            // Tolerieren falls Minimal-Testschema ohne intake_snapshot_json
+        }
+    }
+
+    /**
      * Wechselt den Hauptmelder eines Tickets atomar mit Versions-Inkrement (F-114).
      */
     public function updatePrimaryRequester(int $ticketId, int $newRequesterId, DateTimeImmutable $nowUtc): bool
@@ -2151,6 +2242,9 @@ class TicketRepository
             isSlaEnabled:               isset($row['is_sla_enabled']) ? (bool) $row['is_sla_enabled'] : true,
             allowCoRequesters:          isset($row['allow_co_requesters']) ? (bool) $row['allow_co_requesters'] : true,
             allowOnBehalfOf:            isset($row['allow_on_behalf_of']) ? (bool) $row['allow_on_behalf_of'] : true,
+            intakeAreaId:               isset($row['intake_area_id']) && $row['intake_area_id'] !== null && (int) $row['intake_area_id'] > 0
+                ? (int) $row['intake_area_id']
+                : null,
         );
     }
 
@@ -2281,6 +2375,15 @@ class TicketRepository
                 : null,
             followUpSetAt:       !empty($row['follow_up_set_at'])
                 ? new DateTimeImmutable((string) $row['follow_up_set_at'], $this->utc)
+                : null,
+            intakeAreaId:        isset($row['intake_area_id']) && $row['intake_area_id'] !== null && (int) $row['intake_area_id'] > 0
+                ? (int) $row['intake_area_id']
+                : null,
+            intakeAreaName:      isset($row['intake_area_name']) && is_string($row['intake_area_name']) && trim($row['intake_area_name']) !== ''
+                ? trim($row['intake_area_name'])
+                : null,
+            intakeSnapshot:      isset($row['intake_snapshot_json']) && is_string($row['intake_snapshot_json'])
+                ? \App\DTOs\TicketIntakeSnapshotDto::fromJson($row['intake_snapshot_json'])
                 : null,
         );
     }
