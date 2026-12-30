@@ -188,7 +188,7 @@ php bin/test.php
 
 ## 8. License, Third-Party Notices & Naming
 
-- **License:** Copyright © 2026 Hiosher and ServiceAnker Contributors. ServiceAnker is Free Software licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** — full license text in [`LICENSE`](LICENSE).
+- **License:** Copyright © 2026 Sven Stutmann and ServiceAnker Contributors. ServiceAnker is Free Software licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** — full license text in [`LICENSE`](LICENSE).
 - **Network Operation of Modified Instances (AGPL § 13):** If you operate a modified version of ServiceAnker over a network, you must offer users access to the corresponding source code. Use `APP_SOURCE_URL` in `.env` to point the application and login footer directly to your repository (complemented by `APP_HOMEPAGE_URL`, `APP_IMPRINT_URL`, and `APP_PRIVACY_URL`).
 - **Third-Party Notices:** Attributions for embedded SVG icons (Lucide / Feather) and notes on optional external components are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - **Naming & Fork Notice:** The project name **"ServiceAnker"** identifies the official upstream project of this repository. If you publish a modified fork or operate it as your own service, please clearly label your modifications and independent origin.

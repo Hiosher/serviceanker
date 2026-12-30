@@ -189,7 +189,7 @@ php bin/test.php
 
 ## 8. Lizenz, Drittanbieter & Namenshinweis
 
-- **Lizenz:** Copyright © 2026 Hiosher and ServiceAnker Contributors. ServiceAnker ist Freie Software unter der **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** – vollständiger Lizenztext in [`LICENSE`](LICENSE).
+- **Lizenz:** Copyright © 2026 Sven Stutmann and ServiceAnker Contributors. ServiceAnker ist Freie Software unter der **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** – vollständiger Lizenztext in [`LICENSE`](LICENSE).
 - **Netzwerkbetrieb modifizierter Instanzen (AGPL § 13):** Wenn du eine modifizierte Version von ServiceAnker über ein Netzwerk bereitstellst, musst du den Nutzern Zugang zum entsprechenden Quellcode bieten. Über die Umgebungsvariable `APP_SOURCE_URL` in `.env` lässt sich der Quellcode-Link im Anwendungs- und Login-Footer direkt auf dein eigenes Repository setzen (ergänzbar um `APP_HOMEPAGE_URL`, `APP_IMPRINT_URL` und `APP_PRIVACY_URL`).
 - **Drittanbieter-Hinweise:** Attributionen für eingebettete SVG-Icons (Lucide / Feather) sowie Hinweise zu optionalen externen Komponenten stehen in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - **Namens- & Fork-Hinweis:** Der Projektname **„ServiceAnker“** bezeichnet das offizielle Originalprojekt dieses Repositories. Wenn du einen modifizierten Fork veröffentlichst oder als eigenen Dienst betreibst, mach deine Änderungen und die eigenständige Herkunft bitte deutlich kenntlich und erwecke nicht den Eindruck eines offiziellen ServiceAnker-Angebots.

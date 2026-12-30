@@ -3,9 +3,8 @@
 ## Information Pursuant to § 5 DDG (German Digital Services Act)
 
 **Sven Stutmann**  
-c/o IP-Management #10668  
-Ludwig-Erhard-Straße 18  
-20459 Hamburg  
+Schusterfeld 39  
+32139 Spenge  
 Germany
 
 ## Contact

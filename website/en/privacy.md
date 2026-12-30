@@ -5,9 +5,8 @@
 The controller within the meaning of the General Data Protection Regulation (GDPR) for the website **serviceanker.org** and the public demo instance **demo.serviceanker.org** is:
 
 **Sven Stutmann**  
-c/o IP-Management #10668  
-Ludwig-Erhard-Straße 18  
-20459 Hamburg  
+Schusterfeld 39  
+32139 Spenge  
 Germany  
 Email: [kontakt@serviceanker.org](mailto:kontakt@serviceanker.org)
 
