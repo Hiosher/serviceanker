@@ -146,7 +146,8 @@ final class AuthMiddleware implements MiddlewareInterface
         return preg_match('#^/api/tickets/\d+/heartbeat$#', $path) === 1
             || str_starts_with($path, '/api/notifications/')
             || $path === '/api/status/active'
-            || $path === '/api/broadcasts/active';
+            || $path === '/api/broadcasts/active'
+            || $path === '/api/admin/logs/tail';
     }
 
     /**

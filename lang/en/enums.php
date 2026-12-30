@@ -1485,4 +1485,12 @@ return [
             'second_level' => '2nd-Level',
         ],
     ],
+    'log_severity' => [
+        'label' => [
+            'error'   => 'Error & Fatal',
+            'warning' => 'Warning',
+            'notice'  => 'Notice & Deprecated',
+            'info'    => 'Info & Other',
+        ],
+    ],
 ];

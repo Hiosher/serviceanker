@@ -194,6 +194,7 @@ return [
         'user__manage'                       => 'Create, edit, lock users, and assign roles',
         'role__manage'                       => 'Manage roles and permission matrix',
         'system__settings'                   => 'Manage system configuration, SLA profiles, holidays, and workflows',
+        'system__logs__view'                 => 'View, search, and download redacted system log files under storage/logs/ in the web GUI',
         'system__modules__manage'            => 'Manage system modules and feature toggles under dual control',
         'gdpr__execute'                      => 'Execute GDPR pseudonymization for aged records',
         'template__manage'                   => 'Manage ticket and service catalog templates',

@@ -114,8 +114,9 @@ if (!$isStatelessMachineApi && !$isStatelessPublicAsset && $hasExistingSessionCo
 try {
     $router->dispatch($request);
 } catch (Throwable $e) {
-    error_log('[500 Internal Error] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString());
+    $errorRef = \App\Services\SystemLogService::generateErrorReferenceId();
+    error_log('[500 Internal Error][Ref: ' . $errorRef . '] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() . "\n" . $e->getTraceAsString());
     $fallbackMsg = \App\Core\Translator::trans('errors.http.500_message');
     $msg = $isDebug ? $e->getMessage() : ($fallbackMsg === 'errors.http.500_message' ? 'Ein interner Systemfehler ist aufgetreten.' : $fallbackMsg);
-    Response::abort($request, 500, $msg);
+    Response::abort($request, 500, $msg, $errorRef);
 }

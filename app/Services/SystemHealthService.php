@@ -219,12 +219,32 @@ final class SystemHealthService
             ];
         }
 
-        // 2b. Stark angewachsene Logdateien unter storage/logs/ (F-096)
+        // 2b. Stark angewachsene Logdateien unter storage/logs/ (F-096 / F-128)
         $logsStatus = (string) ($storageInfo['logs_status'] ?? 'ok');
         if ($logsStatus === 'danger' || $logsStatus === 'warning') {
             $logsHuman   = (string) ($storageInfo['logs_total_human'] ?? '–');
             $largestFile = (string) ($storageInfo['logs_largest_file'] ?? 'php_error.log');
             $largestSize = (string) ($storageInfo['logs_largest_human'] ?? '–');
+            $logSteps = [];
+            if (!$this->isDemoModeEnabled()) {
+                $logSteps[] = [
+                    'label'        => 'System-Logs direkt in der Web-GUI prüfen & rotieren',
+                    'command'      => null,
+                    'note'         => 'Öffne den Tab „System-Logs“, um wiederkehrende Fehler direkt im Browser zu analysieren oder die Log-Rotation per Klick anzustoßen.',
+                    'action_url'   => '/admin/settings/system?tab=logs&file=' . rawurlencode($largestFile),
+                    'action_label' => 'System-Logs öffnen',
+                ];
+            }
+            $logSteps[] = [
+                'label'   => 'Log-Rotation sofort manuell via CLI anstoßen',
+                'command' => 'php bin/worker.php logs:rotate --force',
+                'note'    => 'Rotiert und komprimiert aktive *.log-Dateien unter storage/logs/ ohne Neustart von Apache/PHP (copytruncate).',
+            ];
+            $logSteps[] = [
+                'label'   => 'Docker-Worker-Status & Grenzwerte prüfen',
+                'command' => 'docker compose ps worker && docker compose logs --tail=50 worker',
+                'note'    => 'Stelle sicher, dass der Worker-Dienst läuft und LOG_MAX_SIZE_MB / LOG_MAX_FILES in .env passend konfiguriert sind.',
+            ];
             $items[] = [
                 'severity' => $logsStatus,
                 'category' => 'Dateisystem & Speicherplatz',
@@ -232,18 +252,7 @@ final class SystemHealthService
                     ? 'Protokollverzeichnis storage/logs/ kritisch groß'
                     : 'Ungewöhnlich große Protokolldateien unter storage/logs/',
                 'summary'  => "Aktuelle Log-Belegung: {$logsHuman} (größte aktive Datei: {$largestFile} mit {$largestSize}). Prüfe wiederkehrende Fehlermeldungen sowie den Hintergrund-Worker für die automatische Log-Rotation.",
-                'steps'    => [
-                    [
-                        'label'   => 'Log-Rotation sofort manuell anstoßen',
-                        'command' => 'php bin/worker.php logs:rotate --force',
-                        'note'    => 'Rotiert und komprimiert aktive *.log-Dateien unter storage/logs/ ohne Neustart von Apache/PHP (copytruncate).',
-                    ],
-                    [
-                        'label'   => 'Docker-Worker-Status & Grenzwerte prüfen',
-                        'command' => 'docker compose ps worker && docker compose logs --tail=50 worker',
-                        'note'    => 'Stelle sicher, dass der Worker-Dienst läuft und LOG_MAX_SIZE_MB / LOG_MAX_FILES in .env passend konfiguriert sind.',
-                    ],
-                ],
+                'steps'    => $logSteps,
             ];
         }
 

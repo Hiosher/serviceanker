@@ -194,6 +194,7 @@ return [
         'user__manage'                       => 'Benutzer anlegen, bearbeiten, sperren und Rollen zuweisen',
         'role__manage'                       => 'Rollen und Berechtigungs-Matrix verwalten',
         'system__settings'                   => 'Systemkonfiguration, SLA-Profile, Feiertage und Workflows verwalten',
+        'system__logs__view'                 => 'System-Logdateien unter storage/logs/ in der Web-GUI einsehen, durchsuchen und redaktiert herunterladen',
         'system__modules__manage'            => 'Module und Funktionsbereiche im Vier-Augen-Prinzip verwalten',
         'gdpr__execute'                      => 'DSGVO-Pseudonymisierung für Altdaten ausführen',
         'template__manage'                   => 'Ticket- und Service-Katalog-Vorlagen verwalten',

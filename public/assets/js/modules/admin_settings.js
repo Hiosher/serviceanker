@@ -1212,6 +1212,7 @@ function initTabsAndMaintenance() {
         window.history.replaceState({}, '', url.toString());
 
         updateMaintenancePolling();
+        document.dispatchEvent(new CustomEvent('sa:settings-tab-changed', { detail: { tab: tabKey } }));
     }
 
     document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {

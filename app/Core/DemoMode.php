@@ -48,6 +48,7 @@ final class DemoMode
     /** @var list<string> Berechtigungen, die im öffentlichen Demo-Modus niemals vergeben oder aktiv sein dürfen */
     private const FORBIDDEN_DEMO_PERMISSIONS = [
         'audit.view_ip',
+        'system.logs.view',
     ];
 
     /** @var list<string> Admin-Schnittstellen-, Webhook- & Verzeichnisdienst-Bereiche mit Schreibschutz im Demo-Modus */
@@ -103,6 +104,8 @@ final class DemoMode
         '/api/ldap/browse-groups',
         '/api/admin/llm/models',
         '/api/scim',
+        '/api/admin/logs',
+        '/admin/settings/system/logs',
     ];
 
     /**

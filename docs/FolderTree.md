@@ -61,6 +61,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ServiceCenterController.php
 │   │   │   ├── SlaProfileController.php
 │   │   │   ├── StatusController.php
+│   │   │   ├── SystemLogController.php
 │   │   │   ├── SystemSettingsController.php
 │   │   │   ├── TemplateController.php
 │   │   │   ├── UserController.php
@@ -92,6 +93,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ScimApiController.php
 │   │   │   ├── SmartSearchApiController.php
 │   │   │   ├── StatusApiController.php
+│   │   │   ├── SystemLogApiController.php
 │   │   │   ├── TemplateApiController.php
 │   │   │   ├── TicketAiApiController.php
 │   │   │   ├── TicketApiController.php
@@ -301,7 +303,12 @@ serviceanker/                       # Repository-Root
 │   │   ├── LinkTicketAssetDto.php
 │   │   ├── LocaleManifestDto.php
 │   │   ├── LocalizationSettingsDto.php
+│   │   ├── LogDirectoryDiagnosticDto.php
+│   │   ├── LogEntryDto.php
+│   │   ├── LogFileInfoDto.php
 │   │   ├── LoginRequestDto.php
+│   │   ├── LogReadRequestDto.php
+│   │   ├── LogReadResultDto.php
 │   │   ├── LogRotationConfigDto.php
 │   │   ├── LogRotationResultDto.php
 │   │   ├── Macro/
@@ -607,6 +614,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── LicenseModel.php
 │   │   ├── LlmProvider.php
 │   │   ├── LocationType.php
+│   │   ├── LogSeverity.php
 │   │   ├── MacroActionType.php
 │   │   ├── MailAuthCheckMode.php
 │   │   ├── MailPostProcessAction.php
@@ -1091,6 +1099,7 @@ serviceanker/                       # Repository-Root
 │       ├── SslCertificateService.php
 │       ├── StatusPageService.php
 │       ├── SystemHealthService.php
+│       ├── SystemLogService.php
 │       ├── TemplateManagementService.php
 │       ├── TicketAiAssistantService.php
 │       ├── TicketAutoCloseService.php
@@ -1304,6 +1313,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │   ├── 108_add_ticket_intake_snapshot.sql
+│   │   ├── 109_add_system_logs_permission.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1411,7 +1421,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
 │   │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
-│   │   │   └── 108_add_ticket_intake_snapshot.sql
+│   │   │   ├── 108_add_ticket_intake_snapshot.sql
+│   │   │   └── 109_add_system_logs_permission.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1519,7 +1530,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
 │   │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
-│   │   │   └── 108_add_ticket_intake_snapshot.sql
+│   │   │   ├── 108_add_ticket_intake_snapshot.sql
+│   │   │   └── 109_add_system_logs_permission.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1627,7 +1639,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 105_irm_internal_connector_dual_control_bridge.sql
 │   │       ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │       ├── 107_add_guided_incident_intake_and_ci_routing.sql
-│   │       └── 108_add_ticket_intake_snapshot.sql
+│   │       ├── 108_add_ticket_intake_snapshot.sql
+│   │       └── 109_add_system_logs_permission.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1824,6 +1837,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 125-irm-serviceanker-connector-dual-control-bridge.md
 │   │   ├── 126-locations-and-personal-ci-assignments.md
 │   │   ├── 127-guided-incident-intake-and-ci-routing.md
+│   │   ├── 128-web-gui-system-log-viewer.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1974,6 +1988,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
+│   │       │   ├── system_logs.js
 │   │       │   ├── table_viewport.js
 │   │       │   ├── theme.js
 │   │       │   ├── tickets.js
@@ -2147,6 +2162,7 @@ serviceanker/                       # Repository-Root
 │       ├── StateMachineTest.php
 │       ├── StatusPageTest.php
 │       ├── SystemHealthServiceTest.php
+│       ├── SystemLogViewerTest.php
 │       ├── SystemSettingsDocumentationIntegrationTest.php
 │       ├── SystemSettingsOrgPositionsFallbackTest.php
 │       ├── TableFullscreenModeTest.php
@@ -2237,6 +2253,8 @@ serviceanker/                       # Repository-Root
 │   │   │   └── index.php
 │   │   ├── settings/
 │   │   │   ├── documentation.php
+│   │   │   ├── partials/
+│   │   │   │   └── system_logs_tab.php
 │   │   │   ├── platform.php
 │   │   │   └── system.php
 │   │   ├── sla_profiles.php

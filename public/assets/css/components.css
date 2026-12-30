@@ -17985,6 +17985,460 @@ body.has-table-fullscreen .app-scroll-area {
     cursor: pointer;
 }
 
+/* =========================================================================
+ * HTTP-500 Fehler-Referenz-ID & Web-GUI System-Log-Viewer (F-128)
+ * ========================================================================= */
+
+.http-error-ref {
+    margin: 0 auto 1.25rem;
+    padding: 0.75rem 1rem;
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    text-align: center;
+}
+
+.http-error-ref-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.http-error-ref-code {
+    padding: 0.15rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.http-error-ref-hint {
+    line-height: 1.4;
+}
+
+.syslog-php-ini-code-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.syslog-php-ini-code {
+    flex: 1 1 260px;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    font-size: 0.82rem;
+    overflow-x: auto;
+}
+
+.syslog-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.syslog-workspace.is-syslog-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    background: var(--bg-surface);
+    padding: 1rem 1.25rem;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.syslog-workspace.is-syslog-fullscreen .syslog-viewport {
+    flex: 1 1 auto;
+    max-height: none;
+    height: 100%;
+}
+
+body.is-syslog-fullscreen-lock {
+    overflow: hidden;
+}
+
+.syslog-header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: var(--bg-surface-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+}
+
+.syslog-file-picker {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 240px;
+    flex: 1 1 280px;
+}
+
+.syslog-file-select {
+    max-width: 380px;
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+}
+
+.syslog-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.syslog-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.syslog-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.syslog-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.syslog-search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 240px;
+    min-width: 200px;
+}
+
+.syslog-search-icon {
+    position: absolute;
+    left: 0.6rem;
+    display: inline-flex;
+    color: var(--text-muted);
+    pointer-events: none;
+}
+
+.syslog-search-input {
+    padding-left: 2rem;
+    padding-right: 2rem;
+    width: 100%;
+}
+
+.syslog-search-clear {
+    position: absolute;
+    right: 0.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0.2rem;
+    border-radius: var(--radius-sm);
+}
+
+.syslog-search-clear:hover {
+    color: var(--text-main);
+    background: var(--bg-surface-hover);
+}
+
+.syslog-toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.syslog-segmented {
+    display: inline-flex;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--bg-surface);
+}
+
+.syslog-seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    padding: 0.35rem 0.65rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.syslog-seg-btn + .syslog-seg-btn {
+    border-left: 1px solid var(--border-color);
+}
+
+.syslog-seg-btn.is-active {
+    background: var(--primary-subtle);
+    color: var(--primary-text-strong);
+    font-weight: 600;
+}
+
+.syslog-live-btn.is-active,
+#syslog-wrap-toggle.is-active,
+#syslog-toggle-stacks-btn.is-active,
+#syslog-fullscreen-toggle.is-active {
+    background: var(--primary-subtle);
+    border-color: var(--primary-border);
+    color: var(--primary-text-strong);
+}
+
+.syslog-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    display: inline-block;
+}
+
+.syslog-live-btn.is-active .syslog-live-dot {
+    background: var(--success);
+    box-shadow: 0 0 0 3px var(--success-light);
+}
+
+.syslog-status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-elevated);
+}
+
+.syslog-status-left,
+.syslog-status-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.syslog-viewport {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    max-height: 62vh;
+    min-height: 260px;
+    overflow: auto;
+}
+
+.syslog-entries {
+    display: flex;
+    flex-direction: column;
+}
+
+.syslog-entry {
+    padding: 0.65rem 0.9rem;
+    border-bottom: 1px solid var(--border-color);
+    border-left: 4px solid var(--border-color);
+}
+
+.syslog-entry:last-child {
+    border-bottom: 0;
+}
+
+.syslog-entry.is-error {
+    border-left-color: var(--danger);
+    background: var(--danger-subtle);
+}
+
+.syslog-entry.is-warning {
+    border-left-color: var(--warning);
+    background: var(--warning-subtle);
+}
+
+.syslog-entry.is-notice {
+    border-left-color: var(--primary);
+}
+
+.syslog-entry.is-info {
+    border-left-color: var(--neutral-badge-bg);
+}
+
+.syslog-entry-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.syslog-entry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.syslog-entry-time,
+.syslog-entry-lines {
+    font-size: 0.78rem;
+}
+
+.syslog-entry-ref-btn {
+    border: 1px solid var(--danger-border);
+    background: var(--bg-surface);
+    color: var(--danger-text-strong);
+    border-radius: var(--radius-sm);
+    padding: 0.1rem 0.45rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.syslog-entry-ref-btn:hover {
+    background: var(--danger-light);
+}
+
+.syslog-entry-msg {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-main);
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.syslog-viewport.is-wrapped .syslog-entry-msg,
+.syslog-viewport.is-wrapped .syslog-stack-body,
+.syslog-viewport.is-wrapped .syslog-raw-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.syslog-stack {
+    margin-top: 0.45rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+}
+
+.syslog-stack-summary {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.syslog-stack-body {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.syslog-raw-list {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.syslog-raw-line {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    border-bottom: 1px solid var(--border-color);
+    border-left: 3px solid transparent;
+}
+
+.syslog-raw-line:last-child {
+    border-bottom: 0;
+}
+
+.syslog-raw-line.is-error {
+    border-left-color: var(--danger);
+    background: var(--danger-subtle);
+}
+
+.syslog-raw-line.is-warning {
+    border-left-color: var(--warning);
+    background: var(--warning-subtle);
+}
+
+.syslog-raw-line.is-notice {
+    border-left-color: var(--primary);
+}
+
+.syslog-raw-num {
+    padding: 0.25rem 0.55rem;
+    text-align: right;
+    color: var(--text-muted);
+    background: var(--bg-surface-elevated);
+    border-right: 1px solid var(--border-color);
+    user-select: none;
+}
+
+.syslog-raw-text {
+    padding: 0.25rem 0.75rem;
+    color: var(--text-main);
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.syslog-highlight {
+    background: var(--mark-bg);
+    color: var(--mark-text);
+    padding: 0 0.12rem;
+    border-radius: 2px;
+}
+
+.syslog-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0.4rem;
+    padding: 2.5rem 1.5rem;
+    color: var(--text-secondary);
+}
+
+.syslog-empty-icon {
+    color: var(--text-muted);
+}
+
+.syslog-load-older {
+    display: flex;
+    justify-content: center;
+    padding-top: 0.25rem;
+}
+
+
 
 
 

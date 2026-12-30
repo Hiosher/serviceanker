@@ -579,10 +579,15 @@ $router->get('/admin/csat', [CsatController::class, 'index'], [AuthMiddleware::c
 $router->get('/admin/csat/settings', [CsatController::class, 'settings'], [AuthMiddleware::class, 'can:system.settings', 'module:reporting_csat']);
 $router->post('/admin/csat/settings', [CsatController::class, 'saveSettings'], [AuthMiddleware::class, 'can:system.settings', 'module:reporting_csat']);
 
-// F-014 & F-099: Systemeinstellungen (Plattform & Oberfläche / Systembetrieb & Technik), Ticket-Statusübergänge & Legacy-Weiche
-$router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,system.modules.manage']);
+// F-014, F-099 & F-128: Systemeinstellungen (Plattform & Oberfläche / Systembetrieb & Technik inkl. System-Logs), Ticket-Statusübergänge & Legacy-Weiche
+$router->get('/admin/settings', [SystemSettingsController::class, 'index'], [AuthMiddleware::class, 'can:system.settings,irm.positions.manage,system.modules.manage,system.logs.view']);
 $router->get('/admin/settings/platform', [SystemSettingsController::class, 'platform'], [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
-$router->get('/admin/settings/system', [SystemSettingsController::class, 'system'], [AuthMiddleware::class, 'can:system.settings']);
+$router->get('/admin/settings/system', [SystemSettingsController::class, 'system'], [AuthMiddleware::class, 'can:system.settings,system.logs.view']);
+$router->get('/admin/settings/system/logs/download', [\App\Controllers\Admin\SystemLogController::class, 'download'], [AuthMiddleware::class, 'can:system.logs.view']);
+$router->post('/admin/settings/system/logs/rotate', [\App\Controllers\Admin\SystemLogController::class, 'rotate'], [AuthMiddleware::class, 'can:system.logs.view', 'can:system.settings']);
+$router->get('/api/admin/logs/files', [\App\Controllers\Api\SystemLogApiController::class, 'files'], [AuthMiddleware::class, 'can:system.logs.view']);
+$router->get('/api/admin/logs/entries', [\App\Controllers\Api\SystemLogApiController::class, 'entries'], [AuthMiddleware::class, 'can:system.logs.view']);
+$router->get('/api/admin/logs/tail', [\App\Controllers\Api\SystemLogApiController::class, 'tail'], [AuthMiddleware::class, 'can:system.logs.view']);
 $router->get('/admin/transitions', [SystemSettingsController::class, 'transitions'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
 $router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings/platform?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
 $router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings/platform?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);

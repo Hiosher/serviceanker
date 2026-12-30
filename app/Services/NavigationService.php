@@ -619,13 +619,13 @@ final class NavigationService
             }
         }
 
-        // F-065 & F-099: System & Betrieb (E-Mail, Status-Page, Datenschutz, Plattform & Oberfläche, Systembetrieb & Technik)
+        // F-065, F-099 & F-128: System & Betrieb (E-Mail, Status-Page, Datenschutz, Plattform & Oberfläche, Systembetrieb & Technik)
         $canSeeMail = $isAdmin || $this->can('mail.manage', 'mail_account.view', 'mail_account.manage', 'mail_monitor.view');
-        if ($isAdmin || $this->can('system.settings', 'system.modules.manage', 'gdpr.execute', 'service_status.manage') || $canSeeMail) {
+        if ($isAdmin || $this->can('system.settings', 'system.modules.manage', 'system.logs.view', 'gdpr.execute', 'service_status.manage') || $canSeeMail) {
             $isPlatformSettingsPage = str_starts_with($path, '/admin/settings/platform')
                 || ($path === '/admin/settings' && in_array($tab, ['', 'modules', 'appearance', 'localization', 'dashboard', 'documentation'], true));
             $isSystemSettingsPage = str_starts_with($path, '/admin/settings/system')
-                || ($path === '/admin/settings' && in_array($tab, ['system', 'maintenance', 'ssl', 'database'], true));
+                || ($path === '/admin/settings' && in_array($tab, ['system', 'maintenance', 'ssl', 'database', 'logs'], true));
             $items = [];
             if ($canSeeMail) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.email'), '/admin/mail', str_starts_with($path, '/admin/mail'));
@@ -639,8 +639,9 @@ final class NavigationService
             if ($this->can('system.settings', 'system.modules.manage')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.platform_settings'), '/admin/settings/platform', $isPlatformSettingsPage);
             }
-            if ($this->can('system.settings')) {
-                $items[] = new NavigationItemDto(Translator::trans('navigation.items.system_operations'), '/admin/settings/system', $isSystemSettingsPage);
+            if ($this->can('system.settings', 'system.logs.view')) {
+                $systemUrl = $this->can('system.settings') ? '/admin/settings/system' : '/admin/settings/system?tab=logs';
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.system_operations'), $systemUrl, $isSystemSettingsPage);
             }
             if ($items !== []) {
                 $groups[] = new NavigationGroupDto('administration', Translator::trans('navigation.groups.administration'), 'settings', $items,

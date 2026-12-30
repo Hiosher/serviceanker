@@ -52,6 +52,7 @@ use App\Services\MaintenanceModeService;
 use App\Services\ModuleManagementService;
 use App\Services\SslCertificateService;
 use App\Services\SystemHealthService;
+use App\Services\SystemLogService;
 use App\Services\TicketAutoCloseService;
 use App\Services\TicketFollowUpService;
 use App\Services\TicketStateMachine;
@@ -70,6 +71,7 @@ final class SystemSettingsController
     private BrandingService $brandingService;
     private DocumentationVisibilityService $documentationVisibilityService;
     private LocaleService $localeService;
+    private SystemLogService $systemLogService;
     private ?IrmRepository $irmRepository;
 
     public function __construct(
@@ -89,8 +91,10 @@ final class SystemSettingsController
         ?TicketAutoCloseService $ticketAutoCloseService = null,
         ?BrandingService $brandingService = null,
         ?TicketFollowUpService $ticketFollowUpService = null,
+        ?SystemLogService $systemLogService = null,
     ) {
         $this->systemHealthService            = $systemHealthService ?? new SystemHealthService();
+        $this->systemLogService               = $systemLogService ?? new SystemLogService();
         $this->maintenanceService             = $maintenanceService ?? new MaintenanceModeService(null, $auditLogger);
         $this->moduleService                  = $moduleService ?? new ModuleManagementService();
         $this->grantGeneratorService          = $grantGeneratorService ?? new DatabaseGrantGeneratorService();
@@ -166,6 +170,10 @@ final class SystemSettingsController
                 Response::redirect('/admin/settings/platform?tab=modules');
                 return;
             }
+            if (!DemoMode::isEnabled() && Session::hasPermission('system.logs.view')) {
+                Response::redirect('/admin/settings/system?tab=logs');
+                return;
+            }
             Response::redirect('/admin/settings/positions');
             return;
         }
@@ -173,7 +181,7 @@ final class SystemSettingsController
         $target = match ($tab) {
             'modules', 'appearance', 'localization', 'dashboard', 'documentation'
                 => '/admin/settings/platform?tab=' . $tab,
-            'system', 'maintenance', 'ssl', 'database'
+            'system', 'maintenance', 'ssl', 'database', 'logs'
                 => '/admin/settings/system?tab=' . $tab,
             'transitions'
                 => '/admin/transitions',
@@ -256,64 +264,106 @@ final class SystemSettingsController
     }
 
     /**
-     * Systemeinstellungen: Systembetrieb & Technik (Komponenten, Wartungsmodus, SSL/TLS, Datenbank) (F-099).
+     * Systemeinstellungen: Systembetrieb & Technik (Komponenten, Wartungsmodus, SSL/TLS, Datenbank, System-Logs) (F-099 / F-128).
      */
     public function system(Request $request): void
     {
-        $userId      = (int) Session::get('user_id', 0);
-        $allowedTabs = ['system', 'maintenance', 'ssl', 'database'];
-        $requested   = (string) $request->query('tab', 'system');
-        $activeTab   = in_array($requested, $allowedTabs, true) ? $requested : 'system';
-
-        try {
-            $sslSettings = $this->sslService?->getSettings() ?? new \App\DTOs\SslSettingsDto(
-                forceHttps: false,
-                hstsEnabled: false,
-                hstsMaxAge: 31536000,
-                hstsIncludeSubdomains: false,
-                hstsPreload: false,
-                certificateDetails: null,
-            );
-        } catch (Throwable $e) {
-            error_log('[SystemSettingsController] Fehler beim Laden der SSL-Einstellungen: ' . $e->getMessage());
-            $sslSettings = new \App\DTOs\SslSettingsDto(
-                forceHttps: false,
-                hstsEnabled: false,
-                hstsMaxAge: 31536000,
-                hstsIncludeSubdomains: false,
-                hstsPreload: false,
-                certificateDetails: null,
-            );
+        $userId = (int) Session::get('user_id', 0);
+        if ($userId <= 0) {
+            Response::abort($request, 403, Translator::trans('admin_settings.logs.error_forbidden'));
         }
 
-        try {
-            $serverSoftware = is_string($_SERVER['SERVER_SOFTWARE'] ?? null) ? $_SERVER['SERVER_SOFTWARE'] : null;
-            $systemHealth = $this->systemHealthService->getSystemHealth($serverSoftware);
-        } catch (Throwable $e) {
-            error_log('[SystemSettingsController] Fehler beim Laden des System-Health-Status: ' . $e->getMessage());
-            $systemHealth = [];
+        $canSystemSettings = Session::hasPermission('system.settings');
+        $canViewLogs = !DemoMode::isEnabled() && Session::hasPermission('system.logs.view');
+        if (!$canSystemSettings && !$canViewLogs) {
+            Response::abort($request, 403, Translator::trans('admin_settings.logs.error_forbidden'));
         }
 
-        try {
-            $maintenanceStatus = $this->maintenanceService->getReadinessStatus($userId);
-        } catch (Throwable $e) {
-            error_log('[SystemSettingsController] Fehler beim Laden des Wartungsstatus: ' . $e->getMessage());
-            $maintenanceStatus = [];
+        $allowedTabs = [];
+        if ($canSystemSettings) {
+            $allowedTabs = ['system', 'maintenance', 'ssl', 'database'];
+        }
+        if ($canViewLogs) {
+            $allowedTabs[] = 'logs';
         }
 
-        $migrationService = new \App\Services\DatabaseMigrationService();
-        $detectedDbEnv    = $this->grantGeneratorService->detectEnvironment((string) $request->server('SERVER_SOFTWARE', ''));
+        $defaultTab = $canSystemSettings ? 'system' : 'logs';
+        $requested = (string) $request->query('tab', $defaultTab);
+        $activeTab = in_array($requested, $allowedTabs, true) ? $requested : $defaultTab;
+
+        $sslSettings = new \App\DTOs\SslSettingsDto(
+            forceHttps: false,
+            hstsEnabled: false,
+            hstsMaxAge: 31536000,
+            hstsIncludeSubdomains: false,
+            hstsPreload: false,
+            certificateDetails: null,
+        );
+        $systemHealth = [];
+        $maintenanceStatus = [];
+        $dbInfo = [];
+        $dbHardening = null;
+        $detectedDbEnv = null;
+
+        if ($canSystemSettings) {
+            try {
+                $sslSettings = $this->sslService?->getSettings() ?? $sslSettings;
+            } catch (Throwable $e) {
+                error_log('[SystemSettingsController] Fehler beim Laden der SSL-Einstellungen: ' . $e->getMessage());
+            }
+
+            try {
+                $serverSoftware = is_string($_SERVER['SERVER_SOFTWARE'] ?? null) ? $_SERVER['SERVER_SOFTWARE'] : null;
+                $systemHealth = $this->systemHealthService->getSystemHealth($serverSoftware);
+            } catch (Throwable $e) {
+                error_log('[SystemSettingsController] Fehler beim Laden des System-Health-Status: ' . $e->getMessage());
+            }
+
+            try {
+                $maintenanceStatus = $this->maintenanceService->getReadinessStatus($userId);
+            } catch (Throwable $e) {
+                error_log('[SystemSettingsController] Fehler beim Laden des Wartungsstatus: ' . $e->getMessage());
+            }
+
+            $migrationService = new \App\Services\DatabaseMigrationService();
+            $dbInfo = $migrationService->getMaskedActiveDatabaseInfo();
+            $dbHardening = $this->grantGeneratorService->getHardeningStatus();
+            $detectedDbEnv = $this->grantGeneratorService->detectEnvironment((string) $request->server('SERVER_SOFTWARE', ''));
+        }
+
+        $logFiles = [];
+        $logSummary = ['total_bytes' => 0, 'total_human' => '0 B', 'active_count' => 0, 'archive_count' => 0, 'status' => 'ok'];
+        $logDiagnostic = null;
+        if ($canViewLogs) {
+            try {
+                $logFiles = $this->systemLogService->listFiles();
+                $logSummary = $this->systemLogService->getDirectorySummary();
+                $logDiagnostic = $this->systemLogService->getPhpErrorLogDiagnostic();
+            } catch (Throwable $e) {
+                error_log('[SystemSettingsController] Fehler beim Laden des Log-Verzeichnisses: ' . $e->getMessage());
+            }
+        }
 
         View::render('admin/settings/system', [
             'pageTitle'             => Translator::trans('admin_settings.settings.system_page_title'),
             'activeTab'             => $activeTab,
+            'canSystemSettings'     => $canSystemSettings,
+            'canViewLogs'           => $canViewLogs,
+            'canRotateLogs'         => $canViewLogs && $canSystemSettings && !Session::isReadOnlyRevisor() && !DemoMode::isEnabled(),
+            'isDemoMode'            => DemoMode::isEnabled(),
             'sslSettings'           => $sslSettings,
             'systemHealth'          => $systemHealth,
             'maintenanceStatus'     => $maintenanceStatus,
-            'dbInfo'                => $migrationService->getMaskedActiveDatabaseInfo(),
-            'dbHardening'           => $this->grantGeneratorService->getHardeningStatus(),
+            'dbInfo'                => $dbInfo,
+            'dbHardening'           => $dbHardening,
             'detectedDbEnvironment' => $detectedDbEnv,
             'dbEnvironments'        => DeploymentEnvironment::cases(),
+            'logFiles'              => $logFiles,
+            'logSummary'            => $logSummary,
+            'logDiagnostic'         => $logDiagnostic,
+            'logInitialFile'        => trim((string) $request->query('file', '')),
+            'logInitialQuery'       => trim((string) $request->query('q', '')),
+            'logInitialSeverity'    => trim((string) $request->query('severity', '')),
         ]);
     }
 

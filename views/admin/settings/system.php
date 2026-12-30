@@ -12,7 +12,19 @@ declare(strict_types=1);
  * @var \App\Enums\DeploymentEnvironment|null $detectedDbEnvironment
  * @var list<\App\Enums\DeploymentEnvironment>|null $dbEnvironments
  * @var string $activeTab
+ * @var bool|null $canSystemSettings
+ * @var bool|null $canViewLogs
+ * @var bool|null $canRotateLogs
+ * @var list<\App\DTOs\LogFileInfoDto>|null $logFiles
+ * @var array<string, mixed>|null $logSummary
+ * @var \App\DTOs\LogDirectoryDiagnosticDto|null $logDiagnostic
+ * @var string|null $logInitialFile
+ * @var string|null $logInitialQuery
+ * @var string|null $logInitialSeverity
  */
+$canSystemSettings = (bool) ($canSystemSettings ?? true);
+$canViewLogs = (bool) ($canViewLogs ?? false);
+$canRotateLogs = (bool) ($canRotateLogs ?? false);
 $cert   = $sslSettings->certificateDetails;
 $health = $systemHealth ?? [];
 
@@ -36,6 +48,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
 ?>
 <div class="card mb-lg" id="admin-settings-root" data-admin-settings>
     <div class="adm-set-tabs" role="tablist">
+        <?php if ($canSystemSettings): ?>
         <button type="button" class="tab-btn <?= $activeTab === 'system' ? 'active' : '' ?>" data-tab="tab-system">
             <?= svg_icon('server') ?> <?= _e('admin_settings.settings.tabs.system') ?>
         </button>
@@ -49,8 +62,15 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         <button type="button" class="tab-btn <?= $activeTab === 'database' ? 'active' : '' ?>" data-tab="tab-database">
             <?= svg_icon('database') ?> <?= _e('admin_settings.settings.tabs.database') ?>
         </button>
+        <?php endif; ?>
+        <?php if ($canViewLogs): ?>
+        <button type="button" class="tab-btn <?= $activeTab === 'logs' ? 'active' : '' ?>" data-tab="tab-logs">
+            <?= svg_icon('terminal') ?> <?= _e('admin_settings.settings.tabs.logs') ?>
+        </button>
+        <?php endif; ?>
     </div>
 
+    <?php if ($canSystemSettings): ?>
     <!-- TAB 1: KOMPONENTEN & LIFECYCLE-MONITORING                               -->
     <!-- ======================================================================= -->
     <div id="tab-system" class="tab-content adm-set-panel <?= $activeTab === 'system' ? 'active' : '' ?>">
@@ -116,6 +136,13 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                         <button type="button" class="btn btn-outline btn-sm" data-copy-text="<?= e((string) $step['command']) ?>">
                                                             <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
                                                         </button>
+                                                    </div>
+                                                <?php endif; ?>
+                                                <?php if (!empty($step['action_url']) && $canViewLogs): ?>
+                                                    <div class="mt-xs">
+                                                        <a href="<?= safe_href((string) $step['action_url']) ?>" class="btn btn-outline btn-sm">
+                                                            <?= svg_icon('terminal') ?> <?= e((string) ($step['action_label'] ?? __('admin_settings.logs.open_logs_btn'))) ?>
+                                                        </a>
                                                     </div>
                                                 <?php endif; ?>
                                                 <?php if (!empty($step['note'])): ?>
@@ -1440,4 +1467,9 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
     </div>
+    <?php endif; ?>
+
+    <?php if ($canViewLogs): ?>
+        <?php require __DIR__ . '/partials/system_logs_tab.php'; ?>
+    <?php endif; ?>
 </div>

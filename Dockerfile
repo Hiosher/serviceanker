@@ -185,19 +185,57 @@ done
 ROLE="${CONTAINER_ROLE:-app}"
 
 if [ "$ROLE" = "worker" ]; then
-    echo "⚙️  [ServiceAnker Worker] Starte Hintergrund-Worker-Schleife (UTC)..."
-    trap 'echo "🛑 [ServiceAnker Worker] Beende Worker..."; exit 0' SIGTERM SIGINT
+    WORKER_LOG_FILE="/var/www/html/storage/logs/worker.log"
+    log_worker() {
+        TS=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+        LINE="[${TS}] $*"
+        printf '%s\n' "$LINE"
+        if [ -d "/var/www/html/storage/logs" ] && [ ! -L "$WORKER_LOG_FILE" ] && [ -w "/var/www/html/storage/logs" ]; then
+            printf '%s\n' "$LINE" >> "$WORKER_LOG_FILE" 2>/dev/null || true
+        fi
+    }
+    run_worker_script() {
+        SCRIPT_PATH="$1"
+        SCRIPT_NAME="$2"
+        TMP_OUT=$(mktemp 2>/dev/null || true)
+        if [ -n "$TMP_OUT" ] && [ -f "$TMP_OUT" ]; then
+            if php "$SCRIPT_PATH" > "$TMP_OUT" 2>&1; then
+                RC=0
+            else
+                RC=$?
+            fi
+            if [ -s "$TMP_OUT" ]; then
+                TS=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+                while IFS= read -r out_line || [ -n "$out_line" ]; do
+                    LINE="[${TS}] [${SCRIPT_NAME}] ${out_line}"
+                    printf '%s\n' "$LINE"
+                    if [ -d "/var/www/html/storage/logs" ] && [ ! -L "$WORKER_LOG_FILE" ] && [ -w "/var/www/html/storage/logs" ]; then
+                        printf '%s\n' "$LINE" >> "$WORKER_LOG_FILE" 2>/dev/null || true
+                    fi
+                done < "$TMP_OUT"
+            fi
+            rm -f "$TMP_OUT"
+            if [ "$RC" -ne 0 ]; then
+                log_worker "[ERROR] Fehler in ${SCRIPT_NAME} (Exit-Code ${RC})"
+            fi
+        else
+            php "$SCRIPT_PATH" || log_worker "[ERROR] Fehler in ${SCRIPT_NAME}"
+        fi
+    }
+
+    log_worker "[ServiceAnker Worker] Starte Hintergrund-Worker-Schleife (UTC)..."
+    trap 'log_worker "[ServiceAnker Worker] Beende Worker..."; exit 0' SIGTERM SIGINT
 
     LAST_GDPR_RUN=0
     while true; do
         if [ -f "/var/www/html/storage/maintenance.flag" ]; then
-            echo "⏸️  [ServiceAnker Worker] Wartungsmodus aktiv (/storage/maintenance.flag) – überspringe Worker-Zyklus..."
+            log_worker "[ServiceAnker Worker] Wartungsmodus aktiv (/storage/maintenance.flag) – überspringe Worker-Zyklus..."
         else
             # Single Source of Truth: bezieht alle periodischen Jobs (inkl. Schwachstellen-Feeds, Scanner, SLA & Rekorrelation)
             # aus bin/worker.php list-periodic und startet sie als Shell-Subprozesse (kompatibel mit disable_functions=exec).
             PERIODIC_SCRIPTS=$(php /var/www/html/bin/worker.php list-periodic 2>/dev/null || true)
             if [ -z "$PERIODIC_SCRIPTS" ]; then
-                echo "⚠️  [ServiceAnker Worker] Konnte Job-Liste nicht aus bin/worker.php list-periodic lesen."
+                log_worker "[WARNING] [ServiceAnker Worker] Konnte Job-Liste nicht aus bin/worker.php list-periodic lesen."
             fi
             for script in $PERIODIC_SCRIPTS; do
                 if [ -f "/var/www/html/storage/maintenance.flag" ]; then
@@ -207,7 +245,7 @@ if [ "$ROLE" = "worker" ]; then
                     */*) continue ;;
                     cron_*.php|worker_*.php)
                         if [ -s "/var/www/html/cli/${script}" ]; then
-                            php "/var/www/html/cli/${script}" || echo "⚠️  Fehler in ${script}"
+                            run_worker_script "/var/www/html/cli/${script}" "${script}"
                         fi
                         ;;
                 esac
@@ -217,7 +255,7 @@ if [ "$ROLE" = "worker" ]; then
             WORKER_PROFILE_LOWER=$(printf '%s' "${WORKER_PROFILE:-all}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
             if [ "$WORKER_PROFILE_LOWER" != "fast" ] && [ ! -f "/var/www/html/storage/maintenance.flag" ] && [ $((NOW - LAST_GDPR_RUN)) -ge 86400 ]; then
                 if [ -s "/var/www/html/cli/cron_gdpr_cleanup.php" ]; then
-                    php "/var/www/html/cli/cron_gdpr_cleanup.php" || echo "⚠️  Fehler in cron_gdpr_cleanup.php"
+                    run_worker_script "/var/www/html/cli/cron_gdpr_cleanup.php" "cron_gdpr_cleanup.php"
                 fi
                 LAST_GDPR_RUN=$NOW
             fi

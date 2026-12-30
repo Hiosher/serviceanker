@@ -170,6 +170,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (document.querySelector('[data-admin-settings]')) {
         importModule('./modules/admin_settings.js').then((m) => m.initAdminSettings());
     }
+    if (document.querySelector('[data-system-logs="true"]')) {
+        importModule('./modules/system_logs.js').then((m) => m.initSystemLogs());
+    }
     if (
         document.getElementById('vulnerability-advisory-root')
         || document.getElementById('vulnerability-cockpit-root')
