@@ -1276,6 +1276,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   ├── 103_add_ticket_follow_ups.sql
 │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
+│   │   ├── 105_irm_internal_connector_dual_control_bridge.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1379,7 +1380,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 101_add_ticket_number_aliases.sql
 │   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   │   ├── 103_add_ticket_follow_ups.sql
-│   │   │   └── 104_add_irm_internal_serviceanker_connector.sql
+│   │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
+│   │   │   └── 105_irm_internal_connector_dual_control_bridge.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1483,7 +1485,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 101_add_ticket_number_aliases.sql
 │   │   │   ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │   │   ├── 103_add_ticket_follow_ups.sql
-│   │   │   └── 104_add_irm_internal_serviceanker_connector.sql
+│   │   │   ├── 104_add_irm_internal_serviceanker_connector.sql
+│   │   │   └── 105_irm_internal_connector_dual_control_bridge.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1587,7 +1590,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 101_add_ticket_number_aliases.sql
 │   │       ├── 102_reset_initial_ticket_customer_response_flag.sql
 │   │       ├── 103_add_ticket_follow_ups.sql
-│   │       └── 104_add_irm_internal_serviceanker_connector.sql
+│   │       ├── 104_add_irm_internal_serviceanker_connector.sql
+│   │       └── 105_irm_internal_connector_dual_control_bridge.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── .gitkeep
 │       ├── DatabaseSeeder.php
@@ -1781,6 +1785,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 122-ticket-follow-ups-and-reminders.md
 │   │   ├── 123-enterprise-scalability-quick-wins.md
 │   │   ├── 124-irm-internal-serviceanker-connector.md
+│   │   ├── 125-irm-serviceanker-connector-dual-control-bridge.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2034,6 +2039,7 @@ serviceanker/                       # Repository-Root
 │       ├── IdentityAndRightsManagementIrmTest.php
 │       ├── IrmCertificationScheduleTest.php
 │       ├── IrmCombinedCertificationAndSollCaptureTest.php
+│       ├── IrmDualControlBridgeTest.php
 │       ├── IrmInternalServiceAnkerConnectorTest.php
 │       ├── IrmPositionsMoverAndLeaverTest.php
 │       ├── IrmRequestRecipientFirstFilteringTest.php

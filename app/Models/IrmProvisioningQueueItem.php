@@ -36,6 +36,9 @@ final readonly class IrmProvisioningQueueItem
         public ?int $manualTicketId = null,
         public ?string $manualTicketNumber = null,
         public ?string $manualTicketStatus = null,
+        public ?int $permissionGrantRequestId = null,
+        public ?string $permissionGrantStatus = null,
+        public ?int $requestedByUserId = null,
     ) {}
 
     /**
@@ -80,6 +83,15 @@ final readonly class IrmProvisioningQueueItem
                 : null,
             manualTicketNumber: isset($data['manual_ticket_number']) && $data['manual_ticket_number'] !== null ? (string) $data['manual_ticket_number'] : null,
             manualTicketStatus: isset($data['manual_ticket_status']) && $data['manual_ticket_status'] !== null ? (string) $data['manual_ticket_status'] : null,
+            permissionGrantRequestId: isset($data['permission_grant_request_id']) && $data['permission_grant_request_id'] !== null && (int) $data['permission_grant_request_id'] > 0
+                ? (int) $data['permission_grant_request_id']
+                : null,
+            permissionGrantStatus: isset($data['permission_grant_status']) && $data['permission_grant_status'] !== null && (string) $data['permission_grant_status'] !== ''
+                ? (string) $data['permission_grant_status']
+                : null,
+            requestedByUserId: isset($data['requested_by_user_id']) && $data['requested_by_user_id'] !== null && (int) $data['requested_by_user_id'] > 0
+                ? (int) $data['requested_by_user_id']
+                : null,
         );
     }
 }

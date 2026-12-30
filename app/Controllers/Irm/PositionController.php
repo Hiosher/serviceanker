@@ -122,12 +122,18 @@ final readonly class PositionController
 
         // Eindeutige Anwendungen (CIs) für den Sollkonzept-Filter sowie Änderungshistorie aus audit_logs (F-100)
         $blueprintCis = [];
+        $privilegedServiceAnkerEntitlementIds = [];
         foreach ($allEntitlements as $ent) {
             if (!isset($blueprintCis[$ent->ciId])) {
                 $blueprintCis[$ent->ciId] = $ent->ciName ?? ('#' . $ent->ciId);
             }
+            if ($this->irmService->isPrivilegedServiceAnkerEntitlement($ent)) {
+                $privilegedServiceAnkerEntitlementIds[] = $ent->id;
+            }
         }
         asort($blueprintCis, SORT_NATURAL | SORT_FLAG_CASE);
+
+        $isSystemAdmin = !Session::isReadOnlyRevisor() && $this->isCurrentActorSystemAdmin();
 
         $blueprintHistory = [];
         if ($isIrmEnabled) {
@@ -151,8 +157,10 @@ final readonly class PositionController
             'assignedUsers'         => $assignedUsers,
             'sollEntitlements'      => $sollEntitlements,
             'allEntitlements'       => $allEntitlements,
-            'blueprintCis'          => $blueprintCis,
-            'blueprintHistory'      => $blueprintHistory,
+            'blueprintCis'                         => $blueprintCis,
+            'blueprintHistory'                     => $blueprintHistory,
+            'privilegedServiceAnkerEntitlementIds' => $privilegedServiceAnkerEntitlementIds,
+            'isSystemAdmin'                        => $isSystemAdmin,
             'allUsers'              => $allUsers,
             'activeUsers'           => $activeUsers,
             'supervisor'            => $supervisor,
@@ -505,14 +513,18 @@ final readonly class PositionController
 
         try {
             $this->irmService->syncPositionEntitlements(
-                positionId:     $positionId,
-                entitlementIds: $entitlementIds,
-                actorUserId:    $actorUserId,
-                ipAddress:      $request->ip(),
-                userAgent:      $request->userAgent(),
-                comment:        $comment,
+                positionId:         $positionId,
+                entitlementIds:     $entitlementIds,
+                actorUserId:        $actorUserId,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+                comment:            $comment,
+                actorIsSystemAdmin: !Session::isReadOnlyRevisor() && $this->isCurrentActorSystemAdmin(),
             );
             Session::flash('success', Translator::trans('irm.messages.position_blueprint_updated'));
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

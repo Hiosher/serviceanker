@@ -6,11 +6,15 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\DemoMode;
 use App\Core\Translator;
+use App\DTOs\CreateIrmEntitlementDto;
 use App\DTOs\CreateServiceAnkerLiveSnapshotDto;
 use App\DTOs\CreateTargetSystemSnapshotDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\Enums\IrmProvisioningType;
 use App\Enums\IrmQueueAction;
+use App\Enums\IrmQueueStatus;
+use App\Enums\IrmRiskLevel;
 use App\Enums\ServiceCenterMemberRole;
 use App\Enums\UserRole;
 use App\Exceptions\AuthorizationException;
@@ -26,6 +30,7 @@ use App\Repositories\CustomGroupRepository;
 use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\IrmTargetSystemRepository;
+use App\Repositories\PermissionGrantRequestRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserDeputyRepository;
@@ -36,23 +41,26 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Nativer In-Process-Konnektor für ServiceAnker selbst im Identity & Rights Management (F-124).
+ * Nativer In-Process-Konnektor für ServiceAnker selbst im Identity & Rights Management (F-124 / F-125).
  *
  * Architektur- & Sicherheits-Invarianten:
  * - Provisioniert ServiceAnker-interne Berechtigungen (`role:<slug>`, `service_center:<slug>:agent|lead`,
  *   `group:<slug>`) direkt in-process ohne HTTP-Loopback, ohne API-Tokens und ohne SSRF-Ausnahmen.
- * - Fail-Closed 4AP-Schutz (`.agents/rules/security_guidelines.md`, F-042/F-070): Privilegierte Rollen
- *   (`RoleService::isRolePrivileged()`, inkl. `admin`, `revisor` und Dual-Control-Berechtigungen) sowie
- *   bestehende privilegierte Benutzerkonten sind für automatisierte Rollen-Provisionierung strikt gesperrt;
- *   `UserService::MIN_ACTIVE_ADMINS` und `DemoMode::assertDemoAccountMutable()` werden stets gewahrt.
+ * - Bidirektionale 4AP-Brücke (F-125, `.agents/rules/security_guidelines.md`, F-042/F-070):
+ *   - Privilegierte/4AP-Rollen (`RoleService::isRolePrivileged()`) sind im Zielkatalog enthalten; ein
+ *     `GRANT` ändert `users.role_id` jedoch niemals direkt, sondern legt einen `PermissionGrantRequest`
+ *     (`ROLE_ASSIGNMENT`) unter `/admin/roles` an (oder verknüpft sich mit einem offenen Antrag), sofern
+ *     der Zielbenutzer die Rolle nicht bereits idempotent innehat.
+ *   - Reguläre Rollen-`GRANT`s dürfen ein bereits privilegiertes Konto niemals stillschweigend herabstufen.
+ *   - `REVOKE` (inkl. 4AP-Rollen) storniert etwaige offene `PermissionGrantRequest`s + wartende `GRANT`-Jobs
+ *     und entzieht aktive Rollen sofort unter strikter Wahrung von `UserService::MIN_ACTIVE_ADMINS = 2`
+ *     (Pre- & In-TX-Post-Check), `DemoMode::assertDemoAccountMutable()` und SA-M02-Stellvertreter-Entzug.
  * - 1:1-Rollen-Konfliktschutz: `GRANT` bricht bei einer bereits bestehenden anderen aktiven IRM-Rolle ab;
- *   `REVOKE` fällt auf eine verbleibende aktive nicht-privilegierte IRM-Rolle oder `'requester'` zurück
- *   (inkl. Deaktivierung aktiver Stellvertretungen nach SA-M02).
+ *   `REVOKE` fällt auf eine verbleibende aktive nicht-privilegierte IRM-Rolle oder `'requester'` zurück.
  * - Service-Center-Provenienz (`source = 'irm'`): Hierarchisches Upgrade (`agent` -> `lead`) und
  *   quellentreues Downgrade/Entfernen ohne Beschädigung manueller oder IdP-synchronisierter Zuweisungen.
- * - Live-Ist-Snapshot (`/irm/actual-entitlements`): Strikt auf echte Systemadministratoren
- *   (`role_slug === 'admin'`) begrenzt (Schutz vertraulicher Service-Center), erfasst vollständige
- *   Ist-Zuweisungen inkl. manueller/LDAP-/4AP-Rechte für lückenlose Wildwuchs-Erkennung.
+ * - Live-Ist-Snapshot (`/irm/actual-entitlements`) & 1-Klick-Katalog-Sync: Strikt auf echte
+ *   Systemadministratoren (`role_slug === 'admin'`) begrenzt.
  */
 final readonly class IrmServiceAnkerConnectorService
 {
@@ -75,6 +83,7 @@ final readonly class IrmServiceAnkerConnectorService
         private AuditLoggerService $auditLogger,
         private ClockInterface $clock,
         private ?UserDeputyRepository $userDeputyRepository = null,
+        private ?PermissionGrantRequestRepository $permissionGrantRequestRepository = null,
     ) {}
 
     // =========================================================================
@@ -136,11 +145,18 @@ final readonly class IrmServiceAnkerConnectorService
     }
 
     /**
-     * Validiert Syntax, Existenz, Aktivstatus und 4AP-Zulässigkeit eines ServiceAnker-Ziels.
+     * Validiert Syntax, Existenz, Aktivstatus und 4AP-Kennzeichnung eines ServiceAnker-Ziels.
      *
-     * @return array{kind: 'role'|'service_center'|'group', slug: string, member_role: ?string, canonical: string, label: string}
+     * @return array{
+     *     kind: 'role'|'service_center'|'group',
+     *     slug: string,
+     *     member_role: ?string,
+     *     canonical: string,
+     *     label: string,
+     *     requires_dual_control: bool
+     * }
      */
-    public function validateTargetOrFail(string $rawTarget, bool $allowPrivilegedRoles = false): array
+    public function validateTargetOrFail(string $rawTarget, bool $allowPrivilegedRoles = true): array
     {
         $parsed = $this->parseTarget($rawTarget);
 
@@ -151,14 +167,18 @@ final readonly class IrmServiceAnkerConnectorService
                     'slug' => $parsed['slug'],
                 ]));
             }
-            if (!$allowPrivilegedRoles && $this->roleService->isRolePrivileged($role)) {
+            $isPrivileged = $this->roleService->isRolePrivileged($role);
+            if (!$allowPrivilegedRoles && $isPrivileged) {
                 throw new ValidationException(Translator::trans('irm.internal_connector.validation_role_privileged_blocked', [
                     'name' => $role->name,
                     'slug' => $role->slug,
                 ]));
             }
 
-            return $parsed + ['label' => $role->name];
+            return $parsed + [
+                'label'                 => $role->name,
+                'requires_dual_control' => $isPrivileged,
+            ];
         }
 
         if ($parsed['kind'] === 'service_center') {
@@ -172,7 +192,10 @@ final readonly class IrmServiceAnkerConnectorService
                 ? Translator::trans('irm.internal_connector.member_role_lead')
                 : Translator::trans('irm.internal_connector.member_role_agent');
 
-            return $parsed + ['label' => $center->name . ' (' . $roleLabel . ')'];
+            return $parsed + [
+                'label'                 => $center->name . ' (' . $roleLabel . ')',
+                'requires_dual_control' => false,
+            ];
         }
 
         $group = $this->customGroupRepository->findBySlug($parsed['slug']);
@@ -182,15 +205,45 @@ final readonly class IrmServiceAnkerConnectorService
             ]));
         }
 
-        return $parsed + ['label' => $group->name];
+        return $parsed + [
+            'label'                 => $group->name,
+            'requires_dual_control' => false,
+        ];
+    }
+
+    /**
+     * Prüft, ob ein ServiceAnker-Ziel eine privilegierte bzw. 4AP-geschützte RBAC-Rolle adressiert (F-125).
+     */
+    public function isPrivilegedRoleTarget(string $rawTarget): bool
+    {
+        try {
+            $parsed = $this->parseTarget($rawTarget);
+        } catch (Throwable) {
+            return false;
+        }
+
+        if ($parsed['kind'] !== 'role') {
+            return false;
+        }
+
+        if (in_array($parsed['slug'], ['admin', 'revisor'], true)) {
+            return true;
+        }
+
+        $role = $this->roleRepository->findBySlug($parsed['slug']);
+        if ($role === null) {
+            return false;
+        }
+
+        return $this->roleService->isRolePrivileged($role);
     }
 
     /**
      * Liefert die kuratierten Auswahllisten für das strukturierte Ziel-Dropdown unter `/irm/entitlements`.
-     * Privilegierte/4AP-Rollen werden bewusst ausgeschlossen.
+     * Privilegierte/4AP-Rollen werden seit F-125 vollständig mit `[4AP]`-Kennzeichnung eingeschlossen.
      *
      * @return array{
-     *     roles: list<array{target: string, slug: string, label: string}>,
+     *     roles: list<array{target: string, slug: string, label: string, requires_dual_control: bool}>,
      *     service_centers: list<array{target: string, slug: string, member_role: string, label: string, is_confidential: bool}>,
      *     groups: list<array{target: string, slug: string, label: string}>
      * }
@@ -198,14 +251,14 @@ final readonly class IrmServiceAnkerConnectorService
     public function listAvailableTargets(): array
     {
         $roles = [];
+        $dualControlTag = Translator::trans('irm.internal_connector.dual_control_tag');
         foreach ($this->roleRepository->findAll() as $role) {
-            if ($this->roleService->isRolePrivileged($role)) {
-                continue;
-            }
+            $isPrivileged = $this->roleService->isRolePrivileged($role);
             $roles[] = [
-                'target' => self::TARGET_PREFIX_ROLE . strtolower($role->slug),
-                'slug'   => strtolower($role->slug),
-                'label'  => $role->name . ' (' . $role->slug . ')',
+                'target'                => self::TARGET_PREFIX_ROLE . strtolower($role->slug),
+                'slug'                  => strtolower($role->slug),
+                'label'                 => $role->name . ' (' . $role->slug . ')' . ($isPrivileged ? ' ' . $dualControlTag : ''),
+                'requires_dual_control' => $isPrivileged,
             ];
         }
 
@@ -291,6 +344,7 @@ final readonly class IrmServiceAnkerConnectorService
         $targets = $this->listAvailableTargets();
         $ciEntitlements = $this->irmRepository->findEntitlementsByCiId($connector->ciId, onlyActive: true);
         $checkedCount = 0;
+        $dualControlCount = 0;
         $invalidDetails = [];
 
         foreach ($ciEntitlements as $ent) {
@@ -302,7 +356,10 @@ final readonly class IrmServiceAnkerConnectorService
                 ? $ent->provisioningTarget
                 : $ent->identifier;
             try {
-                $this->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+                $validated = $this->validateTargetOrFail($rawTarget, allowPrivilegedRoles: true);
+                if ($validated['requires_dual_control']) {
+                    $dualControlCount++;
+                }
             } catch (Throwable $e) {
                 $invalidDetails[] = sprintf('%s (%s): %s', $ent->name, $rawTarget, $e->getMessage());
             }
@@ -324,6 +381,7 @@ final readonly class IrmServiceAnkerConnectorService
         $summary = Translator::trans('irm.internal_connector.test_ok_summary', [
             'ci'           => $ci->name,
             'entitlements' => (string) $checkedCount,
+            'dual_control' => (string) $dualControlCount,
             'roles'        => (string) count($targets['roles']),
             'centers'      => (string) (int) (count($targets['service_centers']) / 2),
             'groups'       => (string) count($targets['groups']),
@@ -445,20 +503,9 @@ final readonly class IrmServiceAnkerConnectorService
             ]));
         }
 
-        // Fail-Closed 4AP-Schutz: Privilegierte Rollen dürfen niemals automatisiert vergeben oder entzogen werden
-        if ($this->roleService->isRolePrivileged($targetRole)) {
-            throw new RuntimeException(Translator::trans('irm.internal_connector.validation_role_privileged_blocked', [
-                'name' => $targetRole->name,
-                'slug' => $targetRole->slug,
-            ]));
-        }
-
+        $isTargetPrivileged = $this->roleService->isRolePrivileged($targetRole);
         $currentRole = $this->roleRepository->findById($user->roleId);
-        if ($this->isPrivilegedUserAccount($user, $currentRole)) {
-            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_privileged_account_blocked', [
-                'username' => $user->username,
-            ]));
-        }
+        $isCurrentPrivileged = $this->isPrivilegedUserAccount($user, $currentRole);
 
         $now = $this->clock->now();
         $isExternalAuth = in_array(strtolower($user->authSource), ['ldap', 'scim', 'oidc'], true);
@@ -470,12 +517,20 @@ final readonly class IrmServiceAnkerConnectorService
                 ]));
             }
 
+            // Schutz bestehender privilegierter Konten: Ein regulärer (nicht-4AP) GRANT darf
+            // ein bestehendes privilegiertes Konto niemals stillschweigend herabstufen.
+            if (!$isTargetPrivileged && $isCurrentPrivileged) {
+                throw new RuntimeException(Translator::trans('irm.internal_connector.exec_privileged_account_blocked', [
+                    'username' => $user->username,
+                ]));
+            }
+
             DemoMode::assertDemoAccountMutable($user->username, 'die IRM-Rollen-Provisionierung');
 
             // 1:1-Konfliktschutz: Besteht bereits eine andere aktive IRM-Rolle auf diesem CI, nicht still überschreiben
             $otherRoleSlugs = $this->findOtherActiveIrmRoleSlugs(
-                userId:                  $user->id,
-                ciId:                    (int) $connector->ciId,
+                userId:                   $user->id,
+                ciId:                     (int) $connector->ciId,
                 excludeUserEntitlementId: $item->userEntitlementId,
             );
             foreach ($otherRoleSlugs as $otherSlug) {
@@ -488,6 +543,97 @@ final readonly class IrmServiceAnkerConnectorService
                 }
             }
 
+            // 4AP-Rollen-Brücke (F-125): Niemals direkt `users.role_id` setzen, außer der Benutzer
+            // besitzt exakt diese 4AP-Rolle bereits (Idempotenz bei Erstaufbau des Sollkonzepts).
+            if ($isTargetPrivileged) {
+                if ($user->roleId === $targetRole->id) {
+                    $details = [
+                        'status'           => 'completed',
+                        'action'           => 'grant',
+                        'changed'          => false,
+                        'already_assigned' => true,
+                        'dual_control'     => true,
+                        'old_role_slug'    => $user->roleSlug,
+                        'new_role_slug'    => $targetRole->slug,
+                        'auth_source'      => $user->authSource,
+                    ];
+
+                    $this->auditLogger->record(new RecordAuditLogDto(
+                        actorUserId: null,
+                        entityType:  'user',
+                        entityId:    $user->id,
+                        action:      'irm_internal_role_granted',
+                        oldValues:   ['role_id' => $user->roleId, 'role_slug' => $user->roleSlug],
+                        newValues:   $details + ['queue_item_id' => $item->id],
+                        ipAddress:   '127.0.0.1',
+                        userAgent:   'CLI/IrmInternalConnector',
+                    ));
+
+                    return $details;
+                }
+
+                $grantRepo = $this->grantRequestRepo();
+                $existingGrant = $grantRepo->findPendingRoleAssignmentByRoleAndUser($targetRole->id, $user->id);
+
+                if ($existingGrant !== null) {
+                    $grantRequestId = $existingGrant->id;
+                    $requestedByUserId = $existingGrant->requestedByUserId;
+                    $reusedExisting = true;
+                } else {
+                    // Erstauge aus dem Queue-Auftrag; Fallback auf Ziel-Benutzer (erfüllt NOT NULL FK und verhindert Selbstfreigabe)
+                    $requestedByUserId = ($item->requestedByUserId !== null && $item->requestedByUserId > 0)
+                        ? $item->requestedByUserId
+                        : $user->id;
+
+                    $reason = Translator::trans('irm.internal_connector.dual_control_grant_reason', [
+                        'queue_id'    => (string) $item->id,
+                        'entitlement' => (string) ($item->entitlementName ?? $targetRole->name),
+                        'role'        => $targetRole->name,
+                        'slug'        => $targetRole->slug,
+                    ]);
+
+                    $grantRequestId = $grantRepo->insertRoleAssignment(
+                        new RequestRoleAssignmentGrantDto(
+                            roleId:            $targetRole->id,
+                            targetUserId:      $user->id,
+                            requestedByUserId: $requestedByUserId,
+                            reason:            $reason,
+                        ),
+                        $now,
+                    );
+                    $reusedExisting = false;
+                }
+
+                $details = [
+                    'status'                      => 'awaiting_approval',
+                    'action'                      => 'grant',
+                    'changed'                     => false,
+                    'dual_control'                => true,
+                    'permission_grant_request_id' => $grantRequestId,
+                    'reused_existing_grant'       => $reusedExisting,
+                    'requested_by_user_id'        => $requestedByUserId,
+                    'old_role_slug'               => $user->roleSlug,
+                    'target_role_slug'            => $targetRole->slug,
+                    'auth_source'                 => $user->authSource,
+                ];
+                if ($isExternalAuth) {
+                    $details['external_auth_warning'] = 'Rolle kann bei aktivem LDAP-/SCIM-Gruppenmapping erneut synchronisiert werden.';
+                }
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $item->requestedByUserId,
+                    entityType:  'user',
+                    entityId:    $user->id,
+                    action:      'irm_internal_role_dual_control_requested',
+                    oldValues:   ['role_id' => $user->roleId, 'role_slug' => $user->roleSlug],
+                    newValues:   $details + ['queue_item_id' => $item->id],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/IrmInternalConnector',
+                ));
+
+                return $details;
+            }
+
             $changed = $user->roleId !== $targetRole->id;
             if ($changed) {
                 $this->userRepository->updateUserRole($user->id, $targetRole->id, $now);
@@ -497,8 +643,10 @@ final readonly class IrmServiceAnkerConnectorService
             }
 
             $details = [
+                'status'        => 'completed',
                 'action'        => 'grant',
                 'changed'       => $changed,
+                'dual_control'  => false,
                 'old_role_slug' => $user->roleSlug,
                 'new_role_slug' => $targetRole->slug,
                 'auth_source'   => $user->authSource,
@@ -521,25 +669,33 @@ final readonly class IrmServiceAnkerConnectorService
             return $details;
         }
 
-        // REVOKE
+        // REVOKE (sofort wirksam, inkl. 4AP-Rollen unter MIN_ACTIVE_ADMINS-Schutz & Auto-Stornierung offener Anträge)
         if ($user->isAnonymized) {
             return [
+                'status'  => 'completed',
                 'action'  => 'revoke',
                 'changed' => false,
                 'reason'  => 'user_anonymized',
             ];
         }
 
+        // Etwaige noch offene 4AP-Anträge & wartende GRANT-Jobs für diese Rolle/Zuweisung sofort stornieren,
+        // damit ein späterer Klick unter `/admin/roles` keinen ausgeschiedenen Benutzer mehr hochstufen kann.
+        $cancelledGrantIds = $this->cancelAwaitingGrantsOnRevoke($item, $user, $targetRole, $isTargetPrivileged, $now);
+
         if ($user->roleId !== $targetRole->id) {
             $details = [
-                'action'           => 'revoke',
-                'changed'          => false,
-                'current_role_slug' => $user->roleSlug,
-                'revoked_slug'     => $targetRole->slug,
-                'reason'           => 'role_already_different',
+                'status'                      => 'completed',
+                'action'                      => 'revoke',
+                'changed'                     => false,
+                'dual_control'                => $isTargetPrivileged,
+                'current_role_slug'           => $user->roleSlug,
+                'revoked_slug'                => $targetRole->slug,
+                'cancelled_grant_request_ids' => $cancelledGrantIds,
+                'reason'                      => $cancelledGrantIds !== [] ? 'pending_grant_cancelled' : 'role_already_different',
             ];
             $this->auditLogger->record(new RecordAuditLogDto(
-                actorUserId: null,
+                actorUserId: $item->requestedByUserId,
                 entityType:  'user',
                 entityId:    $user->id,
                 action:      'irm_internal_role_revoked',
@@ -553,7 +709,7 @@ final readonly class IrmServiceAnkerConnectorService
 
         DemoMode::assertDemoAccountMutable($user->username, 'den IRM-Rollen-Entzug');
 
-        // Defense-in-Depth gegen Admin-Lockout
+        // Pre-Check gegen Admin-Lockout (4AP-Mindestbestand)
         if ($user->isSystemAdmin() && $user->isActive && $this->userRepository->countActiveAdmins() <= UserService::MIN_ACTIVE_ADMINS) {
             throw new RuntimeException(Translator::trans('irm.internal_connector.exec_min_admins_blocked'));
         }
@@ -567,24 +723,36 @@ final readonly class IrmServiceAnkerConnectorService
 
         $this->userRepository->updateUserRole($user->id, $fallbackRole->id, $now);
 
-        // SA-M02: Bei Abstufung auf Requester aktive Stellvertretungen sofort deaktivieren
-        if ($fallbackRole->baseRole === UserRole::REQUESTER || strtolower($fallbackRole->slug) === 'requester') {
+        // SA-M03: In-TX Post-Check gegen parallele Admin-Herabstufung (TOCTOU-Schutz)
+        if ($user->isSystemAdmin() && $user->isActive && $this->userRepository->countActiveAdmins() < UserService::MIN_ACTIVE_ADMINS) {
+            throw new RuntimeException(Translator::trans('irm.internal_connector.exec_min_admins_blocked'));
+        }
+
+        // SA-M02: Bei Abstufung auf Requester oder Revisor aktive Stellvertretungen sofort deaktivieren
+        if (
+            $fallbackRole->baseRole === UserRole::REQUESTER
+            || $fallbackRole->baseRole === UserRole::REVISOR
+            || in_array(strtolower($fallbackRole->slug), ['requester', 'revisor'], true)
+        ) {
             $this->deactivateDeputiesOnDowngrade($user->id, $now);
         }
 
         $details = [
-            'action'            => 'revoke',
-            'changed'           => true,
-            'old_role_slug'     => $user->roleSlug,
-            'new_role_slug'     => $fallbackRole->slug,
-            'auth_source'       => $user->authSource,
+            'status'                      => 'completed',
+            'action'                      => 'revoke',
+            'changed'                     => true,
+            'dual_control'                => $isTargetPrivileged,
+            'old_role_slug'               => $user->roleSlug,
+            'new_role_slug'               => $fallbackRole->slug,
+            'cancelled_grant_request_ids' => $cancelledGrantIds,
+            'auth_source'                 => $user->authSource,
         ];
         if ($isExternalAuth) {
             $details['external_auth_warning'] = 'Rolle kann bei aktivem LDAP-/SCIM-Gruppenmapping erneut synchronisiert werden.';
         }
 
         $this->auditLogger->record(new RecordAuditLogDto(
-            actorUserId: null,
+            actorUserId: $item->requestedByUserId,
             entityType:  'user',
             entityId:    $user->id,
             action:      'irm_internal_role_revoked',
@@ -1037,8 +1205,281 @@ final readonly class IrmServiceAnkerConnectorService
     }
 
     // =========================================================================
-    // 5. Interne Hilfsmethoden (4AP, Fallback-Rolle, Stellvertretung)
+    // 5. 1-Klick-Katalog-Sync für das vollständige ServiceAnker-Soll (F-125)
     // =========================================================================
+
+    /**
+     * Übernimmt alle noch fehlenden ServiceAnker-Berechtigungen (RBAC-Rollen inkl. 4AP,
+     * aktive Service-Center als Bearbeiter & Teamleitung, aktive benutzerdefinierte Gruppen)
+     * idempotent und atomar in den IRM-Katalog des am System-Konnektor gebundenen CIs.
+     *
+     * Sicherheitsinvariante: Strikt exklusiv für Systemadministratoren (`$actorIsSystemAdmin === true`).
+     *
+     * @return array{created: int, skipped: int, ci_id: int, ci_name: string, created_targets: list<string>}
+     */
+    public function syncMissingCatalogEntitlements(
+        int $actorUserId,
+        bool $actorIsSystemAdmin,
+        string $ipAddress = '127.0.0.1',
+        string $userAgent = 'CLI/Web',
+    ): array {
+        if ($actorUserId <= 0 || !$actorIsSystemAdmin) {
+            throw new AuthorizationException(Translator::trans('irm.internal_connector.catalog_sync_admin_only'), 403);
+        }
+
+        $connector = $this->connectorRepository->findInternalServiceAnker();
+        if ($connector === null || $connector->ciId === null || $connector->ciId <= 0) {
+            throw new ValidationException(Translator::trans('irm.internal_connector.validation_connector_unbound'));
+        }
+
+        $ciId = $connector->ciId;
+        $ci = $this->cmdbRepository->findById($ciId);
+        if ($ci === null) {
+            throw new NotFoundException(Translator::trans('irm.connectors.validation_ci_not_found', ['id' => $ciId]));
+        }
+
+        // Bestehende Ziele (provisioning_target und identifier) case-insensitive indizieren
+        $existingKeys = [];
+        foreach ($this->irmRepository->findEntitlementsByCiId($ciId, onlyActive: false) as $ent) {
+            if ($ent->provisioningTarget !== null && trim($ent->provisioningTarget) !== '') {
+                $existingKeys[strtolower(trim($ent->provisioningTarget))] = true;
+            }
+            if (trim($ent->identifier) !== '') {
+                $existingKeys[strtolower(trim($ent->identifier))] = true;
+            }
+        }
+
+        $candidates = [];
+
+        // 1. Alle RBAC-Rollen (inkl. 4AP-Rollen)
+        foreach ($this->roleRepository->findAll() as $role) {
+            $slug = strtolower(trim($role->slug));
+            $canonical = self::TARGET_PREFIX_ROLE . $slug;
+            $isPrivileged = $this->roleService->isRolePrivileged($role);
+            $risk = $isPrivileged
+                ? IrmRiskLevel::CRITICAL
+                : match ($role->baseRole) {
+                    UserRole::TEAMLEAD => IrmRiskLevel::HIGH,
+                    UserRole::AGENT, UserRole::APPROVER => IrmRiskLevel::MEDIUM,
+                    UserRole::REQUESTER => IrmRiskLevel::LOW,
+                    default => IrmRiskLevel::MEDIUM,
+                };
+            $candidates[] = new CreateIrmEntitlementDto(
+                ciId:                    $ciId,
+                name:                    Translator::trans('irm.internal_connector.catalog_sync_role_name', ['name' => $role->name]),
+                identifier:              $canonical,
+                description:             $isPrivileged
+                    ? Translator::trans('irm.internal_connector.catalog_sync_role_4ap_desc')
+                    : Translator::trans('irm.internal_connector.catalog_sync_role_desc'),
+                riskLevel:               $risk,
+                isAutoProvisionable:     true,
+                provisioningType:        IrmProvisioningType::INTERNAL_SERVICEANKER,
+                provisioningTarget:      $canonical,
+                isActive:                true,
+                provisioningConnectorId: $connector->id,
+            );
+        }
+
+        // 2. Alle aktiven Service-Center (Bearbeiter & Teamleitung)
+        foreach ($this->serviceCenterRepository->findAllActive() as $center) {
+            $slug = strtolower(trim($center->slug));
+            $scDesc = $center->isConfidential
+                ? Translator::trans('irm.internal_connector.catalog_sync_sc_confidential_desc')
+                : Translator::trans('irm.internal_connector.catalog_sync_sc_desc');
+
+            $agentCanonical = self::TARGET_PREFIX_SERVICE_CENTER . $slug . ':agent';
+            $candidates[] = new CreateIrmEntitlementDto(
+                ciId:                    $ciId,
+                name:                    Translator::trans('irm.internal_connector.catalog_sync_sc_agent_name', ['name' => $center->name]),
+                identifier:              $agentCanonical,
+                description:             $scDesc,
+                riskLevel:               $center->isConfidential ? IrmRiskLevel::HIGH : IrmRiskLevel::MEDIUM,
+                isAutoProvisionable:     true,
+                provisioningType:        IrmProvisioningType::INTERNAL_SERVICEANKER,
+                provisioningTarget:      $agentCanonical,
+                isActive:                true,
+                provisioningConnectorId: $connector->id,
+            );
+
+            $leadCanonical = self::TARGET_PREFIX_SERVICE_CENTER . $slug . ':lead';
+            $candidates[] = new CreateIrmEntitlementDto(
+                ciId:                    $ciId,
+                name:                    Translator::trans('irm.internal_connector.catalog_sync_sc_lead_name', ['name' => $center->name]),
+                identifier:              $leadCanonical,
+                description:             $scDesc,
+                riskLevel:               $center->isConfidential ? IrmRiskLevel::CRITICAL : IrmRiskLevel::HIGH,
+                isAutoProvisionable:     true,
+                provisioningType:        IrmProvisioningType::INTERNAL_SERVICEANKER,
+                provisioningTarget:      $leadCanonical,
+                isActive:                true,
+                provisioningConnectorId: $connector->id,
+            );
+        }
+
+        // 3. Alle aktiven benutzerdefinierten Gruppen
+        foreach ($this->customGroupRepository->findAll(onlyActive: true) as $group) {
+            $slug = strtolower(trim($group->slug));
+            $canonical = self::TARGET_PREFIX_GROUP . $slug;
+            $candidates[] = new CreateIrmEntitlementDto(
+                ciId:                    $ciId,
+                name:                    Translator::trans('irm.internal_connector.catalog_sync_group_name', ['name' => $group->name]),
+                identifier:              $canonical,
+                description:             Translator::trans('irm.internal_connector.catalog_sync_group_desc'),
+                riskLevel:               IrmRiskLevel::LOW,
+                isAutoProvisionable:     true,
+                provisioningType:        IrmProvisioningType::INTERNAL_SERVICEANKER,
+                provisioningTarget:      $canonical,
+                isActive:                true,
+                provisioningConnectorId: $connector->id,
+            );
+        }
+
+        $createdTargets = [];
+        $skipped = 0;
+
+        $ownTx = !$this->pdo->inTransaction();
+        if ($ownTx) {
+            $this->pdo->beginTransaction();
+        }
+        try {
+            foreach ($candidates as $dto) {
+                $key = strtolower((string) $dto->provisioningTarget);
+                if (isset($existingKeys[$key])) {
+                    $skipped++;
+                    continue;
+                }
+                $this->irmRepository->insertEntitlement($dto);
+                $existingKeys[$key] = true;
+                $createdTargets[] = $key;
+            }
+
+            $this->auditLogger->record(new RecordAuditLogDto(
+                actorUserId: $actorUserId,
+                entityType:  'irm_provisioning_connector',
+                entityId:    $connector->id,
+                action:      'irm_internal_catalog_synced',
+                oldValues:   null,
+                newValues:   [
+                    'ci_id'           => $ciId,
+                    'ci_name'         => $ci->name,
+                    'created_count'   => count($createdTargets),
+                    'skipped_count'   => $skipped,
+                    'created_targets' => $createdTargets,
+                ],
+                ipAddress:   $ipAddress,
+                userAgent:   $userAgent,
+            ));
+
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->commit();
+            }
+        } catch (Throwable $e) {
+            if ($ownTx && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        return [
+            'created'         => count($createdTargets),
+            'skipped'         => $skipped,
+            'ci_id'           => $ciId,
+            'ci_name'         => $ci->name,
+            'created_targets' => $createdTargets,
+        ];
+    }
+
+    // =========================================================================
+    // 6. Interne Hilfsmethoden (4AP, Fallback-Rolle, Stellvertretung)
+    // =========================================================================
+
+    private function grantRequestRepo(): PermissionGrantRequestRepository
+    {
+        return $this->permissionGrantRequestRepository ?? new PermissionGrantRequestRepository($this->pdo);
+    }
+
+    /**
+     * Widerruft bei einem eingehenden `REVOKE` alle noch offenen verknüpften 4AP-Anträge
+     * und schließt wartende `awaiting_approval`-`GRANT`-Queue-Jobs atomar (F-125).
+     *
+     * @return list<int>
+     */
+    private function cancelAwaitingGrantsOnRevoke(
+        IrmProvisioningQueueItem $revokeItem,
+        User $user,
+        Role $targetRole,
+        bool $isTargetPrivileged,
+        DateTimeImmutable $nowUtc,
+    ): array {
+        $grantRepo = $this->grantRequestRepo();
+        $cancelReason = Translator::trans('irm.internal_connector.dual_control_cancelled_by_revoke', [
+            'queue_id' => (string) $revokeItem->id,
+        ]);
+
+        $awaitingGrantJobs = $this->irmRepository->findAwaitingApprovalGrantQueueItemsForUserEntitlement(
+            $revokeItem->userEntitlementId
+        );
+
+        $grantIdsToCancel = [];
+        foreach ($awaitingGrantJobs as $grantJob) {
+            if ($grantJob->permissionGrantRequestId !== null && $grantJob->permissionGrantRequestId > 0) {
+                $grantIdsToCancel[$grantJob->permissionGrantRequestId] = true;
+            }
+            $this->irmRepository->updateQueueItemStatus(
+                id:           $grantJob->id,
+                status:       IrmQueueStatus::FAILED,
+                attempts:     $grantJob->attempts,
+                errorMessage: $cancelReason,
+                processedAt:  $nowUtc,
+            );
+        }
+
+        if ($isTargetPrivileged) {
+            $openGrant = $grantRepo->findPendingRoleAssignmentByRoleAndUser($targetRole->id, $user->id);
+            if ($openGrant !== null) {
+                $grantIdsToCancel[$openGrant->id] = true;
+            }
+        }
+
+        $cancelledGrantIds = [];
+        foreach (array_keys($grantIdsToCancel) as $grantId) {
+            $revoked = $grantRepo->revokePendingById((int) $grantId, $nowUtc, $cancelReason);
+            if ($revoked) {
+                $cancelledGrantIds[] = (int) $grantId;
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $revokeItem->requestedByUserId,
+                    entityType:  'permission_grant_request',
+                    entityId:    (int) $grantId,
+                    action:      'role_assignment_revoked_by_irm',
+                    oldValues:   ['status' => 'pending'],
+                    newValues:   [
+                        'status'               => 'revoked',
+                        'role_id'              => $targetRole->id,
+                        'target_user_id'       => $user->id,
+                        'revoke_queue_item_id' => $revokeItem->id,
+                        'reason'               => $cancelReason,
+                    ],
+                    ipAddress:   '127.0.0.1',
+                    userAgent:   'CLI/IrmInternalConnector',
+                ));
+            }
+            // Auch ggf. weitere `awaiting_approval`-Jobs mit derselben Grant-ID schließen
+            foreach ($this->irmRepository->findAwaitingApprovalQueueItemsByGrantId((int) $grantId) as $otherJob) {
+                if ($otherJob->id === $revokeItem->id) {
+                    continue;
+                }
+                $this->irmRepository->updateQueueItemStatus(
+                    id:           $otherJob->id,
+                    status:       IrmQueueStatus::FAILED,
+                    attempts:     $otherJob->attempts,
+                    errorMessage: $cancelReason,
+                    processedAt:  $nowUtc,
+                );
+            }
+        }
+
+        return $cancelledGrantIds;
+    }
 
     private function isPrivilegedUserAccount(User $user, ?Role $currentRole): bool
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\Translator;
 use App\DTOs\CreateRoleDto;
 use App\DTOs\DecidePermissionGrantDto;
 use App\DTOs\RecordAuditLogDto;
@@ -13,6 +14,8 @@ use App\DTOs\RequestRoleAssignmentGrantDto;
 use App\DTOs\UpdateDualControlPermissionsDto;
 use App\DTOs\UpdateRoleDto;
 use App\DTOs\UpdateRolePermissionsDto;
+use App\Enums\IrmEntitlementStatus;
+use App\Enums\IrmQueueStatus;
 use App\Enums\PermissionGrantStatus;
 use App\Enums\PermissionGrantType;
 use App\Enums\UserRole;
@@ -20,11 +23,13 @@ use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
 use App\Models\PermissionGrantRequest;
 use App\Models\Role;
+use App\Repositories\IrmRepository;
 use App\Repositories\PermissionGrantRequestRepository;
 use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\UserRepository;
 use App\Services\AuditLoggerService;
+use DateTimeImmutable;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -54,6 +59,7 @@ final class RoleService
 
     private readonly PermissionGrantRequestRepository $permissionGrantRepo;
     private readonly UserRepository $userRepository;
+    private readonly ?IrmRepository $irmRepository;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -63,9 +69,11 @@ final class RoleService
         private readonly ClockInterface $clock,
         ?PermissionGrantRequestRepository $permissionGrantRepository = null,
         ?UserRepository $userRepository = null,
+        ?IrmRepository $irmRepository = null,
     ) {
         $this->permissionGrantRepo = $permissionGrantRepository ?? new PermissionGrantRequestRepository($this->pdo);
         $this->userRepository = $userRepository ?? new UserRepository($this->pdo);
+        $this->irmRepository = $irmRepository;
     }
 
     // =========================================================================
@@ -850,6 +858,9 @@ final class RoleService
                         ipAddress:   $dto->ipAddress,
                         userAgent:   $dto->userAgent,
                     ));
+
+                    // F-125: Verknüpfte IRM-Queue-Jobs & Benutzer-Entitlements atomar abschließen
+                    $this->syncLinkedIrmQueueItemsOnDecision($request, PermissionGrantStatus::APPROVED, $dto, $now);
                 } else {
                     // Berechtigung der Rolle zuweisen
                     if ($request->permissionSlug !== null && $request->permissionSlug !== '') {
@@ -909,6 +920,11 @@ final class RoleService
                     ipAddress:   $dto->ipAddress,
                     userAgent:   $dto->userAgent,
                 ));
+
+                // F-125: Bei Ablehnung einer 4AP-Rollenzuweisung verknüpfte IRM-Aufträge & Entitlements atomar synchronisieren
+                if ($request->grantType === PermissionGrantType::ROLE_ASSIGNMENT) {
+                    $this->syncLinkedIrmQueueItemsOnDecision($request, PermissionGrantStatus::REJECTED, $dto, $now);
+                }
             }
 
             $this->pdo->commit();
@@ -925,6 +941,99 @@ final class RoleService
         }
 
         return $updated;
+    }
+
+    /**
+     * Synchronisiert atomar innerhalb der 4AP-Entscheidungstransaktion alle mit diesem
+     * `PermissionGrantRequest` verknüpften `awaiting_approval`-Einträge in `irm_provisioning_queue`
+     * sowie deren zugehörige `irm_user_entitlements` (F-125).
+     */
+    private function syncLinkedIrmQueueItemsOnDecision(
+        PermissionGrantRequest $request,
+        PermissionGrantStatus $decision,
+        DecidePermissionGrantDto $dto,
+        DateTimeImmutable $nowUtc,
+    ): void {
+        if ($this->irmRepository !== null) {
+            $repo = $this->irmRepository;
+            $linkedItems = $repo->findAwaitingApprovalQueueItemsByGrantId($request->id);
+        } else {
+            // Toleranter Fallback für isolierte Legacy-Unit-Tests ohne injiziertes IrmRepository / IRM-Tabellen
+            try {
+                $repo = new IrmRepository($this->pdo);
+                $linkedItems = $repo->findAwaitingApprovalQueueItemsByGrantId($request->id);
+            } catch (Throwable) {
+                return;
+            }
+        }
+
+        if ($linkedItems === []) {
+            return;
+        }
+
+        $trimmedComment = $dto->comment !== null ? trim($dto->comment) : '';
+
+        foreach ($linkedItems as $queueItem) {
+            if ($decision === PermissionGrantStatus::APPROVED) {
+                $repo->updateQueueItemStatus(
+                    id:           $queueItem->id,
+                    status:       IrmQueueStatus::COMPLETED,
+                    attempts:     $queueItem->attempts,
+                    errorMessage: null,
+                    processedAt:  $nowUtc,
+                );
+                $repo->updateUserEntitlementStatus($queueItem->userEntitlementId, IrmEntitlementStatus::ACTIVE);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->reviewerUserId,
+                    entityType:  'irm_provisioning_queue',
+                    entityId:    $queueItem->id,
+                    action:      'irm_provisioning_completed_via_dual_control',
+                    oldValues:   ['status' => IrmQueueStatus::AWAITING_APPROVAL->value],
+                    newValues:   [
+                        'status'                      => IrmQueueStatus::COMPLETED->value,
+                        'permission_grant_request_id' => $request->id,
+                        'role_id'                     => $request->roleId,
+                        'target_user_id'              => $request->targetUserId,
+                        'user_entitlement_id'         => $queueItem->userEntitlementId,
+                        'comment'                     => $trimmedComment !== '' ? $trimmedComment : null,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+            } else {
+                $rejectReason = $trimmedComment !== ''
+                    ? Translator::trans('irm.internal_connector.dual_control_rejected_with_reason', ['reason' => $trimmedComment])
+                    : Translator::trans('irm.internal_connector.dual_control_rejected_no_reason');
+
+                $repo->updateQueueItemStatus(
+                    id:           $queueItem->id,
+                    status:       IrmQueueStatus::FAILED,
+                    attempts:     $queueItem->attempts,
+                    errorMessage: $rejectReason,
+                    processedAt:  $nowUtc,
+                );
+                $repo->updateUserEntitlementStatus($queueItem->userEntitlementId, IrmEntitlementStatus::REVOKED);
+
+                $this->auditLogger->record(new RecordAuditLogDto(
+                    actorUserId: $dto->reviewerUserId,
+                    entityType:  'irm_provisioning_queue',
+                    entityId:    $queueItem->id,
+                    action:      'irm_provisioning_rejected_via_dual_control',
+                    oldValues:   ['status' => IrmQueueStatus::AWAITING_APPROVAL->value],
+                    newValues:   [
+                        'status'                      => IrmQueueStatus::FAILED->value,
+                        'permission_grant_request_id' => $request->id,
+                        'role_id'                     => $request->roleId,
+                        'target_user_id'              => $request->targetUserId,
+                        'user_entitlement_id'         => $queueItem->userEntitlementId,
+                        'error_message'               => $rejectReason,
+                    ],
+                    ipAddress:   $dto->ipAddress,
+                    userAgent:   $dto->userAgent,
+                ));
+            }
+        }
     }
 
     /**

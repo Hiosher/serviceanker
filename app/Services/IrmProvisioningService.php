@@ -65,7 +65,7 @@ final readonly class IrmProvisioningService
      * Verwaiste `processing`-Einträge (älter als STALE_PROCESSING_TIMEOUT_MINUTES) werden vorab
      * SA-H06-konform geprüft und wieder in `pending` (oder bei Statusabweichung in `failed`) überführt.
      *
-     * @return array{processed: int, granted: int, revoked: int, failed: int, manual_tickets: int}
+     * @return array{processed: int, granted: int, revoked: int, awaiting_approval: int, failed: int, manual_tickets: int}
      */
     public function processBatch(int $limit = 25): array
     {
@@ -75,11 +75,12 @@ final readonly class IrmProvisioningService
         $items = $this->irmRepository->findPendingQueueItems($limit);
 
         $counts = [
-            'processed'      => 0,
-            'granted'        => 0,
-            'revoked'        => 0,
-            'failed'         => 0,
-            'manual_tickets' => 0,
+            'processed'         => 0,
+            'granted'           => 0,
+            'revoked'           => 0,
+            'awaiting_approval' => 0,
+            'failed'            => 0,
+            'manual_tickets'    => 0,
         ];
 
         foreach ($items as $item) {
@@ -111,6 +112,64 @@ final readonly class IrmProvisioningService
                 } else {
                     $manualTicketInfo = $this->processManualTicketProvisioning($item);
                     $isManual = true;
+                }
+
+                // F-125: Wartet der interne ServiceAnker-Konnektor auf eine 4-Augen-Freigabe
+                // unter `/admin/roles`, wechselt der Queue-Auftrag in `awaiting_approval` und
+                // `irm_user_entitlements` verbleibt in `pending_provisioning` bis zur Entscheidung.
+                if (
+                    $internalDispatchInfo !== null
+                    && ($internalDispatchInfo['details']['status'] ?? null) === IrmQueueStatus::AWAITING_APPROVAL->value
+                ) {
+                    $counts['awaiting_approval']++;
+                    $grantRequestId = (int) ($internalDispatchInfo['details']['permission_grant_request_id'] ?? 0);
+
+                    try {
+                        if ($grantRequestId > 0) {
+                            $this->irmRepository->linkPermissionGrantToQueueItem($item->id, $grantRequestId);
+                        }
+
+                        $this->irmRepository->updateQueueItemStatus(
+                            id:           $item->id,
+                            status:       IrmQueueStatus::AWAITING_APPROVAL,
+                            attempts:     $item->attempts + 1,
+                            errorMessage: null,
+                            processedAt:  null,
+                        );
+
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $item->requestedByUserId,
+                            entityType:  'irm_provisioning_queue',
+                            entityId:    $item->id,
+                            action:      'irm_provisioning_awaiting_approval',
+                            oldValues:   ['status' => IrmQueueStatus::PROCESSING->value],
+                            newValues:   [
+                                'status'                      => IrmQueueStatus::AWAITING_APPROVAL->value,
+                                'action'                      => $item->action->value,
+                                'user_id'                     => $item->userId,
+                                'entitlement'                 => $item->entitlementName,
+                                'connector'                   => $item->provisioningType?->value,
+                                'connector_id'                => $internalDispatchInfo['connector_id'],
+                                'connector_name'              => $internalDispatchInfo['connector_name'],
+                                'target_kind'                 => $internalDispatchInfo['target_kind'],
+                                'target_slug'                 => $internalDispatchInfo['target_slug'],
+                                'permission_grant_request_id' => $grantRequestId > 0 ? $grantRequestId : null,
+                                'details'                     => $internalDispatchInfo['details'],
+                            ],
+                            ipAddress:   '127.0.0.1',
+                            userAgent:   'CLI/IrmWorker',
+                        ));
+
+                        if ($ownTx) {
+                            $this->pdo->commit();
+                        }
+                    } catch (Throwable $e) {
+                        if ($ownTx && $this->pdo->inTransaction()) {
+                            $this->pdo->rollBack();
+                        }
+                        throw $e;
+                    }
+                    continue;
                 }
 
                 if ($item->action === IrmQueueAction::GRANT) {
@@ -253,6 +312,20 @@ final readonly class IrmProvisioningService
 
         if ($item->provisioningType === IrmProvisioningType::MANUAL_TICKET) {
             throw new ValidationException(Translator::trans('irm.messages.queue_convert_already_manual'));
+        }
+
+        // F-125: Abgelehnte/stornierte 4AP-Aufträge sowie 4AP-GRANT-Jobs des internen ServiceAnker-Konnektors
+        // dürfen niemals durch manuellen Ticket-Fallback (welcher `irm_user_entitlements = active` setzt) umgangen werden.
+        if ($item->permissionGrantRequestId !== null) {
+            throw new ValidationException(Translator::trans('irm.messages.queue_convert_dual_control_blocked'));
+        }
+        if (
+            $item->provisioningType === IrmProvisioningType::INTERNAL_SERVICEANKER
+            && $item->action === IrmQueueAction::GRANT
+            && $this->internalConnectorService !== null
+            && $this->internalConnectorService->isPrivilegedRoleTarget((string) ($item->provisioningTarget ?? $item->entitlementIdentifier ?? ''))
+        ) {
+            throw new ValidationException(Translator::trans('irm.messages.queue_convert_dual_control_blocked'));
         }
 
         $escalationContext = sprintf(

@@ -1017,17 +1017,20 @@ class IrmRepository
         int $userEntitlementId,
         IrmQueueAction $action,
         IrmQueueStatus $status = IrmQueueStatus::PENDING,
+        ?int $requestedByUserId = null,
     ): int {
+        $reqBy = ($requestedByUserId !== null && $requestedByUserId > 0) ? $requestedByUserId : null;
         $stmt = $this->pdo->prepare("
             INSERT INTO irm_provisioning_queue
-                (user_entitlement_id, action, status, attempts, scheduled_at, created_at)
+                (user_entitlement_id, action, status, attempts, requested_by_user_id, scheduled_at, created_at)
             VALUES
-                (:user_entitlement_id, :action, :status, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                (:user_entitlement_id, :action, :status, 0, :requested_by_user_id, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         ");
         $stmt->execute([
-            ':user_entitlement_id' => $userEntitlementId,
-            ':action'              => $action->value,
-            ':status'              => $status->value,
+            ':user_entitlement_id'  => $userEntitlementId,
+            ':action'               => $action->value,
+            ':status'               => $status->value,
+            ':requested_by_user_id' => $reqBy,
         ]);
 
         return (int) $this->pdo->lastInsertId();
@@ -1045,13 +1048,15 @@ class IrmRepository
                    e.name AS entitlement_name, e.identifier AS entitlement_identifier,
                    e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
                    ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
-                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status,
+                   pgr.status AS permission_grant_status
             FROM irm_provisioning_queue q
             JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
             JOIN users u ON ue.user_id = u.id
             JOIN irm_entitlements e ON ue.entitlement_id = e.id
             JOIN configuration_items ci ON e.ci_id = ci.id
             LEFT JOIN tickets t ON q.manual_ticket_id = t.id
+            LEFT JOIN permission_grant_requests pgr ON q.permission_grant_request_id = pgr.id
             WHERE q.status = 'pending'
               AND q.scheduled_at <= :now_utc
             ORDER BY q.id ASC
@@ -1073,13 +1078,15 @@ class IrmRepository
                    e.name AS entitlement_name, e.identifier AS entitlement_identifier,
                    e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
                    ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
-                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status,
+                   pgr.status AS permission_grant_status
             FROM irm_provisioning_queue q
             JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
             JOIN users u ON ue.user_id = u.id
             JOIN irm_entitlements e ON ue.entitlement_id = e.id
             JOIN configuration_items ci ON e.ci_id = ci.id
             LEFT JOIN tickets t ON q.manual_ticket_id = t.id
+            LEFT JOIN permission_grant_requests pgr ON q.permission_grant_request_id = pgr.id
             WHERE q.id = :id
             LIMIT 1
         ");
@@ -1100,13 +1107,15 @@ class IrmRepository
                    e.name AS entitlement_name, e.identifier AS entitlement_identifier,
                    e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
                    ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
-                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status,
+                   pgr.status AS permission_grant_status
             FROM irm_provisioning_queue q
             JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
             JOIN users u ON ue.user_id = u.id
             JOIN irm_entitlements e ON ue.entitlement_id = e.id
             JOIN configuration_items ci ON e.ci_id = ci.id
             LEFT JOIN tickets t ON q.manual_ticket_id = t.id
+            LEFT JOIN permission_grant_requests pgr ON q.permission_grant_request_id = pgr.id
         ";
         $params = [];
         if ($status !== null) {
@@ -1158,6 +1167,84 @@ class IrmRepository
         ]);
     }
 
+    public function linkPermissionGrantToQueueItem(int $id, int $permissionGrantRequestId): void
+    {
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_provisioning_queue
+            SET permission_grant_request_id = :grant_id
+            WHERE id = :id
+        ");
+        $stmt->execute([
+            ':id'       => $id,
+            ':grant_id' => $permissionGrantRequestId,
+        ]);
+    }
+
+    /**
+     * Liefert alle auf 4-Augen-Freigabe wartenden Provisionierungsaufträge zu einem RBAC-Antrag (F-125).
+     *
+     * @return list<IrmProvisioningQueueItem>
+     */
+    public function findAwaitingApprovalQueueItemsByGrantId(int $permissionGrantRequestId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT q.*,
+                   ue.user_id, u.first_name, u.last_name, u.email AS user_email, u.ldap_dn,
+                   e.name AS entitlement_name, e.identifier AS entitlement_identifier,
+                   e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
+                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status,
+                   pgr.status AS permission_grant_status
+            FROM irm_provisioning_queue q
+            JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
+            JOIN users u ON ue.user_id = u.id
+            JOIN irm_entitlements e ON ue.entitlement_id = e.id
+            JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN tickets t ON q.manual_ticket_id = t.id
+            LEFT JOIN permission_grant_requests pgr ON q.permission_grant_request_id = pgr.id
+            WHERE q.permission_grant_request_id = :grant_id
+              AND q.status = 'awaiting_approval'
+            ORDER BY q.id ASC
+        ");
+        $stmt->execute([':grant_id' => $permissionGrantRequestId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static fn(array $r) => IrmProvisioningQueueItem::fromDatabaseRow($r), $rows);
+    }
+
+    /**
+     * Liefert alle noch auf 4AP-Freigabe wartenden `GRANT`-Aufträge zu einem Benutzer-Entitlement (F-125).
+     *
+     * @return list<IrmProvisioningQueueItem>
+     */
+    public function findAwaitingApprovalGrantQueueItemsForUserEntitlement(int $userEntitlementId): array
+    {
+        $stmt = $this->pdo->prepare("
+            SELECT q.*,
+                   ue.user_id, u.first_name, u.last_name, u.email AS user_email, u.ldap_dn,
+                   e.name AS entitlement_name, e.identifier AS entitlement_identifier,
+                   e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
+                   ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status,
+                   pgr.status AS permission_grant_status
+            FROM irm_provisioning_queue q
+            JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
+            JOIN users u ON ue.user_id = u.id
+            JOIN irm_entitlements e ON ue.entitlement_id = e.id
+            JOIN configuration_items ci ON e.ci_id = ci.id
+            LEFT JOIN tickets t ON q.manual_ticket_id = t.id
+            LEFT JOIN permission_grant_requests pgr ON q.permission_grant_request_id = pgr.id
+            WHERE q.user_entitlement_id = :ue_id
+              AND q.action = 'grant'
+              AND q.status = 'awaiting_approval'
+            ORDER BY q.id ASC
+        ");
+        $stmt->execute([':ue_id' => $userEntitlementId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(static fn(array $r) => IrmProvisioningQueueItem::fromDatabaseRow($r), $rows);
+    }
+
     public function updateQueueItemStatus(
         int $id,
         IrmQueueStatus $status,
@@ -1196,13 +1283,15 @@ class IrmRepository
                    e.name AS entitlement_name, e.identifier AS entitlement_identifier,
                    e.provisioning_type, e.provisioning_target, e.provisioning_connector_id,
                    ci.id AS ci_id, ci.name AS ci_name, ci.access_manager_id, ci.access_manager_position_id,
-                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status
+                   t.ticket_number AS manual_ticket_number, t.status AS manual_ticket_status,
+                   pgr.status AS permission_grant_status
             FROM irm_provisioning_queue q
             JOIN irm_user_entitlements ue ON q.user_entitlement_id = ue.id
             JOIN users u ON ue.user_id = u.id
             JOIN irm_entitlements e ON ue.entitlement_id = e.id
             JOIN configuration_items ci ON e.ci_id = ci.id
             LEFT JOIN tickets t ON q.manual_ticket_id = t.id
+            LEFT JOIN permission_grant_requests pgr ON q.permission_grant_request_id = pgr.id
             WHERE q.status = 'processing'
               AND q.scheduled_at <= :cutoff_utc
             ORDER BY q.id ASC

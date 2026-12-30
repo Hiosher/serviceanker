@@ -277,6 +277,30 @@ class PermissionGrantRequestRepository
         ]);
     }
 
+    /**
+     * Widerruft einen einzelnen noch offenen 4AP-Antrag atomar (`WHERE status = 'pending'`, F-125).
+     */
+    public function revokePendingById(int $id, DateTimeImmutable $nowUtc, ?string $comment = null): bool
+    {
+        $sql = "UPDATE `permission_grant_requests`
+                SET `status` = :revoked,
+                    `review_comment` = :comment,
+                    `updated_at` = :updated_at
+                WHERE `id` = :id
+                  AND `status` = :pending";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute([
+            ':revoked'    => PermissionGrantStatus::REVOKED->value,
+            ':comment'    => $comment,
+            ':updated_at' => $nowUtc->format('Y-m-d H:i:s'),
+            ':id'         => $id,
+            ':pending'    => PermissionGrantStatus::PENDING->value,
+        ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
     private function baseSelect(): string
     {
         return "SELECT pgr.*,

@@ -139,13 +139,25 @@ final readonly class ProvisioningQueueController
 
         try {
             $res = $this->provisioningService->processBatch(50);
-            Session::flash('success', Translator::trans('irm.messages.queue_batch_completed', [
-                'processed'      => $res['processed'],
-                'granted'        => $res['granted'],
-                'revoked'        => $res['revoked'],
-                'manual_tickets' => $res['manual_tickets'],
-                'failed'         => $res['failed'],
-            ]));
+            $awaitingCount = (int) ($res['awaiting_approval'] ?? 0);
+            if ($awaitingCount > 0) {
+                Session::flash('success', Translator::trans('irm.messages.queue_batch_completed_with_approval', [
+                    'processed'         => $res['processed'],
+                    'granted'           => $res['granted'],
+                    'revoked'           => $res['revoked'],
+                    'awaiting_approval' => $awaitingCount,
+                    'manual_tickets'    => $res['manual_tickets'],
+                    'failed'            => $res['failed'],
+                ]));
+            } else {
+                Session::flash('success', Translator::trans('irm.messages.queue_batch_completed', [
+                    'processed'      => $res['processed'],
+                    'granted'        => $res['granted'],
+                    'revoked'        => $res['revoked'],
+                    'manual_tickets' => $res['manual_tickets'],
+                    'failed'         => $res['failed'],
+                ]));
+            }
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
         }

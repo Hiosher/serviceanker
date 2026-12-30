@@ -10,6 +10,8 @@ declare(strict_types=1);
  * @var list<\App\Models\IrmEntitlement> $allEntitlements
  * @var array<int, string>|null $blueprintCis
  * @var list<\App\Models\AuditLog>|null $blueprintHistory
+ * @var list<int>|null $privilegedServiceAnkerEntitlementIds
+ * @var bool|null $isSystemAdmin
  * @var list<\App\Models\User> $allUsers
  * @var list<\App\Models\User>|null $activeUsers
  * @var \App\Models\User|null $supervisor
@@ -40,6 +42,8 @@ $todayIso = date('Y-m-d');
 $sollIds = array_map(static fn($e) => $e->id, $sollEntitlements);
 $blueprintCis = $blueprintCis ?? [];
 $blueprintHistory = $blueprintHistory ?? [];
+$privilegedServiceAnkerEntitlementIds = $privilegedServiceAnkerEntitlementIds ?? [];
+$isSystemAdmin = (bool) ($isSystemAdmin ?? (!is_revisor() && strtolower(trim((string) \App\Core\Session::get('role_slug', ''))) === 'admin'));
 $entitlementLabelsById = [];
 foreach ($allEntitlements as $entObj) {
     $ciPrefix = ($entObj->ciName !== null && $entObj->ciName !== '') ? $entObj->ciName . ': ' : '';
@@ -303,13 +307,28 @@ $targetMovePositions = array_values(array_filter(
                         </tr>
                     <?php else: ?>
                         <?php foreach ($allEntitlements as $ent): ?>
-                            <?php $checked = in_array($ent->id, $sollIds, true); ?>
+                            <?php
+                            $checked = in_array($ent->id, $sollIds, true);
+                            $isPrivileged4Ap = in_array($ent->id, $privilegedServiceAnkerEntitlementIds, true);
+                            $isLocked4Ap = $isPrivileged4Ap && !$isSystemAdmin;
+                            ?>
                             <tr class="<?= $checked ? 'irm-row-confirmed' : '' ?>" data-irm-blueprint-row="true" data-ci-id="<?= (int) $ent->ciId ?>">
                                 <td>
-                                    <input type="checkbox" class="irm-blueprint-checkbox" name="entitlement_ids[]" value="<?= (int) $ent->id ?>" <?= $checked ? 'checked' : '' ?> <?= !$canManage ? 'disabled' : '' ?>>
+                                    <input type="checkbox" class="irm-blueprint-checkbox" name="entitlement_ids[]" value="<?= (int) $ent->id ?>" <?= $checked ? 'checked' : '' ?> <?= (!$canManage || $isLocked4Ap) ? 'disabled' : '' ?>>
+                                    <?php if ($checked && $isLocked4Ap && $canManage): ?>
+                                        <input type="hidden" name="entitlement_ids[]" value="<?= (int) $ent->id ?>">
+                                    <?php endif; ?>
                                 </td>
                                 <td><strong><?= e($ent->ciName ?? '–') ?></strong></td>
-                                <td><?= e($ent->name) ?></td>
+                                <td>
+                                    <?= e($ent->name) ?>
+                                    <?php if ($isPrivileged4Ap): ?>
+                                        <span class="badge badge-revisor"><?= _e('irm.positions_show.badge_dual_control') ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($isLocked4Ap): ?>
+                                        <span class="badge badge-neutral"><?= _e('irm.connectors.internal_admin_only_hint') ?></span>
+                                    <?php endif; ?>
+                                </td>
                                 <td><code class="text-mono"><?= e($ent->identifier) ?></code></td>
                                 <td>
                                     <span class="badge <?= e($ent->riskLevel->badgeClass()) ?>">

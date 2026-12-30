@@ -5,10 +5,11 @@ namespace App\Enums;
 
 enum IrmQueueStatus: string
 {
-    case PENDING    = 'pending';
-    case PROCESSING = 'processing';
-    case COMPLETED  = 'completed';
-    case FAILED     = 'failed';
+    case PENDING           = 'pending';
+    case PROCESSING        = 'processing';
+    case AWAITING_APPROVAL = 'awaiting_approval';
+    case COMPLETED         = 'completed';
+    case FAILED            = 'failed';
 
     public function label(?string $locale = null): string
     {
@@ -18,10 +19,11 @@ enum IrmQueueStatus: string
     public function badgeClass(): string
     {
         return match ($this) {
-            self::PENDING    => 'badge-warning',
-            self::PROCESSING => 'badge-info',
-            self::COMPLETED  => 'badge-success',
-            self::FAILED     => 'badge-danger',
+            self::PENDING           => 'badge-warning',
+            self::PROCESSING        => 'badge-info',
+            self::AWAITING_APPROVAL => 'badge-revisor',
+            self::COMPLETED         => 'badge-success',
+            self::FAILED            => 'badge-danger',
         };
     }
 }

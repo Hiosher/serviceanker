@@ -183,6 +183,19 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                                                 </button>
                                             </form>
                                             <?php if ($conn->ciId !== null): ?>
+                                                <form method="POST"
+                                                      action="/irm/entitlements/connectors/sync-serviceanker-catalog"
+                                                      class="inline-form"
+                                                      data-confirm="<?= _e('irm.entitlements.sync_catalog_confirm') ?>"
+                                                      data-confirm-title="<?= _e('irm.entitlements.sync_catalog_confirm_title') ?>"
+                                                      data-confirm-type="info"
+                                                      data-confirm-btn="<?= _e('irm.connectors.btn_sync_catalog') ?>">
+                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                                                    <input type="hidden" name="return_to" value="connectors">
+                                                    <button type="submit" class="btn btn-xs btn-outline">
+                                                        <?= svg_icon('refresh-cw') ?> <?= _e('irm.connectors.btn_sync_catalog') ?>
+                                                    </button>
+                                                </form>
                                                 <a href="<?= safe_href('/irm/actual-entitlements?ci_id=' . (int) $conn->ciId . '#live-serviceanker-snapshot') ?>" class="btn btn-xs btn-outline">
                                                     <?= svg_icon('database') ?> <?= _e('irm.connectors.btn_live_snapshot') ?>
                                                 </a>

@@ -53,6 +53,21 @@ $internalConnectorCiId = ($internalConnector !== null && $internalConnector->ciI
     </div>
     <div class="page-toolbar-right action-group">
         <span class="badge badge-neutral"><?= _e('irm.entitlements.count_badge', ['count' => $entitlementTotalCount]) ?></span>
+        <?php if ($isSystemAdmin && $internalConnectorCiId > 0): ?>
+            <form method="POST"
+                  action="/irm/entitlements/connectors/sync-serviceanker-catalog"
+                  class="inline-form"
+                  data-confirm="<?= _e('irm.entitlements.sync_catalog_confirm') ?>"
+                  data-confirm-title="<?= _e('irm.entitlements.sync_catalog_confirm_title') ?>"
+                  data-confirm-type="info"
+                  data-confirm-btn="<?= _e('irm.connectors.btn_sync_catalog') ?>">
+                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+                <input type="hidden" name="return_to" value="entitlements">
+                <button type="submit" class="btn btn-sm btn-outline">
+                    <?= svg_icon('refresh-cw') ?> <?= _e('irm.entitlements.btn_sync_serviceanker_catalog') ?>
+                </button>
+            </form>
+        <?php endif; ?>
         <?php if ($canViewPositions): ?>
             <a href="/irm/positions" class="btn btn-sm btn-outline"><?= _e('irm.common.btn_positions') ?></a>
         <?php endif; ?>

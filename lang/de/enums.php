@@ -625,10 +625,11 @@ return [
     ],
     'irm_queue_status' => [
         'label' => [
-            'pending' => 'Ausstehend',
-            'processing' => 'In Bearbeitung',
-            'completed' => 'Abgeschlossen',
-            'failed' => 'Fehlgeschlagen',
+            'pending'           => 'Ausstehend',
+            'processing'        => 'In Bearbeitung',
+            'awaiting_approval' => 'Wartet auf 4-Augen-Freigabe',
+            'completed'         => 'Abgeschlossen',
+            'failed'            => 'Fehlgeschlagen',
         ],
     ],
     'irm_risk_level' => [

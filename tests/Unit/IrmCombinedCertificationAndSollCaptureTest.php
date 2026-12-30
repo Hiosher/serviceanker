@@ -448,7 +448,7 @@ final class IrmCombinedCertificationAndSollCaptureTest
                 );
             }
 
-            public function insertQueueItem(int $userEntitlementId, IrmQueueAction $action, \App\Enums\IrmQueueStatus $status = \App\Enums\IrmQueueStatus::PENDING): int
+            public function insertQueueItem(int $userEntitlementId, IrmQueueAction $action, \App\Enums\IrmQueueStatus $status = \App\Enums\IrmQueueStatus::PENDING, ?int $requestedByUserId = null): int
             {
                 $id = count($this->queueItems) + 1;
                 $this->queueItems[] = ['id' => $id, 'ue_id' => $userEntitlementId, 'action' => $action];

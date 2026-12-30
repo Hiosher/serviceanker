@@ -489,7 +489,7 @@ if (!class_exists('Tests\Unit\MockIrmRepositoryImplementation')) {
             $this->certifiedEntitlementIds[] = $id;
         }
 
-        public function insertQueueItem(int $userEntitlementId, IrmQueueAction $action, IrmQueueStatus $status = IrmQueueStatus::PENDING): int {
+        public function insertQueueItem(int $userEntitlementId, IrmQueueAction $action, IrmQueueStatus $status = IrmQueueStatus::PENDING, ?int $requestedByUserId = null): int {
             if ($action === IrmQueueAction::REVOKE) {
                 $this->queuedRevokeEntitlementIds[] = $userEntitlementId;
             } else {

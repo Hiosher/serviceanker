@@ -434,7 +434,8 @@ final class IrmPositionsMoverAndLeaverTest
 
             public function insertQueueItem(
                 int $userEntitlementId, IrmQueueAction $action,
-                IrmQueueStatus $status = IrmQueueStatus::PENDING
+                IrmQueueStatus $status = IrmQueueStatus::PENDING,
+                ?int $requestedByUserId = null
             ): int {
                 $id = $this->s->nextQueueId++;
                 $this->s->queue[] = ['id' => $id, 'ue_id' => $userEntitlementId, 'action' => $action->value];

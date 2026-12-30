@@ -252,6 +252,7 @@ final class IrmInternalServiceAnkerConnectorTest
         $state->entitlements = [];
         $state->userEntitlements = []; // ueId => ['id', 'user_id', 'entitlement_id', 'status']
         $state->queue = [];            // queueId => IrmProvisioningQueueItem
+        $state->grantRequests = [];    // grantId => \App\Models\PermissionGrantRequest
         $state->snapshots = [];
         $state->snapshotItems = [];
         $state->deactivatedDeputies = [];
@@ -587,6 +588,37 @@ final class IrmInternalServiceAnkerConnectorTest
                     $this->state->userEntitlements[$id]['status'] = $status->value;
                 }
             }
+            public function linkPermissionGrantToQueueItem(int $id, int $permissionGrantRequestId): void {
+                $q = $this->state->queue[$id] ?? null;
+                if ($q === null) { return; }
+                $this->state->queue[$id] = new IrmProvisioningQueueItem(
+                    id: $q->id, userEntitlementId: $q->userEntitlementId, action: $q->action, status: $q->status,
+                    attempts: $q->attempts, errorMessage: $q->errorMessage, scheduledAt: $q->scheduledAt, processedAt: $q->processedAt,
+                    createdAt: $q->createdAt, userId: $q->userId, userName: $q->userName, userEmail: $q->userEmail,
+                    userLdapDn: $q->userLdapDn, entitlementName: $q->entitlementName, entitlementIdentifier: $q->entitlementIdentifier,
+                    provisioningType: $q->provisioningType, provisioningTarget: $q->provisioningTarget,
+                    ciId: $q->ciId, ciName: $q->ciName, accessManagerId: $q->accessManagerId,
+                    provisioningConnectorId: $q->provisioningConnectorId,
+                    permissionGrantRequestId: $permissionGrantRequestId,
+                    permissionGrantStatus: 'pending',
+                    requestedByUserId: $q->requestedByUserId,
+                );
+            }
+            public function findAwaitingApprovalQueueItemsByGrantId(int $permissionGrantRequestId): array {
+                return array_values(array_filter(
+                    $this->state->queue,
+                    static fn(IrmProvisioningQueueItem $q): bool => $q->status === IrmQueueStatus::AWAITING_APPROVAL
+                        && $q->permissionGrantRequestId === $permissionGrantRequestId
+                ));
+            }
+            public function findAwaitingApprovalGrantQueueItemsForUserEntitlement(int $userEntitlementId): array {
+                return array_values(array_filter(
+                    $this->state->queue,
+                    static fn(IrmProvisioningQueueItem $q): bool => $q->status === IrmQueueStatus::AWAITING_APPROVAL
+                        && $q->action === IrmQueueAction::GRANT
+                        && $q->userEntitlementId === $userEntitlementId
+                ));
+            }
             private function cloneQueueWithStatus(IrmProvisioningQueueItem $q, IrmQueueStatus $status, int $attempts, ?string $error, ?DateTimeImmutable $processedAt): IrmProvisioningQueueItem {
                 return new IrmProvisioningQueueItem(
                     id: $q->id, userEntitlementId: $q->userEntitlementId, action: $q->action, status: $status,
@@ -595,7 +627,10 @@ final class IrmInternalServiceAnkerConnectorTest
                     userLdapDn: $q->userLdapDn, entitlementName: $q->entitlementName, entitlementIdentifier: $q->entitlementIdentifier,
                     provisioningType: $q->provisioningType, provisioningTarget: $q->provisioningTarget,
                     ciId: $q->ciId, ciName: $q->ciName, accessManagerId: $q->accessManagerId,
-                    provisioningConnectorId: $q->provisioningConnectorId
+                    provisioningConnectorId: $q->provisioningConnectorId,
+                    permissionGrantRequestId: $q->permissionGrantRequestId,
+                    permissionGrantStatus: $q->permissionGrantStatus,
+                    requestedByUserId: $q->requestedByUserId,
                 );
             }
         };
@@ -637,23 +672,63 @@ final class IrmInternalServiceAnkerConnectorTest
             }
         };
 
+        $grantRepo = new class($pdo, $state) extends PermissionGrantRequestRepository {
+            private int $nextId = 900;
+            public function __construct(PDO $pdo, private \stdClass $state) { parent::__construct($pdo); }
+            public function insertRoleAssignment(\App\DTOs\RequestRoleAssignmentGrantDto $dto, DateTimeImmutable $nowUtc): int {
+                $id = $this->nextId++;
+                $this->state->grantRequests[$id] = new \App\Models\PermissionGrantRequest(
+                    id: $id, permissionSlug: null, roleId: $dto->roleId, requestedByUserId: $dto->requestedByUserId,
+                    status: \App\Enums\PermissionGrantStatus::PENDING, reason: $dto->reason,
+                    reviewedByUserId: null, reviewedAt: null, reviewComment: null, createdAt: $nowUtc, updatedAt: $nowUtc,
+                    grantType: \App\Enums\PermissionGrantType::ROLE_ASSIGNMENT, targetUserId: $dto->targetUserId,
+                );
+                return $id;
+            }
+            public function findPendingRoleAssignmentByRoleAndUser(int $roleId, int $userId): ?\App\Models\PermissionGrantRequest {
+                foreach ($this->state->grantRequests as $g) {
+                    if (
+                        $g->grantType === \App\Enums\PermissionGrantType::ROLE_ASSIGNMENT
+                        && $g->status === \App\Enums\PermissionGrantStatus::PENDING
+                        && $g->roleId === $roleId
+                        && $g->targetUserId === $userId
+                    ) {
+                        return $g;
+                    }
+                }
+                return null;
+            }
+            public function revokePendingById(int $id, DateTimeImmutable $nowUtc, ?string $comment = null): bool {
+                $g = $this->state->grantRequests[$id] ?? null;
+                if ($g === null || $g->status !== \App\Enums\PermissionGrantStatus::PENDING) { return false; }
+                $this->state->grantRequests[$id] = new \App\Models\PermissionGrantRequest(
+                    id: $g->id, permissionSlug: $g->permissionSlug, roleId: $g->roleId, requestedByUserId: $g->requestedByUserId,
+                    status: \App\Enums\PermissionGrantStatus::REVOKED, reason: $g->reason,
+                    reviewedByUserId: null, reviewedAt: null, reviewComment: $comment, createdAt: $g->createdAt, updatedAt: $nowUtc,
+                    grantType: $g->grantType, targetUserId: $g->targetUserId,
+                );
+                return true;
+            }
+        };
+
         $auditLogger = new AuditLoggerService($auditRepo, $this->clock);
-        $roleService = new RoleService($pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, new PermissionGrantRequestRepository($pdo), $userRepo);
+        $roleService = new RoleService($pdo, $roleRepo, $permRepo, $auditLogger, $this->clock, $grantRepo, $userRepo, $irmRepo);
 
         $internalService = new IrmServiceAnkerConnectorService(
-            pdo:                     $pdo,
-            connectorRepository:     $connRepo,
-            irmRepository:           $irmRepo,
-            targetSystemRepository:  $targetRepo,
-            cmdbRepository:          $cmdbRepo,
-            userRepository:          $userRepo,
-            roleRepository:          $roleRepo,
-            serviceCenterRepository: $scRepo,
-            customGroupRepository:   $groupRepo,
-            roleService:             $roleService,
-            auditLogger:             $auditLogger,
-            clock:                   $this->clock,
-            userDeputyRepository:    $deputyRepo,
+            pdo:                              $pdo,
+            connectorRepository:              $connRepo,
+            irmRepository:                    $irmRepo,
+            targetSystemRepository:           $targetRepo,
+            cmdbRepository:                   $cmdbRepo,
+            userRepository:                   $userRepo,
+            roleRepository:                   $roleRepo,
+            serviceCenterRepository:          $scRepo,
+            customGroupRepository:            $groupRepo,
+            roleService:                      $roleService,
+            auditLogger:                      $auditLogger,
+            clock:                            $this->clock,
+            userDeputyRepository:             $deputyRepo,
+            permissionGrantRequestRepository: $grantRepo,
         );
 
         $connectorService = new IrmProvisioningConnectorService(
@@ -786,22 +861,25 @@ final class IrmInternalServiceAnkerConnectorTest
         }
 
         foreach (['role:admin', 'role:revisor', 'role:custom_4ap'] as $privTarget) {
-            $threw = false;
+            $validated = $svc->validateTargetOrFail($privTarget);
+            $this->assertSame(true, $validated['requires_dual_control'], "Privilegierte/4AP-Rolle '{$privTarget}' ist seit F-125 zulässig und als 4AP markiert");
+
+            $threwStrict = false;
             try {
-                $svc->validateTargetOrFail($privTarget);
+                $svc->validateTargetOrFail($privTarget, allowPrivilegedRoles: false);
             } catch (ValidationException) {
-                $threw = true;
+                $threwStrict = true;
             }
-            $this->assert($threw, "Privilegierte/4AP-Rolle '{$privTarget}' wird für Auto-Provisioning blockiert");
+            $this->assert($threwStrict, "Explizites allowPrivilegedRoles=false blockiert '{$privTarget}' weiterhin");
         }
 
         $catalog = $svc->listAvailableTargets();
         $roleTargets = array_column($catalog['roles'], 'target');
         $this->assert(in_array('role:agent', $roleTargets, true), 'role:agent ist im Auswahlkatalog');
         $this->assert(in_array('role:custom_analyst', $roleTargets, true), 'Nicht-privilegierte Custom-Rolle ist im Auswahlkatalog');
-        $this->assert(!in_array('role:admin', $roleTargets, true), 'role:admin fehlt im Auto-Provisioning-Katalog');
-        $this->assert(!in_array('role:revisor', $roleTargets, true), 'role:revisor fehlt im Auto-Provisioning-Katalog');
-        $this->assert(!in_array('role:custom_4ap', $roleTargets, true), '4AP-Custom-Rolle fehlt im Auto-Provisioning-Katalog');
+        $this->assert(in_array('role:admin', $roleTargets, true), 'role:admin ist seit F-125 im Auswahlkatalog enthalten');
+        $this->assert(in_array('role:revisor', $roleTargets, true), 'role:revisor ist seit F-125 im Auswahlkatalog enthalten');
+        $this->assert(in_array('role:custom_4ap', $roleTargets, true), '4AP-Custom-Rolle ist seit F-125 im Auswahlkatalog enthalten');
 
         $scTargets = array_column($catalog['service_centers'], 'target');
         $this->assert(in_array('service_center:it:agent', $scTargets, true), 'IT agent im Katalog');
@@ -899,15 +977,25 @@ final class IrmInternalServiceAnkerConnectorTest
         $this->assertSame(true, $testBound['success'], 'Selbsttest mit gebundenem CI erfolgreich');
         $this->assertSame('ok', $connSvc->getInternalServiceAnkerConnector()?->lastTestStatus, 'last_test_status = ok nach erfolgreichem Selbsttest');
 
-        $state->entitlements[999] = new IrmEntitlement(
-            id: 999, ciId: 10, name: 'Admin Hack', identifier: 'SA_ADMIN', description: null,
+        $state->entitlements[998] = new IrmEntitlement(
+            id: 998, ciId: 10, name: 'SA Admin (4AP)', identifier: 'role:admin', description: null,
             riskLevel: IrmRiskLevel::CRITICAL, isAutoProvisionable: true,
             provisioningType: IrmProvisioningType::INTERNAL_SERVICEANKER, provisioningTarget: 'role:admin',
             isActive: true, createdAt: $now, updatedAt: $now, ciName: 'ServiceAnker ITSM Portal',
             provisioningConnectorId: 1
         );
+        $testWith4Ap = $connSvc->testConnector(1, 1, '127.0.0.1', 'Test', true);
+        $this->assertSame(true, $testWith4Ap['success'], 'Selbsttest akzeptiert valide 4AP-Rolle am CI (F-125)');
+
+        $state->entitlements[999] = new IrmEntitlement(
+            id: 999, ciId: 10, name: 'Defektes Ziel', identifier: 'SA_BROKEN', description: null,
+            riskLevel: IrmRiskLevel::LOW, isAutoProvisionable: true,
+            provisioningType: IrmProvisioningType::INTERNAL_SERVICEANKER, provisioningTarget: 'role:does_not_exist',
+            isActive: true, createdAt: $now, updatedAt: $now, ciName: 'ServiceAnker ITSM Portal',
+            provisioningConnectorId: 1
+        );
         $testInvalidEnt = $connSvc->testConnector(1, 1, '127.0.0.1', 'Test', true);
-        $this->assertSame(false, $testInvalidEnt['success'], 'Selbsttest erkennt privilegiertes Ziel am CI');
+        $this->assertSame(false, $testInvalidEnt['success'], 'Selbsttest erkennt nicht existierendes Rollen-Ziel am CI');
     }
 
     private function testRoleProvisioningConflictFallbackDeputiesAnd4ApProtection(): void
@@ -942,12 +1030,15 @@ final class IrmInternalServiceAnkerConnectorTest
         $this->assertSame('agent', $userRepo->findById(4)?->roleSlug, 'Bestehende Rolle agent blieb bei Konflikt erhalten');
         $this->assertSame(IrmQueueStatus::FAILED, $state->queue[302]->status, 'Konflikt-Job nach 3 Versuchen auf failed');
 
-        // 3. 4AP-Schutz: Zielrolle admin & bestehendes 4AP-Konto (#6) strikt blockiert
+        // 3. 4AP-Brücke & Kontenschutz: Zielrolle admin geht in awaiting_approval (kein direktes users.role_id-Update);
+        //    regulärer GRANT auf bestehendes 4AP-Konto (#6) bleibt weiterhin fail-closed blockiert!
         $this->enqueue($state, 303, 203, 5, $entAdmin, IrmQueueAction::GRANT, attempts: 2);
         $this->enqueue($state, 304, 204, 6, $entAgent, IrmQueueAction::GRANT, attempts: 2);
         $res4Ap = $provSvc->processBatch(10);
-        $this->assertSame(2, $res4Ap['failed'], '4AP-Zielrolle und 4AP-Zielkonto werden fail-closed blockiert');
-        $this->assertSame('requester', $userRepo->findById(5)?->roleSlug, 'ldap.user blieb requester');
+        $this->assertSame(1, $res4Ap['awaiting_approval'], '4AP-Zielrolle admin wechselt in awaiting_approval statt direkt zuzuweisen');
+        $this->assertSame(1, $res4Ap['failed'], 'Regulärer GRANT auf bestehendes 4AP-Konto bleibt fail-closed blockiert');
+        $this->assertSame(IrmQueueStatus::AWAITING_APPROVAL, $state->queue[303]->status, 'Queue #303 wartet auf 4AP-Freigabe');
+        $this->assertSame('requester', $userRepo->findById(5)?->roleSlug, 'ldap.user blieb vor 4AP-Freigabe requester');
         $this->assertSame('custom_4ap', $userRepo->findById(6)?->roleSlug, 'priv.user (4AP) blieb unverändert');
 
         // 4. LDAP-Konto (#5) erhält reguläre Rolle inkl. Audit-Hinweis

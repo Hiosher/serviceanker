@@ -62,11 +62,12 @@ try {
     $result      = $provService->processBatch(50);
 
     echo sprintf(
-        "[%s UTC] [OK] cron_irm_provision: %d Jobs verarbeitet | %d vergeben | %d entzogen | %d manuelle Tickets | %d fehlgeschlagen.%s",
+        "[%s UTC] [OK] cron_irm_provision: %d Jobs verarbeitet | %d vergeben | %d entzogen | %d warten auf 4AP | %d manuelle Tickets | %d fehlgeschlagen.%s",
         gmdate('Y-m-d H:i:s'),
         $result['processed'],
         $result['granted'],
         $result['revoked'],
+        $result['awaiting_approval'] ?? 0,
         $result['manual_tickets'],
         $result['failed'],
         PHP_EOL

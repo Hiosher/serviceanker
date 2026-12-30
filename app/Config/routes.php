@@ -638,6 +638,7 @@ $router->post('/irm/positions/{id}/sync-entitlements', [\App\Controllers\Irm\Pos
 $router->get('/irm/entitlements', [\App\Controllers\Irm\EntitlementController::class, 'index'], [AuthMiddleware::class, 'can:irm.ci.manage_entitlements,irm.audit.view', 'module:irm']);
 $router->get('/irm/entitlements/connectors', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'index'], [AuthMiddleware::class, 'can:irm.admin,irm.entitlements.manage,irm.ci.manage_entitlements,webhook.manage,irm.audit.view', 'module:irm']);
 $router->post('/irm/entitlements/connectors', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'store'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
+$router->post('/irm/entitlements/connectors/sync-serviceanker-catalog', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'syncServiceAnkerCatalog'], [AuthMiddleware::class, 'can:irm.admin,irm.entitlements.manage', 'module:irm']);
 $router->post('/irm/entitlements/connectors/{id}', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'update'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
 $router->post('/irm/entitlements/connectors/{id}/toggle', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'toggle'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);
 $router->post('/irm/entitlements/connectors/{id}/test', [\App\Controllers\Irm\ProvisioningConnectorController::class, 'test'], [AuthMiddleware::class, 'can:irm.admin,webhook.manage', 'module:irm']);

@@ -285,7 +285,8 @@ final class SystemSettingsOrgPositionsFallbackTest
             public function insertQueueItem(
                 int $userEntitlementId,
                 \App\Enums\IrmQueueAction $action,
-                \App\Enums\IrmQueueStatus $status = \App\Enums\IrmQueueStatus::PENDING
+                \App\Enums\IrmQueueStatus $status = \App\Enums\IrmQueueStatus::PENDING,
+                ?int $requestedByUserId = null
             ): int {
                 return 800 + $userEntitlementId;
             }

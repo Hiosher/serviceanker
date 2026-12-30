@@ -16,6 +16,7 @@ use App\Exceptions\AuthorizationException;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmRepository;
 use App\Services\IrmProvisioningConnectorService;
+use App\Services\IrmServiceAnkerConnectorService;
 use Throwable;
 
 final readonly class ProvisioningConnectorController
@@ -24,6 +25,7 @@ final readonly class ProvisioningConnectorController
         private IrmProvisioningConnectorService $connectorService,
         private CmdbRepository $cmdbRepository,
         private IrmRepository $irmRepository,
+        private ?IrmServiceAnkerConnectorService $internalConnectorService = null,
     ) {}
 
     public function index(Request $request): void
@@ -264,5 +266,63 @@ final readonly class ProvisioningConnectorController
         }
 
         Response::redirect('/irm/entitlements/connectors');
+    }
+
+    /**
+     * Übernimmt alle noch fehlenden ServiceAnker-Berechtigungen (Rollen inkl. 4AP, Service-Center,
+     * Gruppen) idempotent in den IRM-Katalog des gebundenen ServiceAnker-CIs (F-125).
+     */
+    public function syncServiceAnkerCatalog(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        $isSystemAdmin = !Session::isReadOnlyRevisor()
+            && (string) Session::get('role_slug', 'requester') === 'admin';
+        if ($actorUserId <= 0 || !$isSystemAdmin) {
+            Response::abort($request, 403, Translator::trans('irm.internal_connector.catalog_sync_admin_only'));
+            return;
+        }
+
+        $returnTo = trim((string) $request->input('return_to', 'connectors'));
+        $redirectBase = $returnTo === 'entitlements' ? '/irm/entitlements' : '/irm/entitlements/connectors';
+
+        if ($this->internalConnectorService === null) {
+            Session::flash('error', Translator::trans('irm.internal_connector.service_unavailable'));
+            Response::redirect($redirectBase);
+            return;
+        }
+
+        try {
+            $result = $this->internalConnectorService->syncMissingCatalogEntitlements(
+                actorUserId:        $actorUserId,
+                actorIsSystemAdmin: $isSystemAdmin,
+                ipAddress:          $request->ip(),
+                userAgent:          $request->userAgent(),
+            );
+
+            if ($result['created'] > 0) {
+                Session::flash('success', Translator::trans('irm.messages.catalog_sync_success', [
+                    'created' => $result['created'],
+                    'skipped' => $result['skipped'],
+                    'ci'      => $result['ci_name'],
+                ]));
+            } else {
+                Session::flash('info', Translator::trans('irm.messages.catalog_sync_noop', [
+                    'skipped' => $result['skipped'],
+                    'ci'      => $result['ci_name'],
+                ]));
+            }
+
+            if ($returnTo === 'entitlements' && $result['ci_id'] > 0) {
+                Response::redirect('/irm/entitlements?ci_id=' . (int) $result['ci_id']);
+                return;
+            }
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect($redirectBase);
     }
 }

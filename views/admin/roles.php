@@ -77,6 +77,9 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                                     <div class="adm-rbac-subtext">
                                         <?= _e('admin.roles.pending.target_user_label') ?> <strong><?= e((string) ($grant->targetUserName ?? __('admin.common.user_fallback', ['id' => (int) $grant->targetUserId]))) ?></strong>
                                     </div>
+                                    <?php if ($grant->reason !== null && trim($grant->reason) !== ''): ?>
+                                        <div class="adm-rbac-subtext"><?= e(trim($grant->reason)) ?></div>
+                                    <?php endif; ?>
                                 <?php else: ?>
                                     <code><?= e((string) $grant->permissionSlug) ?></code>
                                     <div class="adm-rbac-subtext"><?= e(\App\Models\Permission::translateDescription($grant->permissionSlug, $grant->permissionDescription) ?: __('admin.roles.pending.sensitive_perm_fallback')) ?></div>

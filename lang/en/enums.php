@@ -625,10 +625,11 @@ return [
     ],
     'irm_queue_status' => [
         'label' => [
-            'pending'    => 'Pending',
-            'processing' => 'Processing',
-            'completed'  => 'Completed',
-            'failed'     => 'Failed',
+            'pending'           => 'Pending',
+            'processing'        => 'Processing',
+            'awaiting_approval' => 'Awaiting 4-Eyes Approval',
+            'completed'         => 'Completed',
+            'failed'            => 'Failed',
         ],
     ],
     'irm_risk_level' => [

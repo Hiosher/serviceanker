@@ -513,7 +513,7 @@ final readonly class IrmService
             : $identifier;
 
         if ($this->internalConnectorService !== null) {
-            $validated = $this->internalConnectorService->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+            $validated = $this->internalConnectorService->validateTargetOrFail($rawTarget, allowPrivilegedRoles: true);
             return [
                 'connector_id'     => $systemConnector->id,
                 'canonical_target' => $validated['canonical'],
@@ -538,12 +538,64 @@ final readonly class IrmService
             auditLogger:             $this->auditLogger,
             clock:                   $this->clock,
         );
-        $validated = $fallbackSvc->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+        $validated = $fallbackSvc->validateTargetOrFail($rawTarget, allowPrivilegedRoles: true);
 
         return [
             'connector_id'     => $systemConnector->id,
             'canonical_target' => $validated['canonical'],
         ];
+    }
+
+    /**
+     * Prüft, ob eine Berechtigung eine 4AP-/privilegierte ServiceAnker-Rolle über den
+     * integrierten Konnektor adressiert (F-125).
+     */
+    public function isPrivilegedServiceAnkerEntitlement(IrmEntitlement $entitlement): bool
+    {
+        if ($entitlement->provisioningType !== IrmProvisioningType::INTERNAL_SERVICEANKER) {
+            return false;
+        }
+
+        $rawTarget = $entitlement->provisioningTarget !== null && trim($entitlement->provisioningTarget) !== ''
+            ? trim($entitlement->provisioningTarget)
+            : trim($entitlement->identifier);
+
+        if ($this->internalConnectorService !== null) {
+            return $this->internalConnectorService->isPrivilegedRoleTarget($rawTarget);
+        }
+
+        if (preg_match('/^role:([a-zA-Z0-9_-]{2,50})$/i', $rawTarget, $m) !== 1) {
+            return false;
+        }
+
+        $slug = strtolower($m[1]);
+        if (in_array($slug, ['admin', 'revisor'], true)) {
+            return true;
+        }
+
+        $roleRepo = $this->roleRepository ?? new RoleRepository($this->pdo);
+        $role = $roleRepo->findBySlug($slug);
+        if ($role === null) {
+            return false;
+        }
+
+        $permRepo = new \App\Repositories\PermissionRepository($this->pdo);
+        $roleService = new RoleService($this->pdo, $roleRepo, $permRepo, $this->auditLogger, $this->clock);
+
+        return $roleService->isRolePrivileged($role);
+    }
+
+    private function resolveIsActorSystemAdmin(int $actorUserId, ?bool $explicitFlag = null): bool
+    {
+        if ($explicitFlag !== null) {
+            return $explicitFlag;
+        }
+        if ($actorUserId <= 0) {
+            return false;
+        }
+        $actor = $this->userRepository->findById($actorUserId);
+
+        return $actor !== null && $actor->isActive && !$actor->isAnonymized && $actor->isSystemAdmin();
     }
 
     /**
@@ -556,6 +608,7 @@ final readonly class IrmService
         string $ipAddress = '127.0.0.1',
         string $userAgent = 'CLI/Web',
         string $comment = '',
+        ?bool $actorIsSystemAdmin = null,
     ): void {
         $position = $this->irmRepository->findPositionById($positionId);
         if ($position === null) {
@@ -585,10 +638,29 @@ final readonly class IrmService
         $removedIds = array_values(array_diff($existingNormalized, $nextNormalized));
 
         $labelsById = [];
+        $entitlementsById = [];
         if ($addedIds !== [] || $removedIds !== []) {
             foreach ($this->irmRepository->findAllEntitlements(onlyActive: false) as $ent) {
                 $ciPrefix = ($ent->ciName !== null && $ent->ciName !== '') ? $ent->ciName . ': ' : '';
                 $labelsById[$ent->id] = $ciPrefix . $ent->name . ' (' . $ent->identifier . ')';
+                $entitlementsById[$ent->id] = $ent;
+            }
+
+            // F-125 Guard: Nur echte Systemadministratoren (`role_slug === 'admin'`) dürfen 4AP-ServiceAnker-Rollen
+            // zu einem Stellen-Sollkonzept hinzufügen oder daraus entfernen.
+            $touchesPrivilegedServiceAnker = false;
+            foreach (array_merge($addedIds, $removedIds) as $changedEntId) {
+                $changedEnt = $entitlementsById[$changedEntId] ?? $this->irmRepository->findEntitlementById($changedEntId);
+                if ($changedEnt !== null && $this->isPrivilegedServiceAnkerEntitlement($changedEnt)) {
+                    $touchesPrivilegedServiceAnker = true;
+                    break;
+                }
+            }
+            if ($touchesPrivilegedServiceAnker && !$this->resolveIsActorSystemAdmin($actorUserId, $actorIsSystemAdmin)) {
+                throw new AuthorizationException(
+                    Translator::trans('irm.internal_connector.position_blueprint_4ap_admin_only'),
+                    403
+                );
             }
         }
 
@@ -732,7 +804,7 @@ final readonly class IrmService
                         );
                         $addedIds[] = $entId;
 
-                        $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                        $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $actorUserId > 0 ? $actorUserId : null);
                         $queuedJobIds[] = $qId;
 
                         $this->auditLogger->record(new RecordAuditLogDto(
@@ -906,7 +978,7 @@ final readonly class IrmService
                             validUntil:         null,
                         );
                         $addedIds[] = $targetId;
-                        $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                        $qId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $actorUserId > 0 ? $actorUserId : null);
                         $queuedJobIds[] = $qId;
 
                         $this->auditLogger->record(new RecordAuditLogDto(
@@ -931,7 +1003,7 @@ final readonly class IrmService
                     if (!in_array($ue->entitlementId, $targetSollIds, true)) {
                         $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
                         $revokedIds[] = $ue->entitlementId;
-                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE, IrmQueueStatus::PENDING, $actorUserId > 0 ? $actorUserId : null);
                         $queuedJobIds[] = $qId;
 
                         $this->auditLogger->record(new RecordAuditLogDto(
@@ -1081,7 +1153,7 @@ final readonly class IrmService
                     ) {
                         $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
                         $revokedIds[] = $ue->entitlementId;
-                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE, IrmQueueStatus::PENDING, $actorUserId > 0 ? $actorUserId : null);
                         $queuedJobIds[] = $qId;
 
                         $this->auditLogger->record(new RecordAuditLogDto(
@@ -1226,7 +1298,7 @@ final readonly class IrmService
                         $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
                         $revokedIds[] = $ue->entitlementId;
 
-                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        $qId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE, IrmQueueStatus::PENDING, $actorUserId > 0 ? $actorUserId : null);
                         $queuedJobIds[] = $qId;
 
                         $this->auditLogger->record(new RecordAuditLogDto(
@@ -1483,6 +1555,14 @@ final readonly class IrmService
         }
         if (!$position->isActive) {
             throw new ValidationException('Für eine deaktivierte organisatorische Stelle können keine Berechtigungen beantragt werden.');
+        }
+
+        // F-125 Guard: Nur echte Systemadministratoren dürfen 4AP-ServiceAnker-Rollen in Stellen-Sollkonzepte aufnehmen
+        if ($this->isPrivilegedServiceAnkerEntitlement($entitlement) && !$this->resolveIsActorSystemAdmin($dto->requesterId)) {
+            throw new AuthorizationException(
+                Translator::trans('irm.internal_connector.position_blueprint_4ap_admin_only'),
+                403
+            );
         }
 
         // Prüfen, ob Berechtigung bereits im Sollkonzept der Stelle hinterlegt ist oder bereits beantragt wurde (F-104)
@@ -1862,12 +1942,14 @@ final readonly class IrmService
     {
         $targetPositionId = null;
         $entitlementId = null;
+        $ticketRequesterId = null;
 
         try {
             $ticket = $this->ticketRepository->findById($ticketId);
             $customFields = $ticket?->customFields ?? [];
             $targetPositionId = isset($customFields['target_position_id']) ? (int) $customFields['target_position_id'] : null;
             $entitlementId = isset($customFields['entitlement_id']) ? (int) $customFields['entitlement_id'] : null;
+            $ticketRequesterId = ($ticket !== null && $ticket->requesterId > 0) ? $ticket->requesterId : null;
         } catch (Throwable) {
             // Ignore if ticket repository lookup is not possible in mock environment
         }
@@ -1904,7 +1986,7 @@ final readonly class IrmService
 
             foreach ($userEntitlements as $ue) {
                 if ($ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
-                    $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::GRANT);
+                    $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $ticketRequesterId);
 
                     $this->auditLogger->record(new RecordAuditLogDto(
                         actorUserId: null,
@@ -2316,7 +2398,7 @@ final readonly class IrmService
                         ));
                     } elseif ($dto->decision === IrmDecision::REVOKED) {
                         $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::PENDING_REVOCATION);
-                        $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE);
+                        $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::REVOKE, IrmQueueStatus::PENDING, $dto->reviewerId > 0 ? $dto->reviewerId : null);
 
                         $this->auditLogger->record(new RecordAuditLogDto(
                             actorUserId: $dto->reviewerId,
@@ -2773,7 +2855,7 @@ final readonly class IrmService
                 $this->irmRepository->certifyUserEntitlement($ueId, $dto->reviewerId, $now);
 
                 if ($dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
-                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $dto->reviewerId > 0 ? $dto->reviewerId : null);
                     $queuedGrants++;
                 }
 
@@ -2829,6 +2911,13 @@ final readonly class IrmService
         }
 
         // Organisatorische Stelle (Stellen-Sollkonzept)
+        if ($this->isPrivilegedServiceAnkerEntitlement($entitlement) && !$isSystemAdmin) {
+            throw new AuthorizationException(
+                Translator::trans('irm.internal_connector.position_blueprint_4ap_admin_only'),
+                403
+            );
+        }
+
         $targetPositionId = (int) ($dto->targetPositionId ?? 0);
         if ($targetPositionId <= 0) {
             throw new ValidationException(Translator::trans('irm.combined.error_target_position_required'));
@@ -2889,7 +2978,7 @@ final readonly class IrmService
                 $this->irmRepository->certifyUserEntitlement($ueId, $dto->reviewerId, $now);
 
                 if ($dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
-                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT);
+                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $dto->reviewerId > 0 ? $dto->reviewerId : null);
                     $queuedGrants++;
                 }
 

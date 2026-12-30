@@ -783,7 +783,7 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
                 auditLogger:             $auditLogger,
                 clock:                   $this->clock,
             );
-            $validated = $svc->validateTargetOrFail($rawTarget, allowPrivilegedRoles: false);
+            $validated = $svc->validateTargetOrFail($rawTarget, allowPrivilegedRoles: true);
 
             return [
                 'error'            => null,
