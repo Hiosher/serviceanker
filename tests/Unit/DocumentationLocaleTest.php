@@ -37,6 +37,7 @@ final class DocumentationLocaleTest
         LocaleContext::reset();
 
         $this->testCanonicalPathNormalizationAndPathTraversalDefense();
+        $this->testRootDocumentAllowlistAndChangelogResolution();
         $this->testMultiStepFallbackChainWithTempDocsAndCommunityLocale();
         $this->testMarkdownHelperLocaleAwareAlertsAndNestedLinks();
         $this->testWhitelistCannotBeBypassedWithLocalePrefix();
@@ -87,6 +88,55 @@ final class DocumentationLocaleTest
             str_starts_with($resolvedBadLocale->absoluteFilePath, realpath($this->rootDir . '/docs') . DIRECTORY_SEPARATOR),
             'Aufgelöster Pfad bleibt strikt innerhalb von /docs'
         );
+    }
+
+    private function testRootDocumentAllowlistAndChangelogResolution(): void
+    {
+        $service = new DocumentationLocaleService($this->rootDir . '/docs');
+
+        $this->assertTrue(DocumentationLocaleService::isRootDocument('CHANGELOG.md'), 'CHANGELOG.md ist in der Root-Allowlist');
+        $this->assertTrue(!DocumentationLocaleService::isRootDocument('README.md'), 'README.md ist nicht in der Root-Allowlist');
+        $this->assertTrue(!DocumentationLocaleService::isRootDocument('USER_MANUAL.md'), 'USER_MANUAL.md ist kein Root-Dokument');
+
+        // Direkter Treffer in DE (kein Fallback)
+        $deChangelog = $service->resolveFile('CHANGELOG.md', 'de');
+        $this->assertTrue($deChangelog instanceof ResolvedDocumentationFileDto, 'CHANGELOG.md wird in DE aus Projekt-Root aufgelöst');
+        $this->assertSame('CHANGELOG.md', $deChangelog->canonicalPath, 'Kanonischer Pfad für CHANGELOG.md');
+        $this->assertSame(realpath($this->rootDir . '/CHANGELOG.md'), $deChangelog->absoluteFilePath, 'Absoluter Pfad zeigt auf Root-CHANGELOG.md');
+        $this->assertSame('de', $deChangelog->resolvedLocale, 'DE-Anfrage löst auf de auf');
+        $this->assertSame(false, $deChangelog->isFallback, 'DE-Anfrage an CHANGELOG.md hat isFallback=false');
+        $this->assertSame(true, $deChangelog->isRootDocument, 'CHANGELOG.md setzt isRootDocument=true');
+        $this->assertSame('CHANGELOG.md', $deChangelog->displayRelativePath(), 'Anzeigepfad für CHANGELOG.md ohne docs/-Präfix');
+
+        // Fallback in EN (isFallback=true) + en/-Präfix wird kanonisiert
+        $enChangelog = $service->resolveFile('en/CHANGELOG.md', 'en');
+        $this->assertTrue($enChangelog instanceof ResolvedDocumentationFileDto, 'en/CHANGELOG.md löst in EN mit Fallback auf DE auf');
+        $this->assertSame('CHANGELOG.md', $enChangelog->canonicalPath, 'en/CHANGELOG.md wird zu CHANGELOG.md kanonisiert');
+        $this->assertSame('de', $enChangelog->resolvedLocale, 'EN-Anfrage fällt auf DE zurück');
+        $this->assertSame(true, $enChangelog->isFallback, 'EN-Anfrage an CHANGELOG.md markiert isFallback=true');
+        $this->assertSame('CHANGELOG.md', $enChangelog->displayRelativePath(), 'EN-Fallback-Anzeigepfad bleibt CHANGELOG.md');
+
+        // Nicht freigegebene Root-Dateien & Path-Traversal auf CHANGELOG.md bleiben fail-closed gesperrt
+        foreach (['README.md', '../CHANGELOG.md', 'en/../../CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md'] as $blocked) {
+            $this->assertSame(null, $service->resolveFile($blocked, 'de'), "Nicht freigegebene Root-/Traversal-Datei abgelehnt: {$blocked}");
+        }
+
+        // Symlink-Ausbruch über temporäres CHANGELOG.md strikt ablehnen
+        $tmpRoot = sys_get_temp_dir() . '/sa_doc_root_symlink_test_' . bin2hex(random_bytes(4));
+        $tmpOutside = sys_get_temp_dir() . '/sa_doc_outside_' . bin2hex(random_bytes(4)) . '.md';
+        mkdir($tmpRoot . '/docs', 0777, true);
+        file_put_contents($tmpOutside, "# Outside\n");
+        $symlinkCreated = @symlink($tmpOutside, $tmpRoot . '/CHANGELOG.md');
+        try {
+            if ($symlinkCreated) {
+                $tmpService = new DocumentationLocaleService($tmpRoot . '/docs');
+                $this->assertSame(null, $tmpService->resolveFile('CHANGELOG.md', 'de'), 'Symlink außerhalb des Projekt-Roots wird fail-closed abgelehnt');
+            }
+        } finally {
+            @unlink($tmpRoot . '/CHANGELOG.md');
+            @unlink($tmpOutside);
+            $this->removeDir($tmpRoot);
+        }
     }
 
     private function testMultiStepFallbackChainWithTempDocsAndCommunityLocale(): void
@@ -178,6 +228,16 @@ final class DocumentationLocaleTest
             '/documentation/admin?doc=hardening.md#tls',
             MarkdownHelper::normalizeDocLink('docs/en/hardening.md#tls', '/documentation/admin', 'ADMIN_MANUAL.md'),
             'docs/en/-Präfix wird für ?doc= kanonisiert inkl. Anker'
+        );
+        $this->assertSame(
+            '/documentation/admin?doc=CHANGELOG.md',
+            MarkdownHelper::normalizeDocLink('../CHANGELOG.md', '/documentation/admin', 'TECHNICAL_DOCUMENTATION.md'),
+            '../CHANGELOG.md aus docs/ löst kanonisch auf CHANGELOG.md auf'
+        );
+        $this->assertSame(
+            '/documentation/user?doc=CHANGELOG.md',
+            MarkdownHelper::normalizeDocLink('CHANGELOG.md', '/documentation/user', 'modules/user/00_base.md'),
+            'Direktes CHANGELOG.md aus Unterordner bleibt kanonisches Root-Dokument'
         );
     }
 

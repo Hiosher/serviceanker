@@ -17,13 +17,18 @@ final readonly class ResolvedDocumentationFileDto
         public string $requestedLocale,
         public string $resolvedLocale,
         public bool $isFallback,
+        public bool $isRootDocument = false,
     ) {}
 
     /**
-     * Liefert den Anzeige-Pfad relativ zum Projekt-Root (z. B. `docs/en/USER_MANUAL.md` oder `docs/USER_MANUAL.md`).
+     * Liefert den Anzeige-Pfad relativ zum Projekt-Root (z. B. `CHANGELOG.md`, `docs/en/USER_MANUAL.md` oder `docs/USER_MANUAL.md`).
      */
     public function displayRelativePath(): string
     {
+        if ($this->isRootDocument) {
+            return ltrim($this->canonicalPath, '/');
+        }
+
         if ($this->resolvedLocale === 'de') {
             return 'docs/' . ltrim($this->canonicalPath, '/');
         }

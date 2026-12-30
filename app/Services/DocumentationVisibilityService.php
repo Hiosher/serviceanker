@@ -106,6 +106,7 @@ class DocumentationVisibilityService
             'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            'CHANGELOG.md',
             ...self::ALL_MODULE_USER_DOCS,
         ],
         'teamlead' => [
@@ -116,6 +117,7 @@ class DocumentationVisibilityService
             'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            'CHANGELOG.md',
             ...self::ALL_MODULE_USER_DOCS,
         ],
         'approver' => [
@@ -124,6 +126,7 @@ class DocumentationVisibilityService
             'user_manual/03_approver_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            'CHANGELOG.md',
             ...self::ALL_MODULE_USER_DOCS,
         ],
         'asset_manager' => [
@@ -133,6 +136,7 @@ class DocumentationVisibilityService
             'user_manual/04_itil_specialist_guide.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            'CHANGELOG.md',
             ...self::ALL_MODULE_USER_DOCS,
         ],
         'revisor' => [
@@ -146,6 +150,7 @@ class DocumentationVisibilityService
             'hardening.md',
             'architecture_decisions.md',
             'roadmap.md',
+            'CHANGELOG.md',
             ...self::ALL_MODULE_USER_DOCS,
             ...self::ALL_MODULE_ADMIN_DOCS,
         ],
@@ -212,6 +217,13 @@ class DocumentationVisibilityService
             [
                 'path'            => 'roadmap.md',
                 'title'           => 'Produkt-Roadmap & Erweiterungen',
+                'category'        => 'master',
+                'category_label'  => 'Master- & Überblicks-Dokumente',
+                'required_module' => null,
+            ],
+            [
+                'path'            => 'CHANGELOG.md',
+                'title'           => 'Änderungshistorie (Changelog)',
                 'category'        => 'master',
                 'category_label'  => 'Master- & Überblicks-Dokumente',
                 'required_module' => null,
@@ -354,6 +366,29 @@ class DocumentationVisibilityService
             $docs,
             fn (string $doc): bool => $this->isDocumentVisibleForUsers($doc)
         ));
+    }
+
+    /**
+     * Prüft, ob eine Benutzerrolle auf ein konkretes Dokument (kanonischer Pfad) im Dokumentations-Center zugreifen darf.
+     * Nutzt dieselbe Rollen- und Sichtbarkeitslogik wie `getAllowedDocsForRole()`, vermeidet aber unnötige DB-Zugriffe
+     * für Rollen außerhalb der statischen Whitelist (z. B. `requester` bei `CHANGELOG.md`).
+     */
+    public function canRoleAccessDoc(string $docPath, string $roleSlug, bool $hasAdminSettingsPermission = false): bool
+    {
+        if ($hasAdminSettingsPermission || $roleSlug === 'admin') {
+            return true;
+        }
+
+        $docs = self::ROLE_ALLOWED_DOCS[$roleSlug] ?? self::ROLE_ALLOWED_DOCS['requester'];
+        if (!in_array($docPath, $docs, true)) {
+            return false;
+        }
+
+        if ($roleSlug === 'revisor') {
+            return true;
+        }
+
+        return $this->isDocumentVisibleForUsers($docPath);
     }
 
     /**

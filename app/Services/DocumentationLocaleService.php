@@ -23,11 +23,29 @@ use App\Enums\SystemModule;
  */
 final readonly class DocumentationLocaleService
 {
+    /**
+     * Explizite Allowlist zulässiger Projekt-Root-Dokumente außerhalb von `docs/`.
+     * Alle anderen Dateien im Projekt-Root (z. B. `README.md`, `.env`) bleiben fail-closed gesperrt.
+     *
+     * @var list<string>
+     */
+    public const ROOT_ALLOWED_DOCS = [
+        'CHANGELOG.md',
+    ];
+
     private string $docsBaseDir;
 
     public function __construct(?string $docsBaseDir = null)
     {
         $this->docsBaseDir = $docsBaseDir ?? dirname(__DIR__, 2) . '/docs';
+    }
+
+    /**
+     * Prüft, ob ein kanonischer Dokumentpfad zu den explizit freigegebenen Projekt-Root-Dokumenten gehört.
+     */
+    public static function isRootDocument(string $canonicalPath): bool
+    {
+        return in_array(ltrim($canonicalPath, '/'), self::ROOT_ALLOWED_DOCS, true);
     }
 
     /**
@@ -100,6 +118,35 @@ final readonly class DocumentationLocaleService
         $targetLocale = $requestedLocale !== null ? trim($requestedLocale) : LocaleContext::current();
         if (!LocaleRegistry::isValidCode($targetLocale)) {
             $targetLocale = LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
+        }
+
+        // Explizit freigegebene Projekt-Root-Dokumente (z. B. CHANGELOG.md) strikt ohne Symlink-Ausbruch auflösen
+        if (self::isRootDocument($cleanCanonical)) {
+            $realProjectRoot = realpath(dirname($realDocsDir));
+            if ($realProjectRoot === false || !is_dir($realProjectRoot)) {
+                return null;
+            }
+
+            $candidatePath = $realProjectRoot . DIRECTORY_SEPARATOR . $cleanCanonical;
+            $realCandidate = realpath($candidatePath);
+            if (
+                $realCandidate !== false
+                && is_file($realCandidate)
+                && dirname($realCandidate) === $realProjectRoot
+                && basename($realCandidate) === $cleanCanonical
+            ) {
+                $defaultLocale = LocaleRegistry::DEFAULT_FALLBACK_LOCALE;
+                return new ResolvedDocumentationFileDto(
+                    canonicalPath:    $cleanCanonical,
+                    absoluteFilePath: $realCandidate,
+                    requestedLocale:  $targetLocale,
+                    resolvedLocale:   $defaultLocale,
+                    isFallback:       $targetLocale !== $defaultLocale,
+                    isRootDocument:   true,
+                );
+            }
+
+            return null;
         }
 
         $chain = LocaleRegistry::resolveFallbackChain($targetLocale);

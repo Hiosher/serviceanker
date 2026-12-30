@@ -1179,7 +1179,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                                     <?= e($item->title) ?>
                                                 </label>
                                                 <p class="adm-set-widget-desc">
-                                                    <code>docs/<?= e($item->path) ?></code>
+                                                    <code><?= e($item->displayPath()) ?></code>
                                                 </p>
                                                 <div>
                                                     <?php if ($reqMod instanceof \App\Enums\SystemModule): ?>

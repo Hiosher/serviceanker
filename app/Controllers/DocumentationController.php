@@ -344,6 +344,7 @@ final class DocumentationController
             'TECHNICAL_DOCUMENTATION.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            'CHANGELOG.md',
         ];
 
         $userManualDocs = [

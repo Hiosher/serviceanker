@@ -217,10 +217,14 @@ final class AppVersionAndDocHeaderTest
             'SystemHealthService liefert zentrale app_version aus VERSION'
         );
 
-        // Angemeldeter App-Footer zeigt AppVersion::prefixed(); öffentlicher Guest-Footer bleibt gehärtet ohne AppVersion
+        // Angemeldeter App-Footer zeigt AppVersion::prefixed() (optional verlinkt aufs In-App-Changelog);
+        // öffentlicher Guest-Footer bleibt gehärtet ohne AppVersion und ohne Changelog-Link
         $appLayout = (string) file_get_contents($this->rootDir . '/views/layouts/app.php');
         $guestLayout = (string) file_get_contents($this->rootDir . '/views/layouts/guest.php');
         $this->assertTrue(str_contains($appLayout, 'AppVersion::prefixed()'), 'App-Footer zeigt zentrale Projektversion');
+        $this->assertTrue(str_contains($appLayout, '$safeFooterChangelogUrl'), 'App-Footer verlinkt Versionsnummer rollenabhängig aufs Changelog');
+        $this->assertTrue(str_contains($appLayout, "common.footer.changelog_title"), 'App-Footer nutzt lokalisierten Changelog-Link-Titel');
         $this->assertTrue(!str_contains($guestLayout, 'AppVersion'), 'Guest-/Login-Footer legt keine Projektversion offen (Härtung)');
+        $this->assertTrue(!str_contains($guestLayout, 'footerChangelogUrl'), 'Guest-/Login-Footer enthält keinen Changelog-Link (Härtung)');
     }
 }

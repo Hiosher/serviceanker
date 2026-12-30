@@ -80,6 +80,8 @@ $appImprintUrl = \App\Core\DemoMode::imprintUrl();
 $safeImprintUrl = $appImprintUrl !== '' ? safe_href($appImprintUrl, '#') : '#';
 $appPrivacyUrl = \App\Core\DemoMode::privacyUrl();
 $safePrivacyUrl = $appPrivacyUrl !== '' ? safe_href($appPrivacyUrl, '#') : '#';
+$rawFooterChangelogUrl = is_string($footerChangelogUrl ?? null) ? trim($footerChangelogUrl) : '';
+$safeFooterChangelogUrl = $rawFooterChangelogUrl !== '' ? safe_href($rawFooterChangelogUrl, '#') : '#';
 $isDemoModeActive = \App\Core\DemoMode::isEnabled();
 $demoRoleAccounts = $isDemoModeActive ? \App\Core\DemoMode::demoRoleAccounts() : [];
 $demoResetSchedule = $isDemoModeActive ? \App\Core\DemoMode::resetScheduleLabel() : '';
@@ -321,7 +323,7 @@ $currentUsername = (string) ($currentUser['username'] ?? '');
                 <?= $content ?>
             </main>
             <footer class="app-legal-footer" aria-label="<?= _e('common.footer.aria') ?>">
-                <span><?= e($brandAppName) ?> <?= e(\App\Core\AppVersion::prefixed()) ?></span>
+                <span><?= e($brandAppName) ?> <?php if ($safeFooterChangelogUrl !== '#'): ?><a href="<?= $safeFooterChangelogUrl ?>" title="<?= _e('common.footer.changelog_title') ?>"><?= e(\App\Core\AppVersion::prefixed()) ?></a><?php else: ?><?= e(\App\Core\AppVersion::prefixed()) ?><?php endif; ?></span>
                 <?php if ($brandHasCustomAppName): ?>
                     <span class="app-legal-sep" aria-hidden="true">&middot;</span>
                     <span><?= _e('common.footer.powered_by') ?></span>

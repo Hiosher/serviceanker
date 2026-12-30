@@ -113,13 +113,14 @@ return [
     ],
 
     'footer' => [
-        'aria'          => 'Lizenz- und Quellcode-Hinweis',
-        'powered_by'    => 'Powered by ServiceAnker',
-        'free_software' => 'Freie Software unter',
-        'homepage'      => 'Projektseite',
-        'source_code'   => 'Quellcode',
-        'imprint'       => 'Impressum',
-        'privacy'       => 'Datenschutz',
+        'aria'            => 'Lizenz- und Quellcode-Hinweis',
+        'changelog_title' => 'Änderungshistorie (Changelog) im Dokumentations-Center öffnen',
+        'powered_by'      => 'Powered by ServiceAnker',
+        'free_software'   => 'Freie Software unter',
+        'homepage'        => 'Projektseite',
+        'source_code'     => 'Quellcode',
+        'imprint'         => 'Impressum',
+        'privacy'         => 'Datenschutz',
     ],
 
     'profile' => [

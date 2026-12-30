@@ -606,6 +606,7 @@ final class SystemSettingsController
             'USER_MANUAL.md',
             'PERMISSIONS.md',
             'roadmap.md',
+            'CHANGELOG.md',
         ];
 
         $userManualDocs = [

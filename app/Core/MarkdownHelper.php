@@ -819,6 +819,7 @@ final class MarkdownHelper
                     && !str_starts_with($clean, 'features/')
                     && !str_starts_with($clean, 'modules/')
                     && !str_starts_with($clean, 'user_manual/')
+                    && !\App\Services\DocumentationLocaleService::isRootDocument($clean)
                 ) {
                     $clean = $currentDir . '/' . $clean;
                 }

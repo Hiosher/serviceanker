@@ -7,6 +7,7 @@ use App\Controllers\Admin\SystemSettingsController;
 use App\Controllers\DocumentationController;
 use App\Core\Autoloader;
 use App\Core\SystemClock;
+use App\Core\View;
 use App\DTOs\Documentation\SaveDocumentationVisibilityDto;
 use App\DTOs\RecordAuditLogDto;
 use App\Enums\SystemModule;
@@ -21,6 +22,7 @@ use RuntimeException;
 
 require_once dirname(__DIR__, 2) . '/app/Core/Autoloader.php';
 Autoloader::register(dirname(__DIR__, 2));
+require_once dirname(__DIR__, 2) . '/app/Core/View.php';
 
 /**
  * Unit- und Integrationstests für F-067: Konfigurierbare Sichtbarkeit der Benutzer-Handbücher.
@@ -38,6 +40,7 @@ final class DocumentationVisibilityServiceTest
     public function runAll(): void
     {
         $this->testDefaultVisibilityAndCatalogCount();
+        $this->testChangelogRoleAccessAndFooterResolution();
         $this->testHideModuleAndMasterDocsPersistsAndAudits();
         $this->testDisabledModuleActsAsUpperBound();
         $this->testZeroVisibleDocsForRequester();
@@ -136,15 +139,85 @@ final class DocumentationVisibilityServiceTest
         [, , , $service] = $this->createStack();
 
         $items = $service->getConfigurableItems();
-        $this->assert(count($items) === 24, 'Erwartet 24 konfigurierbare Anwender-Dokumente (3 Master + 4 Rollen + 17 Module), erhalten: ' . count($items));
+        $this->assert(count($items) === 25, 'Erwartet 25 konfigurierbare Anwender-Dokumente (4 Master + 4 Rollen + 17 Module), erhalten: ' . count($items));
 
+        $changelogItem = null;
+        $roadmapItem = null;
         foreach ($items as $item) {
             $this->assert($item->adminEnabled === true, "Default adminEnabled für {$item->path} muss true sein.");
             $this->assert($item->effectiveVisible === true, "Default effectiveVisible für {$item->path} muss true sein.");
+            if ($item->path === 'CHANGELOG.md') {
+                $changelogItem = $item;
+            } elseif ($item->path === 'roadmap.md') {
+                $roadmapItem = $item;
+            }
         }
+
+        $this->assert($changelogItem !== null && $changelogItem->displayPath() === 'CHANGELOG.md', 'CHANGELOG.md zeigt Root-Anzeigepfad ohne docs/-Präfix.');
+        $this->assert($roadmapItem !== null && $roadmapItem->displayPath() === 'docs/roadmap.md', 'roadmap.md zeigt weiterhin docs/roadmap.md an.');
 
         $this->assert($service->isModuleUserManualVisible(SystemModule::IRM) === true, 'IRM-Handbuch muss standardmäßig sichtbar sein.');
         $this->assert($service->hasAnyVisibleDocsForRole('requester') === true, 'Requester muss standardmäßig sichtbare Dokumente haben.');
+    }
+
+    private function testChangelogRoleAccessAndFooterResolution(): void
+    {
+        [, , , $service] = $this->createStack();
+
+        // Melder haben keinen Zugriff auf CHANGELOG.md (analog roadmap.md)
+        $this->assert($service->canRoleAccessDoc('CHANGELOG.md', 'requester', false) === false, 'Requester darf CHANGELOG.md nicht sehen.');
+        $this->assert(
+            View::resolveFooterChangelogUrl('requester', false, $this->rootDir . '/docs', $service) === null,
+            'Footer verlinkt Changelog für Requester nicht.'
+        );
+
+        // Interne Rollen (Bearbeiter, Teamlead, Genehmiger, Asset Manager, Revisor, Admin) erhalten Zugriff & Footer-Link
+        foreach (['agent', 'teamlead', 'approver', 'asset_manager', 'revisor', 'admin'] as $internalRole) {
+            $this->assert(
+                $service->canRoleAccessDoc('CHANGELOG.md', $internalRole, false) === true,
+                "Rolle '{$internalRole}' muss standardmäßig Zugriff auf CHANGELOG.md haben."
+            );
+            $this->assert(
+                View::resolveFooterChangelogUrl($internalRole, false, $this->rootDir . '/docs', $service) === '/documentation?doc=CHANGELOG.md',
+                "Footer verlinkt Changelog für '{$internalRole}' auf /documentation?doc=CHANGELOG.md."
+            );
+        }
+
+        // Blendet ein Admin CHANGELOG.md über die Sichtbarkeitssteuerung aus, entfällt der Link für Nicht-Admins/Nicht-Revisoren
+        $visibilityMap = [];
+        foreach ($service->getConfigurableDefinitions() as $def) {
+            $visibilityMap[$def['path']] = true;
+        }
+        $visibilityMap['CHANGELOG.md'] = false;
+        $service->saveVisibility(new SaveDocumentationVisibilityDto(
+            visibilityMap: $visibilityMap,
+            actorUserId:   1,
+        ));
+
+        $this->assert($service->canRoleAccessDoc('CHANGELOG.md', 'agent', false) === false, 'Ausgeblendetes CHANGELOG.md ist für Agent gesperrt.');
+        $this->assert(
+            View::resolveFooterChangelogUrl('agent', false, $this->rootDir . '/docs', $service) === null,
+            'Footer entfernt Changelog-Link für Agent bei Ausblendung.'
+        );
+        $this->assert($service->canRoleAccessDoc('CHANGELOG.md', 'revisor', false) === true, 'Revisor behält Zugriff auf CHANGELOG.md.');
+        $this->assert($service->canRoleAccessDoc('CHANGELOG.md', 'admin', false) === true, 'Admin behält Zugriff auf CHANGELOG.md.');
+        $this->assert(
+            View::resolveFooterChangelogUrl('admin', false, $this->rootDir . '/docs', $service) === '/documentation?doc=CHANGELOG.md',
+            'Admin behält Footer-Changelog-Link auch bei Benutzer-Ausblendung.'
+        );
+
+        // Fehlt CHANGELOG.md lokal (z. B. minimales Verzeichnis ohne Root-Datei), arbeitet resolveFooterChangelogUrl() fail-closed
+        $tmpDir = sys_get_temp_dir() . '/sa_footer_missing_changelog_' . bin2hex(random_bytes(4));
+        mkdir($tmpDir . '/docs', 0777, true);
+        try {
+            $this->assert(
+                View::resolveFooterChangelogUrl('admin', true, $tmpDir . '/docs', $service) === null,
+                'Fehlende CHANGELOG.md ergibt null im Footer (fail-closed).'
+            );
+        } finally {
+            @rmdir($tmpDir . '/docs');
+            @rmdir($tmpDir);
+        }
     }
 
     private function testHideModuleAndMasterDocsPersistsAndAudits(): void

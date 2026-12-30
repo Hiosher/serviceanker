@@ -115,6 +115,13 @@ final class RoleBasedDocumentationCenterTest
             throw new RuntimeException("normalizeDocLink ../hardening.md fehlgeschlagen: '{$link7}'");
         }
         $this->assertions++;
+
+        // 8. Relativer Link auf Projekt-Root-CHANGELOG.md
+        $link8 = MarkdownHelper::normalizeDocLink('../CHANGELOG.md', '/documentation/admin');
+        if ($link8 !== '/documentation/admin?doc=CHANGELOG.md') {
+            throw new RuntimeException("normalizeDocLink ../CHANGELOG.md fehlgeschlagen: '{$link8}'");
+        }
+        $this->assertions++;
     }
 
     private function testMarkdownHelperPreventsAdminRelativeLinks(): void
@@ -281,6 +288,11 @@ final class RoleBasedDocumentationCenterTest
 
         if (in_array('docs/', $activeRules, true) || in_array('docs', $activeRules, true)) {
             throw new RuntimeException('.dockerignore darf docs/ nicht ausschließen, da das In-App-Dokumentations-Center (/documentation/*) die Handbücher im Produktiv-Container (docker-compose.prod.yml) benötigt.');
+        }
+        $this->assertions++;
+
+        if (in_array('CHANGELOG.md', $activeRules, true)) {
+            throw new RuntimeException('.dockerignore darf CHANGELOG.md nicht ausschließen, da das In-App-Dokumentations-Center (/documentation?doc=CHANGELOG.md) die lokale Änderungshistorie benötigt.');
         }
         $this->assertions++;
 

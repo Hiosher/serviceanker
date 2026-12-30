@@ -181,7 +181,41 @@ final class View
             $viewData['isCurrentPinned'] ??= $isCurrentPinned;
         }
 
+        if (!array_key_exists('footerChangelogUrl', $viewData)) {
+            $viewData['footerChangelogUrl'] = self::resolveFooterChangelogUrl();
+        }
+
         return $viewData;
+    }
+
+    /**
+     * Ermittelt den In-App-Changelog-Link für den angemeldeten App-Footer, sofern die aktuelle Rolle
+     * Zugriff auf `CHANGELOG.md` im Dokumentations-Center besitzt und die Datei lokal vorhanden ist.
+     */
+    public static function resolveFooterChangelogUrl(
+        ?string $roleSlug = null,
+        ?bool $hasAdminSettingsPermission = null,
+        ?string $docsBaseDir = null,
+        ?\App\Services\DocumentationVisibilityService $visibilityService = null,
+    ): ?string
+    {
+        try {
+            $effectiveRole = $roleSlug ?? (string) Session::get('role_slug', 'requester');
+            $hasAdminAccess = $hasAdminSettingsPermission ?? Session::hasPermission('system.settings');
+            $resolvedVisibilityService = $visibilityService ?? new \App\Services\DocumentationVisibilityService();
+            if (!$resolvedVisibilityService->canRoleAccessDoc('CHANGELOG.md', $effectiveRole, $hasAdminAccess)) {
+                return null;
+            }
+
+            $docLocaleService = new \App\Services\DocumentationLocaleService($docsBaseDir);
+            if ($docLocaleService->resolveFile('CHANGELOG.md') === null) {
+                return null;
+            }
+
+            return '/documentation?doc=CHANGELOG.md';
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**
