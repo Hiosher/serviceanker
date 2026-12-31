@@ -2995,21 +2995,210 @@ details.card-collapsible[open] .collapse-chevron {
     background-color: var(--bg-surface-hover);
 }
 
-/* Native Vektor-Architekturdiagramme (Zero-Dependency & Zero-JS) */
+/* Native Vektor-Architektur-, Zustands- & Sequenzdiagramme (Zero-Dependency & Zero-JS, F-131) */
 .native-diagram-card,
 .mermaid-diagram-card {
+    --nd-node-bg: var(--bg-surface);
+    --nd-node-border: var(--border-input);
+    --nd-text-main: var(--text-main);
+    --nd-text-secondary: var(--text-secondary);
+    --nd-text-muted: var(--text-muted);
+    --nd-edge: var(--text-muted);
+    --nd-edge-accent: var(--primary);
+    --nd-lifeline: var(--border-input);
+    --nd-terminal: var(--text-main);
+    --nd-pill-bg: var(--bg-surface);
+    --nd-pill-border: var(--border-color);
+    --nd-badge-bg: var(--neutral-badge-bg);
+    --nd-group-bg: var(--bg-surface-elevated);
+    --nd-group-alt-bg: var(--bg-surface-stripe);
+    --nd-group-border: var(--border-input);
+    --nd-primary-bg: var(--primary-subtle);
+    --nd-primary-border: var(--primary);
+    --nd-primary-text: var(--primary-text-strong);
+    --nd-primary-subtext: var(--primary);
+    --nd-indigo-bg: var(--indigo-bg);
+    --nd-indigo-border: var(--indigo-text);
+    --nd-indigo-text: var(--indigo-text);
+    --nd-indigo-subtext: var(--indigo-text);
+    --nd-warning-bg: var(--warning-subtle);
+    --nd-warning-border: var(--warning);
+    --nd-warning-text: var(--warning-text-strong);
+    --nd-warning-subtext: var(--warning);
+    --nd-warning-subtle-bg: var(--warning-subtle);
+    --nd-warning-subtle-border: var(--warning-border);
+    --nd-success-bg: var(--success-subtle);
+    --nd-success-border: var(--success);
+    --nd-success-text: var(--success-text-strong);
+    --nd-success-subtext: var(--success);
+    --nd-success-subtle-bg: var(--success-subtle);
+    --nd-success-subtle-border: var(--success-border);
+    --nd-danger-bg: var(--danger-subtle);
+    --nd-danger-border: var(--danger);
+    --nd-danger-text: var(--danger-text-strong);
+    --nd-danger-subtext: var(--danger);
+    --nd-neutral-bg: var(--bg-surface-elevated);
+    --nd-neutral-border: var(--text-muted);
+
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
-    padding: 1.25rem;
-    margin: 1.75rem 0;
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin: 1.5rem 0;
     box-shadow: var(--shadow-xs);
 }
 
-.native-diagram-card svg,
+.native-diagram-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.9rem;
+    border-bottom: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 0.84rem;
+}
+
+.native-diagram-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.native-diagram-icon {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: var(--primary);
+}
+
+.native-diagram-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: var(--success-light);
+    color: var(--success-text-strong);
+    border: 1px solid var(--success-border);
+}
+
+.native-diagram-badge--source {
+    background: var(--neutral-badge-bg);
+    color: var(--neutral-badge-text);
+    border-color: var(--border-color);
+}
+
+.native-diagram-canvas {
+    overflow-x: auto;
+    padding: 0.15rem 0;
+}
+
+.native-diagram-card .native-diagram-svg,
+.native-diagram-card svg.native-diagram-svg,
 .mermaid-diagram-card .mermaid svg {
-    max-width: 100%;
+    display: block;
+    width: 100%;
     height: auto;
+    margin: 0 auto;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+}
+
+.native-diagram-source {
+    margin: 0;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface-elevated);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.84rem;
+    text-align: left;
+    overflow-x: auto;
+}
+
+.native-diagram-legend {
+    margin-top: 0.9rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-color);
+    text-align: left;
+}
+
+.native-diagram-legend-title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+}
+
+.native-diagram-legend-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 0.35rem 1rem;
+}
+
+.native-diagram-legend-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+}
+
+.native-diagram-legend-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--primary-subtle);
+    color: var(--primary-text-strong);
+    border: 1px solid var(--primary-border);
+    font-size: 0.7rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.native-diagram-legend-path {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    white-space: nowrap;
+}
+
+.native-diagram-legend-path code {
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    background: var(--bg-surface-elevated);
+    color: var(--text-main);
+    padding: 0.05rem 0.32rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+}
+
+.native-diagram-legend-arrow {
+    width: 0.8rem;
+    height: 0.8rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.native-diagram-legend-desc {
+    color: var(--text-muted);
 }
 
 /* Code-Blöcke */

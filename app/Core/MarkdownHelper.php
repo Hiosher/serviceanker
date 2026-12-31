@@ -49,7 +49,7 @@ final class MarkdownHelper
             $key = $codeBlockPrefix . count($codeBlocks) . '___';
 
             if (strtolower($rawLang) === 'mermaid') {
-                $codeBlocks[$key] = NativeDiagramRenderer::render($matches[2]);
+                $codeBlocks[$key] = NativeDiagramRenderer::render($matches[2], LocaleContext::current());
                 return $key;
             }
 

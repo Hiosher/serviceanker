@@ -226,6 +226,15 @@ return [
         'alert_caution'        => 'Caution',
         'alert_info'           => 'Information',
         'heading_anchor_title' => 'Direct link to this section',
+        'diagram_badge_svg'        => 'Native Vector SVG',
+        'diagram_badge_source'     => 'Source Code',
+        'diagram_title_state'      => 'State Diagram (Lifecycle)',
+        'diagram_title_flowchart'  => 'Architecture & Flow Diagram',
+        'diagram_title_sequence'   => 'ITIL Sequence Diagram (Interaction Flow)',
+        'diagram_title_generic'    => 'ITIL Diagram',
+        'diagram_start'            => 'Start',
+        'diagram_end'              => 'End',
+        'diagram_transitions'      => 'Transitions',
     ],
 
     'ticket_api' => [

@@ -986,7 +986,7 @@ Um Dokumentation nahtlos im Arbeitsfluss bereitzustellen, sind das **Administrat
 * **Administrator-Handbuch aufrufen:** Unter `/kb/manual/admin` steht das vollständige Admin-Handbuch formatiert mit Inhaltsverzeichnis, Code-Highlighter und Druckfunktion bereit.
 * **Zugriffsschutz:** Der Aufruf von `/kb/manual/admin` ist rollenbasiert geschützt (`can:system.settings` oder Rolle `admin`). Unbefugte Aufrufe werden mit einer Sicherheitsmeldung auf `/kb` umgeleitet.
 * **Benutzer-Handbuch:** Steht unter `/kb/manual/user` allen angemeldeten Benutzern direkt zur Verfügung.
-* **Rendering-Engine:** Die Dokumente werden über [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt aus den Versionskontroll-Dateien (`docs/ADMIN_MANUAL.md` und `docs/USER_MANUAL.md`) generiert, sodass Änderungen am Markdown-Code ohne Verzögerung im Web-Portal sichtbar sind. Enthaltene Architektur- und Zustandsdiagramme werden serverseitig über den [`App\Core\NativeDiagramRenderer`](../app/Core/NativeDiagramRenderer.php) vollständig offline-fähig als Vektor-SVG gerendert (Zero-Dependency & Zero-JS).
+* **Rendering-Engine:** Die Dokumente werden über [`App\Core\MarkdownHelper`](../app/Core/MarkdownHelper.php) direkt aus den Versionskontroll-Dateien (`docs/ADMIN_MANUAL.md` und `docs/USER_MANUAL.md`) generiert, sodass Änderungen am Markdown-Code ohne Verzögerung im Web-Portal sichtbar sind. Enthaltene Architektur-, Ablauf-, Zustands- und Sequenzdiagramme werden serverseitig dynamisch, sprachabhängig (Deutsch/Englisch) sowie hell-/dunkelmodusfähig über den [`App\Core\NativeDiagramRenderer`](../app/Core/NativeDiagramRenderer.php) vollständig offline-fähig als Vektor-SVG gerendert (Zero-Dependency & Zero-JS).
 
 ---
 

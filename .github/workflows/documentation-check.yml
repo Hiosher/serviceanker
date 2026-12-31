@@ -56,6 +56,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Setup PHP
+        uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # 2.37.1
+        with:
+          php-version: '8.4'
+          extensions: mbstring, json
+
       - name: Install MkDocs Material
         run: |
           python -m pip install --upgrade pip

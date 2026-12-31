@@ -226,6 +226,15 @@ return [
         'alert_caution'        => 'Achtung',
         'alert_info'           => 'Information',
         'heading_anchor_title' => 'Direktlink zu diesem Abschnitt',
+        'diagram_badge_svg'        => 'Natives Vektor-SVG',
+        'diagram_badge_source'     => 'Quellcode',
+        'diagram_title_state'      => 'Zustandsdiagramm (Lebenszyklus)',
+        'diagram_title_flowchart'  => 'Architektur- & Ablaufdiagramm',
+        'diagram_title_sequence'   => 'ITIL Sequenzdiagramm (Interaktionsmuster)',
+        'diagram_title_generic'    => 'ITIL-Diagramm',
+        'diagram_start'            => 'Start',
+        'diagram_end'              => 'Ende',
+        'diagram_transitions'      => 'Übergänge',
     ],
 
     'ticket_api' => [

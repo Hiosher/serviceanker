@@ -989,7 +989,7 @@ To make documentation available directly in day-to-day workflows, both the **Adm
 * **Opening the Administrator Manual:** `/kb/manual/admin` displays the complete Administrator Manual with formatted Table of Contents, code highlighting, and print functionality.
 * **Access Protection:** `/kb/manual/admin` is RBAC-protected (`can:system.settings` or role `admin`). Unauthorized requests are redirected to `/kb` with a security notice.
 * **User Manual:** Directly available to all authenticated users at `/kb/manual/user`.
-* **Rendering Engine:** Documents are rendered via [`App\Core\MarkdownHelper`](../../app/Core/MarkdownHelper.php) directly from the version-controlled source files (`docs/en/ADMIN_MANUAL.md` / `docs/ADMIN_MANUAL.md` and `docs/en/USER_MANUAL.md` / `docs/USER_MANUAL.md`), so Markdown updates appear in the web portal without delay. Embedded architecture and state diagrams are rendered server-side via [`App\Core\NativeDiagramRenderer`](../../app/Core/NativeDiagramRenderer.php) completely offline as vector SVGs (Zero-Dependency & Zero-JS).
+* **Rendering Engine:** Documents are rendered via [`App\Core\MarkdownHelper`](../../app/Core/MarkdownHelper.php) directly from the version-controlled source files (`docs/en/ADMIN_MANUAL.md` / `docs/ADMIN_MANUAL.md` and `docs/en/USER_MANUAL.md` / `docs/USER_MANUAL.md`), so Markdown updates appear in the web portal without delay. Embedded architecture, flow, state, and sequence diagrams are dynamically rendered server-side—localized (German/English) and light/dark-mode aware—via [`App\Core\NativeDiagramRenderer`](../../app/Core/NativeDiagramRenderer.php) completely offline as vector SVGs (Zero-Dependency & Zero-JS).
 
 ---
 

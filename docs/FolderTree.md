@@ -1167,6 +1167,7 @@ serviceanker/                       # Repository-Root
 │   ├── generate_folder_tree.php            # Automatisierter FolderTree-Generator
 │   ├── install-hooks.sh                    # Aktiviert Git-Pre-Commit-Hooks lokal
 │   ├── migrate.php
+│   ├── render_diagrams.php                 # CLI-Batch-Brücke zum nativen SVG-Rendering von Mermaid-Diagrammen (MkDocs / serviceanker.org)
 │   ├── serviceanker-linux-sbom.sh          # Abhängigkeitsfreier POSIX-sh Linux-SBOM-Generator & API-Push-Client (CycloneDX 1.5, dpkg/rpm/apk)
 │   ├── sync_doc_version.php                # Synchronisiert Versionszeilen aller verwalteten DE/EN-Dokumente mit VERSION
 │   ├── test.php                            # CLI-Test-Runner für PHP-Unit-Tests
@@ -1842,6 +1843,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 128-web-gui-system-log-viewer.md
 │   │   ├── 129-unified-table-footer-and-coverage.md
 │   │   ├── 130-universal-sidebar-and-container-scroll-preservation.md
+│   │   ├── 131-native-diagram-renderer-and-website-integration.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2123,6 +2125,7 @@ serviceanker/                       # Repository-Root
 │       ├── Milestone5Test.php
 │       ├── ModularAiCoreAndTaskConfigurationTest.php
 │       ├── ModuleManagementDualControlTest.php
+│       ├── NativeDiagramRendererTest.php
 │       ├── NavigationServiceAndOrdersModuleTest.php
 │       ├── NotificationPreferencesTest.php
 │       ├── OidcAndMfaIntegrationTest.php

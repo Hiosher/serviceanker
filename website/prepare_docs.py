@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 Bereitet das zweisprachige Staging-Verzeichnis `site_src/` (`site_src/de/` & `site_src/en/`)
 für den dualen MkDocs-Material-Build von serviceanker.org (`mkdocs.yml` & `mkdocs.en.yml`) vor.
 
@@ -14,16 +14,21 @@ für den dualen MkDocs-Material-Build von serviceanker.org (`mkdocs.yml` & `mkdo
 - Schreibt sämtliche relativen Markdown-Querverweise pfadbasiert auf die tatsächliche
   `site_src/{locale}/`-Zielstruktur bzw. für nicht eingebundene Repository-Dateien sauber auf GitHub um.
 - Übersetzt GFM-Überschriftenanker (`#...`) exakt auf die Unicode-Slugs von Python-Markdown (`toc`).
+- Rendert sämtliche Mermaid-Codeblöcke (`flowchart`/`graph`, `stateDiagram-v2`, `sequenceDiagram`)
+  zur Build-Zeit lokalisiert (DE/EN) über `bin/render_diagrams.php` (`App\Core\NativeDiagramRenderer`)
+  in statisches, Dark-Mode-fähiges Inline-SVG ohne Mermaid.js oder CDNs.
 - Verifiziert abschließend sämtliche Seiten-, Anker-, HTML-, Cross-Locale-, Navigations-,
-  Listeneinrückungs- und GitHub-Links über BEIDE Sprachbäume (Fail-Closed).
+  Listeneinrückungs-, Diagramm- und GitHub-Links über BEIDE Sprachbäume (Fail-Closed).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -35,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WEBSITE_DIR = ROOT / "website"
 DOCS_DIR = ROOT / "docs"
 STAGING_DIR = ROOT / "site_src"
+RENDER_DIAGRAMS_CLI = ROOT / "bin" / "render_diagrams.php"
 
 GITHUB_REPO = "https://github.com/Hiosher/serviceanker"
 GITHUB_BLOB_BASE = f"{GITHUB_REPO}/blob/main"
@@ -49,7 +55,7 @@ ALERT_MAP = {
 }
 
 ALERT_HEADER_RE = re.compile(r"^>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$")
-FENCE_RE = re.compile(r"^(\s*)(`{3,}|~{3,})")
+FENCE_RE = re.compile(r"^(\s*)(`{3,}|~{3,})(.*)$")
 HEADING_RE = re.compile(r"^#{1,6}\s+(.*)$")
 LIST_ITEM_RE = re.compile(r"^( *)([-*+]|\d+\.)(\s+.*)$")
 THEMATIC_BREAK_RE = re.compile(r"^\s*([-*_])(?:\s*\1){2,}\s*$")
@@ -77,6 +83,7 @@ class SiteTreePlan:
     staged_md_files: list[str]
     valid_slugs: dict[str, set[str]]
     gfm_to_mkdocs: dict[str, dict[str, str]]
+    rendered_diagrams: int = 0
 
 
 def normalize_posix(path_str: str) -> str:
@@ -448,6 +455,146 @@ def is_valid_published_url(url_path: str, site_roots: dict[str, Path]) -> bool:
     return any(c.is_file() for c in candidates)
 
 
+def collect_mermaid_blocks(text: str) -> list[tuple[int, int, str, str]]:
+    """
+    Findet alle Mermaid-Codeblöcke (` ```mermaid ... ``` `) auf oberster Fence-Ebene
+    und ignoriert verschachtelte Beispiele innerhalb anderer Codeblöcke (z. B. ````markdown).
+    """
+    lines = text.splitlines()
+    blocks: list[tuple[int, int, str, str]] = []
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    is_mermaid = False
+    block_start = -1
+    block_indent = ""
+    buf: list[str] = []
+
+    for idx, line in enumerate(lines):
+        if not in_fence:
+            m = FENCE_RE.match(line)
+            if m:
+                indent = m.group(1)
+                tok = m.group(2)
+                info = m.group(3).strip().lower()
+                in_fence = True
+                fence_char = tok[0]
+                fence_len = len(tok)
+                is_mermaid = info == "mermaid"
+                if is_mermaid:
+                    block_start = idx
+                    block_indent = indent
+                    buf = []
+        else:
+            stripped = line.lstrip()
+            if stripped.startswith(fence_char * fence_len) and stripped.strip(fence_char).strip() == "":
+                if is_mermaid:
+                    blocks.append((block_start, idx, block_indent, "\n".join(buf)))
+                in_fence = False
+                is_mermaid = False
+                buf = []
+            elif is_mermaid:
+                if block_indent and line.startswith(block_indent):
+                    buf.append(line[len(block_indent):])
+                else:
+                    buf.append(line)
+
+    return blocks
+
+
+def render_diagrams_via_php(items: list[dict[str, str]]) -> dict[str, dict[str, object]]:
+    """Rendert gesammelte Mermaid-Blöcke in einem einzelnen PHP-Aufruf via `bin/render_diagrams.php`."""
+    if not items:
+        return {}
+    if not RENDER_DIAGRAMS_CLI.is_file():
+        raise RuntimeError(f"CLI-Diagramm-Renderer fehlt: {RENDER_DIAGRAMS_CLI}")
+
+    php_bin = shutil.which("php")
+    if php_bin is None:
+        raise RuntimeError(
+            "PHP CLI ('php') wurde nicht gefunden – erforderlich für das native SVG-Rendering "
+            "der Mermaid-Diagramme über App\\Core\\NativeDiagramRenderer."
+        )
+
+    payload = json.dumps({"locale": "de", "items": items}, ensure_ascii=False)
+    proc = subprocess.run(
+        [php_bin, str(RENDER_DIAGRAMS_CLI)],
+        input=payload,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=str(ROOT),
+        timeout=60,
+        check=False,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise RuntimeError(f"bin/render_diagrams.php fehlgeschlagen (Exit {proc.returncode}): {detail}")
+
+    try:
+        parsed = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Ungültige JSON-Antwort von bin/render_diagrams.php: {exc}") from exc
+
+    results = parsed.get("results")
+    if not isinstance(results, dict):
+        raise RuntimeError("JSON-Antwort von bin/render_diagrams.php enthält kein 'results'-Objekt.")
+    return results
+
+
+def render_staged_diagrams(plans: list[SiteTreePlan]) -> None:
+    """Ersetzt alle Mermaid-Fences in beiden Sprachbäumen durch statische NativeDiagramRenderer-SVGs."""
+    batch_items: list[dict[str, str]] = []
+    file_jobs: list[tuple[SiteTreePlan, str, list[tuple[int, int, str, str]], list[str]]] = []
+
+    counter = 0
+    for plan in plans:
+        for rel_site in plan.staged_md_files:
+            file_path = plan.staging_dir / rel_site
+            text = file_path.read_text(encoding="utf-8")
+            blocks = collect_mermaid_blocks(text)
+            if not blocks:
+                continue
+            ids: list[str] = []
+            for _, _, _, code in blocks:
+                item_id = f"{plan.locale}:{counter}"
+                counter += 1
+                ids.append(item_id)
+                batch_items.append({"id": item_id, "code": code, "locale": plan.locale})
+            file_jobs.append((plan, rel_site, blocks, ids))
+
+    if not batch_items:
+        return
+
+    rendered = render_diagrams_via_php(batch_items)
+
+    for plan, rel_site, blocks, ids in file_jobs:
+        file_path = plan.staging_dir / rel_site
+        lines = file_path.read_text(encoding="utf-8").splitlines()
+        out_lines: list[str] = []
+        cursor = 0
+
+        for (start_idx, end_idx, indent, _), item_id in zip(blocks, ids):
+            out_lines.extend(lines[cursor:start_idx])
+            entry = rendered.get(item_id)
+            if not isinstance(entry, dict) or not isinstance(entry.get("html"), str):
+                raise RuntimeError(f"[{plan.locale}/{rel_site}] Kein SVG-Rendering-Ergebnis für Block '{item_id}'.")
+            if not entry.get("renderedAsSvg"):
+                raise RuntimeError(
+                    f"[{plan.locale}/{rel_site}] Mermaid-Diagramm '{item_id}' fiel unerwartet auf Quellcode-Fallback zurück."
+                )
+            html_block = entry["html"].strip()
+            if out_lines and out_lines[-1].strip() != "":
+                out_lines.append("")
+            out_lines.append(f"{indent}{html_block}")
+            out_lines.append("")
+            cursor = end_idx + 1
+            plan.rendered_diagrams += 1
+
+        out_lines.extend(lines[cursor:])
+        file_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+
+
 def validate_staged_site(
     plan: SiteTreePlan,
     site_roots: dict[str, Path],
@@ -475,6 +622,17 @@ def validate_staged_site(
         site_dir = posixpath.dirname(rel_site)
         raw_lines = text.splitlines()
         in_frontmatter = bool(raw_lines and raw_lines[0].strip() == "---")
+
+        # 2b. Fail-Closed-Prüfung: keine ungerenderten Mermaid-Blöcke oder Quellcode-Fallbacks in gestagten Seiten
+        leftover_mermaid = collect_mermaid_blocks(text)
+        if leftover_mermaid:
+            errors.append(
+                f"[{tag}/{rel_site}] {len(leftover_mermaid)} ungerenderte Mermaid-Codeblöcke verblieben (NativeDiagramRenderer nicht angewendet)."
+            )
+        if "native-diagram-source" in text:
+            errors.append(
+                f"[{tag}/{rel_site}] Diagramm fiel auf Quellcode-Fallback ('native-diagram-source') statt Vektor-SVG zurück."
+            )
 
         for line_no, line, in_fence in iter_non_fenced_lines(text):
             if in_frontmatter:
@@ -589,6 +747,10 @@ def validate_staged_site(
         print(
             f"[OK] [{tag.upper()}] Link- & Anker-Verifikation bestanden "
             f"({len(plan.staged_md_files)} Seiten, {link_count} geprüfte Links, 0 Fehler)."
+        )
+        print(
+            f"[OK] [{tag.upper()}] Native SVG-Diagramme gerendert "
+            f"({plan.rendered_diagrams} Diagramme via NativeDiagramRenderer, 0 Fehler)."
         )
     return errors
 
@@ -804,7 +966,8 @@ def run_staging(staging_dir: Path, check_only: bool) -> None:
             license_rel_site="project/LICENSE.md",
             license_intro="ServiceAnker is Free Software licensed under the **GNU AGPL-3.0-or-later**.",
         )
-    except FileNotFoundError as exc:
+        render_staged_diagrams([de_plan, en_plan])
+    except (FileNotFoundError, RuntimeError) as exc:
         print(f"[FEHLER] {exc}", file=sys.stderr)
         sys.exit(1)
 

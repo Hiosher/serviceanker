@@ -9,6 +9,11 @@ on:
       - 'mkdocs.en.yml'
       - 'website/**'
       - 'docs/**'
+      - 'app/Core/NativeDiagramRenderer.php'
+      - 'app/Core/IconHelper.php'
+      - 'bin/render_diagrams.php'
+      - 'lang/de/common.php'
+      - 'lang/en/common.php'
       - 'README.md'
       - 'README.en.md'
       - 'CHANGELOG.md'
@@ -40,6 +45,12 @@ jobs:
         uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
         with:
           python-version: '3.12'
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # 2.37.1
+        with:
+          php-version: '8.4'
+          extensions: mbstring, json
 
       - name: Install MkDocs Material
         run: |

@@ -180,3 +180,237 @@
         font-size: 1.65rem;
     }
 }
+
+/* Native Vektor-Diagramme (App\Core\NativeDiagramRenderer – Zero-JS, Hell- & Dunkelmodus) */
+.native-diagram-card {
+    --nd-node-bg: #ffffff;
+    --nd-node-border: #94a3b8;
+    --nd-text-main: #0f172a;
+    --nd-text-secondary: #334155;
+    --nd-text-muted: #64748b;
+    --nd-edge: #64748b;
+    --nd-edge-accent: #2563eb;
+    --nd-lifeline: #cbd5e1;
+    --nd-terminal: #0f172a;
+    --nd-pill-bg: #ffffff;
+    --nd-pill-border: #cbd5e1;
+    --nd-badge-bg: #e2e8f0;
+    --nd-group-bg: #f8fafc;
+    --nd-group-alt-bg: #f1f5f9;
+    --nd-group-border: #cbd5e1;
+    --nd-primary-bg: #eff6ff;
+    --nd-primary-border: #3b82f6;
+    --nd-primary-text: #1e40af;
+    --nd-primary-subtext: #2563eb;
+    --nd-indigo-bg: #eef2ff;
+    --nd-indigo-border: #6366f1;
+    --nd-indigo-text: #3730a3;
+    --nd-indigo-subtext: #4f46e5;
+    --nd-warning-bg: #fffbeb;
+    --nd-warning-border: #f59e0b;
+    --nd-warning-text: #92400e;
+    --nd-warning-subtext: #b45309;
+    --nd-warning-subtle-bg: #fffbeb;
+    --nd-warning-subtle-border: #fcd34d;
+    --nd-success-bg: #ecfdf5;
+    --nd-success-border: #10b981;
+    --nd-success-text: #065f46;
+    --nd-success-subtext: #059669;
+    --nd-success-subtle-bg: #f0fdf4;
+    --nd-success-subtle-border: #86efac;
+    --nd-danger-bg: #fef2f2;
+    --nd-danger-border: #ef4444;
+    --nd-danger-text: #991b1b;
+    --nd-danger-subtext: #dc2626;
+    --nd-neutral-bg: #f8fafc;
+    --nd-neutral-border: #64748b;
+
+    background: var(--md-default-bg-color, #ffffff);
+    border: 1px solid var(--sa-border);
+    border-radius: 10px;
+    padding: 0.95rem 1.15rem;
+    margin: 1.4rem 0;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+[data-md-color-scheme="slate"] .native-diagram-card {
+    --nd-node-bg: #1e293b;
+    --nd-node-border: #64748b;
+    --nd-text-main: #f1f5f9;
+    --nd-text-secondary: #cbd5e1;
+    --nd-text-muted: #94a3b8;
+    --nd-edge: #94a3b8;
+    --nd-edge-accent: #60a5fa;
+    --nd-lifeline: #475569;
+    --nd-terminal: #e2e8f0;
+    --nd-pill-bg: #0f172a;
+    --nd-pill-border: #475569;
+    --nd-badge-bg: #334155;
+    --nd-group-bg: rgba(30, 41, 59, 0.65);
+    --nd-group-alt-bg: rgba(51, 65, 85, 0.42);
+    --nd-group-border: #475569;
+    --nd-primary-bg: rgba(37, 99, 235, 0.2);
+    --nd-primary-border: #60a5fa;
+    --nd-primary-text: #bfdbfe;
+    --nd-primary-subtext: #93c5fd;
+    --nd-indigo-bg: rgba(99, 102, 241, 0.22);
+    --nd-indigo-border: #818cf8;
+    --nd-indigo-text: #c7d2fe;
+    --nd-indigo-subtext: #a5b4fc;
+    --nd-warning-bg: rgba(245, 158, 11, 0.16);
+    --nd-warning-border: #fbbf24;
+    --nd-warning-text: #fde68a;
+    --nd-warning-subtext: #fcd34d;
+    --nd-warning-subtle-bg: rgba(245, 158, 11, 0.1);
+    --nd-warning-subtle-border: rgba(251, 191, 36, 0.45);
+    --nd-success-bg: rgba(16, 185, 129, 0.18);
+    --nd-success-border: #34d399;
+    --nd-success-text: #a7f3d0;
+    --nd-success-subtext: #6ee7b7;
+    --nd-success-subtle-bg: rgba(16, 185, 129, 0.1);
+    --nd-success-subtle-border: rgba(52, 211, 153, 0.45);
+    --nd-danger-bg: rgba(239, 68, 68, 0.18);
+    --nd-danger-border: #f87171;
+    --nd-danger-text: #fecaca;
+    --nd-danger-subtext: #fca5a5;
+    --nd-neutral-bg: #1e293b;
+    --nd-neutral-border: #94a3b8;
+
+    background: rgba(15, 23, 42, 0.55);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+.native-diagram-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.85rem;
+    border-bottom: 1px solid var(--sa-border);
+    font-size: 0.78rem;
+    color: var(--nd-text-muted);
+}
+
+.native-diagram-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    color: var(--nd-text-secondary);
+}
+
+.native-diagram-icon {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: var(--nd-edge-accent);
+}
+
+.native-diagram-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    background: var(--nd-success-bg);
+    color: var(--nd-success-text);
+    border: 1px solid var(--nd-success-border);
+}
+
+.native-diagram-badge--source {
+    background: var(--nd-badge-bg);
+    color: var(--nd-text-secondary);
+    border-color: var(--sa-border);
+}
+
+.native-diagram-canvas {
+    overflow-x: auto;
+    padding: 0.15rem 0;
+}
+
+.native-diagram-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    font-family: var(--md-text-font);
+}
+
+.native-diagram-legend {
+    margin-top: 0.85rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--sa-border);
+    text-align: left;
+}
+
+.native-diagram-legend-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--nd-text-muted);
+    margin-bottom: 0.45rem;
+}
+
+.native-diagram-legend-list {
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0.35rem 1rem;
+}
+
+.native-diagram-legend-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    margin: 0 !important;
+    font-size: 0.74rem;
+    line-height: 1.45;
+    color: var(--nd-text-secondary);
+}
+
+.native-diagram-legend-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.2rem;
+    height: 1.2rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--nd-primary-bg);
+    color: var(--nd-primary-text);
+    border: 1px solid var(--nd-primary-border);
+    font-size: 0.66rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.native-diagram-legend-path {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.22rem;
+    white-space: nowrap;
+}
+
+.native-diagram-legend-path code {
+    font-size: 0.7rem;
+    font-family: var(--md-code-font);
+    padding: 0.04rem 0.3rem;
+}
+
+.native-diagram-legend-arrow {
+    width: 0.75rem;
+    height: 0.75rem;
+    color: var(--nd-text-muted);
+    flex-shrink: 0;
+}
+
+.native-diagram-legend-desc {
+    color: var(--nd-text-muted);
+}
