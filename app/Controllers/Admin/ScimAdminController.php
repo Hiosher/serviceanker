@@ -35,7 +35,11 @@ final readonly class ScimAdminController
         $tokens   = $this->scimService->getAllTokens();
         $mappings = $this->scimService->getAllGroupMappings();
         $roles    = $this->roleRepository->findAll();
-        $centers  = $this->serviceCenterRepository->findAllActive();
+        // SA-AUD-H03: Vertrauliche Service-Center dürfen nicht als Ziel für automatische SCIM-Mappings angeboten werden
+        $centers  = array_values(array_filter(
+            $this->serviceCenterRepository->findAllActive(),
+            static fn($sc): bool => !$sc->isConfidential
+        ));
         $status   = $this->moduleService->getModuleStatus(SystemModule::SCIM);
 
         $configuredBase = rtrim((string) \App\Core\Env::get('APP_URL', ''), '/');

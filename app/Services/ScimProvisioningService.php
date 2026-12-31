@@ -5,7 +5,9 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Database;
+use App\Core\DatabaseConnection;
 use App\Core\SystemClock;
+use App\Core\Translator;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\Scim\CreateScimGroupMappingDto;
 use App\DTOs\Scim\CreateScimTokenDto;
@@ -266,6 +268,23 @@ class ScimProvisioningService
 
         if ($this->isPrivilegedRole($role)) {
             throw new ValidationException('Privilegierte Systemrollen (Administrator/Revisor) sowie Rollen mit 4AP-Berechtigungen dürfen nicht über SCIM-Gruppenmappings zugewiesen werden.');
+        }
+
+        // SA-AUD-H03: Vertrauliche Service-Center dürfen nicht automatisch über SCIM-Gruppenmappings zugeordnet werden
+        if ($dto->targetServiceCenterId !== null && $dto->targetServiceCenterId > 0 && $this->pdo !== null) {
+            try {
+                $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+                $center = $scRepo->findById($dto->targetServiceCenterId);
+                if ($center !== null && $center->isConfidential) {
+                    throw new ValidationException(Translator::trans('admin_settings.scim.flash.confidential_mapping_sc'));
+                }
+            } catch (ValidationException $e) {
+                throw $e;
+            } catch (Throwable) {
+                if (DatabaseConnection::isRealConnection($this->pdo)) {
+                    throw new ValidationException(Translator::trans('admin_settings.scim.flash.confidential_mapping_sc'));
+                }
+            }
         }
 
         $mapping = $this->scimMappingRepository->create($dto);
@@ -1352,6 +1371,22 @@ class ScimProvisioningService
     ): void {
         if ($this->pdo === null) {
             return;
+        }
+
+        // SA-AUD-H03 Defense-in-Depth: Vertrauliche Service-Center niemals automatisch per SCIM zuweisen
+        try {
+            $confStmt = $this->pdo->prepare("SELECT `is_confidential` FROM `service_centers` WHERE `id` = :sc_id LIMIT 1");
+            if ($confStmt !== false && $confStmt->execute([':sc_id' => $serviceCenterId])) {
+                $isConf = $confStmt->fetchColumn();
+                if ($isConf !== false && (int) $isConf === 1) {
+                    error_log("[ScimProvisioningService] Skipping automatic SCIM assignment to confidential service center #{$serviceCenterId} for user #{$userId}.");
+                    return;
+                }
+            }
+        } catch (Throwable) {
+            if (DatabaseConnection::isRealConnection($this->pdo)) {
+                return;
+            }
         }
 
         // F-095 Fail-Closed: SCIM vergibt `lead` niemals an Nicht-Staff oder Read-Only-Rollen

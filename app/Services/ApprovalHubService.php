@@ -6,8 +6,10 @@ namespace App\Services;
 use App\Core\Database;
 use App\Core\Session;
 use App\DTOs\Approval\ApprovalHubSummaryDto;
+use App\Enums\ApprovalStatus;
 use App\Enums\IrmCampaignStatus;
 use App\Enums\SystemModule;
+use App\Enums\WorkflowApproverSource;
 use App\Repositories\AppProcurementRepository;
 use App\Repositories\ChangeWorkflowRepository;
 use App\Repositories\CmdbRepository;
@@ -64,18 +66,47 @@ final readonly class ApprovalHubService
         $scRepo = $this->serviceCenterRepository ?? new ServiceCenterRepository($pdo);
         $allowedScIds = $this->resolveAllowedServiceCenterIds($scRepo, $userId, $roleSlug, $isReadOnlyRevisor);
 
-        // 1. Offene Ticket- & Service-Anfrage-Genehmigungen (inkl. Stellvertretung)
+        // 1. Offene Ticket- & Service-Anfrage-Genehmigungen (inkl. Stellvertretung & SA-AUD-H01 SC-Scoping)
         $ticketApprovals = [];
         if ($moduleService->isEnabled(SystemModule::TICKETING)) {
             try {
                 $ticketRepo = $this->ticketRepository ?? new TicketRepository($pdo);
                 $workflowService = $this->approvalWorkflowService ?? new ApprovalWorkflowService($pdo);
                 $ticketIds = $workflowService->findTicketIdsWithPendingApprovalsForUser($userId, $roleSlug);
-                foreach (array_slice($ticketIds, 0, $safeLimit) as $tid) {
-                    $ticket = $ticketRepo->findById((int) $tid);
-                    if ($ticket !== null) {
-                        $ticketApprovals[] = $ticket;
+                foreach ($ticketIds as $tid) {
+                    if (count($ticketApprovals) >= $safeLimit) {
+                        break;
                     }
+                    $ticket = $ticketRepo->findById((int) $tid);
+                    if ($ticket === null) {
+                        continue;
+                    }
+                    if (
+                        $allowedScIds !== null
+                        && $ticket->serviceCenterId > 0
+                        && !in_array($ticket->serviceCenterId, $allowedScIds, true)
+                    ) {
+                        // Defense-in-Depth: Vertrauliche Tickets dürfen außerhalb des SC-Scopes nur bei
+                        // expliziter direkter Zuweisung (Benutzer/Stellvertreter/Position/Gruppe), niemals
+                        // über globale Rollenpools erscheinen (SA-AUD-H01).
+                        $hasDirectAssignment = false;
+                        foreach ($workflowService->getApprovalsForTicket($ticket->id) as $appr) {
+                            if ($appr->status !== ApprovalStatus::PENDING) {
+                                continue;
+                            }
+                            $src = $appr->approverSource ?? '';
+                            $isRolePool = ($src === '' || $src === WorkflowApproverSource::ROLE->value)
+                                && $appr->approverId === null;
+                            if (!$isRolePool && $workflowService->canUserDecideApprovalRegular($appr, $userId, $roleSlug)) {
+                                $hasDirectAssignment = true;
+                                break;
+                            }
+                        }
+                        if (!$hasDirectAssignment) {
+                            continue;
+                        }
+                    }
+                    $ticketApprovals[] = $ticket;
                 }
             } catch (Throwable) {
                 $ticketApprovals = [];

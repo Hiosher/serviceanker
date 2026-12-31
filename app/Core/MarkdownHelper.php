@@ -304,23 +304,90 @@ final class MarkdownHelper
         // kryptografisch geschützten Code-/Mermaid-SVG-Platzhalter ($codeBlocks).
         $text = self::sanitizeRenderedHtml($text, $docBasePath, $currentDoc);
 
-        // 16. Code-Blöcke & Mermaid wieder einsetzen (SA-L05: niemals innerhalb von HTML-Tag-Attributen expandieren)
+        // 16. Code-Blöcke & Mermaid wieder einsetzen (SA-L05 / SA-AUD-H07: quote-bewusst, niemals innerhalb von HTML-Tags/-Attributen)
         if ($codeBlocks !== []) {
-            $segments = preg_split('/(<[^>]+>)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
-            if (is_array($segments)) {
-                foreach ($segments as $idx => $seg) {
-                    if ($seg !== '' && $seg[0] === '<') {
-                        continue; // Tag/Attribut-Segment unangetastet lassen
-                    }
-                    $segments[$idx] = strtr($seg, $codeBlocks);
-                }
-                $text = implode('', $segments);
-            } else {
-                $text = strtr($text, $codeBlocks);
-            }
+            $text = self::expandCodeBlocksOutsideTags($text, $codeBlocks);
         }
 
         return $text;
+    }
+
+    /**
+     * Ersetzt kryptografisch geschützte Codeblock-Platzhalter ausschließlich außerhalb von HTML-Tags.
+     * Berücksichtigt einfach/doppelt gequotete Attributwerte (inkl. unescapeter `>`-Zeichen aus
+     * PHP 8.4+ \Dom\HTMLDocument-Serialisierung), sodass Attribut-Breakouts ausgeschlossen sind.
+     *
+     * @param array<string, string> $codeBlocks
+     */
+    private static function expandCodeBlocksOutsideTags(string $html, array $codeBlocks): string
+    {
+        if ($codeBlocks === [] || $html === '') {
+            return $html;
+        }
+
+        $len = strlen($html);
+        $i = 0;
+        $out = '';
+
+        while ($i < $len) {
+            $ltPos = strpos($html, '<', $i);
+            if ($ltPos === false) {
+                $out .= strtr(substr($html, $i), $codeBlocks);
+                break;
+            }
+
+            if ($ltPos > $i) {
+                $out .= strtr(substr($html, $i, $ltPos - $i), $codeBlocks);
+            }
+
+            if (substr($html, $ltPos, 4) === '<!--') {
+                $endComment = strpos($html, '-->', $ltPos + 4);
+                if ($endComment === false) {
+                    $out .= substr($html, $ltPos);
+                    break;
+                }
+                $out .= substr($html, $ltPos, ($endComment + 3) - $ltPos);
+                $i = $endComment + 3;
+                continue;
+            }
+
+            $p = $ltPos + 1;
+            if ($p < $len && $html[$p] === '/') {
+                $p++;
+            }
+            if ($p >= $len || !ctype_alpha($html[$p])) {
+                $out .= '<';
+                $i = $ltPos + 1;
+                continue;
+            }
+
+            $quote = null;
+            $tagEnd = null;
+            while ($p < $len) {
+                $ch = $html[$p];
+                if ($quote !== null) {
+                    if ($ch === $quote) {
+                        $quote = null;
+                    }
+                } elseif ($ch === '"' || $ch === "'") {
+                    $quote = $ch;
+                } elseif ($ch === '>') {
+                    $tagEnd = $p;
+                    break;
+                }
+                $p++;
+            }
+
+            if ($tagEnd === null) {
+                $out .= substr($html, $ltPos);
+                break;
+            }
+
+            $out .= substr($html, $ltPos, ($tagEnd + 1) - $ltPos);
+            $i = $tagEnd + 1;
+        }
+
+        return $out;
     }
 
     /**
@@ -652,6 +719,8 @@ final class MarkdownHelper
     private static function filterAllowedAttributes(string $tagName, array $rawAttrs, ?string $docBasePath, ?string $currentDoc): array
     {
         $out = [];
+        // SA-AUD-H07: Codeblock-Platzhalter aus allen Attributwerten entfernen (Defense-in-Depth gegen Post-Sanitize-Expansion)
+        $stripPlaceholders = static fn (string $v): string => preg_replace('/___CODEBLOCK_[0-9a-f]+_\d+___/', '', $v) ?? $v;
 
         if ($tagName === 'input') {
             $out['type'] = 'checkbox';
@@ -660,7 +729,7 @@ final class MarkdownHelper
                 $out['checked'] = '';
             }
             if (isset($rawAttrs['class'])) {
-                $out['class'] = trim($rawAttrs['class']);
+                $out['class'] = trim($stripPlaceholders($rawAttrs['class']));
             }
             return $out;
         }
@@ -672,6 +741,7 @@ final class MarkdownHelper
             if (in_array($attrName, ['type', 'disabled', 'checked'], true)) {
                 continue;
             }
+            $rawVal = $stripPlaceholders($rawVal);
 
             if ($attrName === 'href' || $attrName === 'src') {
                 $sanitizedUrl = self::sanitizeUrlAttribute($rawVal);

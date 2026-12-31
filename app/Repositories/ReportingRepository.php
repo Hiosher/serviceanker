@@ -688,16 +688,114 @@ class ReportingRepository
             // Tolerant falls Tabellen im Minimaltest nicht existieren
         }
 
+        // Passwort-Reset-Metadaten (IP/User-Agent) und Status-Broadcast-Abos bereinigen (SA-AUD-H09, Art. 17 DSGVO)
+        foreach ([
+            "UPDATE `password_resets` SET `ip_address` = NULL, `user_agent` = NULL WHERE `user_id` = :uid",
+            "DELETE FROM `service_broadcast_subscribers` WHERE `user_id` = :uid",
+        ] as $userCleanupSql) {
+            try {
+                $this->pdo->prepare($userCleanupSql)->execute([':uid' => $userId]);
+            } catch (\Throwable) {
+                // Tolerant falls Tabelle im Minimaltest nicht existiert
+            }
+        }
+
         if ($oldEmail !== null) {
-            foreach ([
-                "UPDATE `ticket_emails` SET `sender_email` = :pseudo WHERE `sender_email` = :old_email",
-                "UPDATE `mail_queue` SET `recipient_email` = :pseudo WHERE `recipient_email` = :old_email",
-                "UPDATE `mail_ingest_logs` SET `sender_email` = :pseudo WHERE `sender_email` = :old_email",
-            ] as $sql) {
+            $escapedLike = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $oldEmail) . '%';
+
+            // Broadcast-Abos per E-Mail entfernen
+            try {
+                $this->pdo->prepare("DELETE FROM `service_broadcast_subscribers` WHERE `email` = :old_email")
+                    ->execute([':old_email' => $oldEmail]);
+            } catch (\Throwable) {
+            }
+
+            // ticket_emails (Sender, Empfänger, Namen, CC)
+            try {
+                $this->pdo->prepare(
+                    "UPDATE `ticket_emails` SET `sender_email` = :pseudo, `sender_name` = '[DSGVO-Bereinigt]' WHERE `sender_email` = :old_email"
+                )->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+            } catch (\Throwable) {
                 try {
-                    $this->pdo->prepare($sql)->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+                    $this->pdo->prepare("UPDATE `ticket_emails` SET `sender_email` = :pseudo WHERE `sender_email` = :old_email")
+                        ->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
                 } catch (\Throwable) {
-                    // Tolerant falls Tabelle im Minimaltest nicht existiert
+                }
+            }
+            try {
+                $this->pdo->prepare(
+                    "UPDATE `ticket_emails` SET `recipient_email` = :pseudo, `recipient_name` = '[DSGVO-Bereinigt]' WHERE `recipient_email` = :old_email"
+                )->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+            } catch (\Throwable) {
+                try {
+                    $this->pdo->prepare("UPDATE `ticket_emails` SET `recipient_email` = :pseudo WHERE `recipient_email` = :old_email")
+                        ->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+                } catch (\Throwable) {
+                }
+            }
+            try {
+                $this->pdo->prepare("UPDATE `ticket_emails` SET `cc_emails` = NULL WHERE `cc_emails` LIKE :old_email_like ESCAPE '!'")
+                    ->execute([':old_email_like' => $escapedLike]);
+            } catch (\Throwable) {
+            }
+
+            // mail_queue (Empfänger, Name, Betreff & Body-Text)
+            try {
+                $this->pdo->prepare(
+                    "UPDATE `mail_queue` SET `recipient_email` = :pseudo, `recipient_name` = '[DSGVO-Bereinigt]', `subject` = '[DSGVO-Bereinigt]', `body_text` = '[DSGVO-Bereinigt]' WHERE `recipient_email` = :old_email"
+                )->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+            } catch (\Throwable) {
+                try {
+                    $this->pdo->prepare("UPDATE `mail_queue` SET `recipient_email` = :pseudo WHERE `recipient_email` = :old_email")
+                        ->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+                } catch (\Throwable) {
+                }
+            }
+
+            // mail_ingest_logs (Absender, Betreff, rohe Header & Quarantäne-Inhalte)
+            try {
+                $this->pdo->prepare(
+                    "UPDATE `mail_ingest_logs` SET `sender_email` = :pseudo, `subject` = '[DSGVO-Bereinigt]', `raw_headers` = NULL, `quarantine_from_name` = NULL, `quarantine_cc_emails` = NULL, `quarantine_body_text` = NULL WHERE `sender_email` = :old_email"
+                )->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+            } catch (\Throwable) {
+                try {
+                    $this->pdo->prepare(
+                        "UPDATE `mail_ingest_logs` SET `sender_email` = :pseudo, `subject` = '[DSGVO-Bereinigt]', `raw_headers` = NULL WHERE `sender_email` = :old_email"
+                    )->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+                } catch (\Throwable) {
+                    try {
+                        $this->pdo->prepare(
+                            "UPDATE `mail_ingest_logs` SET `sender_email` = :pseudo, `subject` = '[DSGVO-Bereinigt]' WHERE `sender_email` = :old_email"
+                        )->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+                    } catch (\Throwable) {
+                    }
+                }
+            }
+            try {
+                $this->pdo->prepare("UPDATE `mail_ingest_logs` SET `quarantine_cc_emails` = NULL WHERE `quarantine_cc_emails` LIKE :old_email_like ESCAPE '!'")
+                    ->execute([':old_email_like' => $escapedLike]);
+            } catch (\Throwable) {
+            }
+
+            // change_emails & app_procurement_emails (Absender, Empfänger, CC, Body)
+            foreach ([
+                "UPDATE `change_emails` SET `from_email` = :pseudo, `body_text` = '[DSGVO-Bereinigt]' WHERE `from_email` = :old_email",
+                "UPDATE `change_emails` SET `to_email` = :pseudo, `body_text` = '[DSGVO-Bereinigt]' WHERE `to_email` = :old_email",
+                "UPDATE `app_procurement_emails` SET `from_email` = :pseudo, `from_name` = '[DSGVO-Bereinigt]', `body_text` = '[DSGVO-Bereinigt]' WHERE `from_email` = :old_email",
+                "UPDATE `app_procurement_emails` SET `to_email` = :pseudo, `to_name` = '[DSGVO-Bereinigt]', `body_text` = '[DSGVO-Bereinigt]' WHERE `to_email` = :old_email",
+            ] as $emailSql) {
+                try {
+                    $this->pdo->prepare($emailSql)->execute([':pseudo' => $pseudoEmail, ':old_email' => $oldEmail]);
+                } catch (\Throwable) {
+                }
+            }
+            foreach ([
+                "UPDATE `change_emails` SET `cc_emails` = NULL WHERE `cc_emails` LIKE :old_email_like ESCAPE '!'",
+                "UPDATE `app_procurement_emails` SET `cc_emails` = NULL WHERE `cc_emails` LIKE :old_email_like ESCAPE '!'",
+            ] as $ccSql) {
+                try {
+                    $this->pdo->prepare($ccSql)->execute([':old_email_like' => $escapedLike]);
+                } catch (\Throwable) {
                 }
             }
         }
@@ -734,6 +832,18 @@ class ReportingRepository
         ");
         $stmt->execute([':id' => $ticketId]);
 
+        // Gecachte KI-Zusammenfassung bereinigen (SA-AUD-H09, optional im Minimalschema)
+        try {
+            $this->pdo->prepare("
+                UPDATE `tickets`
+                SET `ai_summary` = NULL,
+                    `ai_summary_generated_at` = NULL
+                WHERE `id` = :id
+            ")->execute([':id' => $ticketId]);
+        } catch (\Throwable) {
+            // Tolerant falls KI-Spalten im Minimaltest fehlen
+        }
+
         // Auch Kommentare des Tickets scrubben
         $this->pdo->prepare("
             UPDATE `ticket_comments`
@@ -741,7 +851,7 @@ class ReportingRepository
             WHERE `ticket_id` = :id
         ")->execute([':id' => $ticketId]);
 
-        // Ticket-E-Mails scrubben
+        // Ticket-E-Mails scrubben (inkl. Absender-/Empfänger-Namen & CC)
         try {
             $this->pdo->prepare("
                 UPDATE `ticket_emails`
@@ -749,11 +859,114 @@ class ReportingRepository
                     `body_text` = '[DSGVO-Bereinigt]',
                     `body_html` = NULL,
                     `sender_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
-                    `recipient_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local'
+                    `sender_name` = '[DSGVO-Bereinigt]',
+                    `recipient_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
+                    `recipient_name` = '[DSGVO-Bereinigt]',
+                    `cc_emails` = NULL
                 WHERE `ticket_id` = :id
             ")->execute([':id' => $ticketId]);
         } catch (\Throwable) {
-            // Tolerant falls Tabelle im Minimaltest fehlt
+            try {
+                $this->pdo->prepare("
+                    UPDATE `ticket_emails`
+                    SET `subject` = '[DSGVO-Bereinigt]',
+                        `body_text` = '[DSGVO-Bereinigt]',
+                        `body_html` = NULL,
+                        `sender_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
+                        `recipient_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local'
+                    WHERE `ticket_id` = :id
+                ")->execute([':id' => $ticketId]);
+            } catch (\Throwable) {
+                // Tolerant falls Tabelle im Minimaltest fehlt
+            }
+        }
+
+        // Ticketbezogene Einträge in mail_queue scrubben (SA-AUD-H09)
+        try {
+            $this->pdo->prepare("
+                UPDATE `mail_queue`
+                SET `recipient_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
+                    `recipient_name` = '[DSGVO-Bereinigt]',
+                    `subject` = '[DSGVO-Bereinigt]',
+                    `body_text` = '[DSGVO-Bereinigt]'
+                WHERE `ticket_id` = :id
+            ")->execute([':id' => $ticketId]);
+        } catch (\Throwable) {
+        }
+
+        // Ticketbezogene Einträge in mail_ingest_logs scrubben (inkl. roher Header & Quarantäne-Text)
+        try {
+            $this->pdo->prepare("
+                UPDATE `mail_ingest_logs`
+                SET `sender_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
+                    `subject` = '[DSGVO-Bereinigt]',
+                    `raw_headers` = NULL,
+                    `quarantine_from_name` = NULL,
+                    `quarantine_cc_emails` = NULL,
+                    `quarantine_body_text` = NULL
+                WHERE `ticket_id` = :id1
+                   OR (`matched_entity_type` = 'ticket' AND `matched_entity_id` = :id2)
+            ")->execute([':id1' => $ticketId, ':id2' => $ticketId]);
+        } catch (\Throwable) {
+            try {
+                $this->pdo->prepare("
+                    UPDATE `mail_ingest_logs`
+                    SET `sender_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
+                        `subject` = '[DSGVO-Bereinigt]',
+                        `raw_headers` = NULL
+                    WHERE `ticket_id` = :id
+                ")->execute([':id' => $ticketId]);
+            } catch (\Throwable) {
+                try {
+                    $this->pdo->prepare("
+                        UPDATE `mail_ingest_logs`
+                        SET `sender_email` = 'dsgvo-bereinigt@dsgvo-geloescht.local',
+                            `subject` = '[DSGVO-Bereinigt]'
+                        WHERE `ticket_id` = :id
+                    ")->execute([':id' => $ticketId]);
+                } catch (\Throwable) {
+                }
+            }
+        }
+
+        // Zuarbeiten, Wiedervorlagen und Genehmigungsbegründungen des Tickets scrubben (SA-AUD-H09)
+        try {
+            $this->pdo->prepare("
+                UPDATE `ticket_collaborations`
+                SET `request_note` = '[DSGVO-Bereinigt]',
+                    `completion_note` = CASE WHEN `completion_note` IS NOT NULL THEN '[DSGVO-Bereinigt]' ELSE NULL END,
+                    `removal_reason` = CASE WHEN `removal_reason` IS NOT NULL THEN '[DSGVO-Bereinigt]' ELSE NULL END
+                WHERE `ticket_id` = :id
+            ")->execute([':id' => $ticketId]);
+        } catch (\Throwable) {
+        }
+
+        try {
+            $this->pdo->prepare("
+                UPDATE `ticket_follow_ups`
+                SET `note` = NULL,
+                    `history_json` = NULL
+                WHERE `ticket_id` = :id
+            ")->execute([':id' => $ticketId]);
+        } catch (\Throwable) {
+        }
+
+        try {
+            $this->pdo->prepare("
+                UPDATE `ticket_approvals`
+                SET `comment` = CASE WHEN `comment` IS NOT NULL THEN '[DSGVO-Bereinigt]' ELSE NULL END,
+                    `request_reason` = CASE WHEN `request_reason` IS NOT NULL THEN '[DSGVO-Bereinigt]' ELSE NULL END
+                WHERE `ticket_id` = :id
+            ")->execute([':id' => $ticketId]);
+        } catch (\Throwable) {
+            try {
+                $this->pdo->prepare("
+                    UPDATE `ticket_approvals`
+                    SET `comment` = CASE WHEN `comment` IS NOT NULL THEN '[DSGVO-Bereinigt]' ELSE NULL END
+                    WHERE `ticket_id` = :id
+                ")->execute([':id' => $ticketId]);
+            } catch (\Throwable) {
+            }
         }
 
         // Auch CSAT-Kundenfeedback des Tickets pseudonymisieren (Freitextkommentar & IP entfernen, Bewertung bleibt für Metriken erhalten)

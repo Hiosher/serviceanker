@@ -38,16 +38,30 @@ final readonly class StatusController
 
     public function index(Request $request): void
     {
-        $services = $this->statusPageService->getAllServices();
-        $broadcasts = $this->statusPageService->getAllBroadcasts();
-        $allServiceCenters = $this->serviceCenterService->listAllCenters();
-        $cis = $this->cmdbService->getAllCis();
-
         $userId        = (int) Session::get('user_id', 0);
         $roleSlug      = (string) Session::get('role_slug', 'requester');
         $isSystemAdmin = ($roleSlug === 'admin');
         $isRevisor     = Session::isReadOnlyRevisor();
         $canManage     = Session::hasPermission('service_status.manage') && !$isRevisor;
+        $rawPerms      = Session::get('permissions', []);
+        $perms         = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+
+        // SA-AUD-H04: Vertrauliche Service-Center und deren Services/Broadcasts strikt auf Berechtigte begrenzen
+        $allowedScIds = $this->statusPageService->resolveAllowedServiceCenterIdsForUser(
+            $userId,
+            $roleSlug,
+            $perms,
+            $isRevisor
+        );
+        $services = $this->statusPageService->getAllServices($allowedScIds);
+        $broadcasts = $this->statusPageService->getAllBroadcasts(null, $allowedScIds);
+        $allServiceCenters = array_values(array_filter(
+            $this->serviceCenterService->listAllCenters(),
+            static fn($sc): bool => !$sc->isConfidential
+                || $allowedScIds === null
+                || in_array($sc->id, $allowedScIds, true)
+        ));
+        $cis = $this->cmdbService->getAllCis();
 
         $manageableCenterIds = null;
         if (!$isSystemAdmin && $this->scopeService !== null) {

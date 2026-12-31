@@ -313,7 +313,17 @@ class AppProcurementAccessService
 
         if ($type === 'role') {
             $valLower = strtolower($value);
-            return $valLower !== '' && in_array($valLower, $ctx->matchedRoleSlugs, true);
+            if ($valLower === '' || !in_array($valLower, $ctx->matchedRoleSlugs, true)) {
+                return false;
+            }
+            // SA-AUD-H02: Rollenbasierte Gate-Pools dürfen vertrauliche Service-Center niemals global öffnen
+            if (
+                $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx)
+                && !in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true)
+            ) {
+                return false;
+            }
+            return true;
         }
 
         if ($type === 'service_center') {
@@ -468,6 +478,70 @@ class AppProcurementAccessService
     }
 
     /**
+     * Prüft, ob ein Benutzer ein bestimmtes Service-Center für einen Beschaffungsantrag
+     * auswählen oder zuordnen darf (SA-AUD-H02: schützt vertrauliche Service-Center vor unberechtigter Auswahl).
+     */
+    public function canSelectServiceCenterForRequest(?int $serviceCenterId, ProcurementAccessContextDto $ctx): bool
+    {
+        if ($serviceCenterId === null || $serviceCenterId <= 0) {
+            return true;
+        }
+        if (!$this->isConfidentialCenterRestrictedForContext($serviceCenterId, $ctx)) {
+            return true;
+        }
+        return in_array($serviceCenterId, $ctx->serviceCenterIds, true);
+    }
+
+    /**
+     * Prüft, ob ein Benutzer interne Kommentare, Anhänge, E-Mails und das vollständige Dossier
+     * (`is_internal = 1`) einer Beschaffungsakte einsehen darf (SA-AUD-H02).
+     *
+     * Sicherheitsinvarianten:
+     * - Reine Antragsteller-Gates (`assignee_type = 'requester'`) schalten NIEMALS interne Einträge frei.
+     * - Globale Rechte (`procurement.manage` / `procurement.view.all`) umgehen bei vertraulichen SCs
+     *   niemals die Center-Mitgliedschaft (außer für System-Admin, Revisor oder `service_center.view_all`).
+     *
+     * @param list<AppProcurementGateInstance> $gates
+     */
+    public function canSeeInternalEntries(
+        AppProcurementRequest $proc,
+        array $gates,
+        ProcurementAccessContextDto $ctx,
+    ): bool {
+        if ($ctx->userId <= 0) {
+            return false;
+        }
+        $isRevisor = $ctx->roleSlug === 'revisor' || in_array('revisor', $ctx->matchedRoleSlugs, true);
+        if ($ctx->isAdmin || $isRevisor) {
+            return true;
+        }
+
+        $isConfidentialRestricted = $this->isConfidentialCenterRestrictedForContext($proc->serviceCenterId, $ctx);
+        $isMemberOfCenter = $proc->serviceCenterId !== null
+            && $proc->serviceCenterId > 0
+            && in_array((int) $proc->serviceCenterId, $ctx->serviceCenterIds, true);
+
+        if ((!$isConfidentialRestricted || $isMemberOfCenter) && ($ctx->hasManagePermission || $ctx->hasViewAllPermission)) {
+            return true;
+        }
+
+        if ($this->canLeadProcurementCenter($proc, $ctx)) {
+            return true;
+        }
+
+        foreach ($gates as $gate) {
+            if (strtolower(trim($gate->assigneeType)) === 'requester') {
+                continue;
+            }
+            if ($this->isAuthorizedForGate($gate, $proc, $ctx)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Erzeugt ein Multi-DBMS-portables SQL-EXISTS-Prädikat mit eindeutigen benannten Parametern
      * für Listenabfragen (`AppProcurementRepository`) und die Globale Suche (`GlobalSearchService`).
      * Filtert auch für Administratoren und Inhaber von `approval.override` strikt auf echte Zuweisungen (F-079).
@@ -510,7 +584,25 @@ class AppProcurementAccessService
                 $params[$pRole] = $slug;
                 $rolePlaceholders[] = $pRole;
             }
-            $assigneeConditions[] = "({$gateAlias}.assignee_type = 'role' AND LOWER({$gateAlias}.assignee_value) IN (" . implode(', ', $rolePlaceholders) . '))';
+            $roleCond = "({$gateAlias}.assignee_type = 'role' AND LOWER({$gateAlias}.assignee_value) IN (" . implode(', ', $rolePlaceholders) . ')';
+            // SA-AUD-H02: Rollenbasierte Gate-Pools dürfen vertrauliche Service-Center nicht für Nicht-Mitglieder öffnen
+            if (!$ctx->isAdmin && !$ctx->hasServiceCenterViewAll) {
+                $scAlias = 'sc_conf_' . $paramPrefix;
+                $confGuard = "({$requestAlias}.service_center_id IS NULL OR NOT EXISTS (SELECT 1 FROM service_centers {$scAlias} WHERE {$scAlias}.id = {$requestAlias}.service_center_id AND {$scAlias}.is_confidential = 1)";
+                if ($ctx->serviceCenterIds !== []) {
+                    $confScPlaceholders = [];
+                    foreach ($ctx->serviceCenterIds as $idx => $scId) {
+                        $pCSc = ':' . $paramPrefix . '_crsc_' . $idx;
+                        $params[$pCSc] = $scId;
+                        $confScPlaceholders[] = $pCSc;
+                    }
+                    $confGuard .= " OR {$requestAlias}.service_center_id IN (" . implode(', ', $confScPlaceholders) . ')';
+                }
+                $confGuard .= ')';
+                $roleCond .= " AND {$confGuard}";
+            }
+            $roleCond .= ')';
+            $assigneeConditions[] = $roleCond;
         }
 
         if ($ctx->serviceCenterIds !== []) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
 use App\Core\Env;
 use App\Core\LocaleContext;
 use App\Core\LocaleRegistry;
@@ -56,8 +57,48 @@ final readonly class StatusPageService
     // =========================================================================
 
     /**
+     * Löst die für einen Benutzer zugänglichen Service-Center-IDs für Status-Page, Banner & Broadcasts auf (SA-AUD-H04).
+     * Rückgabe `null` = uneingeschränkte Sicht (System-Admin, Revisor, `service_center.view_all`),
+     * `[]` = anonym oder keine SC-Mitgliedschaft (zeigt globale + nicht-vertrauliche Services, blendet vertrauliche aus).
+     *
+     * @param list<string> $permissions
+     * @return list<int>|null
+     */
+    public function resolveAllowedServiceCenterIdsForUser(
+        int $userId,
+        string $roleSlug = 'requester',
+        array $permissions = [],
+        bool $isReadOnlyRevisor = false,
+    ): ?array {
+        if ($userId <= 0) {
+            return [];
+        }
+
+        if (
+            $roleSlug === 'admin'
+            || $roleSlug === 'revisor'
+            || $isReadOnlyRevisor
+            || in_array('service_center.view_all', $permissions, true)
+        ) {
+            return null;
+        }
+
+        try {
+            $scope = $this->scopeService
+                ?? new ServiceCenterScopeService(
+                    $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo),
+                    $this->userRepository
+                );
+            return $scope->resolveAccessibleCenterIds($userId, $roleSlug, $permissions, $isReadOnlyRevisor);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
      * Aggregiert den Gesamtstatus aller Services und aktiven Meldungen.
      *
+     * @param list<int>|null $allowedServiceCenterIds
      * @return array{
      *     services: list<MonitoredService>,
      *     activeBroadcasts: list<ServiceIncidentBroadcast>,
@@ -66,11 +107,12 @@ final readonly class StatusPageService
      *     lastUpdated: DateTimeImmutable
      * }
      */
-    public function getStatusOverview(bool $publicOnly = false): array
+    public function getStatusOverview(bool $publicOnly = false, ?array $allowedServiceCenterIds = null): array
     {
-        $services = $this->repository->findAllServices($publicOnly);
-        $activeBroadcasts = $this->repository->findAllBroadcasts(activeOnly: true);
-        $activeBanners = $this->repository->findActivePortalBanners($publicOnly);
+        $effectiveScIds = $publicOnly ? [] : $allowedServiceCenterIds;
+        $services = $this->repository->findAllServices($publicOnly, $effectiveScIds);
+        $activeBroadcasts = $this->repository->findAllBroadcasts(activeOnly: true, allowedServiceCenterIds: $effectiveScIds);
+        $activeBanners = $this->repository->findActivePortalBanners($publicOnly, $effectiveScIds);
 
         if ($publicOnly) {
             $activeBroadcasts = array_values(array_filter(
@@ -109,19 +151,22 @@ final readonly class StatusPageService
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<ServiceIncidentBroadcast>
      */
-    public function getActivePortalBanners(bool $publicOnly = false): array
+    public function getActivePortalBanners(bool $publicOnly = false, ?array $allowedServiceCenterIds = null): array
     {
-        return $this->repository->findActivePortalBanners($publicOnly);
+        $effectiveScIds = $publicOnly ? [] : $allowedServiceCenterIds;
+        return $this->repository->findActivePortalBanners($publicOnly, $effectiveScIds);
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<MonitoredService>
      */
-    public function getAllServices(): array
+    public function getAllServices(?array $allowedServiceCenterIds = null): array
     {
-        return $this->repository->findAllServices(publicOnly: false);
+        return $this->repository->findAllServices(publicOnly: false, allowedServiceCenterIds: $allowedServiceCenterIds);
     }
 
     public function getService(int $id): ?MonitoredService
@@ -261,11 +306,12 @@ final readonly class StatusPageService
     // =========================================================================
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds
      * @return list<ServiceIncidentBroadcast>
      */
-    public function getAllBroadcasts(?bool $activeOnly = null): array
+    public function getAllBroadcasts(?bool $activeOnly = null, ?array $allowedServiceCenterIds = null): array
     {
-        return $this->repository->findAllBroadcasts($activeOnly);
+        return $this->repository->findAllBroadcasts($activeOnly, $allowedServiceCenterIds);
     }
 
     public function getBroadcast(int $id): ?ServiceIncidentBroadcast
@@ -534,10 +580,37 @@ final readonly class StatusPageService
             throw new ValidationException('Bitte gib eine gültige E-Mail-Adresse für Benachrichtigungen ein.');
         }
 
+        $unavailableMsg = 'Die ausgewählte Statusmeldung steht für Benachrichtigungen nicht zur Verfügung.';
         $broadcast = $this->repository->findBroadcastById($dto->broadcastId);
-        // SA-M17: Einheitliche Fehlermeldung verhindert Enumeration interner Broadcast-IDs durch unauthentifizierte Aufrufer
+        // SA-M17 / SA-AUD-H04: Einheitliche Fehlermeldung verhindert Enumeration interner & vertraulicher Broadcast-IDs
         if ($broadcast === null || ($dto->userId === null && !$broadcast->isPublic)) {
-            throw new ValidationException('Die ausgewählte Statusmeldung steht für Benachrichtigungen nicht zur Verfügung.');
+            throw new ValidationException($unavailableMsg);
+        }
+
+        // SA-AUD-H04: Vertraulichkeitsprüfung des Ziel-Service-Centers sowohl für anonyme als auch angemeldete Abonnenten
+        if ($broadcast->serviceId !== null) {
+            $svc = $this->repository->findServiceById($broadcast->serviceId);
+            if ($svc !== null && $svc->serviceCenterId > 0) {
+                try {
+                    if ($dto->userId === null || $dto->userId <= 0) {
+                        $scRepo = $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
+                        $center = $scRepo->findById($svc->serviceCenterId);
+                        if ($center !== null && $center->isConfidential) {
+                            throw new ValidationException($unavailableMsg);
+                        }
+                    } else {
+                        $this->assertActorCanAccessCenterForBroadcast($svc->serviceCenterId, $dto->userId);
+                    }
+                } catch (AuthorizationException) {
+                    throw new ValidationException($unavailableMsg);
+                } catch (ValidationException $e) {
+                    throw $e;
+                } catch (Throwable) {
+                    if (DatabaseConnection::isRealConnection($this->pdo)) {
+                        throw new ValidationException($unavailableMsg);
+                    }
+                }
+            }
         }
 
         $now = $this->clock->now();
@@ -634,8 +707,8 @@ final readonly class StatusPageService
                     $serviceCenterId = (int) ($stmt->fetchColumn() ?: 0);
                 }
             } catch (Throwable) {
-                // SA-M17: Fail-Closed bei realem DB-Fehler in Produktion
-                if (get_class($this->pdo) === PDO::class) {
+                // SA-M17 / SA-AUD-H05: Fail-Closed bei realem DB-Fehler in Produktion (inkl. DatabaseConnection-Subklasse)
+                if (DatabaseConnection::isRealConnection($this->pdo)) {
                     throw new AuthorizationException('Vertraulichkeitsprüfung für das Ticket fehlgeschlagen.');
                 }
                 return;
@@ -660,7 +733,7 @@ final readonly class StatusPageService
             try {
                 $scRepo = new ServiceCenterRepository($this->pdo);
             } catch (Throwable) {
-                if (get_class($this->pdo) === PDO::class) {
+                if (DatabaseConnection::isRealConnection($this->pdo)) {
                     throw new AuthorizationException('Vertraulichkeitsprüfung für das Service-Center fehlgeschlagen.');
                 }
                 return;
@@ -670,7 +743,7 @@ final readonly class StatusPageService
         try {
             $center = $scRepo->findById($serviceCenterId);
         } catch (Throwable) {
-            if (get_class($this->pdo) === PDO::class) {
+            if (DatabaseConnection::isRealConnection($this->pdo)) {
                 throw new AuthorizationException('Vertraulichkeitsprüfung für das Service-Center fehlgeschlagen.');
             }
             return;

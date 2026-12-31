@@ -63,7 +63,20 @@ final readonly class StatusApiController
     {
         try {
             $publicOnly = !Session::has('user_id');
-            $banners = $this->statusPageService->getActivePortalBanners($publicOnly);
+            $allowedScIds = [];
+            if (!$publicOnly) {
+                $userId = (int) Session::get('user_id', 0);
+                $roleSlug = (string) Session::get('role_slug', 'requester');
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $allowedScIds = $this->statusPageService->resolveAllowedServiceCenterIdsForUser(
+                    $userId,
+                    $roleSlug,
+                    $perms,
+                    Session::isReadOnlyRevisor()
+                );
+            }
+            $banners = $this->statusPageService->getActivePortalBanners($publicOnly, $allowedScIds);
 
             $data = array_map(function ($b) {
                 return [

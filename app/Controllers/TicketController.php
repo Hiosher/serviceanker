@@ -659,11 +659,21 @@ final readonly class TicketController
             $intakeAreas = [];
         }
 
+        $currentUserId = (int) Session::get('user_id', 0);
+        $rawPerms = Session::get('permissions', []);
+        $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
         $activeBanners = $this->statusPageService !== null
-            ? $this->statusPageService->getActivePortalBanners()
+            ? $this->statusPageService->getActivePortalBanners(
+                false,
+                $this->statusPageService->resolveAllowedServiceCenterIdsForUser(
+                    $currentUserId,
+                    $roleSlug,
+                    $perms,
+                    Session::isReadOnlyRevisor()
+                )
+            )
             : [];
 
-        $currentUserId = (int) Session::get('user_id', 0);
         $activeUsers = [];
         if (!Session::isReadOnlyRevisor() && $this->userRepository !== null) {
             try {
@@ -1031,8 +1041,20 @@ final readonly class TicketController
         $activeBroadcasts = [];
         if ($this->statusPageService !== null) {
             try {
+                $showRoleSlug = (string) Session::get('role_slug', 'requester');
+                $showRawPerms = Session::get('permissions', []);
+                $showPerms = is_array($showRawPerms) ? array_values(array_map('strval', $showRawPerms)) : [];
+                $allowedBroadcastScIds = $this->statusPageService->resolveAllowedServiceCenterIdsForUser(
+                    $userId,
+                    $showRoleSlug,
+                    $showPerms,
+                    Session::isReadOnlyRevisor()
+                );
                 $linkedBroadcasts = $this->statusPageService->getBroadcastsForTicket($ticketId);
-                $activeBroadcasts = $this->statusPageService->getAllBroadcasts(activeOnly: true);
+                $activeBroadcasts = $this->statusPageService->getAllBroadcasts(
+                    activeOnly: true,
+                    allowedServiceCenterIds: $allowedBroadcastScIds
+                );
             } catch (Throwable) {}
         }
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
+use App\Core\Translator;
 use App\Core\UrlSafetyValidator;
 use App\DTOs\LdapSyncResultDto;
 use App\DTOs\RecordAuditLogDto;
@@ -119,6 +121,7 @@ class LdapSyncService
     public function saveMapping(SaveLdapGroupMappingDto $dto, ?int $existingId = null, ?int $actorUserId = null, string $ipAddress = '127.0.0.1', string $userAgent = 'CLI/App'): LdapGroupMapping
     {
         $this->assertNonPrivilegedRoleId($dto->targetRoleId, 'LDAP-Gruppen-Mapping');
+        $this->assertNonConfidentialServiceCenter($dto->targetServiceCenterId);
 
         // F-095: SC-Teamlead-Mandat per LDAP nur zulässig für Staff-Zielrollen und mit konkretem Ziel-Service-Center
         $effectiveMemberRole = $dto->targetServiceCenterId !== null
@@ -661,27 +664,60 @@ class LdapSyncService
         try {
             $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
             foreach ($desiredCenterRoles as $scId => $memberRole) {
+                // SA-AUD-H03 Defense-in-Depth: Vertrauliche Service-Center niemals automatisch per LDAP-Sync zuweisen
+                $sc = $scRepo->findById((int) $scId);
+                if ($sc !== null && $sc->isConfidential) {
+                    unset($desiredCenterRoles[$scId], $managedCenters[$scId], $managedLeadCenters[$scId]);
+                    error_log("[LdapSyncService] Skipping automatic LDAP assignment to confidential service center #{$scId} for user #{$userId}.");
+                    continue;
+                }
                 $scRepo->upsertUserMembership($scId, $userId, $memberRole, false, 'ldap');
+            }
+
+            // Auch nicht gematchte vertrauliche Center aus managedCenters herausnehmen (keine Manipulation vertraulicher Center)
+            foreach (array_keys($managedCenters) as $mScId) {
+                if (isset($desiredCenterRoles[$mScId])) {
+                    continue;
+                }
+                $sc = $scRepo->findById((int) $mScId);
+                if ($sc !== null && $sc->isConfidential) {
+                    unset($managedCenters[$mScId], $managedLeadCenters[$mScId]);
+                }
             }
 
             // SA-C01: Fail-Closed-Entzug nicht mehr zugewiesener LDAP-verwalteter Service-Center
             $scRepo->revokeManagedMembershipsNotIn($userId, 'ldap', array_keys($desiredCenterRoles), array_keys($managedCenters));
 
-            // Fail-Closed-Rückstufung bei Gruppenentzug für LDAP-verwaltete Lead-Center
+            // Fail-Closed-Rückstufung bei Gruppenentzug für LDAP-verwaltete Lead-Center (Provenienz source='ldap' wahren)
             foreach (array_keys($managedLeadCenters) as $managedScId) {
                 $desired = $desiredCenterRoles[$managedScId] ?? null;
                 if ($desired !== ServiceCenterMemberRole::LEAD) {
-                    $stmt = $this->pdo->prepare("
-                        UPDATE `service_center_users`
-                        SET `member_role` = 'agent'
-                        WHERE `service_center_id` = :sc_id
-                          AND `user_id` = :user_id
-                          AND `member_role` = 'lead'
-                    ");
-                    $stmt->execute([
-                        ':sc_id'   => $managedScId,
-                        ':user_id' => $userId,
-                    ]);
+                    try {
+                        $stmt = $this->pdo->prepare("
+                            UPDATE `service_center_users`
+                            SET `member_role` = 'agent'
+                            WHERE `service_center_id` = :sc_id
+                              AND `user_id` = :user_id
+                              AND `member_role` = 'lead'
+                              AND `source` = 'ldap'
+                        ");
+                        $stmt->execute([
+                            ':sc_id'   => $managedScId,
+                            ':user_id' => $userId,
+                        ]);
+                    } catch (Throwable) {
+                        $stmt = $this->pdo->prepare("
+                            UPDATE `service_center_users`
+                            SET `member_role` = 'agent'
+                            WHERE `service_center_id` = :sc_id
+                              AND `user_id` = :user_id
+                              AND `member_role` = 'lead'
+                        ");
+                        $stmt->execute([
+                            ':sc_id'   => $managedScId,
+                            ':user_id' => $userId,
+                        ]);
+                    }
                 }
             }
         } catch (Throwable) {
@@ -717,6 +753,29 @@ class LdapSyncService
     {
         if ($this->isPrivilegedRoleId($roleId)) {
             throw new ValidationException("Privilegierte Rollen oder Rollen mit 4AP-Berechtigungen dürfen nicht als {$context} verwendet werden.");
+        }
+    }
+
+    /**
+     * Blockiert automatische LDAP-Gruppen-Mappings auf vertrauliche Service-Center (SA-AUD-H03).
+     */
+    private function assertNonConfidentialServiceCenter(?int $serviceCenterId): void
+    {
+        if ($serviceCenterId === null || $serviceCenterId <= 0) {
+            return;
+        }
+        try {
+            $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+            $sc = $scRepo->findById($serviceCenterId);
+            if ($sc !== null && $sc->isConfidential) {
+                throw new ValidationException(Translator::trans('admin_settings.ldap.flash.confidential_mapping_sc'));
+            }
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable) {
+            if (DatabaseConnection::isRealConnection($this->pdo)) {
+                throw new ValidationException(Translator::trans('admin_settings.ldap.flash.confidential_mapping_sc'));
+            }
         }
     }
 

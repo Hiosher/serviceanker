@@ -37,9 +37,10 @@ class StatusPageRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds null = uneingeschränkt; sonst ausschließlich nicht-vertrauliche SCs + erlaubte SC-IDs
      * @return list<MonitoredService>
      */
-    public function findAllServices(bool $publicOnly = false): array
+    public function findAllServices(bool $publicOnly = false, ?array $allowedServiceCenterIds = null): array
     {
         $sql = "
             SELECT ms.*, sc.name AS service_center_name, ci.name AS ci_name, ci.ci_number
@@ -47,12 +48,27 @@ class StatusPageRepository
             LEFT JOIN service_centers sc ON ms.service_center_id = sc.id
             LEFT JOIN configuration_items ci ON ms.ci_id = ci.id
         ";
+        $where = [];
+        $params = [];
         if ($publicOnly) {
-            $sql .= " WHERE ms.is_visible_public = 1";
+            $where[] = 'ms.is_visible_public = 1';
+            $where[] = 'COALESCE(sc.is_confidential, 0) = 0';
+        }
+        $confClause = $this->buildConfidentialScopeCondition($allowedServiceCenterIds, 'ms.service_center_id', 'sc', 'svc_sc', $params);
+        if ($confClause !== '') {
+            $where[] = $confClause;
+        }
+        if ($where !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
         }
         $sql .= " ORDER BY ms.display_order ASC, ms.name ASC";
 
-        $stmt = $this->pdo->query($sql);
+        if ($params !== []) {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+        } else {
+            $stmt = $this->pdo->query($sql);
+        }
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map($this->mapService(...), $rows);
@@ -177,9 +193,10 @@ class StatusPageRepository
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds null = uneingeschränkt; sonst globale Broadcasts, nicht-vertrauliche SCs + erlaubte SC-IDs
      * @return list<ServiceIncidentBroadcast>
      */
-    public function findAllBroadcasts(?bool $activeOnly = null): array
+    public function findAllBroadcasts(?bool $activeOnly = null, ?array $allowedServiceCenterIds = null): array
     {
         $sql = "
             SELECT sib.*,
@@ -190,25 +207,41 @@ class StatusPageRepository
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
             FROM service_incidents_broadcasts sib
             LEFT JOIN monitored_services ms ON sib.service_id = ms.id
+            LEFT JOIN service_centers sc ON ms.service_center_id = sc.id
             LEFT JOIN users u ON sib.created_by_user_id = u.id
         ";
+        $where = [];
+        $params = [];
         if ($activeOnly === true) {
-            $sql .= " WHERE sib.status != 'resolved'";
+            $where[] = "sib.status != 'resolved'";
         } elseif ($activeOnly === false) {
-            $sql .= " WHERE sib.status = 'resolved'";
+            $where[] = "sib.status = 'resolved'";
+        }
+        $confClause = $this->buildConfidentialScopeCondition($allowedServiceCenterIds, 'ms.service_center_id', 'sc', 'bc_sc', $params);
+        if ($confClause !== '') {
+            $where[] = $confClause;
+        }
+        if ($where !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
         }
         $sql .= " ORDER BY sib.start_time DESC, sib.id DESC";
 
-        $stmt = $this->pdo->query($sql);
+        if ($params !== []) {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+        } else {
+            $stmt = $this->pdo->query($sql);
+        }
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map($this->mapBroadcast(...), $rows);
     }
 
     /**
+     * @param list<int>|null $allowedServiceCenterIds null = uneingeschränkt; sonst globale Banner, nicht-vertrauliche SCs + erlaubte SC-IDs
      * @return list<ServiceIncidentBroadcast>
      */
-    public function findActivePortalBanners(bool $publicOnly = false): array
+    public function findActivePortalBanners(bool $publicOnly = false, ?array $allowedServiceCenterIds = null): array
     {
         $sql = "
             SELECT sib.*,
@@ -219,19 +252,69 @@ class StatusPageRepository
                    (SELECT COUNT(*) FROM service_broadcast_tickets sbt WHERE sbt.broadcast_id = sib.id) AS linked_ticket_count
             FROM service_incidents_broadcasts sib
             LEFT JOIN monitored_services ms ON sib.service_id = ms.id
+            LEFT JOIN service_centers sc ON ms.service_center_id = sc.id
             LEFT JOIN users u ON sib.created_by_user_id = u.id
-            WHERE sib.show_banner_in_portal = 1
-              AND sib.status != 'resolved'
         ";
+        $where = [
+            'sib.show_banner_in_portal = 1',
+            "sib.status != 'resolved'",
+        ];
+        $params = [];
         if ($publicOnly) {
-            $sql .= " AND (sib.service_id IS NULL OR ms.is_visible_public = 1)";
+            $where[] = '(sib.service_id IS NULL OR (ms.is_visible_public = 1 AND COALESCE(sc.is_confidential, 0) = 0))';
         }
-        $sql .= " ORDER BY sib.severity = 'critical' DESC, sib.start_time DESC";
+        $confClause = $this->buildConfidentialScopeCondition($allowedServiceCenterIds, 'ms.service_center_id', 'sc', 'bn_sc', $params);
+        if ($confClause !== '') {
+            $where[] = $confClause;
+        }
+        $sql .= ' WHERE ' . implode(' AND ', $where);
+        $sql .= " ORDER BY CASE WHEN sib.severity = 'critical' THEN 1 ELSE 0 END DESC, sib.start_time DESC";
 
-        $stmt = $this->pdo->query($sql);
+        if ($params !== []) {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+        } else {
+            $stmt = $this->pdo->query($sql);
+        }
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map($this->mapBroadcast(...), $rows);
+    }
+
+    /**
+     * Erzeugt ein Multi-DBMS-portables SQL-Prädikat zur Isolation vertraulicher Service-Center (SA-AUD-H04).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     * @param array<string, mixed> $params
+     */
+    private function buildConfidentialScopeCondition(
+        ?array $allowedServiceCenterIds,
+        string $scColumnExpr,
+        string $scAlias,
+        string $paramPrefix,
+        array &$params,
+    ): string {
+        if ($allowedServiceCenterIds === null) {
+            return '';
+        }
+
+        $cleanIds = array_values(array_unique(array_filter(
+            array_map('intval', $allowedServiceCenterIds),
+            static fn(int $id): bool => $id > 0
+        )));
+
+        if ($cleanIds === []) {
+            return "({$scColumnExpr} IS NULL OR COALESCE({$scAlias}.is_confidential, 0) = 0)";
+        }
+
+        $placeholders = [];
+        foreach ($cleanIds as $idx => $scId) {
+            $key = ':' . $paramPrefix . '_' . $idx;
+            $placeholders[] = $key;
+            $params[$key] = $scId;
+        }
+
+        return "({$scColumnExpr} IS NULL OR COALESCE({$scAlias}.is_confidential, 0) = 0 OR {$scColumnExpr} IN (" . implode(', ', $placeholders) . '))';
     }
 
     /**

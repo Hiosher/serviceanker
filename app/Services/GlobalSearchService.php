@@ -1058,15 +1058,27 @@ final readonly class GlobalSearchService
             ':gsp_role_uid' => $userId,
         ];
 
+        $isGlobalCenterViewer = strtolower(trim($roleSlug)) === 'admin'
+            || in_array('service_center.view_all', $userPermissions, true);
+
+        $roleCond = "(g_gs.assignee_type = 'role' AND (LOWER(g_gs.assignee_value) = :gsp_role OR EXISTS ("
+            . 'SELECT 1 FROM users u_gs '
+            . 'INNER JOIN roles ro_gs ON ro_gs.id = u_gs.role_id '
+            . 'WHERE u_gs.id = :gsp_role_uid '
+            . 'AND (LOWER(ro_gs.slug) = LOWER(g_gs.assignee_value) OR LOWER(ro_gs.base_role) = LOWER(g_gs.assignee_value))'
+            . '))';
+        if (!$isGlobalCenterViewer) {
+            $params[':gsp_conf_uid'] = $userId;
+            $roleCond .= ' AND (r.service_center_id IS NULL'
+                . ' OR NOT EXISTS (SELECT 1 FROM service_centers sc_gsp WHERE sc_gsp.id = r.service_center_id AND sc_gsp.is_confidential = 1)'
+                . ' OR EXISTS (SELECT 1 FROM service_center_users scu_gsp WHERE scu_gsp.service_center_id = r.service_center_id AND scu_gsp.user_id = :gsp_conf_uid))';
+        }
+        $roleCond .= ')';
+
         $conditions = [
             "(g_gs.assignee_type = 'user' AND g_gs.assignee_value = :gsp_u)",
             "(g_gs.assignee_type = 'requester' AND (g_gs.assignee_value = :gsp_req_v OR r.requester_user_id = :gsp_req_i))",
-            "(g_gs.assignee_type = 'role' AND (LOWER(g_gs.assignee_value) = :gsp_role OR EXISTS ("
-                . 'SELECT 1 FROM users u_gs '
-                . 'INNER JOIN roles ro_gs ON ro_gs.id = u_gs.role_id '
-                . 'WHERE u_gs.id = :gsp_role_uid '
-                . 'AND (LOWER(ro_gs.slug) = LOWER(g_gs.assignee_value) OR LOWER(ro_gs.base_role) = LOWER(g_gs.assignee_value))'
-                . ')))',
+            $roleCond,
         ];
 
         if ($this->serviceCenterRepository !== null && $userId > 0) {

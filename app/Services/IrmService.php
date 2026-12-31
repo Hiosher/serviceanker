@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
 use App\Core\DemoMode;
 use App\Core\EventDispatcher;
 use App\Core\Translator;
@@ -40,6 +41,7 @@ use App\Enums\Priority;
 use App\Enums\TicketType;
 use App\Enums\Urgency;
 use App\Enums\UserRole;
+use App\Enums\WorkflowApproverSource;
 use App\Events\ApprovalRequestedEvent;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
@@ -48,12 +50,14 @@ use App\Models\ConfigurationItem;
 use App\Models\IrmCertificationCampaign;
 use App\Models\IrmEntitlement;
 use App\Models\OrgPosition;
+use App\Models\ServiceCenter;
 use App\Models\User;
 use App\Repositories\CmdbRepository;
 use App\Repositories\IrmProvisioningConnectorRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\IrmTargetSystemRepository;
 use App\Repositories\RoleRepository;
+use App\Repositories\ServiceCenterRepository;
 use App\Repositories\TicketRepository;
 use App\Repositories\UserRepository;
 use DateTimeImmutable;
@@ -547,13 +551,17 @@ final readonly class IrmService
     }
 
     /**
-     * Prüft, ob eine Berechtigung eine 4AP-/privilegierte ServiceAnker-Rolle über den
-     * integrierten Konnektor adressiert (F-125).
+     * Prüft, ob eine Berechtigung eine 4AP-/privilegierte ServiceAnker-Rolle oder ein vertrauliches
+     * Service-Center über den integrierten Konnektor adressiert (F-125 / SA-AUD-H03).
      */
     public function isPrivilegedServiceAnkerEntitlement(IrmEntitlement $entitlement): bool
     {
         if ($entitlement->provisioningType !== IrmProvisioningType::INTERNAL_SERVICEANKER) {
             return false;
+        }
+
+        if ($this->resolveConfidentialServiceCenterForEntitlement($entitlement) !== null) {
+            return true;
         }
 
         $rawTarget = $entitlement->provisioningTarget !== null && trim($entitlement->provisioningTarget) !== ''
@@ -583,6 +591,95 @@ final readonly class IrmService
         $roleService = new RoleService($this->pdo, $roleRepo, $permRepo, $this->auditLogger, $this->clock);
 
         return $roleService->isRolePrivileged($role);
+    }
+
+    /**
+     * Liefert das vertrauliche Service-Center, falls die IRM-Berechtigung über den integrierten
+     * ServiceAnker-Konnektor auf ein vertrauliches Service-Center verweist (SA-AUD-H03).
+     */
+    public function resolveConfidentialServiceCenterForEntitlement(IrmEntitlement $entitlement): ?ServiceCenter
+    {
+        if ($entitlement->provisioningType !== IrmProvisioningType::INTERNAL_SERVICEANKER) {
+            return null;
+        }
+
+        $rawTarget = $entitlement->provisioningTarget !== null && trim($entitlement->provisioningTarget) !== ''
+            ? trim($entitlement->provisioningTarget)
+            : trim($entitlement->identifier);
+
+        if ($this->internalConnectorService !== null) {
+            return $this->internalConnectorService->findConfidentialServiceCenterByTarget($rawTarget);
+        }
+
+        if (preg_match('/^service_center:([a-zA-Z0-9_-]{2,64}):(agent|lead)$/i', $rawTarget, $m) !== 1) {
+            return null;
+        }
+
+        try {
+            $scRepo = new ServiceCenterRepository($this->pdo);
+            $center = $scRepo->findBySlug(strtolower($m[1]));
+            return ($center !== null && $center->isConfidential) ? $center : null;
+        } catch (Throwable) {
+            if (DatabaseConnection::isRealConnection($this->pdo)) {
+                throw new AuthorizationException(Translator::trans('irm.internal_connector.confidential_sc_access_denied'), 403);
+            }
+            return null;
+        }
+    }
+
+    /**
+     * Prüft, ob eine Berechtigung im allgemeinen IRM-Self-Service-Katalog (`/irm/request`) angezeigt
+     * werden darf. Vertrauliche Service-Center-Entitlements bleiben vor Nicht-Mitgliedern verborgen (SA-AUD-H03).
+     */
+    public function canUserAccessEntitlementInCatalog(
+        IrmEntitlement $entitlement,
+        int $userId,
+        string $roleSlug,
+        bool $hasServiceCenterViewAll = false,
+    ): bool {
+        $confCenter = $this->resolveConfidentialServiceCenterForEntitlement($entitlement);
+        if ($confCenter === null) {
+            return true;
+        }
+
+        if (strtolower(trim($roleSlug)) === 'admin' || $hasServiceCenterViewAll) {
+            return true;
+        }
+
+        return $this->canUserAccessConfidentialServiceCenter($confCenter->id, $userId);
+    }
+
+    private function canUserAccessConfidentialServiceCenter(int $serviceCenterId, int $userId): bool
+    {
+        if ($userId <= 0 || $serviceCenterId <= 0) {
+            return false;
+        }
+
+        try {
+            $actor = $this->userRepository->findById($userId);
+            if ($actor !== null && $actor->isActive && !$actor->isAnonymized) {
+                if ($actor->isSystemAdmin()) {
+                    return true;
+                }
+                $perms = $this->userRepository->findPermissionSlugsByRoleId($actor->roleId);
+                if (in_array('service_center.view_all', $perms, true)) {
+                    return true;
+                }
+            }
+        } catch (Throwable) {
+            // Weiter zur Mitgliedschaftsprüfung (Fail-Closed bei Fehler)
+        }
+
+        if ($this->internalConnectorService !== null) {
+            return $this->internalConnectorService->isUserAssignedToServiceCenter($serviceCenterId, $userId);
+        }
+
+        try {
+            $scRepo = new ServiceCenterRepository($this->pdo);
+            return $scRepo->isUserAssignedToCenter($serviceCenterId, $userId);
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function resolveIsActorSystemAdmin(int $actorUserId, ?bool $explicitFlag = null): bool
@@ -1588,6 +1685,9 @@ final readonly class IrmService
             $supervisor = $this->irmRepository->findSupervisorUserForUser($dto->requesterId);
         }
 
+        $confidentialCenter = $this->resolveConfidentialServiceCenterForEntitlement($entitlement);
+        $ticketServiceCenterId = $confidentialCenter !== null ? $confidentialCenter->id : 1;
+
         $today = $this->clock->now()->format('Y-m-d');
         $tempNum = 'TMP-' . bin2hex(random_bytes(8));
 
@@ -1647,32 +1747,37 @@ final readonly class IrmService
                 priority:        Priority::P3_MEDIUM,
                 customFields:    $positionCustomFields,
                 nowUtc:          $this->clock->now(),
-                serviceCenterId: 1,
+                serviceCenterId: $ticketServiceCenterId,
             );
 
             $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, 'IRM', $this->clock->now());
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
 
-            // Stufe 1: Disziplinarischer Vorgesetzter der Stelle (Fallback ohne Admin-Privileg: Rolle teamlead, F-079)
-            $step1ApproverId = $supervisor?->id;
-            $this->cmdbRepository->insertApproval(
-                ticketId:   $ticketId,
-                stepNumber: 1,
-                approverId: $step1ApproverId,
-                roleSlug:   'teamlead',
-                status:     ApprovalStatus::PENDING,
-            );
+            if ($confidentialCenter !== null) {
+                // SA-AUD-H03: Vertrauliche Service-Center erfordern strikte Freigabe durch vertrauliche SC-Leitung / System-Admin
+                $this->insertConfidentialServiceCenterApprovals($ticketId, $confidentialCenter->id);
+            } else {
+                // Stufe 1: Disziplinarischer Vorgesetzter der Stelle (Fallback ohne Admin-Privileg: Rolle teamlead, F-079)
+                $step1ApproverId = $supervisor?->id;
+                $this->cmdbRepository->insertApproval(
+                    ticketId:   $ticketId,
+                    stepNumber: 1,
+                    approverId: $step1ApproverId,
+                    roleSlug:   'teamlead',
+                    status:     ApprovalStatus::PENDING,
+                );
 
-            // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (Fallback ohne Admin-Privileg: Rolle approver, F-079)
-            $boId = $ci->businessOwnerId ?? $ci->ownerId;
-            $this->cmdbRepository->insertApproval(
-                ticketId:   $ticketId,
-                stepNumber: 2,
-                approverId: $boId,
-                roleSlug:   'approver',
-                status:     ApprovalStatus::PENDING,
-            );
+                // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (Fallback ohne Admin-Privileg: Rolle approver, F-079)
+                $boId = $ci->businessOwnerId ?? $ci->ownerId;
+                $this->cmdbRepository->insertApproval(
+                    ticketId:   $ticketId,
+                    stepNumber: 2,
+                    approverId: $boId,
+                    roleSlug:   'approver',
+                    status:     ApprovalStatus::PENDING,
+                );
+            }
 
             // Bestehende Nutzer der Stelle ermitteln und User-Entitlements in 'pending_provisioning' anlegen
             $activeUsersInPos = $this->irmRepository->findUsersByPosition($position->id, onlyActive: true);
@@ -1745,6 +1850,18 @@ final readonly class IrmService
         }
         if (!$targetUser->isActive || $targetUser->isAnonymized) {
             throw new ValidationException('Für deaktivierte oder anonymisierte Benutzerkonten können keine Berechtigungen beantragt werden.');
+        }
+
+        // SA-AUD-H03: Vertrauliche Service-Center dürfen nicht im freien Self-Service ohne SC-Berechtigung beantragt werden
+        $confidentialCenter = $this->resolveConfidentialServiceCenterForEntitlement($entitlement);
+        if (
+            $confidentialCenter !== null
+            && !$this->canUserAccessConfidentialServiceCenter($confidentialCenter->id, $dto->requesterId)
+        ) {
+            throw new AuthorizationException(
+                Translator::trans('irm.internal_connector.confidential_sc_access_denied'),
+                403
+            );
         }
 
         $exceptionJustification = $dto->exceptionJustification !== null ? trim($dto->exceptionJustification) : null;
@@ -1840,6 +1957,8 @@ final readonly class IrmService
                 $customFields['exception_justification'] = $exceptionJustification;
             }
 
+            $ticketServiceCenterId = $confidentialCenter !== null ? $confidentialCenter->id : 1;
+
             $ticketId = $this->ticketRepository->insertTicket(
                 ticketNumber:    $tempNum,
                 type:            TicketType::SERVICE_REQUEST,
@@ -1855,33 +1974,39 @@ final readonly class IrmService
                 priority:        Priority::P3_MEDIUM,
                 customFields:    $customFields,
                 nowUtc:          $this->clock->now(),
-                serviceCenterId: 1,
+                serviceCenterId: $ticketServiceCenterId,
             );
 
             $ticketNumber = $this->ticketRepository->assignUniqueTicketNumber($ticketId, 'IRM', $this->clock->now());
 
             $this->cmdbRepository->linkTicketToAsset($ticketId, $dto->ciId, 'affected');
 
-            // Stufe 1: Disziplinarischer Vorgesetzter (Fallback ohne Admin-Privileg: Rolle teamlead, F-079)
-            $step1ApproverId = $supervisor?->id;
-            $this->cmdbRepository->insertApproval(
-                ticketId:   $ticketId,
-                stepNumber: 1,
-                approverId: $step1ApproverId,
-                roleSlug:   'teamlead',
-                status:     ApprovalStatus::PENDING,
-            );
-
-            // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (nur bei Sonderberechtigung / Ausnahme, Fallback: approver)
-            if (!$isSoll) {
-                $boId = $ci->businessOwnerId ?? $ci->ownerId;
+            if ($confidentialCenter !== null) {
+                // SA-AUD-H03: Vertrauliche Service-Center werden im vertraulichen SC abgewickelt und
+                // ausschließlich durch vertrauliche SC-Leitung / System-Admin im 4-Augen-Prinzip freigegeben
+                $this->insertConfidentialServiceCenterApprovals($ticketId, $confidentialCenter->id);
+            } else {
+                // Stufe 1: Disziplinarischer Vorgesetzter (Fallback ohne Admin-Privileg: Rolle teamlead, F-079)
+                $step1ApproverId = $supervisor?->id;
                 $this->cmdbRepository->insertApproval(
                     ticketId:   $ticketId,
-                    stepNumber: 2,
-                    approverId: $boId,
-                    roleSlug:   'approver',
+                    stepNumber: 1,
+                    approverId: $step1ApproverId,
+                    roleSlug:   'teamlead',
                     status:     ApprovalStatus::PENDING,
                 );
+
+                // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (nur bei Sonderberechtigung / Ausnahme, Fallback: approver)
+                if (!$isSoll) {
+                    $boId = $ci->businessOwnerId ?? $ci->ownerId;
+                    $this->cmdbRepository->insertApproval(
+                        ticketId:   $ticketId,
+                        stepNumber: 2,
+                        approverId: $boId,
+                        roleSlug:   'approver',
+                        status:     ApprovalStatus::PENDING,
+                    );
+                }
             }
 
             $ueId = $this->irmRepository->insertUserEntitlement(
@@ -3501,6 +3626,52 @@ final readonly class IrmService
         } catch (Throwable) {
             // Kompatibilität für Alt-Tests ohne Spalte `access_control_status`
         }
+    }
+
+    /**
+     * Erzeugt 4-Augen-Genehmigungsschritte für Zugriffsanträge auf vertrauliche Service-Center (SA-AUD-H03):
+     * - Falls das vertrauliche Service-Center aktive Teamleitungen besitzt: Stufe 1 = SC-Leitung, Stufe 2 = System-Admin.
+     * - Andernfalls: direkte Freigabe durch System-Administrator (`admin`), niemals durch generische externe Rollen.
+     */
+    private function insertConfidentialServiceCenterApprovals(int $ticketId, int $confidentialServiceCenterId): void
+    {
+        $hasConfidentialLeads = false;
+        try {
+            $scRepo = new ServiceCenterRepository($this->pdo);
+            $scopeService = new ServiceCenterScopeService($scRepo, $this->userRepository);
+            $hasConfidentialLeads = $scopeService->resolveActiveCenterLeadUsers($confidentialServiceCenterId) !== [];
+        } catch (Throwable) {
+            $hasConfidentialLeads = false;
+        }
+
+        if ($hasConfidentialLeads) {
+            $this->cmdbRepository->insertApproval(
+                ticketId:       $ticketId,
+                stepNumber:     1,
+                approverId:     null,
+                roleSlug:       'teamlead',
+                status:         ApprovalStatus::PENDING,
+                approverSource: WorkflowApproverSource::SERVICE_CENTER_LEAD->value,
+            );
+            $this->cmdbRepository->insertApproval(
+                ticketId:       $ticketId,
+                stepNumber:     2,
+                approverId:     null,
+                roleSlug:       'admin',
+                status:         ApprovalStatus::PENDING,
+                approverSource: WorkflowApproverSource::ROLE->value,
+            );
+            return;
+        }
+
+        $this->cmdbRepository->insertApproval(
+            ticketId:       $ticketId,
+            stepNumber:     1,
+            approverId:     null,
+            roleSlug:       'admin',
+            status:         ApprovalStatus::PENDING,
+            approverSource: WorkflowApproverSource::ROLE->value,
+        );
     }
 
     private function advanceCertificationScheduleOnCompletion(

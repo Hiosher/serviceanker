@@ -907,7 +907,7 @@ Under `/admin/ldap/mappings`, map Active Directory security groups to ServiceAnk
 * `CN=IT-Support,OU=Groups...` → Role `Agent`, Service Center `IT Service Desk` (Function: `Agent`)
 * `CN=All-Employees,OU=Groups...` → Role `Requester`
 * **Automatic Demotion (Fail-Closed):** When a user leaves an Active Directory security group mapped to `Team Lead`, LDAP sync and login automatically revoke that Service Center team lead mandate unless another active group assignment grants it.
-* **Security Note:** Privileged system roles (`admin`, `revisor`) and custom roles holding Dual Control permissions cannot be granted automatically via LDAP mappings, SCIM group mappings, or OIDC claims; they must always be assigned inside ServiceAnker under controlled governance.
+* **Security Note:** Privileged system roles (`admin`, `revisor`), custom roles holding Dual Control permissions, and **confidential service centers** cannot be granted automatically via LDAP mappings, SCIM group mappings, or OIDC claims; they must always be assigned inside ServiceAnker under controlled governance (in the built-in IRM connector, confidential service centers are hidden from the general self-service catalog and require dual-control approval by confidential team leads or system administrators).
 
 ### 11.3 Synchronization Diagnostics & CLI Execution
 * **Connection Test:** Click *"Test Connection"* to verify LDAP BIND and TLS certificate validation.
@@ -1053,7 +1053,7 @@ Under **Administration → Privacy & GDPR** (`/admin/gdpr`):
 * In accordance with data protection regulations, personally identifiable information in closed legacy tickets must not be retained indefinitely past the retention window.
 * **Automated Run:** The CLI worker `cron_gdpr_cleanup.php` runs daily at 02:00 and anonymizes tickets older than `GDPR_RETENTION_DAYS` (default: 365 days).
 * **Manual Execution:** Can be triggered immediately on demand via **"Run Cleanup Now"**.
-* Personal fields (name, email, phone, IP address) are replaced with neutral pseudonyms (`[DSGVO-GELÖSCHT]` / GDPR-erased markers), while ticket metadata is preserved for statistical reporting.
+* Personal fields (name, email, phone, IP address, cached AI summaries, mail queue and inbound/quarantine logs, ticket/change/procurement email correspondence, collaborations, follow-ups, approval comments, password-reset metadata, and status broadcast subscriptions) are replaced with neutral pseudonyms or purged, while ticket metadata is preserved for statistical reporting.
 
 ### 15.4 External Multi-Database Migration
 ServiceAnker supports wizard-guided switching of the database backend:

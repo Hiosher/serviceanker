@@ -123,7 +123,7 @@ final class InMemoryStatusPageRepository extends StatusPageRepository
         return $this->services[$id] ?? null;
     }
 
-    public function findAllServices(bool $publicOnly = false): array
+    public function findAllServices(bool $publicOnly = false, ?array $allowedServiceCenterIds = null): array
     {
         $res = [];
         foreach ($this->services as $s) {
@@ -253,7 +253,7 @@ final class InMemoryStatusPageRepository extends StatusPageRepository
         );
     }
 
-    public function findAllBroadcasts(?bool $activeOnly = null): array
+    public function findAllBroadcasts(?bool $activeOnly = null, ?array $allowedServiceCenterIds = null): array
     {
         $res = [];
         foreach ($this->broadcasts as $id => $b) {
@@ -268,7 +268,7 @@ final class InMemoryStatusPageRepository extends StatusPageRepository
         return $res;
     }
 
-    public function findActivePortalBanners(bool $publicOnly = false): array
+    public function findActivePortalBanners(bool $publicOnly = false, ?array $allowedServiceCenterIds = null): array
     {
         $res = [];
         foreach ($this->broadcasts as $id => $b) {

@@ -411,22 +411,53 @@ final readonly class LdapAuthService
         try {
             $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
             foreach ($desiredCenterRoles as $scId => $memberRole) {
+                // SA-AUD-H03 Defense-in-Depth: Vertrauliche Service-Center niemals automatisch beim LDAP-Login zuweisen
+                $sc = $scRepo->findById((int) $scId);
+                if ($sc !== null && $sc->isConfidential) {
+                    unset($desiredCenterRoles[$scId], $managedCenters[$scId], $managedLeadCenters[$scId]);
+                    error_log("[LdapAuthService] Skipping automatic LDAP login assignment to confidential service center #{$scId} for user #{$userId}.");
+                    continue;
+                }
                 $scRepo->upsertUserMembership($scId, $userId, $memberRole, false, 'ldap');
+            }
+            foreach (array_keys($managedCenters) as $mScId) {
+                if (isset($desiredCenterRoles[$mScId])) {
+                    continue;
+                }
+                $sc = $scRepo->findById((int) $mScId);
+                if ($sc !== null && $sc->isConfidential) {
+                    unset($managedCenters[$mScId], $managedLeadCenters[$mScId]);
+                }
             }
             $scRepo->revokeManagedMembershipsNotIn($userId, 'ldap', array_keys($desiredCenterRoles), array_keys($managedCenters));
             foreach (array_keys($managedLeadCenters) as $managedScId) {
                 if (($desiredCenterRoles[$managedScId] ?? null) !== \App\Enums\ServiceCenterMemberRole::LEAD) {
-                    $stmt = $this->pdo->prepare("
-                        UPDATE `service_center_users`
-                        SET `member_role` = 'agent'
-                        WHERE `service_center_id` = :sc_id
-                          AND `user_id` = :user_id
-                          AND `member_role` = 'lead'
-                    ");
-                    $stmt->execute([
-                        ':sc_id'   => $managedScId,
-                        ':user_id' => $userId,
-                    ]);
+                    try {
+                        $stmt = $this->pdo->prepare("
+                            UPDATE `service_center_users`
+                            SET `member_role` = 'agent'
+                            WHERE `service_center_id` = :sc_id
+                              AND `user_id` = :user_id
+                              AND `member_role` = 'lead'
+                              AND `source` = 'ldap'
+                        ");
+                        $stmt->execute([
+                            ':sc_id'   => $managedScId,
+                            ':user_id' => $userId,
+                        ]);
+                    } catch (Throwable) {
+                        $stmt = $this->pdo->prepare("
+                            UPDATE `service_center_users`
+                            SET `member_role` = 'agent'
+                            WHERE `service_center_id` = :sc_id
+                              AND `user_id` = :user_id
+                              AND `member_role` = 'lead'
+                        ");
+                        $stmt->execute([
+                            ':sc_id'   => $managedScId,
+                            ':user_id' => $userId,
+                        ]);
+                    }
                 }
             }
         } catch (Throwable) {

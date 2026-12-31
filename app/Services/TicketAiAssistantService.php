@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
 use App\Core\LocaleContext;
 use App\Core\Translator;
 use App\DTOs\AiKbDraftResponseDto;
@@ -959,10 +960,10 @@ final readonly class TicketAiAssistantService
     ): void {
         $actorInfo = $this->resolveActorRoleAndPerms($actorUserId);
         if ($requireStaffCenterMembership) {
-            if ($this->userRepository !== null && $actorInfo === null) {
+            if (($this->userRepository !== null || DatabaseConnection::isRealConnection($this->pdo)) && $actorInfo === null) {
                 throw new AuthorizationException(Translator::trans('ai.errors.triage_active_staff_only'));
             }
-            if ($actorInfo !== null && !$actorInfo['role']->isStaff()) {
+            if ($actorInfo !== null && ($actorInfo['isReadOnly'] || !$actorInfo['role']->isStaff())) {
                 throw new AuthorizationException(Translator::trans('ai.errors.triage_staff_only'));
             }
         }
@@ -979,10 +980,9 @@ final readonly class TicketAiAssistantService
 
         $hasGlobalView = false;
         if ($actorInfo !== null) {
-            $actorSlug = strtolower(trim($actorInfo['role_slug'] ?? $actorInfo['role']->value));
-            if ($actorSlug === 'admin' || $actorSlug === 'revisor') {
+            if ($actorInfo['isSystemAdmin'] || $actorInfo['isReadOnly']) {
                 $hasGlobalView = true;
-            } elseif (in_array('service_center.view_all', $actorInfo['perms'], true)) {
+            } elseif (in_array('service_center.view_all', $actorInfo['permissions'], true)) {
                 $hasGlobalView = true;
             }
         }
@@ -1003,7 +1003,7 @@ final readonly class TicketAiAssistantService
     }
 
     /**
-     * @return array{role: UserRole, role_slug: string, perms: list<string>}|null
+     * @return array{role: UserRole, roleSlug: string, permissions: list<string>, isSystemAdmin: bool, isReadOnly: bool}|null
      */
     private function resolveActorRoleAndPerms(int $userId): ?array
     {
@@ -1013,18 +1013,21 @@ final readonly class TicketAiAssistantService
 
         if ($this->userRepository !== null) {
             $user = $this->userRepository->findById($userId);
-            if ($user === null || !$user->isActive) {
+            if ($user === null || !$user->isActive || $user->isAnonymized) {
                 return null;
             }
+            $roleSlug = strtolower(trim($user->roleSlug !== '' ? $user->roleSlug : $user->role->value));
             return [
-                'role'      => $user->role,
-                'role_slug' => $user->roleSlug,
-                'perms'     => $this->userRepository->findPermissionSlugsByRoleId($user->roleId),
+                'role'          => $user->role,
+                'roleSlug'      => $roleSlug,
+                'permissions'   => $this->userRepository->findPermissionSlugsByRoleId($user->roleId),
+                'isSystemAdmin' => $user->isSystemAdmin(),
+                'isReadOnly'    => $user->role->isReadOnly() || $roleSlug === 'revisor',
             ];
         }
 
         try {
-            $stmt = $this->pdo->prepare('SELECT u.role_id, r.slug, r.base_role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = :id AND u.is_active = 1 LIMIT 1');
+            $stmt = $this->pdo->prepare('SELECT u.role_id, r.slug, r.base_role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = :id AND u.is_active = 1 AND u.is_anonymized = 0 LIMIT 1');
             $stmt->execute([':id' => $userId]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if (!is_array($row)) {
@@ -1034,13 +1037,16 @@ final readonly class TicketAiAssistantService
             if ($role === null) {
                 return null;
             }
+            $roleSlug = strtolower(trim((string) ($row['slug'] ?? $role->value)));
             $pStmt = $this->pdo->prepare('SELECT p.slug FROM permissions p JOIN role_permissions rp ON rp.permission_id = p.id WHERE rp.role_id = :rid');
             $pStmt->execute([':rid' => (int) ($row['role_id'] ?? 0)]);
             $perms = $pStmt->fetchAll(PDO::FETCH_COLUMN);
             return [
-                'role'      => $role,
-                'role_slug' => (string) ($row['slug'] ?? $role->value),
-                'perms'     => is_array($perms) ? array_values(array_map('strval', $perms)) : [],
+                'role'          => $role,
+                'roleSlug'      => $roleSlug,
+                'permissions'   => is_array($perms) ? array_values(array_map('strval', $perms)) : [],
+                'isSystemAdmin' => $roleSlug === 'admin',
+                'isReadOnly'    => $role->isReadOnly() || $roleSlug === 'revisor',
             ];
         } catch (Throwable) {
             return null;

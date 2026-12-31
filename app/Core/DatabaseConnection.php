@@ -24,6 +24,15 @@ class DatabaseConnection extends PDO
         return $this->driverName;
     }
 
+    /**
+     * Erkennt reale Datenbankverbindungen (`DatabaseConnection` in Produktion sowie direktes `PDO` z. B. in SQLite-Tests),
+     * während uninitialisierte Mock-PDO-Subklassen in Legacy-Unit-Tests sauber abgegrenzt bleiben.
+     */
+    public static function isRealConnection(PDO $pdo): bool
+    {
+        return $pdo instanceof self || get_class($pdo) === PDO::class;
+    }
+
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         $normalized = QueryNormalizer::normalize($query, $this->driverName);

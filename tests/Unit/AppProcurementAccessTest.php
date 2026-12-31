@@ -138,9 +138,13 @@ class AppProcurementAccessTest
             updatedAt: $now,
         );
 
-        $scRepo = new class($pdo, [5 => [$sc50]]) extends ServiceCenterRepository {
-            /** @param array<int, list<ServiceCenter>> $map */
-            public function __construct(PDO $pdo, private readonly array $map) { parent::__construct($pdo); }
+        $scRepo = new class($pdo, [5 => [$sc50]], [50 => $sc50]) extends ServiceCenterRepository {
+            /**
+             * @param array<int, list<ServiceCenter>> $map
+             * @param array<int, ServiceCenter> $byId
+             */
+            public function __construct(PDO $pdo, private readonly array $map, private readonly array $byId) { parent::__construct($pdo); }
+            public function findById(int $id): ?ServiceCenter { return $this->byId[$id] ?? null; }
             public function findCentersForUser(int $userId): array { return $this->map[$userId] ?? []; }
         };
 

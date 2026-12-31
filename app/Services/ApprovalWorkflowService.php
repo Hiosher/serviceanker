@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
 use App\Core\EventDispatcher;
 use App\Core\Translator;
 use App\DTOs\CancelAdhocApprovalDto;
@@ -1451,12 +1452,77 @@ final class ApprovalWorkflowService
 
             if ($userRoleSlug === $approval->roleSlug) {
                 if ($approval->approverId === null || $approval->approverId === $userId) {
+                    // SA-AUD-H01: Rollenbasierte Genehmigungspools dürfen vertrauliche Service-Center niemals global öffnen
+                    if (
+                        $approval->approverId === null
+                        && !$this->canUserAccessConfidentialTicketForRolePool($approval->ticketId, $userId, $userRoleSlug)
+                    ) {
+                        return false;
+                    }
                     return true;
                 }
             }
         }
 
         return false;
+    }
+
+    /**
+     * Erzwingt die Isolation vertraulicher Service-Center für rollenbasierte Genehmigungspools (SA-AUD-H01).
+     * Externe Benutzer mit Rolle `approver`/`teamlead` dürfen vertrauliche Tickets weder sehen noch entscheiden.
+     */
+    private function canUserAccessConfidentialTicketForRolePool(int $ticketId, int $userId, string $userRoleSlug): bool
+    {
+        try {
+            $ticket = $this->ticketRepository->findById($ticketId);
+            if ($ticket === null || $ticket->serviceCenterId <= 0) {
+                return true;
+            }
+            $center = $this->serviceCenterRepo->findById($ticket->serviceCenterId);
+            if ($center === null || !$center->isConfidential) {
+                return true;
+            }
+
+            if (strtolower(trim($userRoleSlug)) === 'admin') {
+                return true;
+            }
+
+            $actor = $this->userRepo->findById($userId);
+            if ($actor !== null && $actor->isActive && !$actor->isAnonymized) {
+                if ($actor->isSystemAdmin()) {
+                    return true;
+                }
+                $perms = $this->userRepo->findPermissionSlugsByRoleId($actor->roleId);
+                if (in_array('service_center.view_all', $perms, true)) {
+                    return true;
+                }
+            }
+
+            return $this->isUserMemberOfServiceCenter($ticket->serviceCenterId, $userId);
+        } catch (Throwable) {
+            return !DatabaseConnection::isRealConnection($this->pdo);
+        }
+    }
+
+    private function isUserMemberOfServiceCenter(int $serviceCenterId, int $userId): bool
+    {
+        try {
+            if ($this->serviceCenterRepo->isUserAssignedToCenter($serviceCenterId, $userId)) {
+                return true;
+            }
+        } catch (Throwable) {
+            // Fallback auf findCentersForUser (einige Test-Stubs überschreiben nur eine Methode)
+        }
+        try {
+            foreach ($this->serviceCenterRepo->findCentersForUser($userId) as $mc) {
+                if ((int) $mc->id === $serviceCenterId) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     public function decide(DecideApprovalDto $dto): void
@@ -1764,6 +1830,17 @@ final class ApprovalWorkflowService
                     INNER JOIN `users` u ON u.`role_id` = lgm.`target_role_id`
                     WHERE lgm.`group_name` = :group_name
                       AND u.`is_active` = 1
+                      AND u.`is_anonymized` = 0
+                      AND u.`auth_source` = 'ldap'
+                      AND (
+                          lgm.`target_service_center_id` IS NULL
+                          OR EXISTS (
+                              SELECT 1
+                              FROM `service_center_users` scu
+                              WHERE scu.`service_center_id` = lgm.`target_service_center_id`
+                                AND scu.`user_id` = u.`id`
+                          )
+                      )
                 ");
                 $stmt->execute([':group_name' => $approval->ldapGroupName]);
                 foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) {
@@ -1795,14 +1872,20 @@ final class ApprovalWorkflowService
             }
         }
 
-        // Fallback für rollenbasierte Vorlagen-Genehmigungen (bei role_slug = 'teamlead' SC-Leads bevorzugen)
-        if ($userIds === [] && $approval->approverSource === WorkflowApproverSource::ROLE->value && $approval->roleSlug !== '') {
+        // Fallback für rollenbasierte Vorlagen-Genehmigungen (bei role_slug = 'teamlead' SC-Leads bevorzugen;
+        // SA-AUD-H01: bei vertraulichen SCs strikt auf SC-Mitglieder / Admins / service_center.view_all begrenzen)
+        $usedRolePoolFallback = false;
+        $isRoleSource = $approval->approverSource === null
+            || $approval->approverSource === ''
+            || $approval->approverSource === WorkflowApproverSource::ROLE->value;
+        if ($userIds === [] && $isRoleSource && $approval->roleSlug !== '') {
             if ($approval->roleSlug === 'teamlead' && $ticket !== null && $ticket->serviceCenterId > 0) {
                 foreach ($this->scopeService->resolveActiveCenterLeadUsers($ticket->serviceCenterId) as $lead) {
                     $userIds[] = $lead->id;
                 }
             }
             if ($userIds === []) {
+                $usedRolePoolFallback = true;
                 try {
                     $stmt = $this->pdo->prepare("
                         SELECT u.`id`
@@ -1810,6 +1893,7 @@ final class ApprovalWorkflowService
                         INNER JOIN `roles` r ON r.`id` = u.`role_id`
                         WHERE r.`slug` = :role_slug
                           AND u.`is_active` = 1
+                          AND u.`is_anonymized` = 0
                     ");
                     $stmt->execute([':role_slug' => $approval->roleSlug]);
                     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $uid) {
@@ -1829,9 +1913,17 @@ final class ApprovalWorkflowService
                 continue;
             }
             $u = $this->userRepo->findById($uid);
-            if ($u !== null && $u->isActive && trim($u->email) !== '') {
-                $users[] = $u;
+            if ($u === null || !$u->isActive || $u->isAnonymized || trim($u->email) === '') {
+                continue;
             }
+            if (
+                $usedRolePoolFallback
+                && $ticket !== null
+                && !$this->canUserAccessConfidentialTicketForRolePool($ticket->id, $uid, $u->roleSlug)
+            ) {
+                continue;
+            }
+            $users[] = $u;
         }
 
         return $users;

@@ -902,7 +902,7 @@ Unter `/admin/ldap/mappings` mappst du Active Directory Sicherheitsgruppen auf S
 * `CN=IT-Support,OU=Gruppen...` → Rolle `Agent`, Service-Center `IT Service Desk` (Funktion: `Bearbeiter`)
 * `CN=Alle-Mitarbeiter,OU=Gruppen...` → Rolle `Requester`
 * **Automatische Rückstufung (Fail-Closed):** Verlässt ein Benutzer eine auf `Teamleitung` gemappte Sicherheitsgruppe im Verzeichnisdienst, entzieht der LDAP-Sync bzw. die Anmeldung das zugehörige Teamleitungs-Mandat im Ziel-Service-Center automatisch (sofern keine andere aktive Gruppenzuweisung das Mandat begründet).
-* **Sicherheitshinweis:** Privilegierte Systemrollen (`admin`, `revisor`) sowie benutzerdefinierte Rollen mit Vier-Augen-Berechtigungen können weder über LDAP-Mappings noch über SCIM-Gruppenmappings oder OIDC-Claims automatisch vergeben werden; ihre Zuweisung erfolgt ausschließlich kontrolliert innerhalb von ServiceAnker.
+* **Sicherheitshinweis:** Privilegierte Systemrollen (`admin`, `revisor`), benutzerdefinierte Rollen mit Vier-Augen-Berechtigungen sowie **vertrauliche Service-Center** können weder über LDAP-Mappings noch über SCIM-Gruppenmappings oder OIDC-Claims automatisch vergeben werden; ihre Zuweisung erfolgt ausschließlich kontrolliert innerhalb von ServiceAnker (im integrierten IRM-Konnektor sind vertrauliche Service-Center im allgemeinen Self-Service-Katalog ausgeblendet und an das Vier-Augen-Prinzip durch vertrauliche Teamleitung bzw. Systemadministratoren gebunden).
 * **Zugangsdatenschutz bei Konfigurationsänderungen:** Werden bei LDAP, OIDC SSO oder E-Mail-Postfächern Zielserver, Port, Bind-DN, Client-ID, CA-Zertifikat oder die TLS-Verschlüsselung geändert, muss das zugehörige Passwort bzw. Client-Secret aus Sicherheitsgründen neu eingegeben werden (Schutz vor unbefugter Weiterleitung gespeicherter Zugangsdaten). Gespeicherte OAuth-Zugriffstoken werden bei Änderungen automatisch verworfen.
 
 ### 11.3 Synchronisations-Diagnose & CLI-Lauf
@@ -1050,7 +1050,7 @@ Unter **Administration → DSGVO** (`/admin/gdpr`):
 * Gemäß Gesetzgebung dürfen personenbezogene Daten in Alttickets nach Ablauf der Aufbewahrungsfrist nicht unbegrenzt gespeichert werden.
 * **Automatischer Lauf:** Der CLI-Worker `cron_gdpr_cleanup.php` läuft täglich um 02:00 Uhr und anonymisiert Tickets, die älter als `GDPR_RETENTION_DAYS` (Standard: 365 Tage) sind.
 * **Manuelle Ausführung:** Kann im Notfall direkt über die Schaltfläche *„Bereinigung jetzt ausführen“* angestoßen werden.
-* Personenbezogene Felder (Name, E-Mail, Telefon, IP) werden durch neutrale Pseudonyme (`[DSGVO-GELÖSCHT]`) ersetzt; Ticket-Metadaten für statistische Auswertungen bleiben erhalten.
+* Personenbezogene Felder (Name, E-Mail, Telefon, IP, gecachte KI-Zusammenfassungen, E-Mail-Warteschlangen- und Eingangs-/Quarantäne-Protokolle, Ticket-, Change- und Beschaffungs-Korrespondenz, Zuarbeiten, Wiedervorlagen, Genehmigungsbegründungen, Passwort-Reset-Metadaten sowie Status-Broadcast-Abos) werden durch neutrale Pseudonyme ersetzt bzw. bereinigt; Ticket-Metadaten für statistische Auswertungen bleiben erhalten.
 
 ### 15.4 Externe Multi-Datenbank-Migration
 ServiceAnker unterstützt den assistentengestützten Wechsel des Datenbank-Backends:

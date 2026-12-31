@@ -6,6 +6,7 @@ namespace App\Services;
 use App\Core\ClockInterface;
 use App\Core\Container;
 use App\Core\Database;
+use App\Core\DatabaseConnection;
 use App\Core\Env;
 use App\Core\EventDispatcher;
 use App\Core\LocaleContext;
@@ -323,6 +324,10 @@ class AppProcurementService
         $blueprint = $this->blueprintRepository->findById($req->blueprintId);
         if ($blueprint === null) {
             throw new NotFoundException("Zugehöriger Beschaffungs-Blueprint #{$req->blueprintId} existiert nicht.");
+        }
+
+        if ($dto->serviceCenterId !== null && $dto->serviceCenterId > 0 && $dto->serviceCenterId !== $req->serviceCenterId) {
+            $this->assertActorCanAssignServiceCenter($dto->serviceCenterId, $dto->actorUserId);
         }
 
         $appName    = trim($dto->applicationName);
@@ -660,6 +665,10 @@ class AppProcurementService
         $blueprint = $this->blueprintRepository->findById($dto->blueprintId);
         if ($blueprint === null) {
             throw new NotFoundException("Gewählter Beschaffungs-Blueprint #{$dto->blueprintId} existiert nicht.");
+        }
+
+        if ($dto->serviceCenterId !== null && $dto->serviceCenterId > 0) {
+            $this->assertActorCanAssignServiceCenter($dto->serviceCenterId, $dto->requesterUserId);
         }
 
         if ($dto->submitImmediately) {
@@ -3449,6 +3458,53 @@ class AppProcurementService
                 $this->pdo->rollBack();
             }
             throw $e;
+        }
+    }
+
+    /**
+     * Stellt im Service-Layer sicher, dass ein Benutzer keinen Beschaffungsantrag einem vertraulichen
+     * Service-Center ohne Mitgliedschaft, `service_center.view_all` oder System-Admin-Rolle zuordnet (SA-AUD-H02).
+     */
+    private function assertActorCanAssignServiceCenter(int $serviceCenterId, int $actorUserId): void
+    {
+        if ($serviceCenterId <= 0) {
+            return;
+        }
+
+        try {
+            $scRepo = new \App\Repositories\ServiceCenterRepository($this->pdo);
+            $center = $scRepo->findById($serviceCenterId);
+            if ($center === null || !$center->isConfidential) {
+                return;
+            }
+
+            if ($actorUserId <= 0) {
+                throw new AuthorizationException(Translator::trans('procurement.messages.service_center_not_allowed'));
+            }
+
+            $uRepo = new UserRepository($this->pdo);
+            $actor = $uRepo->findById($actorUserId);
+            if ($actor !== null && $actor->isActive && !$actor->isAnonymized) {
+                if ($actor->isSystemAdmin()) {
+                    return;
+                }
+                $perms = $uRepo->findPermissionSlugsByRoleId($actor->roleId);
+                if (in_array('service_center.view_all', $perms, true)) {
+                    return;
+                }
+            }
+
+            if ($scRepo->isUserAssignedToCenter($serviceCenterId, $actorUserId)) {
+                return;
+            }
+
+            throw new AuthorizationException(Translator::trans('procurement.messages.service_center_not_allowed'));
+        } catch (AuthorizationException $e) {
+            throw $e;
+        } catch (Throwable) {
+            if (DatabaseConnection::isRealConnection($this->pdo)) {
+                throw new AuthorizationException(Translator::trans('procurement.messages.service_center_not_allowed'));
+            }
         }
     }
 

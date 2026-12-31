@@ -42,7 +42,18 @@ final readonly class AccessRequestController
             $this->irmRepository->findAllPositions(onlyActive: true),
             static fn(\App\Models\OrgPosition $pos): bool => $allowedPositionIds === null || in_array($pos->id, $allowedPositionIds, true)
         ));
-        $allEntitlements = $this->irmRepository->findAllEntitlements(onlyActive: true);
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasGlobalCenterView = $roleSlug === 'admin' || Session::hasPermission('service_center.view_all');
+        // SA-AUD-H03: Vertrauliche Service-Center-Entitlements im Self-Service-Katalog vor Nicht-Mitgliedern verbergen
+        $allEntitlements = array_values(array_filter(
+            $this->irmRepository->findAllEntitlements(onlyActive: true),
+            fn(\App\Models\IrmEntitlement $ent): bool => $this->irmService->canUserAccessEntitlementInCatalog(
+                $ent,
+                $currentUserId,
+                $roleSlug,
+                $hasGlobalCenterView
+            )
+        ));
 
         // Nur CIs anbieten, denen mindestens eine aktive Berechtigung zugeordnet ist (F-100)
         $ciIdsWithEntitlements = [];

@@ -194,7 +194,7 @@ final readonly class IrmServiceAnkerConnectorService
 
             return $parsed + [
                 'label'                 => $center->name . ' (' . $roleLabel . ')',
-                'requires_dual_control' => false,
+                'requires_dual_control' => $center->isConfidential,
             ];
         }
 
@@ -209,6 +209,38 @@ final readonly class IrmServiceAnkerConnectorService
             'label'                 => $group->name,
             'requires_dual_control' => false,
         ];
+    }
+
+    /**
+     * Liefert das vertrauliche Service-Center, falls ein ServiceAnker-Ziel ein vertrauliches
+     * Service-Center adressiert (`service_center:<slug>:agent|lead` mit `is_confidential = 1`, SA-AUD-H03).
+     */
+    public function findConfidentialServiceCenterByTarget(string $rawTarget): ?\App\Models\ServiceCenter
+    {
+        try {
+            $parsed = $this->parseTarget($rawTarget);
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ($parsed['kind'] !== 'service_center') {
+            return null;
+        }
+
+        $center = $this->serviceCenterRepository->findBySlug($parsed['slug']);
+        return ($center !== null && $center->isConfidential) ? $center : null;
+    }
+
+    public function isUserAssignedToServiceCenter(int $serviceCenterId, int $userId): bool
+    {
+        if ($serviceCenterId <= 0 || $userId <= 0) {
+            return false;
+        }
+        try {
+            return $this->serviceCenterRepository->findUserCenterAssignment($serviceCenterId, $userId) !== null;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /**

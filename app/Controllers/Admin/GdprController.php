@@ -56,16 +56,25 @@ final readonly class GdprController
 
             $result = $this->gdprService->runCleanup($dto);
 
-            $flashKey = $result->dryRun
+            if (!$result->success) {
+                $errorDetail = $result->logMessages !== []
+                    ? (string) end($result->logMessages)
+                    : Translator::trans('errors.http.500_message');
+                Session::flash('error', Translator::trans('admin.gdpr.flash.cleanup_error', ['message' => $errorDetail]));
+                Response::redirect('/admin/gdpr');
+                return;
+            }
+
+            $flashKey = $dto->dryRun
                 ? 'admin.gdpr.flash.cleanup_success_dry_run'
                 : 'admin.gdpr.flash.cleanup_success';
 
             Session::flash(
                 'success',
                 Translator::trans($flashKey, [
-                    'users'       => LocaleFormatter::formatNumber($result->anonymizedUsersCount),
-                    'tickets'     => LocaleFormatter::formatNumber($result->scrubbedTicketsCount),
-                    'attachments' => LocaleFormatter::formatNumber($result->deletedAttachmentsCount),
+                    'users'       => LocaleFormatter::formatNumber($result->usersAnonymized),
+                    'tickets'     => LocaleFormatter::formatNumber($result->ticketsScrubbed),
+                    'attachments' => LocaleFormatter::formatNumber($result->attachmentsDeleted),
                 ])
             );
         } catch (Throwable $e) {

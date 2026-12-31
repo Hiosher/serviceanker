@@ -25,7 +25,23 @@ final readonly class StatusPageController
     public function index(Request $request): void
     {
         $isLoggedIn = Session::has('user_id');
-        $overview = $this->statusPageService->getStatusOverview(publicOnly: !$isLoggedIn);
+        $allowedScIds = [];
+        if ($isLoggedIn) {
+            $userId = (int) Session::get('user_id', 0);
+            $roleSlug = (string) Session::get('role_slug', 'requester');
+            $rawPerms = Session::get('permissions', []);
+            $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+            $allowedScIds = $this->statusPageService->resolveAllowedServiceCenterIdsForUser(
+                $userId,
+                $roleSlug,
+                $perms,
+                Session::isReadOnlyRevisor()
+            );
+        }
+        $overview = $this->statusPageService->getStatusOverview(
+            publicOnly: !$isLoggedIn,
+            allowedServiceCenterIds: $allowedScIds,
+        );
 
         View::render('status/index', [
             'pageTitle'        => Translator::trans('portal.page_titles.status_page'),

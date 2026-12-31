@@ -36,10 +36,19 @@ final readonly class LdapController
         $config = $this->configRepository->findConfig();
         $mappings = $config !== null ? $this->groupMappingRepository->findAllByConfigId($config->id) : [];
         $roles = $this->roleRepository->findAll();
-        $serviceCenters = $this->serviceCenterRepository !== null ? $this->serviceCenterRepository->findAllActive() : [];
+        $allServiceCenters = $this->serviceCenterRepository !== null ? $this->serviceCenterRepository->findAllActive() : [];
+        // SA-AUD-H03: Vertrauliche Service-Center dürfen nicht als Ziel für automatische LDAP-Mappings angeboten werden
+        $serviceCenters = array_values(array_filter(
+            $allServiceCenters,
+            static fn($sc): bool => !$sc->isConfidential
+        ));
+        $canViewConfidentialNames = (string) Session::get('role_slug', 'requester') === 'admin'
+            || Session::hasPermission('service_center.view_all');
         $serviceCenterNames = [];
-        foreach ($serviceCenters as $sc) {
-            $serviceCenterNames[$sc->id] = $sc->name;
+        foreach ($allServiceCenters as $sc) {
+            if (!$sc->isConfidential || $canViewConfidentialNames) {
+                $serviceCenterNames[$sc->id] = $sc->name;
+            }
         }
 
         View::render('admin/ldap', [
@@ -171,6 +180,14 @@ final readonly class LdapController
         $targetServiceCenterId = ($targetScRaw !== null && is_numeric($targetScRaw) && (int) $targetScRaw > 0)
             ? (int) $targetScRaw
             : null;
+        if ($targetServiceCenterId !== null && $this->serviceCenterRepository !== null) {
+            $targetSc = $this->serviceCenterRepository->findById($targetServiceCenterId);
+            if ($targetSc !== null && $targetSc->isConfidential) {
+                Session::flash('error', Translator::trans('admin_settings.ldap.flash.confidential_mapping_sc'));
+                Response::redirect('/admin/ldap#tab-mappings');
+                return;
+            }
+        }
         $targetMemberRoleRaw = trim((string) $request->input('target_member_role', 'agent'));
         $targetMemberRole = $targetServiceCenterId !== null
             ? (ServiceCenterMemberRole::tryFrom($targetMemberRoleRaw) ?? ServiceCenterMemberRole::AGENT)

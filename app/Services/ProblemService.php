@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Core\ClockInterface;
 use App\Core\Database;
+use App\Core\DatabaseConnection;
 use App\Core\SystemClock;
 use App\DTOs\CreateKnownErrorDto;
 use App\DTOs\Problem\CreateProblemDto;
@@ -959,7 +960,7 @@ class ProblemService
             }
             return $actorUserId > 0 && $scRepo->isUserAssignedToCenter($ticket->serviceCenterId, $actorUserId);
         } catch (Throwable) {
-            return get_class($this->pdo) !== PDO::class;
+            return !DatabaseConnection::isRealConnection($this->pdo);
         }
     }
 
@@ -968,12 +969,12 @@ class ProblemService
         try {
             $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM `ticket_approvals` WHERE `ticket_id` = :tid AND `status` = 'pending'");
             if ($stmt === false) {
-                return false;
+                return DatabaseConnection::isRealConnection($this->pdo);
             }
             $stmt->execute([':tid' => $ticketId]);
             return (int) $stmt->fetchColumn() > 0;
         } catch (Throwable) {
-            return false;
+            return DatabaseConnection::isRealConnection($this->pdo);
         }
     }
 }

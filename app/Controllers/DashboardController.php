@@ -79,8 +79,18 @@ final readonly class DashboardController
             ? $this->auditLoggerService->getLogs(new AuditLogFilterDto(limit: 8))
             : [];
 
+        $rawPerms = Session::get('permissions', []);
+        $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
         $activeBanners = $this->statusPageService !== null
-            ? $this->statusPageService->getActivePortalBanners()
+            ? $this->statusPageService->getActivePortalBanners(
+                false,
+                $this->statusPageService->resolveAllowedServiceCenterIdsForUser(
+                    $userId,
+                    $roleSlug,
+                    $perms,
+                    $isReadOnlyRevisor
+                )
+            )
             : [];
 
         $irmStats = [

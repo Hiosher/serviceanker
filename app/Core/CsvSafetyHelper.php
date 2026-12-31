@@ -32,9 +32,32 @@ final class CsvSafetyHelper
             return '';
         }
 
+        // Ungültige UTF-8-Bytefolgen bereinigen, damit der PCRE-/u-Matcher nicht mit `false` fail-open schlägt (SA-AUD-H06)
+        $isValidUtf8 = function_exists('mb_check_encoding')
+            ? mb_check_encoding($str, 'UTF-8')
+            : preg_match('//u', $str) === 1;
+        if (!$isValidUtf8) {
+            $scrubbed = false;
+            if (function_exists('iconv')) {
+                $scrubbed = @iconv('UTF-8', 'UTF-8//IGNORE', $str);
+            }
+            if (is_string($scrubbed)) {
+                $str = $scrubbed;
+            } elseif (function_exists('mb_scrub')) {
+                $str = mb_scrub($str, 'UTF-8');
+            } else {
+                $str = preg_replace('/[\x80-\xFF]/', '', $str) ?? '';
+            }
+            if ($str === '') {
+                return '';
+            }
+        }
+
+        // Fail-Closed-Prüfung (ASCII + Unicode inkl. PCRE-Fehler !== 0)
         if (
             in_array($str[0], self::FORMULA_PREFIX_CHARS, true)
-            || preg_match('/^[\p{Z}\p{C}\s]*[=+\-@\t\r\n]/u', $str) === 1
+            || preg_match('/^[\x00-\x20\x7F]*[=+\-@\t\r\n]/', $str) !== 0
+            || preg_match('/^[\p{Z}\p{C}\s]*[=+\-@\t\r\n]/u', $str) !== 0
         ) {
             return "'" . $str;
         }

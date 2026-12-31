@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
 use App\Core\Translator;
 use App\DTOs\DecideChangeApprovalDto;
 use App\DTOs\EnqueueMailDto;
@@ -500,11 +501,61 @@ final readonly class ChangeWorkflowService
                 return $this->matchesServiceCenterLeadAudience($approval->changeId, $userId, $roleSlug, fallbackToTeamleadRole: true);
             }
             if ($approval->approverRole === $roleSlug) {
-                return true;
+                // SA-AUD-H01: Rollenbasierte CAB-/ECAB-Genehmigungspools respektieren vertrauliche Service-Center
+                return $this->canUserAccessConfidentialChangeForRolePool($approval->changeId, $userId, $roleSlug);
             }
         }
 
         return false;
+    }
+
+    /**
+     * Erzwingt die Isolation vertraulicher Service-Center für rollenbasierte Change-Genehmigungspools (SA-AUD-H01).
+     */
+    private function canUserAccessConfidentialChangeForRolePool(int $changeId, int $userId, string $roleSlug): bool
+    {
+        try {
+            $change = $this->changeRepository->findById($changeId);
+            if ($change === null || $change->serviceCenterId === null || $change->serviceCenterId <= 0) {
+                return true;
+            }
+            $scRepo = $this->serviceCenterRepository ?? new ServiceCenterRepository($this->pdo);
+            $sc = $scRepo->findById($change->serviceCenterId);
+            if ($sc === null || !$sc->isConfidential) {
+                return true;
+            }
+            if (strtolower(trim($roleSlug)) === 'admin') {
+                return true;
+            }
+            $uRepo = $this->userRepository ?? new UserRepository($this->pdo);
+            $actor = $uRepo->findById($userId);
+            if ($actor !== null && $actor->isActive && !$actor->isAnonymized) {
+                if ($actor->isSystemAdmin()) {
+                    return true;
+                }
+                $perms = $uRepo->findPermissionSlugsByRoleId($actor->roleId);
+                if (in_array('service_center.view_all', $perms, true)) {
+                    return true;
+                }
+            }
+            try {
+                if ($scRepo->isUserAssignedToCenter($change->serviceCenterId, $userId)) {
+                    return true;
+                }
+            } catch (Throwable) {
+            }
+            try {
+                foreach ($scRepo->findCentersForUser($userId) as $mc) {
+                    if ((int) $mc->id === $change->serviceCenterId) {
+                        return true;
+                    }
+                }
+            } catch (Throwable) {
+            }
+            return false;
+        } catch (Throwable) {
+            return !(DatabaseConnection::isRealConnection($this->pdo) || $this->serviceCenterRepository !== null);
+        }
     }
 
     /**
@@ -553,8 +604,8 @@ final readonly class ChangeWorkflowService
                 }
             }
         } catch (Throwable) {
-            // SA-M03: Fail-Closed bei realem Datenbankfehler in Produktion (nur Legacy-Mock-PDO ohne SC-Repo fällt zurück)
-            if (get_class($this->pdo) === PDO::class || $this->serviceCenterRepository !== null) {
+            // SA-M03 / SA-AUD-H05: Fail-Closed bei realem Datenbankfehler in Produktion (inkl. DatabaseConnection-Subklasse)
+            if (DatabaseConnection::isRealConnection($this->pdo) || $this->serviceCenterRepository !== null) {
                 return false;
             }
         }

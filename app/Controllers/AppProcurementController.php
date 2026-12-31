@@ -33,6 +33,7 @@ use App\Enums\ProcurementGateStatus;
 use App\Enums\ProcurementStatus;
 use App\Enums\ProcurementTestStatus;
 use App\Enums\SystemModule;
+use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\AppProcurementGateInstance;
@@ -229,11 +230,16 @@ final readonly class AppProcurementController
             $activeBlueprint = $blueprints[0];
         }
 
+        $accessCtx = $this->accessService->buildContextFromSession();
         $isIrmEnabled = $this->moduleManagementService->isEnabled(SystemModule::IRM);
         $positions = $this->irmRepository->findAllPositions(true);
         $roles = $this->roleRepository->findAll();
         $users = $this->userRepository->findAllActive();
-        $serviceCenters = $this->serviceCenterRepository->findAllActive();
+        // SA-AUD-H02: Vertrauliche Service-Center ohne Mitgliedschaft/view_all aus der Auswahl ausblenden
+        $serviceCenters = array_values(array_filter(
+            $this->serviceCenterRepository->findAllActive(),
+            fn($sc): bool => $this->accessService->canSelectServiceCenterForRequest((int) $sc->id, $accessCtx)
+        ));
         $bpAllowedScIds = $activeBlueprint?->allowedServiceCenterIds ?? [];
         $filteredServiceCenters = array_values(array_filter(
             $serviceCenters,
@@ -328,6 +334,12 @@ final readonly class AppProcurementController
 
             if (!$isScConfigured && $scId <= 0) {
                 $scId = (int) ($blueprint->defaultServiceCenterId ?? 0);
+            }
+
+            // SA-AUD-H02: Zuordnung zu einem vertraulichen Service-Center ohne Zugriff strikt blockieren (auch für Entwürfe)
+            $accessCtx = $this->accessService->buildContextFromSession();
+            if ($scId > 0 && !$this->accessService->canSelectServiceCenterForRequest($scId, $accessCtx)) {
+                throw new AuthorizationException(Translator::trans('procurement.messages.service_center_not_allowed'));
             }
 
             if ($submitImmediately) {
@@ -496,11 +508,17 @@ final readonly class AppProcurementController
             $blueprint = $this->blueprintService->getBlueprintById($proc->blueprintId);
             $blueprints = $this->blueprintService->getAllBlueprints(true);
 
+            $accessCtx = $this->accessService->buildContextFromSession();
             $isIrmEnabled = $this->moduleManagementService->isEnabled(SystemModule::IRM);
             $positions = $this->irmRepository->findAllPositions(true);
             $roles = $this->roleRepository->findAll();
             $users = $this->userRepository->findAllActive();
-            $serviceCenters = $this->serviceCenterRepository->findAllActive();
+            // SA-AUD-H02: Vertrauliche Service-Center ohne Berechtigung ausblenden (bereits zugewiesenes SC beibehalten)
+            $serviceCenters = array_values(array_filter(
+                $this->serviceCenterRepository->findAllActive(),
+                fn($sc): bool => (int) $sc->id === (int) ($proc->serviceCenterId ?? 0)
+                    || $this->accessService->canSelectServiceCenterForRequest((int) $sc->id, $accessCtx)
+            ));
             $bpAllowedScIds = $blueprint->allowedServiceCenterIds;
             $filteredServiceCenters = array_values(array_filter(
                 $serviceCenters,
@@ -613,6 +631,15 @@ final readonly class AppProcurementController
 
             if (!$isScConfigured && $scId <= 0) {
                 $scId = (int) ($proc->serviceCenterId ?? $blueprint->defaultServiceCenterId ?? 0);
+            }
+
+            // SA-AUD-H02: Wechsel auf ein vertrauliches Service-Center ohne Zugriff strikt blockieren (auch für Entwürfe)
+            if (
+                $scId > 0
+                && $scId !== (int) ($proc->serviceCenterId ?? 0)
+                && !$this->accessService->canSelectServiceCenterForRequest($scId, $ctx)
+            ) {
+                throw new AuthorizationException(Translator::trans('procurement.messages.service_center_not_allowed'));
             }
 
             if ($submitImmediately) {
@@ -786,18 +813,18 @@ final readonly class AppProcurementController
                 }
             }
 
-            // SA-M15: Interne Beschaffungskommentare (is_internal = 1) vor reinen Antragstellern verbergen
-            $canSeeInternalComments = $accessCtx->isAdmin
-                || $accessCtx->isRevisor
-                || $accessCtx->hasManagePermission
-                || $accessCtx->hasViewAllPermission
-                || $isCenterLead
-                || in_array(true, $gateAuthMap, true);
+            // SA-M15 / SA-AUD-H02: Interne Beschaffungskommentare (is_internal = 1) vor reinen Antragstellern
+            // (inkl. requester-Gates) und unberechtigten Nicht-Mitgliedern vertraulicher SCs verbergen
+            $canSeeInternalComments = $this->accessService->canSeeInternalEntries($proc, $gates, $accessCtx);
             $comments = $canSeeInternalComments
                 ? $allComments
                 : array_values(array_filter($allComments, static fn($c): bool => !$c->isInternal));
 
-            $serviceCenters = $this->serviceCenterRepository->findAllActive();
+            $serviceCenters = array_values(array_filter(
+                $this->serviceCenterRepository->findAllActive(),
+                fn($sc): bool => (int) $sc->id === (int) ($proc->serviceCenterId ?? 0)
+                    || $this->accessService->canSelectServiceCenterForRequest((int) $sc->id, $accessCtx)
+            ));
             $positions = $this->irmRepository->findAllPositions(true);
             $roles = $this->roleRepository->findAll();
             $users = $this->userRepository->findAllActive();
@@ -1537,19 +1564,13 @@ final readonly class AppProcurementController
                 throw new ValidationException(Translator::trans('procurement.messages.comment_forbidden'));
             }
             $accessCtx = $this->accessService->buildContextFromSession();
-            $isCenterLead = $this->accessService->canLeadProcurementCenter($proc, $accessCtx);
-            $isGateReviewer = false;
-            foreach ($gates as $g) {
-                if ($this->accessService->isAuthorizedForGate($g, $proc, $accessCtx)) {
-                    $isGateReviewer = true;
-                    break;
-                }
-            }
-            $canPostInternal = $accessCtx->isAdmin
-                || $accessCtx->hasManagePermission
-                || $accessCtx->hasViewAllPermission
-                || $isCenterLead
-                || $isGateReviewer;
+            // SA-M15 / SA-AUD-H02: Nur berechtigte Prüfer/Bearbeiter (niemals requester-Gates oder Revisoren)
+            // dürfen interne Kommentare erstellen
+            $isRevisor = Session::isReadOnlyRevisor()
+                || $accessCtx->roleSlug === 'revisor'
+                || in_array('revisor', $accessCtx->matchedRoleSlugs, true);
+            $canPostInternal = !$isRevisor
+                && $this->accessService->canSeeInternalEntries($proc, $gates, $accessCtx);
 
             $body   = trim((string) $request->input('body', ''));
             $type   = (string) $request->input('comment_type', 'note');
@@ -2100,18 +2121,7 @@ final readonly class AppProcurementController
         array $gates,
     ): bool {
         $ctx = $this->accessService->buildContextFromSession();
-        if ($ctx->isAdmin || $ctx->isRevisor || $ctx->hasManagePermission || $ctx->hasViewAllPermission) {
-            return true;
-        }
-        if ($this->accessService->canLeadProcurementCenter($proc, $ctx)) {
-            return true;
-        }
-        foreach ($gates as $gate) {
-            if ($this->accessService->isAuthorizedForGate($gate, $proc, $ctx)) {
-                return true;
-            }
-        }
-        return false;
+        return $this->accessService->canSeeInternalEntries($proc, $gates, $ctx);
     }
 
     /**
