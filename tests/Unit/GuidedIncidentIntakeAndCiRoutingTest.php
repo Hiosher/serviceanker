@@ -402,6 +402,93 @@ final class GuidedIncidentIntakeAndCiRoutingTest
             canViewAllCmdb:        false,
         );
         $this->assert($res7->serviceCenterId === 2 && $res7->routingSource === 'intake_area_default', 'Bereichs-Standard-SC greift als nächster Fallback');
+
+        // Fall 8 (Portal-Pflichtmodus): >= 2 wählbare 1st-Level-SCs ohne CI/Vorlage/Bereichs-SC/manuelle Wahl -> ValidationException (Melder)
+        $threwRequester = false;
+        try {
+            $intake->resolveRouting(
+                ciId:                         null,
+                catalogItemId:                502, // Vorlage ohne SC
+                intakeAreaId:                 3,   // Sonstiges ohne Standard-SC
+                manualServiceCenterId:        null,
+                category:                     '',
+                isStaffCreator:               false,
+                requesterUser:                $requester,
+                canViewAllCmdb:               false,
+                requireExplicitServiceCenter: true,
+            );
+        } catch (ValidationException) {
+            $threwRequester = true;
+        }
+        $this->assert($threwRequester, 'Portal-Pflichtmodus verlangt bewusste SC-Auswahl bei >= 2 wählbaren 1st-Level-SCs (Melder)');
+
+        // Fall 9 (Portal-Pflichtmodus): >= 2 wählbare SCs ohne Auswahl -> ValidationException auch für Staff
+        $threwStaff = false;
+        try {
+            $intake->resolveRouting(
+                ciId:                         null,
+                catalogItemId:                null,
+                intakeAreaId:                 null,
+                manualServiceCenterId:        null,
+                category:                     '',
+                isStaffCreator:               true,
+                requesterUser:                $agent,
+                canViewAllCmdb:               true,
+                requireExplicitServiceCenter: true,
+            );
+        } catch (ValidationException) {
+            $threwStaff = true;
+        }
+        $this->assert($threwStaff, 'Portal-Pflichtmodus verlangt bewusste SC-Auswahl auch für Staff bei >= 2 aktiven SCs');
+
+        // Fall 10 (Portal-Pflichtmodus): Manipuliertes 2nd-Level-SC durch Melder wird fail-closed mit ValidationException abgewiesen
+        $threwTampered = false;
+        try {
+            $intake->resolveRouting(
+                ciId:                         null,
+                catalogItemId:                null,
+                intakeAreaId:                 1,  // selbst mit Bereichs-Standard darf ein manipuliertes 2nd-Level-SC nicht still akzeptiert werden
+                manualServiceCenterId:        20, // 2nd-Level!
+                category:                     '',
+                isStaffCreator:               false,
+                requesterUser:                $requester,
+                canViewAllCmdb:               false,
+                requireExplicitServiceCenter: true,
+            );
+        } catch (ValidationException) {
+            $threwTampered = true;
+        }
+        $this->assert($threwTampered, 'Portal-Pflichtmodus lehnt manipuliertes 2nd-Level-SC durch Melder mit ValidationException ab');
+
+        // Fall 11 (Portal-Pflichtmodus, No-JS): Einstiegsbereich mit gepflegtem Standard-SC bleibt ohne manuelles SC gültig
+        $resAreaPortal = $intake->resolveRouting(
+            ciId:                         null,
+            catalogItemId:                null,
+            intakeAreaId:                 1, // hardware -> defaultServiceCenterId = 2
+            manualServiceCenterId:        null,
+            category:                     '',
+            isStaffCreator:               false,
+            requesterUser:                $requester,
+            canViewAllCmdb:               false,
+            requireExplicitServiceCenter: true,
+        );
+        $this->assert($resAreaPortal->serviceCenterId === 2 && $resAreaPortal->routingSource === 'intake_area_default', 'Portal-Pflichtmodus akzeptiert gepflegten Bereichs-Standard (No-JS-kompatibel)');
+
+        // Fall 12 (Portal-Pflichtmodus, Sonderfall genau 1 wählbares 1st-Level-SC): automatische Zuordnung ohne Fehler
+        $hSingle = $this->createHarness();
+        unset($hSingle['store']->centers[2]); // Nur noch SC 1 als 1st-Level aktiv (plus 2nd-Level SC 20/21)
+        $resSingle = $hSingle['intakeService']->resolveRouting(
+            ciId:                         null,
+            catalogItemId:                null,
+            intakeAreaId:                 3,
+            manualServiceCenterId:        null,
+            category:                     '',
+            isStaffCreator:               false,
+            requesterUser:                $hSingle['users'][3],
+            canViewAllCmdb:               false,
+            requireExplicitServiceCenter: true,
+        );
+        $this->assert($resSingle->serviceCenterId === 1 && $resSingle->routingSource === 'fallback', 'Portal-Pflichtmodus weist bei genau 1 wählbarem 1st-Level-SC automatisch zu');
     }
 
     private function testDataMinimizedCiPickerAndAntiIdorIsolation(): void
@@ -670,9 +757,10 @@ final class GuidedIncidentIntakeAndCiRoutingTest
             'Root-Migration 108 und mysql/108 sind byte-identisch'
         );
 
-        // Controller setzt captureIntakeSnapshot: true nur im Portal-Handler, ReportingRepository bereinigt DSGVO
+        // Controller setzt captureIntakeSnapshot: true und requireExplicitServiceCenter: true im Portal-Handler
         $ctrlSrc = (string) file_get_contents($this->rootDir . '/app/Controllers/TicketController.php');
-        $this->assert(str_contains($ctrlSrc, 'captureIntakeSnapshot: true'), 'TicketController::storeIncident() aktiviert Snapshot-Erfassung');
+        $this->assert(preg_match('/captureIntakeSnapshot:\s*true/', $ctrlSrc) === 1, 'TicketController::storeIncident() aktiviert Snapshot-Erfassung');
+        $this->assert(preg_match('/requireExplicitServiceCenter:\s*true/', $ctrlSrc) === 1, 'TicketController::storeIncident() aktiviert Portal-Service-Center-Pflichtprüfung');
         $repSrc = (string) file_get_contents($this->rootDir . '/app/Repositories/ReportingRepository.php');
         $this->assert(str_contains($repSrc, 'scrubRequesterLocationInSnapshotsForUser'), 'ReportingRepository::anonymizeUser() bereinigt Snapshot-Standorte');
 
@@ -726,6 +814,8 @@ final class GuidedIncidentIntakeAndCiRoutingTest
         $this->assert(!str_contains($createView, 'id="user_priority"'), 'create_incident.php enthält kein subjektives user_priority-Feld mehr');
         $this->assert(str_contains($createView, 'data-intake-step="1"') && str_contains($createView, 'data-intake-step="2"') && str_contains($createView, 'data-intake-step="3"'), 'create_incident.php gliedert in 3 geführte Stufen');
         $this->assert(str_contains($createView, 'id="incident-routing-banner"'), 'create_incident.php enthält Live-Zuständigkeitsbanner');
+        $this->assert(str_contains($createView, 'service_center_placeholder') && str_contains($createView, 'routing_badge_required'), 'create_incident.php unterstützt leeren Pflicht-Zustand für Service-Center ab 2 Centern');
+        $this->assert(str_contains($createView, '$defaultImpact  = Impact::LOW;') && str_contains($createView, '$defaultUrgency = Urgency::LOW;'), 'create_incident.php belegt niedrigste Stufen für bewusstes Hochstufen vor');
         $this->assert(str_contains($createView, 'objective_impact_label') && str_contains($createView, 'objective_urgency_label'), 'create_incident.php nutzt beide objektiven Fragen');
         $this->assert(substr_count($createView, 'btn-primary') === 1, 'Genau ein .btn-primary in create_incident.php');
 

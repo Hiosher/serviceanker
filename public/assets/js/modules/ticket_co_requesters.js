@@ -187,14 +187,11 @@ function initCreateFormCoRequesterPickers() {
             });
         }
 
-        // Für Endanwender: Bei Auswahl eines vertraulichen/restriktiven Service-Centers Felder sperren & leeren
-        function syncCenterRestriction() {
-            if (isStaff || !(serviceCenterSelect instanceof HTMLSelectElement)) {
+        // Für Endanwender: Bei Auswahl oder Auto-Routing auf ein vertrauliches/restriktives Service-Center Felder sperren & leeren
+        function applyCenterRestriction(allowed) {
+            if (isStaff) {
                 return;
             }
-            const selectedOpt = serviceCenterSelect.options[serviceCenterSelect.selectedIndex];
-            const allowed = !selectedOpt || selectedOpt.getAttribute('data-allow-co-requesters') !== '0';
-
             if (!allowed) {
                 if (onBehalfSelect instanceof HTMLSelectElement) {
                     onBehalfSelect.value = '';
@@ -239,7 +236,35 @@ function initCreateFormCoRequesterPickers() {
             }
         }
 
-        if (serviceCenterSelect instanceof HTMLSelectElement && !isStaff) {
+        function syncCenterRestriction() {
+            if (isStaff || !(serviceCenterSelect instanceof HTMLSelectElement)) {
+                return;
+            }
+            const selectedOpt = serviceCenterSelect.options[serviceCenterSelect.selectedIndex];
+            const allowed = !selectedOpt || selectedOpt.getAttribute('data-allow-co-requesters') !== '0';
+            applyCenterRestriction(allowed);
+        }
+
+        const isManagedByIncidentRouting = form instanceof HTMLFormElement
+            && form.getAttribute('data-ticket-create-form') === 'incident';
+
+        if (form instanceof HTMLFormElement && !isStaff) {
+            form.addEventListener('service-center:effective-change', (event) => {
+                const detail = event instanceof CustomEvent ? event.detail : null;
+                if (detail && typeof detail.allowed === 'boolean') {
+                    applyCenterRestriction(detail.allowed);
+                }
+            });
+        }
+
+        if (!isStaff && isManagedByIncidentRouting) {
+            if (typeof form.dataset.effectiveCoReqAllowed === 'string') {
+                applyCenterRestriction(form.dataset.effectiveCoReqAllowed !== '0');
+            } else {
+                syncPrimaryRequesterCard();
+                syncCountBadge();
+            }
+        } else if (serviceCenterSelect instanceof HTMLSelectElement && !isStaff) {
             serviceCenterSelect.addEventListener('change', syncCenterRestriction);
             syncCenterRestriction();
         } else {

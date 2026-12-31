@@ -917,6 +917,12 @@ function initCreateIncident() {
     const cmdbDetailsCard = document.getElementById('ticket-linked-assets-card');
     const impactSelect = document.getElementById('impact');
     const urgencySelect = document.getElementById('urgency');
+    const titleEl = document.getElementById('title');
+    const descEl = document.getElementById('description');
+    const initialImpactValue = impactSelect instanceof HTMLSelectElement ? impactSelect.value : 'low';
+    const initialUrgencyValue = urgencySelect instanceof HTMLSelectElement ? urgencySelect.value : 'low';
+    /** @type {{ title: string|null, description: string|null, impact: string|null, urgency: string|null } | null} */
+    let appliedTemplate = null;
 
     function getSelectedArea() {
         const checked = areaRadios.find((r) => r instanceof HTMLInputElement && r.checked);
@@ -961,6 +967,47 @@ function initCreateIncident() {
         });
     }
 
+    function resetTemplatePrefills() {
+        if (!appliedTemplate) return;
+
+        // Betreff und Beschreibung nur zurücksetzen, wenn der Melder den Vorlagentext unverändert gelassen hat
+        if (
+            titleEl instanceof HTMLInputElement
+            && appliedTemplate.title !== null
+            && titleEl.value === appliedTemplate.title
+        ) {
+            titleEl.value = '';
+            titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+
+        if (
+            descEl instanceof HTMLTextAreaElement
+            && appliedTemplate.description !== null
+            && descEl.value === appliedTemplate.description
+        ) {
+            descEl.value = '';
+        }
+
+        if (
+            impactSelect instanceof HTMLSelectElement
+            && appliedTemplate.impact !== null
+            && impactSelect.value === appliedTemplate.impact
+        ) {
+            impactSelect.value = initialImpactValue;
+        }
+
+        if (
+            urgencySelect instanceof HTMLSelectElement
+            && appliedTemplate.urgency !== null
+            && urgencySelect.value === appliedTemplate.urgency
+        ) {
+            urgencySelect.value = initialUrgencyValue;
+        }
+
+        appliedTemplate = null;
+        syncIncidentPriorityBadge();
+    }
+
     function filterTemplatesForArea() {
         if (!(templateSelect instanceof HTMLSelectElement)) return;
         const area = getSelectedArea();
@@ -986,6 +1033,7 @@ function initCreateIncident() {
 
         if (!currentStillVisible) {
             templateSelect.value = '';
+            resetTemplatePrefills();
         }
         templateSelect.dispatchEvent(new CustomEvent('searchable-select:sync', { bubbles: true }));
     }
@@ -1021,16 +1069,55 @@ function initCreateIncident() {
         }
     }
 
+    const hasSingleServiceCenter = scSelect instanceof HTMLSelectElement
+        && scSelect.getAttribute('data-single-service-center') === '1';
+    const isStaffForm = scSelect instanceof HTMLSelectElement
+        && scSelect.getAttribute('data-is-staff') === '1';
+    let wasAutoDetermined = false;
+
+    function clearScInvalidState() {
+        if (!(scSelect instanceof HTMLSelectElement)) return;
+        const searchableWrap = scSelect.closest('.searchable-select');
+        if (searchableWrap) {
+            searchableWrap.classList.remove('is-invalid');
+        }
+    }
+
+    function setManualServiceCenterValue(newValue) {
+        if (!(scSelect instanceof HTMLSelectElement) || hasSingleServiceCenter) return;
+        const targetVal = newValue !== null && newValue !== undefined ? String(newValue) : '';
+        if (targetVal !== '') {
+            const optExists = Array.from(scSelect.options).some((o) => String(o.value) === targetVal);
+            scSelect.value = optExists ? targetVal : '';
+            if (optExists) {
+                clearScInvalidState();
+            }
+        } else {
+            scSelect.value = '';
+        }
+    }
+
+    function applyAreaDefaultOrClearSc() {
+        if (!(scSelect instanceof HTMLSelectElement) || hasSingleServiceCenter) return;
+        const area = getSelectedArea();
+        if (area && area.default_service_center_id) {
+            setManualServiceCenterValue(area.default_service_center_id);
+        } else {
+            setManualServiceCenterValue('');
+        }
+    }
+
     function syncCoRequesterRestrictionForEffectiveCenter(effectiveScId) {
         const coReqSection = form.querySelector('[data-co-requester-section="true"]');
         if (!coReqSection || coReqSection.getAttribute('data-is-staff') === '1') return;
         const scMeta = effectiveScId ? serviceCentersMeta[String(effectiveScId)] : null;
-        if (!scMeta) return;
-        const allowed = Boolean(scMeta.allow_requester_co_req);
-        const controls = coReqSection.querySelector('[data-co-requester-controls="true"]');
-        const restrictedHint = coReqSection.querySelector('[data-co-requester-restricted-hint="true"]');
-        if (controls) controls.classList.toggle('is-hidden', !allowed);
-        if (restrictedHint) restrictedHint.classList.toggle('is-hidden', allowed);
+        // Solange noch kein Service-Center feststeht, bleiben die Felder normal nutzbar;
+        // sobald ein restriktives/vertrauliches Center greift, sperrt ticket_co_requesters.js sie fail-closed.
+        const allowed = scMeta ? Boolean(scMeta.allow_requester_co_req) : true;
+        form.dataset.effectiveCoReqAllowed = allowed ? '1' : '0';
+        form.dispatchEvent(new CustomEvent('service-center:effective-change', {
+            detail: { allowed },
+        }));
     }
 
     function syncRoutingState() {
@@ -1038,57 +1125,81 @@ function initCreateIncident() {
         const tpl = getSelectedTemplate();
         const area = getSelectedArea();
 
+        const autoDetermined = Boolean(
+            (ci && ci.effective_service_center_id)
+            || (tpl && tpl.default_service_center_id)
+        );
+        // Beim Verlassen von CI-/Vorlagen-Auto-Routing das manuelle Feld konsistent zurücksetzen
+        // (auf den Bereichs-Standard, bei genau einem SC unverändert, sonst wieder leer).
+        if (wasAutoDetermined && !autoDetermined) {
+            applyAreaDefaultOrClearSc();
+        }
+        wasAutoDetermined = autoDetermined;
+
         let effectiveScId = null;
         let effectiveScName = '';
-        let reasonText = t('tickets.routing_reason_manual', 'Zuständiges Service-Center (1st-Level)');
-        let autoDetermined = false;
+        let reasonText = isStaffForm
+            ? t('tickets.routing_reason_required_staff', {}, 'Zuständiges Service-Center')
+            : t('tickets.routing_reason_required', {}, 'Zuständiges Service-Center (1st-Level)');
+        let isAreaDefault = false;
 
-        // Exakte F-127-Vorrangregel: CI 1st -> CI 2nd (wenn 1st leer) -> Vorlage -> Manuell (1st-Level) -> Bereichs-Standard
+        // Exakte F-127-Vorrangregel: CI 1st -> CI 2nd (wenn 1st leer) -> Vorlage -> Manuell / Bereichs-Standard
         if (ci && ci.effective_service_center_id) {
             effectiveScId = Number(ci.effective_service_center_id);
             effectiveScName = ci.effective_service_center_name
                 || (serviceCentersMeta[String(effectiveScId)]?.name || '');
-            autoDetermined = true;
             reasonText = ci.effective_source === 'ci_second_level'
-                ? t('tickets.routing_reason_ci_second', 'Direkt an 2nd-Level über gewähltes Gerät/System')
-                : t('tickets.routing_reason_ci_first', 'Automatisch über gewähltes Gerät/System (1st-Level)');
+                ? t('tickets.routing_reason_ci_second', {}, 'Direkt an 2nd-Level über gewähltes Gerät / Anwendung')
+                : t('tickets.routing_reason_ci_first', {}, 'Automatisch über gewähltes Gerät / Anwendung (1st-Level)');
         } else if (tpl && tpl.default_service_center_id) {
             effectiveScId = Number(tpl.default_service_center_id);
             effectiveScName = tpl.default_service_center_name
                 || (serviceCentersMeta[String(effectiveScId)]?.name || '');
-            autoDetermined = true;
-            reasonText = t('tickets.routing_reason_template', 'Automatisch über gewählte Störungsvorlage');
-        } else {
-            if (scSelect instanceof HTMLSelectElement && scSelect.value) {
-                effectiveScId = Number(scSelect.value);
-                effectiveScName = serviceCentersMeta[String(effectiveScId)]?.name
-                    || scSelect.options[scSelect.selectedIndex]?.textContent?.trim()
-                    || '';
-                reasonText = t('tickets.routing_reason_manual', 'Manuell gewähltes Service-Center (1st-Level)');
-            } else if (area && area.default_service_center_id) {
-                effectiveScId = Number(area.default_service_center_id);
-                effectiveScName = area.default_service_center_name
-                    || (serviceCentersMeta[String(effectiveScId)]?.name || '');
-                reasonText = t('tickets.routing_reason_area', 'Standard des gewählten Einstiegsbereichs');
+            reasonText = t('tickets.routing_reason_template', {}, 'Automatisch über gewählte Störungsvorlage');
+        } else if (scSelect instanceof HTMLSelectElement && scSelect.value) {
+            effectiveScId = Number(scSelect.value);
+            effectiveScName = serviceCentersMeta[String(effectiveScId)]?.name
+                || scSelect.options[scSelect.selectedIndex]?.textContent?.trim()
+                || '';
+            isAreaDefault = Boolean(area && area.default_service_center_id && Number(area.default_service_center_id) === effectiveScId);
+            if (isAreaDefault) {
+                reasonText = t('tickets.routing_reason_area', {}, 'Standard des gewählten Einstiegsbereichs');
+            } else {
+                reasonText = isStaffForm
+                    ? t('tickets.routing_reason_manual_staff', {}, 'Manuell gewähltes Service-Center')
+                    : t('tickets.routing_reason_manual', {}, 'Manuell gewähltes Service-Center (1st-Level)');
             }
         }
 
+        const selectionRequired = !autoDetermined && effectiveScId === null;
+
         if (manualScWrap) {
             manualScWrap.classList.toggle('is-hidden', autoDetermined);
+        }
+        if (scSelect instanceof HTMLSelectElement) {
+            scSelect.required = !autoDetermined && !hasSingleServiceCenter;
+            if (autoDetermined || effectiveScId !== null) {
+                clearScInvalidState();
+            }
         }
 
         if (routingBanner) {
             if (routingReasonEl) routingReasonEl.textContent = reasonText;
             if (routingTargetEl) {
                 routingTargetEl.textContent = effectiveScName
-                    || t('tickets.routing_auto_fallback', 'Wird automatisch zugewiesen');
+                    || t('tickets.routing_select_prompt', {}, 'Bitte zuständiges Service-Center auswählen');
             }
             if (routingSourceBadge) {
-                routingSourceBadge.textContent = autoDetermined
-                    ? t('tickets.routing_badge_auto', 'Automatisch')
-                    : t('tickets.routing_badge_manual', 'Wählbar');
+                if (autoDetermined) {
+                    routingSourceBadge.textContent = t('tickets.routing_badge_auto', {}, 'Automatisch');
+                } else if (selectionRequired) {
+                    routingSourceBadge.textContent = t('tickets.routing_badge_required', {}, 'Auswahl erforderlich');
+                } else {
+                    routingSourceBadge.textContent = t('tickets.routing_badge_manual', {}, 'Wählbar');
+                }
                 routingSourceBadge.classList.toggle('badge-success', autoDetermined);
-                routingSourceBadge.classList.toggle('badge-info', !autoDetermined);
+                routingSourceBadge.classList.toggle('badge-warning', selectionRequired);
+                routingSourceBadge.classList.toggle('badge-info', !autoDetermined && !selectionRequired);
             }
         }
 
@@ -1105,23 +1216,60 @@ function initCreateIncident() {
     }
 
     function applyTemplateData(data) {
-        if (data.default_title_prefix) {
-            const titleEl = document.getElementById('title');
-            if (titleEl) {
-                titleEl.value = data.default_title_prefix;
+        const nextApplied = {
+            title: null,
+            description: null,
+            impact: null,
+            urgency: null,
+        };
+
+        // Eigene Eingaben des Melders in Betreff/Beschreibung weder beim Vorlagenwechsel überschreiben noch später löschen
+        if (titleEl instanceof HTMLInputElement) {
+            const canReplaceTitle = titleEl.value.trim() === ''
+                || (appliedTemplate !== null && appliedTemplate.title !== null && titleEl.value === appliedTemplate.title);
+            if (canReplaceTitle) {
+                const nextTitle = typeof data.default_title_prefix === 'string' ? data.default_title_prefix : '';
+                titleEl.value = nextTitle;
                 titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+                nextApplied.title = nextTitle !== '' ? titleEl.value : null;
             }
         }
-        if (data.default_impact && impactSelect instanceof HTMLSelectElement) {
-            impactSelect.value = data.default_impact;
+
+        if (descEl instanceof HTMLTextAreaElement) {
+            const canReplaceDesc = descEl.value.trim() === ''
+                || (appliedTemplate !== null && appliedTemplate.description !== null && descEl.value === appliedTemplate.description);
+            if (canReplaceDesc) {
+                const nextDesc = typeof data.default_description_template === 'string' ? data.default_description_template : '';
+                descEl.value = nextDesc;
+                nextApplied.description = nextDesc !== '' ? descEl.value : null;
+            }
         }
-        if (data.default_urgency && urgencySelect instanceof HTMLSelectElement) {
-            urgencySelect.value = data.default_urgency;
+
+        if (impactSelect instanceof HTMLSelectElement) {
+            const canReplaceImpact = impactSelect.value === initialImpactValue
+                || (appliedTemplate !== null && appliedTemplate.impact !== null && impactSelect.value === appliedTemplate.impact);
+            if (canReplaceImpact) {
+                const nextImpact = typeof data.default_impact === 'string' && data.default_impact !== ''
+                    ? data.default_impact
+                    : initialImpactValue;
+                impactSelect.value = nextImpact;
+                nextApplied.impact = impactSelect.value;
+            }
         }
-        if (data.default_description_template) {
-            const descEl = document.getElementById('description');
-            if (descEl) descEl.value = data.default_description_template;
+
+        if (urgencySelect instanceof HTMLSelectElement) {
+            const canReplaceUrgency = urgencySelect.value === initialUrgencyValue
+                || (appliedTemplate !== null && appliedTemplate.urgency !== null && urgencySelect.value === appliedTemplate.urgency);
+            if (canReplaceUrgency) {
+                const nextUrgency = typeof data.default_urgency === 'string' && data.default_urgency !== ''
+                    ? data.default_urgency
+                    : initialUrgencyValue;
+                urgencySelect.value = nextUrgency;
+                nextApplied.urgency = urgencySelect.value;
+            }
         }
+
+        appliedTemplate = nextApplied;
         syncIncidentPriorityBadge();
         syncRoutingState();
     }
@@ -1132,13 +1280,8 @@ function initCreateIncident() {
                 const isSelected = card.getAttribute('data-intake-area-card') === String(radio.value) && radio.checked;
                 card.classList.toggle('is-selected', isSelected);
             });
-            const area = getSelectedArea();
-            if (area && area.default_service_center_id && scSelect instanceof HTMLSelectElement) {
-                const optExists = Array.from(scSelect.options).some((o) => String(o.value) === String(area.default_service_center_id));
-                if (optExists) {
-                    scSelect.value = String(area.default_service_center_id);
-                }
-            }
+            // Bereich mit Standard-SC belegt vor; Bereich ohne Standard-SC leert immer zurück auf bewusste Auswahl
+            applyAreaDefaultOrClearSc();
             filterTemplatesForArea();
             syncRoutingState();
         });
@@ -1148,6 +1291,7 @@ function initCreateIncident() {
         templateSelect.addEventListener('change', () => {
             const templateId = templateSelect.value;
             if (!templateId) {
+                resetTemplatePrefills();
                 syncRoutingState();
                 return;
             }
@@ -1158,6 +1302,9 @@ function initCreateIncident() {
                 fetch('/api/templates/' + encodeURIComponent(templateId))
                     .then((res) => res.json())
                     .then((res) => {
+                        if (templateSelect.value !== String(templateId)) {
+                            return;
+                        }
                         if (res && res.success && res.data) {
                             applyTemplateData(res.data);
                         }

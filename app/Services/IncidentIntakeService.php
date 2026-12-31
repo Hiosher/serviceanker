@@ -3,11 +3,13 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Translator;
 use App\DTOs\ResolvedIncidentRoutingDto;
 use App\Enums\CiStatus;
 use App\Enums\CiType;
 use App\Enums\ServiceCenterSupportLevel;
 use App\Enums\TicketType;
+use App\Exceptions\ValidationException;
 use App\Models\CmdbTypeTemplate;
 use App\Models\ConfigurationItem;
 use App\Models\IncidentIntakeArea;
@@ -297,8 +299,10 @@ class IncidentIntakeService
      * 3. Vorlagen-Service-Center (`default_service_center_id`)
      * 4. Manuelle Auswahl (Melder fail-closed auf aktive 1st-Level-SC beschränkt; Staff alle aktiven SC)
      * 5. Optionales Bereichs-Standard-SC (`incident_intake_areas.default_service_center_id`)
-     * 6. Aktive Routing-Regeln (`routing_rules`)
-     * 7. Fallback (erstes aktives 1st-Level-SC, bevorzugt Slug `it` / ID 1)
+     * 6. Bei `$requireExplicitServiceCenter === true` (Portal-Formular): wenn >= 2 für den Nutzer wählbare
+     *    Service-Center existieren und bis hierher keines aufgelöst wurde, wird eine `ValidationException`
+     *    geworfen (bewusste Auswahl); bei genau 1 wählbarem Center greift dieses automatisch.
+     * 7. Aktive Routing-Regeln (`routing_rules`) & Fallback (für nicht-interaktive Kanäle wie E-Mail-Ingest)
      */
     public function resolveRouting(
         ?int $ciId,
@@ -309,6 +313,7 @@ class IncidentIntakeService
         bool $isStaffCreator,
         ?User $requesterUser,
         bool $canViewAllCmdb,
+        bool $requireExplicitServiceCenter = false,
     ): ResolvedIncidentRoutingDto {
         $activeCentersById = $this->loadActiveCentersByIdSafe();
         $firstLevelIds = [];
@@ -418,6 +423,11 @@ class IncidentIntakeService
                     );
                 }
             }
+
+            if ($requireExplicitServiceCenter) {
+                $msg = Translator::trans('tickets.messages.service_center_required');
+                throw new ValidationException($msg, ['service_center_id' => $msg]);
+            }
         }
 
         // 5. Optionales Standard-Service-Center des gewählten Einstiegsbereichs
@@ -431,6 +441,34 @@ class IncidentIntakeService
                 secondLevelServiceCenterId: $secondLevelHintId,
                 serviceCenterName:          $activeCentersById[$area->defaultServiceCenterId]->name,
             );
+        }
+
+        // Portal-Pflichtprüfung (F-127): Bei >= 2 wählbaren Service-Centern bewusste Auswahl erzwingen,
+        // statt stillschweigend auf Routing-Regeln oder ein Standard-Service-Center zurückzufallen.
+        if ($requireExplicitServiceCenter && $activeCentersById !== []) {
+            $selectableCenters = $isStaffCreator
+                ? array_values($activeCentersById)
+                : ($firstLevelIds !== []
+                    ? array_values(array_filter($activeCentersById, static fn(ServiceCenter $sc): bool => $sc->isFirstLevel()))
+                    : array_values($activeCentersById));
+
+            if (count($selectableCenters) === 1) {
+                $onlySc = $selectableCenters[0];
+                return new ResolvedIncidentRoutingDto(
+                    serviceCenterId:            $onlySc->id,
+                    routingSource:              'fallback',
+                    ciId:                       $validatedCiId,
+                    catalogItemId:              $validatedCatalogId,
+                    intakeAreaId:               $validatedAreaId,
+                    secondLevelServiceCenterId: $secondLevelHintId,
+                    serviceCenterName:          $onlySc->name,
+                );
+            }
+
+            if (count($selectableCenters) > 1) {
+                $msg = Translator::trans('tickets.messages.service_center_required');
+                throw new ValidationException($msg, ['service_center_id' => $msg]);
+            }
         }
 
         // 6. Bestehende aktive Routing-Regeln prüfen

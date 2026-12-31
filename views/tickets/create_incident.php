@@ -155,27 +155,40 @@ $primaryMetaParts = array_values(array_filter(
     static fn(string $v): bool => $v !== ''
 ));
 
-$initialSelectedSc = null;
+$selectableCentersById = [];
 foreach ($serviceCenters as $scCandidate) {
-    if ($scCandidate->slug === 'it') {
-        $initialSelectedSc = $scCandidate;
-        break;
+    $selectableCentersById[$scCandidate->id] = $scCandidate;
+}
+$hasSingleServiceCenter = count($serviceCenters) === 1;
+
+// Vorbelegung nur bei genau einem wählbaren Service-Center oder einem vorab gewählten Bereich (?area=) mit Standard-SC;
+// ab 2 wählbaren Centern muss bewusst ausgewählt werden, sofern weder CI noch Vorlage routen.
+$initialSelectedSc = null;
+$initialSelectedByArea = false;
+if ($initialAreaId !== null && $intakeAreas !== []) {
+    foreach ($intakeAreas as $areaCandidate) {
+        if ($areaCandidate->id === $initialAreaId && $areaCandidate->defaultServiceCenterId !== null) {
+            if (isset($selectableCentersById[$areaCandidate->defaultServiceCenterId])) {
+                $initialSelectedSc = $selectableCentersById[$areaCandidate->defaultServiceCenterId];
+                $initialSelectedByArea = true;
+            }
+            break;
+        }
     }
 }
-if ($initialSelectedSc === null && $serviceCenters !== []) {
+if ($initialSelectedSc === null && $hasSingleServiceCenter) {
     $initialSelectedSc = $serviceCenters[0];
 }
-$initialCenterAllowsCoReq = $isStaff || $initialSelectedSc === null || $initialSelectedSc->allowRequesterCoRequesters;
+
+$initialEffectiveScId = (!empty($selectedCiPayload['effective_service_center_id']))
+    ? (int) $selectedCiPayload['effective_service_center_id']
+    : $initialSelectedSc?->id;
+$initialEffectiveAllowCoReq = ($initialEffectiveScId !== null && isset($scMetaById[$initialEffectiveScId]))
+    ? (bool) $scMetaById[$initialEffectiveScId]['allow_requester_co_req']
+    : true;
+$initialCenterAllowsCoReq = $isStaff || $initialEffectiveAllowCoReq;
 $hasEditableCoReqFields   = !empty($activeUsers);
 $coReqCardOpen            = $isStaff || ($hasEditableCoReqFields && $initialCenterAllowsCoReq);
-
-$roleSlug = (string) \App\Core\Session::get('role_slug', 'requester');
-$baseRole = (string) \App\Core\Session::get('base_role', $roleSlug);
-$isStaffForPriority = !is_revisor() && (
-    \App\Core\Session::hasPermission('ticket.work')
-    || in_array($roleSlug, ['admin', 'teamlead', 'agent', 'asset_manager'], true)
-    || in_array($baseRole, ['admin', 'teamlead', 'agent', 'asset_manager'], true)
-);
 
 $priorityBadgeMap = [
     Priority::P1_CRITICAL->value => 'badge-priority-p1',
@@ -190,8 +203,9 @@ foreach (Priority::cases() as $pCase) {
         'badgeClass' => $priorityBadgeMap[$pCase->value] ?? 'badge-neutral',
     ];
 }
-$defaultImpact  = $isStaffForPriority ? Impact::MEDIUM : Impact::LOW;
-$defaultUrgency = $isStaffForPriority ? Urgency::MEDIUM : Urgency::LOW;
+// Niedrigste Stufen für alle Rollen vorbelegen, damit bei Bedarf bewusst hochgestuft wird
+$defaultImpact  = Impact::LOW;
+$defaultUrgency = Urgency::LOW;
 $initialPriority = Priority::fromImpactAndUrgency($defaultImpact, $defaultUrgency);
 $initialPriorityBadgeClass = $priorityBadgeMap[$initialPriority->value] ?? 'badge-neutral';
 
@@ -200,7 +214,9 @@ $showCmdbCard = $selectedCi !== null || $showCiPicker;
 
 // Initiales Routing für Erst-Rendering berechnen (No-JS & Flash-Free)
 $initialRoutingScName = $initialSelectedSc?->name;
-$initialRoutingSource = $initialSelectedSc !== null ? 'manual' : 'fallback';
+$initialRoutingSource = $initialSelectedSc !== null
+    ? ($initialSelectedByArea ? 'area' : 'manual')
+    : 'required';
 $initialHideManualSc  = false;
 if ($selectedCiPayload !== null && !empty($selectedCiPayload['effective_service_center_id'])) {
     $initialRoutingScName = (string) ($selectedCiPayload['effective_service_center_name'] ?? '');
@@ -366,6 +382,16 @@ $ciGroupLabels = [
                 </div>
 
                 <!-- Live-Zuständigkeitsanzeige -->
+                <?php
+                $initialRoutingBadgeClass = $initialHideManualSc
+                    ? 'badge-success'
+                    : ($initialRoutingSource === 'required' ? 'badge-warning' : 'badge-info');
+                $initialRoutingBadgeKey = $initialHideManualSc
+                    ? 'tickets.create_incident.routing_badge_auto'
+                    : ($initialRoutingSource === 'required'
+                        ? 'tickets.create_incident.routing_badge_required'
+                        : 'tickets.create_incident.routing_badge_manual');
+                ?>
                 <div id="incident-routing-banner" class="intake-routing-banner" role="status" aria-live="polite" data-routing-banner="true">
                     <div class="intake-routing-banner-main">
                         <?= svg_icon('git-branch', ['class' => 'icon']) ?>
@@ -375,28 +401,38 @@ $ciGroupLabels = [
                                     <?= _e('tickets.create_incident.routing_reason_ci_first') ?>
                                 <?php elseif ($initialRoutingSource === 'ci_second_level'): ?>
                                     <?= _e('tickets.create_incident.routing_reason_ci_second') ?>
+                                <?php elseif ($initialRoutingSource === 'area'): ?>
+                                    <?= _e('tickets.create_incident.routing_reason_area') ?>
                                 <?php else: ?>
-                                    <?= _e('tickets.create_incident.routing_reason_manual') ?>
+                                    <?= _e($isStaff ? 'tickets.create_incident.routing_reason_manual_staff' : 'tickets.create_incident.routing_reason_manual') ?>
                                 <?php endif; ?>
                             </span>
                             <strong data-routing-target="true">
                                 <?= $initialRoutingScName !== null && $initialRoutingScName !== ''
                                     ? e($initialRoutingScName)
-                                    : _e('tickets.create_incident.routing_auto_fallback') ?>
+                                    : _e('tickets.create_incident.routing_select_prompt') ?>
                             </strong>
                         </div>
                     </div>
-                    <span class="badge <?= $initialHideManualSc ? 'badge-success' : 'badge-info' ?>" data-routing-source-badge="true">
-                        <?= $initialHideManualSc
-                            ? _e('tickets.create_incident.routing_badge_auto')
-                            : _e('tickets.create_incident.routing_badge_manual') ?>
+                    <span class="badge <?= e($initialRoutingBadgeClass) ?>" data-routing-source-badge="true">
+                        <?= _e($initialRoutingBadgeKey) ?>
                     </span>
                 </div>
 
                 <?php if (!empty($serviceCenters)): ?>
+                    <?php $requireManualSc = !$initialHideManualSc && !$hasSingleServiceCenter; ?>
                     <div id="incident-manual-sc-wrap" class="form-group mb-none<?= $initialHideManualSc ? ' is-hidden' : '' ?>" data-manual-sc-wrap="true">
-                        <label for="service_center_id"><?= _e('tickets.create_incident.service_center_label') ?></label>
-                        <select id="service_center_id" name="service_center_id" class="form-control" data-searchable="true">
+                        <label for="service_center_id" class="text-bold"><?= _e($isStaff ? 'tickets.create_incident.service_center_label_staff' : 'tickets.create_incident.service_center_label') ?></label>
+                        <select id="service_center_id"
+                                name="service_center_id"
+                                class="form-control"
+                                data-searchable="true"
+                                data-single-service-center="<?= $hasSingleServiceCenter ? '1' : '0' ?>"
+                                data-is-staff="<?= $isStaff ? '1' : '0' ?>"
+                                <?= $requireManualSc ? 'required' : '' ?>>
+                            <?php if (!$hasSingleServiceCenter): ?>
+                                <option value="" <?= $initialSelectedSc === null ? 'selected' : '' ?>><?= _e('tickets.create_incident.service_center_placeholder') ?></option>
+                            <?php endif; ?>
                             <?php foreach ($serviceCenters as $sc): ?>
                                 <option value="<?= (int) $sc->id ?>"
                                         data-allow-co-requesters="<?= $sc->allowRequesterCoRequesters ? '1' : '0' ?>"

@@ -804,10 +804,11 @@ final readonly class TicketController
             serviceCenterId:    $serviceCenterId,
             createdByUserId:    $userId,
             coRequesterUserIds: $coRequesterUserIds,
-            ciId:                  $ciId,
-            catalogItemId:         $catalogItemId,
-            intakeAreaId:          $intakeAreaId,
-            captureIntakeSnapshot: true,
+            ciId:                         $ciId,
+            catalogItemId:                $catalogItemId,
+            intakeAreaId:                 $intakeAreaId,
+            captureIntakeSnapshot:        true,
+            requireExplicitServiceCenter: true,
         );
 
         try {

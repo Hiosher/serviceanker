@@ -14,6 +14,7 @@ use App\Enums\TicketType;
 use App\Enums\Urgency;
 use App\Enums\UserRole;
 use App\Models\ConfigurationItem;
+use App\Models\IncidentIntakeArea;
 use App\Models\ServiceCatalogItem;
 use App\Models\ServiceCenter;
 use App\Models\User;
@@ -47,6 +48,7 @@ final class UnifiedTicketCreateLayoutTest
     {
         $this->testIncidentCreateStaffLayoutAndSidebarOrder();
         $this->testIncidentCreateRequesterWithSelectedCiAndRestrictedCenter();
+        $this->testIncidentCreateExplicitServiceCenterChoiceAndDefaults();
         $this->testRequestCreateStepTwoLayoutAndCustomFieldsCard();
         $this->testRequestCreateEndUserRestrictedCoRequestersCardCollapsed();
         $this->testEnglishLocaleRenderingOnCreateViews();
@@ -129,7 +131,9 @@ final class UnifiedTicketCreateLayoutTest
         $this->assert(str_contains($sidebarHtml, 'Anna Agent'), 'Aktueller Hauptmelder wird in der Karte angezeigt');
         $this->assert(str_contains($sidebarHtml, 'IT Service Desk · anna.agent@example.local'), 'Abteilung & E-Mail des Hauptmelders werden angezeigt');
         $this->assert(str_contains($sidebarHtml, 'data-live-priority-badge="true"'), 'Klassifizierung zeigt Live-Prioritäts-Badge');
-        $this->assert(str_contains($sidebarHtml, Priority::P3_MEDIUM->label()), 'Staff-Default-Priorität ist P3 – Mittel');
+        $this->assert(str_contains($sidebarHtml, Priority::P4_LOW->label()), 'Niedrigste Standard-Priorität (P4 – Niedrig) ist auch für Staff vorbelegt');
+        $this->assert(str_contains($leftHtml, 'Betroffenes Gerät / Anwendung (optional)'), 'CI-Feld spricht verständlich von Gerät / Anwendung statt System');
+        $this->assert(str_contains($leftHtml, 'data-single-service-center="1"') && !str_contains($leftHtml, 'Bitte Service-Center auswählen'), 'Bei genau einem wählbaren Service-Center wird dieses direkt vorbelegt');
         $this->assert(str_contains($sidebarHtml, 'id="description-screenshot-preview"'), 'Screenshot-/Dateivorschau liegt in der Karte Dateianhänge');
 
         $footerPos = strpos($html, 'id="ticket-create-action-bar-wrap"');
@@ -186,6 +190,137 @@ final class UnifiedTicketCreateLayoutTest
         $this->assert(!str_contains($html, 'id="user_priority"'), 'Subjektives user_priority-Feld wurde durch objektive Fragen abgelöst');
         $this->assert(str_contains($html, 'id="impact" name="impact"') && str_contains($html, 'id="urgency" name="urgency"'), 'Objektive Auswirkungs- und Dringlichkeitsfelder vorhanden');
         $this->assert(str_contains($html, Priority::P4_LOW->label()), 'Endanwender-Default-Priorität ist P4 – Niedrig');
+    }
+
+    private function testIncidentCreateExplicitServiceCenterChoiceAndDefaults(): void
+    {
+        $now = new DateTimeImmutable('2026-01-10 08:00:00', new DateTimeZone('UTC'));
+        $requester = $this->createUser(20, 'Erika', 'Enduser', 'erika@example.local', 'Personal', UserRole::REQUESTER);
+        $staff = $this->createUser(10, 'Anna', 'Agent', 'anna.agent@example.local', 'IT Service Desk', UserRole::AGENT);
+        $scIt = $this->createServiceCenter(1, 'IT Service Desk', 'it', 'IT', false, true);
+        $scFac = $this->createServiceCenter(2, 'Facilitymanagement', 'facility', 'FM', false, true);
+        $areaFacility = new IncidentIntakeArea(10, 'facility', 'Facilitymanagement', 'Gebäude & Technik', 'home', [], 2, 'Facilitymanagement', 10, true, 0, $now, $now);
+        $areaOther = new IncidentIntakeArea(11, 'other', 'Sonstiges', 'Allgemein', 'help-circle', [], null, null, 20, true, 0, $now, $now);
+
+        // 1. Melder mit >= 2 Service-Centern ohne CI/Vorlage/Bereichs-SC -> keine Vorbelegung, Pflichtfeld + Warn-Badge
+        $reqHtml = $this->withSession([
+            'user_id'     => 20,
+            'role_slug'   => 'requester',
+            'base_role'   => 'requester',
+            'permissions' => [],
+        ], fn(): string => $this->renderView('views/tickets/create_incident.php', [
+            'impacts'              => Impact::cases(),
+            'urgencies'            => Urgency::cases(),
+            'templates'            => [],
+            'intakeAreas'          => [$areaFacility, $areaOther],
+            'initialAreaId'        => null,
+            'serviceCenters'       => [$scIt, $scFac],
+            'activeBanners'        => [],
+            'selectedCi'           => null,
+            'activeUsers'          => [$requester],
+            'availableCis'         => [],
+            'isCmdbModuleEnabled'  => true,
+            'isStaff'              => false,
+            'currentUserId'        => 20,
+            'currentUser'          => $requester,
+            'initialTitle'         => '',
+            'initialDescription'   => '',
+        ]));
+
+        $this->assert(str_contains($reqHtml, 'Zuständiges Service-Center (1st-Level) *'), 'Melder sieht Pflicht-Label mit 1st-Level-Hinweis und Stern');
+        $this->assert(preg_match('/<select[^>]*id="service_center_id"[^>]*data-single-service-center="0"[^>]*required/', $reqHtml) === 1, 'Service-Center-Select ist ab 2 Centern als Pflichtfeld markiert');
+        $this->assert(preg_match('/<option value="" selected>[^<]*Bitte Service-Center auswählen/', $reqHtml) === 1, 'Leere Platzhalter-Option ist initial ausgewählt');
+        $this->assert(preg_match('/<option value="1"[^>]*selected/', $reqHtml) === 0, 'IT-Service-Center wird nicht mehr automatisch vorbelegt');
+        $this->assert(str_contains($reqHtml, 'badge-warning') && str_contains($reqHtml, 'Auswahl erforderlich'), 'Routing-Banner zeigt Warn-Badge „Auswahl erforderlich“');
+        $this->assert(str_contains($reqHtml, 'Bitte zuständiges Service-Center auswählen'), 'Routing-Banner fordert zur bewussten Auswahl auf');
+        $this->assert(preg_match('/<span class="badge badge-neutral is-hidden" data-live-routing-badge="true"><\/span>/', $reqHtml) === 1, 'Sticky-Routing-Badge bleibt ausgeblendet solange kein SC gewählt ist');
+        $this->assert(preg_match('/<option value="low" selected>Nur ich selbst<\/option>/', $reqHtml) === 1, 'Auswirkung startet auf niedrigster Stufe „Nur ich selbst“');
+        $this->assert(preg_match('/<option value="low" selected>Ja – ich kann weiterarbeiten \(Workaround vorhanden\)<\/option>/', $reqHtml) === 1, 'Dringlichkeit startet auf niedrigster Stufe');
+
+        // 2. Staff mit >= 2 Service-Centern -> ebenfalls keine Vorbelegung, Staff-Label ohne 1st-Level-Zusatz, niedrigste Priorität
+        $staffHtml = $this->withSession([
+            'user_id'     => 10,
+            'role_slug'   => 'agent',
+            'base_role'   => 'agent',
+            'permissions' => ['ticket.work'],
+        ], fn(): string => $this->renderView('views/tickets/create_incident.php', [
+            'impacts'              => Impact::cases(),
+            'urgencies'            => Urgency::cases(),
+            'templates'            => [],
+            'intakeAreas'          => [$areaFacility, $areaOther],
+            'initialAreaId'        => null,
+            'serviceCenters'       => [$scIt, $scFac],
+            'activeBanners'        => [],
+            'selectedCi'           => null,
+            'activeUsers'          => [$staff, $requester],
+            'availableCis'         => [],
+            'isCmdbModuleEnabled'  => true,
+            'isStaff'              => true,
+            'currentUserId'        => 10,
+            'currentUser'          => $staff,
+            'initialTitle'         => '',
+            'initialDescription'   => '',
+        ]));
+
+        $this->assert(str_contains($staffHtml, '<label for="service_center_id" class="text-bold">Zuständiges Service-Center *</label>'), 'Staff sieht Pflicht-Label „Zuständiges Service-Center *“');
+        $this->assert(preg_match('/<option value="" selected>/', $staffHtml) === 1, 'Auch für Staff ist bei >= 2 Centern initial kein SC vorbelegt');
+        $this->assert(preg_match('/<option value="low" selected>Nur ich selbst<\/option>/', $staffHtml) === 1, 'Auch für Staff ist Auswirkung auf niedrigster Stufe vorbelegt');
+
+        // 3. Vorausgewählter Einstiegsbereich mit Standard-SC (?area=facility) -> vorbelegt, aber weiterhin sichtbar & änderbar
+        $areaHtml = $this->withSession([
+            'user_id'     => 20,
+            'role_slug'   => 'requester',
+            'base_role'   => 'requester',
+            'permissions' => [],
+        ], fn(): string => $this->renderView('views/tickets/create_incident.php', [
+            'impacts'              => Impact::cases(),
+            'urgencies'            => Urgency::cases(),
+            'templates'            => [],
+            'intakeAreas'          => [$areaFacility, $areaOther],
+            'initialAreaId'        => 10,
+            'serviceCenters'       => [$scIt, $scFac],
+            'activeBanners'        => [],
+            'selectedCi'           => null,
+            'activeUsers'          => [$requester],
+            'availableCis'         => [],
+            'isCmdbModuleEnabled'  => true,
+            'isStaff'              => false,
+            'currentUserId'        => 20,
+            'currentUser'          => $requester,
+            'initialTitle'         => '',
+            'initialDescription'   => '',
+        ]));
+
+        $this->assert(preg_match('/<option value="2"[^>]*selected>/', $areaHtml) === 1, 'Einstiegsbereich mit Standard-SC belegt das Dropdown mit dem Bereichs-SC vor');
+        $this->assert(str_contains($areaHtml, 'Standard des gewählten Einstiegsbereichs') && str_contains($areaHtml, 'badge-info'), 'Banner zeigt Bereichs-Standard als wählbar an');
+
+        // 4. EN-Lokalisierung für „Affected Device / Application (optional)“ & Service-Center-Pflichthinweis
+        $enIncidentHtml = LocaleContext::runWithLocale('en', fn(): string => $this->withSession([
+            'user_id'     => 20,
+            'role_slug'   => 'requester',
+            'base_role'   => 'requester',
+            'permissions' => [],
+        ], fn(): string => $this->renderView('views/tickets/create_incident.php', [
+            'impacts'              => Impact::cases(),
+            'urgencies'            => Urgency::cases(),
+            'templates'            => [],
+            'intakeAreas'          => [],
+            'initialAreaId'        => null,
+            'serviceCenters'       => [$scIt, $scFac],
+            'activeBanners'        => [],
+            'selectedCi'           => null,
+            'activeUsers'          => [$requester],
+            'availableCis'         => [$this->createCi(42, 'CI-APP-42', 'ERP Client', null)],
+            'isCmdbModuleEnabled'  => true,
+            'isStaff'              => false,
+            'currentUserId'        => 20,
+            'currentUser'          => $requester,
+            'initialTitle'         => '',
+            'initialDescription'   => '',
+        ])));
+
+        $this->assert(str_contains($enIncidentHtml, 'Affected Device / Application (optional)'), 'EN-Störungserfassung rendert „Affected Device / Application (optional)“');
+        $this->assert(str_contains($enIncidentHtml, 'Please select a responsible Service Center') && str_contains($enIncidentHtml, 'Selection required'), 'EN-Störungserfassung rendert Pflicht-Hinweis im Routing-Banner');
     }
 
     private function testRequestCreateStepTwoLayoutAndCustomFieldsCard(): void
@@ -341,6 +476,7 @@ final class UnifiedTicketCreateLayoutTest
         $ticketsJs = (string) file_get_contents($this->rootDir . '/public/assets/js/modules/tickets.js');
         $this->assert(str_contains($ticketsJs, 'function initCollapsibleFormValidation'), 'tickets.js öffnet zugeklappte Karten bei Validierungsfehlern');
         $this->assert(str_contains($ticketsJs, 'syncIncidentPriorityBadge'), 'tickets.js aktualisiert Live-Prioritäts-Badges bei Störungen');
+        $this->assert(str_contains($ticketsJs, 'function resetTemplatePrefills') && str_contains($ticketsJs, 'appliedTemplate.title') && str_contains($ticketsJs, 'appliedTemplate.description'), 'tickets.js entfernt unveränderte Vorlagen-Vorbelegungen beim Zurückstellen auf „Keine Vorlage“ und schützt eigene Melder-Eingaben');
         $this->assert(str_contains($ticketsJs, 'syncRequestUrgencyBadge'), 'tickets.js aktualisiert Live-Dringlichkeits-Badge bei Anfragen');
         $this->assert(str_contains($ticketsJs, "enableScreenshotPaste('description', 'attachment', 'request-screenshot-preview')"), 'tickets.js aktiviert Strg+V-Screenshot-Paste auch bei Anfragen');
         $this->assert(str_contains($ticketsJs, 'data-attachment-card="true"'), 'tickets.js synchronisiert Zähler-Badge & Auto-Aufklappen der Anhangs-Karte');

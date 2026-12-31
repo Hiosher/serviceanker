@@ -28,5 +28,6 @@ final readonly class CreateIncidentDto
         public ?int $catalogItemId = null,
         public ?int $intakeAreaId = null,
         public bool $captureIntakeSnapshot = false,
+        public bool $requireExplicitServiceCenter = false,
     ) {}
 }

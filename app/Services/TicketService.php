@@ -536,14 +536,15 @@ final readonly class TicketService
             slaRepository:           $this->slaRepository,
         );
         $resolvedRouting = $intakeService->resolveRouting(
-            ciId:                  $dto->ciId,
-            catalogItemId:         $dto->catalogItemId,
-            intakeAreaId:          $dto->intakeAreaId,
-            manualServiceCenterId: $dto->serviceCenterId,
-            category:              $category,
-            isStaffCreator:        $isStaffCreator,
-            requesterUser:         $primaryRequester,
-            canViewAllCmdb:        $isStaffCreator,
+            ciId:                         $dto->ciId,
+            catalogItemId:                $dto->catalogItemId,
+            intakeAreaId:                 $dto->intakeAreaId,
+            manualServiceCenterId:        $dto->serviceCenterId,
+            category:                     $category,
+            isStaffCreator:               $isStaffCreator,
+            requesterUser:                $primaryRequester,
+            canViewAllCmdb:               $isStaffCreator,
+            requireExplicitServiceCenter: $dto->requireExplicitServiceCenter,
         );
         $serviceCenterId = $resolvedRouting->serviceCenterId;
         $resolvedCatalogItemId = $resolvedRouting->catalogItemId;
