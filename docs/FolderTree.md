@@ -31,9 +31,7 @@ serviceanker/                       # Repository-Root
 ├── .gitignore                              # Ausschlussregeln für Git (Secrets, Runtime-Logs)
 ├── AGENTS.md                               # Richtlinien für KI-Agenten & Entwickler
 ├── app/                                    # Gesamter PHP-Anwendungscode (Namespace: App\)
-│   ├── Config/                             # Konfigurationsdateien (App, Datenbank, Routen)
-│   │   ├── app.php                         # App-Name, Zeitzone, Debug-Flags
-│   │   ├── database.php                    # PDO-Datenbankkonfiguration aus .env
+│   ├── Config/                             # Zentrale Konfigurationsdateien (Routen)
 │   │   └── routes.php                      # Zentrale Definition aller HTTP- & API-Routen
 │   ├── Controllers/                        # Controller (Request-Handling, Service-Aufrufe, HTML/JSON)
 │   │   ├── Admin/                          # Admin-spezifische Controller für Systemverwaltung
@@ -429,9 +427,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveUserDeputyDto.php
 │   │   ├── Scim/
 │   │   │   ├── CreateScimGroupMappingDto.php
-│   │   │   ├── CreateScimTokenDto.php
-│   │   │   ├── ScimPatchOperationDto.php
-│   │   │   └── ScimUserDto.php
+│   │   │   └── CreateScimTokenDto.php
 │   │   ├── SendChangeEmailDto.php
 │   │   ├── SenderMailboxCheckResultDto.php
 │   │   ├── SendTicketEmailDto.php
@@ -541,7 +537,6 @@ serviceanker/                       # Repository-Root
 │   │   ├── AiTask.php
 │   │   ├── ApplicationDeploymentModel.php
 │   │   ├── ApprovalStatus.php
-│   │   ├── AuthSource.php
 │   │   ├── BrandLogoDisplayMode.php
 │   │   ├── BroadcastSeverity.php
 │   │   ├── BroadcastStatus.php
@@ -1208,7 +1203,6 @@ serviceanker/                       # Repository-Root
 ├── CONTRIBUTING.md                         # Leitfaden für Community-Beiträge, DCO & Qualitäts-Checks
 ├── database/                               # Datenbank-Versionierung & Seeds
 │   ├── migrations/                         # Chronologisch nummerierte SQL-Migrationen
-│   │   ├── .gitkeep
 │   │   ├── 001_init_core_rbac_audit.sql
 │   │   ├── 002_create_tickets_and_comments.sql
 │   │   ├── 003_create_sla_and_holidays.sql
@@ -1645,10 +1639,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 108_add_ticket_intake_snapshot.sql
 │   │       └── 109_add_system_logs_permission.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
-│       ├── .gitkeep
 │       ├── DatabaseSeeder.php
-│       ├── IrmSeeder.php
-│       └── seed.php
+│       └── IrmSeeder.php
 ├── deploy.bat                              # Deployment-Hilfsskript für Windows-Umgebungen
 ├── deploy.ps1                              # PowerShell-basiertes Deployment-Skript
 ├── deploy.sh                               # Produktions-Deployment-Skript für Linux/Unix
@@ -2007,7 +1999,6 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── user_menu.js
 │   │       │   └── vulnerability.js
 │   │       └── ticket-ai-assistant.js
-│   ├── favicon.svg
 │   ├── index.php                           # Front-Controller (Einstiegspunkt für HTTP-Requests)
 │   └── web.config
 ├── README.en.md
@@ -2039,9 +2030,7 @@ serviceanker/                       # Repository-Root
 │   │   └── .gitkeep
 │   ├── procurement_attachments/
 │   │   └── .gitkeep
-│   ├── ssl/
-│   │   └── .gitkeep
-│   └── templates/
+│   └── ssl/
 │       └── .gitkeep
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
@@ -2215,8 +2204,6 @@ serviceanker/                       # Repository-Root
 │   │   │   └── index.php
 │   │   ├── categories/
 │   │   │   ├── form.php
-│   │   │   └── index.php
-│   │   ├── change_deployment_types/
 │   │   │   └── index.php
 │   │   ├── change_templates/
 │   │   │   ├── form.php

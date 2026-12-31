@@ -44,13 +44,6 @@ return [
             'cancelled' => 'Cancelled',
         ],
     ],
-    'auth_source' => [
-        'label' => [
-            'local' => 'Local',
-            'ldap'  => 'LDAP / Active Directory',
-            'oidc'  => 'OIDC / Single Sign-On',
-        ],
-    ],
     'broadcast_severity' => [
         'label' => [
             'info'     => 'Information',

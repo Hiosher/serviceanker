@@ -67,9 +67,7 @@ final class FolderTreeGenerator
         'website/prepare_docs.py' => 'Staging-Skript zur Bündelung von Website & kuratierten Handbüchern für MkDocs',
 
         'app' => 'Gesamter PHP-Anwendungscode (Namespace: App\\)',
-        'app/Config' => 'Konfigurationsdateien (App, Datenbank, Routen)',
-        'app/Config/app.php' => 'App-Name, Zeitzone, Debug-Flags',
-        'app/Config/database.php' => 'PDO-Datenbankkonfiguration aus .env',
+        'app/Config' => 'Zentrale Konfigurationsdateien (Routen)',
         'app/Config/routes.php' => 'Zentrale Definition aller HTTP- & API-Routen',
         'app/Controllers' => 'Controller (Request-Handling, Service-Aufrufe, HTML/JSON)',
         'app/Controllers/AppearanceController.php' => 'CSP-konforme, Read-Only-fähige Auslieferung von storage/appearance/custom-scheme.css',

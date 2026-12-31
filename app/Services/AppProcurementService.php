@@ -79,6 +79,7 @@ class AppProcurementService
     private AppProcurementTestService $testService;
     private ClockInterface $clock;
     private string $storageBaseDir;
+    private ?string $contractAttachmentStorageDir;
     private ?EventDispatcher $eventDispatcher;
     private AppProcurementSlaService $slaService;
     private ?LocaleService $localeService;
@@ -97,6 +98,7 @@ class AppProcurementService
         ?EventDispatcher $eventDispatcher = null,
         ?AppProcurementSlaService $slaService = null,
         ?LocaleService $localeService = null,
+        ?string $contractAttachmentStorageDir = null,
     ) {
         $resolvedPdo = $pdo;
         if ($resolvedPdo === null) {
@@ -136,8 +138,11 @@ class AppProcurementService
             auditLogRepository: $this->auditLogRepository,
             localeService: $this->localeService,
         );
-        $this->storageBaseDir        = $storageBaseDir ?? dirname(__DIR__, 2) . '/storage/attachments/procurement';
-        $this->eventDispatcher       = $eventDispatcher;
+        $this->storageBaseDir               = $storageBaseDir ?? dirname(__DIR__, 2) . '/storage/attachments/procurement';
+        // Isolierte Tests mit eigenem $storageBaseDir schreiben kopierte Vertragsanhänge nicht in das Produktivverzeichnis storage/contract_attachments/.
+        $this->contractAttachmentStorageDir = $contractAttachmentStorageDir
+            ?? ($storageBaseDir !== null ? (rtrim($storageBaseDir, '/\\') . '/contract_attachments') : null);
+        $this->eventDispatcher              = $eventDispatcher;
         if ($this->eventDispatcher === null) {
             try {
                 $container = Container::getInstance();
@@ -2613,6 +2618,7 @@ class AppProcurementService
                                 pdo:                $this->pdo,
                                 auditLogRepository: $this->auditLogRepository,
                                 clock:              $this->clock,
+                                storageBaseDir:     $this->contractAttachmentStorageDir,
                             );
                             $categoryMap = [
                                 ProcurementDocumentCategory::AVV_GDPR->value             => \App\Enums\ContractDocumentCategory::AVV_GDPR,

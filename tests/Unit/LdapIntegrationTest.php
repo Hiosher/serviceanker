@@ -13,7 +13,6 @@ use App\DTOs\SaveLdapConfigDto;
 use App\DTOs\SaveLdapGroupMappingDto;
 use App\DTOs\TestLdapBindDto;
 use App\DTOs\TestLdapConnectionDto;
-use App\Enums\AuthSource;
 use App\Enums\LdapEncryption;
 use App\Enums\LdapSyncStatus;
 use App\Enums\UserRole;
@@ -126,11 +125,6 @@ final class LdapIntegrationTest
         $this->assertSame(636, LdapEncryption::LDAPS->defaultPort(), 'Port 636 für ldaps');
         $this->assertFalse(LdapEncryption::NONE->isSecure(), 'NONE ist ungesichert');
         $this->assertTrue(LdapEncryption::LDAPS->isSecure(), 'LDAPS ist gesichert');
-
-        $this->assertSame('local', AuthSource::LOCAL->value, 'AuthSource LOCAL');
-        $this->assertSame('ldap', AuthSource::LDAP->value, 'AuthSource LDAP');
-        $this->assertFalse(AuthSource::LOCAL->isExternal(), 'LOCAL ist intern');
-        $this->assertTrue(AuthSource::LDAP->isExternal(), 'LDAP ist extern');
 
         $this->assertSame('success', LdapSyncStatus::SUCCESS->value, 'LdapSyncStatus SUCCESS');
         $this->assertSame('warning', LdapSyncStatus::WARNING->value, 'LdapSyncStatus WARNING');

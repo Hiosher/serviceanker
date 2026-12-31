@@ -8,6 +8,15 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Geändert
+- **Konsolidierter CLI-Seeder-Einstiegspunkt (`cli/seed.php`, `BareMetalSetupService`, `docs/{,en/}hardening.md`):** Die vollständige CLI-Seeder-Logik wurde direkt aus der bisherigen Hilfsdatei `database/seeds/seed.php` in den kanonischen Einstiegspunkt `cli/seed.php` überführt (der dokumentierte Public-API-Aufruf `php cli/seed.php` samt allen Optionen und Exit-Codes bleibt vollständig unverändert); der obsolete Fallback auf `database/seeds/seed.php` in `BareMetalSetupService::initializeDatabase()` wurde bereinigt.
+
+### Behoben
+- **Isolierter Speicherpfad bei Vertragsanhangs-Übernahme in Tests (`AppProcurementService`):** `AppProcurementService` leitet ein explizit übergebenes `$storageBaseDir` (bzw. das neue optionale `$contractAttachmentStorageDir`) nun konsistent an den bei der Go-Live-Transition instanziierten `ContractAttachmentService` weiter, sodass isolierte Unit-Tests keine temporären `ctr_*.txt`-Dateien mehr im produktiven Projektverzeichnis `storage/contract_attachments/` hinterlassen.
+
+### Entfernt
+- **Nicht mehr benötigte Projektdateien & tote Code-Artefakte:** Entfernt wurden der nach der Tab-Zusammenführung in `/admin/change-templates` verwaiste View `views/admin/change_deployment_types/index.php` (inkl. ungenutztem `View`-Import in `DeploymentTypeController`), die ungenutzten Konfigurationsdateien `app/Config/app.php` und `app/Config/database.php`, das ungenutzte Favicon-Duplikat `public/favicon.svg` (`public/assets/favicon.svg` bleibt kanonisch), die konsolidierte Wrapper-Quelle `database/seeds/seed.php`, die im Produktivcode ungenutzten Klassen `app/DTOs/Scim/ScimPatchOperationDto.php`, `app/DTOs/Scim/ScimUserDto.php` und `app/Enums/AuthSource.php` (inkl. toter Imports, ungenutzter `enums.auth_source`-Sprachschlüssel in `lang/{de,en}/enums.php` und zugehöriger Test-Assertions), das ungenutzte Verzeichnis `storage/templates/` (inkl. `.gitignore`- und `BareMetalSetupService`-Eintrag) sowie die überflüssigen `.gitkeep`-Dateien in `database/migrations/` und `database/seeds/`.
+
 ---
 
 ## [1.6.0] – 2026-12-31

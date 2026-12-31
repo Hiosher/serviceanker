@@ -163,7 +163,6 @@ final class BareMetalSetupService
             'storage/logs',
             'storage/procurement_attachments',
             'storage/ssl',
-            'storage/templates',
             'storage/uploads',
             'var/run',
         ];
@@ -954,9 +953,6 @@ INI;
     {
         $migrateScript = $this->basePath . '/cli/migrate.php';
         $seedScript    = $this->basePath . '/cli/seed.php';
-        if (!file_exists($seedScript)) {
-            $seedScript = $this->basePath . '/database/seeds/seed.php';
-        }
 
         $resolvedLocale = $locale;
         if ($resolvedLocale === null || trim($resolvedLocale) === '') {

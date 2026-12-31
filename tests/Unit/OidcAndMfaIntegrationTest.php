@@ -11,7 +11,6 @@ use App\DTOs\OidcCallbackDto;
 use App\DTOs\OidcDiscoveryDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveOidcConfigDto;
-use App\Enums\AuthSource;
 use App\Enums\UserRole;
 use App\Exceptions\ValidationException;
 use App\Models\AuditLog;
@@ -75,7 +74,6 @@ final class OidcAndMfaIntegrationTest
     public function runAll(): void
     {
         $this->testStrictTypingAndDtoImmutability();
-        $this->testEnums();
         $this->testBase32EncodingAndDecoding();
         $this->testRfc6238TotpGenerationAndWindowVerification();
         $this->testOtpAuthUriAndSvgQrCodeGeneration();
@@ -123,15 +121,6 @@ final class OidcAndMfaIntegrationTest
         );
         $this->assert((new ReflectionClass($cbDto))->isReadOnly(), 'OidcCallbackDto muss readonly sein.');
         $this->assert($cbDto->code === 'auth-code-xyz', 'Code stimmt.');
-    }
-
-    private function testEnums(): void
-    {
-        $this->assert(AuthSource::LOCAL->value === 'local', 'AuthSource::LOCAL stimmt.');
-        $this->assert(AuthSource::LDAP->value === 'ldap', 'AuthSource::LDAP stimmt.');
-        $this->assert(AuthSource::OIDC->value === 'oidc', 'AuthSource::OIDC stimmt.');
-        $this->assert(AuthSource::OIDC->isExternal() === true, 'AuthSource::OIDC ist extern.');
-        $this->assert(AuthSource::LOCAL->isExternal() === false, 'AuthSource::LOCAL ist nicht extern.');
     }
 
     private function testBase32EncodingAndDecoding(): void

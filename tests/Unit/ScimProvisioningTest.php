@@ -12,8 +12,6 @@ use App\Core\Session;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\Scim\CreateScimGroupMappingDto;
 use App\DTOs\Scim\CreateScimTokenDto;
-use App\DTOs\Scim\ScimPatchOperationDto;
-use App\DTOs\Scim\ScimUserDto;
 use App\Enums\SystemModule;
 use App\Enums\UserRole;
 use App\Exceptions\NotFoundException;
@@ -194,29 +192,6 @@ final class ScimProvisioningTest
         $this->assertSame('SG-Admins', $mapDto->scimGroupName);
         $this->assertSame(1, $mapDto->targetRoleId);
         $this->assertSame(2, $mapDto->targetServiceCenterId);
-
-        $userDto = new ScimUserDto(
-            userName:   'john.doe@company.com',
-            externalId: 'ext-1234',
-            email:      'john.doe@company.com',
-            firstName:  'John',
-            lastName:   'Doe',
-            department: 'IT Infrastructure',
-            phone:      '+49 123 45678',
-            active:     true,
-            groups:     ['SG-Admins']
-        );
-        $this->assertTrue((new ReflectionClass($userDto))->isReadOnly(), 'ScimUserDto muss readonly sein');
-        $this->assertSame('ext-1234', $userDto->externalId);
-
-        $patchDto = new ScimPatchOperationDto(
-            op:    'replace',
-            path:  'active',
-            value: false
-        );
-        $this->assertTrue((new ReflectionClass($patchDto))->isReadOnly(), 'ScimPatchOperationDto muss readonly sein');
-        $this->assertSame('replace', $patchDto->op);
-        $this->assertSame(false, $patchDto->value);
     }
 
     private function testSystemModuleScimEnum(): void

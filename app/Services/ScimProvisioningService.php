@@ -9,8 +9,6 @@ use App\Core\SystemClock;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\Scim\CreateScimGroupMappingDto;
 use App\DTOs\Scim\CreateScimTokenDto;
-use App\DTOs\Scim\ScimPatchOperationDto;
-use App\DTOs\Scim\ScimUserDto;
 use App\Enums\SystemModule;
 use App\Enums\UserRole;
 use App\Exceptions\NotFoundException;

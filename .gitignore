@@ -39,8 +39,6 @@ serviceanker_grants.sql
 !/storage/procurement_attachments/.gitkeep
 /storage/ssl/*
 !/storage/ssl/.gitkeep
-/storage/templates/*
-!/storage/templates/.gitkeep
 /storage/uploads/*
 !/storage/uploads/.gitkeep
 /storage/*.lock
