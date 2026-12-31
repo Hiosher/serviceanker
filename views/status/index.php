@@ -118,7 +118,7 @@ $_brandHasAnyLogo     = $_brandHasCustomLight || $_brandHasCustomDark;
     <?php endif; ?>
 
     <!-- Übersicht der überwachten Dienste -->
-    <section class="card mb-lg">
+    <section class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="status_services">
         <div class="card-header flex-between">
             <h2><?= _e('portal.status_page.services_heading', ['count' => count($services)]) ?></h2>
         </div>
@@ -176,5 +176,10 @@ $_brandHasAnyLogo     = $_brandHasCustomLight || $_brandHasCustomDark;
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($services);
+        $tableFooterKey = 'status_services';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </section>
 </div>

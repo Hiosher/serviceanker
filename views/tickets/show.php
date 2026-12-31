@@ -1577,6 +1577,7 @@ if ($catalogItem !== null) {
                         <?php if (empty($ticketAuditLogs)): ?>
                             <p class="text-muted mb-none"><?= _e('tickets.show.audit_trail_empty') ?></p>
                         <?php else: ?>
+                            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="ticket_audit_trail" data-fs-title="<?= _e('tickets.show.audit_trail_heading') ?>">
                             <div class="table-responsive">
                                 <table class="table table-hover mb-none">
                                     <thead>
@@ -1608,6 +1609,12 @@ if ($catalogItem !== null) {
                                         <?php endforeach; ?>
                                     </tbody>
                                 </table>
+                            </div>
+                            <?php
+                            $tableFooterTotal = count($ticketAuditLogs);
+                            $tableFooterKey = 'ticket_audit_trail';
+                            require __DIR__ . '/../partials/table_footer.php';
+                            ?>
                             </div>
                         <?php endif; ?>
                     </div>

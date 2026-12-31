@@ -21,7 +21,7 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('admin.categories.count_badge', ['count' => count($categories)]) ?></span>
+        <span class="badge badge-neutral" data-vp-sync="count"><?= _e('admin.categories.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($categories)]) ?></span>
     </div>
     <?php if ($canManage): ?>
         <div class="page-toolbar-right action-group">
@@ -34,6 +34,9 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/admin/categories" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="filter_q"><?= _e('admin.categories.filter_search_label') ?></label>
             <input type="text" id="filter_q" name="q" class="form-control form-control-sm" placeholder="<?= _e('admin.categories.filter_search_ph') ?>" value="<?= e((string) $searchQuery) ?>">
@@ -78,7 +81,7 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
     </form>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
         <table class="table table-hover mb-none">
             <thead>
@@ -188,4 +191,8 @@ $hasActiveFilters = $selectedCenterId !== null || $selectedScope !== null || $se
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($categories);
+    require __DIR__ . '/../../partials/pagination.php';
+    ?>
 </div>

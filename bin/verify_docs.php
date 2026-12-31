@@ -586,6 +586,25 @@ $legacyInlineStyleCaps = [
     'views/tickets/show.php' => 266,
 ];
 
+// Explizite Ausnahmenliste für den 2-Stufen-Tabellenstandard (§ 5.4, F-129): Nicht-Listen-, Matrix-, Formular- & Mini-Tabellen
+$tableStandardAllowlist = array_flip([
+    'views/changes/calendar.php',
+    'views/admin/transitions/index.php',
+    'views/procurement/_test_matrix.php',
+    'views/data/template_form.php',
+    'views/data/import_wizard.php',
+    'views/admin/procurement_blueprints/form.php',
+    'views/profile/index.php',
+    'views/admin/user_edit.php',
+    'views/dashboard/index.php',
+]);
+
+// Strukturelle Sonderfälle (exklusiver Tab-Branch mit gemeinsamer Paginierungsleiste bzw. verschachtelte Inline-Diff-Tabelle in <td>)
+$tableStructuralDeltas = [
+    'views/admin/mail/index.php' => 1,
+    'views/cmdb/baseline_diff.php' => 1,
+];
+
 $viewIter = new RecursiveIteratorIterator(
     new RecursiveDirectoryIterator($rootDir . '/views', FilesystemIterator::SKIP_DOTS)
 );
@@ -802,6 +821,47 @@ foreach ($viewFiles as $viewPath) {
                     $reportedViewUndef[$utilTok] = true;
                     $guiViolations[] = "$relView: Undefinierte Utility-Klasse '$utilTok' – kein passender Selektor in public/assets/css/{main,components}.css (§ 4.3, GUI-08)";
                 }
+            }
+        }
+    }
+
+    // 11a-2. Verbindlicher 2-Stufen-Tabellenstandard (§ 5.4, F-129):
+    // Jede nicht-ausgenommene View mit <table> muss pagination.php (Stufe 1) oder table_footer.php (Stufe 2)
+    // samt Vollbild-/Viewport-Container-Marker nutzen und alle Datentabellen abdecken.
+    $tableTagCount = preg_match_all('/<table\b/i', $viewContent);
+    if ($tableTagCount > 0 && !isset($tableStandardAllowlist[$relView])) {
+        $pagIncludeCount = preg_match_all('/partials\/pagination\.php/', $viewContent);
+        $footerIncludeCount = preg_match_all('/partials\/table_footer\.php/', $viewContent);
+        $totalBars = $pagIncludeCount + $footerIncludeCount;
+        $hasTableContainer = str_contains($viewContent, 'data-table-fullscreen-card="true"')
+            || str_contains($viewContent, 'table_viewport_attrs(');
+        $structuralDelta = $tableStructuralDeltas[$relView] ?? 0;
+
+        if ($totalBars === 0) {
+            $guiViolations[] = "$relView: Datentabelle ohne zentrales Partial 'views/partials/pagination.php' (Stufe 1) oder 'views/partials/table_footer.php' (Stufe 2) gefunden (§ 5.4, F-129)";
+        } elseif (($totalBars + $structuralDelta) < $tableTagCount) {
+            $guiViolations[] = "$relView: Unvollständige Tabellenabdeckung ({$tableTagCount} <table>-Elemente, aber nur {$totalBars} Paginierungs-/Fußleisten-Partials, § 5.4, F-129)";
+        }
+        if (!$hasTableContainer) {
+            $guiViolations[] = "$relView: Fehlender Vollbild-/Viewport-Container-Marker (table_viewport_attrs() oder data-table-fullscreen-card=\"true\", § 5.4, F-129)";
+        }
+        if ($footerIncludeCount > 0) {
+            $tfTotalAssigns = preg_match_all('/\$tableFooterTotal\s*=/', $viewContent);
+            $tfKeyAssigns = preg_match_all('/\$tableFooterKey\s*=/', $viewContent);
+            if ($tfTotalAssigns < $footerIncludeCount || $tfKeyAssigns < $footerIncludeCount) {
+                $guiViolations[] = "$relView: Unvollständige table_footer.php-Variablen (\$tableFooterTotal/\$tableFooterKey für jedes Include erforderlich, § 5.4, F-129)";
+            }
+        }
+        if (preg_match_all('/data-fs-key="([^"]+)"/', $viewContent, $mFsKeys)) {
+            $seenFsKeys = [];
+            foreach ($mFsKeys[1] as $fsKeyVal) {
+                if (str_contains($fsKeyVal, '<?')) {
+                    continue;
+                }
+                if (isset($seenFsKeys[$fsKeyVal])) {
+                    $guiViolations[] = "$relView: Doppelter statischer data-fs-key='{$fsKeyVal}' in derselben View (§ 5.4, F-121/F-129)";
+                }
+                $seenFsKeys[$fsKeyVal] = true;
             }
         }
     }

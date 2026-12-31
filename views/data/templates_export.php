@@ -25,6 +25,9 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/data/templates/export" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="filter_domain"><?= _e('admin_templates.data.common.filter_domain') ?></label>
             <select id="filter_domain" name="domain" class="form-control form-control-sm" data-submit-on-change="true">
@@ -43,7 +46,7 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
     </form>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-body">
 
         <?php if (empty($templates)): ?>
@@ -109,4 +112,8 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
             </div>
         <?php endif; ?>
     </div>
+    <?php
+    $paginationItemCount = count($templates);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>

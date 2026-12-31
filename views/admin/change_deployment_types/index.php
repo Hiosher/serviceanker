@@ -16,7 +16,7 @@ $canManage = (
 ) && !is_revisor();
 $csrfToken = \App\Core\Session::getCsrfToken();
 ?>
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="admin_change_deployment_types">
     <div class="card-header flex-between">
         <span class="badge badge-neutral"><?= _e('admin_templates.deployment_types.index.count_badge', ['count' => count($deploymentTypes)]) ?></span>
         <div class="action-group">
@@ -108,6 +108,11 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 </tbody>
             </table>
     </div>
+    <?php
+    $tableFooterTotal = count($deploymentTypes);
+    $tableFooterKey = 'admin_change_deployment_types';
+    require __DIR__ . '/../../partials/table_footer.php';
+    ?>
 </div>
 
 <?php if ($canManage): ?>

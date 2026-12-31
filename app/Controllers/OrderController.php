@@ -8,6 +8,8 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
+use App\Enums\IrmQueueStatus;
 use App\Enums\SystemModule;
 use App\Repositories\ChangeManagementRepository;
 use App\Repositories\ChangeWorkflowRepository;
@@ -45,24 +47,18 @@ final readonly class OrderController
         $isReadOnlyRevisor = Session::isReadOnlyRevisor();
         $requestedTab      = (string) $request->query('tab', 'my-orders');
 
-        $userEntitlements  = [];
-        $pendingQueueItems = [];
-        $myChanges         = [];
+        $userEntitlements      = [];
+        $userEntitlementsTotal = 0;
+        $entitlementsPagination = null;
+        $pendingQueueItems     = [];
+        $pendingQueueTotal     = 0;
+        $queuePagination       = null;
+        $myChanges             = [];
+        $myChangesTotal        = 0;
+        $myChangesPagination   = null;
 
         $canFulfill = !$isReadOnlyRevisor
             && ($roleSlug === 'admin' || Session::hasPermission('irm.fulfillment.process'));
-
-        if ($isIrmEnabled && $this->irmRepository !== null) {
-            $userEntitlements = $this->irmRepository->findUserEntitlements($userId);
-
-            if ($canFulfill) {
-                $pendingQueueItems = $this->irmRepository->findPendingQueueItems(50);
-            }
-        }
-
-        if ($isChangeEnabled && $this->changeRepository !== null) {
-            $myChanges = $this->changeRepository->listChanges(requesterId: $userId, limit: 25);
-        }
 
         $approvalHub = $this->approvalHubService ?? new ApprovalHubService(
             moduleService:            $moduleService,
@@ -91,6 +87,64 @@ final readonly class OrderController
         }
         $activeTab = in_array($requestedTab, $allowedTabs, true) ? $requestedTab : 'my-orders';
 
+        if ($isChangeEnabled && $this->changeRepository !== null) {
+            $myChangesTotal = $this->changeRepository->countChanges(requesterId: $userId);
+            if ($activeTab === 'my-orders' && $myChangesTotal > 0) {
+                $myChangesPagination = PaginationDto::fromRequest(
+                    request:         $request,
+                    totalItems:      $myChangesTotal,
+                    basePath:        '/orders',
+                    queryParams:     ['tab' => 'my-orders'],
+                    pageParam:       'changes_page',
+                    perPageParam:    'changes_per_page',
+                    fragment:        'orders-my-changes',
+                );
+                $myChanges = $this->changeRepository->listChanges(
+                    requesterId: $userId,
+                    limit:       $myChangesPagination->limit(),
+                    offset:      $myChangesPagination->offset(),
+                );
+            }
+        }
+
+        if ($isIrmEnabled && $this->irmRepository !== null) {
+            $allUserEntitlements = $this->irmRepository->findUserEntitlements($userId);
+            $userEntitlementsTotal = count($allUserEntitlements);
+            if ($activeTab === 'my-orders') {
+                $pagedEntitlements = PaginationDto::paginateArray(
+                    allItems:        $allUserEntitlements,
+                    request:         $request,
+                    basePath:        '/orders',
+                    queryParams:     ['tab' => 'my-orders'],
+                    autoModeEnabled: $myChangesTotal === 0,
+                    viewportKey:     'orders_my_entitlements',
+                );
+                $userEntitlements = $pagedEntitlements['items'];
+                $entitlementsPagination = $pagedEntitlements['pagination'];
+            } else {
+                $userEntitlements = $allUserEntitlements;
+            }
+
+            if ($canFulfill) {
+                $pendingQueueTotal = $this->irmRepository->countQueueItems(IrmQueueStatus::PENDING);
+                if ($activeTab === 'queue') {
+                    $queuePagination = PaginationDto::fromRequest(
+                        request:         $request,
+                        totalItems:      $pendingQueueTotal,
+                        basePath:        '/orders',
+                        queryParams:     ['tab' => 'queue'],
+                        autoModeEnabled: true,
+                        viewportKey:     'orders_queue',
+                    );
+                    $pendingQueueItems = $this->irmRepository->findAllQueueItems(
+                        status: IrmQueueStatus::PENDING,
+                        limit:  $queuePagination->limit(),
+                        offset: $queuePagination->offset(),
+                    );
+                }
+            }
+        }
+
         View::render('orders/index', [
             'pageTitle'                  => $activeTab === 'approvals'
                 ? Translator::trans('navigation.items.my_approvals')
@@ -104,9 +158,15 @@ final readonly class OrderController
             'canReview'                  => $canReview,
             'canFulfill'                 => $canFulfill,
             'userEntitlements'           => $userEntitlements,
+            'userEntitlementsTotal'      => $userEntitlementsTotal,
+            'entitlementsPagination'     => $entitlementsPagination,
             'pendingQueueItems'          => $pendingQueueItems,
+            'pendingQueueTotal'          => $pendingQueueTotal,
+            'queuePagination'            => $queuePagination,
             'campaigns'                  => $approvalSummary->irmCampaigns,
             'myChanges'                  => $myChanges,
+            'myChangesTotal'             => $myChangesTotal,
+            'myChangesPagination'        => $myChangesPagination,
             'pendingTicketApprovals'     => $approvalSummary->ticketApprovals,
             'pendingChangeApprovals'     => $approvalSummary->changeApprovals,
             'pendingProcurementRequests' => $approvalSummary->procurementRequests,

@@ -91,6 +91,7 @@ $stateJson = (string) json_encode(
 
         <!-- Tab 1: Service-Center -->
         <div id="tab-sc-centers" class="adm-sc-tab-panel<?= $activeTab === 'centers' ? ' active' : '' ?>" role="tabpanel">
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="admin_service_centers" data-fs-title="<?= _e('admin.service_centers.tab_centers') ?>">
             <div class="table-responsive">
                 <table class="table table-hover mb-none">
                     <thead>
@@ -298,11 +299,17 @@ $stateJson = (string) json_encode(
                     </tbody>
                 </table>
             </div>
+            <?php
+            $tableFooterTotal = count($centers);
+            $tableFooterKey = 'admin_service_centers';
+            require __DIR__ . '/../../partials/table_footer.php';
+            ?>
+            </div>
         </div>
 
         <!-- Tab 2: Benutzerdefinierte Gruppen -->
         <div id="tab-sc-groups" class="adm-sc-tab-panel<?= $activeTab === 'groups' ? ' active' : '' ?>" role="tabpanel">
-            <div class="adm-sc-groups-toolbar">
+            <div class="adm-sc-groups-toolbar" data-fs-filter-target="admin_sc_groups">
                 <div class="adm-sc-groups-search">
                     <input type="search"
                            id="sc-groups-filter-input"
@@ -312,6 +319,7 @@ $stateJson = (string) json_encode(
                 </div>
             </div>
 
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="admin_sc_groups" data-fs-title="<?= _e('admin.service_centers.tab_groups') ?>" data-table-live-count="true">
             <div class="table-responsive">
                 <table class="table table-hover mb-none" id="sc-groups-table">
                     <thead>
@@ -379,12 +387,19 @@ $stateJson = (string) json_encode(
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
-                            <tr id="sc-groups-no-match-row" class="is-hidden">
+                            <tr id="sc-groups-no-match-row" class="is-hidden" data-empty-row="true">
                                 <td colspan="4" class="empty-cell"><?= _e('admin.service_centers.groups_no_match') ?></td>
                             </tr>
                         <?php endif; ?>
                     </tbody>
                 </table>
+            </div>
+            <?php
+            $tableFooterTotal = count($customGroups);
+            $tableFooterKey = 'admin_sc_groups';
+            $tableFooterLiveCount = true;
+            require __DIR__ . '/../../partials/table_footer.php';
+            ?>
             </div>
         </div>
     </section>

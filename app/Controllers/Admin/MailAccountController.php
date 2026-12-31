@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\DTOs\SaveMailAccountDto;
 use App\Enums\MailAuthCheckMode;
 use App\Enums\MailPostProcessAction;
@@ -28,12 +29,21 @@ final readonly class MailAccountController
     public function index(Request $request): void
     {
         if ($request->has('legacy')) {
-            $accounts       = $this->mailAccountService->getAllAccounts();
+            $allAccounts    = $this->mailAccountService->getAllAccounts();
+            $pagedAccounts  = PaginationDto::paginateArray(
+                allItems:        $allAccounts,
+                request:         $request,
+                basePath:        '/admin/mail-accounts',
+                queryParams:     ['legacy' => '1'],
+                autoModeEnabled: true,
+                viewportKey:     'admin_mail_accounts',
+            );
             $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
 
             View::render('admin/mail_accounts/index', [
                 'pageTitle'      => Translator::trans('emails.admin.accounts_page_title'),
-                'accounts'       => $accounts,
+                'accounts'       => $pagedAccounts['items'],
+                'pagination'     => $pagedAccounts['pagination'],
                 'serviceCenters' => $serviceCenters,
             ]);
             return;

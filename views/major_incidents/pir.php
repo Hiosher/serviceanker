@@ -116,10 +116,11 @@ $hasCloseForm = $canClose && !$mi->isClosed();
     </div>
 
     <!-- Krisenteam (Swarm Responders) -->
-    <div style="margin-bottom:2rem;">
+    <div class="table-fs-subpanel" style="margin-bottom:2rem;" data-table-fullscreen-card="true" data-fs-key="pir_responders" data-fs-title="<?= _e('problems.major_incidents.pir.section_team') ?>">
         <h3 class="pir-section-title">
             <?= _e('problems.major_incidents.pir.section_team') ?>
         </h3>
+        <div class="table-responsive">
         <table class="table table-hover" style="font-size:0.88rem;">
             <thead>
                 <tr>
@@ -144,6 +145,12 @@ $hasCloseForm = $canClose && !$mi->isClosed();
                 <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
+        <?php
+        $tableFooterTotal = count($responders);
+        $tableFooterKey = 'pir_responders';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
     <!-- Zusammenfassung & Root Cause -->
@@ -206,10 +213,11 @@ $hasCloseForm = $canClose && !$mi->isClosed();
     <?php endif; ?>
 
     <!-- Chronologischer Krisen-Zeitstrahl -->
-    <div style="margin-bottom:1rem;">
+    <div class="table-fs-subpanel" style="margin-bottom:1rem;" data-table-fullscreen-card="true" data-fs-key="pir_timeline" data-fs-title="<?= _e('problems.major_incidents.pir.section_timeline') ?>">
         <h3 class="pir-section-title">
             <?= _e('problems.major_incidents.pir.section_timeline') ?>
         </h3>
+        <div class="table-responsive">
         <table class="table table-hover" style="font-size:0.85rem;">
             <thead>
                 <tr>
@@ -236,6 +244,12 @@ $hasCloseForm = $canClose && !$mi->isClosed();
                 <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
+        <?php
+        $tableFooterTotal = count($timeline);
+        $tableFooterKey = 'pir_timeline';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
     <!-- Revisionsvermerk Fußzeile -->

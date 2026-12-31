@@ -29,7 +29,7 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
 ?>
 
 <?php if (!empty($pendingGrants)): ?>
-    <section class="card mb-lg adm-rbac-pending-card">
+    <section class="card mb-lg adm-rbac-pending-card" data-table-fullscreen-card="true" data-fs-key="admin_roles_pending_grants">
         <div class="card-header flex-between">
             <h2 class="adm-rbac-heading-icon">
                 <?= svg_icon('shield') ?> <?= _e('admin.roles.pending.heading', ['count' => count($pendingGrants)]) ?>
@@ -136,10 +136,15 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($pendingGrants);
+        $tableFooterKey = 'admin_roles_pending_grants';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </section>
 <?php endif; ?>
 
-<section class="card">
+<section class="card" data-table-fullscreen-card="true" data-fs-key="admin_roles_list">
     <div class="card-header flex-between">
         <span class="badge badge-neutral"><?= _e('admin.roles.count_badge', ['count' => count($roles)]) ?></span>
         <div class="action-group">
@@ -271,6 +276,11 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                 </tbody>
             </table>
     </div>
+    <?php
+    $tableFooterTotal = count($roles);
+    $tableFooterKey = 'admin_roles_list';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </section>
 
 <?php if ($canManageRoles): ?>

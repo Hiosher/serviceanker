@@ -50,7 +50,7 @@ $canManageChangeTemplates = !is_revisor() && (\App\Core\Session::hasPermission('
 
 <?php if ($activeTab === 'deployment-types'): ?>
     <!-- Reiter 2: Ausbringungstypen -->
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_change_tpl_deployment_types">
         <div class="card-body">
             <?php if (empty($deploymentTypes)): ?>
                 <div class="empty-state">
@@ -122,6 +122,11 @@ $canManageChangeTemplates = !is_revisor() && (\App\Core\Session::hasPermission('
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $tableFooterTotal = count($deploymentTypes);
+                $tableFooterKey = 'admin_change_tpl_deployment_types';
+                require __DIR__ . '/../../partials/table_footer.php';
+                ?>
             <?php endif; ?>
         </div>
     </div>
@@ -223,7 +228,7 @@ $canManageChangeTemplates = !is_revisor() && (\App\Core\Session::hasPermission('
     <?php endif; ?>
 <?php else: ?>
     <!-- Reiter 1: Change-Vorlagen -->
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_change_templates">
         <div class="card-body">
             <?php if (empty($templates)): ?>
                 <div class="empty-state">
@@ -298,6 +303,11 @@ $canManageChangeTemplates = !is_revisor() && (\App\Core\Session::hasPermission('
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $tableFooterTotal = count($templates);
+                $tableFooterKey = 'admin_change_templates';
+                require __DIR__ . '/../../partials/table_footer.php';
+                ?>
             <?php endif; ?>
         </div>
     </div>

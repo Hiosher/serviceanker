@@ -43,7 +43,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
 <div id="admin-canned-responses-root">
     <div class="page-toolbar">
         <div class="page-toolbar-left">
-            <span class="badge badge-neutral"><?= _e('admin_templates.canned_responses.index.count_badge', ['count' => count($cannedResponses)]) ?></span>
+            <span class="badge badge-neutral"><?= _e('admin_templates.canned_responses.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($cannedResponses)]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
             <?php if ($canViewMacros): ?>
@@ -61,6 +61,9 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
 
     <section class="card filter-card mb-lg">
         <form method="get" action="/admin/canned-responses" class="filter-bar">
+            <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+                <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+            <?php endif; ?>
             <div class="form-group filter-field-search">
                 <label for="filter-q"><?= _e('admin_templates.canned_responses.index.filter_search_label') ?></label>
                 <input type="text" id="filter-q" name="q" class="form-control form-control-sm"
@@ -100,7 +103,7 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
         </form>
     </section>
 
-    <section class="card">
+    <section class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
 
                 <div class="table-responsive">
                     <table class="table table-hover mb-none">
@@ -195,6 +198,10 @@ $hasActiveFilters = !empty($searchQuery) || $selectedCenterId !== null || !empty
                         </tbody>
                     </table>
         </div>
+        <?php
+        $paginationItemCount = count($cannedResponses);
+        require __DIR__ . '/../../partials/pagination.php';
+        ?>
     </section>
 
     <?php if ($canCreateNew): ?>

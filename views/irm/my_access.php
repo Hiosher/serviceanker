@@ -37,12 +37,12 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
 </div>
 
 <div class="irm-my-access-grid">
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="irm_my_positions">
         <div class="card-header">
             <h2><?= _e('irm.my_access.positions_heading', ['count' => count($userPositions)]) ?></h2>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('irm.my_access.col_position') ?></th>
@@ -75,14 +75,19 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($userPositions);
+        $tableFooterKey = 'irm_my_positions';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
-    <div class="card">
+    <div id="my-access-entitlements" class="card" data-table-fullscreen-card="true" data-fs-key="my-access-entitlements">
         <div class="card-header">
-            <h2><?= _e('irm.my_access.entitlements_heading', ['count' => count($userEntitlements)]) ?></h2>
+            <h2><?= _e('irm.my_access.entitlements_heading', ['count' => isset($entitlementsPagination) && $entitlementsPagination instanceof \App\DTOs\PaginationDto ? $entitlementsPagination->totalItems : count($userEntitlements)]) ?></h2>
         </div>
         <div class="table-responsive">
-            <table class="table table-hover">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('irm.common.col_ci') ?></th>
@@ -128,6 +133,11 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                 </tbody>
             </table>
         </div>
+        <?php
+        $pagination = $entitlementsPagination ?? null;
+        $paginationItemCount = count($userEntitlements);
+        require __DIR__ . '/../partials/pagination.php';
+        ?>
     </div>
 </div>
 
@@ -181,10 +191,12 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
         $canViewActualImports = \App\Core\Session::hasPermission('irm.target_systems.import') || \App\Core\Session::hasPermission('irm.audit.view');
         $canViewQueue = \App\Core\Session::hasPermission('irm.fulfillment.process') || \App\Core\Session::hasPermission('irm.audit.view');
 
-        $renderCiTable = static function (array $items, string $roleKey, string $emptyMessage) use ($canViewCmdb, $canViewCert, $canViewActualImports, $canViewQueue): void {
+        $renderCiTable = static function (array $items, string $roleKey, string $emptyMessage, string $tabTitle) use ($canViewCmdb, $canViewCert, $canViewActualImports, $canViewQueue): void {
+            $subFsKey = 'irm_my_ci_' . $roleKey;
         ?>
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="<?= e($subFsKey) ?>" data-fs-title="<?= e($tabTitle) ?>">
             <div class="table-responsive">
-                <table class="table table-hover">
+                <table class="table table-hover mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('irm.my_access.ci_col_id_name') ?></th>
@@ -269,18 +281,24 @@ $uniqueCount = (int) ($responsibleCis['unique_ci_count'] ?? 0);
                     </tbody>
                 </table>
             </div>
+            <?php
+            $tableFooterTotal = count($items);
+            $tableFooterKey = $subFsKey;
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
+            </div>
         <?php }; ?>
 
         <div id="tab-business-owner" class="ci-tab-content <?= $activeTab === 'business_owner' ? 'active' : '' ?>">
-            <?php $renderCiTable($boList, 'business_owner', __('irm.my_access.ci_empty_business_owner')); ?>
+            <?php $renderCiTable($boList, 'business_owner', __('irm.my_access.ci_empty_business_owner'), __('irm.my_access.tab_business_owner')); ?>
         </div>
 
         <div id="tab-technical-owner" class="ci-tab-content <?= $activeTab === 'technical_owner' ? 'active' : '' ?>">
-            <?php $renderCiTable($toList, 'technical_owner', __('irm.my_access.ci_empty_technical_owner')); ?>
+            <?php $renderCiTable($toList, 'technical_owner', __('irm.my_access.ci_empty_technical_owner'), __('irm.my_access.tab_technical_owner')); ?>
         </div>
 
         <div id="tab-access-manager" class="ci-tab-content <?= $activeTab === 'access_manager' ? 'active' : '' ?>">
-            <?php $renderCiTable($amList, 'access_manager', __('irm.my_access.ci_empty_access_manager')); ?>
+            <?php $renderCiTable($amList, 'access_manager', __('irm.my_access.ci_empty_access_manager'), __('irm.my_access.tab_access_manager')); ?>
         </div>
     <?php endif; ?>
 </div>

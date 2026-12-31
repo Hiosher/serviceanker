@@ -10,6 +10,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\Macro\CreateCannedResponseDto;
 use App\DTOs\Macro\UpdateCannedResponseDto;
+use App\DTOs\PaginationDto;
 use App\Enums\UserRole;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\NotFoundException;
@@ -78,16 +79,29 @@ final readonly class CannedResponseAdminController
             }
         }
 
-        $cannedResponses = $this->cannedResponseService->listAll(
+        $allCannedResponses = $this->cannedResponseService->listAll(
             serviceCenterId: $serviceCenterId,
             category:        $categoryFilter,
             searchQuery:     $searchQuery,
             onlyActive:      false,
         );
+        $pagedCannedResponses = PaginationDto::paginateArray(
+            allItems:        $allCannedResponses,
+            request:         $request,
+            basePath:        '/admin/canned-responses',
+            queryParams:     [
+                'service_center_id' => $serviceCenterId !== null ? (string) $serviceCenterId : '',
+                'category'          => $categoryFilter ?? '',
+                'q'                 => $searchQuery ?? '',
+            ],
+            autoModeEnabled: true,
+            viewportKey:     'admin_canned_responses',
+        );
 
         View::render('admin/canned_responses/index', [
             'pageTitle'           => Translator::trans('admin_templates.page_titles.canned_responses_index'),
-            'cannedResponses'     => $cannedResponses,
+            'cannedResponses'     => $pagedCannedResponses['items'],
+            'pagination'          => $pagedCannedResponses['pagination'],
             'categories'          => $this->cannedResponseService->listCategories(),
             'serviceCenters'      => $serviceCenters,
             'placeholders'        => $this->cannedResponseService->getSupportedPlaceholders(),

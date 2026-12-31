@@ -16,7 +16,12 @@ $ciTypes = $ciTypes ?? \App\Enums\CiType::cases();
 $canManage = Session::hasPermission('webhook.manage') && !is_revisor();
 $newMonitoringToken = Session::getFlash('new_monitoring_token');
 $csrfToken = Session::getCsrfToken();
-$activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
+$activeTab = isset($initialActiveTab) && is_string($initialActiveTab)
+    ? $initialActiveTab
+    : ($queueFilter !== '' ? 'queue-tab' : 'sub-tab');
+$queueTotalCount = isset($queuePagination) && $queuePagination instanceof \App\DTOs\PaginationDto
+    ? $queuePagination->totalItems
+    : count($queueItems);
 ?>
 <div id="webhooks-admin-root" data-admin-integrations="true" data-initial-tab="<?= e($activeTab) ?>">
     <div class="page-toolbar">
@@ -73,13 +78,13 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                 role="tab"
                 data-wh-tab="queue-tab"
                 aria-selected="<?= $activeTab === 'queue-tab' ? 'true' : 'false' ?>">
-            <?= svg_icon('list') ?> <?= _e('admin_settings.webhooks.tab_queue', ['count' => count($queueItems)]) ?>
+            <?= svg_icon('list') ?> <?= _e('admin_settings.webhooks.tab_queue', ['count' => $queueTotalCount]) ?>
         </button>
     </div>
 
     <!-- Tab 1: Ausgehende Webhook-Abonnements -->
     <div id="sub-tab" class="adm-wh-tab-pane<?= $activeTab === 'sub-tab' ? '' : ' is-hidden' ?>">
-        <div class="card mb-lg">
+        <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_webhooks_subs">
             <div class="card-header flex-between">
                 <h3><?= _e('admin_settings.webhooks.subscriptions_heading') ?></h3>
                 <div class="action-group">
@@ -192,13 +197,18 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                         </table>
                     </div>
             </div>
+            <?php
+            $tableFooterTotal = count($subscriptions);
+            $tableFooterKey = 'admin_webhooks_subs';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
         </div>
     </div>
 
     <!-- Tab 2: Eingehende Monitoring-Trigger & REST-Tokens -->
     <div id="token-tab" class="adm-wh-tab-pane is-hidden">
         <div class="form-stack mb-lg">
-            <div class="card">
+            <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_webhooks_tokens">
                 <div class="card-header flex-between">
                     <h3><?= _e('admin_settings.webhooks.tokens_heading') ?></h3>
                     <div class="action-group">
@@ -293,6 +303,11 @@ $activeTab = $queueFilter !== '' ? 'queue-tab' : 'sub-tab';
                         </table>
                     </div>
                 </div>
+                <?php
+                $tableFooterTotal = count($tokens);
+                $tableFooterKey = 'admin_webhooks_tokens';
+                require __DIR__ . '/../partials/table_footer.php';
+                ?>
             </div>
 
             <div class="card">
@@ -321,14 +336,14 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
 
     <!-- Tab 3: Webhook-Warteschlange & Protokoll -->
     <div id="queue-tab" class="adm-wh-tab-pane<?= $activeTab === 'queue-tab' ? '' : ' is-hidden' ?>">
-        <div class="card">
+        <div class="card" data-table-fullscreen-card="true" data-fs-key="<?= e(isset($queuePagination) && $queuePagination instanceof \App\DTOs\PaginationDto ? $queuePagination->fullscreenKey() : 'queue-tab') ?>">
             <div class="card-header flex-between">
                 <h3><?= _e('admin_settings.webhooks.queue_heading') ?></h3>
                 <div class="action-group">
-                    <a href="/admin/webhooks?queue_status=" class="btn btn-sm <?= $queueFilter === '' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_all') ?></a>
-                    <a href="/admin/webhooks?queue_status=queued" class="btn btn-sm <?= $queueFilter === 'queued' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_queued') ?></a>
-                    <a href="/admin/webhooks?queue_status=failed" class="btn btn-sm <?= $queueFilter === 'failed' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_failed') ?></a>
-                    <a href="/admin/webhooks?queue_status=success" class="btn btn-sm <?= $queueFilter === 'success' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_success') ?></a>
+                    <a href="/admin/webhooks?tab=queue&amp;queue_status=" class="btn btn-sm <?= $queueFilter === '' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_all') ?></a>
+                    <a href="/admin/webhooks?tab=queue&amp;queue_status=queued" class="btn btn-sm <?= $queueFilter === 'queued' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_queued') ?></a>
+                    <a href="/admin/webhooks?tab=queue&amp;queue_status=failed" class="btn btn-sm <?= $queueFilter === 'failed' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_failed') ?></a>
+                    <a href="/admin/webhooks?tab=queue&amp;queue_status=success" class="btn btn-sm <?= $queueFilter === 'success' ? 'btn-secondary' : 'btn-outline' ?>"><?= _e('admin_settings.webhooks.filter_success') ?></a>
                 </div>
             </div>
             <div class="card-body p-none">
@@ -408,6 +423,11 @@ Headers: X-API-Key: &lt;TOKEN&gt; | Content-Type: application/json</pre>
                     </table>
                 </div>
             </div>
+            <?php
+            $pagination = $queuePagination ?? null;
+            $paginationItemCount = count($queueItems);
+            require __DIR__ . '/../partials/pagination.php';
+            ?>
         </div>
     </div>
 

@@ -67,8 +67,11 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
         </div>
     </div>
 
-    <div class="card filter-card mb-lg">
+    <div class="card filter-card mb-lg" data-fs-filter-target="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'cmdb_health') ?>">
         <form method="get" action="/cmdb/health" class="filter-bar">
+            <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+                <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+            <?php endif; ?>
             <div class="form-group filter-field">
                 <label for="cmdb-health-filter-severity"><?= _e('cmdb.health.col_severity') ?></label>
                 <select id="cmdb-health-filter-severity" name="severity" class="form-control form-control-sm" data-submit-on-change="true">
@@ -241,7 +244,7 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" data-table-fullscreen-card="true" data-fs-key="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'cmdb_health') ?>">
             <div class="card-header">
                 <h3><?= _e('cmdb.health.violations_heading') ?></h3>
             </div>
@@ -297,6 +300,10 @@ $canFixCi = !is_revisor() && (\App\Core\Session::hasPermission('cmdb.manage') ||
                     </tbody>
                 </table>
             </div>
+            <?php
+            $paginationItemCount = count($violations);
+            require __DIR__ . '/../partials/pagination.php';
+            ?>
         </div>
     </div>
 

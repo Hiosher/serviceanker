@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Fach- & Admin-Module bedarfsgesteuert nach DOM-Markern nachladen
     if (
         document.querySelector(
-            '[data-table-viewport="true"], [data-table-fullscreen-card="true"], [data-table-fullscreen-toggle="true"]'
+            '[data-table-viewport="true"], [data-table-fullscreen-card="true"], [data-table-fullscreen-toggle="true"], [data-table-footer-bar="true"]'
         )
     ) {
         importModule('./modules/table_viewport.js').then((m) => m.initTableViewport());

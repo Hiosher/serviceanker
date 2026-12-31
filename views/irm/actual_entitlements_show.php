@@ -32,7 +32,7 @@ declare(strict_types=1);
             </div>
             <div class="irm-snapshot-kpis">
                 <div>
-                    <div class="irm-snapshot-kpi-val"><?= (int) count($items) ?></div>
+                    <div class="irm-snapshot-kpi-val"><?= (int) (isset($totalItems) ? $totalItems : count($items)) ?></div>
                     <small class="text-muted"><?= _e('irm.actual_show.kpi_rows') ?></small>
                 </div>
                 <div>
@@ -48,13 +48,13 @@ declare(strict_types=1);
     </div>
 </div>
 
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'irm_snapshot_items') ?>">
     <div class="card-header">
-        <h2><?= _e('irm.actual_show.list_heading', ['count' => count($items)]) ?></h2>
+        <h2><?= _e('irm.actual_show.list_heading', ['count' => isset($totalItems) ? (int) $totalItems : count($items)]) ?></h2>
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('irm.actual_show.col_raw_user') ?></th>
@@ -105,4 +105,8 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($items);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>

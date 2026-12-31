@@ -722,7 +722,11 @@ final readonly class PaginationDto
         return $clean;
     }
 
-    private static function sanitizeFullscreenKey(string $key): string
+    /**
+     * Normalisiert einen beliebigen Tabellenschlüssel auf einen strikt sicheren Vollbild-Key (`^[a-z0-9_-]{1,64}$`).
+     * Wird zentral sowohl für paginierte Tabellen (F-121) als auch für Stufe-2-Fußleisten (F-129) genutzt.
+     */
+    public static function sanitizeFullscreenKey(string $key): string
     {
         $clean = strtolower(trim($key));
         $clean = (string) preg_replace('/[^a-z0-9_-]+/', '_', $clean);

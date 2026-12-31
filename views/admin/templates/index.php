@@ -19,7 +19,7 @@ $csrfToken = Session::getCsrfToken();
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left">
-        <span class="badge badge-neutral"><?= _e('admin_templates.templates.index.count_badge', ['count' => count($templates)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('admin_templates.templates.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($templates)]) ?></span>
     </div>
     <?php if ($canManage || $canManageChangeTemplates): ?>
         <div class="page-toolbar-right action-group">
@@ -42,6 +42,9 @@ $csrfToken = Session::getCsrfToken();
 
 <div class="card filter-card mb-lg">
     <form method="get" action="/admin/templates" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="filter_type"><?= _e('admin_templates.templates.index.filter_type_label') ?></label>
             <select id="filter_type" name="type" class="form-control form-control-sm" data-submit-on-change="true">
@@ -81,7 +84,7 @@ $csrfToken = Session::getCsrfToken();
     </form>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-body">
         <div class="table-responsive">
             <table class="table table-hover mb-none">
@@ -226,4 +229,8 @@ $csrfToken = Session::getCsrfToken();
             </table>
         </div>
     </div>
+    <?php
+    $paginationItemCount = count($templates);
+    require __DIR__ . '/../../partials/pagination.php';
+    ?>
 </div>

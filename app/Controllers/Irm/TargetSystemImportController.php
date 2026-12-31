@@ -80,14 +80,28 @@ final readonly class TargetSystemImportController
         $ciIdRaw = $request->input('ci_id');
         $ciId = ($ciIdRaw !== null && $ciIdRaw !== '') ? (int) $ciIdRaw : null;
 
-        $templates = $this->targetSystemService->getTemplates($ciId);
+        $canManage = !Session::isReadOnlyRevisor() && (
+            Session::hasPermission('irm.target_systems.import')
+            || Session::hasPermission('irm.admin')
+        );
+
+        $allTemplates = $this->targetSystemService->getTemplates($ciId);
+        $pagedTemplates = PaginationDto::paginateArray(
+            allItems:        $allTemplates,
+            request:         $request,
+            basePath:        '/irm/actual-entitlements/templates',
+            queryParams:     ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+            autoModeEnabled: !$canManage,
+            viewportKey:     'irm_actual_templates',
+        );
         $cis = $this->cmdbRepository->findAll();
 
         View::render('irm/actual_entitlements_templates', [
-            'templates' => $templates,
-            'cis'       => $cis,
-            'ciId'      => $ciId,
-            'pageTitle' => Translator::trans('irm.page_titles.actual_entitlements_templates'),
+            'templates'    => $pagedTemplates['items'],
+            'pagination'   => $pagedTemplates['pagination'],
+            'cis'          => $cis,
+            'ciId'         => $ciId,
+            'pageTitle'    => Translator::trans('irm.page_titles.actual_entitlements_templates'),
             'activeSubTab' => 'templates',
         ]);
     }
@@ -351,12 +365,19 @@ final readonly class TargetSystemImportController
             return;
         }
 
-        $items = $this->targetSystemRepo->findSnapshotItems($snapshotId);
+        $allItems = $this->targetSystemRepo->findSnapshotItems($snapshotId);
+        $pagedItems = PaginationDto::paginateArray(
+            allItems: $allItems,
+            request:  $request,
+            basePath: '/irm/actual-entitlements/' . $snapshotId,
+        );
 
         View::render('irm/actual_entitlements_show', [
-            'snapshot'  => $snapshot,
-            'items'     => $items,
-            'pageTitle' => Translator::trans('irm.page_titles.actual_entitlements_show', [
+            'snapshot'   => $snapshot,
+            'items'      => $pagedItems['items'],
+            'pagination' => $pagedItems['pagination'],
+            'totalItems' => count($allItems),
+            'pageTitle'  => Translator::trans('irm.page_titles.actual_entitlements_show', [
                 'name' => $snapshot->name,
                 'ci'   => (string) ($snapshot->ciName ?? ''),
             ]),

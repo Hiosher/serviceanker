@@ -57,8 +57,11 @@ $hasActiveFilters = $filter->dateFrom !== null
 </div>
 
 <!-- Einheitliche Such- & Filterleiste -->
-<div class="card filter-card mb-lg">
+<div class="card filter-card mb-lg" data-fs-filter-target="reporting-overdue">
     <form method="get" action="/app-procurement/reporting" class="filter-bar">
+        <?php if (isset($overduePagination) && $overduePagination instanceof \App\DTOs\PaginationDto && $overduePagination->shouldPersistPerPageInForm()): ?>
+            <input type="hidden" name="overdue_per_page" value="<?= (int) $overduePagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="rep_date_from"><?= _e('procurement.reporting.filter_from') ?></label>
             <input type="date" id="rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
@@ -140,7 +143,8 @@ $hasActiveFilters = $filter->dateFrom !== null
 </div>
 
 <!-- Aktuell überfällige Beschaffungsanträge -->
-<div class="card mb-lg">
+<?php $overdueItems = isset($overdueRequests) && is_array($overdueRequests) ? $overdueRequests : $summary->recentOverdueRequests; ?>
+<div id="reporting-overdue" class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="reporting-overdue">
     <div class="card-header">
         <h2 class="mb-none text-danger inline-cluster gap-xs">
             <?= svg_icon('alert-triangle') ?>
@@ -162,12 +166,12 @@ $hasActiveFilters = $filter->dateFrom !== null
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($summary->recentOverdueRequests)): ?>
+                <?php if (empty($overdueItems)): ?>
                     <tr>
                         <td colspan="7" class="text-center text-muted"><?= _e('procurement.reporting.overdue_empty') ?></td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($summary->recentOverdueRequests as $or): ?>
+                    <?php foreach ($overdueItems as $or): ?>
                         <tr>
                             <td>
                                 <a href="/app-procurement/<?= e((string) $or['id']) ?>">
@@ -195,11 +199,16 @@ $hasActiveFilters = $filter->dateFrom !== null
             </tbody>
         </table>
     </div>
+    <?php
+    $pagination = $overduePagination ?? null;
+    $paginationItemCount = count($overdueItems);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>
 
 <div class="grid-two-col mb-lg">
     <!-- Frist-Einhaltung nach Prozessvorlage -->
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="procurement_reporting_blueprints">
         <div class="card-header">
             <h2 class="mb-none inline-cluster gap-xs">
                 <?= svg_icon('layers') ?>
@@ -249,6 +258,11 @@ $hasActiveFilters = $filter->dateFrom !== null
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($summary->blueprintMetrics);
+        $tableFooterKey = 'procurement_reporting_blueprints';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
     <!-- Engpässe nach Prüfschritt -->
@@ -258,7 +272,7 @@ $hasActiveFilters = $filter->dateFrom !== null
         static fn(array $gb): bool => (int) ($gb['overdue_count'] ?? 0) > 0
     ));
     ?>
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="procurement_reporting_bottlenecks">
         <div class="card-header">
             <h2 class="mb-none inline-cluster gap-xs">
                 <?= svg_icon('activity') ?>
@@ -298,5 +312,10 @@ $hasActiveFilters = $filter->dateFrom !== null
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($activeBottlenecks);
+        $tableFooterKey = 'procurement_reporting_bottlenecks';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 </div>

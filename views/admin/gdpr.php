@@ -82,12 +82,12 @@ declare(strict_types=1);
 </div>
 
 <!-- Protokoll vergangener Bereinigungsläufe -->
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'admin_gdpr_logs') ?>">
     <div class="card-header">
         <h2><?= _e('admin.gdpr.history_heading') ?></h2>
     </div>
     <div class="table-responsive">
-        <table class="table table-hover">
+        <table class="table table-hover mb-none">
             <thead>
                 <tr>
                     <th><?= _e('admin.gdpr.th_timestamp') ?></th>
@@ -126,4 +126,8 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($logs);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>

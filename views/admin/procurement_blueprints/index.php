@@ -17,13 +17,14 @@ $pdfSettings = is_array($procurementPdfSettings ?? null) ? $procurementPdfSettin
     'document_subtitle' => __('admin_settings.procurement.default_subtitle'),
     'footer_text'       => __('admin_settings.procurement.default_footer'),
 ];
+$totalBlueprints = isset($totalBlueprints) ? (int) $totalBlueprints : count($blueprints);
 ?>
 <div class="page-toolbar">
     <div class="page-toolbar-left action-group">
         <a href="/app-procurement" class="btn btn-outline btn-sm">
             <?= svg_icon('arrow-left') ?> <?= _e('procurement.blueprints_index.btn_back_procurements') ?>
         </a>
-        <span class="badge badge-neutral"><?= _e('procurement.blueprints_index.count_badge', ['count' => count($blueprints)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('procurement.blueprints_index.count_badge', ['count' => $totalBlueprints]) ?></span>
     </div>
     <?php if ($canManageBlueprints && $activeTab === 'blueprints'): ?>
     <div class="page-toolbar-right action-group">
@@ -37,7 +38,7 @@ $pdfSettings = is_array($procurementPdfSettings ?? null) ? $procurementPdfSettin
 <?php if ($canManagePdfSettings): ?>
 <div class="orders-tabs-nav mb-lg">
     <a href="/admin/app-procurement/blueprints?tab=blueprints" class="orders-tab-link <?= $activeTab === 'blueprints' ? 'active' : '' ?>">
-        <?= svg_icon('layers') ?> <?= _e('procurement.blueprints_index.tab_blueprints', ['count' => count($blueprints)]) ?>
+        <?= svg_icon('layers') ?> <?= _e('procurement.blueprints_index.tab_blueprints', ['count' => $totalBlueprints]) ?>
     </a>
     <a href="/admin/app-procurement/blueprints?tab=pdf" class="orders-tab-link <?= $activeTab === 'pdf' ? 'active' : '' ?>">
         <?= svg_icon('file-text') ?> <?= _e('procurement.blueprints_index.tab_pdf') ?>
@@ -89,7 +90,7 @@ $pdfSettings = is_array($procurementPdfSettings ?? null) ? $procurementPdfSettin
     </div>
 </div>
 <?php else: ?>
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
         <table class="table table-hover mb-none">
             <thead>
@@ -181,5 +182,9 @@ $pdfSettings = is_array($procurementPdfSettings ?? null) ? $procurementPdfSettin
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($blueprints);
+    require __DIR__ . '/../../partials/pagination.php';
+    ?>
 </div>
 <?php endif; ?>

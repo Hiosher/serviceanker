@@ -42,7 +42,7 @@ $formatDuration = static function (int $minutes): string {
 ?>
 
 <!-- 1. Prioritätsmatrix (Auswirkung × Dringlichkeit) -->
-<section class="card mb-lg" data-admin-service-routing="sla-profiles">
+<section class="card mb-lg" data-admin-service-routing="sla-profiles" data-table-fullscreen-card="true" data-fs-key="admin_sla_priority_matrix">
     <div class="card-header flex-between">
         <h2><?= _e('admin.sla.matrix.heading') ?></h2>
         <?php if ($canEditSettings): ?>
@@ -120,10 +120,15 @@ $formatDuration = static function (int $minutes): string {
     <?php if ($canEditSettings): ?>
         </form>
     <?php endif; ?>
+    <?php
+    $tableFooterTotal = count($impacts);
+    $tableFooterKey = 'admin_sla_priority_matrix';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </section>
 
 <!-- 2. Fristenprofile & Geschäftszeiten -->
-<section class="card mb-lg">
+<section class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_sla_profiles">
     <div class="card-header">
         <h2><?= _e('admin.sla.profiles.heading') ?></h2>
     </div>
@@ -212,6 +217,11 @@ $formatDuration = static function (int $minutes): string {
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($profiles);
+    $tableFooterKey = 'admin_sla_profiles';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </section>
 
 <!-- Modal: Fristenprofil bearbeiten -->
@@ -305,7 +315,7 @@ $formatDuration = static function (int $minutes): string {
 <?php endif; ?>
 
 <!-- 3. Regionaler Feiertagskalender (DE-BUND) -->
-<section class="card mb-lg">
+<section class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_sla_holidays">
     <div class="card-header">
         <h2><?= _e('admin.sla.holidays.heading') ?> (<code>DE-BUND</code>)</h2>
     </div>
@@ -372,10 +382,15 @@ $formatDuration = static function (int $minutes): string {
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($holidays);
+    $tableFooterKey = 'admin_sla_holidays';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 
     <?php if ($canEditSettings): ?>
-        <hr class="section-divider">
-        <form method="post" action="/admin/sla/holidays" class="form-stack">
+        <hr class="section-divider" data-fs-non-table="true">
+        <form method="post" action="/admin/sla/holidays" class="form-stack" data-fs-non-table="true">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
             <input type="hidden" name="calendar_code" value="DE-BUND">
             <h3 class="adm-sla-subhead"><?= _e('admin.sla.holidays.add_heading') ?></h3>
@@ -443,7 +458,7 @@ $formatDuration = static function (int $minutes): string {
 <?php endif; ?>
 
 <!-- 4. E-Mail-Warteschlange -->
-<section class="card">
+<section class="card" data-table-fullscreen-card="true" data-fs-key="admin_sla_mail_queue">
     <div class="card-header flex-between">
         <h2><?= _e('admin.sla.mail_queue.heading') ?></h2>
         <span class="badge badge-neutral"><?= _e('admin.sla.mail_queue.count_badge', ['count' => count($mailQueueItems)]) ?></span>
@@ -505,4 +520,9 @@ $formatDuration = static function (int $minutes): string {
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($mailQueueItems);
+    $tableFooterKey = 'admin_sla_mail_queue';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </section>

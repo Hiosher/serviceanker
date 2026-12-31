@@ -42,9 +42,9 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
     </div>
 <?php endif; ?>
 
-<div class="card mb-lg">
+<div class="card mb-lg<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-header flex-between">
-        <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.count_badge', ['count' => count($keys)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('admin.cmdb_api_keys.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($keys)]) ?></span>
         <?php if ($canManageApiKeys): ?>
             <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-api-key">
                 <?= svg_icon('plus') ?> <?= _e('admin.cmdb_api_keys.btn_new_key') ?>
@@ -145,7 +145,11 @@ $canManageApiKeys = !is_revisor() && Session::hasPermission('cmdb.manage');
                 </table>
         </div>
     </div>
-    <div class="card-footer">
+    <?php
+    $paginationItemCount = count($keys);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
+    <div class="card-footer" data-fs-non-table="true">
         <div class="adm-int-endpoint-meta text-muted mt-none">
             <strong><?= _e('admin.cmdb_api_keys.footer_endpoint') ?></strong> <code class="adm-int-code-chip text-mono">POST /api/v1/cmdb/ingest</code>
             &middot; <?= _e('admin.cmdb_api_keys.footer_header') ?> <code class="adm-int-code-chip text-mono">X-API-Key: sa_disc_...</code> &middot; <?= _e('admin.cmdb_api_keys.footer_format') ?>

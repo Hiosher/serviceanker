@@ -69,7 +69,7 @@ foreach ($groupedPermissions as $perms) {
     </div>
 
     <?php if (!empty($pendingRemovals)): ?>
-        <section class="card mb-lg adm-rbac-pending-card">
+        <section class="card mb-lg adm-rbac-pending-card" data-table-fullscreen-card="true" data-fs-key="admin_role_dc_pending">
             <div class="card-header flex-between">
                 <h2 class="adm-rbac-heading-icon">
                     <?= svg_icon('shield') ?> <?= _e('admin.roles.dual_control.pending_removals_title', ['count' => count($pendingRemovals)]) ?>
@@ -133,6 +133,11 @@ foreach ($groupedPermissions as $perms) {
                     </tbody>
                 </table>
             </div>
+            <?php
+            $tableFooterTotal = count($pendingRemovals);
+            $tableFooterKey = 'admin_role_dc_pending';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
         </section>
     <?php endif; ?>
 

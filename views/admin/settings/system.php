@@ -238,7 +238,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                 </div>
 
                 <div class="grid-two-col">
-                    <div class="adm-set-fs-panel" id="system-health-storage-writable-panel">
+                    <div class="adm-set-fs-panel table-fs-subpanel" id="system-health-storage-writable-panel" data-table-fullscreen-card="true" data-fs-key="admin_system_storage_writable" data-fs-title="<?= _e('admin_settings.system.storage_writable_section') ?>">
                         <div class="adm-set-fs-panel-head">
                             <h4 class="adm-set-fs-panel-title"><?= svg_icon('folder') ?> <?= _e('admin_settings.system.storage_writable_section') ?></h4>
                             <div class="adm-set-fs-panel-meta">
@@ -293,9 +293,14 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                 </tbody>
                             </table>
                         </div>
+                        <?php
+                        $tableFooterTotal = count($storage['paths'] ?? []);
+                        $tableFooterKey = 'admin_system_storage_writable';
+                        require __DIR__ . '/../../partials/table_footer.php';
+                        ?>
                     </div>
 
-                    <div class="adm-set-fs-panel" id="system-health-filesystem-hardening-panel">
+                    <div class="adm-set-fs-panel table-fs-subpanel" id="system-health-filesystem-hardening-panel" data-table-fullscreen-card="true" data-fs-key="admin_system_storage_hardening" data-fs-title="<?= _e('admin_settings.system.storage_hardening_section') ?>">
                         <div class="adm-set-fs-panel-head">
                             <h4 class="adm-set-fs-panel-title"><?= svg_icon('lock') ?> <?= _e('admin_settings.system.storage_hardening_section') ?></h4>
                             <div class="adm-set-fs-panel-meta">
@@ -355,6 +360,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                                     </tbody>
                                 </table>
                             </div>
+                            <?php
+                            $tableFooterTotal = count($protectedPaths);
+                            $tableFooterKey = 'admin_system_storage_hardening';
+                            require __DIR__ . '/../../partials/table_footer.php';
+                            ?>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -381,7 +391,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
 
-        <div class="card bg-subtle mb-lg">
+        <div class="card bg-subtle mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_system_extensions">
             <div class="card-header flex-between">
                 <h3 class="adm-set-card-title"><?= svg_icon('package') ?> <?= _e('admin_settings.system.extensions_heading') ?></h3>
                 <?php if ($health['extensions']['all_required_loaded'] ?? false): ?>
@@ -420,6 +430,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </table>
                 </div>
             </div>
+            <?php
+            $tableFooterTotal = count($health['extensions']['items'] ?? []);
+            $tableFooterKey = 'admin_system_extensions';
+            require __DIR__ . '/../../partials/table_footer.php';
+            ?>
         </div>
 
         <?php $db = is_array($health['database'] ?? null) ? $health['database'] : []; ?>
@@ -692,7 +707,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
         </div>
 
         <div class="grid-two-col mb-lg">
-            <div class="card">
+            <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_system_maint_workers" data-table-live-count="true">
                 <div class="card-header flex-between">
                     <h3 class="adm-set-card-title"><?= svg_icon('hourglass') ?> <?= _e('admin_settings.maintenance.workers_heading') ?></h3>
                     <?php
@@ -740,6 +755,12 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </table>
                     </div>
                 </div>
+                <?php
+                $tableFooterTotal = count($maint['workers']['items'] ?? []);
+                $tableFooterKey = 'admin_system_maint_workers';
+                $tableFooterLiveCount = true;
+                require __DIR__ . '/../../partials/table_footer.php';
+                ?>
             </div>
 
             <div class="adm-set-stack">

@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CmdbNumberingRuleDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\SaveCmdbTypeTemplateDto;
 use App\Enums\CiType;
 use App\Enums\CmdbNumberCounterScope;
@@ -32,14 +33,22 @@ final readonly class CmdbTemplateController
     {
         $templates = $this->cmdbService->getAllTypeTemplates();
         $numberPreviews = $this->cmdbService->getAllNumberPreviews();
-        $ciTypes = $this->cmdbService->getAvailableCiTypes();
+        $allCiTypes = $this->cmdbService->getAvailableCiTypes();
+        $pagedCiTypes = PaginationDto::paginateArray(
+            allItems:        $allCiTypes,
+            request:         $request,
+            basePath:        '/admin/cmdb/templates',
+            autoModeEnabled: true,
+            viewportKey:     'admin_cmdb_templates',
+        );
         $ciCountsByType = $this->cmdbService->getCiCountsByType();
 
         View::render('admin/cmdb_templates/index', [
             'pageTitle'      => Translator::trans('admin_templates.page_titles.cmdb_templates_index'),
             'templates'      => $templates,
             'numberPreviews' => $numberPreviews,
-            'ciTypes'        => $ciTypes,
+            'ciTypes'        => $pagedCiTypes['items'],
+            'pagination'     => $pagedCiTypes['pagination'],
             'ciCountsByType' => $ciCountsByType,
         ]);
     }

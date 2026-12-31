@@ -50,9 +50,12 @@ $canReview = $canReview ?? ($totalApprovalsCount > 0 || (!is_revisor() && (
     || \App\Core\Session::hasPermission('vulnerability.exception.approve')
 )));
 
-$canRequestIrm   = $isIrmEnabled && \App\Core\Session::hasPermission('irm.catalog.request');
-$myOrdersCount   = count($userEntitlements) + count($myChanges);
-$actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orders.review_approve_btn');
+$canRequestIrm          = $isIrmEnabled && \App\Core\Session::hasPermission('irm.catalog.request');
+$userEntitlementsTotal  = isset($userEntitlementsTotal) ? (int) $userEntitlementsTotal : count($userEntitlements);
+$myChangesTotal         = isset($myChangesTotal) ? (int) $myChangesTotal : count($myChanges);
+$pendingQueueTotal      = isset($pendingQueueTotal) ? (int) $pendingQueueTotal : count($pendingQueueItems);
+$myOrdersCount          = $userEntitlementsTotal + $myChangesTotal;
+$actionBtnLabel         = is_revisor() ? __('portal.orders.view_btn') : __('portal.orders.review_approve_btn');
 ?>
 
 <div>
@@ -87,14 +90,15 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
         <?php endif; ?>
         <?php if ($canFulfill): ?>
             <a href="/orders?tab=queue" class="orders-tab-link <?= $activeTab === 'queue' ? 'active' : '' ?>">
-                <?= _e('portal.orders.tab_queue', ['count' => count($pendingQueueItems)]) ?>
+                <?= _e('portal.orders.tab_queue', ['count' => $pendingQueueTotal]) ?>
             </a>
         <?php endif; ?>
     </div>
 
     <!-- Tab Inhalt: Meine Aufträge & Rechte -->
     <?php if ($activeTab === 'my-orders'): ?>
-        <div class="card">
+        <?php $entViewportEnabled = $myChangesTotal === 0; ?>
+        <div class="card<?= table_viewport_class($entitlementsPagination ?? null, $entViewportEnabled) ?>"<?= table_viewport_attrs($entitlementsPagination ?? null, $entViewportEnabled) ?><?= !$entViewportEnabled ? ' data-table-fullscreen-card="true" data-fs-key="orders_my_entitlements"' : '' ?>>
             <?php if (empty($userEntitlements)): ?>
                 <div class="orders-empty-state">
                     <div class="text-muted mb-xs"><?= svg_icon('clipboard', ['class' => 'icon icon-lg']) ?></div>
@@ -156,13 +160,18 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $pagination = $entitlementsPagination ?? null;
+                $paginationItemCount = count($userEntitlements);
+                require __DIR__ . '/../partials/pagination.php';
+                ?>
             <?php endif; ?>
         </div>
 
         <?php if ($isChangeEnabled && !empty($myChanges)): ?>
-            <div class="card mt-lg">
+            <div id="orders-my-changes" class="card mt-lg" data-table-fullscreen-card="true" data-fs-key="orders-my-changes">
                 <div class="card-header">
-                    <h3><?= _e('portal.orders.my_changes_title', ['count' => count($myChanges)]) ?></h3>
+                    <h3><?= _e('portal.orders.my_changes_title', ['count' => $myChangesTotal]) ?></h3>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover mb-none">
@@ -186,6 +195,11 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $pagination = $myChangesPagination ?? null;
+                $paginationItemCount = count($myChanges);
+                require __DIR__ . '/../partials/pagination.php';
+                ?>
             </div>
         <?php endif; ?>
     <?php endif; ?>
@@ -202,7 +216,7 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
             </div>
         <?php else: ?>
             <?php if ($isTicketingEnabled && !empty($pendingTicketApprovals)): ?>
-                <div class="card mb-lg">
+                <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="orders_appr_tickets">
                     <div class="card-header">
                         <h3><?= svg_icon('ticket') ?> <?= _e('portal.orders.ticket_approvals_title', ['count' => count($pendingTicketApprovals)]) ?></h3>
                     </div>
@@ -232,11 +246,16 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                             </tbody>
                         </table>
                     </div>
+                    <?php
+                    $tableFooterTotal = count($pendingTicketApprovals);
+                    $tableFooterKey = 'orders_appr_tickets';
+                    require __DIR__ . '/../partials/table_footer.php';
+                    ?>
                 </div>
             <?php endif; ?>
 
             <?php if ($isChangeEnabled && !empty($pendingChangeApprovals)): ?>
-                <div class="card mb-lg">
+                <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="orders_appr_changes">
                     <div class="card-header">
                         <h3><?= svg_icon('calendar') ?> <?= _e('portal.orders.cab_approvals_title', ['count' => count($pendingChangeApprovals)]) ?></h3>
                     </div>
@@ -265,11 +284,16 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                             </tbody>
                         </table>
                     </div>
+                    <?php
+                    $tableFooterTotal = count($pendingChangeApprovals);
+                    $tableFooterKey = 'orders_appr_changes';
+                    require __DIR__ . '/../partials/table_footer.php';
+                    ?>
                 </div>
             <?php endif; ?>
 
             <?php if ($isProcurementEnabled && !empty($pendingProcurementRequests)): ?>
-                <div class="card mb-lg">
+                <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="orders_appr_procurement">
                     <div class="card-header">
                         <h3><?= svg_icon('layers') ?> <?= _e('portal.orders.procurement_approvals_title', ['count' => count($pendingProcurementRequests)]) ?></h3>
                     </div>
@@ -302,11 +326,16 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                             </tbody>
                         </table>
                     </div>
+                    <?php
+                    $tableFooterTotal = count($pendingProcurementRequests);
+                    $tableFooterKey = 'orders_appr_procurement';
+                    require __DIR__ . '/../partials/table_footer.php';
+                    ?>
                 </div>
             <?php endif; ?>
 
             <?php if ($isVulnEnabled && !empty($pendingVulnExceptions)): ?>
-                <div class="card mb-lg">
+                <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="orders_appr_vulns">
                     <div class="card-header">
                         <h3><?= svg_icon('shield') ?> <?= _e('portal.orders.vuln_approvals_title', ['count' => count($pendingVulnExceptions)]) ?></h3>
                     </div>
@@ -341,11 +370,16 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                             </tbody>
                         </table>
                     </div>
+                    <?php
+                    $tableFooterTotal = count($pendingVulnExceptions);
+                    $tableFooterKey = 'orders_appr_vulns';
+                    require __DIR__ . '/../partials/table_footer.php';
+                    ?>
                 </div>
             <?php endif; ?>
 
             <?php if ($isIrmEnabled && !empty($campaigns)): ?>
-                <div class="card mb-lg">
+                <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="orders_appr_irm">
                     <div class="card-header">
                         <h3><?= svg_icon('shield') ?> <?= _e('portal.orders.irm_approvals_title', ['count' => count($campaigns)]) ?></h3>
                     </div>
@@ -375,6 +409,11 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                             </tbody>
                         </table>
                     </div>
+                    <?php
+                    $tableFooterTotal = count($campaigns);
+                    $tableFooterKey = 'orders_appr_irm';
+                    require __DIR__ . '/../partials/table_footer.php';
+                    ?>
                 </div>
             <?php endif; ?>
         <?php endif; ?>
@@ -382,9 +421,9 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
 
     <!-- Tab Inhalt: Provisionierungs-Queue -->
     <?php if ($activeTab === 'queue' && $canFulfill): ?>
-        <div class="card">
+        <div class="card<?= table_viewport_class($queuePagination ?? null) ?>"<?= table_viewport_attrs($queuePagination ?? null) ?>>
             <div class="card-header flex-between">
-                <h3><?= _e('portal.orders.open_queue_title', ['count' => count($pendingQueueItems)]) ?></h3>
+                <h3><?= _e('portal.orders.open_queue_title', ['count' => $pendingQueueTotal]) ?></h3>
                 <a href="/irm/queue" class="btn btn-secondary btn-sm"><?= _e('portal.orders.open_full_queue_btn') ?></a>
             </div>
             <?php if (empty($pendingQueueItems)): ?>
@@ -426,6 +465,11 @@ $actionBtnLabel  = is_revisor() ? __('portal.orders.view_btn') : __('portal.orde
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $pagination = $queuePagination ?? null;
+                $paginationItemCount = count($pendingQueueItems);
+                require __DIR__ . '/../partials/pagination.php';
+                ?>
             <?php endif; ?>
         </div>
     <?php endif; ?>

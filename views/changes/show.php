@@ -209,7 +209,7 @@ $conflicts = $conflicts ?? [];
         <?php endif; ?>
 
         <?php if (!empty($change->customFields)): ?>
-            <div class="mb-md">
+            <div class="mb-md table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="change_custom_fields" data-fs-title="<?= _e('changes.common.template_custom_fields') ?>">
                 <strong><?= _e('changes.common.template_custom_fields') ?></strong>
                 <div class="table-responsive">
                     <table class="table">
@@ -223,6 +223,11 @@ $conflicts = $conflicts ?? [];
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $tableFooterTotal = count($change->customFields);
+                $tableFooterKey = 'change_custom_fields';
+                require __DIR__ . '/../partials/table_footer.php';
+                ?>
             </div>
         <?php endif; ?>
 
@@ -354,8 +359,9 @@ $conflicts = $conflicts ?? [];
     </div>
     <div class="card-body">
         <?php if (!empty($workflowSteps)): ?>
-            <div class="table-responsive mb-md">
-                <table class="table">
+            <div class="table-fs-subpanel mb-md" data-table-fullscreen-card="true" data-fs-key="change_workflow_steps" data-fs-title="<?= _e('changes.show.section_approvals_workflow') ?>">
+            <div class="table-responsive">
+                <table class="table mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('changes.show.th_step') ?></th>
@@ -373,6 +379,12 @@ $conflicts = $conflicts ?? [];
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+            </div>
+            <?php
+            $tableFooterTotal = count($workflowSteps);
+            $tableFooterKey = 'change_workflow_steps';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
             </div>
         <?php endif; ?>
 
@@ -533,8 +545,9 @@ $conflicts = $conflicts ?? [];
     </div>
     <div class="card-body">
         <?php if (!empty($linkedVulnerabilityCampaigns)): ?>
+            <div class="table-fs-subpanel mb-lg" data-table-fullscreen-card="true" data-fs-key="change_linked_vuln_campaigns" data-fs-title="<?= _e('changes.show.vuln_campaigns_heading', ['count' => count($linkedVulnerabilityCampaigns)]) ?>">
             <h4><?= _e('changes.show.vuln_campaigns_heading', ['count' => count($linkedVulnerabilityCampaigns)]) ?></h4>
-            <div class="table-responsive mb-lg">
+            <div class="table-responsive">
                 <table class="table table-hover mb-none">
                     <thead>
                         <tr>
@@ -556,9 +569,16 @@ $conflicts = $conflicts ?? [];
                     </tbody>
                 </table>
             </div>
+            <?php
+            $tableFooterTotal = count($linkedVulnerabilityCampaigns);
+            $tableFooterKey = 'change_linked_vuln_campaigns';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
+            </div>
         <?php endif; ?>
 
         <?php if (!empty($linkedVulnerabilities)): ?>
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="change_linked_vuln_findings" data-fs-title="<?= _e('changes.show.vuln_findings_heading', ['count' => count($linkedVulnerabilities)]) ?>">
             <h4><?= _e('changes.show.vuln_findings_heading', ['count' => count($linkedVulnerabilities)]) ?></h4>
             <div class="table-responsive">
                 <table class="table table-hover mb-none">
@@ -587,6 +607,12 @@ $conflicts = $conflicts ?? [];
                     </tbody>
                 </table>
             </div>
+            <?php
+            $tableFooterTotal = count($linkedVulnerabilities);
+            $tableFooterKey = 'change_linked_vuln_findings';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
+            </div>
         <?php endif; ?>
     </div>
 </div>
@@ -602,8 +628,9 @@ $conflicts = $conflicts ?? [];
             <?php if (empty($subtasks)): ?>
                 <p class="text-muted"><?= _e('changes.show.subtasks_empty') ?></p>
             <?php else: ?>
+                <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="change_subtasks" data-fs-title="<?= _e('changes.show.section_subtasks', ['count' => count($subtasks)]) ?>">
                 <div class="table-responsive">
-                    <table class="table">
+                    <table class="table mb-none">
                         <tbody>
                             <?php foreach ($subtasks as $st): ?>
                                 <tr>
@@ -633,6 +660,12 @@ $conflicts = $conflicts ?? [];
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($subtasks);
+                $tableFooterKey = 'change_subtasks';
+                require __DIR__ . '/../partials/table_footer.php';
+                ?>
                 </div>
             <?php endif; ?>
 
@@ -705,8 +738,9 @@ $conflicts = $conflicts ?? [];
     </div>
     <div class="card-body">
         <?php if (!empty($emails)): ?>
-            <div class="table-responsive mb-md">
-                <table class="table">
+            <div class="table-fs-subpanel mb-md" data-table-fullscreen-card="true" data-fs-key="change_emails" data-fs-title="<?= _e('changes.show.section_emails', ['count' => count($emails)]) ?>">
+            <div class="table-responsive">
+                <table class="table mb-none">
                     <thead>
                         <tr>
                             <th><?= _e('changes.show.th_direction') ?></th>
@@ -739,6 +773,12 @@ $conflicts = $conflicts ?? [];
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+            </div>
+            <?php
+            $tableFooterTotal = count($emails);
+            $tableFooterKey = 'change_emails';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
             </div>
         <?php endif; ?>
 
@@ -835,6 +875,7 @@ $conflicts = $conflicts ?? [];
         </div>
     </summary>
     <div class="card-collapsible-content">
+        <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="change_audit_logs" data-fs-title="<?= _e('changes.show.section_audit') ?>">
         <div class="table-responsive">
             <table class="table table-hover mb-none">
                 <thead>
@@ -872,6 +913,12 @@ $conflicts = $conflicts ?? [];
                     <?php endforeach; ?>
                 </tbody>
             </table>
+        </div>
+        <?php
+        $tableFooterTotal = count($auditLogs);
+        $tableFooterKey = 'change_audit_logs';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
         </div>
     </div>
 </details>

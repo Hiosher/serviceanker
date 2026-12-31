@@ -232,7 +232,7 @@ foreach ($openViolations as $v) {
     </div>
 </div>
 
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="contract_attachments">
     <div class="card-header flex-between">
         <h3><?= svg_icon('paperclip') ?> <?= _e('cmdb.contracts.attachments.heading', ['count' => count($attachments)]) ?></h3>
         <?php if ($canEditContract): ?>
@@ -296,9 +296,14 @@ foreach ($openViolations as $v) {
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($attachments);
+    $tableFooterKey = 'contract_attachments';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="contract_linked_assets">
     <div class="card-header flex-between">
         <h3><?= _e('cmdb.contracts.show.linked_assets_heading', ['count' => count($linkedAssets)]) ?></h3>
         <?php if ($canEditContract): ?>
@@ -367,9 +372,14 @@ foreach ($openViolations as $v) {
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($linkedAssets);
+    $tableFooterKey = 'contract_linked_assets';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="contract_linked_licenses">
     <div class="card-header flex-between">
         <h3><?= _e('cmdb.contracts.show.linked_licenses_heading', ['count' => count($linkedLicenses)]) ?></h3>
         <?php if (!$isRevisorUser && \App\Core\Session::hasPermission('license.manage')): ?>
@@ -436,6 +446,11 @@ foreach ($openViolations as $v) {
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($linkedLicenses);
+    $tableFooterKey = 'contract_linked_licenses';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
 <?php if ($canEditContract): ?>

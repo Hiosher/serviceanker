@@ -11,6 +11,7 @@ use App\Core\View;
 use App\DTOs\Macro\CreateTicketMacroDto;
 use App\DTOs\Macro\MacroActionDefinitionDto;
 use App\DTOs\Macro\UpdateTicketMacroDto;
+use App\DTOs\PaginationDto;
 use App\Enums\Impact;
 use App\Enums\MacroActionType;
 use App\Enums\TicketStatus;
@@ -90,9 +91,20 @@ final readonly class MacroAdminController
             ? $this->followUpService->getConfiguration()
             : TicketFollowUpService::createDefaultConfig();
 
+        $allMacros = $this->macroExecutionService->listAll($serviceCenterId, false);
+        $pagedMacros = PaginationDto::paginateArray(
+            allItems:        $allMacros,
+            request:         $request,
+            basePath:        '/admin/macros',
+            queryParams:     ['service_center_id' => $serviceCenterId !== null ? (string) $serviceCenterId : ''],
+            autoModeEnabled: true,
+            viewportKey:     'admin_macros',
+        );
+
         View::render('admin/macros/index', [
             'pageTitle'           => Translator::trans('admin_templates.page_titles.macros_index'),
-            'macros'              => $this->macroExecutionService->listAll($serviceCenterId, false),
+            'macros'              => $pagedMacros['items'],
+            'pagination'          => $pagedMacros['pagination'],
             'cannedResponses'     => $this->cannedResponseService->listAll(null, null, null, true),
             'serviceCenters'      => $serviceCenters,
             'assignableStaff'     => $assignableStaff,

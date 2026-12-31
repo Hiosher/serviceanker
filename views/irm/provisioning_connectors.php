@@ -23,7 +23,7 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
                 <?= svg_icon('shield') ?> <?= _e('irm.entitlements.tab_entitlements', ['count' => (int) $entitlementsCount]) ?>
             </a>
             <a href="/irm/entitlements/connectors" class="data-tab-link active">
-                <?= svg_icon('plug') ?> <?= _e('irm.entitlements.tab_connectors', ['count' => count($connectors)]) ?>
+                <?= svg_icon('plug') ?> <?= _e('irm.entitlements.tab_connectors', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($connectors)]) ?>
             </a>
         </nav>
     </div>
@@ -43,6 +43,9 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
 
 <div class="card filter-card mb-lg">
     <form method="GET" action="/irm/entitlements/connectors" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field-search">
             <label for="connector_ci_filter"><?= _e('irm.common.col_ci') ?></label>
             <select id="connector_ci_filter" name="ci_id" class="form-control form-control-sm" data-submit-on-change="true">
@@ -63,10 +66,11 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
     </form>
 </div>
 
-<div class="card mb-lg">
+<?php $connectorsTotal = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($connectors); ?>
+<div class="card mb-lg<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-header flex-between">
-        <h2><?= _e('irm.connectors.list_heading', ['count' => count($connectors)]) ?></h2>
-        <span class="badge badge-neutral"><?= _e('irm.connectors.count_badge', ['count' => count($connectors)]) ?></span>
+        <h2><?= _e('irm.connectors.list_heading', ['count' => $connectorsTotal]) ?></h2>
+        <span class="badge badge-neutral"><?= _e('irm.connectors.count_badge', ['count' => $connectorsTotal]) ?></span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover">
@@ -259,6 +263,10 @@ $canViewAdminWebhooks = \App\Core\Session::hasPermission('webhook.view')
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($connectors);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>
 
 <details class="card irm-payload-details">

@@ -13,9 +13,10 @@ $canManage = isset($canManage)
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
+    <?php $accountsTotal = isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($accounts); ?>
     <div class="page-toolbar">
         <div class="page-toolbar-left">
-            <span class="badge badge-neutral"><?= _e('emails.admin.toolbar.accounts_count', ['count' => count($accounts)]) ?></span>
+            <span class="badge badge-neutral"><?= _e('emails.admin.toolbar.accounts_count', ['count' => $accountsTotal]) ?></span>
         </div>
         <?php if ($canManage): ?>
             <div class="page-toolbar-right action-group">
@@ -50,10 +51,10 @@ $canManage = isset($canManage)
 
     <div id="mail-accounts-alert" class="adm-mail-feedback is-hidden"></div>
 
-    <div class="card">
+    <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
         <div class="card-header flex-between">
             <h2><?= _e('emails.admin.accounts.card_title') ?></h2>
-            <span class="badge badge-neutral"><?= (int) count($accounts) ?></span>
+            <span class="badge badge-neutral"><?= (int) $accountsTotal ?></span>
         </div>
 
         <div class="table-responsive">
@@ -170,6 +171,10 @@ $canManage = isset($canManage)
                 </tbody>
             </table>
         </div>
+        <?php
+        $paginationItemCount = count($accounts);
+        require __DIR__ . '/../../partials/pagination.php';
+        ?>
     </div>
 
     <div id="modal-test-mail" class="adm-mail-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-test-title">

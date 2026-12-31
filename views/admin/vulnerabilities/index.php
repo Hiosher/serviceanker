@@ -61,7 +61,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 <?php endif; ?>
 
 <?php if ($activeTab === 'sla'): ?>
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="admin_vuln_sla">
     <div class="card-header">
         <h2><?= _e('vulnerabilities.admin.sla_title') ?></h2>
     </div>
@@ -98,10 +98,15 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
             <div><button type="submit" class="btn btn-primary btn-sm"><?= _e('vulnerabilities.common.save') ?></button></div>
         </form>
     </div>
+    <?php
+    $tableFooterTotal = 6;
+    $tableFooterKey = 'admin_vuln_sla';
+    require __DIR__ . '/../../partials/table_footer.php';
+    ?>
 </div>
 
 <?php elseif ($activeTab === 'feeds'): ?>
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_vuln_feeds">
     <div class="card-header flex-between">
         <h2><?= _e('vulnerabilities.admin.feeds_list_title') ?></h2>
         <a href="/vulnerabilities/triage?view=exclusions" class="btn btn-outline btn-xs"><?= svg_icon('ban') ?> <?= _e('vulnerabilities.exclusions.btn_manage_link') ?></a>
@@ -150,6 +155,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($feedSources);
+    $tableFooterKey = 'admin_vuln_feeds';
+    require __DIR__ . '/../../partials/table_footer.php';
+    ?>
 </div>
 
 <div class="grid-two-col">
@@ -280,7 +290,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 </div>
 
 <div class="grid-two-col">
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_vuln_watchlists">
         <div class="card-header"><h2><?= _e('vulnerabilities.admin.watchlists_title') ?></h2></div>
         <div class="table-responsive">
             <table class="table table-hover mb-none">
@@ -320,6 +330,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($watchlists);
+        $tableFooterKey = 'admin_vuln_watchlists';
+        require __DIR__ . '/../../partials/table_footer.php';
+        ?>
     </div>
 
     <div class="card" id="admin-watchlist-form">
@@ -407,6 +422,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
         <h3><?= svg_icon('sparkles') ?> <?= _e('vulnerabilities.watchlists.suggestions_title', ['count' => count($watchlistSuggestions)]) ?></h3>
         <span class="badge badge-info"><?= _e('vulnerabilities.watchlists.suggestions_badge') ?></span>
     </summary>
+    <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="admin_vuln_watchlist_suggestions" data-fs-title="<?= _e('vulnerabilities.watchlists.suggestions_title', ['count' => count($watchlistSuggestions)]) ?>">
     <div class="table-responsive">
         <table class="table table-hover mb-none">
             <thead>
@@ -442,11 +458,17 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($watchlistSuggestions);
+    $tableFooterKey = 'admin_vuln_watchlist_suggestions';
+    require __DIR__ . '/../../partials/table_footer.php';
+    ?>
+    </div>
 </details>
 <?php endif; ?>
 
 <?php elseif ($activeTab === 'scanners'): ?>
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_vuln_scanners">
     <div class="card-header"><h2><?= _e('vulnerabilities.admin.scanners_title') ?></h2></div>
     <div class="table-responsive">
         <table class="table table-hover mb-none">
@@ -515,6 +537,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($scannerConnectors);
+    $tableFooterKey = 'admin_vuln_scanners';
+    require __DIR__ . '/../../partials/table_footer.php';
+    ?>
 </div>
 
 <?php $csvMap = $editScanner?->csvMapping ?? []; ?>
@@ -694,7 +721,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 
 <?php elseif ($activeTab === 'automation'): ?>
 <div class="grid-two-col">
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_vuln_automation">
         <div class="card-header"><h2><?= _e('vulnerabilities.admin.automation_title') ?></h2></div>
         <div class="table-responsive">
             <table class="table table-hover mb-none">
@@ -736,6 +763,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($automationRules);
+        $tableFooterKey = 'admin_vuln_automation';
+        require __DIR__ . '/../../partials/table_footer.php';
+        ?>
     </div>
 
     <div class="card" id="admin-automation-form">
@@ -821,7 +853,7 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
 
 <?php elseif ($activeTab === 'mitigations'): ?>
 <div class="grid-two-col">
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_vuln_mitigations">
         <div class="card-header"><h2><?= _e('vulnerabilities.mitigations.list_title') ?></h2></div>
         <div class="table-responsive">
             <table class="table table-hover mb-none">
@@ -870,6 +902,11 @@ $exceptionTypes = $exceptionTypes ?? \App\Enums\VulnerabilityExceptionType::case
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($mitigationTemplates);
+        $tableFooterKey = 'admin_vuln_mitigations';
+        require __DIR__ . '/../../partials/table_footer.php';
+        ?>
     </div>
 
     <div class="card" id="admin-mitigation-form">

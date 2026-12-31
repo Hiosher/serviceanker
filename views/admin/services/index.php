@@ -19,7 +19,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 
 <div class="form-stack" data-admin-service-routing="services">
     <!-- 1. Meldungen & Wartungsfenster -->
-    <section class="card">
+    <section class="card" data-table-fullscreen-card="true" data-fs-key="admin_services_broadcasts">
         <div class="card-header flex-between">
             <h2><?= svg_icon('megaphone') ?> <?= _e('admin.services.broadcasts.heading', ['count' => count($broadcasts)]) ?></h2>
             <div class="action-group">
@@ -183,10 +183,15 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </tbody>
                 </table>
             </div>
+            <?php
+            $tableFooterTotal = count($broadcasts);
+            $tableFooterKey = 'admin_services_broadcasts';
+            require __DIR__ . '/../../partials/table_footer.php';
+            ?>
         </section>
 
         <!-- 2. Überwachte Dienste -->
-        <section class="card">
+        <section class="card" data-table-fullscreen-card="true" data-fs-key="admin_services_monitored">
             <div class="card-header flex-between">
                 <h2><?= svg_icon('server') ?> <?= _e('admin.services.monitored.heading', ['count' => count($services)]) ?></h2>
                 <?php if ($canManage): ?>
@@ -298,6 +303,11 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                     </tbody>
                 </table>
             </div>
+            <?php
+            $tableFooterTotal = count($services);
+            $tableFooterKey = 'admin_services_monitored';
+            require __DIR__ . '/../../partials/table_footer.php';
+            ?>
         </section>
 
     <?php if ($canManage): ?>

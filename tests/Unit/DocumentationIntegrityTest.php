@@ -691,6 +691,23 @@ final class DocumentationIntegrityTest
             'views/tickets/show.php' => 266,
         ];
 
+        // Explizite Ausnahmenliste für den 2-Stufen-Tabellenstandard (§ 5.4, F-129)
+        $tableStandardAllowlist = array_flip([
+            'views/changes/calendar.php',
+            'views/admin/transitions/index.php',
+            'views/procurement/_test_matrix.php',
+            'views/data/template_form.php',
+            'views/data/import_wizard.php',
+            'views/admin/procurement_blueprints/form.php',
+            'views/profile/index.php',
+            'views/admin/user_edit.php',
+            'views/dashboard/index.php',
+        ]);
+        $tableStructuralDeltas = [
+            'views/admin/mail/index.php' => 1,
+            'views/cmdb/baseline_diff.php' => 1,
+        ];
+
         // Verbindliches ServiceAnker-Utility-System (GUI-08):
         // (1) Hartes Verbot von Bootstrap-Utility- & Alt-Klassen in CSS, Views und JS
         // (2) Harte Existenzprüfung aller genutzten ServiceAnker-Utility-Namensräume gegen main.css & components.css
@@ -873,6 +890,46 @@ final class DocumentationIntegrityTest
                         if (!isset($definedCssClasses[$utilTok])) {
                             throw new RuntimeException("GUI-Richtlinienverstoß (§ 4.3, GUI-08) in '$relView': Undefinierte Utility-Klasse '$utilTok' (nicht in main.css/components.css definiert).");
                         }
+                    }
+                }
+            }
+
+            $tableTagCount = preg_match_all('/<table\b/i', $viewContent);
+            if ($tableTagCount > 0 && !isset($tableStandardAllowlist[$relView])) {
+                $pagIncludeCount = preg_match_all('/partials\/pagination\.php/', $viewContent);
+                $footerIncludeCount = preg_match_all('/partials\/table_footer\.php/', $viewContent);
+                $totalBars = $pagIncludeCount + $footerIncludeCount;
+                $hasTableContainer = str_contains($viewContent, 'data-table-fullscreen-card="true"')
+                    || str_contains($viewContent, 'table_viewport_attrs(');
+                $structuralDelta = $tableStructuralDeltas[$relView] ?? 0;
+
+                if ($totalBars === 0) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.4, F-129) in '$relView': Datentabelle ohne pagination.php oder table_footer.php.");
+                }
+                if (($totalBars + $structuralDelta) < $tableTagCount) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.4, F-129) in '$relView': Unvollständige Tabellenabdeckung ({$tableTagCount} <table>, {$totalBars} Partials).");
+                }
+                if (!$hasTableContainer) {
+                    throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.4, F-129) in '$relView': Fehlender Vollbild-/Viewport-Container-Marker.");
+                }
+                if ($footerIncludeCount > 0) {
+                    if (
+                        preg_match_all('/\$tableFooterTotal\s*=/', $viewContent) < $footerIncludeCount
+                        || preg_match_all('/\$tableFooterKey\s*=/', $viewContent) < $footerIncludeCount
+                    ) {
+                        throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.4, F-129) in '$relView': Unvollständige table_footer.php-Variablen.");
+                    }
+                }
+                if (preg_match_all('/data-fs-key="([^"]+)"/', $viewContent, $mFsKeys)) {
+                    $seenFsKeys = [];
+                    foreach ($mFsKeys[1] as $fsKeyVal) {
+                        if (str_contains($fsKeyVal, '<?')) {
+                            continue;
+                        }
+                        if (isset($seenFsKeys[$fsKeyVal])) {
+                            throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.4, F-121/F-129) in '$relView': Doppelter statischer data-fs-key='{$fsKeyVal}'.");
+                        }
+                        $seenFsKeys[$fsKeyVal] = true;
                     }
                 }
             }

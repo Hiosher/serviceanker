@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\DTOs\Procurement\SaveProcurementBlueprintDto;
 use App\Enums\ProcurementDocumentCategory;
 use App\Exceptions\NotFoundException;
@@ -62,15 +63,26 @@ final readonly class AppProcurementBlueprintController
 
     public function index(Request $request): void
     {
-        $blueprints = $this->blueprintService->getAllBlueprints(false);
+        $allBlueprints = $this->blueprintService->getAllBlueprints(false);
         $canManagePdf = !Session::isReadOnlyRevisor() && Session::hasPermission('system.settings');
         $requestedTab = (string) $request->query('tab', 'blueprints');
         $activeTab = ($requestedTab === 'pdf' && $canManagePdf) ? 'pdf' : 'blueprints';
         $procurementPdfSettings = $canManagePdf ? $this->procurementPdfService->getPdfSettings() : null;
 
+        $pagedBlueprints = PaginationDto::paginateArray(
+            allItems:        $allBlueprints,
+            request:         $request,
+            basePath:        '/admin/app-procurement/blueprints',
+            queryParams:     ['tab' => 'blueprints'],
+            autoModeEnabled: $activeTab === 'blueprints',
+            viewportKey:     'admin_procurement_blueprints',
+        );
+
         View::render('admin/procurement_blueprints/index', [
             'pageTitle'              => Translator::trans('procurement.titles.blueprints_index'),
-            'blueprints'             => $blueprints,
+            'blueprints'             => $pagedBlueprints['items'],
+            'pagination'             => $pagedBlueprints['pagination'],
+            'totalBlueprints'        => count($allBlueprints),
             'activeTab'              => $activeTab,
             'canManagePdf'           => $canManagePdf,
             'procurementPdfSettings' => $procurementPdfSettings,

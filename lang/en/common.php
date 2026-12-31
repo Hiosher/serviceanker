@@ -258,6 +258,12 @@ return [
         'fullscreen_exit_aria'  => 'Exit table fullscreen mode',
     ],
 
+    'table_footer' => [
+        'count_one'      => '1 item',
+        'count'          => '{count} items',
+        'filtered_count' => '{visible} of {total} items',
+    ],
+
     'module_disabled' => [
         'api_error'  => "The module '{module}' is currently disabled in this ServiceAnker instance.",
         'page_title' => 'Feature Disabled – ServiceAnker',

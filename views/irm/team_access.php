@@ -16,8 +16,9 @@ declare(strict_types=1);
                 <?php
                 $up = $item['user_position'];
                 $entitlements = $item['entitlements'];
+                $memberFsKey = 'irm_team_member_' . (int) $userId;
                 ?>
-                <div class="irm-team-member-card">
+                <div class="irm-team-member-card" data-table-fullscreen-card="true" data-fs-key="<?= e($memberFsKey) ?>" data-fs-title="<?= e($up->userName . ' – ' . $up->positionName) ?>">
                     <div class="irm-team-member-header">
                         <div>
                             <strong><?= e($up->userName) ?></strong>
@@ -68,6 +69,11 @@ declare(strict_types=1);
                             </tbody>
                         </table>
                     </div>
+                    <?php
+                    $tableFooterTotal = count($entitlements);
+                    $tableFooterKey = $memberFsKey;
+                    require __DIR__ . '/../partials/table_footer.php';
+                    ?>
                 </div>
             <?php endforeach; ?>
         </div>

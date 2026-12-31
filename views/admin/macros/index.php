@@ -99,7 +99,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
 <div id="admin-macros-root">
     <div class="page-toolbar">
         <div class="page-toolbar-left">
-            <span class="badge badge-neutral"><?= _e('admin_templates.macros.index.count_badge', ['count' => count($macros)]) ?></span>
+            <span class="badge badge-neutral"><?= _e('admin_templates.macros.index.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($macros)]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
             <?php if ($canViewCanned): ?>
@@ -117,6 +117,9 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
 
     <div class="card filter-card mb-lg">
         <form method="get" action="/admin/macros" class="filter-bar">
+            <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+                <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+            <?php endif; ?>
             <div class="form-group filter-field">
                 <label for="filter-macro-sc"><?= _e('admin_templates.macros.index.filter_sc_label') ?></label>
                 <select id="filter-macro-sc" name="service_center_id" class="form-control form-control-sm" data-submit-on-change="true">
@@ -137,7 +140,7 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
         </form>
     </div>
 
-    <section class="card">
+    <section class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
                 <div class="table-responsive">
                     <table class="table table-hover mb-none">
                         <thead>
@@ -232,6 +235,10 @@ $initialActionsJson = json_encode($initialActions, JSON_UNESCAPED_UNICODE);
                         </tbody>
                     </table>
         </div>
+        <?php
+        $paginationItemCount = count($macros);
+        require __DIR__ . '/../../partials/pagination.php';
+        ?>
     </section>
 
     <?php if ($canCreateNew): ?>

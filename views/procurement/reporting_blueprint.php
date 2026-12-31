@@ -41,6 +41,9 @@ $hasActiveFilters = $filter->dateFrom !== null
 <!-- Einheitliche Such- & Filterleiste -->
 <div class="card filter-card mb-lg">
     <form method="get" action="/app-procurement/reporting/blueprint/<?= e((string) $detail->blueprintId) ?>" class="filter-bar">
+        <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+            <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+        <?php endif; ?>
         <div class="form-group filter-field">
             <label for="bp_rep_date_from"><?= _e('procurement.reporting.filter_from') ?></label>
             <input type="date" id="bp_rep_date_from" name="date_from" class="form-control form-control-sm" value="<?= e($filter->dateFrom?->format('Y-m-d') ?? '') ?>">
@@ -75,7 +78,8 @@ $hasActiveFilters = $filter->dateFrom !== null
 </div>
 
 <!-- Chronologische Prüfschritt-Analyse -->
-<div class="card mb-lg">
+<?php $gateRows = isset($gateAnalysis) && is_array($gateAnalysis) ? $gateAnalysis : $detail->gateAnalysis; ?>
+<div class="card mb-lg<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-header">
         <h2 class="mb-none inline-cluster gap-xs">
             <?= svg_icon('layers') ?>
@@ -103,12 +107,12 @@ $hasActiveFilters = $filter->dateFrom !== null
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($detail->gateAnalysis)): ?>
+                <?php if (empty($gateRows)): ?>
                     <tr>
                         <td colspan="8" class="text-center text-muted"><?= _e('procurement.reporting_blueprint.empty') ?></td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($detail->gateAnalysis as $ga): ?>
+                    <?php foreach ($gateRows as $ga): ?>
                         <?php
                         $evals = (int) $ga['total_evaluations'];
                         $overdue = (int) $ga['overdue_count'];
@@ -167,4 +171,8 @@ $hasActiveFilters = $filter->dateFrom !== null
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($gateRows);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>

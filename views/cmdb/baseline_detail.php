@@ -62,9 +62,9 @@ declare(strict_types=1);
     </div>
 </div>
 
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'cmdb_baseline_items') ?>">
     <div class="card-header flex-between">
-        <h3><?= _e('cmdb.baseline_detail.items_heading', ['count' => count($items)]) ?></h3>
+        <h3><?= _e('cmdb.baseline_detail.items_heading', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($items)]) ?></h3>
         <form method="get" action="/cmdb/baselines/<?= (int) $baseline->id ?>/diff" class="action-group">
             <select name="compare_with" class="form-control form-control-sm">
                 <option value=""><?= _e('cmdb.baseline_detail.compare_live_option') ?></option>
@@ -136,4 +136,8 @@ declare(strict_types=1);
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($items);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>

@@ -258,6 +258,12 @@ return [
         'fullscreen_exit_aria'  => 'Tabellen-Vollbildmodus beenden',
     ],
 
+    'table_footer' => [
+        'count_one'      => '1 Eintrag',
+        'count'          => '{count} Einträge',
+        'filtered_count' => '{visible} von {total} Einträgen',
+    ],
+
     'module_disabled' => [
         'api_error'  => "Das Modul '{module}' ist in dieser ServiceAnker-Instanz derzeit nicht aktiviert.",
         'page_title' => 'Funktion nicht aktiviert – ServiceAnker',

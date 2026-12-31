@@ -46,12 +46,12 @@ declare(strict_types=1);
 
 <div class="grid-two-col mb-lg">
     <!-- Tickets nach Priorität -->
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="reports_backlog_priority">
         <div class="card-header">
             <h3><?= _e('reports.index.backlog_by_priority_heading') ?></h3>
         </div>
-        <div class="card-body">
-            <table class="table table-hover">
+        <div class="table-responsive">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('reports.index.th_priority') ?></th>
@@ -83,15 +83,20 @@ declare(strict_types=1);
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = 4;
+        $tableFooterKey = 'reports_backlog_priority';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
     <!-- Ticket-Volumen nach Typ -->
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="reports_volume_type">
         <div class="card-header">
             <h3><?= _e('reports.index.volume_by_type_heading') ?></h3>
         </div>
-        <div class="card-body">
-            <table class="table table-hover">
+        <div class="table-responsive">
+            <table class="table table-hover mb-none">
                 <thead>
                     <tr>
                         <th><?= _e('reports.index.th_type') ?></th>
@@ -123,6 +128,11 @@ declare(strict_types=1);
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($kpis->volumeByType);
+        $tableFooterKey = 'reports_volume_type';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 </div>
 

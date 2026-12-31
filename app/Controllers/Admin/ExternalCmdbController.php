@@ -10,6 +10,7 @@ use App\Core\Session;
 use App\Core\SystemClock;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\ResolveConflictDto;
 use App\DTOs\SaveExternalConnectorDto;
@@ -45,19 +46,31 @@ final readonly class ExternalCmdbController
     public function index(Request $request): void
     {
         try {
-            $connectors = $this->connectorRepository->findAll();
+            $allConnectors = $this->connectorRepository->findAll();
             $pendingQueueCount = $this->queueRepository->countPending();
             $openConflictCount = $this->conflictRepository->countOpen();
         } catch (Throwable $e) {
-            $connectors = [];
+            $allConnectors = [];
             $pendingQueueCount = 0;
             $openConflictCount = 0;
             Session::flash('error', Translator::trans('cmdb.messages.external_tables_missing'));
         }
 
+        $activeCount = count(array_filter($allConnectors, static fn($c): bool => $c->isActive));
+        $pagedConnectors = PaginationDto::paginateArray(
+            allItems:        $allConnectors,
+            request:         $request,
+            basePath:        '/admin/cmdb/external',
+            autoModeEnabled: true,
+            viewportKey:     'admin_cmdb_external',
+        );
+
         View::render('admin/cmdb_external/index', [
             'pageTitle'         => Translator::trans('cmdb.page_titles.external_index'),
-            'connectors'        => $connectors,
+            'connectors'        => $pagedConnectors['items'],
+            'pagination'        => $pagedConnectors['pagination'],
+            'activeCount'       => $activeCount,
+            'totalConnectors'   => count($allConnectors),
             'pendingQueueCount' => $pendingQueueCount,
             'openConflictCount' => $openConflictCount,
         ]);

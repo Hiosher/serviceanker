@@ -420,7 +420,7 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 
 <!-- Tab Inhalt 2: Verknüpfte Incidents -->
 <?php if ($activeTab === 'incidents'): ?>
-    <div class="card mb-md">
+    <div class="card mb-md" data-table-fullscreen-card="true" data-fs-key="problem_linked_incidents">
         <div class="card-header flex-between">
             <h2 style="font-size:0.95rem;margin:0;">
                 <?= _e('problems.show.incidents_heading', ['count' => count($linkedIncidents)]) ?>
@@ -495,6 +495,11 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
                 </div>
             <?php endif; ?>
         </div>
+        <?php
+        $tableFooterTotal = count($linkedIncidents);
+        $tableFooterKey = 'problem_linked_incidents';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
     <!-- Incident manuell verknüpfen -->
@@ -518,7 +523,7 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 
 <!-- Tab Inhalt 3: CMDB-Assets -->
 <?php if ($activeTab === 'assets'): ?>
-    <div class="card mb-md">
+    <div class="card mb-md" data-table-fullscreen-card="true" data-fs-key="problem_linked_assets">
         <div class="card-header flex-between">
             <h2 style="font-size:0.95rem;margin:0;">
                 <?= _e('problems.show.assets_heading', ['count' => count($linkedAssets)]) ?>
@@ -573,6 +578,11 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
                 </div>
             <?php endif; ?>
         </div>
+        <?php
+        $tableFooterTotal = count($linkedAssets);
+        $tableFooterKey = 'problem_linked_assets';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
     <?php if ($canEdit && !empty($allAssets)): ?>
@@ -602,7 +612,7 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
 
 <!-- Tab Inhalt 4: Audit-Trail -->
 <?php if ($activeTab === 'audit'): ?>
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="problem_audit_logs">
         <div class="card-header flex-between">
             <h2 style="font-size:0.95rem;margin:0;display:flex;align-items:center;gap:0.4rem;">
                 <?= svg_icon('clock') ?> <?= _e('problems.show.audit_heading') ?>
@@ -662,5 +672,10 @@ $canDelete = !is_revisor() && (\App\Core\Session::hasPermission('problem.delete'
                 </div>
             <?php endif; ?>
         </div>
+        <?php
+        $tableFooterTotal = count($auditLogs);
+        $tableFooterKey = 'problem_audit_logs';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 <?php endif; ?>

@@ -31,7 +31,7 @@ $canManage = !is_revisor() && Session::hasPermission('cmdb.manage');
     </div>
 </div>
 
-<div class="card p-none">
+<div class="card p-none<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="table-responsive">
         <table class="table table-hover mb-none">
             <thead>
@@ -163,4 +163,8 @@ $canManage = !is_revisor() && Session::hasPermission('cmdb.manage');
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($ciTypes);
+    require __DIR__ . '/../../partials/pagination.php';
+    ?>
 </div>

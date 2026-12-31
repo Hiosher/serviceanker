@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CustomFieldDefinitionDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\SaveTicketTemplateDto;
 use App\Enums\ChangeCategory;
 use App\Enums\ChangeRiskLevel;
@@ -75,13 +76,27 @@ final readonly class TemplateController
             return true;
         }));
 
+        $pagedTemplates = PaginationDto::paginateArray(
+            allItems:        $filtered,
+            request:         $request,
+            basePath:        '/admin/templates',
+            queryParams:     [
+                'type'     => $selectedType?->value ?? '',
+                'status'   => $statusParam,
+                'category' => $categoryParam,
+            ],
+            autoModeEnabled: true,
+            viewportKey:     'admin_templates',
+        );
+
         $serviceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
         $isSystemAdmin  = ((string) Session::get('role_slug', '') === 'admin');
         $manageableCenterIds = $this->resolveManageableCenterIds();
 
         View::render('admin/templates/index', [
             'pageTitle'           => Translator::trans('admin_templates.page_titles.templates_index'),
-            'templates'           => $filtered,
+            'templates'           => $pagedTemplates['items'],
+            'pagination'          => $pagedTemplates['pagination'],
             'categories'          => $this->templateService->listCategories(),
             'selectedType'        => $selectedType,
             'selectedStatus'      => $statusParam,

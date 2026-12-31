@@ -133,13 +133,13 @@ $targetMovePositions = array_values(array_filter(
         </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="irm_position_holders">
         <div class="card-header flex-between">
             <h2><?= _e('irm.positions_show.holders_heading', ['count' => count($assignedUsers)]) ?></h2>
         </div>
 
         <?php if ($canManage): ?>
-        <div class="irm-card-section">
+        <div class="irm-card-section" data-fs-non-table="true">
             <form method="POST" action="<?= e($basePositionPath) ?>/<?= (int) $position->id ?>/assign" class="irm-assign-grid">
                 <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
                 <div class="form-group mb-none">
@@ -253,11 +253,16 @@ $targetMovePositions = array_values(array_filter(
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($assignedUsers);
+        $tableFooterKey = 'irm_position_holders';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 </div>
 
 <?php if ($isIrmEnabled): ?>
-<div class="card mb-lg" data-irm-blueprint-root="true">
+<div class="card mb-lg" data-irm-blueprint-root="true" data-table-fullscreen-card="true" data-fs-key="irm_position_blueprint" data-table-live-count="true">
     <div class="card-header flex-between">
         <h2><?= _e('irm.positions_show.blueprint_heading') ?></h2>
         <?php if (!empty($allEntitlements)): ?>
@@ -342,13 +347,19 @@ $targetMovePositions = array_values(array_filter(
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                        <tr id="irm-blueprint-filter-empty" class="is-hidden">
+                        <tr id="irm-blueprint-filter-empty" class="is-hidden" data-empty-row="true">
                             <td colspan="6" class="empty-cell"><?= _e('irm.positions_show.blueprint_filter_empty') ?></td>
                         </tr>
                     <?php endif; ?>
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($allEntitlements);
+        $tableFooterKey = 'irm_position_blueprint';
+        $tableFooterLiveCount = true;
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
         <?php if ($canManage && !empty($allEntitlements)): ?>
             <div class="irm-blueprint-save-footer">
                 <div class="form-group mb-none irm-blueprint-comment-group">
@@ -363,7 +374,7 @@ $targetMovePositions = array_values(array_filter(
     </form>
 </div>
 
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="irm_position_history">
     <div class="card-header flex-between">
         <h2><?= _e('irm.positions_show.history_heading', ['count' => count($blueprintHistory)]) ?></h2>
     </div>
@@ -437,6 +448,11 @@ $targetMovePositions = array_values(array_filter(
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($blueprintHistory);
+    $tableFooterKey = 'irm_position_history';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 <?php endif; ?>
 

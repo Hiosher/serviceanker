@@ -89,7 +89,7 @@ $canViewSettings = Session::hasPermission('system.settings');
 </div>
 
 <!-- Tokens -->
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_scim_tokens">
     <div class="card-header flex-between">
         <h2><?= _e('admin_settings.scim.tokens_heading') ?></h2>
         <div class="action-group">
@@ -167,10 +167,15 @@ $canViewSettings = Session::hasPermission('system.settings');
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($tokens);
+        $tableFooterKey = 'admin_scim_tokens';
+        require __DIR__ . '/../../partials/table_footer.php';
+        ?>
     </div>
 
 <!-- Mappings Liste -->
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="admin_scim_mappings">
     <div class="card-header flex-between">
         <h2><?= _e('admin_settings.scim.mappings_heading') ?></h2>
         <div class="action-group">
@@ -227,6 +232,11 @@ $canViewSettings = Session::hasPermission('system.settings');
                 </tbody>
             </table>
     </div>
+    <?php
+    $tableFooterTotal = count($mappings);
+    $tableFooterKey = 'admin_scim_mappings';
+    require __DIR__ . '/../../partials/table_footer.php';
+    ?>
 </div>
 
 <?php if ($canManageScim): ?>

@@ -60,8 +60,11 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
         </div>
     </div>
 
-    <div class="card filter-card mb-lg">
+    <div class="card filter-card mb-lg" data-fs-filter-target="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'contracts_health') ?>">
         <form method="get" action="/contracts/health" class="filter-bar">
+            <?php if (isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto && $pagination->shouldPersistPerPageInForm()): ?>
+                <input type="hidden" name="per_page" value="<?= (int) $pagination->perPage ?>">
+            <?php endif; ?>
             <div class="form-group filter-field">
                 <label for="health-filter-severity"><?= _e('cmdb.contracts.health.col_severity') ?></label>
                 <select id="health-filter-severity" name="severity" class="form-control form-control-sm" data-submit-on-change="true">
@@ -176,7 +179,7 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" data-table-fullscreen-card="true" data-fs-key="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'contracts_health') ?>">
             <div class="card-header">
                 <h3><?= _e('cmdb.contracts.health.violations_heading') ?></h3>
             </div>
@@ -221,6 +224,10 @@ $canManagePolicies = !is_revisor() && \App\Core\Session::hasPermission('contract
                     </tbody>
                 </table>
             </div>
+            <?php
+            $paginationItemCount = count($violations);
+            require __DIR__ . '/../partials/pagination.php';
+            ?>
         </div>
     </div>
 

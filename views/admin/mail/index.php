@@ -236,8 +236,9 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                     <?php endif; ?>
                 </div>
 
+                <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="admin_mail_accounts_tab" data-fs-title="<?= _e('emails.admin.accounts.section_title') ?>">
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('emails.admin.accounts.col_account') ?></th>
@@ -350,6 +351,12 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $tableFooterTotal = count($accounts);
+                $tableFooterKey = 'admin_mail_accounts_tab';
+                require dirname(__DIR__, 2) . '/partials/table_footer.php';
+                ?>
+                </div>
             </div>
         <?php endif; ?>
 
@@ -359,8 +366,9 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                     <h3><?= _e('emails.admin.centers.section_title') ?></h3>
                 </div>
 
+                <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="admin_mail_center_profiles" data-fs-title="<?= _e('emails.admin.centers.section_title') ?>">
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('emails.admin.centers.col_center') ?></th>
@@ -447,6 +455,12 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                             <?php endif; ?>
                         </tbody>
                     </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($serviceCenters);
+                $tableFooterKey = 'admin_mail_center_profiles';
+                require dirname(__DIR__, 2) . '/partials/table_footer.php';
+                ?>
                 </div>
             </div>
         <?php endif; ?>
@@ -954,8 +968,9 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                         </div>
                     </div>
                 <?php else: ?>
-                    <?php foreach ($templateGroups as $group): ?>
-                        <div class="card mb-lg">
+                    <?php foreach ($templateGroups as $groupIdx => $group): ?>
+                        <?php $tplGroupFsKey = 'admin_mail_tpl_group_' . (int) $groupIdx; ?>
+                        <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="<?= e($tplGroupFsKey) ?>">
                             <div class="card-header">
                                 <h2><?= e($group['categoryLabel']) ?></h2>
                                 <span class="badge badge-neutral"><?= (int) count($group['items']) ?></span>
@@ -1031,6 +1046,11 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
                                     </table>
                                 </div>
                             </div>
+                            <?php
+                            $tableFooterTotal = count($group['items']);
+                            $tableFooterKey = $tplGroupFsKey;
+                            require dirname(__DIR__, 2) . '/partials/table_footer.php';
+                            ?>
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>

@@ -1838,6 +1838,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 126-locations-and-personal-ci-assignments.md
 │   │   ├── 127-guided-incident-intake-and-ci-routing.md
 │   │   ├── 128-web-gui-system-log-viewer.md
+│   │   ├── 129-unified-table-footer-and-coverage.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2179,6 +2180,7 @@ serviceanker/                       # Repository-Root
 │       ├── TicketNumberingSchemeTest.php
 │       ├── TicketReclassificationTest.php
 │       ├── TopbarQuickAccessAndGlobalSearchTest.php
+│       ├── UnifiedTableCoverageTest.php
 │       ├── UnifiedTablePaginationTest.php
 │       ├── UnifiedTicketCreateLayoutTest.php
 │       ├── UnifiedToastAndScrollPreservationTest.php
@@ -2361,7 +2363,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── flash_messages.php
 │   │   ├── pagination.php
 │   │   ├── sidebar.php
-│   │   └── status_badge.php
+│   │   ├── status_badge.php
+│   │   └── table_footer.php
 │   ├── problems/
 │   │   ├── create.php
 │   │   ├── index.php

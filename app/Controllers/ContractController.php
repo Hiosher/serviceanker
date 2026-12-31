@@ -527,11 +527,21 @@ final readonly class ContractController
         $ruleIdFilter = $ruleIdRaw > 0 ? $ruleIdRaw : null;
 
         $data = $this->policyService->getHealthDashboardStats($severityFilter, $ruleIdFilter);
+        $pagedViolations = PaginationDto::paginateArray(
+            allItems:    $data['violations'],
+            request:     $request,
+            basePath:    '/contracts/health',
+            queryParams: [
+                'severity' => $severityFilter ?? '',
+                'rule_id'  => $ruleIdFilter !== null ? (string) $ruleIdFilter : '',
+            ],
+        );
 
         View::render('contracts/health', [
             'pageTitle'          => Translator::trans('cmdb.page_titles.contracts_health'),
             'rules'              => $data['rules'],
-            'violations'         => $data['violations'],
+            'violations'         => $pagedViolations['items'],
+            'pagination'         => $pagedViolations['pagination'],
             'stats'              => $data['stats'],
             'totalOpen'          => $data['total_violations'],
             'selectedSeverity'   => $severityFilter ?? '',

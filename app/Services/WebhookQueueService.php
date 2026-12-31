@@ -690,9 +690,21 @@ final readonly class WebhookQueueService
      * @param list<int>|null $allowedServiceCenterIds
      * @return list<WebhookQueueItem>
      */
-    public function getRecentQueueItems(int $limit = 50, ?string $statusFilter = null, ?array $allowedServiceCenterIds = null): array
+    public function getRecentQueueItems(
+        int $limit = 50,
+        ?string $statusFilter = null,
+        ?array $allowedServiceCenterIds = null,
+        int $offset = 0,
+    ): array {
+        return $this->webhookRepository->findRecentQueueItems($limit, $statusFilter, $allowedServiceCenterIds, $offset);
+    }
+
+    /**
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    public function countQueueItems(?string $statusFilter = null, ?array $allowedServiceCenterIds = null): int
     {
-        return $this->webhookRepository->findRecentQueueItems($limit, $statusFilter, $allowedServiceCenterIds);
+        return $this->webhookRepository->countQueueItems($statusFilter, $allowedServiceCenterIds);
     }
 
     /**

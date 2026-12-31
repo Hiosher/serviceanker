@@ -288,6 +288,8 @@ $bulkStatuses = [
                         </div>
                     </summary>
                     <?php if (!$vg->isUnmappedBucket && !empty($vg->products)): ?>
+                        <?php $vgFsKey = 'vuln_triage_vendor_' . substr(md5((string) ($vg->vendorNorm ?? $vg->vendorDisplay)), 0, 12); ?>
+                        <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="<?= e($vgFsKey) ?>" data-fs-title="<?= e($vg->vendorDisplay) ?>">
                         <div class="table-responsive">
                             <table class="table table-hover mb-none">
                                 <thead>
@@ -353,6 +355,12 @@ $bulkStatuses = [
                                     <?php endforeach; ?>
                                 </tbody>
                             </table>
+                        </div>
+                        <?php
+                        $tableFooterTotal = count($vg->products);
+                        $tableFooterKey = $vgFsKey;
+                        require __DIR__ . '/../partials/table_footer.php';
+                        ?>
                         </div>
                     <?php endif; ?>
                 </details>
@@ -574,6 +582,7 @@ $bulkStatuses = [
             <?php endif; ?>
         </div>
     </div>
+    <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="vuln_triage_exclusions" data-fs-title="<?= _e('vulnerabilities.exclusions.list_title') ?>">
     <div class="table-responsive">
         <table class="table table-hover mb-none">
             <thead>
@@ -659,6 +668,12 @@ $bulkStatuses = [
                 <?php endif; ?>
             </tbody>
         </table>
+    </div>
+    <?php
+    $tableFooterTotal = count($exclusionRules);
+    $tableFooterKey = 'vuln_triage_exclusions';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
     </div>
 </div>
 

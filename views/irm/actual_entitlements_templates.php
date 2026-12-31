@@ -20,7 +20,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
                 <?= svg_icon('database') ?> <?= _e('irm.actual_templates.tab_snapshots') ?>
             </a>
             <a href="/irm/actual-entitlements/templates" class="data-tab-link active">
-                <?= svg_icon('file-text') ?> <?= _e('irm.actual_index.tab_templates', ['count' => count($templates)]) ?>
+                <?= svg_icon('file-text') ?> <?= _e('irm.actual_index.tab_templates', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($templates)]) ?>
             </a>
         </nav>
     </div>
@@ -132,9 +132,10 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 </div>
 <?php endif; ?>
 
-<div class="card">
+<?php $tplViewportEnabled = !$canManage; ?>
+<div class="card<?= table_viewport_class($pagination ?? null, $tplViewportEnabled) ?>"<?= table_viewport_attrs($pagination ?? null, $tplViewportEnabled) ?><?= !$tplViewportEnabled ? ' data-table-fullscreen-card="true" data-fs-key="irm_actual_templates"' : '' ?>>
     <div class="card-header">
-        <h2><?= _e('irm.actual_templates.list_heading', ['count' => count($templates)]) ?></h2>
+        <h2><?= _e('irm.actual_templates.list_heading', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($templates)]) ?></h2>
     </div>
 
     <div class="table-responsive">
@@ -215,6 +216,10 @@ $csrfToken = \App\Core\Session::getCsrfToken();
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($templates);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>
 
 <?php if ($canManage): ?>

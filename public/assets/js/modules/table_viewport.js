@@ -72,12 +72,47 @@ function formatCountNumber(num) {
     }
 }
 
-function formatItemsCountBadge(total) {
-    const safe = Number.isFinite(total) ? Math.max(0, Math.round(total)) : 0;
-    if (safe === 1) {
+function formatItemsCountBadge(total, visible = null) {
+    const safeTotal = Number.isFinite(total) ? Math.max(0, Math.round(total)) : 0;
+    if (visible !== null && Number.isFinite(visible)) {
+        const safeVisible = Math.max(0, Math.round(visible));
+        if (safeVisible < safeTotal) {
+            return t(
+                'table_fullscreen.items_count_filtered',
+                { visible: formatCountNumber(safeVisible), total: formatCountNumber(safeTotal) },
+                `${safeVisible} von ${safeTotal} Einträgen`,
+            );
+        }
+    }
+    if (safeTotal === 1) {
         return t('table_fullscreen.items_count_one', {}, '1 Eintrag');
     }
-    return t('table_fullscreen.items_count', { count: formatCountNumber(safe) }, `${safe} Einträge`);
+    return t('table_fullscreen.items_count', { count: formatCountNumber(safeTotal) }, `${safeTotal} Einträge`);
+}
+
+function isEmptyPlaceholderRow(tr) {
+    if (
+        tr.classList.contains('empty-row')
+        || tr.hasAttribute('data-empty-row')
+        || tr.querySelector('.empty-cell, .empty-state, .ticket-empty-cell') !== null
+    ) {
+        return true;
+    }
+    const cells = tr.children;
+    if (cells.length === 1 && cells[0].tagName === 'TD') {
+        const colspan = Number.parseInt(cells[0].getAttribute('colspan') || '1', 10);
+        if (Number.isFinite(colspan) && colspan >= 2) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function isRowFilteredHidden(tr) {
+    return tr.hidden
+        || tr.classList.contains('is-hidden')
+        || tr.style.display === 'none'
+        || tr.getAttribute('aria-hidden') === 'true';
 }
 
 function createIconSvg(iconName) {
@@ -340,6 +375,7 @@ function resolveCardFullscreenKey(card) {
         card.getAttribute('data-fs-key'),
         card.querySelector('[data-table-fullscreen-toggle="true"]')?.getAttribute('data-fs-key'),
         card.querySelector('[data-table-pagination-bar="true"]')?.getAttribute('data-fs-key'),
+        card.querySelector('[data-table-footer-bar="true"]')?.getAttribute('data-fs-key'),
     ];
 
     for (const raw of candidates) {
@@ -352,8 +388,27 @@ function resolveCardFullscreenKey(card) {
     return '';
 }
 
+function resolveCardCountState(card) {
+    const footerBar = card.querySelector('[data-table-footer-bar="true"]');
+    const isLiveCount = card.getAttribute('data-table-live-count') === 'true'
+        || footerBar?.getAttribute('data-table-live-count') === 'true';
+
+    if (isLiveCount) {
+        const tbody = card.querySelector('.table-responsive table tbody');
+        if (tbody) {
+            const dataRows = Array.from(tbody.querySelectorAll(':scope > tr')).filter((tr) => !isEmptyPlaceholderRow(tr));
+            const total = dataRows.length;
+            const visible = dataRows.filter((tr) => !isRowFilteredHidden(tr)).length;
+            return { total, visible, isFiltered: visible < total };
+        }
+    }
+
+    const total = resolveCardTotalCount(card);
+    return { total, visible: total, isFiltered: false };
+}
+
 function resolveCardTotalCount(card) {
-    const bar = card.querySelector('[data-table-pagination-bar="true"]');
+    const bar = card.querySelector('[data-table-pagination-bar="true"], [data-table-footer-bar="true"]');
     if (bar) {
         const barTotal = Number.parseInt(bar.getAttribute('data-fs-total') || '', 10);
         if (Number.isFinite(barTotal) && barTotal >= 0) {
@@ -375,7 +430,7 @@ function resolveCardTotalCount(card) {
     }
 
     return Array.from(tbody.querySelectorAll(':scope > tr')).filter(
-        (tr) => !tr.querySelector('.empty-cell, .empty-state, .ticket-empty-cell'),
+        (tr) => !isEmptyPlaceholderRow(tr),
     ).length;
 }
 
@@ -389,7 +444,9 @@ function resolveCardTitle(card) {
         return stripTrailingCountSuffix(explicit) || explicit;
     }
 
-    const cardHeading = card.querySelector(':scope > .card-header h2, :scope > .card-header h3');
+    const cardHeading = card.querySelector(
+        ':scope > .card-header h2, :scope > .card-header h3, :scope > .card-header h4, :scope > h2, :scope > h3, :scope > h4',
+    );
     if (cardHeading) {
         const headingText = stripTrailingCountSuffix((cardHeading.textContent || '').replace(/\s+/g, ' ').trim());
         if (headingText !== '') {
@@ -440,20 +497,22 @@ function countActiveFilters(filterEl) {
     }
 
     const form = filterEl.matches('form') ? filterEl : filterEl.querySelector('form');
-    if (!form) {
-        return 0;
-    }
+    const scopeRoot = form || filterEl;
+    const isClientOnlyScope = !form;
 
     let count = 0;
     const seenRadioNames = new Set();
-    const fields = form.querySelectorAll('input, select, textarea');
+    const fields = scopeRoot.querySelectorAll('input, select, textarea');
 
     for (const field of fields) {
         if (field.disabled) {
             continue;
         }
         const name = (field.getAttribute('name') || '').trim();
-        if (name === '' || IGNORED_FILTER_NAMES.has(name)) {
+        if (name !== '' && IGNORED_FILTER_NAMES.has(name)) {
+            continue;
+        }
+        if (name === '' && !isClientOnlyScope) {
             continue;
         }
 
@@ -467,8 +526,9 @@ function countActiveFilters(filterEl) {
                     count += 1;
                 }
             } else if (type === 'radio') {
-                if (field.checked && field.value.trim() !== '' && !seenRadioNames.has(name)) {
-                    seenRadioNames.add(name);
+                const radioKey = name || field.id || '__radio__';
+                if (field.checked && field.value.trim() !== '' && !seenRadioNames.has(radioKey)) {
+                    seenRadioNames.add(radioKey);
                     count += 1;
                 }
             } else if (field.value.trim() !== '') {
@@ -564,7 +624,7 @@ function findMatchingCardInDoc(doc, fsKey, isViewportCard) {
         return explicitCard;
     }
 
-    const bar = Array.from(doc.querySelectorAll('[data-table-pagination-bar="true"]')).find(
+    const bar = Array.from(doc.querySelectorAll('[data-table-pagination-bar="true"], [data-table-footer-bar="true"]')).find(
         (el) => (el.getAttribute('data-fs-key') || '').trim().toLowerCase() === fsKey,
     );
     if (bar) {
@@ -1034,6 +1094,26 @@ function createCardController(card) {
         });
     }
 
+    const syncLiveFooterCount = () => {
+        const footerBar = card.querySelector('[data-table-footer-bar="true"]');
+        const isLiveCount = card.getAttribute('data-table-live-count') === 'true'
+            || footerBar?.getAttribute('data-table-live-count') === 'true';
+        if (!isLiveCount) {
+            return;
+        }
+        const { total, visible, isFiltered } = resolveCardCountState(card);
+        if (footerBar) {
+            footerBar.setAttribute('data-fs-total', String(total));
+            const countEl = footerBar.querySelector('[data-table-footer-count="true"]');
+            if (countEl) {
+                countEl.textContent = formatItemsCountBadge(total, isFiltered ? visible : null);
+            }
+        }
+        if (activeFullscreenState && activeFullscreenState.controller === cardController) {
+            updateFullscreenHeaderCount(activeFullscreenState);
+        }
+    };
+
     const cardController = {
         card,
         fsKey,
@@ -1046,7 +1126,33 @@ function createCardController(card) {
         fetchTableUpdate,
         onFullscreenExited,
         syncToggleButtonState,
+        syncLiveFooterCount,
     };
+
+    const initialFooterBar = card.querySelector('[data-table-footer-bar="true"]');
+    const enableLiveCountObserver = card.getAttribute('data-table-live-count') === 'true'
+        || initialFooterBar?.getAttribute('data-table-live-count') === 'true';
+    if (enableLiveCountObserver && typeof MutationObserver === 'function') {
+        const tbody = table.querySelector('tbody');
+        if (tbody) {
+            let liveCountRaf = 0;
+            const liveObserver = new MutationObserver(() => {
+                if (liveCountRaf !== 0) {
+                    return;
+                }
+                liveCountRaf = window.requestAnimationFrame(() => {
+                    liveCountRaf = 0;
+                    syncLiveFooterCount();
+                });
+            });
+            liveObserver.observe(tbody, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['class', 'style', 'hidden', 'aria-hidden'],
+            });
+        }
+    }
 
     card.dataset.vpInitialized = 'true';
     cardControllers.set(card, cardController);
@@ -1065,8 +1171,8 @@ function updateFullscreenHeaderCount(state) {
     if (!state || !state.countBadge) {
         return;
     }
-    const total = resolveCardTotalCount(state.controller.card);
-    state.countBadge.textContent = formatItemsCountBadge(total);
+    const { total, visible, isFiltered } = resolveCardCountState(state.controller.card);
+    state.countBadge.textContent = formatItemsCountBadge(total, isFiltered ? visible : null);
 }
 
 function updateFullscreenFilterButton(state) {
@@ -1457,6 +1563,28 @@ function bindGlobalFullscreenListeners() {
     window.addEventListener('pageshow', () => {
         restoreFullscreenFromSession();
     });
+
+    // 5. Explizite Benachrichtigung clientseitiger Tabellenfilter (Stufe 2 Live-Zähler, F-129)
+    document.addEventListener('serviceanker:table-filtered', (event) => {
+        const detail = event instanceof CustomEvent && event.detail && typeof event.detail === 'object'
+            ? event.detail
+            : null;
+        if (!detail) {
+            return;
+        }
+        let controller = null;
+        if (detail.container instanceof HTMLElement) {
+            controller = cardControllers.get(detail.container) || null;
+        } else if (detail.table instanceof HTMLElement) {
+            const ownerCard = detail.table.closest('[data-table-viewport="true"], [data-table-fullscreen-card="true"], .card, .table-fs-subpanel');
+            controller = ownerCard instanceof HTMLElement ? (cardControllers.get(ownerCard) || null) : null;
+        } else if (typeof detail.fsKey === 'string' && detail.fsKey.trim() !== '') {
+            controller = controllersByKey.get(detail.fsKey.trim().toLowerCase()) || null;
+        }
+        if (controller && typeof controller.syncLiveFooterCount === 'function') {
+            controller.syncLiveFooterCount();
+        }
+    });
 }
 
 function restoreFullscreenFromSession() {
@@ -1491,7 +1619,7 @@ export function initTableViewport() {
         }
     });
 
-    document.querySelectorAll('[data-table-fullscreen-toggle="true"]').forEach((btn) => {
+    document.querySelectorAll('[data-table-fullscreen-toggle="true"], [data-table-footer-bar="true"]').forEach((btn) => {
         const container = btn.closest('[data-table-viewport="true"], [data-table-fullscreen-card="true"], .card, .table-fs-subpanel');
         if (container instanceof HTMLElement) {
             discoveredCards.add(container);

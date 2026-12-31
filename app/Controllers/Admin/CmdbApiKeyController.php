@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateCmdbApiKeyDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateCmdbApiKeyDto;
 use App\Enums\CiType;
 use App\Exceptions\NotFoundException;
@@ -26,7 +27,14 @@ final readonly class CmdbApiKeyController
 
     public function index(Request $request): void
     {
-        $keys = $this->discoveryService->getAllApiKeys();
+        $allKeys = $this->discoveryService->getAllApiKeys();
+        $pagedKeys = PaginationDto::paginateArray(
+            allItems:        $allKeys,
+            request:         $request,
+            basePath:        '/admin/cmdb/api-keys',
+            autoModeEnabled: true,
+            viewportKey:     'admin_cmdb_api_keys',
+        );
         $ciTypes = $this->cmdbService !== null ? $this->cmdbService->getAvailableCiTypes() : CiType::cases();
         $ciTypeLabels = [];
         foreach ($ciTypes as $ct) {
@@ -35,7 +43,8 @@ final readonly class CmdbApiKeyController
 
         View::render('admin/cmdb_api_keys', [
             'pageTitle'    => Translator::trans('admin.cmdb_api_keys.page_title'),
-            'keys'         => $keys,
+            'keys'         => $pagedKeys['items'],
+            'pagination'   => $pagedKeys['pagination'],
             'ciTypes'      => $ciTypes,
             'ciTypeLabels' => $ciTypeLabels,
         ]);

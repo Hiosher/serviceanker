@@ -33,8 +33,9 @@ declare(strict_types=1);
                     <?= _e('portal.profile_deputies.empty_my_deputies') ?>
                 </p>
             <?php else: ?>
-                <div class="table-responsive mb-md">
-                    <table class="table table-hover">
+                <div class="table-fs-subpanel mb-md" data-table-fullscreen-card="true" data-fs-key="profile_my_deputies" data-fs-title="<?= _e('portal.profile_deputies.my_deputies_legend') ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('portal.profile_deputies.col_deputy') ?></th>
@@ -90,6 +91,12 @@ declare(strict_types=1);
                         </tbody>
                     </table>
                 </div>
+                <?php
+                $tableFooterTotal = count($myDeputies);
+                $tableFooterKey = 'profile_my_deputies';
+                require __DIR__ . '/../partials/table_footer.php';
+                ?>
+                </div>
             <?php endif; ?>
 
             <!-- Formular: Neuen Stellvertreter hinzufügen -->
@@ -140,8 +147,9 @@ declare(strict_types=1);
                     <?= _e('portal.profile_deputies.empty_represented') ?>
                 </p>
             <?php else: ?>
+                <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="profile_represented_deputies" data-fs-title="<?= _e('portal.profile_deputies.represented_legend') ?>">
                 <div class="table-responsive">
-                    <table class="table table-hover">
+                    <table class="table table-hover mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('portal.profile_deputies.col_represented') ?></th>
@@ -181,6 +189,12 @@ declare(strict_types=1);
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($representedByMe);
+                $tableFooterKey = 'profile_represented_deputies';
+                require __DIR__ . '/../partials/table_footer.php';
+                ?>
                 </div>
             <?php endif; ?>
         </fieldset>

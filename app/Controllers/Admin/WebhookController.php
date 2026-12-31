@@ -10,6 +10,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateMonitoringTokenDto;
 use App\DTOs\CreateWebhookSubscriptionDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateWebhookSubscriptionDto;
 use App\Enums\CiType;
 use App\Enums\SystemModule;
@@ -33,7 +34,17 @@ final readonly class WebhookController
 
     public function index(Request $request): void
     {
-        $statusFilter = (string) $request->input('queue_status', '');
+        $statusFilter = trim((string) $request->input('queue_status', ''));
+        $allowedStatusFilters = ['queued', 'sending', 'success', 'failed'];
+        if ($statusFilter !== '' && !in_array($statusFilter, $allowedStatusFilters, true)) {
+            $statusFilter = '';
+        }
+        $normalizedStatus = $statusFilter !== '' ? $statusFilter : null;
+        $requestedTab = trim((string) $request->query('tab', ''));
+        $isQueueTabRequested = $requestedTab === 'queue'
+            || $request->has('queue_status')
+            || $request->has('queue_page')
+            || $request->has('queue_per_page');
         $allowedScIds = $this->resolveAllowedServiceCenterIds();
         $allServiceCenters = $this->serviceCenterRepository?->findAllActive() ?? [];
         $serviceCenters = $allowedScIds === null
@@ -59,11 +70,33 @@ final readonly class WebhookController
             || Session::hasPermission('irm.audit.view')
         );
 
+        $queueTotal = $this->webhookService->countQueueItems($normalizedStatus, $allowedScIds);
+        $queuePagination = PaginationDto::fromRequest(
+            request:      $request,
+            totalItems:   $queueTotal,
+            basePath:     '/admin/webhooks',
+            queryParams:  [
+                'tab'          => 'queue',
+                'queue_status' => $statusFilter,
+            ],
+            pageParam:    'queue_page',
+            perPageParam: 'queue_per_page',
+            fragment:     'queue-tab',
+        );
+        $queueItems = $this->webhookService->getRecentQueueItems(
+            limit:                   $queuePagination->limit(),
+            statusFilter:            $normalizedStatus,
+            allowedServiceCenterIds: $allowedScIds,
+            offset:                  $queuePagination->offset(),
+        );
+
         View::render('admin/webhooks', [
             'pageTitle'            => Translator::trans('admin_settings.webhooks.page_title'),
             'subscriptions'        => $this->webhookService->getAllSubscriptions(null, $allowedScIds),
             'tokens'               => $tokens,
-            'queueItems'           => $this->webhookService->getRecentQueueItems(50, $statusFilter !== '' ? $statusFilter : null, $allowedScIds),
+            'queueItems'           => $queueItems,
+            'queuePagination'      => $queuePagination,
+            'initialActiveTab'     => $isQueueTabRequested ? 'queue-tab' : 'sub-tab',
             'serviceCenters'       => $serviceCenters,
             'queueFilter'          => $statusFilter,
             'canViewIrmConnectors' => $canViewIrmConnectors,

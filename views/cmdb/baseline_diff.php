@@ -62,7 +62,7 @@ $baseB = $diffResult['baseline_b'];
     </div>
 </div>
 
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="cmdb_baseline_diff">
     <div class="card-header">
         <h3><?= _e('cmdb.baseline_diff.details_heading', ['count' => count($diffs)]) ?></h3>
     </div>
@@ -147,5 +147,10 @@ $baseB = $diffResult['baseline_b'];
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($diffs);
+        $tableFooterKey = 'cmdb_baseline_diff';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     <?php endif; ?>
 </div>

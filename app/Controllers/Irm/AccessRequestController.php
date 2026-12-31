@@ -8,6 +8,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\DTOs\RequestEntitlementDto;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -232,7 +233,15 @@ final readonly class AccessRequestController
             return;
         }
         $userPositions = $this->irmRepository->findUserPositions($currentUserId, onlyActive: false);
-        $userEntitlements = $this->irmRepository->findUserEntitlements($currentUserId);
+        $allUserEntitlements = $this->irmRepository->findUserEntitlements($currentUserId);
+        $pagedEntitlements = PaginationDto::paginateArray(
+            allItems:     $allUserEntitlements,
+            request:      $request,
+            basePath:     '/irm/my-access',
+            pageParam:    'ent_page',
+            perPageParam: 'ent_per_page',
+            fragment:     'my-access-entitlements',
+        );
 
         // Aktive Stellen des Benutzers ermitteln (für User -> Stelle -> CI Auflösung)
         $today = date('Y-m-d');
@@ -248,10 +257,11 @@ final readonly class AccessRequestController
         $responsibleCis = $this->cmdbRepository->findResponsibleCisForUser($currentUserId, $activePositionIds);
 
         View::render('irm/my_access', [
-            'userPositions'    => $userPositions,
-            'userEntitlements' => $userEntitlements,
-            'responsibleCis'   => $responsibleCis,
-            'pageTitle'        => Translator::trans('irm.page_titles.my_access'),
+            'userPositions'          => $userPositions,
+            'userEntitlements'       => $pagedEntitlements['items'],
+            'entitlementsPagination' => $pagedEntitlements['pagination'],
+            'responsibleCis'         => $responsibleCis,
+            'pageTitle'              => Translator::trans('irm.page_titles.my_access'),
         ]);
     }
 

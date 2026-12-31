@@ -433,8 +433,9 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </div>
 
                 <h4 class="mt-none mb-sm"><?= _e('cmdb.assignments.history_heading') ?></h4>
-                <div class="table-responsive">
-                    <table class="table table-hover table-sm mb-none">
+                <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="cmdb_show_assignments" data-fs-title="<?= _e('cmdb.assignments.history_heading') ?>">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm mb-none">
                         <thead>
                             <tr>
                                 <th><?= _e('cmdb.assignments.col_user') ?></th>
@@ -489,6 +490,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                             <?php endif; ?>
                         </tbody>
                     </table>
+                    </div>
+                    <?php
+                    $tableFooterTotal = count($assignmentHistory);
+                    $tableFooterKey = 'cmdb_show_assignments';
+                    include dirname(__DIR__) . '/partials/table_footer.php';
+                    ?>
                 </div>
 
                 <?php if (!$showAllAssignments && $assignmentTotalCount > count($assignmentHistory)): ?>
@@ -523,11 +530,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     </button>
                 </div>
             <?php endif; ?>
-            <div class="table-responsive">
-                <table class="table table-hover mb-none">
-                    <thead>
-                        <tr>
-                            <th><?= _e('cmdb.show.rel_col_parent') ?></th>
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="cmdb_show_relations" data-fs-title="<?= _e('cmdb.show.relations_title') ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.show.rel_col_parent') ?></th>
                             <th><?= _e('cmdb.show.rel_col_type') ?></th>
                             <th><?= _e('cmdb.show.rel_col_child') ?></th>
                             <th><?= _e('cmdb.show.rel_col_created') ?></th>
@@ -560,6 +568,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($visibleRelationships);
+                $tableFooterKey = 'cmdb_show_relations';
+                include dirname(__DIR__) . '/partials/table_footer.php';
+                ?>
             </div>
             <?php if (!$showAllRelations && $totalRelationsCount > count($visibleRelationships)): ?>
                 <div class="cmdb-list-footer flex-between mt-sm">
@@ -599,11 +613,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             </div>
             <?php if (!empty($canViewContracts)): ?>
             <h4><?= _e('cmdb.show.linked_contracts_heading', ['count' => $totalContractsCount]) ?></h4>
-            <div class="table-responsive mb-lg">
-                <table class="table table-hover mb-none">
-                    <thead>
-                        <tr>
-                            <th><?= _e('cmdb.show.contract_col_number') ?></th>
+            <div class="table-fs-subpanel mb-lg" data-table-fullscreen-card="true" data-fs-key="cmdb_show_contracts" data-fs-title="<?= _e('cmdb.show.linked_contracts_heading', ['count' => $totalContractsCount]) ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.show.contract_col_number') ?></th>
                             <th><?= _e('cmdb.show.contract_col_title') ?></th>
                             <th><?= _e('cmdb.show.contract_col_type') ?></th>
                             <th><?= _e('cmdb.show.contract_col_vendor') ?></th>
@@ -628,16 +643,23 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($visibleContracts);
+                $tableFooterKey = 'cmdb_show_contracts';
+                include dirname(__DIR__) . '/partials/table_footer.php';
+                ?>
             </div>
             <?php endif; ?>
 
             <?php if (!empty($canViewLicenses)): ?>
             <h4><?= _e('cmdb.show.assigned_licenses_heading', ['count' => $totalLicensesCount]) ?></h4>
-            <div class="table-responsive">
-                <table class="table table-hover mb-none">
-                    <thead>
-                        <tr>
-                            <th><?= _e('cmdb.show.license_col_software') ?></th>
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="cmdb_show_licenses" data-fs-title="<?= _e('cmdb.show.assigned_licenses_heading', ['count' => $totalLicensesCount]) ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.show.license_col_software') ?></th>
                             <th><?= _e('cmdb.show.license_col_assigned_at') ?></th>
                             <th class="text-right"><?= _e('cmdb.common.label_action') ?></th>
                         </tr>
@@ -656,6 +678,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($visibleLicenses);
+                $tableFooterKey = 'cmdb_show_licenses';
+                include dirname(__DIR__) . '/partials/table_footer.php';
+                ?>
             </div>
             <?php endif; ?>
 
@@ -693,11 +721,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <a href="/tickets/create-incident?ci_id=<?= (int) $ci->id ?>" class="btn btn-outline btn-xs"><?= svg_icon('plus') ?> <?= _e('cmdb.show.btn_report_incident_ci') ?></a>
                 </div>
             <?php endif; ?>
-            <div class="table-responsive">
-                <table class="table table-hover mb-none">
-                    <thead>
-                        <tr>
-                            <th><?= _e('cmdb.show.ticket_col_number') ?></th>
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="cmdb_show_tickets" data-fs-title="<?= _e('cmdb.show.linked_tickets_title', ['count' => $totalTicketsCount]) ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.show.ticket_col_number') ?></th>
                             <th><?= _e('cmdb.show.ticket_col_title') ?></th>
                             <th><?= _e('cmdb.show.ticket_col_type') ?></th>
                             <th><?= _e('cmdb.show.ticket_col_status') ?></th>
@@ -745,6 +774,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($recentTickets);
+                $tableFooterKey = 'cmdb_show_tickets';
+                include dirname(__DIR__) . '/partials/table_footer.php';
+                ?>
             </div>
             <?php if (!$showAllTickets && $totalTicketsCount > count($recentTickets)): ?>
                 <div class="cmdb-list-footer flex-between mt-sm">
@@ -775,11 +810,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
             <div class="cmdb-card-toolbar flex-end mb-sm">
                 <a href="/changes" class="btn btn-outline btn-xs"><?= _e('cmdb.show.btn_all_changes') ?></a>
             </div>
-            <div class="table-responsive">
-                <table class="table table-hover mb-none">
-                    <thead>
-                        <tr>
-                            <th><?= _e('cmdb.show.change_col_number') ?></th>
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="cmdb_show_changes" data-fs-title="<?= _e('cmdb.show.linked_changes_title', ['count' => $totalChangesCount]) ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.show.change_col_number') ?></th>
                             <th><?= _e('cmdb.show.change_col_title') ?></th>
                             <th><?= _e('cmdb.show.change_col_category') ?></th>
                             <th><?= _e('cmdb.show.change_col_phase') ?></th>
@@ -812,6 +848,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($linkedChanges);
+                $tableFooterKey = 'cmdb_show_changes';
+                include dirname(__DIR__) . '/partials/table_footer.php';
+                ?>
             </div>
             <?php if (!$showAllChanges && $totalChangesCount > count($linkedChanges)): ?>
                 <div class="cmdb-list-footer flex-between mt-sm">
@@ -884,11 +926,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 
         <?php if ($canViewVulnerabilities): ?>
             <h4><?= _e('cmdb.show.open_vulns_heading', ['count' => $openVulnTotalCount]) ?></h4>
-            <div class="table-responsive mb-lg">
-                <table class="table table-hover mb-none">
-                    <thead>
-                        <tr>
-                            <th><?= _e('cmdb.show.vuln_col_number') ?></th>
+            <div class="table-fs-subpanel mb-lg" data-table-fullscreen-card="true" data-fs-key="cmdb_show_vulns" data-fs-title="<?= _e('cmdb.show.open_vulns_heading', ['count' => $openVulnTotalCount]) ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.show.vuln_col_number') ?></th>
                             <th><?= _e('cmdb.show.vuln_col_title') ?></th>
                             <th><?= _e('cmdb.show.vuln_col_risk') ?></th>
                             <th><?= _e('cmdb.show.vuln_col_status') ?></th>
@@ -916,6 +959,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endif; ?>
                     </tbody>
                 </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($openVulnerabilities);
+                $tableFooterKey = 'cmdb_show_vulns';
+                include dirname(__DIR__) . '/partials/table_footer.php';
+                ?>
             </div>
         <?php endif; ?>
 
@@ -931,11 +980,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
 
         <?php if (!empty($sbomDocuments)): ?>
             <h4><?= svg_icon('file-text') ?> <?= _e('cmdb.show.sbom_documents_heading', ['count' => count($sbomDocuments)]) ?></h4>
-            <div class="table-responsive mb-lg">
-                <table class="table table-hover mb-none">
-                    <thead>
-                        <tr>
-                            <th><?= _e('cmdb.show.sbom_doc_col_name') ?></th>
+            <div class="table-fs-subpanel mb-lg" data-table-fullscreen-card="true" data-fs-key="cmdb_show_sbom_docs" data-fs-title="<?= _e('cmdb.show.sbom_documents_heading', ['count' => count($sbomDocuments)]) ?>">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('cmdb.show.sbom_doc_col_name') ?></th>
                             <th><?= _e('cmdb.show.sbom_doc_col_format') ?></th>
                             <th><?= _e('cmdb.show.sbom_doc_col_count') ?></th>
                             <th><?= _e('cmdb.show.sbom_doc_col_updated') ?></th>
@@ -974,6 +1024,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+                </div>
+                <?php
+                $tableFooterTotal = count($sbomDocuments);
+                $tableFooterKey = 'cmdb_show_sbom_docs';
+                include dirname(__DIR__) . '/partials/table_footer.php';
+                ?>
             </div>
         <?php endif; ?>
 
@@ -1360,11 +1416,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                 </a>
             </div>
         <?php endif; ?>
-        <div class="table-responsive">
-            <table class="table table-hover mb-none">
-                <thead>
-                    <tr>
-                        <th><?= _e('cmdb.show.irm_connectors_col_name') ?></th>
+        <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="cmdb_show_irm_connectors" data-fs-title="<?= _e('cmdb.show.irm_connectors_heading', ['count' => $irmConnectorsCount]) ?>">
+            <div class="table-responsive">
+                <table class="table table-hover mb-none">
+                    <thead>
+                        <tr>
+                            <th><?= _e('cmdb.show.irm_connectors_col_name') ?></th>
                         <th><?= _e('cmdb.show.irm_connectors_col_url') ?></th>
                         <th><?= _e('cmdb.show.irm_connectors_col_auth') ?></th>
                         <th><?= _e('cmdb.show.irm_connectors_col_status') ?></th>
@@ -1405,6 +1462,12 @@ $syncStatusEnum = $ci->syncStatus !== null ? \App\Enums\CmdbSyncStatus::tryFrom(
                     <?php endif; ?>
                 </tbody>
             </table>
+            </div>
+            <?php
+            $tableFooterTotal = $irmConnectorsCount;
+            $tableFooterKey = 'cmdb_show_irm_connectors';
+            include dirname(__DIR__) . '/partials/table_footer.php';
+            ?>
         </div>
     </div>
 </details>

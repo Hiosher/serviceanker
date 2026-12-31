@@ -41,6 +41,7 @@ declare(strict_types=1);
             </div>
         </div>
         <?php if (!empty($preview->previewRows)): ?>
+            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="vuln_import_preview" data-fs-title="<?= _e('vulnerabilities.imports.preview_title') ?>">
             <div class="table-responsive">
                 <table class="table table-hover mb-none">
                     <thead>
@@ -64,6 +65,12 @@ declare(strict_types=1);
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+            </div>
+            <?php
+            $tableFooterTotal = count($preview->previewRows);
+            $tableFooterKey = 'vuln_import_preview';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
             </div>
         <?php endif; ?>
     </div>

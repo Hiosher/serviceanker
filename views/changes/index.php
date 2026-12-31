@@ -66,7 +66,7 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
 </div>
 
 <?php if (!empty($pendingApprovals)): ?>
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="changes_pending_approvals">
     <div class="card-header">
         <h3><?= svg_icon('check-circle') ?> <?= _e('changes.index.pending_approvals_title', ['count' => count($pendingApprovals)]) ?></h3>
     </div>
@@ -116,6 +116,11 @@ $canManageChange = \App\Core\Session::hasPermission('change.manage')
             </table>
         </div>
     </div>
+    <?php
+    $tableFooterTotal = count($pendingApprovals);
+    $tableFooterKey = 'changes_pending_approvals';
+    require dirname(__DIR__) . '/partials/table_footer.php';
+    ?>
 </div>
 <?php endif; ?>
 

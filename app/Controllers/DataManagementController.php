@@ -59,11 +59,20 @@ final readonly class DataManagementController
         $domainStr = trim((string) $request->input('domain', ''));
         $domain = $domainStr !== '' ? ImportExportDomain::tryFrom($domainStr) : null;
 
-        $templates = $this->templateService->listTemplates($domain, ImportExportType::IMPORT);
+        $allTemplates = $this->templateService->listTemplates($domain, ImportExportType::IMPORT);
+        $pagedTemplates = PaginationDto::paginateArray(
+            allItems:        $allTemplates,
+            request:         $request,
+            basePath:        '/data/templates/import',
+            queryParams:     ['domain' => $domain?->value ?? ''],
+            autoModeEnabled: true,
+            viewportKey:     'data_import_templates',
+        );
 
         View::render('data/templates_import', [
             'pageTitle'       => Translator::trans('admin_templates.page_titles.data_import_templates'),
-            'templates'       => $templates,
+            'templates'       => $pagedTemplates['items'],
+            'pagination'      => $pagedTemplates['pagination'],
             'selectedDomain'  => $domain,
             'domains'         => ImportExportDomain::cases(),
             'activeTab'       => 'import_templates',
@@ -78,11 +87,20 @@ final readonly class DataManagementController
         $domainStr = trim((string) $request->input('domain', ''));
         $domain = $domainStr !== '' ? ImportExportDomain::tryFrom($domainStr) : null;
 
-        $templates = $this->templateService->listTemplates($domain, ImportExportType::EXPORT);
+        $allTemplates = $this->templateService->listTemplates($domain, ImportExportType::EXPORT);
+        $pagedTemplates = PaginationDto::paginateArray(
+            allItems:        $allTemplates,
+            request:         $request,
+            basePath:        '/data/templates/export',
+            queryParams:     ['domain' => $domain?->value ?? ''],
+            autoModeEnabled: true,
+            viewportKey:     'data_export_templates',
+        );
 
         View::render('data/templates_export', [
             'pageTitle'       => Translator::trans('admin_templates.page_titles.data_export_templates'),
-            'templates'       => $templates,
+            'templates'       => $pagedTemplates['items'],
+            'pagination'      => $pagedTemplates['pagination'],
             'selectedDomain'  => $domain,
             'domains'         => ImportExportDomain::cases(),
             'activeTab'       => 'export_templates',

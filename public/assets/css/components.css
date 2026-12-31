@@ -16585,6 +16585,10 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
         flex-direction: column;
         align-items: stretch;
     }
+    .table-pagination-bar.table-footer-bar {
+        flex-direction: row;
+        align-items: center;
+    }
     .table-pagination-controls {
         justify-content: space-between;
     }
@@ -16699,6 +16703,10 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
         position: static;
         box-shadow: none;
     }
+
+    .table-fullscreen-toggle-btn {
+        display: none;
+    }
 }
 
 /* =========================================================================
@@ -16729,8 +16737,22 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     background: var(--bg-surface-elevated);
 }
 
-.table-fs-subpanel {
+.table-fs-subpanel:not(.is-table-fullscreen) {
     display: block;
+}
+
+.card-body > .table-fs-subpanel:last-child > .table-pagination-bar {
+    margin: 0.75rem -1.25rem -1.25rem;
+    padding: 0.75rem 1.25rem;
+}
+
+.card-body > .table-fs-subpanel:not(:last-child) > .table-pagination-bar {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.table-fs-subpanel.is-table-fullscreen > .table-pagination-bar {
+    margin: 0;
+    padding: 0.75rem 1rem;
 }
 
 body.has-table-fullscreen {

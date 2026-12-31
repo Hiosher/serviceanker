@@ -59,9 +59,9 @@ $isChangeEnabled = $isChangeEnabled ?? true;
     </div>
 </div>
 
-<div class="card">
+<div class="card" data-table-fullscreen-card="true" data-fs-key="<?= e(isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->fullscreenKey() : 'vuln_campaign_findings') ?>">
     <div class="card-header">
-        <h3><?= _e('vulnerabilities.campaigns.findings_heading', ['count' => count($findings)]) ?></h3>
+        <h3><?= _e('vulnerabilities.campaigns.findings_heading', ['count' => isset($totalFindings) ? (int) $totalFindings : count($findings)]) ?></h3>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-none">
@@ -91,4 +91,8 @@ $isChangeEnabled = $isChangeEnabled ?? true;
             </tbody>
         </table>
     </div>
+    <?php
+    $paginationItemCount = count($findings);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>

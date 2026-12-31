@@ -10,6 +10,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\GdprAnonymizationRequestDto;
+use App\DTOs\PaginationDto;
 use App\Services\GdprAnonymizerService;
 use Throwable;
 
@@ -24,11 +25,17 @@ final readonly class GdprController
 
     public function index(Request $request): void
     {
-        $logs = $this->gdprService->getRecentCleanupLogs(30);
+        $allLogs = $this->gdprService->getRecentCleanupLogs(250);
+        $pagedLogs = PaginationDto::paginateArray(
+            allItems: $allLogs,
+            request:  $request,
+            basePath: '/admin/gdpr',
+        );
 
         View::render('admin/gdpr', [
-            'pageTitle' => Translator::trans('admin.gdpr.page_title'),
-            'logs'      => $logs,
+            'pageTitle'  => Translator::trans('admin.gdpr.page_title'),
+            'logs'       => $pagedLogs['items'],
+            'pagination' => $pagedLogs['pagination'],
         ]);
     }
 

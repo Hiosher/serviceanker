@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\DTOs\Procurement\ProcurementReportingFilterDto;
 use App\Exceptions\NotFoundException;
 use App\Repositories\AppProcurementBlueprintRepository;
@@ -60,12 +61,30 @@ final readonly class ProcurementReportingController
         $blueprints = $this->blueprintRepository->findAll();
         $serviceCenters = $this->filterVisibleServiceCenters($this->serviceCenterRepository->findAllActive(), $filter->allowedServiceCenterIds);
 
+        $pagedOverdue = PaginationDto::paginateArray(
+            allItems:     $summary->recentOverdueRequests,
+            request:      $request,
+            basePath:     '/app-procurement/reporting',
+            queryParams:  [
+                'date_from'         => $filter->dateFrom?->format('Y-m-d') ?? '',
+                'date_to'           => $filter->dateTo?->format('Y-m-d') ?? '',
+                'service_center_id' => $filter->serviceCenterId !== null ? (string) $filter->serviceCenterId : '',
+                'blueprint_id'      => $filter->blueprintId !== null ? (string) $filter->blueprintId : '',
+                'status'            => $filter->status ?? '',
+            ],
+            pageParam:    'overdue_page',
+            perPageParam: 'overdue_per_page',
+            fragment:     'reporting-overdue',
+        );
+
         View::render('procurement/reporting', [
-            'pageTitle'      => Translator::trans('procurement.titles.reporting'),
-            'summary'        => $summary,
-            'filter'         => $filter,
-            'blueprints'     => $blueprints,
-            'serviceCenters' => $serviceCenters,
+            'pageTitle'         => Translator::trans('procurement.titles.reporting'),
+            'summary'           => $summary,
+            'overdueRequests'   => $pagedOverdue['items'],
+            'overduePagination' => $pagedOverdue['pagination'],
+            'filter'            => $filter,
+            'blueprints'        => $blueprints,
+            'serviceCenters'    => $serviceCenters,
         ]);
     }
 
@@ -77,9 +96,25 @@ final readonly class ProcurementReportingController
             $detail = $this->reportingService->getBlueprintDetailReport($blueprintId, $filter);
             $serviceCenters = $this->filterVisibleServiceCenters($this->serviceCenterRepository->findAllActive(), $filter->allowedServiceCenterIds);
 
+            $pagedGates = PaginationDto::paginateArray(
+                allItems:        $detail->gateAnalysis,
+                request:         $request,
+                basePath:        '/app-procurement/reporting/blueprint/' . $detail->blueprintId,
+                queryParams:     [
+                    'date_from'         => $filter->dateFrom?->format('Y-m-d') ?? '',
+                    'date_to'           => $filter->dateTo?->format('Y-m-d') ?? '',
+                    'service_center_id' => $filter->serviceCenterId !== null ? (string) $filter->serviceCenterId : '',
+                    'status'            => $filter->status ?? '',
+                ],
+                autoModeEnabled: true,
+                viewportKey:     'procurement_reporting_bp',
+            );
+
             View::render('procurement/reporting_blueprint', [
                 'pageTitle'      => Translator::trans('procurement.titles.reporting_blueprint', ['name' => $detail->blueprintName]),
                 'detail'         => $detail,
+                'gateAnalysis'   => $pagedGates['items'],
+                'pagination'     => $pagedGates['pagination'],
                 'filter'         => $filter,
                 'serviceCenters' => $serviceCenters,
             ]);

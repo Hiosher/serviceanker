@@ -253,7 +253,7 @@ $canCommentFinding = !is_revisor();
 </div>
 
 <div class="grid-two-col mb-lg">
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="vuln_finding_sources">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.show.sources_title', ['count' => count($sources)]) ?></h3>
         </div>
@@ -284,9 +284,14 @@ $canCommentFinding = !is_revisor();
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($sources);
+        $tableFooterKey = 'vuln_finding_sources';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="vuln_finding_itsm_links">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.show.itsm_links_title', ['count' => count($itsmLinks)]) ?></h3>
         </div>
@@ -336,10 +341,15 @@ $canCommentFinding = !is_revisor();
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($itsmLinks);
+        $tableFooterKey = 'vuln_finding_itsm_links';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 </div>
 
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="vuln_finding_exceptions">
     <div class="card-header">
         <h3><?= _e('vulnerabilities.show.exceptions_title', ['count' => count($exceptions)]) ?></h3>
     </div>
@@ -410,6 +420,11 @@ $canCommentFinding = !is_revisor();
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($exceptions);
+    $tableFooterKey = 'vuln_finding_exceptions';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
 <div class="card mb-lg">

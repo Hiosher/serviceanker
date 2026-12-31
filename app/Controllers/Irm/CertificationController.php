@@ -21,10 +21,13 @@ use App\DTOs\PaginationDto;
 use App\DTOs\RegularizeCertificationItemDto;
 use App\DTOs\SaveCertificationScheduleDto;
 use App\Enums\CiAccessControlStatus;
+use App\Enums\IrmAssignmentType;
+use App\Enums\IrmCampaignPhase;
 use App\Enums\IrmCampaignStatus;
 use App\Enums\IrmCampaignType;
 use App\Enums\IrmCertificationInterval;
 use App\Enums\IrmDecision;
+use App\Enums\IrmDeltaStatus;
 use App\Enums\IrmProvisioningType;
 use App\Enums\IrmRiskLevel;
 use App\Enums\IrmScheduleComplianceStatus;
@@ -526,10 +529,49 @@ final readonly class CertificationController
             $phase1CompletedByName = $p1User?->fullName();
         }
 
+        $isCombined = $campaign->campaignType === IrmCampaignType::COMBINED;
+        $isStandaloneSollIst = $campaign->campaignType === IrmCampaignType::SOLL_IST;
+        $isShowingSollIst = $isStandaloneSollIst || ($isCombined && $campaign->currentPhase === IrmCampaignPhase::SOLL_IST);
+        $conformBucket = [];
+        $standardBucket = [];
+        if ($isShowingSollIst) {
+            foreach ($items as $it) {
+                if ((!$isCombined || $it->reviewPhase === IrmCampaignPhase::SOLL_IST) && $it->deltaStatus === IrmDeltaStatus::CONFORM) {
+                    $conformBucket[] = $it;
+                }
+            }
+        } else {
+            foreach ($items as $it) {
+                if ((!$isCombined || $it->reviewPhase !== IrmCampaignPhase::SOLL_IST) && $it->assignmentType !== IrmAssignmentType::DIRECT_EXCEPTION) {
+                    $standardBucket[] = $it;
+                }
+            }
+        }
+        $pagedConform = PaginationDto::paginateArray(
+            allItems:     $conformBucket,
+            request:      $request,
+            basePath:     '/irm/certification/' . $campaignId,
+            pageParam:    'conform_page',
+            perPageParam: 'conform_per_page',
+            fragment:     'cert-sec-conform',
+        );
+        $pagedStandard = PaginationDto::paginateArray(
+            allItems:     $standardBucket,
+            request:      $request,
+            basePath:     '/irm/certification/' . $campaignId,
+            pageParam:    'standard_page',
+            perPageParam: 'standard_per_page',
+            fragment:     'cert-sec-standard',
+        );
+
         View::render('irm/certification_show', [
             'campaign'               => $campaign,
             'ci'                     => $ci,
             'items'                  => $items,
+            'conformItemsPaged'      => $pagedConform['items'],
+            'conformPagination'      => $pagedConform['pagination'],
+            'standardItemsPaged'     => $pagedStandard['items'],
+            'standardPagination'     => $pagedStandard['pagination'],
             'ciEntitlements'         => $ciEntitlements,
             'ciPositionEntitlements' => $ciPositionEntitlements,
             'positions'              => $positions,

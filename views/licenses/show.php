@@ -135,7 +135,7 @@ $fillClass = $license->isOverbooked()
     </div>
 </div>
 
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="license_assignments">
     <div class="card-header flex-between">
         <h3><?= _e('cmdb.licenses.show.assignments_heading', ['count' => count($assignments)]) ?></h3>
         <?php $canAssignLicense = \App\Core\Session::hasPermission('license.assign') && !is_revisor(); ?>
@@ -199,6 +199,11 @@ $fillClass = $license->isOverbooked()
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($assignments);
+    $tableFooterKey = 'license_assignments';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
 <?php if ($canAssignLicense): ?>

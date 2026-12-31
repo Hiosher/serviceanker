@@ -272,12 +272,12 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
 
     <!-- TAB 4: Gruppen-zu-Rollen-Mapping -->
     <div id="tab-mappings" class="tab-content adm-ldap-tab-panel">
-        <div class="card mb-lg">
+        <div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_ldap_mappings">
             <div class="card-header">
                 <h2><?= _e('admin_settings.ldap.mappings_heading') ?></h2>
             </div>
             <div class="card-body form-stack">
-                <div class="grid-two-col">
+                <div class="grid-two-col" data-fs-non-table="true">
                     <div class="form-group">
                         <label for="group-search-filter"><?= _e('admin_settings.ldap.group_search_filter_label') ?></label>
                         <input type="text" id="group-search-filter" name="group_search_filter" class="form-control text-mono"
@@ -356,6 +356,11 @@ $activeEncryption = $config?->encryption ?? \App\Enums\LdapEncryption::LDAPS;
                     </table>
                 </div>
             </div>
+            <?php
+            $tableFooterTotal = count($mappings);
+            $tableFooterKey = 'admin_ldap_mappings';
+            require __DIR__ . '/../partials/table_footer.php';
+            ?>
         </div>
 
         <!-- Neues Mapping Formular -->

@@ -46,7 +46,7 @@ foreach ($ciTypes as $ct) {
         </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_incident_intake_areas">
         <div class="table-responsive">
             <table class="table table-hover mb-none">
                 <thead>
@@ -155,6 +155,11 @@ foreach ($ciTypes as $ct) {
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($areas);
+        $tableFooterKey = 'admin_incident_intake_areas';
+        require __DIR__ . '/../../partials/table_footer.php';
+        ?>
     </div>
 
     <?php if ($canManage): ?>

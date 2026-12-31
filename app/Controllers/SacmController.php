@@ -160,7 +160,12 @@ final readonly class SacmController
             return;
         }
 
-        $items = $this->baselineService->getBaselineItems($id);
+        $allItems = $this->baselineService->getBaselineItems($id);
+        $pagedItems = PaginationDto::paginateArray(
+            allItems: $allItems,
+            request:  $request,
+            basePath: "/cmdb/baselines/{$baseline->id}",
+        );
         $allBaselines = $this->baselineService->getAllBaselines();
         $ciTypeLabels = [];
         foreach ($this->loadAvailableCiTypes() as $t) {
@@ -170,7 +175,8 @@ final readonly class SacmController
         View::render('cmdb/baseline_detail', [
             'pageTitle'    => Translator::trans('cmdb.page_titles.baseline_detail', ['number' => $baseline->baselineNumber]),
             'baseline'     => $baseline,
-            'items'        => $items,
+            'items'        => $pagedItems['items'],
+            'pagination'   => $pagedItems['pagination'],
             'allBaselines' => $allBaselines,
             'ciTypeLabels' => $ciTypeLabels,
         ]);
@@ -306,11 +312,22 @@ final readonly class SacmController
         $ciTypeFilter = ($ciTypeRaw !== '' && isset($ciTypeLabels[$ciTypeRaw])) ? $ciTypeRaw : null;
 
         $data = $this->policyService->getHealthDashboardStats($severityFilter, $ruleIdFilter, $ciTypeFilter);
+        $pagedViolations = PaginationDto::paginateArray(
+            allItems:    $data['violations'],
+            request:     $request,
+            basePath:    '/cmdb/health',
+            queryParams: [
+                'severity' => $severityFilter ?? '',
+                'rule_id'  => $ruleIdFilter !== null ? (string) $ruleIdFilter : '',
+                'ci_type'  => $ciTypeFilter ?? '',
+            ],
+        );
 
         View::render('cmdb/health', [
             'pageTitle'        => Translator::trans('cmdb.page_titles.health'),
             'rules'            => $data['rules'],
-            'violations'       => $data['violations'],
+            'violations'       => $pagedViolations['items'],
+            'pagination'       => $pagedViolations['pagination'],
             'stats'            => $data['stats'],
             'totalOpen'        => $data['total_violations'],
             'selectedSeverity' => $severityFilter ?? '',

@@ -394,7 +394,7 @@ $allPhase2AutoResolved = $isCombined
 <?php endif; ?>
 
 <?php if ($isShowingSollIst): ?>
-<div class="card irm-card-danger mb-lg">
+<div class="card irm-card-danger mb-lg" data-table-fullscreen-card="true" data-fs-key="irm_cert_unauthorized">
     <div class="card-header irm-header-danger">
         <h2 class="irm-heading-icon">
             <?= svg_icon('alert-octagon') ?> <?= _e('irm.certification_show.sec_unauthorized_heading', ['count' => count($unauthorizedItems)]) ?>
@@ -536,9 +536,14 @@ $allPhase2AutoResolved = $isCombined
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($unauthorizedItems);
+    $tableFooterKey = 'irm_cert_unauthorized';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
-<div class="card irm-card-danger mb-lg">
+<div class="card irm-card-danger mb-lg" data-table-fullscreen-card="true" data-fs-key="irm_cert_orphan">
     <div class="card-header irm-header-danger">
         <h2 class="irm-heading-icon">
             <?= svg_icon('user-x') ?> <?= _e('irm.certification_show.sec_orphan_heading', ['count' => count($orphanItems)]) ?>
@@ -632,9 +637,14 @@ $allPhase2AutoResolved = $isCombined
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($orphanItems);
+    $tableFooterKey = 'irm_cert_orphan';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
-<div class="card irm-card-warning mb-lg">
+<div class="card irm-card-warning mb-lg" data-table-fullscreen-card="true" data-fs-key="irm_cert_missing">
     <div class="card-header irm-header-warning">
         <h2 class="irm-heading-icon">
             <?= svg_icon('help-circle') ?> <?= _e('irm.certification_show.sec_missing_heading', ['count' => count($missingItems)]) ?>
@@ -727,9 +737,15 @@ $allPhase2AutoResolved = $isCombined
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($missingItems);
+    $tableFooterKey = 'irm_cert_missing';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
-<div class="card irm-card-success mb-lg">
+<?php $conformRows = isset($conformItemsPaged) && is_array($conformItemsPaged) ? $conformItemsPaged : $conformItems; ?>
+<div id="cert-sec-conform" class="card irm-card-success mb-lg" data-table-fullscreen-card="true" data-fs-key="cert-sec-conform">
     <div class="card-header irm-header-success">
         <h2 class="irm-heading-icon">
             <?= svg_icon('check-circle') ?> <?= _e('irm.certification_show.sec_conform_heading', ['count' => count($conformItems)]) ?>
@@ -753,12 +769,12 @@ $allPhase2AutoResolved = $isCombined
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($conformItems)): ?>
+                <?php if (empty($conformRows)): ?>
                     <tr>
                         <td colspan="<?= $showBulkCol ? 6 : 5 ?>" class="empty-cell"><?= _e('irm.certification_show.empty_conform') ?></td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($conformItems as $item): ?>
+                    <?php foreach ($conformRows as $item): ?>
                         <?php
                         $conformRowClass = match ($item->decision) {
                             \App\Enums\IrmDecision::REVOKED   => 'irm-row-revoked',
@@ -850,6 +866,11 @@ $allPhase2AutoResolved = $isCombined
             </tbody>
         </table>
     </div>
+    <?php
+    $pagination = $conformPagination ?? null;
+    $paginationItemCount = count($conformRows);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>
 
 <?php if ($isCombined): ?>
@@ -875,6 +896,7 @@ $allPhase2AutoResolved = $isCombined
                 <?= e($campaign->zeroSollJustification) ?>
             </p>
         <?php endif; ?>
+        <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="irm_cert_phase1_protocol" data-fs-title="<?= _e('irm.combined.phase1_protocol_summary', ['count' => count($phase1Items)]) ?>">
         <div class="table-responsive">
             <table class="table">
                 <thead>
@@ -919,6 +941,12 @@ $allPhase2AutoResolved = $isCombined
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($phase1Items);
+        $tableFooterKey = 'irm_cert_phase1_protocol';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
+        </div>
     </div>
 </details>
 <?php endif; ?>
@@ -943,7 +971,7 @@ $allPhase2AutoResolved = $isCombined
 </div>
 <?php endif; ?>
 
-<div class="card irm-card-warning mb-lg">
+<div class="card irm-card-warning mb-lg" data-table-fullscreen-card="true" data-fs-key="irm_cert_exceptions">
     <div class="card-header irm-header-warning">
         <h2 class="irm-heading-icon">
             <?= svg_icon('warning', ['class' => 'text-warning']) ?> <?= _e('irm.certification_show.sec_exceptions_heading', ['count' => count($exceptionItems)]) ?>
@@ -1066,9 +1094,15 @@ $allPhase2AutoResolved = $isCombined
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($exceptionItems);
+    $tableFooterKey = 'irm_cert_exceptions';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 
-<div class="card">
+<?php $standardRows = isset($standardItemsPaged) && is_array($standardItemsPaged) ? $standardItemsPaged : $standardItems; ?>
+<div id="cert-sec-standard" class="card" data-table-fullscreen-card="true" data-fs-key="cert-sec-standard">
     <div class="card-header">
         <h2><?= _e('irm.certification_show.sec_standard_heading', ['count' => count($standardItems)]) ?></h2>
     </div>
@@ -1091,12 +1125,12 @@ $allPhase2AutoResolved = $isCombined
                 </tr>
             </thead>
             <tbody>
-                <?php if (empty($standardItems)): ?>
+                <?php if (empty($standardRows)): ?>
                     <tr>
                         <td colspan="<?= $showBulkCol ? 7 : 6 ?>" class="empty-cell"><?= _e('irm.certification_show.empty_standard') ?></td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($standardItems as $item): ?>
+                    <?php foreach ($standardRows as $item): ?>
                         <?php
                         $stdRowClass = match ($item->decision) {
                             \App\Enums\IrmDecision::REVOKED   => 'irm-row-revoked',
@@ -1189,6 +1223,11 @@ $allPhase2AutoResolved = $isCombined
             </tbody>
         </table>
     </div>
+    <?php
+    $pagination = $standardPagination ?? null;
+    $paginationItemCount = count($standardRows);
+    require __DIR__ . '/../partials/pagination.php';
+    ?>
 </div>
 <?php endif; ?>
 

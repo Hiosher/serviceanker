@@ -169,7 +169,7 @@ $newCiIdList = array_keys($newCiIds);
 </div>
 
 <?php if (!empty($products)): ?>
-<div class="card mb-lg">
+<div class="card mb-lg" data-table-fullscreen-card="true" data-fs-key="vuln_advisory_products">
     <div class="card-header">
         <h3><?= _e('vulnerabilities.advisory.products_title', ['count' => count($products)]) ?></h3>
     </div>
@@ -199,11 +199,16 @@ $newCiIdList = array_keys($newCiIds);
             </tbody>
         </table>
     </div>
+    <?php
+    $tableFooterTotal = count($products);
+    $tableFooterKey = 'vuln_advisory_products';
+    require __DIR__ . '/../partials/table_footer.php';
+    ?>
 </div>
 <?php endif; ?>
 
 <div class="grid-two-col mb-lg">
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="vuln_advisory_matches">
         <div class="card-header flex-between">
             <h3><?= _e('vulnerabilities.advisory.matches_title', ['count' => count($matches)]) ?></h3>
             <?php if (!empty($newCiIdList)): ?>
@@ -211,7 +216,7 @@ $newCiIdList = array_keys($newCiIds);
             <?php endif; ?>
         </div>
         <?php if ($canTriage && !empty($newCiIdList) && !empty($serviceCenters)): ?>
-        <div class="card-body">
+        <div class="card-body" data-fs-non-table="true">
             <form method="post" action="/vulnerabilities/advisories/<?= (int) $advisory->id ?>/create-new-ci-findings" class="filter-bar">
                 <?= \App\Core\Csrf::tokenField() ?>
                 <?php foreach ($newCiIdList as $nCiId): ?>
@@ -282,9 +287,14 @@ $newCiIdList = array_keys($newCiIds);
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($matches);
+        $tableFooterKey = 'vuln_advisory_matches';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 
-    <div class="card">
+    <div class="card" data-table-fullscreen-card="true" data-fs-key="vuln_advisory_findings">
         <div class="card-header">
             <h3><?= _e('vulnerabilities.advisory.findings_title', ['count' => count($findings)]) ?></h3>
         </div>
@@ -314,5 +324,10 @@ $newCiIdList = array_keys($newCiIds);
                 </tbody>
             </table>
         </div>
+        <?php
+        $tableFooterTotal = count($findings);
+        $tableFooterKey = 'vuln_advisory_findings';
+        require __DIR__ . '/../partials/table_footer.php';
+        ?>
     </div>
 </div>

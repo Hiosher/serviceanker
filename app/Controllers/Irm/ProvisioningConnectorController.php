@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
 use App\DTOs\CreateIrmProvisioningConnectorDto;
+use App\DTOs\PaginationDto;
 use App\DTOs\UpdateInternalServiceAnkerConnectorDto;
 use App\DTOs\UpdateIrmProvisioningConnectorDto;
 use App\Enums\IrmConnectorAuthType;
@@ -33,7 +34,15 @@ final readonly class ProvisioningConnectorController
         $ciIdRaw = $request->input('ci_id');
         $ciId = ($ciIdRaw !== null && $ciIdRaw !== '' && (int) $ciIdRaw > 0) ? (int) $ciIdRaw : null;
 
-        $connectors = $this->connectorService->listConnectors($ciId);
+        $allConnectors = $this->connectorService->listConnectors($ciId);
+        $pagedConnectors = PaginationDto::paginateArray(
+            allItems:        $allConnectors,
+            request:         $request,
+            basePath:        '/irm/entitlements/connectors',
+            queryParams:     ['ci_id' => $ciId !== null ? (string) $ciId : ''],
+            autoModeEnabled: true,
+            viewportKey:     'irm_connectors',
+        );
         $cis = $this->cmdbRepository->findAll();
         $entitlementsCount = count($this->irmRepository->findAllEntitlements());
 
@@ -45,7 +54,8 @@ final readonly class ProvisioningConnectorController
         );
 
         View::render('irm/provisioning_connectors', [
-            'connectors'        => $connectors,
+            'connectors'        => $pagedConnectors['items'],
+            'pagination'        => $pagedConnectors['pagination'],
             'cis'               => $cis,
             'selectedCiId'      => $ciId,
             'authTypes'         => IrmConnectorAuthType::cases(),

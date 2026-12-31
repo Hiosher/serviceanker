@@ -17,13 +17,14 @@ $canSync = Session::hasPermission('cmdb.external.sync')
 $canResolve = Session::hasPermission('cmdb.external.resolve_conflicts')
     && !is_revisor();
 $csrfToken = Session::getCsrfToken();
-$activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $c): bool => $c->isActive));
+$activeCount = isset($activeCount) ? (int) $activeCount : count(array_filter($connectors, static fn(CmdbExternalConnector $c): bool => $c->isActive));
+$totalConnectors = isset($totalConnectors) ? (int) $totalConnectors : count($connectors);
 ?>
 
 <div class="grid-stats mb-lg">
     <div class="card stat-card">
         <div class="stat-label"><?= _e('cmdb.external.index.stat_active_label') ?></div>
-        <div class="stat-value"><?= (int) $activeCount ?> / <?= (int) count($connectors) ?></div>
+        <div class="stat-value"><?= (int) $activeCount ?> / <?= (int) $totalConnectors ?></div>
         <div class="stat-meta"><?= _e('cmdb.external.index.stat_active_meta') ?></div>
     </div>
 
@@ -40,9 +41,9 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
     </div>
 </div>
 
-<div class="card">
+<div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
     <div class="card-header flex-between">
-        <span class="badge badge-neutral"><?= _e('cmdb.external.index.count_badge', ['count' => count($connectors)]) ?></span>
+        <span class="badge badge-neutral"><?= _e('cmdb.external.index.count_badge', ['count' => $totalConnectors]) ?></span>
         <div class="action-group">
             <?php if ($canResolve && $openConflictCount > 0): ?>
                 <a href="/admin/cmdb/external/conflicts" class="btn btn-secondary btn-sm">
@@ -147,4 +148,8 @@ $activeCount = count(array_filter($connectors, static fn(CmdbExternalConnector $
             </table>
         </div>
     </div>
+    <?php
+    $paginationItemCount = count($connectors);
+    require __DIR__ . '/../../partials/pagination.php';
+    ?>
 </div>

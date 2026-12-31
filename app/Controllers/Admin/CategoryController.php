@@ -8,6 +8,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\PaginationDto;
 use App\DTOs\SaveCategoryDto;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
@@ -51,11 +52,26 @@ final readonly class CategoryController
             $categories = array_values(array_filter($categories, static fn($c) => !$c->isActive));
         }
 
+        $pagedCategories = PaginationDto::paginateArray(
+            allItems:        $categories,
+            request:         $request,
+            basePath:        '/admin/categories',
+            queryParams:     [
+                'service_center_id' => $serviceCenterId !== null ? (string) $serviceCenterId : '',
+                'scope'             => $scope ?? '',
+                'q'                 => $searchQuery,
+                'status'            => $statusParam,
+            ],
+            autoModeEnabled: true,
+            viewportKey:     'admin_categories',
+        );
+
         $serviceCenters = $this->serviceCenterService->listAllCenters();
 
         View::render('admin/categories/index', [
             'pageTitle'        => Translator::trans('admin.categories.page_title'),
-            'categories'       => $categories,
+            'categories'       => $pagedCategories['items'],
+            'pagination'       => $pagedCategories['pagination'],
             'serviceCenters'   => $serviceCenters,
             'selectedCenterId' => $serviceCenterId,
             'selectedScope'    => $scope,

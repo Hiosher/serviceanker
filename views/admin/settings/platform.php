@@ -118,7 +118,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
     <!-- ======================================================================= -->
     <div id="tab-modules" class="tab-content adm-set-panel <?= $activeTab === 'modules' ? 'active' : '' ?>">
         <?php if ($pendingModuleRequests !== []): ?>
-            <div class="card adm-set-card-warning mb-lg">
+            <div class="card adm-set-card-warning mb-lg" data-table-fullscreen-card="true" data-fs-key="admin_platform_pending_modules">
                 <div class="card-header flex-between">
                     <h3 class="adm-set-card-title text-warning">
                         <?= svg_icon('hourglass') ?>
@@ -208,6 +208,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                         </table>
                     </div>
                 </div>
+                <?php
+                $tableFooterTotal = count($pendingModuleRequests);
+                $tableFooterKey = 'admin_platform_pending_modules';
+                require __DIR__ . '/../../partials/table_footer.php';
+                ?>
             </div>
         <?php endif; ?>
 
@@ -317,7 +322,7 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         </div>
 
-        <div class="card">
+        <div class="card" data-table-fullscreen-card="true" data-fs-key="admin_platform_module_history">
             <div class="card-header">
                 <h3 class="adm-set-card-title"><?= svg_icon('clipboard') ?> <?= _e('admin_settings.modules.history_heading') ?></h3>
             </div>
@@ -377,6 +382,11 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
                     </table>
                 </div>
             </div>
+            <?php
+            $tableFooterTotal = count($moduleRequestsHistory);
+            $tableFooterKey = 'admin_platform_module_history';
+            require __DIR__ . '/../../partials/table_footer.php';
+            ?>
         </div>
     </div>
 

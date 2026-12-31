@@ -358,9 +358,14 @@ class WebhookRepository
      * @param list<int>|null $allowedServiceCenterIds
      * @return list<WebhookQueueItem>
      */
-    public function findRecentQueueItems(int $limit = 50, ?string $statusFilter = null, ?array $allowedServiceCenterIds = null): array
-    {
+    public function findRecentQueueItems(
+        int $limit = 50,
+        ?string $statusFilter = null,
+        ?array $allowedServiceCenterIds = null,
+        int $offset = 0,
+    ): array {
         $safeLimit = max(1, min(500, $limit));
+        $safeOffset = max(0, $offset);
         $sql = "
             SELECT wq.*, ws.name AS subscription_name, ws.target_url, ws.secret_token, ws.http_method
             FROM `webhook_queue` wq
@@ -368,7 +373,53 @@ class WebhookRepository
             WHERE 1=1
         ";
         $params = [];
+        $this->appendQueueFilters($sql, $params, $statusFilter, $allowedServiceCenterIds);
 
+        $sql .= " ORDER BY wq.id DESC LIMIT {$safeLimit} OFFSET {$safeOffset}";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $items = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $items[] = WebhookQueueItem::fromDatabaseRow($row);
+        }
+
+        return $items;
+    }
+
+    /**
+     * Zählt Einträge der Webhook-Warteschlange mit identischer Status- und Service-Center-Isolation (F-129).
+     *
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    public function countQueueItems(?string $statusFilter = null, ?array $allowedServiceCenterIds = null): int
+    {
+        $sql = "
+            SELECT COUNT(*)
+            FROM `webhook_queue` wq
+            INNER JOIN `webhook_subscriptions` ws ON ws.id = wq.subscription_id
+            WHERE 1=1
+        ";
+        $params = [];
+        $this->appendQueueFilters($sql, $params, $statusFilter, $allowedServiceCenterIds);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     * @param list<int>|null $allowedServiceCenterIds
+     */
+    private function appendQueueFilters(
+        string &$sql,
+        array &$params,
+        ?string $statusFilter,
+        ?array $allowedServiceCenterIds,
+    ): void {
         if ($statusFilter !== null && $statusFilter !== '') {
             $sql .= " AND wq.status = :status ";
             $params[':status'] = $statusFilter;
@@ -387,18 +438,6 @@ class WebhookRepository
                 $sql .= " AND (ws.filter_service_center_id IS NULL OR ws.filter_service_center_id IN (" . implode(', ', $ph) . ")) ";
             }
         }
-
-        $sql .= " ORDER BY wq.id DESC LIMIT {$safeLimit}";
-
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
-
-        $items = [];
-        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $items[] = WebhookQueueItem::fromDatabaseRow($row);
-        }
-
-        return $items;
     }
 
     public function markQueueSending(int $id): bool
