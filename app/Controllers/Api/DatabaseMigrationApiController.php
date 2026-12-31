@@ -250,6 +250,11 @@ final class DatabaseMigrationApiController
             Response::jsonError('Datenbank-Host darf nicht leer sein.', 400);
         }
 
+        $allowedSslModes = ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'];
+        $rawSslMode = strtolower(trim((string) ($src['ssl_mode'] ?? 'require')));
+        $sslMode = in_array($rawSslMode, $allowedSslModes, true) ? $rawSslMode : 'require';
+
+        // SA-AUD-M03: Sichere Produktions-TLS-Defaults (trust_server_certificate = false, encrypt = true, ssl_mode = require)
         return [
             'driver'                   => $driver,
             'host'                     => $host,
@@ -257,9 +262,13 @@ final class DatabaseMigrationApiController
             'database'                 => (string) ($src['database'] ?? 'serviceanker'),
             'username'                 => (string) ($src['username'] ?? ''),
             'password'                 => (string) ($src['password'] ?? ''),
-            'trust_server_certificate' => $src['trust_server_certificate'] ?? true,
-            'encrypt'                  => $src['encrypt'] ?? true,
-            'ssl_mode'                 => (string) ($src['ssl_mode'] ?? 'prefer'),
+            'trust_server_certificate' => isset($src['trust_server_certificate'])
+                ? filter_var($src['trust_server_certificate'], FILTER_VALIDATE_BOOL)
+                : false,
+            'encrypt'                  => isset($src['encrypt'])
+                ? filter_var($src['encrypt'], FILTER_VALIDATE_BOOL)
+                : true,
+            'ssl_mode'                 => $sslMode,
         ];
     }
 }

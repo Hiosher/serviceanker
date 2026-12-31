@@ -260,7 +260,21 @@ final class RoleService
 
         $baseRole = $dto->baseRole;
 
-        if ($dto->actorBaseRole !== null && $dto->actorBaseRole !== UserRole::ADMIN) {
+        $actorIsSystemAdmin = ($dto->actorBaseRole === null || $dto->actorBaseRole === UserRole::ADMIN);
+        if ($dto->actorUserId > 0) {
+            try {
+                $actorUser = $this->userRepository->findById($dto->actorUserId);
+                if ($actorUser !== null) {
+                    $actorIsSystemAdmin = $actorUser->isActive && !$actorUser->isAnonymized && $actorUser->isSystemAdmin();
+                }
+            } catch (\Throwable) {
+                if (\App\Core\DatabaseConnection::isRealConnection($this->pdo)) {
+                    $actorIsSystemAdmin = false;
+                }
+            }
+        }
+
+        if (!$actorIsSystemAdmin) {
             $oldPerms = $this->roleRepository->findPermissionSlugsByRoleId($role->id);
             $dcPerms = $this->getDualControlPermissionSlugs();
             if (
@@ -272,6 +286,30 @@ final class RoleService
             ) {
                 throw new AuthorizationException(
                     'Zugriff verweigert: Nur Administratoren dürfen privilegierte Rollen bearbeiten.'
+                );
+            }
+            // SA-AUD-M12: Delegiertes role.manage erzwingt volle Berechtigungs-Teilmengen-Parität über bestehende Rollenrechte
+            if ($dto->actorPermissions !== null) {
+                $exceeding = array_values(array_diff($oldPerms, $dto->actorPermissions));
+                if ($exceeding !== []) {
+                    throw new AuthorizationException(
+                        'Zugriff verweigert: Du kannst keine Rolle bearbeiten, die Berechtigungen außerhalb deines eigenen Rechteumfangs besitzt.'
+                    );
+                }
+            }
+            // Keine Basisrollen-Eskalation auf eine höhere Stufe durch Nicht-System-Admins
+            $tierOrder = [
+                UserRole::REQUESTER->value     => 1,
+                UserRole::APPROVER->value      => 2,
+                UserRole::ASSET_MANAGER->value => 3,
+                UserRole::AGENT->value         => 4,
+                UserRole::TEAMLEAD->value      => 5,
+            ];
+            $actorTier = $dto->actorBaseRole !== null ? ($tierOrder[$dto->actorBaseRole->value] ?? 0) : 0;
+            $targetTier = $tierOrder[$baseRole->value] ?? 99;
+            if ($role->baseRole !== $baseRole && $targetTier > $actorTier) {
+                throw new AuthorizationException(
+                    'Zugriff verweigert: Du kannst den Basistyp einer Rolle nicht über dein eigenes Rollenniveau anheben.'
                 );
             }
         }
@@ -388,6 +426,27 @@ final class RoleService
     public function updateDualControlPermissions(UpdateDualControlPermissionsDto $dto): array
     {
         \App\Core\DemoMode::assertNotDemoMode('Änderungen an der 4-Augen-Konfiguration');
+
+        // SA-AUD-M12: System-Admin-Prüfung im Service-Layer (fail-closed auf realer DB-Verbindung)
+        if ($dto->actorUserId <= 0) {
+            throw new AuthorizationException('Nur aktive Systemadministratoren dürfen die 4-Augen-Konfiguration ändern.');
+        }
+        try {
+            $actor = $this->userRepository->findById($dto->actorUserId);
+            if ($actor !== null) {
+                if (!$actor->isActive || $actor->isAnonymized || !$actor->isSystemAdmin()) {
+                    throw new AuthorizationException('Nur aktive Systemadministratoren dürfen die 4-Augen-Konfiguration ändern.');
+                }
+            } elseif (\App\Core\DatabaseConnection::isRealConnection($this->pdo)) {
+                throw new AuthorizationException('Nur aktive Systemadministratoren dürfen die 4-Augen-Konfiguration ändern.');
+            }
+        } catch (AuthorizationException $e) {
+            throw $e;
+        } catch (\Throwable) {
+            if (\App\Core\DatabaseConnection::isRealConnection($this->pdo)) {
+                throw new AuthorizationException('Systemadministrator-Prüfung für 4-Augen-Konfiguration fehlgeschlagen.');
+            }
+        }
 
         $allPermissions = $this->permissionRepository->findAll();
         $validSlugs = array_map(fn($p) => $p->slug, $allPermissions);

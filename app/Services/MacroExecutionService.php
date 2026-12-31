@@ -140,7 +140,7 @@ final readonly class MacroExecutionService
 
         $name        = trim($dto->name);
         $description = $dto->description !== null && trim($dto->description) !== '' ? trim($dto->description) : null;
-        $normalizedActions = $this->validateAndNormalizeActionDefinitions($dto->actions);
+        $normalizedActions = $this->validateAndNormalizeActionDefinitions($dto->actions, $dto->serviceCenterId);
 
         $errors = [];
         $nameLen = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
@@ -221,7 +221,7 @@ final readonly class MacroExecutionService
 
         $name        = trim($dto->name);
         $description = $dto->description !== null && trim($dto->description) !== '' ? trim($dto->description) : null;
-        $normalizedActions = $this->validateAndNormalizeActionDefinitions($dto->actions);
+        $normalizedActions = $this->validateAndNormalizeActionDefinitions($dto->actions, $dto->serviceCenterId);
 
         $errors = [];
         $nameLen = function_exists('mb_strlen') ? mb_strlen($name) : strlen($name);
@@ -785,6 +785,27 @@ final readonly class MacroExecutionService
                             ? (int) $action->actionValue['target_agent_id']
                             : null;
 
+                        // SA-AUD-M08: Ziel-Bearbeiter bei TRANSFER_SERVICE_CENTER auf Existenz, Aktivität, Staff-Rolle & SC-Mitgliedschaft prüfen
+                        if ($targetAgentId !== null) {
+                            $targetAgent = $this->userRepository->findById($targetAgentId);
+                            if (
+                                $targetAgent === null
+                                || !$targetAgent->isActive
+                                || $targetAgent->isAnonymized
+                                || !$targetAgent->role->isStaff()
+                                || $targetAgent->role->isReadOnly()
+                            ) {
+                                throw new ValidationException('Der im Makro hinterlegte Ziel-Bearbeiter ist ungültig oder inaktiv.');
+                            }
+                            if (
+                                !$targetAgent->isSystemAdmin()
+                                && $this->serviceCenterRepository !== null
+                                && !$this->serviceCenterRepository->isUserAssignedToCenter($targetScId, $targetAgentId)
+                            ) {
+                                throw new ValidationException('Der im Makro hinterlegte Ziel-Bearbeiter ist kein Mitglied des Ziel-Service-Centers.');
+                            }
+                        }
+
                         $updated = $this->ticketRepository->transferServiceCenterWithOptimisticLock(
                             ticketId:              $currentTicket->id,
                             targetServiceCenterId: $targetScId,
@@ -1067,6 +1088,29 @@ final readonly class MacroExecutionService
         if (!empty($actionValue['canned_response_id'])) {
             $cr = $this->cannedResponseService->findById((int) $actionValue['canned_response_id']);
             if ($cr !== null) {
+                // SA-AUD-M08 Defense-in-Depth: Keine fremden Textbausteine aus vertraulichen SCs über Makros exfiltrieren
+                if ($cr->serviceCenterId !== null && $cr->serviceCenterId !== $ticket->serviceCenterId && $this->serviceCenterRepository !== null) {
+                    $crCenter = $this->serviceCenterRepository->findById($cr->serviceCenterId);
+                    if ($crCenter !== null && $crCenter->isConfidential) {
+                        $actorAllowed = false;
+                        if ($actorUser !== null && $actorUser->isActive && !$actorUser->isAnonymized) {
+                            if ($actorUser->isSystemAdmin()) {
+                                $actorAllowed = true;
+                            } else {
+                                $actorPerms = $this->userRepository->findPermissionSlugsByRoleId($actorUser->roleId);
+                                if (
+                                    in_array('service_center.view_all', $actorPerms, true)
+                                    || $this->serviceCenterRepository->isUserAssignedToCenter($cr->serviceCenterId, $actorUser->id)
+                                ) {
+                                    $actorAllowed = true;
+                                }
+                            }
+                        }
+                        if (!$actorAllowed) {
+                            throw new AuthorizationException('Zugriff verweigert: Der im Makro referenzierte Textbaustein gehört zu einem vertraulichen Service-Center.');
+                        }
+                    }
+                }
                 $rawBody = $cr->content;
             }
         }
@@ -1120,7 +1164,7 @@ final readonly class MacroExecutionService
      * @param list<MacroActionDefinitionDto> $actions
      * @return list<MacroActionDefinitionDto>
      */
-    private function validateAndNormalizeActionDefinitions(array $actions): array
+    private function validateAndNormalizeActionDefinitions(array $actions, ?int $macroServiceCenterId = null): array
     {
         $normalized = [];
         foreach ($actions as $idx => $action) {
@@ -1167,12 +1211,56 @@ final readonly class MacroExecutionService
                             sprintf('Makro-Schritt "%s" erfordert einen Text oder einen verknüpften Textbaustein.', $action->actionType->label())
                         );
                     }
+                    // SA-AUD-M08: Verknüpfte Textbausteine dürfen nur global oder aus dem eigenen Service-Center stammen
+                    if ($crId > 0) {
+                        $cr = $this->cannedResponseService->findById($crId);
+                        if ($cr === null) {
+                            throw new ValidationException("Der referenzierte Textbaustein #{$crId} existiert nicht.");
+                        }
+                        if ($cr->serviceCenterId !== null) {
+                            if ($macroServiceCenterId !== null && $cr->serviceCenterId !== $macroServiceCenterId) {
+                                throw new AuthorizationException(
+                                    'Ein Service-Center-Makro darf keine Textbausteine eines fremden Service-Centers referenzieren.'
+                                );
+                            }
+                            if ($macroServiceCenterId === null && $this->serviceCenterRepository !== null) {
+                                $crSc = $this->serviceCenterRepository->findById($cr->serviceCenterId);
+                                if ($crSc !== null && $crSc->isConfidential) {
+                                    throw new AuthorizationException(
+                                        'Ein globales Makro darf keine Textbausteine eines vertraulichen Service-Centers referenzieren.'
+                                    );
+                                }
+                            }
+                        }
+                    }
                     break;
 
                 case MacroActionType::TRANSFER_SERVICE_CENTER:
                     $scId = (int) ($val['service_center_id'] ?? 0);
                     if ($scId <= 0) {
                         throw new ValidationException('Makro-Schritt "An Service-Center übergeben" erfordert ein gültiges Ziel-Service-Center.');
+                    }
+                    $targetAgentId = isset($val['target_agent_id']) && (int) $val['target_agent_id'] > 0
+                        ? (int) $val['target_agent_id']
+                        : null;
+                    if ($targetAgentId !== null) {
+                        $targetAgent = $this->userRepository->findById($targetAgentId);
+                        if (
+                            $targetAgent === null
+                            || !$targetAgent->isActive
+                            || $targetAgent->isAnonymized
+                            || !$targetAgent->role->isStaff()
+                            || $targetAgent->role->isReadOnly()
+                        ) {
+                            throw new ValidationException('Der im Makro hinterlegte Ziel-Bearbeiter ist ungültig oder inaktiv.');
+                        }
+                        if (
+                            !$targetAgent->isSystemAdmin()
+                            && $this->serviceCenterRepository !== null
+                            && !$this->serviceCenterRepository->isUserAssignedToCenter($scId, $targetAgentId)
+                        ) {
+                            throw new ValidationException('Der im Makro hinterlegte Ziel-Bearbeiter ist kein Mitglied des Ziel-Service-Centers.');
+                        }
                     }
                     break;
 

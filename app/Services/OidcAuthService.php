@@ -269,7 +269,7 @@ final class OidcAuthService
         $claims = $this->verifyAndDecodeIdToken((string) $tokens['id_token'], $config, $disc, $expectedNonce);
 
         // Optional UserInfo Endpoint abfragen, falls vorhanden (mit sub-Abgleich nach OIDC Core 5.3.2)
-        if (!empty($tokens['access_token']) && $disc->userinfoEndpoint !== null) {
+        if (!empty($tokens['access_token']) && is_string($tokens['access_token']) && $disc->userinfoEndpoint !== null) {
             try {
                 $userinfoResp = $this->httpRequest($disc->userinfoEndpoint, 'GET', [
                     'Authorization: Bearer ' . $tokens['access_token'],
@@ -849,10 +849,11 @@ final class OidcAuthService
     private function httpRequest(string $url, string $method, array $headers = [], ?string $body = null): array
     {
         $this->assertHttpsInProduction($url, 'OIDC Endpunkt-URL');
+        $safeHeaders = \App\Core\UrlSafetyValidator::assertSafeHttpHeaders($headers);
 
         if ($this->httpTransport !== null) {
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: false, contextLabel: 'OIDC Endpunkt-URL');
-            return ($this->httpTransport)($url, $method, $headers, $body);
+            return ($this->httpTransport)($url, $method, $safeHeaders, $body);
         }
 
         $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($url, allowPrivate: false, resolveDns: true, contextLabel: 'OIDC Endpunkt-URL', requireDnsResolution: true);
@@ -866,7 +867,7 @@ final class OidcAuthService
             CURLOPT_TIMEOUT        => 10,
             CURLOPT_CONNECTTIMEOUT => 5,
             CURLOPT_CUSTOMREQUEST  => strtoupper($method),
-            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_HTTPHEADER     => $safeHeaders,
         ]);
         \App\Core\UrlSafetyValidator::applyCurlOptions($ch, $validatedUrl['host'], $validatedUrl['port'], $validatedUrl['resolved_ips']);
 

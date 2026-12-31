@@ -49,17 +49,41 @@ final readonly class CannedResponseAdminController
             ? trim((string) $request->input('q'))
             : null;
 
-        $serviceCenters = $this->serviceCenterRepository !== null
+        $allServiceCenters = $this->serviceCenterRepository !== null
             ? $this->serviceCenterRepository->findAllActive()
             : [];
 
         $currentUserId = (int) Session::get('user_id', 0);
         $currentRoleSlug = (string) Session::get('role_slug', 'requester');
         $isSystemAdmin = ($currentRoleSlug === 'admin');
+        $isRevisor = Session::isReadOnlyRevisor();
+        $hasGlobalCenterView = $isSystemAdmin || $isRevisor || Session::hasPermission('service_center.view_all');
+
+        // SA-AUD-M08: Vertrauliche Service-Center & deren Textbausteine ohne Mitgliedschaft/view_all ausblenden
+        $memberCenterIds = [];
+        if (!$hasGlobalCenterView && $currentUserId > 0 && $this->serviceCenterRepository !== null) {
+            foreach ($this->serviceCenterRepository->findCentersForUser($currentUserId) as $mc) {
+                $memberCenterIds[$mc->id] = true;
+            }
+        }
+        $serviceCenters = array_values(array_filter(
+            $allServiceCenters,
+            static fn(\App\Models\ServiceCenter $sc): bool => !$sc->isConfidential
+                || $hasGlobalCenterView
+                || isset($memberCenterIds[$sc->id])
+        ));
+        $visibleCenterIds = [];
+        foreach ($serviceCenters as $sc) {
+            $visibleCenterIds[$sc->id] = true;
+        }
+        if ($serviceCenterId !== null && !$hasGlobalCenterView && !isset($visibleCenterIds[$serviceCenterId])) {
+            $serviceCenterId = null;
+        }
+
         $manageableCenterIds = null;
         if (!$isSystemAdmin && $currentUserId > 0) {
             if ($this->scopeService !== null) {
-                $manageableCenterIds = $this->scopeService->resolveLeadCenterIds($currentUserId, $currentRoleSlug, Session::isReadOnlyRevisor()) ?? [];
+                $manageableCenterIds = $this->scopeService->resolveLeadCenterIds($currentUserId, $currentRoleSlug, $isRevisor) ?? [];
             } elseif ($this->serviceCenterRepository !== null) {
                 $manageableCenterIds = [];
                 foreach ($serviceCenters as $sc) {
@@ -79,12 +103,17 @@ final readonly class CannedResponseAdminController
             }
         }
 
-        $allCannedResponses = $this->cannedResponseService->listAll(
-            serviceCenterId: $serviceCenterId,
-            category:        $categoryFilter,
-            searchQuery:     $searchQuery,
-            onlyActive:      false,
-        );
+        $allCannedResponses = array_values(array_filter(
+            $this->cannedResponseService->listAll(
+                serviceCenterId: $serviceCenterId,
+                category:        $categoryFilter,
+                searchQuery:     $searchQuery,
+                onlyActive:      false,
+            ),
+            static fn($cr): bool => $hasGlobalCenterView
+                || $cr->serviceCenterId === null
+                || isset($visibleCenterIds[$cr->serviceCenterId])
+        ));
         $pagedCannedResponses = PaginationDto::paginateArray(
             allItems:        $allCannedResponses,
             request:         $request,

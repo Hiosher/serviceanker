@@ -917,10 +917,9 @@ final class DatabaseMigrationService
             $updates['DB_ENCRYPT'] = ($newConfig['encrypt'] === true || $newConfig['encrypt'] === 'true') ? 'true' : 'false';
         }
         if (isset($newConfig['ssl_mode'])) {
-            $sslMode = (string) $newConfig['ssl_mode'];
-            if (preg_match('/[\r\n\0]/', $sslMode) !== 1) {
-                $updates['DB_SSL_MODE'] = $sslMode;
-            }
+            $sslMode = strtolower(trim((string) $newConfig['ssl_mode']));
+            $allowedSslModes = ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'];
+            $updates['DB_SSL_MODE'] = in_array($sslMode, $allowedSslModes, true) ? $sslMode : 'require';
         }
 
         $lines = file_exists($envPath) ? (file($envPath, FILE_IGNORE_NEW_LINES) ?: []) : [];

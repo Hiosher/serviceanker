@@ -5,6 +5,7 @@ namespace App\Controllers\Admin;
 
 use App\Core\Database;
 use App\Core\DemoMode;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -55,6 +56,12 @@ final class SystemLogController
             Response::abort($request, 403, Translator::trans('admin_settings.logs.error_forbidden'));
         }
 
+        // SA-AUD-M13: Rate-Limiting & Session-Lock-Freigabe vor potenziell großen Log-Downloads
+        $rl = RateLimiter::attempt('admin_system_logs_download', (string) $userId, 20, 60);
+        if (!$rl['allowed']) {
+            Response::abort($request, 429, 'Zu viele Log-Downloads. Bitte warte einen Moment.');
+        }
+
         $fileName = trim((string) $request->query('file', ''));
         $resolved = $this->logService->resolveSafeFile($fileName);
         if ($resolved === null) {
@@ -83,6 +90,8 @@ final class SystemLogController
 
         $downloadFilename = $this->logService->buildDownloadFilename($resolved['info'], $isFiltered);
 
+        Session::releaseLock();
+
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
@@ -90,7 +99,7 @@ final class SystemLogController
         http_response_code(200);
         header('Content-Type: text/plain; charset=utf-8');
         header('Content-Disposition: attachment; filename="' . $downloadFilename . '"');
-        header('Content-Security-Policy: sandbox');
+        header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
         header('Cache-Control: private, no-store, no-cache, must-revalidate');
@@ -136,6 +145,22 @@ final class SystemLogController
             || !Session::hasPermission('system.settings')
         ) {
             Response::abort($request, 403, Translator::trans('admin_settings.logs.error_rotate_forbidden'));
+        }
+
+        // SA-AUD-M13: Rate-Limiting auf manueller Log-Rotation (+ Session-Lock-Freigabe bei JSON-Aufruf)
+        $rl = RateLimiter::attempt('admin_system_logs_rotate', (string) $userId, 10, 60);
+        if (!$rl['allowed']) {
+            if ($request->wantsJson()) {
+                Response::json([
+                    'success' => false,
+                    'data'    => null,
+                    'error'   => ['code' => 429, 'message' => 'Zu viele Rotationsanfragen. Bitte warte einen Moment.'],
+                ], 429);
+            }
+            Response::abort($request, 429, 'Zu viele Rotationsanfragen. Bitte warte einen Moment.');
+        }
+        if ($request->wantsJson()) {
+            Session::releaseLock();
         }
 
         try {

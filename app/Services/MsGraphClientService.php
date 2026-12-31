@@ -485,9 +485,11 @@ final class MsGraphClientService implements MsGraphClientInterface
      */
     private function request(string $method, string $url, array $headers = [], ?string $body = null): array
     {
+        $safeHeaders = \App\Core\UrlSafetyValidator::assertSafeHttpHeaders($headers);
+
         if ($this->httpHandler !== null) {
             $hdrMap = [];
-            foreach ($headers as $h) {
+            foreach ($safeHeaders as $h) {
                 if (str_contains($h, ':')) {
                     [$k, $v] = explode(':', $h, 2);
                     $hdrMap[strtolower(trim($k))] = trim($v);
@@ -505,7 +507,7 @@ final class MsGraphClientService implements MsGraphClientInterface
         $ch = curl_init();
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $safeHeaders);
         curl_setopt($ch, CURLOPT_TIMEOUT, 20);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);

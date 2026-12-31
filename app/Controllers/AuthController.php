@@ -546,6 +546,17 @@ final readonly class AuthController
             Response::abort($request, 404, Translator::trans('auth.controller.demo_disabled'));
         }
 
+        // SA-AUD-M07: Rate-Limiting auch für den 1-Klick-Demo-Login erzwingen
+        $demoLimit = RateLimiter::attempt('auth_demo_login', $request->ip(), maxAttempts: 20, windowSeconds: 300, failClosed: true);
+        if (!$demoLimit['allowed']) {
+            if (!headers_sent()) {
+                header('Retry-After: ' . $demoLimit['retry_after']);
+            }
+            Session::flash('error', Translator::trans('auth.controller.rate_limited'));
+            Response::redirect('/login');
+            return;
+        }
+
         $role = trim((string) $request->input('role', ''));
 
         try {

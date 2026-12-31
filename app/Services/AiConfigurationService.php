@@ -227,23 +227,7 @@ final readonly class AiConfigurationService
 
     private static function isSameEndpoint(string $baseUrl, string $targetUrl): bool
     {
-        $oldUrl = parse_url(trim($baseUrl));
-        $newUrl = parse_url(trim($targetUrl));
-        if (!is_array($oldUrl) || !is_array($newUrl)) {
-            return false;
-        }
-
-        $oldScheme = strtolower((string) ($oldUrl['scheme'] ?? ''));
-        $newScheme = strtolower((string) ($newUrl['scheme'] ?? ''));
-        $oldHost   = strtolower((string) ($oldUrl['host'] ?? ''));
-        $newHost   = strtolower((string) ($newUrl['host'] ?? ''));
-        $oldPort   = (int) ($oldUrl['port'] ?? ($oldScheme === 'https' ? 443 : 80));
-        $newPort   = (int) ($newUrl['port'] ?? ($newScheme === 'https' ? 443 : 80));
-
-        return $oldHost !== ''
-            && $oldHost === $newHost
-            && $oldPort === $newPort
-            && !($oldScheme === 'https' && $newScheme !== 'https');
+        return \App\Core\UrlSafetyValidator::isSameCredentialTarget($baseUrl, $targetUrl);
     }
 
     /**

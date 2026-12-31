@@ -700,6 +700,8 @@ final readonly class IrmProvisioningConnectorService
             }
         }
 
+        $headers = UrlSafetyValidator::assertSafeHttpHeaders($headers);
+
         if ($this->httpTransport !== null) {
             return ($this->httpTransport)(
                 $connector->targetUrl,

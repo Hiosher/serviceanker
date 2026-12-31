@@ -264,29 +264,7 @@ final readonly class OidcSecurityController
         if ($existingClientId !== $newClientId) {
             return false;
         }
-        $oldParts = parse_url(trim($existingDiscoveryUrl));
-        $newParts = parse_url(trim($newDiscoveryUrl));
-        if (!is_array($oldParts) || !is_array($newParts)) {
-            return false;
-        }
-        $oldHost = strtolower((string) ($oldParts['host'] ?? ''));
-        $newHost = strtolower((string) ($newParts['host'] ?? ''));
-        if ($oldHost === '' || $newHost === '' || $oldHost !== $newHost) {
-            return false;
-        }
-        $oldScheme = strtolower((string) ($oldParts['scheme'] ?? ''));
-        $newScheme = strtolower((string) ($newParts['scheme'] ?? ''));
-        if ($oldScheme === 'https' && $newScheme !== 'https') {
-            return false;
-        }
-        $oldPort = (int) ($oldParts['port'] ?? ($oldScheme === 'https' ? 443 : 80));
-        $newPort = (int) ($newParts['port'] ?? ($newScheme === 'https' ? 443 : 80));
-        if ($oldPort !== $newPort) {
-            return false;
-        }
-        $oldPath = rtrim((string) ($oldParts['path'] ?? ''), '/');
-        $newPath = rtrim((string) ($newParts['path'] ?? ''), '/');
-        return $oldPath === $newPath;
+        return \App\Core\UrlSafetyValidator::isSameCredentialTarget($existingDiscoveryUrl, $newDiscoveryUrl);
     }
 }
 

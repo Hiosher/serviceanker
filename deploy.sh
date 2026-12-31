@@ -692,8 +692,8 @@ if [ "$db_choice" = "2" ]; then
                 exit 1
             fi
 
-            read -r -p "$(t_prompt "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]: " "Trust server certificate (Self-Signed / Internal CA)? [Y/n]: ")" trust_cert
-            trust_cert="${trust_cert:-Y}"
+            read -r -p "$(t_prompt "Server-Zertifikat ungeprüft vertrauen (nur für Self-Signed / interne CA)? [j/N]: " "Trust server certificate without CA verification (Self-Signed / internal CA only)? [y/N]: ")" trust_cert
+            trust_cert="${trust_cert:-N}"
             if [[ "$trust_cert" =~ ^[jJyY] ]]; then
                 set_env_var "DB_TRUST_SERVER_CERTIFICATE" "true"
             else
@@ -703,7 +703,7 @@ if [ "$db_choice" = "2" ]; then
         elif [ "$TARGET_DRIVER" = "pgsql" ]; then
             set_env_var "INSTALL_MSSQL" "false"
             set_env_var "ACCEPT_MSSQL_EULA" "N"
-            set_env_var "DB_SSL_MODE" "prefer"
+            set_env_var "DB_SSL_MODE" "require"
         else
             set_env_var "INSTALL_MSSQL" "false"
             set_env_var "ACCEPT_MSSQL_EULA" "N"

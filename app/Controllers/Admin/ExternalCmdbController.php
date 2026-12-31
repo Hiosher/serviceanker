@@ -102,6 +102,9 @@ final readonly class ExternalCmdbController
             if ($name === '' || $apiUrl === '') {
                 throw new ValidationException(Translator::trans('cmdb.messages.external_required_fields'));
             }
+            if ($apiKey !== '' && strpbrk($apiKey, "\r\n\0") !== false) {
+                throw new ValidationException('Der API-Key darf keine Zeilenumbrüche oder NUL-Bytes enthalten.');
+            }
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
 
             $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
@@ -188,20 +191,23 @@ final readonly class ExternalCmdbController
             if ($name === '' || $apiUrl === '') {
                 throw new ValidationException(Translator::trans('cmdb.messages.external_required_fields'));
             }
+            if ($apiKey !== '' && strpbrk($apiKey, "\r\n\0") !== false) {
+                throw new ValidationException('Der API-Key darf keine Zeilenumbrüche oder NUL-Bytes enthalten.');
+            }
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL');
 
-            $oldParts = parse_url($existingConnector->apiUrl);
-            $newParts = parse_url($apiUrl);
-            $endpointChanged = strtolower((string) ($oldParts['host'] ?? '')) !== strtolower((string) ($newParts['host'] ?? ''))
-                || (int) ($oldParts['port'] ?? 0) !== (int) ($newParts['port'] ?? 0)
-                || (strtolower((string) ($oldParts['scheme'] ?? '')) === 'https' && strtolower((string) ($newParts['scheme'] ?? '')) !== 'https');
+            $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
+            $syncMode = CmdbSyncMode::tryFrom($syncModeVal) ?? CmdbSyncMode::BIDIRECTIONAL;
+
+            // SA-AUD-M02: Anti-Credential-Rebinding inkl. URL-Pfad, Query, Provider & Tenant-ID
+            $existingTenant = trim((string) ($existingConnector->tenantId ?? ''));
+            $endpointChanged = !\App\Core\UrlSafetyValidator::isSameCredentialTarget($existingConnector->apiUrl, $apiUrl)
+                || $existingConnector->provider !== $provider
+                || $existingTenant !== $tenantId;
 
             if ($endpointChanged && $apiKey === '') {
                 throw new ValidationException(Translator::trans('cmdb.messages.external_api_key_reenter'));
             }
-
-            $provider = CmdbProviderType::tryFrom($providerVal) ?? CmdbProviderType::IDOIT;
-            $syncMode = CmdbSyncMode::tryFrom($syncModeVal) ?? CmdbSyncMode::BIDIRECTIONAL;
 
             $dto = new SaveExternalConnectorDto(
                 name: $name,

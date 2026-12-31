@@ -1308,9 +1308,32 @@ final readonly class GlobalSearchService
                 $certParams[':cert_num_id'] = $numericId;
             }
 
+            $whereClause = '(' . implode(' OR ', $certMatchParts) . ')';
+            // SA-AUD-M12: Reguläre Reviewer (ohne irm.audit.view/irm.admin/admin) sehen nur eigene bzw. vertretene Kampagnen
+            $hasGlobalCertView = $roleSlug === 'admin'
+                || in_array('irm.audit.view', $userPermissions, true)
+                || in_array('irm.admin', $userPermissions, true);
+            if (!$hasGlobalCertView) {
+                $certParams[':cert_rev_uid'] = $userId;
+                $certParams[':cert_dep_uid'] = $userId;
+                $whereClause .= ' AND EXISTS ('
+                    . 'SELECT 1 FROM irm_certification_items ici_gs '
+                    . 'WHERE ici_gs.campaign_id = icc.id '
+                    . 'AND (ici_gs.reviewer_id = :cert_rev_uid '
+                    . 'OR EXISTS ('
+                    . 'SELECT 1 FROM user_deputies ud_gs '
+                    . 'INNER JOIN users u_princ_gs ON u_princ_gs.id = ud_gs.user_id '
+                    . 'WHERE ud_gs.user_id = ici_gs.reviewer_id '
+                    . 'AND ud_gs.deputy_user_id = :cert_dep_uid '
+                    . 'AND ud_gs.is_active = 1 '
+                    . 'AND u_princ_gs.is_active = 1 '
+                    . 'AND u_princ_gs.is_anonymized = 0'
+                    . ')))';
+            }
+
             $certSql = 'SELECT icc.id, icc.name, icc.status, icc.deadline '
                 . 'FROM irm_certification_campaigns icc '
-                . 'WHERE ' . implode(' OR ', $certMatchParts) . ' '
+                . 'WHERE ' . $whereClause . ' '
                 . 'ORDER BY icc.id DESC '
                 . 'LIMIT 5';
 

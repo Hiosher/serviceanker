@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\CsvSafetyHelper;
 use App\Core\Request;
+use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
@@ -38,6 +39,7 @@ final readonly class AuditLogController
      */
     public function exportCsv(Request $request): void
     {
+        $this->assertGlobalAuditClearance($request);
         $parsed = $this->buildFilterFromRequest($request, ignorePagination: true);
         $baseFilter = $parsed['filter'];
         $canViewIp = Session::hasPermission('audit.view_ip');
@@ -70,7 +72,7 @@ final readonly class AuditLogController
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="' . $filename . '"');
         header('X-Content-Type-Options: nosniff');
-        header('Content-Security-Policy: sandbox');
+        header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
         header('Cache-Control: no-store, no-cache, must-revalidate, private');
 
         $out = fopen('php://output', 'wb');
@@ -173,6 +175,7 @@ final readonly class AuditLogController
 
     private function renderAuditView(Request $request, string $template, string $pageTitle): void
     {
+        $this->assertGlobalAuditClearance($request);
         $parsed = $this->buildFilterFromRequest($request, ignorePagination: false);
         $baseFilter = $parsed['filter'];
 
@@ -260,6 +263,21 @@ final readonly class AuditLogController
             'pagination'    => $pagination,
             'entityLinks'   => $entityLinks,
         ]);
+    }
+
+    /**
+     * SA-AUD-M08: Globale Audit-Logs enthalten old_values/new_values aller Service-Center (inkl. vertraulicher Center).
+     * Benutzerdefinierte Rollen mit `audit.view` ohne `service_center.view_all` (außer System-Admin/Revisor) werden fail-closed abgewiesen.
+     */
+    private function assertGlobalAuditClearance(Request $request): void
+    {
+        $roleSlug = (string) Session::get('role_slug', 'requester');
+        $hasGlobalClearance = $roleSlug === 'admin'
+            || Session::isReadOnlyRevisor()
+            || Session::hasPermission('service_center.view_all');
+        if (!$hasGlobalClearance) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
     }
 
     /**

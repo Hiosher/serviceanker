@@ -181,13 +181,15 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
             'id'      => 1,
         ];
 
+        $safeHeaders = \App\Core\UrlSafetyValidator::assertSafeHttpHeaders([
+            'Content-Type: application/json',
+            'X-RPC-Auth-API-Key: ' . $apiKey,
+        ]);
+
         if ($this->httpTransport !== null) {
             \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($this->connector->apiUrl, allowPrivate: false, resolveDns: false, contextLabel: 'External-CMDB API-URL');
             $fn = $this->httpTransport;
-            return $fn('POST', $this->connector->apiUrl, [
-                'Content-Type: application/json',
-                'X-RPC-Auth-API-Key: ' . $apiKey,
-            ], $payload);
+            return $fn('POST', $this->connector->apiUrl, $safeHeaders, $payload);
         }
 
         $validatedUrl = \App\Core\UrlSafetyValidator::assertSafeOutgoingUrl($this->connector->apiUrl, allowPrivate: false, resolveDns: true, contextLabel: 'External-CMDB API-URL', requireDnsResolution: true);
@@ -200,10 +202,7 @@ class IdoitJsonRpcAdapter implements ExternalCmdbAdapterInterface
         $jsonPayload = json_encode($payload);
         curl_setopt($ch, CURLOPT_POST, true);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonPayload);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'Content-Type: application/json',
-            'X-RPC-Auth-API-Key: ' . $apiKey,
-        ]);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $safeHeaders);
         curl_setopt($ch, CURLOPT_TIMEOUT, 15);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);

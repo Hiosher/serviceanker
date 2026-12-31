@@ -454,9 +454,12 @@ final class UserService
                     );
                 }
 
-                // SA-M02: Bei Benutzer-Deaktivierung aktive Stellvertretungen sofort deaktivieren
+                // SA-M02 / SA-AUD-M10: Bei Benutzer-Deaktivierung sowohl eigene Stellvertretungen
+                // als auch Vertretungen für diesen Prinzipal sofort deaktivieren
                 try {
-                    (new \App\Repositories\UserDeputyRepository($this->pdo))->deactivateByDeputyUserId($user->id, $this->clock->now());
+                    $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
+                    $deputyRepo->deactivateByDeputyUserId($user->id, $this->clock->now());
+                    $deputyRepo->deactivateByPrincipalUserId($user->id, $this->clock->now());
                 } catch (Throwable) {
                     // Tolerant in isolierten Unit-Tests mit Mock-PDO
                 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers\Api;
 
 use App\Core\DemoMode;
+use App\Core\RateLimiter;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Session;
@@ -33,7 +34,16 @@ final class SystemLogApiController
      */
     public function files(Request $request): void
     {
-        $this->assertAuthorized($request);
+        $userId = $this->assertAuthorized($request);
+        $this->enforceRateLimit($userId);
+
+        $canRotate = !DemoMode::isEnabled()
+            && !Session::isReadOnlyRevisor()
+            && Session::hasPermission('system.logs.view')
+            && Session::hasPermission('system.settings');
+
+        // SA-AUD-M13: Session-Dateilock vor Dateisystem-Scan freigeben
+        Session::releaseLock();
 
         $files = $this->logService->listFiles();
         $summary = $this->logService->getDirectorySummary();
@@ -45,10 +55,7 @@ final class SystemLogApiController
                 'files'      => array_map(static fn($f): array => $f->toArray(), $files),
                 'summary'    => $summary,
                 'diagnostic' => $diagnostic->toArray(),
-                'can_rotate' => !DemoMode::isEnabled()
-                    && !Session::isReadOnlyRevisor()
-                    && Session::hasPermission('system.logs.view')
-                    && Session::hasPermission('system.settings'),
+                'can_rotate' => $canRotate,
             ],
             'error'   => null,
         ]);
@@ -76,7 +83,11 @@ final class SystemLogApiController
 
     private function handleRead(Request $request): void
     {
-        $this->assertAuthorized($request);
+        $userId = $this->assertAuthorized($request);
+        $this->enforceRateLimit($userId);
+
+        // SA-AUD-M13: Session-Dateilock vor potenziell großem Log-/Gzip-Scan freigeben
+        Session::releaseLock();
 
         $fileName = trim((string) $request->query('file', ''));
         if ($fileName === '') {
@@ -153,7 +164,22 @@ final class SystemLogApiController
         }
     }
 
-    private function assertAuthorized(Request $request): void
+    private function enforceRateLimit(int $userId): void
+    {
+        $rl = RateLimiter::attempt('admin_system_logs_api', (string) $userId, 120, 60);
+        if (!$rl['allowed']) {
+            Response::json([
+                'success' => false,
+                'data'    => null,
+                'error'   => [
+                    'code'    => 429,
+                    'message' => 'Zu viele Log-Abfragen. Bitte warte einen Moment.',
+                ],
+            ], 429);
+        }
+    }
+
+    private function assertAuthorized(Request $request): int
     {
         $userId = (int) Session::get('user_id', 0);
         if ($userId <= 0) {
@@ -177,5 +203,7 @@ final class SystemLogApiController
                 ],
             ], 403);
         }
+
+        return $userId;
     }
 }

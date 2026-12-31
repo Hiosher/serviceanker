@@ -430,8 +430,9 @@ final readonly class ChangeManagementService
             throw new ValidationException('Ungültige Change-Angaben.', $errors);
         }
 
-        // SA-H18: Nach CAB-Freigabe (SCHEDULED / IMPLEMENTING / PIR_REVIEW) sind risikorelevante Felder schreibgeschützt
-        if (in_array($existing->changePhase, [ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING, ChangePhase::PIR_REVIEW], true)) {
+        // SA-H18 / SA-AUD-M09: Ab CAB-Review sowie nach CAB-Freigabe (CAB_REVIEW / SCHEDULED / IMPLEMENTING / PIR_REVIEW)
+        // sind risikorelevante und genehmigungskritische Felder schreibgeschützt (Schutz vor CAB Bait-and-Switch).
+        if (in_array($existing->changePhase, [ChangePhase::CAB_REVIEW, ChangePhase::SCHEDULED, ChangePhase::IMPLEMENTING, ChangePhase::PIR_REVIEW], true)) {
             $existingCiIds = $this->changeRepository->findLinkedAssetIds($existing->id);
             sort($existingCiIds);
             $newCiIds = $dto->targetType === ChangeTargetType::CMDB_ASSETS
@@ -439,18 +440,31 @@ final readonly class ChangeManagementService
                 : [];
             sort($newCiIds);
 
+            $newEstimatedDowntime = $dto->requiresDowntime ? max(0, $dto->estimatedDowntimeMinutes) : 0;
+            $newTestPlan = $dto->testPlan !== null && trim($dto->testPlan) !== '' ? trim($dto->testPlan) : null;
+            $oldTestPlan = $existing->testPlan !== null && trim($existing->testPlan) !== '' ? trim($existing->testPlan) : null;
+            $newCommPlan = $dto->communicationPlan !== null && trim($dto->communicationPlan) !== '' ? trim($dto->communicationPlan) : null;
+            $oldCommPlan = $existing->communicationPlan !== null && trim($existing->communicationPlan) !== '' ? trim($existing->communicationPlan) : null;
+            $newServiceCenterId = $dto->serviceCenterId ?? $existing->serviceCenterId;
+
             $riskFieldsMutated = $dto->riskLevel !== $existing->riskLevel
+                || $dto->changeCategory !== $existing->changeCategory
                 || $dto->targetType !== $existing->targetType
                 || ($dto->targetType === ChangeTargetType::DEPLOYMENT_TYPE && $dto->deploymentTypeId !== $existing->deploymentTypeId)
                 || $newCiIds !== $existingCiIds
+                || $dto->requiresDowntime !== $existing->requiresDowntime
+                || $newEstimatedDowntime !== $existing->estimatedDowntimeMinutes
                 || trim($dto->implementationPlan) !== trim($existing->implementationPlan)
                 || trim($dto->rollbackPlan) !== trim($existing->rollbackPlan)
+                || $newTestPlan !== $oldTestPlan
+                || $newCommPlan !== $oldCommPlan
+                || $newServiceCenterId !== $existing->serviceCenterId
                 || $dto->plannedStartAt->setTimezone($this->utc)->format('Y-m-d H:i:s') !== $existing->plannedStartAt->setTimezone($this->utc)->format('Y-m-d H:i:s')
                 || $dto->plannedEndAt->setTimezone($this->utc)->format('Y-m-d H:i:s') !== $existing->plannedEndAt->setTimezone($this->utc)->format('Y-m-d H:i:s');
 
             if ($riskFieldsMutated) {
                 throw new ValidationException(
-                    'Nach erfolgter CAB-Freigabe (Geplant / In Umsetzung / PIR) dürfen Risikostufe, betroffene CIs, Umsetzungs-/Rollback-Pläne sowie Wartungsfenster nicht mehr geändert werden.'
+                    'Während des CAB-Reviews sowie nach erfolgter CAB-Freigabe (CAB-Prüfung / Geplant / In Umsetzung / PIR) dürfen Kategorie, Risikostufe, Service-Center, betroffene CIs, Downtime-Angaben, Umsetzungs-/Rollback-/Test-/Kommunikationspläne sowie Wartungsfenster nicht mehr geändert werden.'
                 );
             }
         }

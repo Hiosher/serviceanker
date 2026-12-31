@@ -113,7 +113,7 @@ final class Response
         self::sendSecurityHeaders();
         http_response_code(200);
         if ($sandboxCsp) {
-            header('Content-Security-Policy: sandbox');
+            header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
         }
         header('Content-Type: ' . $cleanMime);
         header('X-Content-Type-Options: nosniff');
@@ -154,7 +154,7 @@ final class Response
 
         self::sendSecurityHeaders();
         http_response_code(200);
-        header('Content-Security-Policy: sandbox');
+        header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
         header('Content-Type: ' . $cleanMime);
         header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
         header('X-Content-Type-Options: nosniff');
@@ -275,7 +275,7 @@ final class Response
 
         self::sendSecurityHeaders();
         http_response_code(200);
-        header('Content-Security-Policy: sandbox');
+        header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
         header('Content-Type: ' . $cleanMime);
         header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
         header('X-Content-Type-Options: nosniff');

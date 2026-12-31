@@ -150,21 +150,9 @@ final readonly class WebhookQueueService
         if ($dto->secretToken !== null && $dto->secretToken !== '') {
             $preservedSecret = $dto->secretToken;
         } elseif ($sub->hasStoredSecret()) {
-            // SA-M10: Anti-Credential-Rebinding inkl. URL-Pfad (relevant für Multi-Tenant-Webhooks wie Slack/Teams)
-            $oldUrl = parse_url($sub->targetUrl);
-            $newUrl = parse_url($url);
-            $oldScheme = strtolower((string) ($oldUrl['scheme'] ?? ''));
-            $newScheme = strtolower((string) ($newUrl['scheme'] ?? ''));
-            $oldPort = (int) ($oldUrl['port'] ?? ($oldScheme === 'https' ? 443 : 80));
-            $newPort = (int) ($newUrl['port'] ?? ($newScheme === 'https' ? 443 : 80));
-            $oldPath = rtrim((string) ($oldUrl['path'] ?? ''), '/');
-            $newPath = rtrim((string) ($newUrl['path'] ?? ''), '/');
-            $sameEndpoint = strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
-                && $oldPort === $newPort
-                && $oldPath === $newPath
-                && !($oldScheme === 'https' && $newScheme !== 'https');
-            if (!$sameEndpoint) {
-                throw new ValidationException('Bei Änderung der Ziel-URL (Host/Port/Pfad/Protokoll) muss das Webhook-Secret aus Sicherheitsgründen neu eingegeben werden.');
+            // SA-M10 / SA-AUD-M02: Anti-Credential-Rebinding inkl. URL-Pfad & Query (Multi-Tenant-Webhooks)
+            if (!\App\Core\UrlSafetyValidator::isSameCredentialTarget($sub->targetUrl, $url)) {
+                throw new ValidationException('Bei Änderung der Ziel-URL (Host/Port/Pfad/Query/Protokoll) muss das Webhook-Secret aus Sicherheitsgründen neu eingegeben werden.');
             }
             $preservedSecret = $sub->resolveSecretTokenOrFail();
         }

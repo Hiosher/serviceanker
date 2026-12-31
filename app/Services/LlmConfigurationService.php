@@ -87,16 +87,8 @@ final readonly class LlmConfigurationService
         if ($dto->apiKey !== null && trim($dto->apiKey) !== '') {
             $effectiveApiKey = trim($dto->apiKey);
         } elseif ($existing !== null && $existing->hasStoredApiKey()) {
-            $oldUrl = parse_url($existing->apiUrl);
-            $newUrl = parse_url(trim($dto->apiUrl));
-            $oldScheme = strtolower((string) ($oldUrl['scheme'] ?? ''));
-            $newScheme = strtolower((string) ($newUrl['scheme'] ?? ''));
-            $oldPort = (int) ($oldUrl['port'] ?? ($oldScheme === 'https' ? 443 : 80));
-            $newPort = (int) ($newUrl['port'] ?? ($newScheme === 'https' ? 443 : 80));
             $sameEndpoint = $existing->provider === $dto->provider
-                && strtolower((string) ($oldUrl['host'] ?? '')) === strtolower((string) ($newUrl['host'] ?? ''))
-                && $oldPort === $newPort
-                && !($oldScheme === 'https' && $newScheme !== 'https');
+                && \App\Core\UrlSafetyValidator::isSameCredentialTarget($existing->apiUrl, trim($dto->apiUrl));
             if (!$sameEndpoint) {
                 throw new ValidationException(\App\Core\Translator::trans('ai.validation.api_key_reentry_required'));
             }

@@ -10,6 +10,8 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\DTOs\Procurement\AnalyzeProcurementDocumentsRequestDto;
+use App\Exceptions\AuthorizationException;
+use App\Exceptions\ValidationException;
 use App\Repositories\AppProcurementGateRepository;
 use App\Repositories\AppProcurementRepository;
 use App\Repositories\ServiceCenterRepository;
@@ -22,6 +24,9 @@ use Throwable;
 
 final readonly class AppProcurementApiController
 {
+    private const MAX_INLINE_TEXT_BYTES = 200000;
+    private const MAX_DOC_NAME_LENGTH   = 180;
+
     private AppProcurementRepository $procurementRepository;
     private AppProcurementGateRepository $gateRepository;
     private AppProcurementBlueprintService $blueprintService;
@@ -129,7 +134,15 @@ final readonly class AppProcurementApiController
             $blueprintId     = (int) $request->input('blueprint_id', 0);
             $serviceCenterId = (int) $request->input('service_center_id', 0);
             $inlineText      = trim((string) $request->input('document_text', ''));
-            $docName         = trim((string) $request->input('document_name', Translator::trans('procurement.messages.ai_default_doc_name')));
+            if (strlen($inlineText) > self::MAX_INLINE_TEXT_BYTES) {
+                throw new ValidationException('Der eingefügte Dokumententext überschreitet das zulässige Zeichenlimit für die KI-Analyse.');
+            }
+            $rawDocName      = trim((string) $request->input('document_name', Translator::trans('procurement.messages.ai_default_doc_name')));
+            $docName         = preg_replace('/[\x00-\x1F\x7F"<>]/', '', $rawDocName) ?? '';
+            $docName         = trim(function_exists('mb_substr') ? mb_substr($docName, 0, self::MAX_DOC_NAME_LENGTH, 'UTF-8') : substr($docName, 0, self::MAX_DOC_NAME_LENGTH));
+            if ($docName === '') {
+                $docName = Translator::trans('procurement.messages.ai_default_doc_name');
+            }
 
             $file = $request->file('vendor_document');
             if ($file !== null && $file->isValidUpload() && is_file($file->tmpPath)) {
@@ -139,7 +152,9 @@ final readonly class AppProcurementApiController
                 if ($size <= 0 || $size > $maxVendorDocBytes) {
                     throw new ValidationException('Die hochgeladene Herstellerunterlage ist leer oder überschreitet das Limit von 10 MB.');
                 }
-                $docName = $file->originalName !== '' ? basename($file->originalName) : $docName;
+                $uploadedName = $file->originalName !== '' ? basename($file->originalName) : $docName;
+                $uploadedName = preg_replace('/[\x00-\x1F\x7F"<>]/', '', $uploadedName) ?? '';
+                $docName = trim(function_exists('mb_substr') ? mb_substr($uploadedName, 0, self::MAX_DOC_NAME_LENGTH, 'UTF-8') : substr($uploadedName, 0, self::MAX_DOC_NAME_LENGTH)) ?: $docName;
                 $ext = strtolower(pathinfo($docName, PATHINFO_EXTENSION));
                 $allowedExts = ['pdf', 'txt', 'csv', 'md', 'json', 'xml', 'docx', 'xlsx', 'pptx', 'odt'];
                 if ($ext !== '' && !in_array($ext, $allowedExts, true)) {
@@ -165,6 +180,11 @@ final readonly class AppProcurementApiController
                 );
                 if ($extracted['text'] !== '') {
                     $inlineText = ($inlineText !== '' ? $inlineText . "\n\n" : '') . $extracted['text'];
+                    if (strlen($inlineText) > self::MAX_INLINE_TEXT_BYTES) {
+                        $inlineText = function_exists('mb_strcut')
+                            ? mb_strcut($inlineText, 0, self::MAX_INLINE_TEXT_BYTES, 'UTF-8')
+                            : substr($inlineText, 0, self::MAX_INLINE_TEXT_BYTES);
+                    }
                 }
             }
 
@@ -179,6 +199,14 @@ final readonly class AppProcurementApiController
                     }
                 } catch (Throwable) {
                     $intakeSchema = [];
+                }
+            }
+
+            // SA-AUD-M11: Client- oder Blueprint-Service-Center gegen Zugriffsrechte des Akteurs autorisieren
+            if ($serviceCenterId > 0) {
+                $accessCtx = $this->accessService->buildContextFromSession();
+                if (!$this->accessService->canSelectServiceCenterForRequest($serviceCenterId, $accessCtx)) {
+                    throw new AuthorizationException('Keine Berechtigung für dieses Service-Center.', 403);
                 }
             }
 
@@ -210,6 +238,18 @@ final readonly class AppProcurementApiController
                 ],
                 'error'   => $result->error,
             ], $result->success ? 200 : 422);
+        } catch (AuthorizationException $e) {
+            Response::json([
+                'success' => false,
+                'data'    => null,
+                'error'   => $e->getMessage(),
+            ], 403);
+        } catch (ValidationException $e) {
+            Response::json([
+                'success' => false,
+                'data'    => null,
+                'error'   => $e->getMessage(),
+            ], 422);
         } catch (Throwable $e) {
             error_log('[AppProcurementApiController::aiPrefillIntake] ' . $e->getMessage());
             Response::json([

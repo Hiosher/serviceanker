@@ -395,20 +395,44 @@ class ServiceCenterRepository
         }
         $cleanSource = in_array($source, ['manual', 'ldap', 'scim', 'irm'], true) ? $source : 'manual';
 
-        $check = $this->pdo->prepare("
-            SELECT `member_role`
-            FROM `service_center_users`
-            WHERE `service_center_id` = :center_id
-              AND `user_id` = :user_id
-        ");
-        $check->execute([
-            ':center_id' => $centerId,
-            ':user_id'   => $userId,
-        ]);
-        $existing = $check->fetchColumn();
+        $existingRole = false;
+        $existingSource = null;
+        try {
+            $check = $this->pdo->prepare("
+                SELECT `member_role`, `source`
+                FROM `service_center_users`
+                WHERE `service_center_id` = :center_id
+                  AND `user_id` = :user_id
+            ");
+            $check->execute([
+                ':center_id' => $centerId,
+                ':user_id'   => $userId,
+            ]);
+            $row = $check->fetch(PDO::FETCH_ASSOC);
+            if (is_array($row)) {
+                $existingRole = (string) ($row['member_role'] ?? '');
+                $existingSource = isset($row['source']) ? strtolower((string) $row['source']) : null;
+            }
+        } catch (\Throwable) {
+            $check = $this->pdo->prepare("
+                SELECT `member_role`
+                FROM `service_center_users`
+                WHERE `service_center_id` = :center_id
+                  AND `user_id` = :user_id
+            ");
+            $check->execute([
+                ':center_id' => $centerId,
+                ':user_id'   => $userId,
+            ]);
+            $existingRole = $check->fetchColumn();
+        }
 
-        if ($existing !== false) {
-            if ((string) $existing !== $memberRole->value) {
+        if ($existingRole !== false) {
+            // SA-AUD-M12: Verzeichnis-Sync (ldap/scim) darf manuelle Mitgliedschaften (source='manual') nicht überschreiben
+            if ($existingSource === 'manual' && in_array($cleanSource, ['ldap', 'scim'], true)) {
+                return;
+            }
+            if ((string) $existingRole !== $memberRole->value) {
                 $upd = $this->pdo->prepare("
                     UPDATE `service_center_users`
                     SET `member_role` = :member_role

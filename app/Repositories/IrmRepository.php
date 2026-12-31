@@ -16,6 +16,7 @@ use App\Enums\IrmProvisioningType;
 use App\Enums\IrmQueueAction;
 use App\Enums\IrmQueueStatus;
 use App\Enums\IrmRiskLevel;
+use App\Exceptions\ConflictException;
 use App\Models\IrmCertificationCampaign;
 use App\Models\IrmCertificationItem;
 use App\Models\IrmEntitlement;
@@ -1384,6 +1385,38 @@ class IrmRepository
         return $stmt->rowCount();
     }
 
+    /**
+     * Storniert ausstehende REVOKE-Queue-Aufträge eines User-Entitlements atomar
+     * (SA-AUD-M09: verhindert das Ausführen verwaister Entzüge nach Zurücksetzen einer Rezertifizierung).
+     */
+    public function cancelPendingRevokeQueueItemsForUserEntitlement(
+        int $userEntitlementId,
+        string $reason,
+        ?DateTimeImmutable $nowUtc = null,
+    ): int {
+        $ts = ($nowUtc ?? new DateTimeImmutable('now', $this->utc ?? new DateTimeZone('UTC')))
+            ->setTimezone(new DateTimeZone('UTC'))
+            ->format('Y-m-d H:i:s');
+
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_provisioning_queue
+            SET status = 'failed',
+                attempts = 3,
+                error_message = :reason,
+                processed_at = :processed_at
+            WHERE user_entitlement_id = :ue_id
+              AND action = 'revoke'
+              AND status = 'pending'
+        ");
+        $stmt->execute([
+            ':ue_id'        => $userEntitlementId,
+            ':reason'       => $reason,
+            ':processed_at' => $ts,
+        ]);
+
+        return $stmt->rowCount();
+    }
+
     // =========================================================================
     // 7. Rezertifizierungs-Kampagnen (Access Reviews)
     // =========================================================================
@@ -1980,8 +2013,14 @@ class IrmRepository
                     is_override = :is_override,
                     decided_at = :decided_at
                 WHERE id = :id
+                  AND decision = 'pending'
             ");
             $stmt->execute($params + [':is_override' => $isOverride ? 1 : 0]);
+            if ($stmt->rowCount() === 0) {
+                throw new ConflictException('Dieser Rezertifizierungs-Eintrag wurde bereits parallel entschieden.');
+            }
+        } catch (ConflictException $e) {
+            throw $e;
         } catch (\Throwable) {
             $stmt = $this->pdo->prepare("
                 UPDATE irm_certification_items
@@ -1991,8 +2030,12 @@ class IrmRepository
                     decided_by = :decided_by,
                     decided_at = :decided_at
                 WHERE id = :id
+                  AND decision = 'pending'
             ");
             $stmt->execute($params);
+            if ($stmt->rowCount() === 0) {
+                throw new ConflictException('Dieser Rezertifizierungs-Eintrag wurde bereits parallel entschieden.');
+            }
         }
     }
 
@@ -2020,8 +2063,14 @@ class IrmRepository
                     is_override = :is_override,
                     decided_at = :decided_at
                 WHERE id = :id
+                  AND decision = 'pending'
             ");
             $stmt->execute($params + [':is_override' => $isOverride ? 1 : 0]);
+            if ($stmt->rowCount() === 0) {
+                throw new ConflictException('Dieser Rezertifizierungs-Eintrag wurde bereits parallel entschieden.');
+            }
+        } catch (ConflictException $e) {
+            throw $e;
         } catch (\Throwable) {
             $stmt = $this->pdo->prepare("
                 UPDATE irm_certification_items
@@ -2030,8 +2079,12 @@ class IrmRepository
                     decided_by = :decided_by,
                     decided_at = :decided_at
                 WHERE id = :id
+                  AND decision = 'pending'
             ");
             $stmt->execute($params);
+            if ($stmt->rowCount() === 0) {
+                throw new ConflictException('Dieser Rezertifizierungs-Eintrag wurde bereits parallel entschieden.');
+            }
         }
     }
 

@@ -65,6 +65,8 @@ try {
 
     // Veraltete ungesperrte Einmal-Locks (osv_ci_sync_*.lock) & abgelöste Legacy-Locks sicher bereinigen
     ProcessLock::pruneStaleEphemeralLocks($basePath);
+    // Abgelaufene Rate-Limit-Dateien gegen Disk-/Inode-Wachstum bereinigen (SA-AUD-M07)
+    \App\Core\RateLimiter::pruneExpired(maxAgeSeconds: 3600, maxFilesPerPass: 2000);
 } catch (Throwable $e) {
     fwrite(STDERR, "[FEHLER] cron_log_rotation: " . $e->getMessage() . PHP_EOL);
     exit(1);

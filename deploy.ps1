@@ -497,8 +497,8 @@ if ($dbChoice -eq "2") {
             exit 1
         }
 
-        $trustCert = Read-Host (T "Server-Zertifikat vertrauen (Self-Signed / Internal CA)? [J/n]" "Trust server certificate (Self-Signed / Internal CA)? [Y/n]")
-        if ([string]::IsNullOrWhiteSpace($trustCert) -or $trustCert -match "^[jJyY]") {
+        $trustCert = Read-Host (T "Server-Zertifikat ungeprueft vertrauen (nur fuer Self-Signed / interne CA)? [j/N]" "Trust server certificate without CA verification (Self-Signed / internal CA only)? [y/N]")
+        if ($trustCert -match "^[jJyY]") {
             Set-EnvVar "DB_TRUST_SERVER_CERTIFICATE" "true"
         } else {
             Set-EnvVar "DB_TRUST_SERVER_CERTIFICATE" "false"
@@ -507,7 +507,7 @@ if ($dbChoice -eq "2") {
     } elseif ($targetDriver -eq "pgsql") {
         Set-EnvVar "INSTALL_MSSQL" "false"
         Set-EnvVar "ACCEPT_MSSQL_EULA" "N"
-        Set-EnvVar "DB_SSL_MODE" "prefer"
+        Set-EnvVar "DB_SSL_MODE" "require"
     } else {
         Set-EnvVar "INSTALL_MSSQL" "false"
         Set-EnvVar "ACCEPT_MSSQL_EULA" "N"

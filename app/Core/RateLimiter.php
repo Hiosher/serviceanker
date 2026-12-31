@@ -31,9 +31,14 @@ final class RateLimiter
         $maxAttempts = max(1, $maxAttempts);
         $windowSeconds = max(1, $windowSeconds);
 
-        $filePath = self::resolveBucketFilePath($bucket, $subjectKey, $storageDir);
+        $filePath = self::resolveBucketFilePath($bucket, $subjectKey, $storageDir, createDir: true, allowTempFallback: !$failClosed);
         if ($filePath === null) {
             return self::handleStorageFailure($bucket, $maxAttempts, $failClosed, 'storage_dir_unavailable');
+        }
+
+        // SA-AUD-M07: Probabilistische Bereinigung abgelaufener Rate-Limit-Dateien gegen Disk-/Inode-Wachstum
+        if ($nowTs === null && mt_rand(1, 100) === 1) {
+            self::pruneExpired($storageDir, max(3600, $windowSeconds * 2), 100, $now);
         }
 
         if (is_link($filePath)) {
@@ -113,11 +118,66 @@ final class RateLimiter
         }
     }
 
+    /**
+     * Löscht abgelaufene Rate-Limit-Dateien älter als `$maxAgeSeconds` (Schutz vor unbegrenztem Inode-Wachstum, SA-AUD-M07).
+     */
+    public static function pruneExpired(
+        ?string $storageDir = null,
+        int $maxAgeSeconds = 3600,
+        int $maxFilesPerPass = 250,
+        ?int $nowTs = null,
+    ): int {
+        $dir = $storageDir !== null && trim($storageDir) !== ''
+            ? rtrim($storageDir, '/\\')
+            : self::defaultStorageDir();
+
+        if (!is_dir($dir) || is_link($dir)) {
+            return 0;
+        }
+
+        $now = $nowTs ?? time();
+        $cutoff = $now - max(60, $maxAgeSeconds);
+        $limit = max(1, $maxFilesPerPass);
+        $deleted = 0;
+        $scanned = 0;
+
+        $handle = @opendir($dir);
+        if ($handle === false) {
+            return 0;
+        }
+
+        try {
+            while (($entry = readdir($handle)) !== false) {
+                if ($entry === '.' || $entry === '..' || !str_ends_with($entry, '.json')) {
+                    continue;
+                }
+                if (++$scanned > $limit) {
+                    break;
+                }
+                $fullPath = $dir . DIRECTORY_SEPARATOR . $entry;
+                if (is_link($fullPath) || !is_file($fullPath)) {
+                    continue;
+                }
+                $mtime = @filemtime($fullPath);
+                if ($mtime !== false && $mtime < $cutoff) {
+                    if (@unlink($fullPath)) {
+                        $deleted++;
+                    }
+                }
+            }
+        } finally {
+            @closedir($handle);
+        }
+
+        return $deleted;
+    }
+
     private static function resolveBucketFilePath(
         string $bucket,
         string $subjectKey,
         ?string $storageDir = null,
-        bool $createDir = true
+        bool $createDir = true,
+        bool $allowTempFallback = true,
     ): ?string {
         $safeBucket = preg_replace('/[^a-zA-Z0-9_-]/', '_', $bucket) ?: 'default';
         $dir = $storageDir !== null && trim($storageDir) !== ''
@@ -126,10 +186,14 @@ final class RateLimiter
 
         if ($createDir && !is_dir($dir)) {
             if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
-                if ($storageDir !== null && trim($storageDir) !== '') {
+                // SA-AUD-M07: Bei failClosed (allowTempFallback=false) niemals auf geteiltes /tmp ausweichen
+                if (!$allowTempFallback || ($storageDir !== null && trim($storageDir) !== '')) {
                     return null;
                 }
                 $fallback = rtrim(sys_get_temp_dir(), '/\\') . '/serviceanker_ratelimit';
+                if (is_link($fallback)) {
+                    return null;
+                }
                 if (!is_dir($fallback) && !@mkdir($fallback, 0750, true) && !is_dir($fallback)) {
                     return null;
                 }
@@ -137,7 +201,7 @@ final class RateLimiter
             }
         }
 
-        if (!is_dir($dir)) {
+        if (!is_dir($dir) || is_link($dir)) {
             return null;
         }
 

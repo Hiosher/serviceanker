@@ -211,7 +211,7 @@ class AppProcurementGateRepository
                      approvals_received_count = :approvals_count,
                      updated_at = :updated_at
                  WHERE id = :id
-                   AND status IN ('pending', 'in_review', 'clarification_requested', 'locked')"
+                   AND status IN ('pending', 'in_progress', 'clarification_requested')"
             );
             $stmt->execute($params + [':is_override' => $isOverride ? 1 : 0]);
             if ($stmt->rowCount() === 0) {
@@ -234,7 +234,7 @@ class AppProcurementGateRepository
                      approvals_received_count = :approvals_count,
                      updated_at = :updated_at
                  WHERE id = :id
-                   AND status IN ('pending', 'in_review', 'clarification_requested', 'locked')"
+                   AND status IN ('pending', 'in_progress', 'clarification_requested')"
             );
             $stmt->execute($params);
             if ($stmt->rowCount() === 0) {

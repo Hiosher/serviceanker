@@ -396,7 +396,7 @@ final class LogRotationService
     }
 
     /**
-     * Bereinigt historische Installationsbericht-Archive (`install_report_YYYYMMDD_HHMMSS.{md,json}`).
+     * Bereinigt historische Installationsbericht-Archive (`install_report_*` & `installation_report_*`, SA-AUD-M13).
      *
      * @return array{0: int, 1: int} [deletedCount, bytesFreed]
      */
@@ -409,7 +409,7 @@ final class LogRotationService
 
         $grouped = ['md' => [], 'json' => []];
         foreach ($entries as $entry) {
-            if (preg_match('/^install_report_(\d{8}_\d{6})\.(md|json)$/', $entry, $m) === 1) {
+            if (preg_match('/^install(?:ation)?_report_(\d{8}_\d{6})\.(md|json)$/', $entry, $m) === 1) {
                 $grouped[$m[2]][] = $entry;
             }
         }

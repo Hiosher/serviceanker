@@ -4,8 +4,11 @@
 .gitattributes
 .dockerignore
 .github/
+.githooks/
+.help_local
 deploy.sh
 deploy.ps1
+deploy.bat
 
 # Website, MkDocs-Builds & interne KI-/Entwickler-Richtlinien
 # Hinweis: docs/ bleibt bewusst im Build-Kontext (read-only unter /var/www/html/docs),
@@ -43,6 +46,8 @@ storage/attachments/*
 !storage/attachments/.gitkeep
 storage/cache/*
 !storage/cache/.gitkeep
+storage/contract_attachments/*
+!storage/contract_attachments/.gitkeep
 storage/exports/*
 !storage/exports/.gitkeep
 storage/imports/*
@@ -53,6 +58,8 @@ storage/locks/*
 !storage/locks/.gitkeep
 storage/logs/*
 !storage/logs/.gitkeep
+storage/mail_quarantine/*
+!storage/mail_quarantine/.gitkeep
 storage/procurement_attachments/*
 !storage/procurement_attachments/.gitkeep
 storage/ssl/*

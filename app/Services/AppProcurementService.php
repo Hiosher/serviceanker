@@ -1032,11 +1032,7 @@ class AppProcurementService
         }
 
         if ($dto->onBehalfOfUserId !== null && !$dto->isOverride) {
-            $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
-            $deputy = $deputyRepo->findByUserAndDeputy($dto->onBehalfOfUserId, $dto->actorUserId);
-            if ($deputy === null || !$deputy->isCurrentlyValid($this->clock->now())) {
-                throw new ValidationException('Du besitzt aktuell keine gültige Vertretungsvollmacht für diesen Benutzer.', ['on_behalf_of_user_id' => 'Vertretung unzulässig']);
-            }
+            $this->assertValidDeputyForGate($dto->onBehalfOfUserId, $dto->actorUserId, $req, $gate);
         }
 
         // Bei Freigabe (mit oder ohne Auflagen) Pflichtfelder des Gate-Formulars und Pflichtdokumente prüfen
@@ -1223,11 +1219,7 @@ class AppProcurementService
         }
 
         if ($dto->onBehalfOfUserId !== null && !$dto->isOverride) {
-            $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
-            $deputy = $deputyRepo->findByUserAndDeputy($dto->onBehalfOfUserId, $dto->actorUserId);
-            if ($deputy === null || !$deputy->isCurrentlyValid($this->clock->now())) {
-                throw new ValidationException('Du besitzt aktuell keine gültige Vertretungsvollmacht für diesen Benutzer.', ['on_behalf_of_user_id' => 'Vertretung unzulässig']);
-            }
+            $this->assertValidDeputyForGate($dto->onBehalfOfUserId, $dto->actorUserId, $req, $gate);
             if ($dto->voteStatus !== ProcurementGateStatus::REJECTED && $dto->onBehalfOfUserId === $req->requesterUserId && $gate->assigneeType !== 'requester') {
                 throw new ValidationException('Selbstfreigabe durch Vertretung nicht zulässig.', ['on_behalf_of_user_id' => 'Selbstfreigabe unzulässig']);
             }
@@ -1450,6 +1442,35 @@ class AppProcurementService
                 $this->pdo->rollBack();
             }
             throw $e;
+        }
+    }
+
+    /**
+     * Verifiziert serverseitig, dass eine gültige aktive Vertretungsvollmacht für den angegebenen Prinzipal
+     * vorliegt (inkl. aktivem Prinzipal/Stellvertreter und Revisor-/Requester-Schutz) und dass der Prinzipal
+     * selbst direkt (nicht transitiv) für das konkrete Prüf-Gate zuständig ist (SA-AUD-M10).
+     */
+    private function assertValidDeputyForGate(
+        int $principalUserId,
+        int $deputyUserId,
+        AppProcurementRequest $req,
+        AppProcurementGateInstance $gate,
+    ): void {
+        $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
+        if (!$deputyRepo->isDeputyFor($principalUserId, $deputyUserId, $this->clock->now())) {
+            throw new ValidationException(
+                'Du besitzt aktuell keine gültige Vertretungsvollmacht für diesen Benutzer.',
+                ['on_behalf_of_user_id' => 'Vertretung unzulässig']
+            );
+        }
+
+        $accessService = new AppProcurementAccessService($this->pdo, clock: $this->clock);
+        $principalCtx = $accessService->buildContext($principalUserId, 'requester', [], includeDeputies: false);
+        if (!$accessService->isAuthorizedForGate($gate, $req, $principalCtx)) {
+            throw new ValidationException(
+                'Der angegebene vertretene Benutzer ist für dieses Prüf-Gate nicht zuständig.',
+                ['on_behalf_of_user_id' => 'Vertretung unzulässig']
+            );
         }
     }
 

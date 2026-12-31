@@ -31,7 +31,7 @@ final readonly class PasswordResetController
 
     public function sendForgotPassword(Request $request): void
     {
-        $limit = RateLimiter::attempt('auth_forgot_password', $request->ip(), maxAttempts: 5, windowSeconds: 900);
+        $limit = RateLimiter::attempt('auth_forgot_password', $request->ip(), maxAttempts: 5, windowSeconds: 900, failClosed: true);
         if (!$limit['allowed']) {
             if (!headers_sent()) {
                 header('Retry-After: ' . $limit['retry_after']);
@@ -79,7 +79,7 @@ final readonly class PasswordResetController
 
     public function submitResetPassword(Request $request, string $token): void
     {
-        $limit = RateLimiter::attempt('auth_reset_password', $request->ip(), maxAttempts: 10, windowSeconds: 900);
+        $limit = RateLimiter::attempt('auth_reset_password', $request->ip(), maxAttempts: 10, windowSeconds: 900, failClosed: true);
         if (!$limit['allowed']) {
             if (!headers_sent()) {
                 header('Retry-After: ' . $limit['retry_after']);

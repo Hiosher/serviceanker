@@ -503,6 +503,15 @@ final readonly class MailAdministrationController
             if ($serviceCenter === null) {
                 Response::abort($request, 404, Translator::trans('emails.admin.messages.service_center_not_found'));
             }
+            // SA-AUD-M08: Vertrauliches Service-Center vor unberechtigtem Zugriff über ?sc=<id> schützen
+            if ($serviceCenter->isConfidential) {
+                $hasGlobalCenterView = $userRole === 'admin'
+                    || Session::isReadOnlyRevisor()
+                    || Session::hasPermission('service_center.view_all');
+                if (!$hasGlobalCenterView && ($userId <= 0 || !$this->serviceCenterRepository->isUserAssignedToCenter($serviceCenter->id, $userId))) {
+                    Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+                }
+            }
         }
 
         $availableTemplateLocales = $this->resolveAvailableTemplateLocales();

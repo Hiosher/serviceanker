@@ -44,6 +44,7 @@ use App\Enums\UserRole;
 use App\Enums\WorkflowApproverSource;
 use App\Events\ApprovalRequestedEvent;
 use App\Exceptions\AuthorizationException;
+use App\Exceptions\ConflictException;
 use App\Exceptions\NotFoundException;
 use App\Exceptions\ValidationException;
 use App\Models\ConfigurationItem;
@@ -1354,9 +1355,11 @@ final readonly class IrmService
                         'Es müssen stets mindestens zwei aktive Systemadministratoren vorhanden sein (4-Augen-Prinzip / Schutz vor administrativem Lockout).'
                     );
                 }
-                // SA-M02: Aktive Stellvertretungen bei Konto-Deaktivierung entziehen
+                // SA-M02 / SA-AUD-M10: Aktive Stellvertretungen sowohl als Stellvertreter als auch als Prinzipal entziehen
                 try {
-                    (new \App\Repositories\UserDeputyRepository($this->pdo))->deactivateByDeputyUserId($dto->userId, $this->clock->now());
+                    $deputyRepo = new \App\Repositories\UserDeputyRepository($this->pdo);
+                    $deputyRepo->deactivateByDeputyUserId($dto->userId, $this->clock->now());
+                    $deputyRepo->deactivateByPrincipalUserId($dto->userId, $this->clock->now());
                 } catch (Throwable) {
                     // Tolerant in isolierten Mock-PDO-Tests
                 }
@@ -2415,10 +2418,24 @@ final readonly class IrmService
         try {
             $this->irmRepository->resetCertificationItem($itemId);
 
+            $cancelledRevokeJobs = 0;
             if ($item->userEntitlementId !== null && $oldDecision === IrmDecision::REVOKED) {
                 $ue = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
                 if ($ue !== null && $ue->status === IrmEntitlementStatus::PENDING_REVOCATION) {
                     $this->irmRepository->updateUserEntitlementStatus($ue->id, IrmEntitlementStatus::ACTIVE);
+                }
+                // SA-AUD-M09: Bereits eingereihte offene REVOKE-Jobs atomar stornieren, damit der Worker
+                // nach dem Zurücksetzen keinen produktiven Rechteentzug mehr ausführt.
+                try {
+                    $cancelledRevokeJobs = $this->irmRepository->cancelPendingRevokeQueueItemsForUserEntitlement(
+                        userEntitlementId: $item->userEntitlementId,
+                        reason:            'Storniert: Rezertifizierungs-Entscheidung zurückgesetzt (Kampagne #' . $campaignId . ', Eintrag #' . $itemId . ').',
+                        nowUtc:            $this->clock->now(),
+                    );
+                } catch (Throwable $e) {
+                    if (DatabaseConnection::isRealConnection($this->pdo)) {
+                        throw $e;
+                    }
                 }
             }
 
@@ -2433,10 +2450,11 @@ final readonly class IrmService
                 action:      'irm_access_review_reset',
                 oldValues:   ['decision' => $oldDecision->value],
                 newValues:   [
-                    'decision'      => 'pending',
-                    'campaign_id'   => $campaignId,
-                    'is_override'   => $isOverride,
-                    'decision_mode' => $isOverride ? 'override' : ($campaign->reviewerId !== $reviewerId ? 'deputy' : 'regular'),
+                    'decision'              => 'pending',
+                    'campaign_id'           => $campaignId,
+                    'is_override'           => $isOverride,
+                    'decision_mode'         => $isOverride ? 'override' : ($campaign->reviewerId !== $reviewerId ? 'deputy' : 'regular'),
+                    'cancelled_revoke_jobs' => $cancelledRevokeJobs,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,
@@ -2474,6 +2492,11 @@ final readonly class IrmService
         if ($dto->decision === IrmDecision::PENDING) {
             $this->resetCertificationItem($dto->campaignId, $dto->itemId, $dto->reviewerId, $dto->ipAddress, $dto->userAgent);
             return;
+        }
+
+        // SA-AUD-M09: Bereits entschiedene Einträge nicht still überschreiben (erst explizit zurücksetzen)
+        if ($item->decision !== IrmDecision::PENDING) {
+            throw new ConflictException('Dieser Rezertifizierungs-Eintrag wurde bereits entschieden. Bitte setze die Entscheidung zuerst zurück.');
         }
 
         $trimmedComment = $dto->comment !== null && trim($dto->comment) !== '' ? trim($dto->comment) : null;

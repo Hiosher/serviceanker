@@ -233,7 +233,8 @@ final class UrlSafetyValidator
     }
 
     /**
-     * Wendet gehärtete cURL-Optionen an (keine Redirects, nur HTTP/HTTPS, strikte TLS-Prüfung, optionales DNS-Pinning).
+     * Wendet gehärtete cURL-Optionen an (keine Redirects, nur HTTP/HTTPS, strikte TLS-Prüfung,
+     * Deaktivierung von Umgebungs-Proxys gegen CURLOPT_RESOLVE-Bypass sowie optionales DNS-Pinning).
      *
      * @param list<string> $resolvedIps
      */
@@ -245,6 +246,10 @@ final class UrlSafetyValidator
         curl_setopt($ch, CURLOPT_MAXREDIRS, 0);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+        // SA-AUD-M01: Umgebungs-Proxys (http_proxy/https_proxy/all_proxy) standardmäßig deaktivieren,
+        // damit libcurl CURLOPT_RESOLVE-Pinning nicht still umgeht (Opt-in ausschließlich via applyOptionalCorporateProxy).
+        curl_setopt($ch, CURLOPT_PROXY, '');
+        curl_setopt($ch, CURLOPT_NOPROXY, '*');
 
         if (defined('CURLPROTO_HTTP') && defined('CURLPROTO_HTTPS')) {
             curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
@@ -256,6 +261,78 @@ final class UrlSafetyValidator
             $formattedIp = str_contains($pinIp, ':') ? '[' . $pinIp . ']' : $pinIp;
             curl_setopt($ch, CURLOPT_RESOLVE, ["{$host}:{$port}:{$formattedIp}"]);
         }
+    }
+
+    /**
+     * Prüft für Anti-Credential-Rebinding, ob zwei Ziel-URLs denselben Endpunkt (ohne HTTPS-Downgrade,
+     * mit identischem Host, effektivem Port, Pfad und Query-String) adressieren (SA-AUD-M02).
+     */
+    public static function isSameCredentialTarget(string $oldUrl, string $newUrl): bool
+    {
+        $oldTrim = trim($oldUrl);
+        $newTrim = trim($newUrl);
+        if ($oldTrim === '' || $newTrim === '') {
+            return false;
+        }
+
+        $oldParts = parse_url($oldTrim);
+        $newParts = parse_url($newTrim);
+        if (!is_array($oldParts) || !is_array($newParts)) {
+            return false;
+        }
+
+        $oldScheme = strtolower((string) ($oldParts['scheme'] ?? ''));
+        $newScheme = strtolower((string) ($newParts['scheme'] ?? ''));
+        if (!in_array($oldScheme, ['http', 'https'], true) || !in_array($newScheme, ['http', 'https'], true)) {
+            return false;
+        }
+        if ($oldScheme === 'https' && $newScheme !== 'https') {
+            return false;
+        }
+
+        $oldHost = rtrim(strtolower(trim((string) ($oldParts['host'] ?? ''), '[]')), '.');
+        $newHost = rtrim(strtolower(trim((string) ($newParts['host'] ?? ''), '[]')), '.');
+        if ($oldHost === '' || $oldHost !== $newHost) {
+            return false;
+        }
+
+        $oldPort = (int) ($oldParts['port'] ?? ($oldScheme === 'https' ? 443 : 80));
+        $newPort = (int) ($newParts['port'] ?? ($newScheme === 'https' ? 443 : 80));
+        $isDefaultTlsUpgrade = ($oldScheme === 'http' && $newScheme === 'https' && $oldPort === 80 && $newPort === 443);
+        if ($oldPort !== $newPort && !$isDefaultTlsUpgrade) {
+            return false;
+        }
+
+        $oldPath = rtrim((string) ($oldParts['path'] ?? ''), '/');
+        $newPath = rtrim((string) ($newParts['path'] ?? ''), '/');
+        if ($oldPath !== $newPath) {
+            return false;
+        }
+
+        $oldQuery = (string) ($oldParts['query'] ?? '');
+        $newQuery = (string) ($newParts['query'] ?? '');
+        return $oldQuery === $newQuery;
+    }
+
+    /**
+     * Validiert ausgehende HTTP-Header gegen CRLF- und NUL-Byte-Injektion (CWE-113 / SA-AUD-M05).
+     *
+     * @param array<int, mixed> $headers
+     * @return list<string>
+     */
+    public static function assertSafeHttpHeaders(array $headers): array
+    {
+        $safe = [];
+        foreach ($headers as $header) {
+            if (!is_string($header)) {
+                throw new ValidationException('Ungültiger ausgehender HTTP-Header.');
+            }
+            if ($header === '' || strpbrk($header, "\r\n\0") !== false) {
+                throw new ValidationException('Ausgehender HTTP-Header enthält unzulässige Steuerzeichen (CR/LF/NUL).');
+            }
+            $safe[] = $header;
+        }
+        return $safe;
     }
 
     /**
@@ -310,6 +387,7 @@ final class UrlSafetyValidator
         }
 
         curl_setopt($ch, CURLOPT_PROXY, $proxyUrl);
+        curl_setopt($ch, CURLOPT_NOPROXY, '');
         // Bei Proxy-Betrieb erfolgt die Namensauflösung am Proxy statt lokal gepinnt
         curl_setopt($ch, CURLOPT_RESOLVE, []);
 

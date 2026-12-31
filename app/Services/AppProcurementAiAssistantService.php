@@ -266,23 +266,36 @@ class AppProcurementAiAssistantService
                 if ($remainingBudget <= 0) {
                     break;
                 }
+                $docLimit = min(self::MAX_CHARS_PER_DOC, $remainingBudget);
+                // SA-AUD-M11: Text VOR PII-/Regex-Läufen kappen (ReDoS-/CPU-Schutz)
+                $preCappedText = AiPromptSanitizer::truncateBudget($blk['text'], $docLimit);
                 $safeText = $provider !== LlmProvider::OLLAMA
-                    ? $this->sanitizePii($blk['text'], $effectiveLocale, $redactNames)
+                    ? $this->sanitizePii($preCappedText, $effectiveLocale, $redactNames)
                     : AiPromptSanitizer::sanitizeUntrustedInput(
-                        text:            $blk['text'],
+                        text:            $preCappedText,
                         locale:          $effectiveLocale,
                         maskPii:         false,
                         stripAllXmlTags: true,
                     );
-                $docLimit = min(self::MAX_CHARS_PER_DOC, $remainingBudget);
                 $truncated = AiPromptSanitizer::truncateBudget($safeText, $docLimit);
                 $usedLen = function_exists('mb_strlen') ? mb_strlen($truncated, 'UTF-8') : strlen($truncated);
                 $remainingBudget = max(0, $remainingBudget - $usedLen);
 
+                // SA-AUD-M11: Dateiname & Kategorie vor XML-Attribut-Einbettung sanitisieren, PII-maskieren & kappen
+                $safeName = AiPromptSanitizer::sanitizeUntrustedInput(
+                    text:            AiPromptSanitizer::truncateBudget($blk['name'], 180),
+                    locale:          $effectiveLocale,
+                    maskPii:         $provider !== LlmProvider::OLLAMA,
+                    stripAllXmlTags: true,
+                    redactNames:     $provider !== LlmProvider::OLLAMA ? $redactNames : [],
+                );
+                $safeName = trim(preg_replace('/[\x00-\x1F\x7F"\'<>]/', '', $safeName) ?? '');
+                $safeCategory = trim(preg_replace('/[\x00-\x1F\x7F"\'<>]/', '', AiPromptSanitizer::truncateBudget($blk['category'], 80)) ?? '');
+
                 $isolatedDocsXml .= sprintf(
                     "<vendor_document filename=\"%s\" category=\"%s\">\n%s\n</vendor_document>\n\n",
-                    htmlspecialchars($blk['name'], ENT_QUOTES, 'UTF-8'),
-                    htmlspecialchars($blk['category'], ENT_QUOTES, 'UTF-8'),
+                    htmlspecialchars($safeName !== '' ? $safeName : 'document', ENT_QUOTES, 'UTF-8'),
+                    htmlspecialchars($safeCategory !== '' ? $safeCategory : 'document', ENT_QUOTES, 'UTF-8'),
                     $truncated
                 );
             }
@@ -403,6 +416,34 @@ class AppProcurementAiAssistantService
             ? trim($rawOutput['summary'])
             : Translator::trans('ai.procurement.llm_summary_default', [], $locale);
 
+        // SA-AUD-M11 (Leitplanke 4): Prompt-Delimiter-Echo in LLM-Ausgabe erkennen und verwerfen
+        $echoCandidates = [$summary];
+        if ($suggestedConditions !== null) {
+            $echoCandidates[] = $suggestedConditions;
+        }
+        foreach ($validatedFields as $v) {
+            if (is_string($v)) {
+                $echoCandidates[] = $v;
+            }
+        }
+        foreach ($validatedSources as $s) {
+            $echoCandidates[] = $s;
+        }
+        foreach ($echoCandidates as $candidate) {
+            if (AiPromptSanitizer::containsPromptDelimiterEcho($candidate)) {
+                return new ProcurementAiPrefillResultDto(
+                    success:             false,
+                    suggestedFields:     [],
+                    fieldSources:        [],
+                    suggestedConditions: null,
+                    analysisSummary:     null,
+                    modelUsed:           $modelUsed,
+                    usedAttachmentIds:   $usedAttachmentIds,
+                    error:               Translator::trans('ai.errors.invalid_llm_output', [], $locale),
+                );
+            }
+        }
+
         return new ProcurementAiPrefillResultDto(
             success:             true,
             suggestedFields:     $validatedFields,
@@ -430,9 +471,19 @@ class AppProcurementAiAssistantService
     ): ProcurementAiPrefillResultDto {
         $effectiveLocale = $locale ?? LocaleContext::current();
         $combinedText = '';
-        $primaryDocName = $docBlocks[0]['name'] ?? Translator::trans('ai.procurement.heuristic.default_doc_name', [], $effectiveLocale);
+        $remainingHeuristicBudget = self::MAX_TOTAL_DOCS_CHARS;
+        $primaryDocName = AiPromptSanitizer::truncateBudget(
+            $docBlocks[0]['name'] ?? Translator::trans('ai.procurement.heuristic.default_doc_name', [], $effectiveLocale),
+            180
+        );
         foreach ($docBlocks as $b) {
-            $combinedText .= "\n[" . $b['name'] . "]\n" . $b['text'] . "\n";
+            if ($remainingHeuristicBudget <= 0) {
+                break;
+            }
+            $chunk = AiPromptSanitizer::truncateBudget($b['text'], min(self::MAX_CHARS_PER_DOC, $remainingHeuristicBudget));
+            $chunkLen = function_exists('mb_strlen') ? mb_strlen($chunk, 'UTF-8') : strlen($chunk);
+            $remainingHeuristicBudget = max(0, $remainingHeuristicBudget - $chunkLen);
+            $combinedText .= "\n[" . AiPromptSanitizer::truncateBudget($b['name'], 180) . "]\n" . $chunk . "\n";
         }
         $lower = strtolower(strtr($combinedText, ['Ä' => 'ä', 'Ö' => 'ö', 'Ü' => 'ü']));
 

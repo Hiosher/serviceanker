@@ -366,6 +366,10 @@ class ProblemService
 
                 foreach ($linkedIncidents as $link) {
                     if ($this->ticketRepository !== null) {
+                        // SA-AUD-M12: Vertrauliche verknüpfte Incidents ohne SC-Berechtigung vor Cross-SC-Kommentarinjektion schützen
+                        if (!$this->canBulkResolveLinkedIncident($link->incidentId, $dto->actorUserId, $problem->serviceCenterId)) {
+                            continue;
+                        }
                         $this->ticketRepository->insertComment(
                             ticketId:   $link->incidentId,
                             authorId:   $dto->actorUserId,

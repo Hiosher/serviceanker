@@ -474,7 +474,10 @@ final class SecurityAuditPhase4Wave3Test
         $this->assertTrue($threwLlm, 'SA-M10: LlmConfiguration::resolveApiKeyOrFail() bricht fail-closed ab');
 
         $whSvcSrc = (string) file_get_contents($this->rootDir . '/app/Services/WebhookQueueService.php');
-        $this->assertTrue(str_contains($whSvcSrc, '$oldPath === $newPath'), 'SA-M10: WebhookQueueService prüft URL-Pfadänderung im Anti-Credential-Rebinding');
+        $this->assertTrue(
+            str_contains($whSvcSrc, '$oldPath === $newPath') || str_contains($whSvcSrc, 'UrlSafetyValidator::isSameCredentialTarget('),
+            'SA-M10: WebhookQueueService prüft URL-Pfadänderung im Anti-Credential-Rebinding'
+        );
     }
 
     private function testSaM11CmdbMachineApiRateLimitAndReplay(): void

@@ -15,10 +15,9 @@ final class QueryNormalizer
             $driver = 'mysql';
         }
 
-        // 1. Dialekt-spezifisches Identifier-Quoting
+        // 1. Dialekt-spezifisches Identifier-Quoting (SA-AUD-M15: String-Literale '...' bleiben unangetastet)
         if ($driver === 'pgsql' || $driver === 'sqlsrv') {
-            // Backticks `col` in ANSI-Quotes "col" umwandeln
-            $sql = preg_replace('/`([a-zA-Z0-9_]+)`/', '"$1"', $sql);
+            $sql = self::replaceBackticksOutsideStringLiterals($sql);
         }
 
         // 2. Datums- & Zeitfunktionen
@@ -42,6 +41,16 @@ final class QueryNormalizer
 
         // 3. Pagination-Normalisierung
         if ($driver === 'sqlsrv') {
+            // SA-AUD-M15: DML-Abfragen (UPDATE/DELETE/INSERT) mit LIMIT niemals still entgrenzen (Fail-Closed)
+            if (
+                preg_match('/\bLIMIT\s+(\d+|:[a-zA-Z0-9_]+)\b/i', $sql) === 1
+                && preg_match('/^\s*(?:UPDATE|DELETE|INSERT)\b/i', $sql) === 1
+            ) {
+                throw new \LogicException(
+                    'DML-Abfragen (UPDATE/DELETE/INSERT) mit LIMIT sind unter sqlsrv nicht portabel und werden zum Schutz vor unbegrenzten Tabellenmutationen abgewiesen.'
+                );
+            }
+
             // LIMIT x OFFSET y -> OFFSET y ROWS FETCH NEXT x ROWS ONLY
             if (preg_match('/\bLIMIT\s+(\d+|:[a-zA-Z0-9_]+)\s+OFFSET\s+(\d+|:[a-zA-Z0-9_]+)\b/i', $sql, $m)) {
                 $sql = preg_replace(
@@ -59,13 +68,18 @@ final class QueryNormalizer
                         $sql
                     );
                 } else {
+                    if (preg_match('/^\s*SELECT\s+(DISTINCT\s+)?/i', $sql) !== 1) {
+                        throw new \LogicException(
+                            'LIMIT ohne ORDER BY kann unter sqlsrv ausschließlich auf SELECT-Abfragen in TOP (N) übersetzt werden.'
+                        );
+                    }
                     // Falls kein ORDER BY vorhanden ist, T-SQL SELECT TOP einsetzen
                     $sql = preg_replace('/\bLIMIT\s+(\d+|:[a-zA-Z0-9_]+)\b/i', '', $sql);
                     $limitVal = $m[1];
                     $sql = preg_replace('/^\s*SELECT\s+(DISTINCT\s+)?/i', 'SELECT $1TOP (' . $limitVal . ') ', $sql);
                 }
             }
-        } elseif ($driver === 'mysql') {
+        } elseif ($driver === 'mysql' || $driver === 'sqlite') {
             // ANSI: OFFSET x ROWS FETCH NEXT y ROWS ONLY -> LIMIT y OFFSET x
             if (preg_match('/\bOFFSET\s+(\d+|:[a-zA-Z0-9_]+)\s+ROWS\s+FETCH\s+NEXT\s+(\d+|:[a-zA-Z0-9_]+)\s+ROWS\s+ONLY\b/i', $sql, $m)) {
                 $sql = preg_replace(
@@ -85,5 +99,23 @@ final class QueryNormalizer
         }
 
         return $sql;
+    }
+
+    /**
+     * Wandelt MySQL-Backtick-Bezeichner `` `col` `` ausschließlich außerhalb einfach
+     * gequoteter SQL-String-Literale (`'...'` inkl. `''`-Escapes) in ANSI-Quotes `"col"` um (SA-AUD-M15).
+     */
+    private static function replaceBackticksOutsideStringLiterals(string $sql): string
+    {
+        return preg_replace_callback(
+            "/'(?:''|[^'])*'|`([a-zA-Z0-9_]+)`/",
+            static function (array $m): string {
+                if (isset($m[1]) && $m[1] !== '') {
+                    return '"' . $m[1] . '"';
+                }
+                return $m[0];
+            },
+            $sql
+        ) ?? $sql;
     }
 }

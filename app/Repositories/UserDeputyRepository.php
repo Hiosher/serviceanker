@@ -90,6 +90,8 @@ class UserDeputyRepository
             ";
             if ($onlyActive) {
                 $sql .= " AND ud.is_active = 1
+                          AND u.is_active = 1
+                          AND u.is_anonymized = 0
                           AND dep.is_active = 1
                           AND dep.is_anonymized = 0
                           AND r_dep.base_role <> 'revisor'
@@ -134,6 +136,8 @@ class UserDeputyRepository
             ";
             if ($onlyActive) {
                 $sql .= " AND ud.is_active = 1
+                          AND u.is_active = 1
+                          AND u.is_anonymized = 0
                           AND dep.is_active = 1
                           AND dep.is_anonymized = 0
                           AND r_dep.base_role <> 'revisor'
@@ -265,6 +269,28 @@ class UserDeputyRepository
         $stmt->execute([
             ':deputy_user_id' => $deputyUserId,
             ':updated_at'     => $nowStr,
+        ]);
+
+        return $stmt->rowCount();
+    }
+
+    /**
+     * Deaktiviert alle aktiven Stellvertretungen, bei denen der angegebene Benutzer als
+     * vertretener Prinzipal eingetragen ist (SA-AUD-M10: bei Konto-Deaktivierung oder Austritt).
+     */
+    public function deactivateByPrincipalUserId(int $principalUserId, DateTimeImmutable $nowUtc): int
+    {
+        $nowStr = $nowUtc->setTimezone($this->utc)->format('Y-m-d H:i:s');
+        $stmt = $this->pdo->prepare("
+            UPDATE user_deputies
+            SET is_active = 0,
+                updated_at = :updated_at
+            WHERE user_id = :user_id
+              AND is_active = 1
+        ");
+        $stmt->execute([
+            ':user_id'    => $principalUserId,
+            ':updated_at' => $nowStr,
         ]);
 
         return $stmt->rowCount();

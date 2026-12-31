@@ -83,6 +83,7 @@ class AppProcurementAccessService
         int $userId,
         string $sessionRoleSlug = 'requester',
         array $permissions = [],
+        bool $includeDeputies = true,
     ): ProcurementAccessContextDto {
         $normalizedSessionRole = strtolower(trim($sessionRoleSlug));
         $matchedRoleSlugs = [];
@@ -137,15 +138,17 @@ class AppProcurementAccessService
             }
 
             // Aktive, zeitlich gültige Stellvertretungen (user_deputies) auflösen
-            try {
-                $now = $this->clock->now();
-                foreach ($this->userDeputyRepository->findPrincipalsForDeputy($userId, onlyActive: true) as $deputy) {
-                    if ($deputy->userId > 0 && $deputy->isCurrentlyValid($now)) {
-                        $effectiveUserIds[$deputy->userId] = true;
+            if ($includeDeputies) {
+                try {
+                    $now = $this->clock->now();
+                    foreach ($this->userDeputyRepository->findPrincipalsForDeputy($userId, onlyActive: true) as $deputy) {
+                        if ($deputy->userId > 0 && $deputy->isCurrentlyValid($now)) {
+                            $effectiveUserIds[$deputy->userId] = true;
+                        }
                     }
+                } catch (Throwable) {
+                    // Bei fehlender Tabelle ignorieren
                 }
-            } catch (Throwable) {
-                // Bei fehlender Tabelle ignorieren
             }
 
             // Service-Center-Mitgliedschaften (direkt, Gruppe, LDAP)

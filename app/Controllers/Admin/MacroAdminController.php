@@ -54,7 +54,7 @@ final readonly class MacroAdminController
             ? (int) $scFilterRaw
             : null;
 
-        $serviceCenters = $this->serviceCenterRepository !== null
+        $allServiceCenters = $this->serviceCenterRepository !== null
             ? $this->serviceCenterRepository->findAllActive()
             : [];
         $assignableStaff = $this->userRepository !== null
@@ -64,10 +64,32 @@ final readonly class MacroAdminController
         $currentUserId = (int) Session::get('user_id', 0);
         $currentRoleSlug = (string) Session::get('role_slug', 'requester');
         $isSystemAdmin = ($currentRoleSlug === 'admin');
+        $isRevisor = Session::isReadOnlyRevisor();
+        $hasGlobalCenterView = $isSystemAdmin || $isRevisor || Session::hasPermission('service_center.view_all');
+
+        // SA-AUD-M08: Vertrauliche Service-Center ohne Mitgliedschaft/view_all aus Listen & Vorlagen ausblenden
+        $memberCenterIds = [];
+        if (!$hasGlobalCenterView && $currentUserId > 0 && $this->serviceCenterRepository !== null) {
+            foreach ($this->serviceCenterRepository->findCentersForUser($currentUserId) as $mc) {
+                $memberCenterIds[$mc->id] = true;
+            }
+        }
+        $isCenterVisible = static fn(\App\Models\ServiceCenter $sc): bool => !$sc->isConfidential
+            || $hasGlobalCenterView
+            || isset($memberCenterIds[$sc->id]);
+        $serviceCenters = array_values(array_filter($allServiceCenters, $isCenterVisible));
+        $visibleCenterIds = [];
+        foreach ($serviceCenters as $sc) {
+            $visibleCenterIds[$sc->id] = true;
+        }
+        if ($serviceCenterId !== null && !$hasGlobalCenterView && !isset($visibleCenterIds[$serviceCenterId])) {
+            $serviceCenterId = null;
+        }
+
         $manageableCenterIds = null;
         if (!$isSystemAdmin && $currentUserId > 0) {
             if ($this->scopeService !== null) {
-                $manageableCenterIds = $this->scopeService->resolveLeadCenterIds($currentUserId, $currentRoleSlug, Session::isReadOnlyRevisor()) ?? [];
+                $manageableCenterIds = $this->scopeService->resolveLeadCenterIds($currentUserId, $currentRoleSlug, $isRevisor) ?? [];
             } elseif ($this->serviceCenterRepository !== null) {
                 $manageableCenterIds = [];
                 foreach ($serviceCenters as $sc) {
@@ -91,7 +113,18 @@ final readonly class MacroAdminController
             ? $this->followUpService->getConfiguration()
             : TicketFollowUpService::createDefaultConfig();
 
-        $allMacros = $this->macroExecutionService->listAll($serviceCenterId, false);
+        $allMacros = array_values(array_filter(
+            $this->macroExecutionService->listAll($serviceCenterId, false),
+            static fn($m): bool => $hasGlobalCenterView
+                || $m->serviceCenterId === null
+                || isset($visibleCenterIds[$m->serviceCenterId])
+        ));
+        $visibleCannedResponses = array_values(array_filter(
+            $this->cannedResponseService->listAll(null, null, null, true),
+            static fn($cr): bool => $hasGlobalCenterView
+                || $cr->serviceCenterId === null
+                || isset($visibleCenterIds[$cr->serviceCenterId])
+        ));
         $pagedMacros = PaginationDto::paginateArray(
             allItems:        $allMacros,
             request:         $request,
@@ -105,7 +138,7 @@ final readonly class MacroAdminController
             'pageTitle'           => Translator::trans('admin_templates.page_titles.macros_index'),
             'macros'              => $pagedMacros['items'],
             'pagination'          => $pagedMacros['pagination'],
-            'cannedResponses'     => $this->cannedResponseService->listAll(null, null, null, true),
+            'cannedResponses'     => $visibleCannedResponses,
             'serviceCenters'      => $serviceCenters,
             'assignableStaff'     => $assignableStaff,
             'actionTypes'         => MacroActionType::cases(),

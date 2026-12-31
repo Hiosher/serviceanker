@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
 use App\Core\ProcessLock;
 use App\Core\Translator;
 use App\DTOs\RecordAuditLogDto;
@@ -98,6 +99,55 @@ final readonly class IrmProvisioningService
                 $ownTx = !$this->pdo->inTransaction();
                 if ($ownTx) {
                     $this->pdo->beginTransaction();
+                }
+
+                // SA-AUD-M09: Live-Verifikation des aktuellen Berechtigungsstatus vor Ausfuehrung
+                // (verhindert Entzug aktiver Rechte durch verwaiste/zurueckgesetzte REVOKE-Jobs).
+                $liveUe = null;
+                try {
+                    $liveUe = $this->irmRepository->findUserEntitlementById($item->userEntitlementId);
+                } catch (Throwable $e) {
+                    if (DatabaseConnection::isRealConnection($this->pdo)) {
+                        throw $e;
+                    }
+                }
+                if ($liveUe !== null) {
+                    $expectedLiveStatus = $item->action === IrmQueueAction::GRANT
+                        ? IrmEntitlementStatus::PENDING_PROVISIONING
+                        : IrmEntitlementStatus::PENDING_REVOCATION;
+                    if ($liveUe->status !== $expectedLiveStatus) {
+                        $abortReason = 'Storniert: Berechtigungsstatus weicht ab (erwartet '
+                            . $expectedLiveStatus->value . ', aktuell ' . $liveUe->status->value . ').';
+                        $this->irmRepository->updateQueueItemStatus(
+                            id:           $item->id,
+                            status:       IrmQueueStatus::FAILED,
+                            attempts:     max(3, $item->attempts + 1),
+                            errorMessage: $abortReason,
+                            processedAt:  $this->clock->now(),
+                        );
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: null,
+                            entityType:  'irm_provisioning_queue',
+                            entityId:    $item->id,
+                            action:      'irm_provisioning_aborted_stale',
+                            oldValues:   ['status' => IrmQueueStatus::PROCESSING->value],
+                            newValues:   [
+                                'status'               => IrmQueueStatus::FAILED->value,
+                                'action'               => $item->action->value,
+                                'user_entitlement_id'  => $item->userEntitlementId,
+                                'expected_entitlement' => $expectedLiveStatus->value,
+                                'actual_entitlement'   => $liveUe->status->value,
+                                'error_message'        => $abortReason,
+                            ],
+                            ipAddress:   '127.0.0.1',
+                            userAgent:   'CLI/IrmWorker',
+                        ));
+                        if ($ownTx) {
+                            $this->pdo->commit();
+                        }
+                        $counts['failed']++;
+                        continue;
+                    }
                 }
 
                 if ($item->provisioningType === IrmProvisioningType::LDAP_GROUP) {

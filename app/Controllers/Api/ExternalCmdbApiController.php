@@ -15,7 +15,8 @@ use Throwable;
 final readonly class ExternalCmdbApiController
 {
     private const MAX_TIMESTAMP_DRIFT_SECONDS = 300;
-    private const REPLAY_TTL_SECONDS = 360;
+    // SA-AUD-M06: Mindestens 2 * MAX_TIMESTAMP_DRIFT_SECONDS + 60 s, um Replays bei positiver Uhrzeitabweichung auszuschließen
+    private const REPLAY_TTL_SECONDS = 660;
     private const MAX_REPLAY_ENTRIES_PER_CONNECTOR = 2000;
     private const DEFAULT_REPLAY_CACHE_SUBDIR = 'storage/cache/webhook_replays';
 
@@ -125,14 +126,14 @@ final readonly class ExternalCmdbApiController
             return false;
         }
 
-        return $this->registerWebhookSignatureOnce($connectorId, $tsHeader, $sigLower);
+        return $this->registerWebhookSignatureOnce($connectorId, $tsHeader, $sigLower, $ts);
     }
 
     /**
-     * Registriert eine verifizierte Webhook-Signatur atomar im Replay-Cache (TTL 360 s).
+     * Registriert eine verifizierte Webhook-Signatur atomar im Replay-Cache (TTL >= max(now, ts) + 360 s / mind. 660 s).
      * Gibt false zurück bei Replay oder nicht schreibbarem Cache (Fail-Closed).
      */
-    private function registerWebhookSignatureOnce(int $connectorId, string $tsHeader, string $sigLower): bool
+    private function registerWebhookSignatureOnce(int $connectorId, string $tsHeader, string $sigLower, int $requestTimestamp = 0): bool
     {
         $dir = $this->resolveReplayCacheDir();
         if ($dir === null) {
@@ -177,7 +178,11 @@ final readonly class ExternalCmdbApiController
                 return false;
             }
 
-            $entries[$replayKey] = $now + self::REPLAY_TTL_SECONDS;
+            $effectiveBaseTs = max($now, $requestTimestamp);
+            $entries[$replayKey] = max(
+                $now + self::REPLAY_TTL_SECONDS,
+                $effectiveBaseTs + self::MAX_TIMESTAMP_DRIFT_SECONDS + 60
+            );
             if (count($entries) > self::MAX_REPLAY_ENTRIES_PER_CONNECTOR) {
                 arsort($entries, SORT_NUMERIC);
                 $entries = array_slice($entries, 0, self::MAX_REPLAY_ENTRIES_PER_CONNECTOR, true);

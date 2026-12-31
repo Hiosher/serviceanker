@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\Core\DatabaseConnection;
 use App\Core\Env;
 use App\Core\LocaleContext;
 use App\Core\LocaleRegistry;
@@ -66,11 +67,12 @@ class PasswordResetService
         \App\Core\DemoMode::assertDemoAccountMutable($user->username, 'der Kennwort-Reset');
         \App\Core\DemoMode::assertOutboundAllowed('Kennwort-Reset-E-Mails');
 
-        $actorIsSystemAdmin = ($actorBaseRole === null || $actorBaseRole === UserRole::ADMIN);
-        if ($actorUserId !== null && $actorUserId > 0 && $actorBaseRole === UserRole::ADMIN) {
+        // SA-AUD-M12: Fail-Closed statt implizitem Admin-Fallback bei fehlendem actorBaseRole
+        $actorIsSystemAdmin = false;
+        if ($actorUserId !== null && $actorUserId > 0) {
             $actorUser = $this->userRepository->findById($actorUserId);
-            if ($actorUser !== null && $actorUser->id === $actorUserId && !$actorUser->isSystemAdmin()) {
-                $actorIsSystemAdmin = false;
+            if ($actorUser !== null && $actorUser->id === $actorUserId) {
+                $actorIsSystemAdmin = $actorUser->isActive && !$actorUser->isAnonymized && $actorUser->isSystemAdmin();
             }
         }
         if ($actorUserId !== null && !$actorIsSystemAdmin) {
@@ -79,15 +81,25 @@ class PasswordResetService
                     'Zugriff verweigert: Nur Administratoren dürfen einen Kennwort-Reset für privilegierte Konten auslösen.'
                 );
             }
-            $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
-            $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
-            $dualControlSlugs = $dcStmt !== false
-                ? array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []))
-                : RoleService::DUAL_CONTROL_PERMISSIONS;
-            if (array_intersect($perms, $dualControlSlugs) !== []) {
-                throw new AuthorizationException(
-                    'Zugriff verweigert: Nur Administratoren dürfen einen Kennwort-Reset für privilegierte Konten auslösen.'
-                );
+            try {
+                $perms = $this->userRepository->findPermissionSlugsByRoleId($user->roleId);
+                $dcStmt = $this->pdo->query("SELECT `slug` FROM `permissions` WHERE `requires_dual_control` = 1");
+                $dualControlSlugs = $dcStmt !== false
+                    ? array_values(array_map('strval', $dcStmt->fetchAll(PDO::FETCH_COLUMN) ?: []))
+                    : RoleService::DUAL_CONTROL_PERMISSIONS;
+                if (array_intersect($perms, $dualControlSlugs) !== []) {
+                    throw new AuthorizationException(
+                        'Zugriff verweigert: Nur Administratoren dürfen einen Kennwort-Reset für privilegierte Konten auslösen.'
+                    );
+                }
+            } catch (AuthorizationException $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                if (DatabaseConnection::isRealConnection($this->pdo)) {
+                    throw new AuthorizationException(
+                        'Zugriff verweigert: Berechtigungsprüfung für den Kennwort-Reset fehlgeschlagen.'
+                    );
+                }
             }
         }
 

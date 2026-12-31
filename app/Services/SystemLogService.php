@@ -393,7 +393,26 @@ final class SystemLogService
             $totalRedacted = 0;
             $inPemBlock = false;
             foreach ($rawRecords as $idx => $rec) {
-                $redacted = $this->redactLine($rec['text'], $inPemBlock);
+                $rawText = $rec['text'];
+                // SA-AUD-M13: Beginnt ein 64-KiB-Rueckwaerts-Chunk mitten in einem mehrzeiligen PEM-Private-Key,
+                // erscheint die END-Markierung ohne vorangehendes BEGIN -> vorangehende Base64-Restzeilen redaktieren.
+                if (
+                    !$inPemBlock
+                    && preg_match('/-----END\s+[A-Z0-9 ]*PRIVATE KEY-----/i', $rawText) === 1
+                    && preg_match('/-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY-----/i', $rawText) !== 1
+                ) {
+                    for ($back = count($redactedRecords) - 1; $back >= 0; $back--) {
+                        $prevTrim = trim((string) $redactedRecords[$back]['text']);
+                        if ($prevTrim === '' || preg_match('/^[A-Za-z0-9+\/=]{16,}$/', $prevTrim) !== 1) {
+                            break;
+                        }
+                        $redactedRecords[$back]['text'] = '[REDACTED_PRIVATE_KEY]';
+                        $redactedRecords[$back]['redacted_count']++;
+                        $totalRedacted++;
+                    }
+                }
+
+                $redacted = $this->redactLine($rawText, $inPemBlock);
                 $totalRedacted += $redacted['count'];
                 $redactedRecords[] = [
                     'line'           => $baseLineNumber + $idx,
@@ -585,6 +604,13 @@ final class SystemLogService
             return ['text' => is_string($replaced) ? $replaced : '[REDACTED_PRIVATE_KEY]', 'count' => $count];
         }
 
+        // SA-AUD-M13: Verwaiste PEM-Endmarkierung (z. B. nach Chunk-Grenze) stets maskieren
+        if (preg_match('/-----END\s+[A-Z0-9 ]*PRIVATE KEY-----/i', $line) === 1) {
+            $count++;
+            $replaced = preg_replace('/-----END\s+[A-Z0-9 ]*PRIVATE KEY-----/i', '[REDACTED_PRIVATE_KEY]', $line);
+            return ['text' => is_string($replaced) ? $replaced : '[REDACTED_PRIVATE_KEY]', 'count' => $count];
+        }
+
         // 2. HTTP Authorization / Proxy-Authorization Header (Klartext & JSON)
         $line = $this->replaceCount(
             '/(["\']?\b(?:Proxy-)?Authorization\b["\']?\s*[:=]\s*)(?:"(?:(?:Bearer|Basic|Digest|Token)\s+)?[^"\r\n]+"|\'(?:(?:Bearer|Basic|Digest|Token)\s+)?[^\'\r\n]+\'|(?:(?:Bearer|Basic|Digest|Token)\s+)?[^\s"\',;\]\}]+)/i',
@@ -617,6 +643,22 @@ final class SystemLogService
             $count
         );
 
+        // 5b. Sensible Einmal-Token-URLs (/password-reset/<token>, /feedback/<token>, SA-AUD-M13)
+        $line = $this->replaceCount(
+            '/(\/(?:password-reset|feedback)\/)(?!\[REDACTED\])[A-Za-z0-9\-._~]{12,}/i',
+            '$1[REDACTED]',
+            $line,
+            $count
+        );
+
+        // 5c. Bekannte Provider-API-Keys & Cloud-Credentials (OpenAI, GitHub, Slack, AWS, SA-AUD-M13)
+        $line = $this->replaceCount(
+            '/\b(?:sk-[A-Za-z0-9_\-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9\-]{10,}|AKIA[0-9A-Z]{16})\b/',
+            '[REDACTED]',
+            $line,
+            $count
+        );
+
         // 6. JWT-Tokens (Header.Payload.Signature)
         $line = $this->replaceCount(
             '/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/',
@@ -633,9 +675,9 @@ final class SystemLogService
             $count
         );
 
-        // 8. Key-Value-Secrets (JSON, ENV, Query-Strings, PHP-Arrays)
+        // 8. Key-Value-Secrets (JSON, ENV, Query-Strings, PHP-Arrays; inkl. SA-AUD-M13-Erweiterungen)
         $line = (string) preg_replace_callback(
-            '/(["\']?\b(?:db_password|db_pass|smtp_password|smtp_pass|imap_password|ldap_bind_password|client_secret|app_key|api_key|apikey|secret_key|secret_token|access_token|refresh_token|id_token|private_key|webhook_secret|auth_token|x-api-key|x_api_key|password|passwd|pwd)\b["\']?\s*(?:=>|=|:)\s*)(?:"([^"\r\n]*)"|\'([^\'\r\n]*)\'|([^\s,&;\]\}"\']+))/i',
+            '/(["\']?\b(?:db_password|db_pass|smtp_password|smtp_pass|imap_password|ldap_bind_password|client_secret|oidc_client_secret|app_key|encryption_key|api_key|apikey|api_secret|secret_key|secret_token|signing_secret|access_token|refresh_token|id_token|reset_token|scim_token|scim_bearer_token|bearer_token|totp_secret|mfa_secret|recovery_code|backup_codes|private_key|passphrase|webhook_secret|webhook_token|auth_token|x-api-key|x_api_key|password|passwd|pwd)\b["\']?\s*(?:=>|=|:)\s*)(?:"([^"\r\n]*)"|\'([^\'\r\n]*)\'|([^\s,&;\]\}"\']+))/i',
             static function (array $m) use (&$count): string {
                 $prefix = $m[1];
                 $rawVal = $m[2] !== '' ? $m[2] : ($m[3] !== '' ? $m[3] : ($m[4] ?? ''));
@@ -691,6 +733,17 @@ final class SystemLogService
     }
 
     /**
+     * Entfernt ANSI-Escape-Sequenzen und C0-Steuerzeichen (außer Tab) vor dem Log-Download,
+     * um Terminal-Injection beim lokalen Öffnen mit `cat`/`less` zu verhindern (SA-AUD-M13).
+     */
+    public static function sanitizeDownloadLine(string $line): string
+    {
+        $line = preg_replace('/\x1B(?:\[[0-9;?]*[ -\/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\\\)|[@-Z\\\\-_])/', '', $line) ?? $line;
+        $line = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $line) ?? $line;
+        return $line;
+    }
+
+    /**
      * Streamt eine Logdatei (komplett oder als gefilterten Ausschnitt) redaktiert in einen Ausgabestream
      * und protokolliert den Download revisionssicher im Audit-Trail.
      *
@@ -732,7 +785,7 @@ final class SystemLogService
 
             foreach ($result->entries as $entry) {
                 foreach ($entry->rawLines as $rawLine) {
-                    $chunk = $rawLine . "\n";
+                    $chunk = self::sanitizeDownloadLine($rawLine) . "\n";
                     fwrite($outputStream, $chunk);
                     $bytesWritten += strlen($chunk);
                 }
@@ -765,7 +818,7 @@ final class SystemLogService
                     $clean = rtrim($rawLine, "\r\n");
                     $redacted = $this->redactLine($clean, $inPemBlock);
                     $redactedMatches += $redacted['count'];
-                    $out = $redacted['text'] . "\n";
+                    $out = self::sanitizeDownloadLine($redacted['text']) . "\n";
                     fwrite($outputStream, $out);
                     $bytesWritten += strlen($out);
                 }
@@ -787,7 +840,7 @@ final class SystemLogService
                     $clean = rtrim($rawLine, "\r\n");
                     $redacted = $this->redactLine($clean, $inPemBlock);
                     $redactedMatches += $redacted['count'];
-                    $out = $redacted['text'] . "\n";
+                    $out = self::sanitizeDownloadLine($redacted['text']) . "\n";
                     fwrite($outputStream, $out);
                     $bytesWritten += strlen($out);
                 }

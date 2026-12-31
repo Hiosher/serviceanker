@@ -22,6 +22,7 @@ final class SvgSanitizer
     public const MAX_SVG_BYTES  = 524_288; // 512 KB
     private const MAX_DEPTH     = 64;
     private const MAX_NODES     = 5_000;
+    private const MAX_USE_ELEMENTS = 64;
 
     /** @var array<string, true> */
     private const ALLOWED_ELEMENTS = [
@@ -175,7 +176,8 @@ final class SvgSanitizer
             throw new ValidationException('Die hochgeladene Datei besitzt kein gültiges <svg>-Wurzelelement.');
         }
 
-        $sanitizedRoot = self::sanitizeElement($root);
+        $useCount = 0;
+        $sanitizedRoot = self::sanitizeElement($root, $useCount);
         if ($sanitizedRoot === null) {
             throw new ValidationException('Die hochgeladene SVG-Datei enthält keine gültigen SVG-Elemente.');
         }
@@ -423,11 +425,18 @@ final class SvgSanitizer
      * @param array<string, mixed> $node
      * @return array{tag: string, attrs: array<string, string>, children: list<array<string, mixed>>}|null
      */
-    private static function sanitizeElement(array $node): ?array
+    private static function sanitizeElement(array $node, int &$useCount = 0): ?array
     {
         $localLower = strtolower(self::localName((string) $node['tag']));
         if (!isset(self::ALLOWED_ELEMENTS[$localLower])) {
             return null;
+        }
+
+        if ($localLower === 'use') {
+            $useCount++;
+            if ($useCount > self::MAX_USE_ELEMENTS) {
+                throw new ValidationException('Die SVG-Datei überschreitet die maximal zulässige Anzahl an <use>-Referenzen.');
+            }
         }
 
         $canonicalTag = self::CANONICAL_TAG_NAMES[$localLower] ?? $localLower;
@@ -437,10 +446,11 @@ final class SvgSanitizer
             $attrNameLower = strtolower((string) $rawAttrName);
             $localAttrLower = strtolower(self::localName($attrNameLower));
 
-            if (str_starts_with($attrNameLower, 'on')) {
+            if (str_starts_with($attrNameLower, 'on') || str_starts_with($localAttrLower, 'on')) {
                 continue;
             }
-            if (!isset(self::ALLOWED_ATTRIBUTES[$attrNameLower]) && !isset(self::ALLOWED_ATTRIBUTES[$localAttrLower])) {
+            // SA-AUD-M04: Nur exakte Schlüssel aus ALLOWED_ATTRIBUTES zulassen (blockiert fremde Namespace-Präfixe wie xmlns:x / x:href)
+            if (!isset(self::ALLOWED_ATTRIBUTES[$attrNameLower])) {
                 continue;
             }
 
@@ -467,7 +477,7 @@ final class SvgSanitizer
                 continue;
             }
 
-            $sanitizedChild = self::sanitizeElement($child);
+            $sanitizedChild = self::sanitizeElement($child, $useCount);
             if ($sanitizedChild !== null) {
                 $cleanChildren[] = ['type' => 'element'] + $sanitizedChild;
             }
@@ -534,11 +544,15 @@ final class SvgSanitizer
             return false;
         }
 
-        if ($attrNameLower === 'href' || $attrNameLower === 'xlink:href') {
+        $localAttrLower = strtolower(self::localName($attrNameLower));
+        if ($attrNameLower === 'href' || $attrNameLower === 'xlink:href' || $localAttrLower === 'href') {
             return (bool) preg_match('/^#[a-zA-Z0-9._:-]+$/', $value);
         }
 
-        if ($attrNameLower === 'xmlns' || $attrNameLower === 'xmlns:xlink') {
+        if ($attrNameLower === 'xmlns' || str_starts_with($attrNameLower, 'xmlns:')) {
+            if ($attrNameLower !== 'xmlns' && $attrNameLower !== 'xmlns:xlink') {
+                return false;
+            }
             return in_array($value, [
                 'http://www.w3.org/2000/svg',
                 'http://www.w3.org/1999/xlink',

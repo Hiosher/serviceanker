@@ -706,17 +706,7 @@ class LdapSyncService
                             ':user_id' => $userId,
                         ]);
                     } catch (Throwable) {
-                        $stmt = $this->pdo->prepare("
-                            UPDATE `service_center_users`
-                            SET `member_role` = 'agent'
-                            WHERE `service_center_id` = :sc_id
-                              AND `user_id` = :user_id
-                              AND `member_role` = 'lead'
-                        ");
-                        $stmt->execute([
-                            ':sc_id'   => $managedScId,
-                            ':user_id' => $userId,
-                        ]);
+                        // SA-AUD-M12: Fail-Closed ohne Provenienz-Spalte (`source = 'ldap'`) — niemals manuelle Leads herabstufen
                     }
                 }
             }
