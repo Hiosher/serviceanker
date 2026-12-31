@@ -8,6 +8,7 @@
 
 import { prompt, toast } from './modal.js';
 import { t } from './i18n.js';
+import { buildSafeInternalUrl } from './forms.js';
 
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -835,15 +836,18 @@ function initTestMatrix() {
                 if (json.success && json.attachment) {
                     const pool = document.querySelector('.screenshot-pool-' + caseId);
                     if (pool) {
-                        const chip = document.createElement('a');
-                        chip.href = json.attachment.download_url;
-                        chip.target = '_blank';
-                        chip.rel = 'noopener';
-                        chip.className = 'proc-shot-chip';
-                        const labelSpan = document.createElement('span');
-                        labelSpan.textContent = json.attachment.original_filename || 'screenshot.png';
-                        chip.appendChild(labelSpan);
-                        pool.appendChild(chip);
+                        const safeDownloadUrl = buildSafeInternalUrl(json.attachment.download_url);
+                        if (safeDownloadUrl) {
+                            const chip = document.createElement('a');
+                            chip.href = safeDownloadUrl;
+                            chip.target = '_blank';
+                            chip.rel = 'noopener noreferrer';
+                            chip.className = 'proc-shot-chip';
+                            const labelSpan = document.createElement('span');
+                            labelSpan.textContent = json.attachment.original_filename || 'screenshot.png';
+                            chip.appendChild(labelSpan);
+                            pool.appendChild(chip);
+                        }
                     }
                     toast.success(t('procurement.screenshot_uploaded', {}, 'Nachweis wurde erfolgreich angehängt.'));
                 } else {

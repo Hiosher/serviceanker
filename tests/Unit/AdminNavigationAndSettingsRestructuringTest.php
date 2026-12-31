@@ -419,17 +419,26 @@ final class AdminNavigationAndSettingsRestructuringTest
         $this->assert(str_contains($routes, "\$router->get('/admin/settings/system', [SystemSettingsController::class, 'system']"), 'Route GET /admin/settings/system ist registriert');
         $this->assert(str_contains($routes, "\$router->get('/admin/transitions', [SystemSettingsController::class, 'transitions']"), 'Route GET /admin/transitions ist registriert');
 
-        // MaintenanceModeMiddleware erlaubt /admin/settings/platform & /admin/settings/system auch während aktivem Flag
+        // MaintenanceModeMiddleware erlaubt Admins / system.settings-Inhabern Zugriff auf /admin/settings/platform & /admin/settings/system,
+        // sperrt aber Unauthentifizierte und Nicht-Admins (inkl. /admin/settings/positions) konsequent (SA-AUD-L06).
         $tmpFlag = sys_get_temp_dir() . '/sa_f099_maint_' . uniqid() . '.flag';
         file_put_contents($tmpFlag, json_encode(['active' => true]));
         $prevSession = $_SESSION ?? [];
         try {
-            $_SESSION = [];
             $mw = new MaintenanceModeMiddleware($tmpFlag);
+
+            $_SESSION = ['user_id' => 1, 'role_slug' => 'admin', 'permissions' => ['system.settings']];
             foreach (['/admin/settings/platform', '/admin/settings/system'] as $path) {
                 $_SERVER['REQUEST_METHOD'] = 'GET';
                 $_SERVER['REQUEST_URI']    = $path;
-                $this->assert($mw->isAllowed(new Request()), "MaintenanceModeMiddleware erlaubt {$path} während Wartung");
+                $this->assert($mw->isAllowed(new Request()), "MaintenanceModeMiddleware erlaubt Admin {$path} während Wartung");
+            }
+
+            $_SESSION = ['user_id' => 5, 'role_slug' => 'agent', 'permissions' => ['org.positions.manage']];
+            foreach (['/admin/settings/platform', '/admin/settings/system', '/admin/settings/positions'] as $path) {
+                $_SERVER['REQUEST_METHOD'] = 'GET';
+                $_SERVER['REQUEST_URI']    = $path;
+                $this->assert(!$mw->isAllowed(new Request()), "MaintenanceModeMiddleware blockiert Nicht-Admin auf {$path} während Wartung");
             }
         } finally {
             @unlink($tmpFlag);

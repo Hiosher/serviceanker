@@ -126,7 +126,7 @@ final readonly class LlmConfigurationService
                 'provider'        => $existing->provider->value,
                 'api_url'         => $existing->apiUrl,
                 'model_name'      => $existing->modelName,
-                'api_key'         => $existing->apiKey ? '***' : null,
+                'api_key'         => $existing->hasStoredApiKey() ? '***' : null,
                 'timeout_seconds' => $existing->timeoutSeconds,
                 'temperature'     => $existing->temperature,
                 'system_prompt'   => $existing->systemPrompt,
@@ -165,7 +165,7 @@ final readonly class LlmConfigurationService
         $testResult = $this->llmClient->testConnection(
             apiUrl:         $config->apiUrl,
             modelName:      $config->modelName,
-            apiKey:         $config->apiKey,
+            apiKey:         $config->resolveApiKeyOrFail(),
             timeoutSeconds: $config->timeoutSeconds,
             provider:       $config->provider
         );

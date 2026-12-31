@@ -248,7 +248,8 @@ if [ ! -f "$ENV_FILE" ]; then
         t_echo \
             "📄 Erstelle .env aus .env.example..." \
             "📄 Creating .env from .env.example..."
-        cp "$ENV_EXAMPLE" "$ENV_FILE"
+        # SA-AUD-L09: .env von Beginn an mit umask 077 (0600) anlegen (kein TOCTOU-Fenster vor chmod)
+        (umask 077 && cp "$ENV_EXAMPLE" "$ENV_FILE")
         chmod 600 "$ENV_FILE" 2>/dev/null || true
     else
         t_err \

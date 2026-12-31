@@ -99,8 +99,10 @@ class MajorIncidentRepository
             }
         }
 
+        $safeLimit = max(1, min(500, $limit));
+        $safeOffset = max(0, $offset);
         $sql .= " ORDER BY (CASE WHEN mi.`current_status` = 'active' THEN 1 WHEN mi.`current_status` = 'monitoring' THEN 2 ELSE 3 END), mi.`started_at` DESC ";
-        $sql .= " LIMIT " . (int) $limit . " OFFSET " . (int) $offset;
+        $sql .= " LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);

@@ -359,7 +359,7 @@ final readonly class MailAdministrationController
             Response::abort($request, 403, Translator::trans('errors.http.403_message'));
             return;
         }
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $ipAddress = $request->ip();
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         $inboundRaw  = $request->input('inbound_account_id');
@@ -409,7 +409,7 @@ final readonly class MailAdministrationController
             Response::abort($request, 403, Translator::trans('errors.http.403_message'));
             return;
         }
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $ipAddress = $request->ip();
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         $dto = new SaveGlobalMailSettingsDto(
@@ -549,7 +549,7 @@ final readonly class MailAdministrationController
 
         $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $ipAddress = $request->ip();
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         $scRaw           = (string) $request->input('service_center_id', '');
@@ -600,7 +600,7 @@ final readonly class MailAdministrationController
 
         $userId    = (int) (Session::get('user_id') ?? 0);
         $userRole  = (string) (Session::get('role_slug') ?? 'agent');
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
+        $ipAddress = $request->ip();
         $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
 
         $scRaw           = (string) $request->input('service_center_id', '');

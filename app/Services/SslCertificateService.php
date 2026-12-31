@@ -474,7 +474,7 @@ class SslCertificateService
             @mkdir($this->storageDir, 0700, true);
         }
 
-        if (!is_writable($this->storageDir)) {
+        if (is_link($this->storageDir) || !is_writable($this->storageDir)) {
             return;
         }
 
@@ -483,23 +483,42 @@ class SslCertificateService
         $chainPath = $this->storageDir . '/chain.pem';
         $fullchainPath = $this->storageDir . '/fullchain.pem';
 
+        foreach ([$certPath, $keyPath, $chainPath, $fullchainPath] as $targetPath) {
+            if (is_link($targetPath)) {
+                throw new \RuntimeException('SSL-Zieldatei darf kein Symlink sein.');
+            }
+        }
+
         file_put_contents($certPath, $certPem . "\n");
         @chmod($certPath, 0644);
 
-        // Privater Schlüssel: Atomar mit streng gehärteten Zugriffsrechten 0600 schreiben (ohne Race-Condition-Fenster)
-        $tmpKeyPath = $keyPath . '.tmp.' . bin2hex(random_bytes(6));
-        if (@touch($tmpKeyPath)) {
-            @chmod($tmpKeyPath, 0600);
-            @file_put_contents($tmpKeyPath, $keyPem . "\n");
+        // SA-AUD-L04: Privaten Schlüssel atomar mit umask(0077) + fopen('xb') + rename() schreiben
+        // (keine TOCTOU-Phase mit Standardrechten und kein unsicherer file_put_contents-Fallback)
+        $tmpKeyPath = $keyPath . '.tmp.' . bin2hex(random_bytes(8));
+        $oldUmask = umask(0077);
+        try {
+            $fh = @fopen($tmpKeyPath, 'xb');
+            if ($fh === false) {
+                throw new \RuntimeException('Temporäre Schlüsseldatei konnte nicht sicher angelegt werden.');
+            }
+            try {
+                $payload = $keyPem . "\n";
+                $written = fwrite($fh, $payload);
+                fflush($fh);
+            } finally {
+                fclose($fh);
+            }
+            if ($written === false || $written !== strlen($keyPem) + 1) {
+                @unlink($tmpKeyPath);
+                throw new \RuntimeException('Privater Schlüssel konnte nicht vollständig geschrieben werden.');
+            }
             @chmod($tmpKeyPath, 0600);
             if (!@rename($tmpKeyPath, $keyPath)) {
                 @unlink($tmpKeyPath);
-                file_put_contents($keyPath, $keyPem . "\n");
-                @chmod($keyPath, 0600);
+                throw new \RuntimeException('Privater Schlüssel konnte nicht atomar verschoben werden.');
             }
-        } else {
-            file_put_contents($keyPath, $keyPem . "\n");
-            @chmod($keyPath, 0600);
+        } finally {
+            umask($oldUmask);
         }
 
         if ($chainPem !== null && trim($chainPem) !== '') {

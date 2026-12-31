@@ -232,7 +232,10 @@ function Invoke-DockerMysql([string[]]$ComposeArgs, [string]$Password, [string[]
 if (-not (Test-Path $EnvFile)) {
     if (Test-Path $EnvExample) {
         Write-Host (T "[INFO] Erstelle .env aus .env.example..." "[INFO] Creating .env from .env.example...") -ForegroundColor Yellow
-        Copy-Item $EnvExample $EnvFile
+        # SA-AUD-L09: Zieldatei erst leer anlegen, ACL härten und danach Inhalt schreiben
+        New-Item -ItemType File -Path $EnvFile -Force | Out-Null
+        Protect-EnvFileAcl $EnvFile
+        Set-Content -Path $EnvFile -Value (Get-Content -Path $EnvExample -Raw) -NoNewline -Encoding UTF8
         Protect-EnvFileAcl $EnvFile
     } else {
         Write-Error (T "Weder .env noch .env.example gefunden!" "Neither .env nor .env.example was found!")

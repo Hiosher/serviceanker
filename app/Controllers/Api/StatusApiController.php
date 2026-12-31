@@ -55,7 +55,8 @@ final readonly class StatusApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('admin.services.api.subscribe_error', ['message' => $e->getMessage()]), 500);
+            error_log('[StatusApiController::subscribe] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -98,7 +99,8 @@ final readonly class StatusApiController
                 'count'   => count($data),
             ]);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('admin.services.api.banners_error', ['message' => $e->getMessage()]), 500);
+            error_log('[StatusApiController::activeBanners] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -132,7 +134,8 @@ final readonly class StatusApiController
         } catch (\App\Exceptions\AuthorizationException $e) {
             Response::jsonError($e->getMessage(), 403);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('admin.services.api.link_error', ['message' => $e->getMessage()]), 500);
+            error_log('[StatusApiController::linkTicket] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 }

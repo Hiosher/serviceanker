@@ -242,13 +242,23 @@ class ContractAttachmentService
         string $mimeType,
         ContractDocumentCategory $category,
         ?string $description = null,
+        ?string $allowedSourceBaseDir = null,
     ): ?ContractAttachment {
-        if ($contractId <= 0 || $actorUserId <= 0 || trim($sourcePath) === '') {
+        if ($contractId <= 0 || $actorUserId <= 0 || trim($sourcePath) === '' || is_link($sourcePath)) {
             return null;
         }
 
         $realSource = realpath($sourcePath);
         if ($realSource === false || !is_file($realSource) || !is_readable($realSource)) {
+            return null;
+        }
+
+        // SA-AUD-L07: Quellpfad strikt auf das zulässige Quell-Storage-Verzeichnis beschränken (Schutz vor Pfad-Missbrauch)
+        $baseToCheck = ($allowedSourceBaseDir !== null && trim($allowedSourceBaseDir) !== '')
+            ? $allowedSourceBaseDir
+            : dirname($this->storageBaseDir);
+        $realBase = realpath($baseToCheck);
+        if ($realBase === false || !str_starts_with($realSource, rtrim($realBase, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
             return null;
         }
 
@@ -447,14 +457,18 @@ class ContractAttachmentService
             );
         }
 
-        $detectedMime = strtolower(trim($clientMime));
-        if (class_exists(finfo::class)) {
-            $finfo = new finfo(FILEINFO_MIME_TYPE);
-            $probe = $finfo->file($tmpFilePath);
-            if (is_string($probe) && $probe !== '') {
-                $detectedMime = strtolower(trim($probe));
-            }
+        // SA-AUD-L07: Strikter Fail-Closed-Magic-Byte-Check via ext-fileinfo (kein Fallback auf Client-MIME)
+        if (!class_exists(finfo::class)) {
+            throw new RuntimeException('PHP-Erweiterung ext-fileinfo ist für die sichere Datei-Prüfung erforderlich.');
         }
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $probe = $finfo->file($tmpFilePath);
+        if (!is_string($probe) || trim($probe) === '') {
+            throw new ValidationException(
+                Translator::trans('cmdb.contracts.attachments.error_mime_forbidden', ['mime' => 'unknown'])
+            );
+        }
+        $detectedMime = strtolower(trim($probe));
 
         if (!isset(self::ALLOWED_MIME_TO_EXT[$detectedMime])) {
             throw new ValidationException(

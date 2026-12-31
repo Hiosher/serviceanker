@@ -180,12 +180,12 @@ final readonly class MacroApiController
         try {
             $scopeService = \App\Core\Container::getInstance()->get(\App\Services\ServiceCenterScopeService::class);
             if ($scopeService instanceof \App\Services\ServiceCenterScopeService) {
-                $allowed = $scopeService->resolveVisibleServiceCenterIdsForUser(
-                    userId:      $userId,
-                    roleSlug:    $roleSlug,
-                    permissions: array_values(array_map('strval', (array) Session::get('permissions', []))),
+                return $scopeService->resolveAccessibleCenterIds(
+                    userId:            $userId,
+                    roleSlug:          $roleSlug,
+                    permissions:       array_values(array_map('strval', (array) Session::get('permissions', []))),
+                    isReadOnlyRevisor: Session::isReadOnlyRevisor(),
                 );
-                return $allowed;
             }
         } catch (Throwable) {
             // Fail-Closed: nur globale Einträge ohne Center-Zuordnung zeigen

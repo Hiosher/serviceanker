@@ -328,14 +328,16 @@ class AppProcurementTestService
             throw new ValidationException('Die Screenshot-Datei darf nicht leer sein und maximal 10 MB groß sein.', ['file' => 'Ungültige Dateigröße']);
         }
 
-        $verifiedMime = strtolower(trim($mimeType));
-        if (class_exists(\finfo::class)) {
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $probe = $finfo->file($tmpFilePath);
-            if (is_string($probe) && $probe !== '') {
-                $verifiedMime = strtolower(trim($probe));
-            }
+        // SA-AUD-L07: Fail-Closed Magic-Byte-Prüfung via ext-fileinfo (kein Fallback auf Client-MIME)
+        if (!class_exists(\finfo::class)) {
+            throw new \RuntimeException('PHP-Erweiterung ext-fileinfo ist für die sichere Datei-Prüfung erforderlich.');
         }
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $probe = $finfo->file($tmpFilePath);
+        if (!is_string($probe) || trim($probe) === '') {
+            throw new ValidationException('Der Dateityp konnte nicht sicher ermittelt werden.', ['mime_type' => 'Ungültiges Dateiformat']);
+        }
+        $verifiedMime = strtolower(trim($probe));
 
         $allowedMimeToExt = [
             'image/png'       => 'png',

@@ -41,7 +41,10 @@ final class SmtpClient
         int $connectTimeoutSeconds = self::DEFAULT_CONNECT_TIMEOUT_SECONDS,
         int $ioTimeoutSeconds = self::DEFAULT_IO_TIMEOUT_SECONDS,
     ): void {
-        $cleanHost       = UrlSafetyValidator::assertSafeHost($this->sanitizeHeader($host), allowPrivate: true, contextLabel: 'SMTP-Host');
+        // SA-AUD-L01: DNS-Auflösung und IP-Pinning vor Socket-Connect gegen DNS-Rebinding (TLS peer_name bleibt Hostname)
+        $resolved        = UrlSafetyValidator::resolveSafeHostIp($this->sanitizeHeader($host), allowPrivate: true, contextLabel: 'SMTP-Host', requireDnsResolution: true);
+        $cleanHost       = $resolved['host'];
+        $connectIp       = $resolved['connect_ip'];
         $cleanEncryption = $this->normalizeEncryption($encryption);
         $cleanFrom       = $this->sanitizeEmailAddress($fromAddress, 'Absender-Adresse');
         $cleanTo         = $this->sanitizeEmailAddress($toEmail, 'Empfänger-Adresse');
@@ -54,8 +57,9 @@ final class SmtpClient
             throw new RuntimeException("Ungültiger SMTP-Port: {$port}.");
         }
 
-        $scheme  = ($cleanEncryption === 'ssl') ? 'ssl://' : 'tcp://';
-        $target  = sprintf('%s%s:%d', $scheme, $cleanHost, $port);
+        $scheme        = ($cleanEncryption === 'ssl') ? 'ssl://' : 'tcp://';
+        $formattedAddr = str_contains($connectIp, ':') ? '[' . trim($connectIp, '[]') . ']' : $connectIp;
+        $target        = sprintf('%s%s:%d', $scheme, $formattedAddr, $port);
         $cryptoMethod = STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT;
         if (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT')) {
             $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;

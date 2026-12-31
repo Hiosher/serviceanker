@@ -1329,6 +1329,8 @@ final class DemoModeTest
     {
         $savedServer = $_SERVER;
         $tmpDir = $this->createTemporaryDemoWorkspace();
+        $testIp = '198.51.100.42';
+        \App\Core\RateLimiter::clear('api_demo_reset', $testIp);
 
         $captureJson = static function (callable $fn): array {
             $captured = ['status' => 0, 'payload' => []];
@@ -1350,6 +1352,7 @@ final class DemoModeTest
 
         try {
             $strongToken = '0123456789abcdef0123456789abcdef01234567';
+            $_SERVER['REMOTE_ADDR'] = $testIp;
 
             // 1. Deaktivierter Demo-Modus -> HTTP 404 (ohne DB-Zugriff)
             $this->setEnv('APP_DEMO_MODE', 'false');
@@ -1391,6 +1394,7 @@ final class DemoModeTest
                 fclose($lockHandle);
             }
         } finally {
+            \App\Core\RateLimiter::clear('api_demo_reset', $testIp);
             Response::$jsonHandler = null;
             $_SERVER = $savedServer;
             $this->removeDirectoryRecursive($tmpDir);

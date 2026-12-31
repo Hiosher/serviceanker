@@ -197,15 +197,40 @@ final readonly class SmtpQueueService
     }
 
     /**
+     * Ermittelt Absenderadresse und -namen aus der .env-Konfiguration (SMTP_FROM_* mit Fallback auf MAIL_FROM_*).
+     *
+     * @return array{address: string, name: string}
+     */
+    public static function resolveEnvFromSender(): array
+    {
+        // SA-AUD-L09: Kompatibilität zwischen SMTP_FROM_* und dokumentiertem MAIL_FROM_* (.env.example)
+        $envFromName = trim((string) Env::get('SMTP_FROM_NAME', ''));
+        if ($envFromName === '') {
+            $envFromName = trim((string) Env::get('MAIL_FROM_NAME', ''));
+        }
+        $resolvedFromName = $envFromName !== ''
+            ? $envFromName
+            : BrandingService::resolveCurrentAppName() . ' IT Service Desk';
+
+        $envFromAddress = trim((string) Env::get('SMTP_FROM_ADDRESS', ''));
+        if ($envFromAddress === '') {
+            $envFromAddress = trim((string) Env::get('MAIL_FROM_ADDRESS', ''));
+        }
+        $resolvedFromAddress = $envFromAddress !== '' ? $envFromAddress : 'servicedesk@serviceanker.local';
+
+        return [
+            'address' => $resolvedFromAddress,
+            'name'    => $resolvedFromName,
+        ];
+    }
+
+    /**
      * Leichtgewichtiger RFC-5321 SMTP-Socket-Client (kompatibel mit Mailpit & Standard-SMTP-Relays).
      */
     private function sendViaSmtpSocket(MailQueueItem $item): void
     {
         $client = $this->smtpClient ?? new SmtpClient();
-        $envFromName = trim((string) Env::get('SMTP_FROM_NAME', ''));
-        $resolvedFromName = $envFromName !== ''
-            ? $envFromName
-            : BrandingService::resolveCurrentAppName() . ' IT Service Desk';
+        $sender = self::resolveEnvFromSender();
 
         $client->send(
             host:        (string) Env::get('SMTP_HOST', 'mailpit'),
@@ -213,8 +238,8 @@ final readonly class SmtpQueueService
             encryption:  (string) Env::get('SMTP_ENCRYPTION', ''),
             username:    (string) Env::get('SMTP_USERNAME', ''),
             password:    (string) Env::get('SMTP_PASSWORD', ''),
-            fromAddress: (string) Env::get('SMTP_FROM_ADDRESS', 'servicedesk@serviceanker.local'),
-            fromName:    $resolvedFromName,
+            fromAddress: $sender['address'],
+            fromName:    $sender['name'],
             toEmail:     $item->recipientEmail,
             toName:      $item->recipientName ?? $item->recipientEmail,
             subject:     $item->subject,

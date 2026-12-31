@@ -26,8 +26,8 @@ final readonly class MailMonitorApiController
             Response::jsonError(Translator::trans('errors.http.401_message'), 401);
         }
         $userRole  = (string) (Session::get('role_slug') ?? 'requester');
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
-        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+        $ipAddress = $request->ip();
+        $userAgent = $request->userAgent();
 
         if ($id <= 0) {
             Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_queue_id'), 400);
@@ -50,7 +50,8 @@ final readonly class MailMonitorApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('emails.admin.messages.api_retry_error', ['message' => $e->getMessage()]), 500);
+            error_log('[MailMonitorApiController::retryQueue] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -61,8 +62,8 @@ final readonly class MailMonitorApiController
             Response::jsonError(Translator::trans('errors.http.401_message'), 401);
         }
         $userRole  = (string) (Session::get('role_slug') ?? 'requester');
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
-        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+        $ipAddress = $request->ip();
+        $userAgent = $request->userAgent();
 
         $scRaw           = $request->input('service_center_id');
         $serviceCenterId = ($scRaw !== null && $scRaw !== '') ? (int) $scRaw : null;
@@ -83,7 +84,8 @@ final readonly class MailMonitorApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('emails.admin.messages.api_batch_retry_error', ['message' => $e->getMessage()]), 500);
+            error_log('[MailMonitorApiController::retryFailedBatch] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -96,8 +98,8 @@ final readonly class MailMonitorApiController
         }
         $userRole  = (string) (Session::get('role_slug') ?? 'requester');
         $reason    = trim((string) $request->input('reason', '')) ?: null;
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
-        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+        $ipAddress = $request->ip();
+        $userAgent = $request->userAgent();
 
         if ($id <= 0) {
             Response::jsonError(Translator::trans('emails.admin.messages.api_invalid_queue_id'), 400);
@@ -121,7 +123,8 @@ final readonly class MailMonitorApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('emails.admin.messages.api_cancel_error', ['message' => $e->getMessage()]), 500);
+            error_log('[MailMonitorApiController::cancelQueue] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -133,8 +136,8 @@ final readonly class MailMonitorApiController
             Response::jsonError(Translator::trans('errors.http.401_message'), 401);
         }
         $userRole  = (string) (Session::get('role_slug') ?? 'requester');
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
-        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+        $ipAddress = $request->ip();
+        $userAgent = $request->userAgent();
 
         $scRaw                 = $request->input('target_service_center_id');
         $targetServiceCenterId = ($scRaw !== null && $scRaw !== '') ? (int) $scRaw : null;
@@ -180,7 +183,8 @@ final readonly class MailMonitorApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('emails.admin.messages.api_reprocess_error', ['message' => $e->getMessage()]), 500);
+            error_log('[MailMonitorApiController::reprocessIngest] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 
@@ -192,8 +196,8 @@ final readonly class MailMonitorApiController
             Response::jsonError(Translator::trans('errors.http.401_message'), 401);
         }
         $userRole  = (string) (Session::get('role_slug') ?? 'requester');
-        $ipAddress = (string) ($request->server['REMOTE_ADDR'] ?? '127.0.0.1');
-        $userAgent = (string) ($request->server['HTTP_USER_AGENT'] ?? 'WebGUI');
+        $ipAddress = $request->ip();
+        $userAgent = $request->userAgent();
         $reason    = trim((string) $request->input('reason', '')) ?: null;
 
         if ($id <= 0) {
@@ -218,7 +222,8 @@ final readonly class MailMonitorApiController
         } catch (ValidationException $e) {
             Response::jsonError($e->getMessage(), 422);
         } catch (Throwable $e) {
-            Response::jsonError(Translator::trans('emails.admin.messages.api_discard_error', ['message' => $e->getMessage()]), 500);
+            error_log('[MailMonitorApiController::discardIngest] ' . $e->getMessage());
+            Response::jsonError(Translator::trans('errors.http.500_message'), 500);
         }
     }
 }

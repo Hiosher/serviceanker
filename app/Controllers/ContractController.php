@@ -479,16 +479,7 @@ final readonly class ContractController
 
         $attachment = $resolved['attachment'];
         $filePath = $resolved['absolutePath'];
-        $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($attachment->originalFilename)) ?: 'contract-document';
-
-        header('Content-Type: application/octet-stream');
-        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
-        header('X-Content-Type-Options: nosniff');
-        header('Content-Security-Policy: sandbox');
-        header('Cache-Control: no-store, no-cache, must-revalidate, private');
-        header('Content-Length: ' . (string) filesize($filePath));
-        readfile($filePath);
-        exit;
+        Response::download($filePath, $attachment->originalFilename, 'application/octet-stream', (int) filesize($filePath));
     }
 
     public function deleteAttachment(Request $request, string $id, string $attachmentId): void

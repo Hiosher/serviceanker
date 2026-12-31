@@ -2360,14 +2360,16 @@ class AppProcurementService
             throw new ValidationException("Dateityp '.{$rawExt}' ist aus Sicherheitsgründen nicht zulässig.");
         }
 
-        $detectedMime = strtolower(trim($dto->mimeType));
-        if (class_exists(\finfo::class)) {
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $probe = $finfo->file($dto->tmpFilePath);
-            if (is_string($probe) && $probe !== '') {
-                $detectedMime = strtolower(trim($probe));
-            }
+        // SA-AUD-L07: Fail-Closed Magic-Byte-Prüfung via ext-fileinfo (kein Fallback auf Client-MIME)
+        if (!class_exists(\finfo::class)) {
+            throw new \RuntimeException('PHP-Erweiterung ext-fileinfo ist für die sichere Datei-Prüfung erforderlich.');
         }
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $probe = $finfo->file($dto->tmpFilePath);
+        if (!is_string($probe) || trim($probe) === '') {
+            throw new ValidationException('Der Dateityp konnte nicht sicher ermittelt werden.');
+        }
+        $detectedMime = strtolower(trim($probe));
         $allowedMimeToExt = [
             'application/pdf'                                                           => 'pdf',
             'image/png'                                                                 => 'png',
@@ -2662,13 +2664,14 @@ class AppProcurementService
                                     continue;
                                 }
                                 $contractAttachmentService->copyFromProcurementAttachment(
-                                    contractId:       $contractId,
-                                    actorUserId:      $dto->actorUserId,
-                                    sourcePath:       $procAtt->storagePath,
-                                    originalFilename: $procAtt->originalFilename,
-                                    mimeType:         $procAtt->mimeType,
-                                    category:         $targetCategory,
-                                    description:      'Übernommen aus Beschaffung ' . $req->requestNumber,
+                                    contractId:           $contractId,
+                                    actorUserId:          $dto->actorUserId,
+                                    sourcePath:           $procAtt->storagePath,
+                                    originalFilename:     $procAtt->originalFilename,
+                                    mimeType:             $procAtt->mimeType,
+                                    category:             $targetCategory,
+                                    description:          'Übernommen aus Beschaffung ' . $req->requestNumber,
+                                    allowedSourceBaseDir: $this->storageBaseDir,
                                 );
                             }
                         }

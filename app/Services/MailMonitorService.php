@@ -645,6 +645,10 @@ final readonly class MailMonitorService
         $quarantineBody = trim((string) ($log->quarantineBodyText ?? ''));
 
         if ($existingTicket !== null && $existingTicket->status !== TicketStatus::CLOSED) {
+            // SA-AUD-L06: Vertrauliches Ziel-Service-Center eines verschobenen Bestandstickets erneut prüfen
+            if ($existingTicket->serviceCenterId !== null && $existingTicket->serviceCenterId > 0) {
+                $this->checkCenterScope($existingTicket->serviceCenterId, $actingUserId, $userRole);
+            }
             $commentBody = sprintf(
                 "[Manuell freigegebene E-Mail von %s]\n\nBetreff: %s\n\n%s%s",
                 $log->senderEmail,

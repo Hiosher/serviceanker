@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Core\DatabaseConnection;
 use App\Models\CannedResponse;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -26,7 +27,7 @@ class CannedResponseRepository
 
     public static function ensureSchemaOnPdo(PDO $pdo): void
     {
-        if (self::$schemaChecked || get_class($pdo) !== PDO::class) {
+        if (self::$schemaChecked || !DatabaseConnection::isRealConnection($pdo)) {
             return;
         }
         // DDL (`CREATE TABLE`) erzwingt in MySQL/MariaDB ein implizites COMMIT und darf nicht in einer Transaktion laufen.

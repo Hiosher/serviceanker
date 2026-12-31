@@ -619,6 +619,11 @@ final class OidcAuthService
             throw new ValidationException('ID-Token enthält kein gültiges aud-Claim.');
         }
 
+        // SA-AUD-L08 (OIDC Core 1.0 §3.1.3.7 #5): Wenn azp vorhanden ist, muss es auch bei Single-Audience der Client-ID entsprechen
+        if (array_key_exists('azp', $claims) && $claims['azp'] !== null && (string) $claims['azp'] !== $config->clientId) {
+            throw new ValidationException('ID-Token Authorized Party (azp) stimmt nicht mit der konfigurierten Client-ID überein.');
+        }
+
         if (!isset($claims['exp']) || !is_numeric($claims['exp']) || ((int) $claims['exp'] + $clockSkew) < $nowTs) {
             throw new ValidationException('Das OIDC ID-Token ist bereits abgelaufen (exp).');
         }

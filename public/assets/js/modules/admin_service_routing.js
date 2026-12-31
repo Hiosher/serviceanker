@@ -7,6 +7,7 @@
  */
 import { t } from './i18n.js';
 import { DualListPicker } from './dual_list.js';
+import { buildSafeInternalUrl } from './forms.js';
 
 const REMOVE_ICON_SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-x" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
@@ -226,7 +227,10 @@ function initServiceCentersAdmin() {
         if (centerAiInput instanceof HTMLInputElement) centerAiInput.checked = Boolean(center.aiEnabled);
         if (centerMailBox) centerMailBox.classList.remove('is-hidden');
         if (centerMailLink instanceof HTMLAnchorElement && center.mailProfileUrl) {
-            centerMailLink.setAttribute('href', center.mailProfileUrl);
+            const safeMailUrl = buildSafeInternalUrl(center.mailProfileUrl);
+            if (safeMailUrl) {
+                centerMailLink.setAttribute('href', safeMailUrl);
+            }
         }
         showAppModalOverlay(modalCenter, centerNameInput);
     }

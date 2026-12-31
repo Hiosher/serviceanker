@@ -3403,7 +3403,7 @@ if ($catalogItem !== null) {
                                                 <option value="<?= (int) $tplOpt->id ?>"
                                                         data-sla-exempt="<?= $tplOpt->isSlaEnabled ? '0' : '1' ?>"
                                                         <?= $ticket->catalogItemId === $tplOpt->id ? 'selected' : '' ?>>
-                                                    <?= e($tplOpt->name) ?><?= !$tplOpt->isSlaEnabled ? ' (' . __('tickets.show.sla_exempt_compact_badge') . ')' : '' ?>
+                                                    <?= e($tplOpt->name) ?><?= !$tplOpt->isSlaEnabled ? ' (' . e(__('tickets.show.sla_exempt_compact_badge')) . ')' : '' ?>
                                                 </option>
                                             <?php endforeach; ?>
                                         </select>

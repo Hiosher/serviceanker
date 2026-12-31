@@ -142,7 +142,7 @@ final readonly class SmartSearchService
                         provider:        $config->provider,
                         apiUrl:          $config->apiUrl,
                         modelName:       $config->modelName,
-                        apiKey:          $config->apiKey,
+                        apiKey:          $config->resolveApiKeyOrFail(),
                         timeoutSeconds:  $config->timeoutSeconds,
                         temperature:     $config->temperature,
                         systemPrompt:    $effectivePrompt,

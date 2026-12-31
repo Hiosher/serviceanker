@@ -117,20 +117,14 @@ class ScimProvisioningService
         $tokenHash = hash('sha256', $token);
         $tokenRecord = $this->scimTokenRepository->findByTokenHash($tokenHash);
 
-        if ($tokenRecord === null) {
-            throw new ScimException('Ungültiges SCIM Bearer-Token.', 401);
-        }
-
-        if (!hash_equals($tokenRecord->tokenHash, $tokenHash)) {
-            throw new ScimException('Token-Validierung fehlgeschlagen.', 401);
-        }
-
         $now = $this->clock->now();
-        if (!$tokenRecord->isValid($now)) {
-            if ($tokenRecord->isExpired($now)) {
-                throw new ScimException('Das SCIM Bearer-Token ist abgelaufen.', 401);
-            }
-            throw new ScimException('Das SCIM Bearer-Token ist deaktiviert oder widerrufen.', 401);
+        if (
+            $tokenRecord === null
+            || !hash_equals($tokenRecord->tokenHash, $tokenHash)
+            || !$tokenRecord->isValid($now)
+        ) {
+            // SA-AUD-L10: Einheitliche HTTP-401-Meldung gegen Token-Status-Orakel (abgelaufen vs. widerrufen vs. unbekannt)
+            throw new ScimException('Ungültiges, abgelaufenes oder widerrufenes SCIM Bearer-Token.', 401);
         }
 
         // Nutzungszeitpunkt aktualisieren

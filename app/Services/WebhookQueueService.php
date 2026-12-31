@@ -631,10 +631,16 @@ final readonly class WebhookQueueService
                 ));
             }
 
+            // SA-AUD-L10: Roh-Antwort des Zielservers auf 4 KiB kappen (kein bis zu 2 MB Body im JSON-Response)
+            $boundedResponse = (string) ($res['response'] ?? '');
+            if (strlen($boundedResponse) > 4096) {
+                $boundedResponse = substr($boundedResponse, 0, 4096) . '… [truncated]';
+            }
+
             return [
                 'success'   => $success,
                 'http_code' => $httpCode,
-                'response'  => $res['response'],
+                'response'  => $boundedResponse,
                 'error'     => $success ? null : "HTTP {$httpCode}",
             ];
         } catch (Throwable $e) {

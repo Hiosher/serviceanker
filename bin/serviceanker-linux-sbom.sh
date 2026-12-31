@@ -702,6 +702,10 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 if [ -n "$OUTPUT_FILE" ]; then
+    if [ -L "$OUTPUT_FILE" ]; then
+        echo "Error: Output file '$OUTPUT_FILE' must not be a symlink." >&2
+        exit 1
+    fi
     cp "$JSON_FILE" "$OUTPUT_FILE"
     printf 'SBOM written to %s (%s components).\n' "$OUTPUT_FILE" "$COMP_COUNT" >&2
 fi
@@ -768,6 +772,7 @@ if [ -n "$PUSH_URL" ] && [ "$DRY_RUN" -eq 0 ]; then
     RESP_FILE="$TMP_DIR/response.json"
     HTTP_CODE=$(curl -sS -o "$RESP_FILE" -w '%{http_code}' \
         --proto "$CURL_PROTO" \
+        --tlsv1.2 \
         --max-time 60 \
         --config "$CURL_CFG" \
         -X POST \

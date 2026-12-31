@@ -55,7 +55,7 @@ final class MsGraphClientService implements MsGraphClientInterface
             throw new RuntimeException('Tenant-ID, Client-ID und Client-Secret dürfen nicht leer sein.');
         }
 
-        $tokenUrl = sprintf('%s/%s/oauth2/v2.0/token', self::LOGIN_ENDPOINT, urlencode($tenantId));
+        $tokenUrl = sprintf('%s/%s/oauth2/v2.0/token', self::LOGIN_ENDPOINT, $this->encodePathSegment($tenantId, 'Tenant-ID'));
         $postFields = http_build_query([
             'client_id'     => trim($clientId),
             'client_secret' => trim($clientSecret),
@@ -90,8 +90,8 @@ final class MsGraphClientService implements MsGraphClientInterface
 
     public function fetchFolderInfo(string $accessToken, string $mailboxUpn, string $folder = 'Inbox'): array
     {
-        $safeUpn    = urlencode(trim($mailboxUpn));
-        $safeFolder = urlencode(trim($folder !== '' ? $folder : 'Inbox'));
+        $safeUpn    = $this->encodePathSegment($mailboxUpn, 'Postfach-UPN');
+        $safeFolder = $this->encodePathSegment($folder !== '' ? $folder : 'Inbox', 'Ordner');
         $url        = sprintf('%s/users/%s/mailFolders/%s', self::GRAPH_ENDPOINT, $safeUpn, $safeFolder);
 
         $response = $this->request('GET', $url, [
@@ -118,8 +118,8 @@ final class MsGraphClientService implements MsGraphClientInterface
 
     public function fetchUnreadMessages(string $accessToken, string $mailboxUpn, string $folder = 'Inbox', int $top = 25): array
     {
-        $safeUpn    = urlencode(trim($mailboxUpn));
-        $safeFolder = urlencode(trim($folder !== '' ? $folder : 'Inbox'));
+        $safeUpn    = $this->encodePathSegment($mailboxUpn, 'Postfach-UPN');
+        $safeFolder = $this->encodePathSegment($folder !== '' ? $folder : 'Inbox', 'Ordner');
         $safeTop    = max(1, min(50, $top));
 
         $select = 'id,internetMessageId,subject,from,body,bodyPreview,receivedDateTime,hasAttachments,internetMessageHeaders';
@@ -239,8 +239,8 @@ final class MsGraphClientService implements MsGraphClientInterface
 
     public function fetchAttachments(string $accessToken, string $mailboxUpn, string $messageId): array
     {
-        $safeUpn = urlencode(trim($mailboxUpn));
-        $safeId  = urlencode(trim($messageId));
+        $safeUpn = $this->encodePathSegment($mailboxUpn, 'Postfach-UPN');
+        $safeId  = $this->encodePathSegment($messageId, 'Nachrichten-ID');
         $url     = sprintf('%s/users/%s/messages/%s/attachments', self::GRAPH_ENDPOINT, $safeUpn, $safeId);
 
         $response = $this->request('GET', $url, [
@@ -312,8 +312,8 @@ final class MsGraphClientService implements MsGraphClientInterface
 
     public function markAsRead(string $accessToken, string $mailboxUpn, string $messageId): void
     {
-        $safeUpn = urlencode(trim($mailboxUpn));
-        $safeId  = urlencode(trim($messageId));
+        $safeUpn = $this->encodePathSegment($mailboxUpn, 'Postfach-UPN');
+        $safeId  = $this->encodePathSegment($messageId, 'Nachrichten-ID');
         $url     = sprintf('%s/users/%s/messages/%s', self::GRAPH_ENDPOINT, $safeUpn, $safeId);
 
         $response = $this->request('PATCH', $url, [
@@ -328,8 +328,8 @@ final class MsGraphClientService implements MsGraphClientInterface
 
     public function moveToFolder(string $accessToken, string $mailboxUpn, string $messageId, string $destinationFolderIdOrName): void
     {
-        $safeUpn = urlencode(trim($mailboxUpn));
-        $safeId  = urlencode(trim($messageId));
+        $safeUpn = $this->encodePathSegment($mailboxUpn, 'Postfach-UPN');
+        $safeId  = $this->encodePathSegment($messageId, 'Nachrichten-ID');
         $url     = sprintf('%s/users/%s/messages/%s/move', self::GRAPH_ENDPOINT, $safeUpn, $safeId);
 
         $payload = json_encode(['destinationId' => $destinationFolderIdOrName]);
@@ -346,8 +346,8 @@ final class MsGraphClientService implements MsGraphClientInterface
 
     public function deleteMessage(string $accessToken, string $mailboxUpn, string $messageId): void
     {
-        $safeUpn = urlencode(trim($mailboxUpn));
-        $safeId  = urlencode(trim($messageId));
+        $safeUpn = $this->encodePathSegment($mailboxUpn, 'Postfach-UPN');
+        $safeId  = $this->encodePathSegment($messageId, 'Nachrichten-ID');
         $url     = sprintf('%s/users/%s/messages/%s', self::GRAPH_ENDPOINT, $safeUpn, $safeId);
 
         $response = $this->request('DELETE', $url, [
@@ -393,7 +393,7 @@ final class MsGraphClientService implements MsGraphClientInterface
         ?string $inReplyTo = null,
         array $extraHeaders = [],
     ): void {
-        $safeUpn = urlencode(trim($mailboxUpn));
+        $safeUpn = $this->encodePathSegment($mailboxUpn, 'Postfach-UPN');
         $url     = sprintf('%s/users/%s/sendMail', self::GRAPH_ENDPOINT, $safeUpn);
 
         $headersList = [
@@ -477,6 +477,24 @@ final class MsGraphClientService implements MsGraphClientInterface
         $text = preg_replace("/\n{3,}/", "\n\n", $text) ?? $text;
 
         return trim($text);
+    }
+
+    /**
+     * Kodiert ein Microsoft-Graph-URL-Pfadsegment sicher per RFC 3986 (`rawurlencode`)
+     * und blockiert Pfad-Traversal (`.`, `..`, `/`, `\`, Steuerzeichen; SA-AUD-L07).
+     */
+    private function encodePathSegment(string $raw, string $label): string
+    {
+        $trimmed = trim($raw);
+        if (
+            $trimmed === ''
+            || $trimmed === '.'
+            || $trimmed === '..'
+            || strpbrk($trimmed, "/\\\r\n\0") !== false
+        ) {
+            throw new RuntimeException("Ungültiges Microsoft-Graph-Pfadsegment ({$label}).");
+        }
+        return rawurlencode($trimmed);
     }
 
     /**

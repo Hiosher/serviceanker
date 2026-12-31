@@ -515,38 +515,51 @@ final class SystemSettingsController
     public function saveCertificate(Request $request): void
     {
         $userId = (int) Session::get('user_id', 0);
-
-        // Zertifikat: Datei-Upload oder Text-Eingabe
-        $certPem = '';
-        $certFile = $request->file('cert_file');
-        if ($certFile !== null && $certFile->isValidUpload() && file_exists($certFile->tmpPath)) {
-            $certPem = (string) file_get_contents($certFile->tmpPath);
-        }
-        if (trim($certPem) === '') {
-            $certPem = (string) $request->input('cert_text', '');
-        }
-
-        // Privater Schlüssel: Datei-Upload oder Text-Eingabe
-        $keyPem = '';
-        $keyFile = $request->file('key_file');
-        if ($keyFile !== null && $keyFile->isValidUpload() && file_exists($keyFile->tmpPath)) {
-            $keyPem = (string) file_get_contents($keyFile->tmpPath);
-        }
-        if (trim($keyPem) === '') {
-            $keyPem = (string) $request->input('key_text', '');
-        }
-
-        // Optionale Kette: Datei-Upload oder Text-Eingabe
-        $chainPem = null;
-        $chainFile = $request->file('chain_file');
-        if ($chainFile !== null && $chainFile->isValidUpload() && file_exists($chainFile->tmpPath)) {
-            $chainPem = (string) file_get_contents($chainFile->tmpPath);
-        }
-        if (empty($chainPem)) {
-            $chainText = (string) $request->input('chain_text', '');
-            if (trim($chainText) !== '') {
-                $chainPem = $chainText;
+        // SA-AUD-L04: Explizite Obergrenze (256 KiB) für PEM-Uploads/Texte vor dem Einlesen
+        $maxPemBytes = 262_144;
+        $readPemUpload = static function (?\App\DTOs\UploadedFileDto $file, string $label) use ($maxPemBytes): string {
+            if ($file === null || !$file->isValidUpload() || !is_file($file->tmpPath) || is_link($file->tmpPath)) {
+                return '';
             }
+            $size = (int) (@filesize($file->tmpPath) ?: 0);
+            if ($size <= 0 || $size > $maxPemBytes) {
+                throw new \App\Exceptions\ValidationException("{$label} überschreitet das zulässige PEM-Limit von 256 KB.");
+            }
+            return (string) file_get_contents($file->tmpPath, false, null, 0, $maxPemBytes + 1);
+        };
+
+        try {
+            // Zertifikat: Datei-Upload oder Text-Eingabe
+            $certPem = $readPemUpload($request->file('cert_file'), 'Zertifikatsdatei');
+            if (trim($certPem) === '') {
+                $certPem = (string) $request->input('cert_text', '');
+            }
+            if (strlen($certPem) > $maxPemBytes) {
+                throw new \App\Exceptions\ValidationException('Zertifikat überschreitet das zulässige PEM-Limit von 256 KB.');
+            }
+
+            // Privater Schlüssel: Datei-Upload oder Text-Eingabe
+            $keyPem = $readPemUpload($request->file('key_file'), 'Schlüsseldatei');
+            if (trim($keyPem) === '') {
+                $keyPem = (string) $request->input('key_text', '');
+            }
+            if (strlen($keyPem) > $maxPemBytes) {
+                throw new \App\Exceptions\ValidationException('Privater Schlüssel überschreitet das zulässige PEM-Limit von 256 KB.');
+            }
+
+            // Optionale Kette: Datei-Upload oder Text-Eingabe
+            $chainPem = $readPemUpload($request->file('chain_file'), 'Zertifikatskette');
+            if (trim($chainPem) === '') {
+                $chainText = (string) $request->input('chain_text', '');
+                $chainPem = trim($chainText) !== '' ? $chainText : null;
+            }
+            if ($chainPem !== null && strlen($chainPem) > $maxPemBytes) {
+                throw new \App\Exceptions\ValidationException('Zertifikatskette überschreitet das zulässige PEM-Limit von 256 KB.');
+            }
+        } catch (\App\Exceptions\ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+            Response::redirect('/admin/settings/system?tab=ssl');
+            return;
         }
 
         $passphrase = (string) $request->input('passphrase', '');

@@ -215,10 +215,23 @@ class AttachmentService
 
     public function deletePhysicalFile(string $storedUuidFilename): void
     {
-        $path = rtrim($this->storageDir, '/') . '/' . basename($storedUuidFilename);
-        if (is_file($path)) {
-            @unlink($path);
+        $safeBase = basename(str_replace(["\0", '\\', '/'], '', $storedUuidFilename));
+        if ($safeBase === '' || $safeBase === '.' || $safeBase === '..') {
+            return;
         }
+        $candidate = rtrim($this->storageDir, '/\\') . DIRECTORY_SEPARATOR . $safeBase;
+        if (is_link($candidate) || !is_file($candidate)) {
+            return;
+        }
+        $baseReal = realpath($this->storageDir);
+        $fileReal = realpath($candidate);
+        if ($baseReal === false || $fileReal === false) {
+            return;
+        }
+        if (!str_starts_with($fileReal, rtrim($baseReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
+            return;
+        }
+        @unlink($fileReal);
     }
 
     private function generateUuidV4(): string

@@ -81,10 +81,11 @@ final class MaintenanceModeMiddleware implements MiddlewareInterface
             return true;
         }
 
+        // SA-AUD-L06: Kein pauschales /admin/settings-Präfix für Nicht-Admins (schützt /admin/settings/positions*
+        // während Wartung; Admins & system.settings-Inhaber passieren bereits oben in Schritt 1).
         if (
             str_starts_with($path, '/api/admin/database')
             || str_starts_with($path, '/api/admin/maintenance')
-            || str_starts_with($path, '/admin/settings')
             || str_starts_with($path, '/i18n/')
         ) {
             return true;

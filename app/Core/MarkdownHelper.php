@@ -815,24 +815,53 @@ final class MarkdownHelper
         return self::sanitizeHtmlWithStateMachine($tagFragment, $docBasePath, $currentDoc);
     }
 
+    /**
+     * Strikte URL-Allowlist analog View::safeHref() gegen Scheme-, Backslash- & C0-Smuggling (SA-AUD-L02).
+     */
     private static function sanitizeUrlAttribute(string $rawUrl): string
     {
-        $decoded = trim(html_entity_decode($rawUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        $schemeCheck = preg_replace('/[\x00-\x20]+/', '', strtolower($decoded)) ?? '';
+        $decoded = html_entity_decode($rawUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if ($decoded === '' || preg_match('/[\x00-\x1F\x7F]/', $decoded) === 1) {
+            return '#';
+        }
+        $decoded = trim($decoded);
+        if ($decoded === '') {
+            return '#';
+        }
+
+        $lower = strtolower($decoded);
         if (
-            preg_match('/^(?:javascript|vbscript|data|file):/i', $schemeCheck) === 1
-            || str_starts_with($decoded, '//')
+            str_starts_with($decoded, '//')
             || str_starts_with($decoded, '/\\')
-            || str_starts_with($decoded, '\\\\')
-            || str_starts_with(strtolower($decoded), '/%5c')
-            || str_starts_with(strtolower($decoded), '%5c%5c')
-            // Unquoted HTML5-Attribute wie <img/src=x/onerror=alert(1)> binden '/on*=' in den URL-Wert ein:
-            // unabhängig vom Parser (Dom\HTMLDocument vs. State-Machine) strikt verwerfen.
+            || str_starts_with($decoded, '\\/')
+            || str_starts_with($decoded, '\\')
+            || str_starts_with($lower, '/%5c')
+            || str_starts_with($lower, '%5c%5c')
+            || str_starts_with($lower, '%2f%2f')
+            || str_starts_with($lower, '%5c/')
+            // Unquoted HTML5-Attribute wie <img/src=x/onerror=alert(1)> binden '/on*=' in den URL-Wert ein
             || preg_match('#(?:^|/)on[a-z]+\s*=#i', $decoded) === 1
         ) {
             return '#';
         }
-        return $decoded === '' ? '#' : $decoded;
+
+        // Fragment-Link (#section)
+        if (str_starts_with($decoded, '#')) {
+            return $decoded;
+        }
+
+        // Explizit erlaubte Protokolle (Allowlist: http, https, mailto)
+        if (preg_match('/^(https?:\/\/|mailto:)/i', $decoded) === 1) {
+            return $decoded;
+        }
+
+        // Andere explizite Protokoll-Präfixe (z. B. javascript:, vbscript:, data:, blob:, file:) strikt blockieren
+        $beforeDelimiter = preg_split('/[\/?#]/', $decoded, 2)[0] ?? $decoded;
+        if (str_contains($beforeDelimiter, ':')) {
+            return '#';
+        }
+
+        return $decoded;
     }
 
     /**
@@ -842,12 +871,8 @@ final class MarkdownHelper
      */
     public static function normalizeDocLink(string $url, string $docBasePath = '/documentation/admin', ?string $currentDoc = null): string
     {
-        $url = trim(html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        $normalizedForScheme = preg_replace('/[\x00-\x20]+/', '', strtolower($url)) ?? '';
-        if (preg_match('/^(?:javascript|vbscript|data|file):/i', $normalizedForScheme)) {
-            return '#';
-        }
-        if ($url === '' || str_starts_with($url, '#') || str_starts_with($url, 'mailto:')) {
+        $url = self::sanitizeUrlAttribute($url);
+        if ($url === '#' || $url === '' || str_starts_with($url, '#') || str_starts_with(strtolower($url), 'mailto:')) {
             return $url;
         }
 

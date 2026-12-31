@@ -264,6 +264,8 @@ class ProblemRepository
     {
         [$whereSql, $params] = $this->buildFilterWhere($filters);
 
+        $safeLimit = max(1, min(500, $limit));
+        $safeOffset = max(0, $offset);
         $sql = "
             SELECT p.*,
                    sc.name AS service_center_name,
@@ -281,7 +283,7 @@ class ProblemRepository
             LEFT JOIN `changes` c_chg ON c_chg.id = p.change_id
             {$whereSql}
             ORDER BY p.`id` DESC
-            LIMIT " . (int) $limit . " OFFSET " . (int) $offset;
+            LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);

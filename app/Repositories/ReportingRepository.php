@@ -1034,12 +1034,13 @@ class ReportingRepository
      */
     public function findRecentGdprLogs(int $limit = 20): array
     {
+        $safeLimit = max(1, min(500, $limit));
         $stmt = $this->pdo->prepare("
             SELECT * FROM `gdpr_cleanup_logs`
             ORDER BY `executed_at` DESC
             LIMIT :limit
         ");
-        $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+        $stmt->bindValue(':limit', $safeLimit, PDO::PARAM_INT);
         $stmt->execute();
 
         $logs = [];

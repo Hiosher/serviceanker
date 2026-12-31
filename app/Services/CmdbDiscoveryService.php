@@ -72,12 +72,9 @@ final readonly class CmdbDiscoveryService
         $hash = hash('sha256', $rawKey);
         $apiKey = $this->apiKeyRepository->findByKeyHash($hash);
 
-        if ($apiKey === null) {
-            throw new AuthorizationException('Ungültiger API-Schlüssel.', 401);
-        }
-
-        if (!$apiKey->isActive) {
-            throw new AuthorizationException('Dieser API-Schlüssel ist deaktiviert.', 403);
+        if ($apiKey === null || !$apiKey->isActive) {
+            // SA-AUD-L10: Einheitlicher HTTP-401-Fehler gegen Valid-Key-Status-Orakel (401 vs. 403)
+            throw new AuthorizationException('Ungültiger oder deaktivierter API-Schlüssel.', 401);
         }
 
         // Aktualisiere last_used_at

@@ -1286,6 +1286,61 @@ if (is_file($deployPs1Path)) {
     }
 }
 
+// 12b-6. Security-Audit v1.6.1 Regressions-Guardrails (Phase 1-3)
+$auditAppIter = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($rootDir . '/app', FilesystemIterator::SKIP_DOTS)
+);
+foreach ($auditAppIter as $auditAppFile) {
+    if (!$auditAppFile instanceof SplFileInfo || $auditAppFile->getExtension() !== 'php') {
+        continue;
+    }
+    $relAuditApp = str_replace('\\', '/', substr($auditAppFile->getPathname(), strlen($rootDir) + 1));
+    $auditAppSrc = (string) file_get_contents($auditAppFile->getPathname());
+    $auditSrcNoComments = (string) preg_replace('/\/\/[^\n]*|\/\*.*?\*\//s', '', $auditAppSrc);
+    if ($relAuditApp !== 'app/Core/DatabaseConnection.php' && preg_match('/get_class\s*\([^)]*pdo[^)]*\)\s*[!=]==\s*(?:\\\\)?PDO::class/i', $auditSrcNoComments)) {
+        $securityViolations[] = "{$relAuditApp}: Fehlerhafte PDO-Subklassen-Prüfung via get_class(...pdo) === PDO::class gefunden – bitte DatabaseConnection::isRealConnection() verwenden (SA-AUD-H01)";
+    }
+    if (preg_match('/->\s*resolveVisibleServiceCenterIdsForUser\s*\(/', $auditSrcNoComments)) {
+        $securityViolations[] = "{$relAuditApp}: Aufruf der nicht-existenten Methode resolveVisibleServiceCenterIdsForUser() gefunden – bitte resolveAccessibleCenterIds() nutzen (SA-AUD-L05)";
+    }
+}
+
+$urlSafetySrc = (string) file_get_contents($rootDir . '/app/Core/UrlSafetyValidator.php');
+if (!str_contains($urlSafetySrc, 'CURLOPT_PROXY') || !str_contains($urlSafetySrc, 'CURLOPT_NOPROXY')) {
+    $securityViolations[] = "app/Core/UrlSafetyValidator.php: Explizite Proxy-Deaktivierung (CURLOPT_PROXY + CURLOPT_NOPROXY) in applyCurlOptions() fehlt (SA-AUD-H02)";
+}
+
+$procApiCtrlSrc = (string) file_get_contents($rootDir . '/app/Controllers/Api/AppProcurementApiController.php');
+if (!preg_match('/^use\s+App\\\\Exceptions\\\\ValidationException\s*;/m', $procApiCtrlSrc)) {
+    $securityViolations[] = "app/Controllers/Api/AppProcurementApiController.php: Fehlender Import 'use App\\Exceptions\\ValidationException;' (SA-AUD-M06)";
+}
+
+$dockerignorePath = $rootDir . '/.dockerignore';
+if (is_file($dockerignorePath)) {
+    $dockerignoreSrc = (string) file_get_contents($dockerignorePath);
+    foreach ([
+        'storage/attachments/*',
+        'storage/contract_attachments/*',
+        'storage/procurement_attachments/*',
+        'storage/mail_quarantine/*',
+        'storage/ssl/*',
+        'storage/logs/*',
+    ] as $requiredIgnore) {
+        if (!str_contains($dockerignoreSrc, $requiredIgnore)) {
+            $securityViolations[] = ".dockerignore: Sensibles Speicherverzeichnis '{$requiredIgnore}' muss ausgeschlossen sein (SA-AUD-M14)";
+        }
+    }
+}
+
+if (!str_contains($sbomScriptSrc, '-L "$OUTPUT_FILE"') || !str_contains($sbomScriptSrc, '--tlsv1.2')) {
+    $securityViolations[] = "bin/serviceanker-linux-sbom.sh: Symlink-Schutz (-L \"\$OUTPUT_FILE\") oder --tlsv1.2 fehlt (SA-AUD-L09)";
+}
+
+$setupBaremetalSrc = (string) file_get_contents($rootDir . '/cli/setup_baremetal.php');
+if (preg_match('/substr\s*\(\s*\$key\s*,\s*0\s*,\s*8\s*\)/', $setupBaremetalSrc)) {
+    $securityViolations[] = "cli/setup_baremetal.php: APP_KEY-Präfix darf nicht im Klartext ausgegeben werden (SA-AUD-L09)";
+}
+
 // 12c. Strikte CSP ohne 'unsafe-inline' in script-src sowie Apache Header setifempty (Schutz von CSP: sandbox)
 foreach ([
     'app/Core/Response.php',

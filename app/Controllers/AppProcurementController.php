@@ -1815,10 +1815,10 @@ final readonly class AppProcurementController
                 !$canSeeInternal
             );
             $safeNum   = preg_replace('/[^A-Za-z0-9\-_]/', '_', $proc->requestNumber) ?: 'Dossier';
-            $filename  = Translator::trans('procurement.common.pdf_filename_prefix') . "_{$safeNum}.pdf";
+            $filename  = str_replace(["\r", "\n", "\0", '"', '/', '\\'], '_', Translator::trans('procurement.common.pdf_filename_prefix') . "_{$safeNum}.pdf");
 
             Response::sendSecurityHeaders();
-            header('Content-Security-Policy: sandbox');
+            header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
             header('Content-Type: application/pdf');
             header('Content-Disposition: attachment; filename="' . $filename . '"');
             header('X-Content-Type-Options: nosniff');

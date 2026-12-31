@@ -1019,15 +1019,7 @@ final readonly class ChangeController
                 throw new AuthorizationException(Translator::trans('changes.messages.invalid_attachment_path'));
             }
 
-            $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($att->originalFilename)) ?: 'download';
-            header('Content-Type: application/octet-stream');
-            header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
-            header('Content-Length: ' . (string) filesize($fileReal));
-            header('X-Content-Type-Options: nosniff');
-            header('Content-Security-Policy: sandbox');
-            header('Cache-Control: no-store, no-cache, must-revalidate, private');
-            readfile($fileReal);
-            exit;
+            Response::download($fileReal, $att->originalFilename, 'application/octet-stream', (int) filesize($fileReal));
         } catch (Throwable $e) {
             Session::flash('error', $e->getMessage());
             Response::redirect('/changes/' . $changeId);

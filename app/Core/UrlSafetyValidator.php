@@ -149,6 +149,7 @@ final class UrlSafetyValidator
 
         if (
             $normalized === ''
+            || strlen($normalized) > 253
             || str_contains($normalized, '://')
             || str_starts_with($normalized, '-')
             || strpbrk($normalized, " \t\r\n\0/\\@?#;,'\"={}") !== false
@@ -156,16 +157,18 @@ final class UrlSafetyValidator
             throw new ValidationException("Der angegebene {$contextLabel} ist ungültig.");
         }
 
-        // Doppelpunkte sind ausschließlich für gültige IPv6-Literale zulässig (verhindert Host:Port- oder Scheme-Smuggling)
-        if (str_contains($normalized, ':') && filter_var($normalized, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
-            throw new ValidationException("Der angegebene {$contextLabel} ist ungültig.");
+        // SA-AUD-L01: Strikte Allowlist (gültiges IP-Literal oder RFC-1123-Hostname) statt bloßer Denylist
+        $literalIp = self::normalizeIpLiteral($normalized);
+        if ($literalIp === null) {
+            if (preg_match('/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/', $normalized) !== 1) {
+                throw new ValidationException("Der angegebene {$contextLabel} ist kein gültiger Hostname (RFC 1123) oder IP-Adresse.");
+            }
         }
 
         if (in_array($normalized, self::BLOCKED_METADATA_HOSTS, true)) {
             throw new ValidationException('Zugriff auf Cloud-Metadaten-Endpunkte ist aus Sicherheitsgründen untersagt.');
         }
 
-        $literalIp = self::normalizeIpLiteral($normalized);
         if ($literalIp !== null) {
             self::assertIpAllowed($literalIp, $normalized, $allowPrivate);
         } else {
@@ -186,6 +189,38 @@ final class UrlSafetyValidator
         }
 
         return $clean;
+    }
+
+    /**
+     * Validiert einen Nicht-HTTP-Host (z. B. SMTP) und liefert eine validierte Ziel-IP zum DNS-Pinning (SA-AUD-L01).
+     *
+     * @return array{host: string, connect_ip: string}
+     */
+    public static function resolveSafeHostIp(
+        string $host,
+        bool $allowPrivate = true,
+        string $contextLabel = 'Host',
+        bool $requireDnsResolution = true,
+    ): array {
+        $clean = self::assertSafeHost($host, $allowPrivate, $contextLabel, resolveDns: true, requireDnsResolution: $requireDnsResolution);
+        $normalized = rtrim(strtolower(trim($clean, '[]')), '.');
+        $literalIp = self::normalizeIpLiteral($normalized);
+        if ($literalIp !== null) {
+            return ['host' => $clean, 'connect_ip' => $literalIp];
+        }
+
+        $ips = self::resolveHostIps($normalized);
+        foreach ($ips as $ip) {
+            self::assertIpAllowed($ip, $normalized, $allowPrivate);
+        }
+        if ($ips === []) {
+            if ($requireDnsResolution) {
+                throw new ValidationException("Der Hostname '{$clean}' ({$contextLabel}) konnte nicht über DNS aufgelöst werden.");
+            }
+            return ['host' => $clean, 'connect_ip' => $clean];
+        }
+
+        return ['host' => $clean, 'connect_ip' => $ips[0]];
     }
 
     /**
@@ -537,9 +572,10 @@ final class UrlSafetyValidator
             throw new ValidationException('Zugriff auf unspezifizierte Netzwerkadressen (0.0.0.0 / ::) ist aus Sicherheitsgründen untersagt.');
         }
 
-        // Link-Local & Cloud-Metadaten immer blockieren (niemals per ENV umgehbar)
+        // Link-Local & Cloud-Metadaten immer blockieren (niemals per ENV umgehbar, inkl. Alibaba 100.100.100.200, SA-AUD-L01)
         if (
             self::ipInCidrOrEqual($effectiveIp, '169.254.0.0/16')
+            || self::ipInCidrOrEqual($effectiveIp, '100.100.100.200/32')
             || self::ipInCidrOrEqual($effectiveIp, 'fe80::/10')
             || self::ipInCidrOrEqual($effectiveIp, 'fd00:ec2::254')
             || self::ipInCidrOrEqual($ip, 'fe80::/10')
@@ -574,6 +610,7 @@ final class UrlSafetyValidator
             '::1/128',
             '::/96',
             '::ffff:0:0/96',
+            '::ffff:0:0:0/96',
             '64:ff9b::/96',
             '64:ff9b:1::/48',
             '2001::/32',
@@ -687,6 +724,11 @@ final class UrlSafetyValidator
             return inet_ntop(substr($packed, 12)) ?: null;
         }
 
+        // ::ffff:0:0:0/96 (RFC 2765 IPv4-translated IPv6, SA-AUD-L01)
+        if (substr($packed, 0, 12) === str_repeat("\x00", 8) . "\xff\xff\x00\x00") {
+            return inet_ntop(substr($packed, 12)) ?: null;
+        }
+
         // ::/96 (IPv4-kompatibles IPv6, außer :: und ::1)
         if (substr($packed, 0, 12) === str_repeat("\x00", 12)) {
             $tail = substr($packed, 12);
@@ -695,10 +737,19 @@ final class UrlSafetyValidator
             }
         }
 
-        // NAT64: 64:ff9b::/96 und 64:ff9b:1::/48
-        if (substr($packed, 0, 12) === "\x00\x64\xff\x9b" . str_repeat("\x00", 8)
-            || substr($packed, 0, 6) === "\x00\x64\xff\x9b\x00\x01"
-        ) {
+        // NAT64: 64:ff9b::/96 (RFC 6052 Well-Known Prefix)
+        if (substr($packed, 0, 12) === "\x00\x64\xff\x9b" . str_repeat("\x00", 8)) {
+            return inet_ntop(substr($packed, 12)) ?: null;
+        }
+
+        // NAT64: 64:ff9b:1::/48 (RFC 8215 Local-Use Prefix: /96-Suffix oder RFC-6052-/48-Offsets 6..7 + 9..10, SA-AUD-L01)
+        if (substr($packed, 0, 6) === "\x00\x64\xff\x9b\x00\x01") {
+            if (substr($packed, 6, 6) === str_repeat("\x00", 6)) {
+                return inet_ntop(substr($packed, 12)) ?: null;
+            }
+            if ($packed[8] === "\x00") {
+                return inet_ntop(substr($packed, 6, 2) . substr($packed, 9, 2)) ?: null;
+            }
             return inet_ntop(substr($packed, 12)) ?: null;
         }
 

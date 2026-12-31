@@ -209,6 +209,26 @@ final readonly class KnowledgeBaseController
     public function helpful(Request $request, string $id): void
     {
         $id = (int) $id;
+        // SA-AUD-L06: Sichtbarkeits- & Existenzprüfung analog show() vor incrementHelpful() (kein Oracle für interne Artikel)
+        $article = $this->kbService->getArticleById($id, false);
+        $canViewInternal = Session::isReadOnlyRevisor()
+            || Session::hasPermission('ticket.work')
+            || Session::hasPermission('kb.manage')
+            || Session::hasPermission('system.settings');
+        if ($article === null || (!$article->isPublic && !$canViewInternal)) {
+            if ($request->expectsJson() || $request->isAjax()) {
+                Response::json([
+                    'success' => false,
+                    'data'    => null,
+                    'error'   => Translator::trans('kb.messages.not_found'),
+                ], 404);
+                return;
+            }
+            Session::flash('error', Translator::trans('kb.messages.not_found'));
+            Response::redirect('/kb');
+            return;
+        }
+
         $this->kbService->incrementHelpful($id);
 
         if ($request->expectsJson() || $request->isAjax()) {

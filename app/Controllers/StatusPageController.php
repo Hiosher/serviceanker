@@ -89,7 +89,8 @@ final readonly class StatusPageController
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
-            Session::flash('error', Translator::trans('portal.messages.status_subscribe_error', ['message' => $e->getMessage()]));
+            error_log('[StatusPageController::subscribe] ' . $e->getMessage());
+            Session::flash('error', Translator::trans('errors.http.500_message'));
         }
 
         Response::redirect('/status');

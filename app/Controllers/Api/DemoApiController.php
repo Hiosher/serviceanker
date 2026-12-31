@@ -45,6 +45,17 @@ final readonly class DemoApiController
             ], 404);
         }
 
+        // SA-AUD-L10: Fail-Closed-Rate-Limiting auf dem öffentlichen Demo-Reset-Endpunkt
+        $rl = \App\Core\RateLimiter::attempt('api_demo_reset', $request->ip(), 5, 300, failClosed: true);
+        if (!$rl['allowed']) {
+            Response::json([
+                'success' => false,
+                'status'  => 'error',
+                'data'    => null,
+                'error'   => 'Zu viele Reset-Anfragen. Bitte warte einen Moment.',
+            ], 429);
+        }
+
         $token = $this->extractToken($request);
         if (!DemoMode::verifyResetToken($token)) {
             Response::json([

@@ -266,11 +266,12 @@ final readonly class WebhookController
             }
             Session::flash('error', $e->getMessage());
         } catch (Throwable $e) {
+            error_log('[WebhookController::test] ' . $e->getMessage());
             if ($request->wantsJson()) {
-                Response::jsonError($e->getMessage(), 500);
+                Response::jsonError(Translator::trans('errors.http.500_message'), 500);
                 return;
             }
-            Session::flash('error', Translator::trans('admin_settings.webhooks.flash.test_error', ['message' => $e->getMessage()]));
+            Session::flash('error', Translator::trans('errors.http.500_message'));
         }
 
         Response::redirect('/admin/webhooks');
@@ -419,10 +420,11 @@ final readonly class WebhookController
         try {
             $scopeService = \App\Core\Container::getInstance()->get(\App\Services\ServiceCenterScopeService::class);
             if ($scopeService instanceof \App\Services\ServiceCenterScopeService) {
-                return $scopeService->resolveVisibleServiceCenterIdsForUser(
-                    userId:      $userId,
-                    roleSlug:    $roleSlug,
-                    permissions: array_values(array_map('strval', (array) Session::get('permissions', []))),
+                return $scopeService->resolveAccessibleCenterIds(
+                    userId:            $userId,
+                    roleSlug:          $roleSlug,
+                    permissions:       array_values(array_map('strval', (array) Session::get('permissions', []))),
+                    isReadOnlyRevisor: Session::isReadOnlyRevisor(),
                 );
             }
         } catch (Throwable) {

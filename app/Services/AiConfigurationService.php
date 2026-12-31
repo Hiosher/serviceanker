@@ -199,23 +199,25 @@ final readonly class AiConfigurationService
      */
     public static function resolveEndpointForTask(AiTaskConfiguration $taskConfig, LlmConfiguration $global): array
     {
+        // SA-AUD-L08: Fail-Closed-Entschlüsselung des gespeicherten API-Keys (kein stilles Weglassen bei APP_KEY-Mismatch)
+        $resolvedGlobalKey = $global->resolveApiKeyOrFail();
         $customUrl = $taskConfig->apiUrl !== null ? trim($taskConfig->apiUrl) : '';
         if ($customUrl === '') {
             return [
                 'provider' => $global->provider,
                 'apiUrl'   => $global->apiUrl,
-                'apiKey'   => $global->apiKey,
+                'apiKey'   => $resolvedGlobalKey,
             ];
         }
 
         $apiKey = null;
         if (
-            $global->apiKey !== null
-            && $global->apiKey !== ''
+            $resolvedGlobalKey !== null
+            && $resolvedGlobalKey !== ''
             && $global->provider === $taskConfig->provider
             && self::isSameEndpoint($global->apiUrl, $customUrl)
         ) {
-            $apiKey = $global->apiKey;
+            $apiKey = $resolvedGlobalKey;
         }
 
         return [
@@ -471,7 +473,7 @@ final readonly class AiConfigurationService
         $global = $this->getGlobalConfig();
         return $this->llmClient->listAvailableModels(
             apiUrl:         $global->apiUrl,
-            apiKey:         $global->apiKey,
+            apiKey:         $global->resolveApiKeyOrFail(),
             timeoutSeconds: min(3, $global->timeoutSeconds),
             provider:       $global->provider
         );
@@ -486,7 +488,7 @@ final readonly class AiConfigurationService
         $res = $this->llmClient->testConnection(
             apiUrl:         $config->apiUrl,
             modelName:      $config->modelName,
-            apiKey:         $config->apiKey,
+            apiKey:         $config->resolveApiKeyOrFail(),
             timeoutSeconds: $config->timeoutSeconds,
             provider:       $config->provider
         );

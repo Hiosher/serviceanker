@@ -95,6 +95,20 @@ $ask = function (string $prompt, string $default = ''): string {
 
 $askSecret = function (string $prompt): string {
     echo $prompt . ": ";
+    $isPosixTty = DIRECTORY_SEPARATOR === '/'
+        && function_exists('stream_isatty')
+        && @stream_isatty(STDIN)
+        && function_exists('shell_exec');
+    if ($isPosixTty) {
+        @shell_exec('stty -echo 2>/dev/null');
+        try {
+            $line = fgets(STDIN);
+        } finally {
+            @shell_exec('stty echo 2>/dev/null');
+            echo PHP_EOL;
+        }
+        return $line !== false ? trim($line) : '';
+    }
     $line = fgets(STDIN);
     return $line !== false ? trim($line) : '';
 };
@@ -339,10 +353,10 @@ if ($test['success']) {
 }
 
 echo PHP_EOL . $t("4. Schreibe Konfiguration (.env)...", "4. Writing configuration (.env)...") . PHP_EOL;
-$key = $service->writeEnvFile($cfg, appLocale: $appLocale);
+$service->writeEnvFile($cfg, appLocale: $appLocale);
 echo $t(
-    "✅ .env erfolgreich geschrieben (APP_LOCALE={$appLocale}, APP_KEY: " . substr($key, 0, 8) . "...)",
-    "✅ .env written successfully (APP_LOCALE={$appLocale}, APP_KEY: " . substr($key, 0, 8) . "...)"
+    "✅ .env erfolgreich geschrieben (APP_LOCALE={$appLocale}, APP_KEY: [configured])",
+    "✅ .env written successfully (APP_LOCALE={$appLocale}, APP_KEY: [configured])"
 ) . PHP_EOL;
 
 echo PHP_EOL . $t("5. Erzeuge produktionsfertige Service- & Webserver-Dateien...", "5. Generating production-ready service & web server files...") . PHP_EOL;

@@ -207,6 +207,16 @@ final readonly class OidcSecurityController
 
     public function testConnection(Request $request): void
     {
+        $userId = (int) Session::get('user_id', 0);
+        $rl = \App\Core\RateLimiter::attempt('admin_oidc_test', (string) $userId, 10, 60);
+        if (!$rl['allowed']) {
+            Response::json([
+                'success' => false,
+                'message' => 'Zu viele Verbindungstests. Bitte warte einen Moment.',
+            ], 429);
+            return;
+        }
+
         $discoveryUrl = trim((string) $request->input('discovery_url', ''));
         if ($discoveryUrl === '') {
             $config = $this->oidcConfigRepository->get();

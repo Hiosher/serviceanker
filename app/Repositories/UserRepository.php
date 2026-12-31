@@ -1201,7 +1201,9 @@ class UserRepository
             }
         }
 
-        $sql .= " ORDER BY u.`id` ASC LIMIT " . max(1, $limit) . " OFFSET " . max(0, $offset);
+        $safeLimit = max(1, min(500, $limit));
+        $safeOffset = max(0, $offset);
+        $sql .= " ORDER BY u.`id` ASC LIMIT {$safeLimit} OFFSET {$safeOffset}";
 
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
