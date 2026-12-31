@@ -11122,6 +11122,64 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     gap: 1.15rem;
 }
 
+.adm-mail-sender-check-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: stretch;
+}
+
+.adm-mail-sender-check-row .form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.adm-mail-sender-check-row .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.adm-mail-sender-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.adm-mail-sender-status-icon {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 0.1rem;
+    flex-shrink: 0;
+}
+
+.adm-mail-sender-status-icon .icon {
+    width: 1.15rem;
+    height: 1.15rem;
+}
+
+.adm-mail-sender-status-body {
+    flex: 1 1 240px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.88rem;
+}
+
+.adm-mail-sender-status-subnote {
+    font-size: 0.82rem;
+    opacity: 0.9;
+}
+
+.adm-mail-sender-status-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    align-self: center;
+}
+
 .adm-mail-form-grid-server {
     display: grid;
     grid-template-columns: 2fr 1fr 1fr;

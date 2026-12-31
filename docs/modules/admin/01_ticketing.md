@@ -62,7 +62,7 @@ Wird `ticketing` deaktiviert, pausieren der automatische und manuelle E-Mail-Ing
 
 ### 2.4 E-Mail-Integration & Mail-Monitor (`/admin/mail*`)
 * **Postfächer (`/admin/mail-accounts`):** Anbindung via **Microsoft Graph API** (Tenant-ID, Client-ID, Client-Secret) oder **IMAP/SMTP** inkl. konfigurierbarer Absenderprüfung (`Authentication-Results` im Modus **Aus**, **Weich** oder **Strikt** sowie optionaler `Authserv-ID`-Allowlist).
-* **Mail-Administration (`/admin/mail`):** Zuordnung von Absenderadressen, HTML-/Text-Signaturen, Auto-Reply-Vorlagen, allen bearbeitbaren System-E-Mail-Vorlagen je Service-Center sowie der Aufbewahrungsfrist für die Ingest-Quarantäne.
+* **Mail-Administration (`/admin/mail`):** Zuordnung von Absenderadressen (inkl. Live- und Speicherprüfung, ob für die globale Standard-Absender-Adresse ein aktives Abruf-Postfach eingerichtet ist), HTML-/Text-Signaturen, Auto-Reply-Vorlagen, allen bearbeitbaren System-E-Mail-Vorlagen je Service-Center sowie der Aufbewahrungsfrist für die Ingest-Quarantäne.
 * **Mail-Monitor (`/admin/mail-monitor`):** Echtzeit-Überwachung von `mail_queue` (Ausgang) und `mail_ingest_logs` (Eingang inkl. Loop-Detection & Quarantäne-Queue) mit 1-Klick-Aktionen für **Retry**, **Cancel**, **Freigabe** an Ticket/Change/Beschaffung und **Verwerfen**.
 
 ---

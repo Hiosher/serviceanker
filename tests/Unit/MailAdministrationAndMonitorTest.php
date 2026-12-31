@@ -11,10 +11,13 @@ use App\DTOs\MailMonitorStatsDto;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
+use App\DTOs\SenderMailboxCheckResultDto;
 use App\Enums\Impact;
 use App\Enums\MailProviderType;
 use App\Enums\MailQueueStatus;
+use App\Enums\MailSyncStatus;
 use App\Enums\Priority;
+use App\Enums\SenderMailboxCheckStatus;
 use App\Enums\TicketStatus;
 use App\Enums\Urgency;
 use App\Enums\UserRole;
@@ -133,6 +136,7 @@ final class MailAdministrationAndMonitorTest
         $this->testMailCenterProfileAndIngestModels();
         $this->testMailAdministrationServiceCenterProfileCRUDAndAudit();
         $this->testMailAdministrationGlobalSettingsValidationAndAudit();
+        $this->testSenderInboundMailboxCheck();
         $this->testEffectiveSenderResolutionAndFallbacks();
         $this->testMailMonitorQueueStatsAndFiltering();
         $this->testMailMonitorSingleQueueRetryAndAudit();
@@ -150,11 +154,13 @@ final class MailAdministrationAndMonitorTest
         $classes = [
             SaveMailCenterProfileDto::class,
             SaveGlobalMailSettingsDto::class,
+            SenderMailboxCheckResultDto::class,
             MailMonitorStatsDto::class,
             MailCenterProfile::class,
             MailIngestLog::class,
             MailQueueItem::class,
             MailQueueStatus::class,
+            SenderMailboxCheckStatus::class,
         ];
 
         foreach ($classes as $class) {
@@ -281,6 +287,18 @@ final class MailAdministrationAndMonitorTest
         }
         $this->assertTrue($caught, 'ValidationException bei inaktivem Inbound-Postfach erwartet');
 
+        // 2b. Validierung: CRLF-Header-Injection in E-Mail-Adresse ablehnen
+        $crlfEmailDto = new SaveGlobalMailSettingsDto(
+            fallbackSenderEmail: "support@firma.de\r\nBcc: evil@example.com",
+        );
+        $caughtCrlf = false;
+        try {
+            $service->saveGlobalSettings($crlfEmailDto);
+        } catch (ValidationException $e) {
+            $caughtCrlf = true;
+        }
+        $this->assertTrue($caughtCrlf, 'ValidationException bei CRLF-Injection in fallbackSenderEmail');
+
         // 3. Erfolgreiches Speichern eines Profils
         $validDto = new SaveMailCenterProfileDto(
             serviceCenterId:          2,
@@ -340,6 +358,18 @@ final class MailAdministrationAndMonitorTest
         }
         $this->assertTrue($caught, 'ValidationException bei ungültiger E-Mail');
 
+        // 2b. Validierung: CRLF-Header-Injection in E-Mail-Adresse ablehnen
+        $crlfEmailDto = new SaveGlobalMailSettingsDto(
+            fallbackSenderEmail: "support@firma.de\r\nBcc: evil@example.com",
+        );
+        $caughtCrlf = false;
+        try {
+            $service->saveGlobalSettings($crlfEmailDto);
+        } catch (ValidationException $e) {
+            $caughtCrlf = true;
+        }
+        $this->assertTrue($caughtCrlf, 'ValidationException bei CRLF-Injection in fallbackSenderEmail');
+
         // 3. Erfolgreiches Speichern
         $validDto = new SaveGlobalMailSettingsDto(
             rateLimitWindowMinutes: 30,
@@ -363,6 +393,138 @@ final class MailAdministrationAndMonitorTest
         $this->assertSame(1, count($auditBox->items), 'Audit log recorded for settings');
         $this->assertSame('system_settings', $auditBox->items[0]->entityType, 'Audit entityType system_settings');
         $this->assertSame('mail_settings_updated', $auditBox->items[0]->action, 'Audit action mail_settings_updated');
+    }
+
+    private function testSenderInboundMailboxCheck(): void
+    {
+        $accountsDb = [
+            1 => $this->createDummyAccount(
+                id:                1,
+                name:              'IT Service Desk',
+                email:             'servicedesk@firma.de',
+                inboundEnabled:    true,
+                outboundEnabled:   true,
+                isDefaultOutbound: true,
+                serviceCenterId:   1,
+                providerType:      MailProviderType::MS_GRAPH,
+                graphMailboxUpn:   'shared-it@firma.de',
+                lastPollStatus:    MailSyncStatus::SUCCESS,
+            ),
+            2 => $this->createDummyAccount(
+                id:                2,
+                name:              'No-Reply Versand',
+                email:             'noreply@firma.de',
+                inboundEnabled:    false,
+                outboundEnabled:   true,
+                isDefaultOutbound: false,
+                serviceCenterId:   1,
+                providerType:      MailProviderType::IMAP_SMTP,
+                graphMailboxUpn:   'stale-upn@firma.de',
+            ),
+            3 => $this->createDummyAccount(
+                id:                3,
+                name:              'HR Postfach (Fehler)',
+                email:             'hr@firma.de',
+                inboundEnabled:    true,
+                outboundEnabled:   true,
+                isDefaultOutbound: false,
+                serviceCenterId:   2,
+                providerType:      MailProviderType::IMAP_SMTP,
+                graphMailboxUpn:   null,
+                lastPollStatus:    MailSyncStatus::FAILED,
+            ),
+            4 => $this->createDummyAccount(
+                id:                4,
+                name:              'Priorität Inaktiv Direkt',
+                email:             'shared-priority@firma.de',
+                inboundEnabled:    false,
+                outboundEnabled:   true,
+                isDefaultOutbound: false,
+                serviceCenterId:   1,
+                providerType:      MailProviderType::IMAP_SMTP,
+                graphMailboxUpn:   null,
+            ),
+            5 => $this->createDummyAccount(
+                id:                5,
+                name:              'Priorität Aktiv UPN',
+                email:             'alias-priority@firma.de',
+                inboundEnabled:    true,
+                outboundEnabled:   true,
+                isDefaultOutbound: false,
+                serviceCenterId:   1,
+                providerType:      MailProviderType::MS_GRAPH,
+                graphMailboxUpn:   'shared-priority@firma.de',
+            ),
+        ];
+
+        $service = new MailAdministrationService(
+            profileRepository:       $this->createMockCenterProfileRepository(),
+            settingsRepository:      $this->createMockSettingsRepository(),
+            mailAccountRepository:   $this->createMockMailAccountRepository($accountsDb),
+            serviceCenterRepository: $this->createMockServiceCenterRepository(),
+            auditLogger:             $this->createMockAuditLogger(),
+            clock:                   $this->clock,
+            pdo:                     $this->pdo,
+        );
+
+        // 1. Direkter Treffer, aktiv (case-insensitive & getrimmt)
+        $resActive = $service->checkSenderInboundMailbox('  ServiceDesk@Firma.de  ');
+        $this->assertSame(SenderMailboxCheckStatus::ACTIVE, $resActive->status, 'Direct active status');
+        $this->assertTrue($resActive->isInboundActive(), 'isInboundActive true');
+        $this->assertSame('servicedesk@firma.de', $resActive->email, 'Normalized email');
+        $this->assertSame(1, $resActive->accountId, 'Matched account id 1');
+        $this->assertSame('IT Service Desk', $resActive->accountName, 'Matched account name');
+        $this->assertFalse($resActive->matchedViaGraphUpn, 'Direct match not via UPN');
+        $this->assertSame('success', $resActive->lastPollStatus, 'lastPollStatus success');
+
+        // 2. Treffer über MS Graph Shared-Mailbox-UPN
+        $resUpn = $service->checkSenderInboundMailbox('SHARED-IT@firma.de');
+        $this->assertSame(SenderMailboxCheckStatus::ACTIVE, $resUpn->status, 'Graph UPN active status');
+        $this->assertSame(1, $resUpn->accountId, 'Graph UPN account id 1');
+        $this->assertTrue($resUpn->matchedViaGraphUpn, 'Matched via Graph UPN');
+
+        // 3. Vorhandenes Postfach, aber E-Mail-Abruf deaktiviert
+        $resInactive = $service->checkSenderInboundMailbox('noreply@firma.de');
+        $this->assertSame(SenderMailboxCheckStatus::INACTIVE, $resInactive->status, 'Inactive inbound status');
+        $this->assertFalse($resInactive->isInboundActive(), 'isInboundActive false for inactive');
+        $this->assertSame(2, $resInactive->accountId, 'Matched inactive account id 2');
+        $this->assertFalse($resInactive->isIngestEnabled, 'isIngestEnabled false');
+
+        // 4. IMAP/SMTP-Konto darf veraltete graphMailboxUpn NICHT matchen
+        $resStaleUpn = $service->checkSenderInboundMailbox('stale-upn@firma.de');
+        $this->assertSame(SenderMailboxCheckStatus::MISSING, $resStaleUpn->status, 'IMAP account ignores stale graphMailboxUpn');
+
+        // 5. Kein passendes Postfach vorhanden
+        $resMissing = $service->checkSenderInboundMailbox('unbekannt@firma.de');
+        $this->assertSame(SenderMailboxCheckStatus::MISSING, $resMissing->status, 'Missing mailbox status');
+        $this->assertSame(null, $resMissing->accountId, 'Missing mailbox has null accountId');
+        $this->assertFalse($resMissing->isInboundActive(), 'Missing mailbox isInboundActive false');
+
+        // 6. Ungültige Adressen (leer, Syntaxfehler, CRLF-Injection)
+        $this->assertSame(SenderMailboxCheckStatus::INVALID, $service->checkSenderInboundMailbox('')->status, 'Empty email invalid');
+        $this->assertSame(SenderMailboxCheckStatus::INVALID, $service->checkSenderInboundMailbox('kein-at-zeichen')->status, 'Malformed email invalid');
+        $this->assertSame(SenderMailboxCheckStatus::INVALID, $service->checkSenderInboundMailbox("servicedesk@firma.de\nX-Injected: 1")->status, 'CRLF email invalid');
+
+        // 7. Aktives Postfach über UPN gewinnt gegenüber inaktivem Direkt-Treffer
+        $resPriority = $service->checkSenderInboundMailbox('shared-priority@firma.de');
+        $this->assertSame(SenderMailboxCheckStatus::ACTIVE, $resPriority->status, 'Active UPN beats inactive direct match');
+        $this->assertSame(5, $resPriority->accountId, 'Priority picks active account 5');
+        $this->assertTrue($resPriority->matchedViaGraphUpn, 'Priority matched via UPN');
+
+        // 8. Fehlerhafter letzter Abruf wird im DTO mitgegeben
+        $resFailedPoll = $service->checkSenderInboundMailbox('hr@firma.de');
+        $this->assertSame(SenderMailboxCheckStatus::ACTIVE, $resFailedPoll->status, 'Active despite last poll failure');
+        $this->assertSame('failed', $resFailedPoll->lastPollStatus, 'lastPollStatus failed propagated');
+
+        // 9. Vorab geladene Kontenliste wird respektiert
+        $resPreloaded = $service->checkSenderInboundMailbox('servicedesk@firma.de', preloadedAccounts: []);
+        $this->assertSame(SenderMailboxCheckStatus::MISSING, $resPreloaded->status, 'Empty preloadedAccounts yields missing');
+
+        // 10. Serialisierung über toArray()
+        $arr = $resActive->toArray();
+        $this->assertSame('active', $arr['status'], 'toArray status');
+        $this->assertSame(1, $arr['account_id'], 'toArray account_id');
+        $this->assertSame('IT Service Desk', $arr['account_name'], 'toArray account_name');
     }
 
     private function testEffectiveSenderResolutionAndFallbacks(): void
@@ -722,19 +884,22 @@ final class MailAdministrationAndMonitorTest
         bool $outboundEnabled,
         bool $isDefaultOutbound,
         int $serviceCenterId,
+        MailProviderType $providerType = MailProviderType::MS_GRAPH,
+        ?string $graphMailboxUpn = null,
+        ?MailSyncStatus $lastPollStatus = null,
     ): MailAccount {
         return new MailAccount(
             id:                     $id,
             name:                   $name,
             emailAddress:           $email,
             fromName:               $name,
-            providerType:           MailProviderType::MS_GRAPH,
+            providerType:           $providerType,
             targetServiceCenterId:  $serviceCenterId,
             defaultCategory:        'E-Mail & Kommunikation',
             tenantId:               'tenant-123',
             clientId:               'client-123',
             clientSecretEncrypted:  'enc-secret',
-            graphMailboxUpn:        $email,
+            graphMailboxUpn:        $graphMailboxUpn ?? ($providerType === MailProviderType::MS_GRAPH ? $email : null),
             graphFolder:            'Inbox',
             graphPostAction:        \App\Enums\MailPostProcessAction::MARK_READ,
             graphArchiveFolder:     null,
@@ -755,7 +920,7 @@ final class MailAdministrationAndMonitorTest
             isDefaultOutbound:      $isDefaultOutbound,
             importAttachments:      true,
             lastPolledAt:           null,
-            lastPollStatus:         null,
+            lastPollStatus:         $lastPollStatus,
             lastPollMessage:        null,
             createdAt:              $this->fixedTime,
             updatedAt:              $this->fixedTime,

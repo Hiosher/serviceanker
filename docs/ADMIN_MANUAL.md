@@ -875,6 +875,7 @@ Im Tab **Warteschlange & Ingest** (`/admin/mail?tab=queue`) siehst du:
 
 ### 10.4 SMTP-Versand & E-Mail-Templates
 * Im Tab **Einstellungen** (`/admin/mail?tab=settings`) verwaltest du globale Absenderdaten (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`), systemweite Disclaimer sowie die **Aufbewahrungsfrist für die Ingest-Quarantäne in Tagen** (Standard: 30 Tage; abgelaufene Payloads und Quarantäne-Anhänge werden automatisiert bereinigt).
+* **Automatische Abruf-Postfach-Prüfung für die Standard-Absender-Adresse:** Direkt unter dem Feld *Absender-Adresse (Standard)* prüft ServiceAnker serverseitig und live (bei Eingabe sowie per Klick auf **„Prüfen“**), ob für diese Adresse ein Postfach (primäre Adresse oder Microsoft-Graph-Shared-Mailbox-UPN) angelegt und für den E-Mail-Abruf aktiviert ist. Fehlt ein Postfach oder ist der Abruf deaktiviert, zeigt die Ansicht eine nicht-blockierende Warnung (auch als Hinweis-Toast beim Speichern) inklusive Direktlink zum Anlegen (mit vorausgefüllter E-Mail-Adresse) bzw. Bearbeiten des Postfachs; bei aktivem Abruf weist ein Zusatzhinweis gegebenenfalls auf einen fehlgeschlagenen letzten Abruf oder global pausierte Empfangsmodule hin.
 * Ausgehende E-Mails werden asynchron über die `mail_queue` durch `cron_mail_queue.php` versendet.
 
 ### 10.5 Modulare Benachrichtigungs-Präferenzen & E-Mail-Steuerung

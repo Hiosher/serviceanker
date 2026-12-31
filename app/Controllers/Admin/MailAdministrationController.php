@@ -16,7 +16,10 @@ use App\DTOs\PaginationDto;
 use App\DTOs\SaveEmailNotificationTemplateDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
+use App\DTOs\SenderMailboxCheckResultDto;
+use App\Enums\SenderMailboxCheckStatus;
 use App\Enums\SystemEmailTemplate;
+use App\Enums\SystemModule;
 use App\Enums\TransferNotificationMode;
 use App\Exceptions\ValidationException;
 use App\Repositories\MailAccountRepository;
@@ -25,6 +28,7 @@ use App\Services\EmailTemplateService;
 use App\Services\LocaleService;
 use App\Services\MailAdministrationService;
 use App\Services\MailMonitorService;
+use App\Services\ModuleManagementService;
 use App\Services\ServiceCenterScopeService;
 use Throwable;
 
@@ -142,6 +146,19 @@ final readonly class MailAdministrationController
         $serviceCenters = $hasGlobalCenterView ? $allCenters : $allowedCenters;
         $centerProfiles = $this->mailAdminService->getAllCenterProfiles();
         $globalSettings = $this->mailAdminService->getGlobalSettings();
+
+        $senderMailboxCheckView = null;
+        if ($canManageMail) {
+            $senderCheckResult = $this->mailAdminService->checkSenderInboundMailbox(
+                email:             $globalSettings->fallbackSenderEmail,
+                preloadedAccounts: $canViewAccounts ? $accounts : null,
+            );
+            $senderMailboxCheckView = $this->buildSenderMailboxCheckPayload(
+                result:            $senderCheckResult,
+                canManageAccounts: $canManageAccounts,
+                canViewAccounts:   $canViewAccounts,
+            );
+        }
 
         $profilesByCenterId = [];
         foreach ($centerProfiles as $cp) {
@@ -289,6 +306,7 @@ final readonly class MailAdministrationController
             'templateScopeCenterId'    => $templateScopeCenterId,
             'templateLocale'           => $templateLocale,
             'availableTemplateLocales' => $availableTemplateLocales,
+            'senderMailboxCheckView'   => $senderMailboxCheckView,
         ]);
     }
 
@@ -409,7 +427,20 @@ final readonly class MailAdministrationController
 
         try {
             $this->mailAdminService->saveGlobalSettings($dto, $userId, $ipAddress, $userAgent);
-            Session::flash('success', Translator::trans('emails.admin.messages.settings_saved'));
+            $mailboxCheck = $this->mailAdminService->checkSenderInboundMailbox($dto->fallbackSenderEmail);
+
+            if ($mailboxCheck->status === SenderMailboxCheckStatus::INACTIVE) {
+                Session::flash('warning', Translator::trans('emails.admin.messages.settings_saved_mailbox_inactive', [
+                    'email' => $mailboxCheck->email,
+                    'name'  => (string) $mailboxCheck->accountName,
+                ]));
+            } elseif ($mailboxCheck->status === SenderMailboxCheckStatus::MISSING) {
+                Session::flash('warning', Translator::trans('emails.admin.messages.settings_saved_mailbox_missing', [
+                    'email' => $mailboxCheck->email,
+                ]));
+            } else {
+                Session::flash('success', Translator::trans('emails.admin.messages.settings_saved'));
+            }
             Response::redirect('/admin/mail?tab=settings');
         } catch (ValidationException $e) {
             Session::flash('error', $e->getMessage());
@@ -418,6 +449,34 @@ final readonly class MailAdministrationController
             Session::flash('error', Translator::trans('emails.admin.messages.settings_save_error', ['message' => $e->getMessage()]));
             Response::redirect('/admin/mail?tab=settings');
         }
+    }
+
+    public function checkSenderMailbox(Request $request): void
+    {
+        $userId = (int) (Session::get('user_id') ?? 0);
+        if ($userId <= 0) {
+            Response::jsonError(Translator::trans('errors.http.401_message'), 401);
+        }
+
+        $userRole  = (string) (Session::get('role_slug') ?? 'requester');
+        $isRevisor = Session::isReadOnlyRevisor();
+        // SA-L04: Konsistente Zugriffsprüfung analog zu saveSettings()
+        if ($isRevisor || (!$this->canEditTemplateScope($userId, $userRole, null) && !Session::hasPermission('service_center.view_all'))) {
+            Response::jsonError(Translator::trans('errors.http.403_message'), 403);
+        }
+
+        $isSystemAdmin     = ($userRole === 'admin');
+        $canManageAccounts = Session::hasPermission('mail_account.manage') && !$isRevisor;
+        $canViewAccounts   = Session::hasPermission('mail_account.view') || $canManageAccounts || $isSystemAdmin;
+
+        $email  = trim((string) $request->input('email', ''));
+        $result = $this->mailAdminService->checkSenderInboundMailbox($email);
+
+        Response::jsonSuccess($this->buildSenderMailboxCheckPayload(
+            result:            $result,
+            canManageAccounts: $canManageAccounts,
+            canViewAccounts:   $canViewAccounts,
+        ));
     }
 
     public function editTemplate(Request $request): void
@@ -655,5 +714,104 @@ final readonly class MailAdministrationController
         }
 
         return true;
+    }
+
+    /**
+     * Erzeugt das lokalisierte Diagnose-Payload für SSR-Ansicht und Live-API-Endpunkt aus einer Quelle.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildSenderMailboxCheckPayload(
+        SenderMailboxCheckResultDto $result,
+        bool $canManageAccounts,
+        bool $canViewAccounts,
+    ): array {
+        $ingestModulesActive = $this->areInboundModulesActive();
+
+        $actionType = null;
+        $actionUrl  = null;
+        if ($canManageAccounts) {
+            if ($result->accountId !== null) {
+                $actionUrl  = '/admin/mail-accounts/' . $result->accountId . '/edit';
+                $actionType = $result->status === SenderMailboxCheckStatus::ACTIVE ? 'edit_open' : 'edit_enable';
+            } elseif ($result->status === SenderMailboxCheckStatus::MISSING) {
+                $actionUrl  = '/admin/mail-accounts/create?email=' . rawurlencode($result->email);
+                $actionType = 'create';
+            }
+        } elseif ($canViewAccounts && $result->status !== SenderMailboxCheckStatus::INVALID) {
+            $actionType = 'switch_accounts';
+        }
+
+        $title = match ($result->status) {
+            SenderMailboxCheckStatus::ACTIVE   => Translator::trans('emails.admin.settings.sender_check_active_title'),
+            SenderMailboxCheckStatus::INACTIVE => Translator::trans('emails.admin.settings.sender_check_inactive_title'),
+            SenderMailboxCheckStatus::MISSING  => Translator::trans('emails.admin.settings.sender_check_missing_title'),
+            SenderMailboxCheckStatus::INVALID  => Translator::trans('emails.admin.settings.sender_check_invalid_title'),
+        };
+
+        $message = match ($result->status) {
+            SenderMailboxCheckStatus::ACTIVE => Translator::trans(
+                $result->matchedViaGraphUpn
+                    ? 'emails.admin.settings.sender_check_active_upn_msg'
+                    : 'emails.admin.settings.sender_check_active_msg',
+                [
+                    'email'    => $result->email,
+                    'name'     => (string) $result->accountName,
+                    'provider' => (string) $result->providerLabel,
+                ],
+            ),
+            SenderMailboxCheckStatus::INACTIVE => Translator::trans(
+                $result->matchedViaGraphUpn
+                    ? 'emails.admin.settings.sender_check_inactive_upn_msg'
+                    : 'emails.admin.settings.sender_check_inactive_msg',
+                [
+                    'email'    => $result->email,
+                    'name'     => (string) $result->accountName,
+                    'provider' => (string) $result->providerLabel,
+                ],
+            ),
+            SenderMailboxCheckStatus::MISSING => Translator::trans('emails.admin.settings.sender_check_missing_msg', [
+                'email' => $result->email,
+            ]),
+            SenderMailboxCheckStatus::INVALID => Translator::trans('emails.admin.settings.sender_check_invalid_msg'),
+        };
+
+        $subNotes = [];
+        if ($result->status === SenderMailboxCheckStatus::ACTIVE && $result->lastPollStatus === 'failed') {
+            $subNotes[] = Translator::trans('emails.admin.settings.sender_check_poll_failed_note');
+        }
+        if ($result->status === SenderMailboxCheckStatus::ACTIVE && !$ingestModulesActive) {
+            $subNotes[] = Translator::trans('emails.admin.settings.sender_check_ingest_paused_note');
+        }
+
+        $actionLabel = match ($actionType) {
+            'edit_open'       => Translator::trans('emails.admin.settings.sender_check_action_open'),
+            'edit_enable'     => Translator::trans('emails.admin.settings.sender_check_action_enable'),
+            'create'          => Translator::trans('emails.admin.settings.sender_check_action_create'),
+            'switch_accounts' => Translator::trans('emails.admin.settings.sender_check_action_accounts'),
+            default           => null,
+        };
+
+        return array_merge($result->toArray(), [
+            'ingest_modules_active' => $ingestModulesActive,
+            'title'                 => $title,
+            'message'               => $message,
+            'sub_note'              => $subNotes !== [] ? implode(' ', $subNotes) : null,
+            'action_type'           => $actionType,
+            'action_url'            => $actionUrl,
+            'action_label'          => $actionLabel,
+        ]);
+    }
+
+    private function areInboundModulesActive(): bool
+    {
+        try {
+            $moduleService = new ModuleManagementService();
+            return $moduleService->isEnabled(SystemModule::TICKETING)
+                || $moduleService->isEnabled(SystemModule::CHANGE_MANAGEMENT)
+                || $moduleService->isEnabled(SystemModule::APP_PROCUREMENT);
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

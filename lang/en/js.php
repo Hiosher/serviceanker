@@ -818,6 +818,8 @@ return [
         'discarding'                      => 'Discarding...',
         'discard_success'                 => 'Quarantined email discarded.',
         'discard_failed'                  => 'Discard failed.',
+        'checking_sender_mailbox'         => 'Checking…',
+        'check_sender_mailbox_failed'     => 'Mailbox check failed.',
     ],
     'admin_integrations' => [
         'cmdb_field_badge'                => 'Field #{num}',

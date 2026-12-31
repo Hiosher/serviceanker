@@ -54,12 +54,19 @@ final readonly class MailAccountController
 
     public function create(Request $request): void
     {
-        $serviceCenters = $this->serviceCenterRepository?->findAll() ?? [];
+        $serviceCenters  = $this->serviceCenterRepository?->findAll() ?? [];
+        $rawPrefillEmail = trim((string) $request->input('email', ''));
+        $prefillEmail    = ($rawPrefillEmail !== ''
+            && preg_match('/[\r\n\0]/', $rawPrefillEmail) !== 1
+            && filter_var($rawPrefillEmail, FILTER_VALIDATE_EMAIL) !== false)
+            ? strtolower($rawPrefillEmail)
+            : '';
 
         View::render('admin/mail_accounts/form', [
             'pageTitle'      => Translator::trans('emails.admin.account_create_page_title'),
             'account'        => null,
             'serviceCenters' => $serviceCenters,
+            'prefillEmail'   => $prefillEmail,
         ]);
     }
 

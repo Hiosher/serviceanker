@@ -880,6 +880,7 @@ In the **Queue & Ingest** tab (`/admin/mail?tab=queue`), you can monitor:
 
 ### 10.4 SMTP Delivery & Email Templates
 * In the **Settings** tab (`/admin/mail?tab=settings`), manage global sender settings (`MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`), system-wide disclaimers, and the **Ingest Quarantine retention period in days** (default: 30 days; expired payloads and attachments are purged automatically).
+* **Automatic Inbound Mailbox Check for the Default Sender Address:** Directly beneath the *Sender Email Address (Default)* field, ServiceAnker checks server-side and live (while typing or via the **"Check"** button) whether a mailbox (primary address or Microsoft Graph Shared Mailbox UPN) is configured and active for inbound email polling. If no mailbox exists or polling is disabled, a non-blocking warning (plus a warning toast on save) is shown with a direct link to create (pre-filled with the address) or edit the mailbox; when active, an additional note highlights a failed last poll or globally paused receiving modules if applicable.
 * Outbound emails are dispatched asynchronously via `mail_queue` by `cron_mail_queue.php`.
 
 ### 10.5 Modular Notification Preferences & Email Controls

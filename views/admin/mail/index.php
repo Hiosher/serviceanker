@@ -32,10 +32,12 @@ declare(strict_types=1);
  * @var ?int $templateScopeCenterId
  * @var string|null $templateLocale
  * @var array<string, \App\DTOs\LocaleManifestDto>|null $availableTemplateLocales
+ * @var array<string, mixed>|null $senderMailboxCheckView
  */
 
 $templateLocale           = $templateLocale ?? \App\Core\LocaleContext::current();
 $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistry::all();
+$senderMailboxCheckView   = $senderMailboxCheckView ?? null;
 ?>
 
 <div class="adm-mail-root" data-admin-mail-root>
@@ -891,10 +893,61 @@ $availableTemplateLocales = $availableTemplateLocales ?? \App\Core\LocaleRegistr
 
                                 <div class="form-group">
                                     <label for="fallback_sender_email"><?= _e('emails.admin.settings.fallback_email_label') ?></label>
-                                    <input type="email" name="fallback_sender_email" id="fallback_sender_email" class="form-control"
-                                           value="<?= e($globalSettings->fallbackSenderEmail) ?>" required>
+                                    <div class="adm-mail-sender-check-row">
+                                        <input type="email" name="fallback_sender_email" id="fallback_sender_email" class="form-control"
+                                               value="<?= e($globalSettings->fallbackSenderEmail) ?>" required>
+                                        <button type="button" id="btn-check-fallback-sender" class="btn btn-outline">
+                                            <?= svg_icon('search') ?>
+                                            <span data-check-btn-label><?= _e('emails.admin.settings.btn_check_mailbox') ?></span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
+
+                            <?php if (is_array($senderMailboxCheckView)): ?>
+                                <?php
+                                $senderStatus = (string) ($senderMailboxCheckView['status'] ?? 'missing');
+                                $senderAlertClass = match ($senderStatus) {
+                                    'active'  => 'alert-success',
+                                    'invalid' => 'alert-error',
+                                    default   => 'alert-warning',
+                                };
+                                $senderActionType  = isset($senderMailboxCheckView['action_type']) ? (string) $senderMailboxCheckView['action_type'] : null;
+                                $senderActionUrl   = isset($senderMailboxCheckView['action_url']) ? (string) $senderMailboxCheckView['action_url'] : null;
+                                $senderActionLabel = isset($senderMailboxCheckView['action_label']) ? (string) $senderMailboxCheckView['action_label'] : null;
+                                $senderSubNote     = isset($senderMailboxCheckView['sub_note']) ? (string) $senderMailboxCheckView['sub_note'] : '';
+                                $showActionLink    = $canManageAccounts && $senderActionUrl !== null && $senderActionUrl !== '' && $senderActionLabel !== null;
+                                $showActionTabBtn  = !$canManageAccounts && $canViewAccounts && $senderActionType === 'switch_accounts' && $senderActionLabel !== null;
+                                ?>
+                                <div id="fallback-sender-mailbox-status"
+                                     class="alert <?= e($senderAlertClass) ?> adm-mail-sender-status"
+                                     role="status"
+                                     aria-live="polite"
+                                     data-check-endpoint="/api/admin/mail/settings/check-sender-mailbox">
+                                    <span class="adm-mail-sender-status-icon" aria-hidden="true">
+                                        <span data-sender-icon="active" class="<?= $senderStatus !== 'active' ? 'is-hidden' : '' ?>"><?= svg_icon('check-circle') ?></span>
+                                        <span data-sender-icon="warning" class="<?= !in_array($senderStatus, ['inactive', 'missing'], true) ? 'is-hidden' : '' ?>"><?= svg_icon('alert-triangle') ?></span>
+                                        <span data-sender-icon="invalid" class="<?= $senderStatus !== 'invalid' ? 'is-hidden' : '' ?>"><?= svg_icon('x-circle') ?></span>
+                                    </span>
+                                    <div class="adm-mail-sender-status-body">
+                                        <strong data-sender-status-title><?= e((string) ($senderMailboxCheckView['title'] ?? '')) ?></strong>
+                                        <div data-sender-status-message><?= e((string) ($senderMailboxCheckView['message'] ?? '')) ?></div>
+                                        <div data-sender-status-subnote class="adm-mail-sender-status-subnote<?= $senderSubNote === '' ? ' is-hidden' : '' ?>"><?= e($senderSubNote) ?></div>
+                                    </div>
+                                    <div class="adm-mail-sender-status-actions<?= (!$showActionLink && !$showActionTabBtn) ? ' is-hidden' : '' ?>" data-sender-status-actions>
+                                        <?php if ($canManageAccounts): ?>
+                                            <a href="<?= safe_href($showActionLink ? $senderActionUrl : '/admin/mail-accounts/create') ?>"
+                                               class="btn btn-outline btn-sm<?= !$showActionLink ? ' is-hidden' : '' ?>"
+                                               data-sender-status-link><?= e($senderActionLabel ?? '') ?></a>
+                                        <?php elseif ($canViewAccounts): ?>
+                                            <button type="button"
+                                                    class="btn btn-outline btn-sm<?= !$showActionTabBtn ? ' is-hidden' : '' ?>"
+                                                    data-switch-mail-tab="accounts"
+                                                    data-sender-status-tab-btn><?= e($senderActionLabel ?? '') ?></button>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
 
                             <div class="form-group mb-none">
                                 <label class="adm-mail-check-label">

@@ -4,10 +4,12 @@ declare(strict_types=1);
 /**
  * @var \App\Models\MailAccount|null $account
  * @var list<\App\Models\ServiceCenter> $serviceCenters
+ * @var string|null $prefillEmail
  */
 
 $account        = $account ?? null;
 $serviceCenters = $serviceCenters ?? [];
+$prefillEmail   = is_string($prefillEmail ?? null) ? $prefillEmail : '';
 $isEdit         = $account !== null;
 $actionUrl      = $isEdit ? "/admin/mail-accounts/{$account->id}" : '/admin/mail-accounts';
 $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRAPH;
@@ -43,7 +45,7 @@ $providerType   = $account?->providerType ?? \App\Enums\MailProviderType::MS_GRA
 
                     <div class="form-group">
                         <label for="email_address"><?= _e('emails.admin.account_form.email_label') ?></label>
-                        <input type="email" id="email_address" name="email_address" class="form-control" value="<?= e($account?->emailAddress ?? '') ?>" placeholder="<?= _e('emails.admin.account_form.email_ph') ?>" required>
+                        <input type="email" id="email_address" name="email_address" class="form-control" value="<?= e($account?->emailAddress ?? $prefillEmail) ?>" placeholder="<?= _e('emails.admin.account_form.email_ph') ?>" required>
                     </div>
 
                     <div class="form-group">

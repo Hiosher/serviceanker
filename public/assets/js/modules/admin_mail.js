@@ -67,6 +67,9 @@ export function initAdminMail() {
         const tabKey = targetTabId.replace(/^tab-/, '');
         const url = new URL(window.location.href);
         url.searchParams.set('tab', tabKey);
+        if (tabKey !== 'queue') {
+            url.searchParams.delete('subtab');
+        }
         window.history.replaceState({}, '', url.toString());
 
         if (refreshBtn) {
@@ -627,5 +630,150 @@ export function initAdminMail() {
         transferModeRadios.forEach((radio) => {
             radio.addEventListener('change', syncTransferModeUi);
         });
+    }
+
+    // 13. Globale Mail-Einstellungen: Live-Prüfung, ob für die Standard-Absender-Adresse ein Abruf-Postfach aktiv ist
+    const fallbackSenderInput = document.getElementById('fallback_sender_email');
+    const fallbackSenderCheckBtn = document.getElementById('btn-check-fallback-sender');
+    const fallbackSenderStatusBox = document.getElementById('fallback-sender-mailbox-status');
+
+    if (fallbackSenderInput && fallbackSenderStatusBox) {
+        const endpoint = fallbackSenderStatusBox.getAttribute('data-check-endpoint') || '/api/admin/mail/settings/check-sender-mailbox';
+        const btnLabelEl = fallbackSenderCheckBtn?.querySelector('[data-check-btn-label]') || null;
+        const originalBtnLabel = btnLabelEl?.textContent?.trim() || fallbackSenderCheckBtn?.textContent?.trim() || '';
+        const titleEl = fallbackSenderStatusBox.querySelector('[data-sender-status-title]');
+        const msgEl = fallbackSenderStatusBox.querySelector('[data-sender-status-message]');
+        const subNoteEl = fallbackSenderStatusBox.querySelector('[data-sender-status-subnote]');
+        const actionsWrap = fallbackSenderStatusBox.querySelector('[data-sender-status-actions]');
+        const actionLinkEl = fallbackSenderStatusBox.querySelector('[data-sender-status-link]');
+        const actionTabBtnEl = fallbackSenderStatusBox.querySelector('[data-sender-status-tab-btn]');
+        const iconActive = fallbackSenderStatusBox.querySelector('[data-sender-icon="active"]');
+        const iconWarning = fallbackSenderStatusBox.querySelector('[data-sender-icon="warning"]');
+        const iconInvalid = fallbackSenderStatusBox.querySelector('[data-sender-icon="invalid"]');
+
+        let debounceTimer = null;
+        let checkSeq = 0;
+        let lastCheckedEmail = fallbackSenderInput.value.trim().toLowerCase();
+
+        const renderSenderCheckResult = (data) => {
+            const status = typeof data?.status === 'string' ? data.status : 'missing';
+            const alertClass = status === 'active'
+                ? 'alert-success'
+                : (status === 'invalid' ? 'alert-error' : 'alert-warning');
+
+            fallbackSenderStatusBox.className = `alert ${alertClass} adm-mail-sender-status`;
+
+            if (iconActive) iconActive.classList.toggle('is-hidden', status !== 'active');
+            if (iconWarning) iconWarning.classList.toggle('is-hidden', status !== 'inactive' && status !== 'missing');
+            if (iconInvalid) iconInvalid.classList.toggle('is-hidden', status !== 'invalid');
+
+            if (titleEl) titleEl.textContent = typeof data?.title === 'string' ? data.title : '';
+            if (msgEl) msgEl.textContent = typeof data?.message === 'string' ? data.message : '';
+
+            if (subNoteEl) {
+                const subNote = typeof data?.sub_note === 'string' ? data.sub_note.trim() : '';
+                subNoteEl.textContent = subNote;
+                subNoteEl.classList.toggle('is-hidden', subNote === '');
+            }
+
+            let hasVisibleAction = false;
+            const actionLabel = typeof data?.action_label === 'string' ? data.action_label : '';
+            const actionUrl = typeof data?.action_url === 'string' ? data.action_url : '';
+
+            if (actionLinkEl) {
+                const safeUrl = actionUrl.startsWith('/admin/mail-accounts/') ? actionUrl : '';
+                if (safeUrl !== '' && actionLabel !== '') {
+                    actionLinkEl.setAttribute('href', safeUrl);
+                    actionLinkEl.textContent = actionLabel;
+                    actionLinkEl.classList.remove('is-hidden');
+                    hasVisibleAction = true;
+                } else {
+                    actionLinkEl.classList.add('is-hidden');
+                }
+            }
+
+            if (actionTabBtnEl) {
+                if (data?.action_type === 'switch_accounts' && actionLabel !== '') {
+                    actionTabBtnEl.textContent = actionLabel;
+                    actionTabBtnEl.classList.remove('is-hidden');
+                    hasVisibleAction = true;
+                } else {
+                    actionTabBtnEl.classList.add('is-hidden');
+                }
+            }
+
+            if (actionsWrap) {
+                actionsWrap.classList.toggle('is-hidden', !hasVisibleAction);
+            }
+        };
+
+        const runSenderMailboxCheck = async ({ explicit = false } = {}) => {
+            const rawEmail = fallbackSenderInput.value.trim();
+            const normalized = rawEmail.toLowerCase();
+            if (!explicit && normalized === lastCheckedEmail) {
+                return;
+            }
+
+            const seq = ++checkSeq;
+            if (explicit && fallbackSenderCheckBtn) {
+                fallbackSenderCheckBtn.disabled = true;
+                if (btnLabelEl) {
+                    btnLabelEl.textContent = t('admin_mail.checking_sender_mailbox');
+                }
+            }
+
+            try {
+                const data = await apiRequest(`${endpoint}?email=${encodeURIComponent(rawEmail)}`, {
+                    method: 'GET',
+                });
+                if (seq !== checkSeq) {
+                    return;
+                }
+                lastCheckedEmail = normalized;
+                renderSenderCheckResult(data);
+            } catch (err) {
+                if (seq !== checkSeq) {
+                    return;
+                }
+                if (explicit) {
+                    toast.error(err?.message || t('admin_mail.check_sender_mailbox_failed'));
+                }
+            } finally {
+                if (seq === checkSeq && fallbackSenderCheckBtn) {
+                    fallbackSenderCheckBtn.disabled = false;
+                    if (btnLabelEl && originalBtnLabel !== '') {
+                        btnLabelEl.textContent = originalBtnLabel;
+                    }
+                }
+            }
+        };
+
+        fallbackSenderInput.addEventListener('input', () => {
+            if (debounceTimer !== null) {
+                window.clearTimeout(debounceTimer);
+            }
+            debounceTimer = window.setTimeout(() => {
+                debounceTimer = null;
+                runSenderMailboxCheck({ explicit: false });
+            }, 350);
+        });
+
+        fallbackSenderInput.addEventListener('blur', () => {
+            if (debounceTimer !== null) {
+                window.clearTimeout(debounceTimer);
+                debounceTimer = null;
+            }
+            runSenderMailboxCheck({ explicit: false });
+        });
+
+        if (fallbackSenderCheckBtn) {
+            fallbackSenderCheckBtn.addEventListener('click', () => {
+                if (debounceTimer !== null) {
+                    window.clearTimeout(debounceTimer);
+                    debounceTimer = null;
+                }
+                runSenderMailboxCheck({ explicit: true });
+            });
+        }
     }
 }

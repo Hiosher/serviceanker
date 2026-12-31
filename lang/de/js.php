@@ -818,6 +818,8 @@ return [
         'discarding'                      => 'Wird verworfen...',
         'discard_success'                 => 'Quarantäne-E-Mail verworfen.',
         'discard_failed'                  => 'Verwerfen fehlgeschlagen.',
+        'checking_sender_mailbox'         => 'Prüfe…',
+        'check_sender_mailbox_failed'     => 'Postfach-Prüfung fehlgeschlagen.',
     ],
     'admin_integrations' => [
         'cmdb_field_badge'                => 'Feld #{num}',

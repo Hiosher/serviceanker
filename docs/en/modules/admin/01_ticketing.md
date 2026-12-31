@@ -62,7 +62,7 @@ When `ticketing` is disabled, automatic and manual email ingest (`cron_mail_inge
 
 ### 2.4 Email Integration & Mail Monitor (`/admin/mail*`)
 * **Mailboxes (`/admin/mail-accounts`):** Integration via **Microsoft Graph API** (Tenant ID, Client ID, Client Secret) or **IMAP/SMTP**, including configurable sender verification (`Authentication-Results` in **Off**, **Soft**, or **Strict** mode plus optional `Authserv ID` allowlist).
-* **Email Administration (`/admin/mail`):** Assignment of sender addresses, HTML/plain-text signatures, auto-reply templates, all editable system email templates per Service Center, and the ingest quarantine retention period.
+* **Email Administration (`/admin/mail`):** Assignment of sender addresses (including live and save-time verification whether an active inbound polling mailbox is configured for the global default sender address), HTML/plain-text signatures, auto-reply templates, all editable system email templates per Service Center, and the ingest quarantine retention period.
 * **Mail Monitor (`/admin/mail-monitor`):** Real-time monitoring of `mail_queue` (outbound) and `mail_ingest_logs` (inbound including loop detection & quarantine queue) with 1-click actions for **Retry**, **Cancel**, **Release** to Ticket/Change/Procurement, and **Discard**.
 
 ---

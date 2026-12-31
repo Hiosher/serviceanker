@@ -9,8 +9,12 @@ use App\Core\Translator;
 use App\DTOs\RecordAuditLogDto;
 use App\DTOs\SaveGlobalMailSettingsDto;
 use App\DTOs\SaveMailCenterProfileDto;
+use App\DTOs\SenderMailboxCheckResultDto;
+use App\Enums\MailProviderType;
+use App\Enums\SenderMailboxCheckStatus;
 use App\Enums\TransferNotificationMode;
 use App\Exceptions\ValidationException;
+use App\Models\MailAccount;
 use App\Models\MailCenterProfile;
 use App\Repositories\MailAccountRepository;
 use App\Repositories\MailCenterProfileRepository;
@@ -148,7 +152,7 @@ final readonly class MailAdministrationService
         }
 
         $cleanEmail = trim($dto->fallbackSenderEmail);
-        if (!filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
+        if ($cleanEmail === '' || preg_match('/[\r\n\0]/', $cleanEmail) === 1 || !filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
             throw new ValidationException('Die Fallback-Absender-E-Mail-Adresse ist ungültig.');
         }
 
@@ -182,6 +186,75 @@ final readonly class MailAdministrationService
             }
             throw $e;
         }
+    }
+
+    /**
+     * Prüft, ob für eine Absender-E-Mail-Adresse ein Postfach für den eingehenden
+     * E-Mail-Abruf (`is_ingest_enabled = 1`) eingerichtet und aktiv ist.
+     *
+     * Berücksichtigt sowohl die primäre `email_address` als auch bei Microsoft-Graph-Konten
+     * eine optional abweichende Shared-Mailbox-Adresse (`graph_mailbox_upn`).
+     *
+     * @param list<MailAccount>|null $preloadedAccounts Optional bereits geladene Konten zur Vermeidung doppelter Abfragen
+     */
+    public function checkSenderInboundMailbox(string $email, ?array $preloadedAccounts = null): SenderMailboxCheckResultDto
+    {
+        $cleanEmail = trim($email);
+        if ($cleanEmail === '' || preg_match('/[\r\n\0]/', $cleanEmail) === 1 || filter_var($cleanEmail, FILTER_VALIDATE_EMAIL) === false) {
+            return new SenderMailboxCheckResultDto(
+                email:  $cleanEmail,
+                status: SenderMailboxCheckStatus::INVALID,
+            );
+        }
+
+        $needle   = strtolower($cleanEmail);
+        $accounts = $preloadedAccounts ?? $this->mailAccountRepository->findAll();
+
+        $bestAccount        = null;
+        $bestScore          = -1;
+        $bestMatchedViaUpn  = false;
+
+        foreach ($accounts as $account) {
+            $directMatch = strtolower(trim($account->emailAddress)) === $needle;
+            $upnMatch    = !$directMatch
+                && $account->providerType === MailProviderType::MS_GRAPH
+                && $account->graphMailboxUpn !== null
+                && trim($account->graphMailboxUpn) !== ''
+                && strtolower(trim($account->graphMailboxUpn)) === $needle;
+
+            if (!$directMatch && !$upnMatch) {
+                continue;
+            }
+
+            // Aktive Ingest-Postfächer vor inaktiven und direkte Treffer vor Shared-Mailbox-UPN priorisieren
+            $score = ($account->isIngestEnabled ? 2 : 0) + ($directMatch ? 1 : 0);
+            if ($score > $bestScore) {
+                $bestScore         = $score;
+                $bestAccount       = $account;
+                $bestMatchedViaUpn = $upnMatch;
+            }
+        }
+
+        if ($bestAccount === null) {
+            return new SenderMailboxCheckResultDto(
+                email:  $needle,
+                status: SenderMailboxCheckStatus::MISSING,
+            );
+        }
+
+        return new SenderMailboxCheckResultDto(
+            email:              $needle,
+            status:             $bestAccount->isIngestEnabled ? SenderMailboxCheckStatus::ACTIVE : SenderMailboxCheckStatus::INACTIVE,
+            accountId:          $bestAccount->id,
+            accountName:        $bestAccount->name,
+            accountEmail:       $bestAccount->emailAddress,
+            providerType:       $bestAccount->providerType->value,
+            providerLabel:      $bestAccount->providerType->label(),
+            isIngestEnabled:    $bestAccount->isIngestEnabled,
+            isOutboundEnabled:  $bestAccount->isOutboundEnabled,
+            matchedViaGraphUpn: $bestMatchedViaUpn,
+            lastPollStatus:     $bestAccount->lastPollStatus?->value,
+        );
     }
 
     /**
