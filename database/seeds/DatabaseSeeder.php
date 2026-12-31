@@ -20,6 +20,7 @@ use Throwable;
  * 2. Zusätzlichen Testdaten (optional via $withTestData = true):
  *    - Test-Benutzer für alle übrigen Rollen ('revisor', 'teamlead', 'agent', 'approver', 'requester')
  *    - Service-Center-Zuweisung für Agenten & Teamleads
+ *    - Hierarchische Standorte & Räume (3 Standorte, 5 Gebäude, 7 Etagen, 18 Räume inkl. Benutzer- & CI-Verknüpfung)
  *    - Beispiel-Tickets (Incident & Service Request) inkl. Notizen, SLA-Pausen & Subtasks
  *    - CMDB-Assets aller 6 Typen (Server, Datenbanken, Netzwerk, Software, Cloud, Workstations), Topologie-Beziehungen, Ticket-/Change-/Vertrags-Links sowie SACM-Baseline & Drifts
  *    - KEDB Known Error Testdaten
@@ -130,7 +131,8 @@ final class DatabaseSeeder
             'service_centers'  => 0,
             'catalog_items'    => 0,
             'sla_profiles'     => 0,
-            'tickets_created'  => 0,
+            'tickets_created'    => 0,
+            'locations'          => 0,
             'cmdb_cis'           => 0,
             'cmdb_relationships' => 0,
             'with_test_data'     => $withTestData ? 1 : 0,
@@ -1529,13 +1531,15 @@ final class DatabaseSeeder
             self::seedCoreOperationalPresets($pdo, $locale, $log);
 
             // ------------------------------------------------------------------------
-            // 8. CMDB Assets, KEDB, Wissensdatenbank & Erweiterte Demo-Daten
+            // 8. Hierarchische Standorte, CMDB Assets, KEDB, Wissensdatenbank & Erweiterte Demo-Daten
             // TESTDATEN: Wird nur ausgeführt, wenn $withTestData === true
             // ------------------------------------------------------------------------
+            $locationMap = [];
             if ($withTestData) {
                 $seedNowUtc = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
 
-                self::seedCmdbDemoData($pdo, $locale, $log, $stats);
+                $locationMap = self::seedLocationDemoData($pdo, $locale, $log, $stats);
+                self::seedCmdbDemoData($pdo, $locale, $log, $stats, $locationMap);
 
                 if (self::tableExists($pdo, 'known_errors')) {
                     $kedbCount = (int) $pdo->query("SELECT COUNT(*) FROM `known_errors`")->fetchColumn();
@@ -1628,8 +1632,8 @@ final class DatabaseSeeder
                 self::seedCmdbCrossLinksAndSacmDemoData($pdo, $locale, $log);
             } else {
                 $log($isEn
-                    ? "[-] Additional test data skipped (Core mode: no demo tickets, CIs, KEDB, or KB test records)."
-                    : "[-] Zusätzliche Testdaten übersprungen (Core-Modus: Keine Test-Tickets, keine Test-CIs, keine KEDB-/KB-Testdaten).");
+                    ? "[-] Additional test data skipped (Core mode: no demo locations, tickets, CIs, KEDB, or KB test records)."
+                    : "[-] Zusätzliche Testdaten übersprungen (Core-Modus: Keine Test-Standorte, keine Test-Tickets, keine Test-CIs, keine KEDB-/KB-Testdaten).");
             }
 
             // ------------------------------------------------------------------------
@@ -1643,7 +1647,7 @@ final class DatabaseSeeder
                     $log($isEn
                         ? "[OK] IRM test and target-model data synchronized."
                         : "[OK] IRM Test- und Sollkonzeptdaten synchronisiert.");
-                    self::seedCmdbPostIrmRelationships($pdo, $locale, $log, $stats);
+                    self::seedCmdbPostIrmRelationships($pdo, $locale, $log, $stats, $locationMap);
                 }
             } else {
                 $log($isEn
@@ -2990,13 +2994,599 @@ final class DatabaseSeeder
     }
 
     /**
+     * Legt eine realistische mehrstufige Standort-Hierarchie (Standort -> Gebäude -> Etage -> Raum, F-126)
+     * idempotent an und verknüpft die Demo-Benutzerkonten (`users.location_id`, nur wo noch NULL).
+     *
+     * @param callable(string): void $log
+     * @param array<string, int> $stats
+     * @return array<string, array{id: int, full_path: string}>
+     */
+    private static function seedLocationDemoData(PDO $pdo, string $locale, callable $log, array &$stats): array
+    {
+        if (!self::tableExists($pdo, 'locations')) {
+            return [];
+        }
+
+        $isEn = ($locale === 'en');
+        $nowUtcStr = (new \DateTimeImmutable('now', new \DateTimeZone('UTC')))->format('Y-m-d H:i:s');
+        $pathSep = class_exists(\App\Repositories\LocationRepository::class)
+            ? \App\Repositories\LocationRepository::PATH_SEPARATOR
+            : ' › ';
+        $toLower = static fn(string $s): string => function_exists('mb_strtolower')
+            ? mb_strtolower($s, 'UTF-8')
+            : strtolower($s);
+
+        // Eltern-vor-Kind Reihenfolge (topologisch), deckt alle 4 LocationType-Ebenen,
+        // mehrere Standorte/Gebäude, direkte Räume unter Gebäude/Standort sowie 1 inaktiven Raum ab.
+        $locationDefinitions = [
+            // --- Standort 1: Hauptsitz Frankfurt ---
+            [
+                'key'         => 'FRA',
+                'parent'      => null,
+                'type'        => 'site',
+                'code'        => 'FRA',
+                'name'        => $isEn ? 'Frankfurt HQ' : 'Standort Frankfurt',
+                'description' => $isEn
+                    ? 'Corporate headquarters with administration, IT operations, and primary data center'
+                    : 'Zentraler Unternehmenssitz mit Verwaltung, IT-Betrieb und primärem Rechenzentrum',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A',
+                'parent'      => 'FRA',
+                'type'        => 'building',
+                'code'        => 'FRA-A',
+                'name'        => $isEn ? 'Building A – Administration' : 'Gebäude A – Verwaltung',
+                'description' => $isEn
+                    ? 'Main administration building housing IT Service Desk, Finance, and conference area'
+                    : 'Hauptverwaltungsgebäude mit IT Service Desk, Finanzen und Konferenzbereich',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-EG',
+                'parent'      => 'FRA-A',
+                'type'        => 'floor',
+                'code'        => 'FRA-A-EG',
+                'name'        => $isEn ? 'Ground Floor' : 'Erdgeschoss',
+                'description' => $isEn
+                    ? 'Reception area, visitor lobby, and central conference rooms'
+                    : 'Empfangsbereich, Besucherlobby und zentrale Konferenzräume',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-001',
+                'parent'      => 'FRA-A-EG',
+                'type'        => 'room',
+                'code'        => 'FRA-A-001',
+                'name'        => $isEn ? 'Reception & Lobby' : 'Empfang & Besucherlobby',
+                'description' => $isEn
+                    ? 'Main entrance, visitor badges, and parcel desk'
+                    : 'Haupteingang, Besucherausweise und Paketannahme',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-010',
+                'parent'      => 'FRA-A-EG',
+                'type'        => 'room',
+                'code'        => 'FRA-A-010',
+                'name'        => $isEn ? 'Conference Room Main' : 'Konferenzraum Main',
+                'description' => $isEn
+                    ? 'Large meeting room with video conferencing system (up to 16 people)'
+                    : 'Großer Besprechungsraum mit Videokonferenzsystem (bis 16 Personen)',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-2OG',
+                'parent'      => 'FRA-A',
+                'type'        => 'floor',
+                'code'        => 'FRA-A-2OG',
+                'name'        => $isEn ? '2nd Floor' : '2. OG',
+                'description' => $isEn
+                    ? 'IT operations, Service Desk, and platform administration'
+                    : 'IT-Betrieb, Service Desk und Plattform-Administration',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-201',
+                'parent'      => 'FRA-A-2OG',
+                'type'        => 'room',
+                'code'        => 'FRA-A-201',
+                'name'        => $isEn ? 'Office 2.01 (IT Platform)' : 'Büro 2.01 (IT-Plattform)',
+                'description' => $isEn
+                    ? 'Workstations for system administration and IT governance'
+                    : 'Arbeitsplätze der Systemadministration und IT-Governance',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-204',
+                'parent'      => 'FRA-A-2OG',
+                'type'        => 'room',
+                'code'        => 'FRA-A-204',
+                'name'        => $isEn ? 'Office 2.04 (IT Service Desk)' : 'Büro 2.04 (IT Service Desk)',
+                'description' => $isEn
+                    ? 'Central Service Desk (Tier 1/2) and team management'
+                    : 'Zentraler Service Desk (1st/2nd Level) und Teamleitung',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-209',
+                'parent'      => 'FRA-A-2OG',
+                'type'        => 'room',
+                'code'        => 'FRA-A-209',
+                'name'        => $isEn ? 'IT Print & Supply Room 2.09' : 'IT-Technik- & Druckerraum 2.09',
+                'description' => $isEn
+                    ? 'Floor printer, spare parts, and hardware staging bench'
+                    : 'Etagendrucker, Ersatzteile und Staging-Arbeitsplatz',
+                'sort_order'  => 30,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-3OG',
+                'parent'      => 'FRA-A',
+                'type'        => 'floor',
+                'code'        => 'FRA-A-3OG',
+                'name'        => $isEn ? '3rd Floor' : '3. OG',
+                'description' => $isEn
+                    ? 'Finance, controlling, and Change Management'
+                    : 'Finanzbuchhaltung, Controlling und Change Management',
+                'sort_order'  => 30,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-301',
+                'parent'      => 'FRA-A-3OG',
+                'type'        => 'room',
+                'code'        => 'FRA-A-301',
+                'name'        => $isEn ? 'Office 3.01 (CAB & Management)' : 'Büro 3.01 (CAB & Leitung)',
+                'description' => $isEn
+                    ? 'Office for Change Advisory Board, approvals, and department management'
+                    : 'Büro für Change Advisory Board, Freigaben und Abteilungsleitung',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-A-312',
+                'parent'      => 'FRA-A-3OG',
+                'type'        => 'room',
+                'code'        => 'FRA-A-312',
+                'name'        => $isEn ? 'Office 3.12 (Finance)' : 'Büro 3.12 (Finanzen)',
+                'description' => $isEn
+                    ? 'Finance, accounting, and invoice processing'
+                    : 'Finanzbuchhaltung, Controlling und Rechnungsprüfung',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC1',
+                'parent'      => 'FRA',
+                'type'        => 'building',
+                'code'        => 'FRA-DC1',
+                'name'        => $isEn ? 'DC-Frankfurt-1' : 'RZ-Frankfurt-1',
+                'description' => $isEn
+                    ? 'Primary corporate data center (Tier III, redundant UPS and cooling)'
+                    : 'Primäres Unternehmensrechenzentrum (Tier III, redundante USV & Klimatisierung)',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC1-UG',
+                'parent'      => 'FRA-DC1',
+                'type'        => 'floor',
+                'code'        => 'FRA-DC1-UG',
+                'name'        => $isEn ? 'Basement (Technical)' : 'Untergeschoss (Technik)',
+                'description' => $isEn
+                    ? 'Access-controlled data center technical floor with raised flooring'
+                    : 'Zutrittsgesicherter Rechenzentrums-Technikbereich mit Doppelboden',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC1-CORE',
+                'parent'      => 'FRA-DC1-UG',
+                'type'        => 'room',
+                'code'        => 'FRA-DC1-CORE',
+                'name'        => $isEn ? 'Core Server Room' : 'Serverraum Core',
+                'description' => $isEn
+                    ? 'Core network, virtualization cluster, and directory services (Racks 02–11)'
+                    : 'Core-Netzwerk, Virtualisierungs-Cluster und Verzeichnisdienste (Racks 02–11)',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC1-APP',
+                'parent'      => 'FRA-DC1-UG',
+                'type'        => 'room',
+                'code'        => 'FRA-DC1-APP',
+                'name'        => $isEn ? 'App & DB Server Room' : 'Serverraum Applikationen & DB',
+                'description' => $isEn
+                    ? 'Production applications, ERP middleware, and database clusters (Racks 12–14)'
+                    : 'Produktiv-Applikationen, ERP-Middleware und Datenbank-Cluster (Racks 12–14)',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC1-DMZ',
+                'parent'      => 'FRA-DC1-UG',
+                'type'        => 'room',
+                'code'        => 'FRA-DC1-DMZ',
+                'name'        => $isEn ? 'DMZ Security Zone' : 'DMZ-Sicherheitszone',
+                'description' => $isEn
+                    ? 'Physically segregated perimeter zone for firewall, VPN, and reverse proxy'
+                    : 'Physisch getrennte Perimetersicherheitszone für Firewall, VPN & Reverse Proxy',
+                'sort_order'  => 30,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-B',
+                'parent'      => 'FRA',
+                'type'        => 'building',
+                'code'        => 'FRA-B',
+                'name'        => $isEn ? 'Building B – Operations & Storage' : 'Gebäude B – Technik & Lager',
+                'description' => $isEn
+                    ? 'Annex building for hardware storage, receiving, and decommissioned asset quarantine'
+                    : 'Nebengebäude für Hardware-Lagerung, Wareneingang und Altgeräte-Quarantäne',
+                'sort_order'  => 30,
+                'is_active'   => true,
+            ],
+            // Praxisbeispiel: Räume direkt unter Gebäude (ohne Zwischengeschoss) inkl. 1 inaktivem Raum
+            [
+                'key'         => 'FRA-B-LAG',
+                'parent'      => 'FRA-B',
+                'type'        => 'room',
+                'code'        => 'FRA-B-LAG',
+                'name'        => $isEn ? 'Hardware & Archive Storage' : 'Hardware- & Altgerätelager',
+                'description' => $isEn
+                    ? 'Secured IT storage room for spare hardware and decommissioned legacy equipment'
+                    : 'Gesichertes IT-Lager für Ersatzhardware und ausgemusterte Altbestände',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-B-ALT',
+                'parent'      => 'FRA-B',
+                'type'        => 'room',
+                'code'        => 'FRA-B-ALT',
+                'name'        => $isEn ? 'Training Room East (Renovation)' : 'Schulungsraum Ost (Umbau)',
+                'description' => $isEn
+                    ? 'Temporarily deactivated due to renovation'
+                    : 'Vorübergehend wegen Umbauarbeiten deaktiviert',
+                'sort_order'  => 90,
+                'is_active'   => false,
+            ],
+            // Praxisbeispiel: Raum direkt unter Standort (ohne Gebäude/Etage)
+            [
+                'key'         => 'FRA-PF',
+                'parent'      => 'FRA',
+                'type'        => 'room',
+                'code'        => 'FRA-PF',
+                'name'        => $isEn ? 'Gatehouse & Security' : 'Pforte & Werkschutz',
+                'description' => $isEn
+                    ? 'Campus gate access control and key management lodge'
+                    : 'Zufahrtskontrolle und Schlüsselausgabe direkt am Campus-Eingang',
+                'sort_order'  => 90,
+                'is_active'   => true,
+            ],
+
+            // --- Standort 2: Ausweichrechenzentrum Frankfurt-Ost (DR) ---
+            [
+                'key'         => 'FRA-DR',
+                'parent'      => null,
+                'type'        => 'site',
+                'code'        => 'FRA-DR',
+                'name'        => $isEn ? 'Frankfurt East Site (DR)' : 'Standort Frankfurt-Ost (DR)',
+                'description' => $isEn
+                    ? 'Geo-redundant failover site for backups, replication, and disaster recovery'
+                    : 'Georedundanter Ausweichstandort für Backup, Replikation und Disaster Recovery',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC2',
+                'parent'      => 'FRA-DR',
+                'type'        => 'building',
+                'code'        => 'FRA-DC2',
+                'name'        => $isEn ? 'DC-Frankfurt-2' : 'RZ-Frankfurt-2',
+                'description' => $isEn
+                    ? 'External colocation data center in Frankfurt East'
+                    : 'Externes Colocation-Rechenzentrum im Frankfurter Osten',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC2-EG',
+                'parent'      => 'FRA-DC2',
+                'type'        => 'floor',
+                'code'        => 'FRA-DC2-EG',
+                'name'        => $isEn ? 'Ground Floor (Colocation)' : 'Erdgeschoss (Colocation)',
+                'description' => $isEn
+                    ? 'Secured colocation floor with biometric access control'
+                    : 'Gesicherter Colocation-Bereich mit biometrischer Zugangskontrolle',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'FRA-DC2-R04',
+                'parent'      => 'FRA-DC2-EG',
+                'type'        => 'room',
+                'code'        => 'FRA-DC2-R04',
+                'name'        => $isEn ? 'DR Cage / Rack 04' : 'Sicherheitskäfig DR / Rack 04',
+                'description' => $isEn
+                    ? 'Access-controlled DR cage for backup storage and standby databases'
+                    : 'Zutrittsgeschützter DR-Käfig für Backup-Storage und Standby-Datenbanken',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+
+            // --- Standort 3: Niederlassung München ---
+            [
+                'key'         => 'MUC',
+                'parent'      => null,
+                'type'        => 'site',
+                'code'        => 'MUC',
+                'name'        => $isEn ? 'Munich Branch' : 'Niederlassung München',
+                'description' => $isEn
+                    ? 'Southern Germany branch office for sales, internal audit, and project teams'
+                    : 'Süddeutsche Niederlassung für Vertrieb, Revision und Projektteams',
+                'sort_order'  => 30,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'MUC-S',
+                'parent'      => 'MUC',
+                'type'        => 'building',
+                'code'        => 'MUC-S',
+                'name'        => $isEn ? 'South Office Building' : 'Bürogebäude Süd',
+                'description' => $isEn
+                    ? 'Office building at Munich East campus'
+                    : 'Bürogebäude am Standort München-Ost',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'MUC-S-1OG',
+                'parent'      => 'MUC-S',
+                'type'        => 'floor',
+                'code'        => 'MUC-S-1OG',
+                'name'        => $isEn ? '1st Floor' : '1. OG',
+                'description' => $isEn
+                    ? 'Internal audit, compliance, and meeting rooms'
+                    : 'Interne Revision, Compliance und Besprechungsräume',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'MUC-S-105',
+                'parent'      => 'MUC-S-1OG',
+                'type'        => 'room',
+                'code'        => 'MUC-S-105',
+                'name'        => $isEn ? 'Office 1.05 (Internal Audit)' : 'Büro 1.05 (Interne Revision)',
+                'description' => $isEn
+                    ? 'Workstations for internal audit and compliance reviews'
+                    : 'Arbeitsplätze für Interne Revision und Compliance-Prüfungen',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'MUC-S-110',
+                'parent'      => 'MUC-S-1OG',
+                'type'        => 'room',
+                'code'        => 'MUC-S-110',
+                'name'        => $isEn ? 'Meeting Room Isar' : 'Besprechungsraum Isar',
+                'description' => $isEn
+                    ? 'Client and project meeting room (up to 8 people)'
+                    : 'Kunden- und Projektbesprechungsraum (bis 8 Personen)',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'MUC-S-2OG',
+                'parent'      => 'MUC-S',
+                'type'        => 'floor',
+                'code'        => 'MUC-S-2OG',
+                'name'        => $isEn ? '2nd Floor' : '2. OG',
+                'description' => $isEn
+                    ? 'Regional sales and local network infrastructure'
+                    : 'Regionalvertrieb und lokale Netzwerkinfrastruktur',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'MUC-S-201',
+                'parent'      => 'MUC-S-2OG',
+                'type'        => 'room',
+                'code'        => 'MUC-S-201',
+                'name'        => $isEn ? 'Open-Plan Sales Office' : 'Großraumbüro Vertrieb',
+                'description' => $isEn
+                    ? 'Flexible desk-sharing workstations for regional sales'
+                    : 'Flexible Desk-Sharing-Arbeitsplätze für den Regionalvertrieb',
+                'sort_order'  => 10,
+                'is_active'   => true,
+            ],
+            [
+                'key'         => 'MUC-S-NET',
+                'parent'      => 'MUC-S-2OG',
+                'type'        => 'room',
+                'code'        => 'MUC-S-NET',
+                'name'        => $isEn ? 'Munich Network Closet' : 'Netzwerkknoten München',
+                'description' => $isEn
+                    ? 'Floor distribution rack, WAN uplink, and local Wi-Fi controller'
+                    : 'Etagenverteiler, WAN-Anbindung und lokaler WLAN-Controller',
+                'sort_order'  => 20,
+                'is_active'   => true,
+            ],
+        ];
+
+        $existingById = [];
+        $existingByCode = [];
+        $existingByParentName = [];
+
+        try {
+            $stmtExisting = $pdo->query("SELECT `id`, `parent_id`, `code`, `name` FROM `locations`");
+            $rows = $stmtExisting !== false ? $stmtExisting->fetchAll(PDO::FETCH_ASSOC) : [];
+            if (is_array($rows)) {
+                foreach ($rows as $row) {
+                    $id = (int) ($row['id'] ?? 0);
+                    if ($id <= 0) {
+                        continue;
+                    }
+                    $pid = isset($row['parent_id']) && $row['parent_id'] !== null && (int) $row['parent_id'] > 0
+                        ? (int) $row['parent_id']
+                        : 0;
+                    $name = trim((string) ($row['name'] ?? ''));
+                    $code = isset($row['code']) ? strtoupper(trim((string) $row['code'])) : '';
+
+                    $existingById[$id] = ['id' => $id, 'parent_id' => $pid, 'name' => $name];
+                    if ($code !== '') {
+                        $existingByCode[$code] = $id;
+                    }
+                    if ($name !== '') {
+                        $existingByParentName[$pid . '|' . $toLower($name)] = $id;
+                    }
+                }
+            }
+        } catch (Throwable) {
+            // Tolerieren falls Minimal-/Mock-Schema
+        }
+
+        $resolveFullPath = static function (int $id) use (&$existingById, $pathSep): string {
+            $segments = [];
+            $visited = [];
+            $cursor = $id;
+            while ($cursor > 0 && isset($existingById[$cursor]) && !isset($visited[$cursor])) {
+                $visited[$cursor] = true;
+                array_unshift($segments, $existingById[$cursor]['name']);
+                $cursor = $existingById[$cursor]['parent_id'];
+            }
+            return implode($pathSep, $segments);
+        };
+
+        $stmtInsertLoc = $pdo->prepare("
+            INSERT INTO `locations` (
+                `parent_id`, `type`, `name`, `code`, `description`, `sort_order`, `is_active`, `created_at`, `updated_at`
+            ) VALUES (
+                :parent_id, :type, :name, :code, :description, :sort_order, :is_active, :created_at, :updated_at
+            )
+        ");
+
+        $resolved = [];
+        $createdLocations = 0;
+
+        foreach ($locationDefinitions as $def) {
+            $parentId = null;
+            if ($def['parent'] !== null) {
+                if (!isset($resolved[$def['parent']])) {
+                    continue;
+                }
+                $parentId = (int) $resolved[$def['parent']]['id'];
+            }
+            $parentKey = $parentId ?? 0;
+            $codeKey = strtoupper(trim($def['code']));
+            $siblingKey = $parentKey . '|' . $toLower(trim($def['name']));
+
+            $existingId = $existingByCode[$codeKey] ?? ($existingByParentName[$siblingKey] ?? null);
+            if ($existingId !== null && $existingId > 0) {
+                $resolved[$def['key']] = [
+                    'id'        => $existingId,
+                    'full_path' => $resolveFullPath($existingId),
+                ];
+                continue;
+            }
+
+            $stmtInsertLoc->execute([
+                ':parent_id'   => $parentId,
+                ':type'        => $def['type'],
+                ':name'        => $def['name'],
+                ':code'        => $def['code'],
+                ':description' => $def['description'],
+                ':sort_order'  => $def['sort_order'],
+                ':is_active'   => $def['is_active'] ? 1 : 0,
+                ':created_at'  => $nowUtcStr,
+                ':updated_at'  => $nowUtcStr,
+            ]);
+            $newId = (int) $pdo->lastInsertId();
+            if ($newId <= 0) {
+                continue;
+            }
+
+            $existingById[$newId] = ['id' => $newId, 'parent_id' => $parentKey, 'name' => $def['name']];
+            $existingByCode[$codeKey] = $newId;
+            $existingByParentName[$siblingKey] = $newId;
+
+            $resolved[$def['key']] = [
+                'id'        => $newId,
+                'full_path' => $resolveFullPath($newId),
+            ];
+            $stats['locations']++;
+            $createdLocations++;
+        }
+
+        // Demo-Benutzerkonten idempotent mit realistischen Arbeitsplatz-Standorten verknüpfen (nur wo noch NULL)
+        if ($resolved !== [] && self::columnExists($pdo, 'users', 'location_id')) {
+            $userLocationAssignments = [
+                'admin'     => 'FRA-A-201',
+                'admin2'    => 'FRA-A-201',
+                'teamlead'  => 'FRA-A-204',
+                'agent'     => 'FRA-A-204',
+                'approver'  => 'FRA-A-301',
+                'requester' => 'FRA-A-312',
+                'revisor'   => 'MUC-S-105',
+            ];
+            try {
+                $stmtAssignUserLoc = $pdo->prepare("
+                    UPDATE `users`
+                    SET `location_id` = :location_id
+                    WHERE `username` = :username AND `location_id` IS NULL
+                ");
+                foreach ($userLocationAssignments as $username => $locKey) {
+                    if (!isset($resolved[$locKey])) {
+                        continue;
+                    }
+                    $stmtAssignUserLoc->execute([
+                        ':location_id' => $resolved[$locKey]['id'],
+                        ':username'    => $username,
+                    ]);
+                }
+            } catch (Throwable) {
+                // Nicht-blockierend bei Minimal-/Mock-Schema
+            }
+        }
+
+        if ($createdLocations > 0) {
+            $log($isEn
+                ? "[OK] {$createdLocations} hierarchical locations (sites, buildings, floors, rooms) created."
+                : "[OK] {$createdLocations} hierarchische Standorte (Standorte, Gebäude, Etagen, Räume) angelegt.");
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Kürzt aufgelöste Standortpfade portabel auf das 150-Zeichen-Limit von `configuration_items.location`.
+     */
+    private static function truncateSeedLocationPath(string $fullPath): string
+    {
+        return function_exists('mb_substr')
+            ? mb_substr($fullPath, 0, 150, 'UTF-8')
+            : substr($fullPath, 0, 150);
+    }
+
+    /**
      * Legt ein realitätsnahes CMDB-Inventar über alle 6 CI-Typen und 4 Lebenszyklus-Status
      * sowie eine mehrstufige Abhängigkeits-Topologie (alle 5 Relationstypen) idempotent an.
      *
      * @param callable(string): void $log
      * @param array<string, int> $stats
+     * @param array<string, array{id: int, full_path: string}> $locationMap
      */
-    private static function seedCmdbDemoData(PDO $pdo, string $locale, callable $log, array &$stats): void
+    private static function seedCmdbDemoData(PDO $pdo, string $locale, callable $log, array &$stats, array $locationMap = []): void
     {
         if (!self::tableExists($pdo, 'configuration_items')) {
             return;
@@ -3020,6 +3610,7 @@ final class DatabaseSeeder
             && self::columnExists($pdo, 'configuration_items', 'barcode_data')
             && self::columnExists($pdo, 'configuration_items', 'last_discovery_sync_at')
             && self::columnExists($pdo, 'configuration_items', 'discovery_source');
+        $hasLocationIdCol = $locationMap !== [] && self::columnExists($pdo, 'configuration_items', 'location_id');
 
         $ciDefinitions = [
             // --- Netzwerk & Sicherheit (network) ---
@@ -3029,6 +3620,7 @@ final class DatabaseSeeder
                 'type'             => 'network',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-CORE',
                 'location'         => "{$dc1} / Core Rack",
                 'ip_address'       => '10.100.0.1',
                 'asset_tag'        => 'AST-NET-001',
@@ -3048,6 +3640,7 @@ final class DatabaseSeeder
                 'type'             => 'network',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-CORE',
                 'location'         => "{$dc1} / Core Rack",
                 'ip_address'       => '10.100.0.2',
                 'asset_tag'        => 'AST-NET-002',
@@ -3067,6 +3660,7 @@ final class DatabaseSeeder
                 'type'             => 'network',
                 'status'           => 'operational',
                 'owner_id'         => $teamleadId,
+                'location_key'     => 'FRA-DC1-DMZ',
                 'location'         => 'DMZ Frankfurt / Rack 01',
                 'ip_address'       => '198.51.100.1',
                 'asset_tag'        => 'AST-NET-011',
@@ -3086,6 +3680,7 @@ final class DatabaseSeeder
                 'type'             => 'network',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-DMZ',
                 'location'         => 'DMZ Frankfurt',
                 'ip_address'       => '203.0.113.10',
                 'asset_tag'        => 'AST-NET-010',
@@ -3108,6 +3703,7 @@ final class DatabaseSeeder
                 'type'             => 'server',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-CORE',
                 'location'         => "{$dc1} / Rack 10",
                 'ip_address'       => '10.100.1.10',
                 'asset_tag'        => 'AST-SRV-010',
@@ -3128,6 +3724,7 @@ final class DatabaseSeeder
                 'type'             => 'server',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-CORE',
                 'location'         => "{$dc1} / Rack 10",
                 'ip_address'       => '10.100.1.11',
                 'asset_tag'        => 'AST-SRV-011',
@@ -3148,6 +3745,7 @@ final class DatabaseSeeder
                 'type'             => 'server',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-APP',
                 'location'         => "{$dc1} / Rack 12",
                 'ip_address'       => '10.100.1.15',
                 'asset_tag'        => 'AST-SRV-001',
@@ -3168,6 +3766,7 @@ final class DatabaseSeeder
                 'type'             => 'server',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-DMZ',
                 'location'         => 'DMZ Frankfurt / Rack 02',
                 'ip_address'       => '10.100.1.20',
                 'asset_tag'        => 'AST-SRV-020',
@@ -3188,6 +3787,7 @@ final class DatabaseSeeder
                 'type'             => 'server',
                 'status'           => 'maintenance',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC2-R04',
                 'location'         => "{$dc2} / Rack 04",
                 'ip_address'       => '10.100.3.10',
                 'asset_tag'        => 'AST-SRV-030',
@@ -3208,6 +3808,7 @@ final class DatabaseSeeder
                 'type'             => 'server',
                 'status'           => 'decommissioned',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-B-LAG',
                 'location'         => $isEn ? 'Storage Room Frankfurt' : 'Lager Frankfurt',
                 'ip_address'       => '10.100.9.99',
                 'asset_tag'        => 'AST-SRV-099',
@@ -3230,6 +3831,7 @@ final class DatabaseSeeder
                 'type'             => 'database',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC1-APP',
                 'location'         => "{$dc1} / Rack 14",
                 'ip_address'       => '10.100.2.10',
                 'asset_tag'        => 'AST-DB-001',
@@ -3250,6 +3852,7 @@ final class DatabaseSeeder
                 'type'             => 'database',
                 'status'           => 'degraded',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-DC2-R04',
                 'location'         => "{$dc2} / Rack 04",
                 'ip_address'       => '10.100.2.11',
                 'asset_tag'        => 'AST-DB-002',
@@ -3270,6 +3873,7 @@ final class DatabaseSeeder
                 'type'             => 'database',
                 'status'           => 'operational',
                 'owner_id'         => $teamleadId,
+                'location_key'     => 'FRA-DC1-APP',
                 'location'         => "{$dc1} / Rack 14",
                 'ip_address'       => '10.100.2.20',
                 'asset_tag'        => 'AST-DB-003',
@@ -3291,6 +3895,7 @@ final class DatabaseSeeder
                 'type'             => 'software',
                 'status'           => 'operational',
                 'owner_id'         => $agentId,
+                'location_key'     => 'FRA-DC1-APP',
                 'location'         => "{$dc1} / Rack 12",
                 'ip_address'       => '10.100.1.16',
                 'asset_tag'        => null,
@@ -3310,6 +3915,7 @@ final class DatabaseSeeder
                 'type'             => 'software',
                 'status'           => 'operational',
                 'owner_id'         => $teamleadId,
+                'location_key'     => 'FRA-DC1-APP',
                 'location'         => "{$dc1} / Rack 12",
                 'ip_address'       => '10.100.1.25',
                 'asset_tag'        => null,
@@ -3329,6 +3935,7 @@ final class DatabaseSeeder
                 'type'             => 'software',
                 'status'           => 'operational',
                 'owner_id'         => $agentId,
+                'location_key'     => 'FRA-DC1-CORE',
                 'location'         => "{$dc1} / Rack 11",
                 'ip_address'       => '10.100.1.30',
                 'asset_tag'        => null,
@@ -3342,13 +3949,14 @@ final class DatabaseSeeder
                 ],
             ],
 
-            // --- Cloud-Dienste (cloud_service) ---
+            // --- Cloud-Dienste (cloud_service, bewusst Freitext-Standort ohne physische location_id) ---
             [
                 'ci_number'        => 'CI-CLD-001',
                 'name'             => 'Microsoft 365 & Exchange Online',
                 'type'             => 'cloud_service',
                 'status'           => 'operational',
                 'owner_id'         => $teamleadId,
+                'location_key'     => null,
                 'location'         => 'Microsoft Cloud Germany (Frankfurt)',
                 'ip_address'       => null,
                 'asset_tag'        => null,
@@ -3368,6 +3976,7 @@ final class DatabaseSeeder
                 'type'             => 'cloud_service',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => null,
                 'location'         => 'Microsoft Cloud EU',
                 'ip_address'       => null,
                 'asset_tag'        => null,
@@ -3391,6 +4000,7 @@ final class DatabaseSeeder
                 'type'             => 'workstation',
                 'status'           => 'operational',
                 'owner_id'         => $agentId,
+                'location_key'     => 'FRA-A-312',
                 'location'         => $isEn ? "{$hq} / Office 3.12" : "{$hq} / Büro 3.12",
                 'ip_address'       => '10.100.50.42',
                 'asset_tag'        => 'AST-WKS-101',
@@ -3412,6 +4022,7 @@ final class DatabaseSeeder
                 'type'             => 'workstation',
                 'status'           => 'operational',
                 'owner_id'         => $adminId,
+                'location_key'     => 'FRA-A-204',
                 'location'         => $isEn ? "{$hq} / Office 2.04" : "{$hq} / Büro 2.04",
                 'ip_address'       => '10.100.50.15',
                 'asset_tag'        => 'AST-WKS-102',
@@ -3459,16 +4070,32 @@ final class DatabaseSeeder
                 WHERE `id` = :id AND `asset_tag` IS NULL
             ")
             : null;
+        $stmtLinkCiLocation = $hasLocationIdCol
+            ? $pdo->prepare("
+                UPDATE `configuration_items`
+                SET `location_id` = :location_id, `location` = :location
+                WHERE `id` = :id AND `location_id` IS NULL
+            ")
+            : null;
 
         $ciIdMap = [];
         $createdCis = 0;
 
         foreach ($ciDefinitions as $ci) {
+            $locKey = $ci['location_key'] ?? null;
+            $locEntry = ($hasLocationIdCol && is_string($locKey) && isset($locationMap[$locKey]))
+                ? $locationMap[$locKey]
+                : null;
+            $effectiveLocationText = $locEntry !== null
+                ? self::truncateSeedLocationPath((string) $locEntry['full_path'])
+                : (string) $ci['location'];
+
             $stmtFindCi->execute([':ci_number' => $ci['ci_number']]);
             $existingId = $stmtFindCi->fetchColumn();
 
             if ($existingId !== false && $existingId !== null && (int) $existingId > 0) {
-                $ciIdMap[$ci['ci_number']] = (int) $existingId;
+                $ciId = (int) $existingId;
+                $ciIdMap[$ci['ci_number']] = $ciId;
                 // Bei Upgrade einer bereits geseedeten Dev-DB fehlende Asset-Tags/Barcodes vorsichtig nachziehen
                 if ($hasDiscoveryCols && $ci['asset_tag'] !== null && $stmtCheckTag !== null && $stmtBackfillTag !== null) {
                     try {
@@ -3479,9 +4106,21 @@ final class DatabaseSeeder
                                 ':barcode_data'     => $ci['barcode_data'],
                                 ':discovery_source' => $ci['discovery_source'],
                                 ':last_sync'        => $ci['last_sync'],
-                                ':id'               => (int) $existingId,
+                                ':id'               => $ciId,
                             ]);
                         }
+                    } catch (Throwable) {
+                        // Nicht-blockierend bei Minimal-/Mock-Schema
+                    }
+                }
+                // Ebenso fehlende strukturierte Standort-Verknüpfung vorsichtig nachziehen (überschreibt keine manuellen Werte)
+                if ($stmtLinkCiLocation !== null && $locEntry !== null) {
+                    try {
+                        $stmtLinkCiLocation->execute([
+                            ':location_id' => $locEntry['id'],
+                            ':location'    => $effectiveLocationText,
+                            ':id'          => $ciId,
+                        ]);
                     } catch (Throwable) {
                         // Nicht-blockierend bei Minimal-/Mock-Schema
                     }
@@ -3495,7 +4134,7 @@ final class DatabaseSeeder
                 ':type'       => $ci['type'],
                 ':status'     => $ci['status'],
                 ':owner_id'   => $ci['owner_id'],
-                ':location'   => $ci['location'],
+                ':location'   => $effectiveLocationText,
                 ':ip_address' => $ci['ip_address'],
                 ':attributes' => json_encode($ci['attributes'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                 ':created_at' => $nowUtcStr,
@@ -3508,7 +4147,19 @@ final class DatabaseSeeder
             }
 
             $stmtInsertCi->execute($params);
-            $ciIdMap[$ci['ci_number']] = (int) $pdo->lastInsertId();
+            $newCiId = (int) $pdo->lastInsertId();
+            $ciIdMap[$ci['ci_number']] = $newCiId;
+            if ($stmtLinkCiLocation !== null && $locEntry !== null && $newCiId > 0) {
+                try {
+                    $stmtLinkCiLocation->execute([
+                        ':location_id' => $locEntry['id'],
+                        ':location'    => $effectiveLocationText,
+                        ':id'          => $newCiId,
+                    ]);
+                } catch (Throwable) {
+                    // Nicht-blockierend bei Minimal-/Mock-Schema
+                }
+            }
             $stats['cmdb_cis']++;
             $createdCis++;
         }
@@ -3569,14 +4220,41 @@ final class DatabaseSeeder
 
     /**
      * Verknüpft die durch IrmSeeder angelegten Fach- und Identitäts-CIs (AD, SAP, Jira, Personio)
-     * idempotent mit der Kern-Infrastruktur-Topologie.
+     * idempotent mit der Standortstruktur (On-Premise-AD) sowie der Kern-Infrastruktur-Topologie.
      *
      * @param callable(string): void $log
      * @param array<string, int> $stats
+     * @param array<string, array{id: int, full_path: string}> $locationMap
      */
-    private static function seedCmdbPostIrmRelationships(PDO $pdo, string $locale, callable $log, array &$stats): void
+    private static function seedCmdbPostIrmRelationships(PDO $pdo, string $locale, callable $log, array &$stats, array $locationMap = []): void
     {
-        if (!self::tableExists($pdo, 'configuration_items') || !self::tableExists($pdo, 'ci_relationships')) {
+        if (!self::tableExists($pdo, 'configuration_items')) {
+            return;
+        }
+
+        // On-Premise-IRM-CI (Active Directory) mit strukturiertem Serverraum-Standort verknüpfen (nur wo location_id IS NULL)
+        if (isset($locationMap['FRA-DC1-CORE']) && self::columnExists($pdo, 'configuration_items', 'location_id')) {
+            try {
+                $stmtFindAd = $pdo->prepare("SELECT `id` FROM `configuration_items` WHERE `ci_number` = :ci_number LIMIT 1");
+                $stmtFindAd->execute([':ci_number' => 'CI-DIR-AD']);
+                $adCiId = $stmtFindAd->fetchColumn();
+                if ($adCiId !== false && $adCiId !== null && (int) $adCiId > 0) {
+                    $pdo->prepare("
+                        UPDATE `configuration_items`
+                        SET `location_id` = :location_id, `location` = :location
+                        WHERE `id` = :id AND `location_id` IS NULL
+                    ")->execute([
+                        ':location_id' => $locationMap['FRA-DC1-CORE']['id'],
+                        ':location'    => self::truncateSeedLocationPath((string) $locationMap['FRA-DC1-CORE']['full_path']),
+                        ':id'          => (int) $adCiId,
+                    ]);
+                }
+            } catch (Throwable) {
+                // Nicht-blockierend bei Minimal-/Mock-Schema
+            }
+        }
+
+        if (!self::tableExists($pdo, 'ci_relationships')) {
             return;
         }
 

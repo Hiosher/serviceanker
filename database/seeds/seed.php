@@ -13,6 +13,7 @@ declare(strict_types=1);
  * 2. Vollständig mit Testdaten (--with-test-data):
  *    - Alle Core-Daten PLUS
  *    - Test-Benutzer für alle Rollen
+ *    - Hierarchische Standorte & Räume (Locations) inkl. Benutzer- & Asset-Verknüpfung
  *    - Beispiel-Tickets (Incident & Request) inkl. Notizen & SLA
  *    - CMDB-Assets & Relationen
  *    - KEDB & Wissensdatenbank-Artikel
@@ -82,7 +83,7 @@ if (isset($options['help']) || isset($options['h'])) {
     echo "  --core-only          Nur 6 ITIL-Standardrollen, Berechtigungen und" . PHP_EOL;
     echo "                       zwei System-Admin-Konten (4AP) einspielen (Produktivbetrieb)." . PHP_EOL;
     echo "  --with-test-data     Zusätzliche Testdaten einspielen (Test-Benutzer," . PHP_EOL;
-    echo "                       Beispiel-Tickets, CMDB-Assets, KEDB & IRM)." . PHP_EOL;
+    echo "                       Standorte & Räume, Beispiel-Tickets, CMDB-Assets, KEDB & IRM)." . PHP_EOL;
     echo "  --locale=de|en       Initialsprache für Core- & Demo-Seed-Daten (Standard: APP_LOCALE / de)." . PHP_EOL;
     echo "  --admin-password=PW  Initialpasswort für den Admin-Account festlegen." . PHP_EOL;
     echo "  --help, -h           Zeigt diese Hilfe an." . PHP_EOL . PHP_EOL;

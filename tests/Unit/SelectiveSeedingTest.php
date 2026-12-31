@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Core\Autoloader;
+use App\Enums\LocationType;
 use App\Repositories\CiTopologyRepository;
 use App\Repositories\CmdbRepository;
+use App\Repositories\LocationRepository;
 use App\Services\CiTopologyService;
 use Database\Seeds\DatabaseSeeder;
 use PDO;
@@ -81,6 +83,9 @@ final class SelectiveSeedingTest
         $this->assertSame(4, count($mockPdo->slaProfiles), 'Core-Modus: 4 Standard-SLA-Profile');
 
         // 6. Testdaten dürfen NICHT existieren!
+        $this->assertSame(0, count($mockPdo->locations), 'Core-Modus: Keine Demo-Standorte (Locations)');
+        $this->assertSame(0, $stats['locations'], 'Core-Modus: Statistik meldet 0 angelegte Locations');
+        $this->assertSame(null, $mockPdo->users['admin']['location_id'] ?? null, 'Core-Modus: admin hat keine Demo-location_id');
         $this->assertSame(0, count($mockPdo->tickets), 'Core-Modus: Keine Beispiel-Tickets');
         $this->assertSame(0, count($mockPdo->ticketComments), 'Core-Modus: Keine Ticket-Kommentare');
         $this->assertSame(0, count($mockPdo->cis), 'Core-Modus: Keine CMDB-Assets');
@@ -132,6 +137,64 @@ final class SelectiveSeedingTest
         $this->assertTrue(isset($mockPdo->tickets['SRQ-2026-00002']), 'SRQ-2026-00002 vorhanden');
         $this->assertSame(3, count($mockPdo->ticketComments), 'Testdaten-Modus: 3 Kommentare');
 
+        // 2b. Hierarchische Standorte (Locations, F-126) inkl. Benutzer- & CI-Verknüpfung
+        $this->assertSame(33, count($mockPdo->locations), 'Testdaten-Modus: 33 hierarchische Standorte angelegt');
+        $this->assertSame(33, $stats['locations'], 'Testdaten-Modus: Statistik meldet 33 neue Locations');
+
+        $locationRepo = new LocationRepository($mockPdo);
+        $treeAll = $locationRepo->findAllTree(onlyActive: false, includeUsageCounts: true);
+        $treeActive = $locationRepo->findAllTree(onlyActive: true, includeUsageCounts: true);
+        $this->assertSame(33, count($treeAll), 'LocationRepository liefert vollständigen 33-Knoten-Baum ohne Waisen');
+        $this->assertSame(32, count($treeActive), 'LocationRepository filtert 1 inaktiven Raum (FRA-B-ALT) aus aktiver Sicht');
+
+        $byCode = [];
+        $byId = [];
+        $typeCounts = ['site' => 0, 'building' => 0, 'floor' => 0, 'room' => 0];
+        $totalUserCount = 0;
+        $totalCiCount = 0;
+        foreach ($treeAll as $loc) {
+            $byCode[$loc->code ?? ''] = $loc;
+            $byId[$loc->id] = $loc;
+            $typeCounts[$loc->type->value]++;
+            $totalUserCount += $loc->userCount;
+            $totalCiCount += $loc->ciCount;
+            $this->assertTrue(strlen($loc->fullPath) > 0 && strlen($loc->fullPath) <= 150, "Standortpfad '{$loc->code}' passt in VARCHAR(150)");
+        }
+        $this->assertSame(3, $typeCounts['site'], 'Locations: 3 Standorte (Sites)');
+        $this->assertSame(5, $typeCounts['building'], 'Locations: 5 Gebäude (Buildings)');
+        $this->assertSame(7, $typeCounts['floor'], 'Locations: 7 Etagen (Floors)');
+        $this->assertSame(18, $typeCounts['room'], 'Locations: 18 Räume (Rooms)');
+        $this->assertFalse($byCode['FRA-B-ALT']->isActive ?? true, 'Locations: FRA-B-ALT ist bewusst inaktiv für Statusfilter');
+
+        foreach ($treeAll as $loc) {
+            $parentType = $loc->parentId !== null && isset($byId[$loc->parentId]) ? $byId[$loc->parentId]->type : null;
+            $this->assertTrue($loc->type->isParentTypeAllowed($parentType), "Hierarchie gültig für {$loc->code} ({$loc->type->value})");
+        }
+        // Direkte Räume unter Gebäude & unter Standort prüfen
+        $this->assertSame(LocationType::BUILDING, $byId[$byCode['FRA-B-LAG']->parentId]->type, 'FRA-B-LAG hängt direkt unter Gebäude FRA-B');
+        $this->assertSame(LocationType::SITE, $byId[$byCode['FRA-PF']->parentId]->type, 'FRA-PF hängt direkt unter Standort FRA');
+
+        // Benutzer-Standorte (alle 7 Konten verknüpft)
+        $this->assertSame(7, $totalUserCount, 'Locations: Alle 7 Demo-Benutzer mit einem Standort verknüpft');
+        $this->assertSame($byCode['FRA-A-201']->id, $mockPdo->users['admin']['location_id'] ?? null, 'admin -> Büro 2.01');
+        $this->assertSame($byCode['FRA-A-204']->id, $mockPdo->users['agent']['location_id'] ?? null, 'agent -> Büro 2.04');
+        $this->assertSame($byCode['FRA-A-312']->id, $mockPdo->users['requester']['location_id'] ?? null, 'requester -> Büro 3.12');
+        $this->assertSame($byCode['MUC-S-105']->id, $mockPdo->users['revisor']['location_id'] ?? null, 'revisor -> München Büro 1.05');
+
+        // Physische CIs verknüpft (18 Kern + CI-DIR-AD = 19), Cloud-CIs bleiben bewusst Freitext ohne location_id (5)
+        $this->assertSame(19, $totalCiCount, 'Locations: Exakt 19 On-Premise-CIs (inkl. CI-DIR-AD) strukturiert verknüpft');
+        $this->assertSame($byCode['FRA-DC1-APP']->id, $mockPdo->cis['CI-SRV-001']['location_id'] ?? null, 'CI-SRV-001 -> FRA-DC1-APP');
+        $this->assertSame($byCode['FRA-DC1-APP']->fullPath, $mockPdo->cis['CI-SRV-001']['location'] ?? '', 'CI-SRV-001 Klartextpfad synchronisiert');
+        $this->assertSame($byCode['FRA-DC1-CORE']->id, $mockPdo->cis['CI-DIR-AD']['location_id'] ?? null, 'IRM-CI CI-DIR-AD -> FRA-DC1-CORE');
+        $this->assertSame($byCode['FRA-A-312']->id, $mockPdo->cis['CI-WKS-001']['location_id'] ?? null, 'CI-WKS-001 -> Büro 3.12');
+        $this->assertSame($byCode['FRA-B-LAG']->id, $mockPdo->cis['CI-SRV-099']['location_id'] ?? null, 'CI-SRV-099 -> Lager');
+        foreach (['CI-CLD-001', 'CI-CLD-002', 'CI-APP-SAP', 'CI-APP-JIRA', 'CI-APP-HR'] as $cloudCi) {
+            $this->assertSame(null, $mockPdo->cis[$cloudCi]['location_id'] ?? null, "Cloud-CI {$cloudCi} bleibt ohne physische location_id");
+        }
+        $this->assertSame(21, count($locationRepo->findSubtreeIds($byCode['FRA']->id)), 'Teilbaum Standort Frankfurt umfasst 21 Knoten');
+        $this->assertSame(5, count($locationRepo->findSubtreeIds($byCode['FRA-DC1']->id)), 'Teilbaum RZ-Frankfurt-1 umfasst 5 Knoten');
+        $this->assertSame(8, count($locationRepo->findSubtreeIds($byCode['MUC']->id)), 'Teilbaum Niederlassung München umfasst 8 Knoten');
+
         // 3. CMDB Assets & Topologie-Beziehungen (20 Kern-CIs + 4 IRM-CIs = 24 CIs, 46 Beziehungen)
         $this->assertSame(24, count($mockPdo->cis), 'Testdaten-Modus: 24 CMDB-Assets (20 Kern + 4 IRM)');
         $this->assertSame(20, $stats['cmdb_cis'], 'Testdaten-Modus: Statistik meldet 20 neue Kern-CMDB-CIs');
@@ -176,9 +239,26 @@ final class SelectiveSeedingTest
         $mockPdo = new MockSeederPdo();
 
         DatabaseSeeder::run($mockPdo, withTestData: true);
+
+        // Manuelle Anpassung an Benutzer- und CI-Standort simulieren -> Zweitlauf darf sie NICHT überschreiben
+        $customLocId = null;
+        foreach ($mockPdo->locations as $locRow) {
+            if (($locRow['code'] ?? '') === 'MUC-S-201') {
+                $customLocId = $locRow['id'];
+                break;
+            }
+        }
+        $this->assertTrue($customLocId !== null, 'Custom-Zielstandort MUC-S-201 vorhanden');
+        $mockPdo->users['requester']['location_id'] = $customLocId;
+        $mockPdo->cis['CI-WKS-001']['location_id'] = $customLocId;
+
         $stats2 = DatabaseSeeder::run($mockPdo, withTestData: true);
 
         $this->assertSame(7, count($mockPdo->users), 'Testdaten-Idempotenz: Genau 7 Benutzer');
+        $this->assertSame(33, count($mockPdo->locations), 'Testdaten-Idempotenz: Weiterhin exakt 33 Standorte');
+        $this->assertSame(0, $stats2['locations'], 'Zweitlauf legt 0 neue Standorte an');
+        $this->assertSame($customLocId, $mockPdo->users['requester']['location_id'], 'Zweitlauf überschreibt manuell gesetzten Benutzer-Standort nicht');
+        $this->assertSame($customLocId, $mockPdo->cis['CI-WKS-001']['location_id'], 'Zweitlauf überschreibt manuell gesetzten CI-Standort nicht');
         $this->assertSame(2, count($mockPdo->tickets), 'Testdaten-Idempotenz: Genau 2 Tickets');
         $this->assertSame(24, count($mockPdo->cis), 'Testdaten-Idempotenz: Weiterhin exakt 24 CIs');
         $this->assertSame(46, count($mockPdo->ciRelationships), 'Testdaten-Idempotenz: Weiterhin exakt 46 Beziehungen');
@@ -279,11 +359,15 @@ final class SelectiveSeedingTest
         ];
 
         $stats = DatabaseSeeder::run($mockPdo, withTestData: true, adminPassword: 'TestAdminPassword2026!', logger: $silent, locale: 'de');
+        $this->assertSame(33, $stats['locations'], 'Upgrade-Lauf: 33 Standorte angelegt');
         $this->assertSame(18, $stats['cmdb_cis'], 'Upgrade-Lauf: 18 fehlende Kern-CIs ergänzt (2 bestehende erhalten)');
         $this->assertSame(45, $stats['cmdb_relationships'], 'Upgrade-Lauf: 45 fehlende Beziehungen ergänzt (1 bestehende erhalten)');
         $this->assertSame(24, count($mockPdo->cis), 'Upgrade-Lauf: Gesamtbestand 24 CIs');
         $this->assertSame(46, count($mockPdo->ciRelationships), 'Upgrade-Lauf: Gesamtbestand 46 Beziehungen');
         $this->assertSame('AST-SRV-001', $mockPdo->cis['CI-SRV-001']['asset_tag'], 'Upgrade-Lauf: Fehlendes Asset-Tag für CI-SRV-001 nachgezogen');
+        $this->assertTrue(($mockPdo->cis['CI-SRV-001']['location_id'] ?? null) !== null, 'Upgrade-Lauf: Fehlende location_id für CI-SRV-001 nachgezogen');
+        $this->assertTrue(str_contains((string) ($mockPdo->cis['CI-SRV-001']['location'] ?? ''), 'RZ-Frankfurt-1'), 'Upgrade-Lauf: Strukturierter Standortpfad für CI-SRV-001 synchronisiert');
+        $this->assertTrue(($mockPdo->users['admin']['location_id'] ?? null) !== null, 'Upgrade-Lauf: Fehlende location_id für admin nachgezogen');
     }
 
     private function testCmdbSeedingSupportsEnglishLocale(): void
@@ -294,7 +378,23 @@ final class SelectiveSeedingTest
         DatabaseSeeder::run($mockPdo, withTestData: true, adminPassword: 'TestAdminPassword2026!', logger: $silent, locale: 'en');
 
         $this->assertSame('Corporate Laptop ThinkPad T14s (Finance)', $mockPdo->cis['CI-WKS-001']['name'] ?? '', 'EN-Seeding: Englischer Workstation-Name');
-        $this->assertSame('DC-Frankfurt-1 / Rack 12', $mockPdo->cis['CI-SRV-001']['location'] ?? '', 'EN-Seeding: Englischer Rechenzentrums-Standort');
+        $this->assertSame(
+            'Frankfurt HQ › DC-Frankfurt-1 › Basement (Technical) › App & DB Server Room',
+            $mockPdo->cis['CI-SRV-001']['location'] ?? '',
+            'EN-Seeding: Englischer strukturierter Rechenzentrums-Standortpfad'
+        );
+        $this->assertSame(
+            'Frankfurt HQ › Building A – Administration › 3rd Floor › Office 3.12 (Finance)',
+            $mockPdo->cis['CI-WKS-001']['location'] ?? '',
+            'EN-Seeding: Englischer strukturierter Büro-Standortpfad'
+        );
+        $locNamesByCode = [];
+        foreach ($mockPdo->locations as $locRow) {
+            $locNamesByCode[$locRow['code']] = $locRow['name'];
+        }
+        $this->assertSame('Frankfurt HQ', $locNamesByCode['FRA'] ?? '', 'EN-Seeding: Englischer Standortname FRA');
+        $this->assertSame('Munich Branch', $locNamesByCode['MUC'] ?? '', 'EN-Seeding: Englischer Standortname MUC');
+        $this->assertSame('Training Room East (Renovation)', $locNamesByCode['FRA-B-ALT'] ?? '', 'EN-Seeding: Englischer Name inaktiver Raum');
         $this->assertTrue(str_contains((string) ($mockPdo->ciBaselines['BASE#20261001-0001']['name'] ?? ''), 'Production Baseline'), 'EN-Seeding: Englischer SACM-Baseline-Name');
     }
 
@@ -341,6 +441,7 @@ if (!class_exists('Tests\Unit\MockSeederPdo')) {
         public array $routingRules = [];
         public array $slaPauses = [];
         public array $subtasks = [];
+        public array $locations = [];
         public array $cis = [];
         public array $ciRelationships = [];
         public array $ticketAssetLinks = [];
@@ -523,7 +624,30 @@ if (!class_exists('Tests\Unit\MockSeederPdo')) {
                     'first_name'    => (string) $this->p($params, 'first_name'),
                     'last_name'     => (string) $this->p($params, 'last_name'),
                     'department'    => (string) $this->p($params, 'department'),
+                    'location_id'   => null,
                 ];
+                return;
+            }
+            if (str_contains($sql, 'UPDATE `users`') && str_contains($sql, 'SET `location_id` = :location_id') && str_contains($sql, 'WHERE `username` = :username')) {
+                $username = (string) $this->p($params, 'username');
+                if (isset($this->users[$username]) && ($this->users[$username]['location_id'] ?? null) === null) {
+                    $this->users[$username]['location_id'] = (int) $this->p($params, 'location_id');
+                }
+                return;
+            }
+            if (str_contains($sql, 'SELECT `location_id`, COUNT(*) AS `cnt`') && str_contains($sql, 'FROM `users`')) {
+                $counts = [];
+                foreach ($this->users as $u) {
+                    if (isset($u['location_id']) && $u['location_id'] !== null) {
+                        $lid = (int) $u['location_id'];
+                        $counts[$lid] = ($counts[$lid] ?? 0) + 1;
+                    }
+                }
+                $rows = [];
+                foreach ($counts as $lid => $cnt) {
+                    $rows[] = ['location_id' => $lid, 'cnt' => $cnt];
+                }
+                $lastResult = $rows;
                 return;
             }
             if (str_contains($sql, 'INSERT INTO `audit_logs`')) {
@@ -709,7 +833,63 @@ if (!class_exists('Tests\Unit\MockSeederPdo')) {
                 return;
             }
 
+            // 8b. Locations (F-126)
+            if (str_contains($sql, 'FROM `locations`') && !str_contains($sql, 'WHERE 1 = 0')) {
+                $rows = array_values($this->locations);
+                usort($rows, static function (array $a, array $b): int {
+                    return (($a['sort_order'] ?? 100) <=> ($b['sort_order'] ?? 100))
+                        ?: strcmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''))
+                        ?: (($a['id'] ?? 0) <=> ($b['id'] ?? 0));
+                });
+                $lastResult = $rows;
+                return;
+            }
+            if (str_contains($sql, 'INSERT INTO `locations`')) {
+                $this->nextId++;
+                $this->lastInsertId = $this->nextId;
+                $parentRaw = $this->p($params, 'parent_id');
+                $this->locations[$this->nextId] = [
+                    'id'          => $this->nextId,
+                    'parent_id'   => $parentRaw !== null ? (int) $parentRaw : null,
+                    'type'        => (string) $this->p($params, 'type'),
+                    'name'        => (string) $this->p($params, 'name'),
+                    'code'        => $this->p($params, 'code'),
+                    'description' => $this->p($params, 'description'),
+                    'sort_order'  => (int) ($this->p($params, 'sort_order') ?? 100),
+                    'is_active'   => (int) ($this->p($params, 'is_active') ?? 1),
+                    'created_at'  => (string) ($this->p($params, 'created_at') ?? '2026-12-31 08:00:00'),
+                    'updated_at'  => (string) ($this->p($params, 'updated_at') ?? '2026-12-31 08:00:00'),
+                ];
+                return;
+            }
+
             // 9. CMDB
+            if (str_contains($sql, 'SELECT `location_id`, COUNT(*) AS `cnt`') && str_contains($sql, 'FROM `configuration_items`')) {
+                $counts = [];
+                foreach ($this->cis as $ciRow) {
+                    if (isset($ciRow['location_id']) && $ciRow['location_id'] !== null) {
+                        $lid = (int) $ciRow['location_id'];
+                        $counts[$lid] = ($counts[$lid] ?? 0) + 1;
+                    }
+                }
+                $rows = [];
+                foreach ($counts as $lid => $cnt) {
+                    $rows[] = ['location_id' => $lid, 'cnt' => $cnt];
+                }
+                $lastResult = $rows;
+                return;
+            }
+            if (str_contains($sql, 'UPDATE `configuration_items`') && str_contains($sql, 'SET `location_id` = :location_id') && str_contains($sql, 'AND `location_id` IS NULL')) {
+                $targetId = (int) $this->p($params, 'id');
+                foreach ($this->cis as $num => $ciRow) {
+                    if ($ciRow['id'] === $targetId && ($ciRow['location_id'] ?? null) === null) {
+                        $this->cis[$num]['location_id'] = (int) $this->p($params, 'location_id');
+                        $this->cis[$num]['location'] = (string) $this->p($params, 'location');
+                        break;
+                    }
+                }
+                return;
+            }
             if (str_contains($sql, 'SELECT COUNT(*) FROM `configuration_items`')) {
                 $scalarResult = count($this->cis);
                 return;
@@ -793,6 +973,7 @@ if (!class_exists('Tests\Unit\MockSeederPdo')) {
                     'type'         => (string) $this->p($params, 'type'),
                     'status'       => (string) $this->p($params, 'status'),
                     'owner_id'     => $this->p($params, 'owner_id'),
+                    'location_id'  => null,
                     'location'     => $this->p($params, 'location'),
                     'ip_address'   => $this->p($params, 'ip_address'),
                     'attributes'   => $this->p($params, 'attributes'),
@@ -1002,6 +1183,7 @@ if (!class_exists('Tests\Unit\MockSeederStatement')) {
         private string $sql;
         private ?array $lastResult = null;
         private mixed $scalarResult = null;
+        private int $cursor = 0;
 
         public function __construct(MockSeederPdo $pdo, string $sql)
         {
@@ -1013,6 +1195,7 @@ if (!class_exists('Tests\Unit\MockSeederStatement')) {
         {
             $this->lastResult = null;
             $this->scalarResult = null;
+            $this->cursor = 0;
             $this->pdo->handleExecute($this->sql, $params, $this->scalarResult, $this->lastResult);
             return true;
         }
@@ -1036,7 +1219,8 @@ if (!class_exists('Tests\Unit\MockSeederStatement')) {
         public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
         {
             if (is_array($this->lastResult) && !empty($this->lastResult)) {
-                return reset($this->lastResult);
+                $rows = array_values($this->lastResult);
+                return $rows[$this->cursor++] ?? false;
             }
             return false;
         }
