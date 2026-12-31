@@ -12,7 +12,12 @@ namespace App\Core;
  */
 final class AppVersion
 {
-    public const SEMVER_REGEX = '/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/';
+    /**
+     * Offizielle SemVer-2.0.0-Grammatik (ohne führende Nullen bei numerischen Komponenten,
+     * strikte Pre-Release-Bezeichner gemäß §9 und optionale Build-Metadaten `+build` gemäß §10).
+     */
+    public const SEMVER_PATTERN = '(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?';
+    public const SEMVER_REGEX = '/^' . self::SEMVER_PATTERN . '$/';
     public const FALLBACK_VERSION = '0.0.0-dev';
 
     private static ?string $cachedVersion = null;
@@ -27,7 +32,8 @@ final class AppVersion
     }
 
     /**
-     * Prüft, ob eine Versionszeichenfolge striktem Semantic Versioning (X.Y.Z oder X.Y.Z-prerelease) entspricht.
+     * Prüft, ob eine Versionszeichenfolge striktem Semantic Versioning 2.0.0
+     * (`MAJOR.MINOR.PATCH`, optional `-prerelease` und `+build`) entspricht.
      */
     public static function isValidSemVer(string $version): bool
     {

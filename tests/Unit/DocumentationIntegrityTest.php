@@ -1364,13 +1364,9 @@ final class DocumentationIntegrityTest
             throw new RuntimeException('CHANGELOG.md existiert nicht.');
         }
         $changelogRaw = (string) file_get_contents($changelogPath);
-        if (!\App\Core\DocumentationHeaderValidator::hasUnreleasedChangelogSection($changelogRaw)) {
-            throw new RuntimeException('CHANGELOG.md fehlt der dauerhafte Abschnitt `## [Unreleased]`.');
-        }
-        $this->assertions++;
-        $changelogVersion = \App\Core\DocumentationHeaderValidator::extractLatestChangelogVersion($changelogRaw);
-        if ($changelogVersion !== $version) {
-            throw new RuntimeException("VERSION ({$version}) stimmt nicht mit dem obersten Release in CHANGELOG.md (" . ($changelogVersion ?? 'null') . ") überein.");
+        $changelogViolations = \App\Core\DocumentationHeaderValidator::validateChangelog($changelogRaw, $version);
+        if ($changelogViolations !== []) {
+            throw new RuntimeException('CHANGELOG.md-Validierungsfehler: ' . implode(' | ', $changelogViolations));
         }
         $this->assertions++;
 

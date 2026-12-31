@@ -1447,7 +1447,7 @@ if (!isset($installedLocales['de'])) {
     }
 }
 
-// 14. Prüfe zentrale Projektversion (VERSION <-> CHANGELOG.md) sowie einheitlichen 4-Zeilen-Kopfbereich aller verwalteten Dokumente (DE & EN)
+// 14. Prüfe zentrale SemVer-2.0.0-Projektversion (VERSION <-> CHANGELOG.md inkl. Kategorien & Vergleichslinks) sowie einheitlichen 4-Zeilen-Kopfbereich aller verwalteten Dokumente (DE & EN)
 {
     require_once $rootDir . '/app/Core/Autoloader.php';
     \App\Core\Autoloader::register($rootDir);
@@ -1457,21 +1457,15 @@ if (!isset($installedLocales['de'])) {
     $projectVersion = \App\Core\AppVersion::readFromFile($versionFile);
 
     if ($projectVersion === null) {
-        $headerViolations[] = "VERSION fehlt oder enthält keine gültige SemVer-Version (erwartet X.Y.Z)";
+        $headerViolations[] = "VERSION fehlt oder enthält keine gültige SemVer-2.0.0-Version (erwartet MAJOR.MINOR.PATCH ohne führende Nullen)";
     } else {
         $changelogPath = $rootDir . '/CHANGELOG.md';
         if (!is_file($changelogPath)) {
             $headerViolations[] = "CHANGELOG.md fehlt – Versionsabgleich mit VERSION ({$projectVersion}) nicht möglich";
         } else {
             $changelogContent = (string) file_get_contents($changelogPath);
-            if (!\App\Core\DocumentationHeaderValidator::hasUnreleasedChangelogSection($changelogContent)) {
-                $headerViolations[] = "CHANGELOG.md fehlt der Abschnitt `## [Unreleased]` für laufende Änderungen (Keep a Changelog)";
-            }
-            $changelogVersion = \App\Core\DocumentationHeaderValidator::extractLatestChangelogVersion($changelogContent);
-            if ($changelogVersion === null) {
-                $headerViolations[] = "CHANGELOG.md enthält keine gültige Release-Überschrift `## [X.Y.Z]`";
-            } elseif ($changelogVersion !== $projectVersion) {
-                $headerViolations[] = "VERSION ({$projectVersion}) stimmt nicht mit dem obersten Release in CHANGELOG.md ({$changelogVersion}) überein";
+            foreach (\App\Core\DocumentationHeaderValidator::validateChangelog($changelogContent, $projectVersion) as $changelogViolation) {
+                $headerViolations[] = $changelogViolation;
             }
         }
 
@@ -1484,12 +1478,12 @@ if (!isset($installedLocales['de'])) {
     }
 
     if (!empty($headerViolations)) {
-        $errors[] = "Verstöße gegen zentrale Projektversionierung & einheitlichen Dokumentations-Kopfbereich (VERSION / 4-Zeilen-Schema):\n  - "
+        $errors[] = "Verstöße gegen zentrale SemVer-2.0.0-Projektversionierung, CHANGELOG.md-Schema & einheitlichen Dokumentations-Kopfbereich:\n  - "
             . implode("\n  - ", array_slice($headerViolations, 0, 25))
             . (count($headerViolations) > 25 ? "\n  ... (+" . (count($headerViolations) - 25) . " weitere)" : '');
     } else {
         $managedCount = count(\App\Core\DocumentationHeaderValidator::managedDocuments());
-        echo "[OK] Projektversion ({$projectVersion}, synchron zu CHANGELOG.md) & einheitlicher 4-Zeilen-Kopfbereich inkl. Querverweisen für alle {$managedCount} verwalteten DE/EN-Dokumente verifiziert." . PHP_EOL;
+        echo "[OK] SemVer-2.0.0-Projektversion ({$projectVersion}, CHANGELOG.md inkl. Kategorien & Vergleichslinks) sowie 4-Zeilen-Kopfbereich für alle {$managedCount} verwalteten DE/EN-Dokumente verifiziert." . PHP_EOL;
         $checksPassed++;
     }
 }

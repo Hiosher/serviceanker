@@ -32,6 +32,21 @@ final class DocumentationHeaderValidator
     ];
 
     /**
+     * Kanonische Keep-a-Changelog-Kategorien (H3-Überschriften) für `CHANGELOG.md`.
+     *
+     * @var list<string>
+     */
+    public const ALLOWED_CHANGELOG_CATEGORIES = [
+        'Hinzugefügt',
+        'Geändert',
+        'Veraltet',
+        'Entfernt',
+        'Behoben',
+        'Gehärtet',
+        'Sicherheit',
+    ];
+
+    /**
      * Lebende DE-Richtlinien- und Projekt-Dokumente, die zusätzlich zu den DE/EN-Handbüchern
      * den einheitlichen 4-Zeilen-Kopfbereich samt Projektversion tragen.
      *
@@ -77,14 +92,26 @@ final class DocumentationHeaderValidator
     }
 
     /**
-     * Extrahiert die oberste veröffentlichte SemVer-Release-Überschrift (`## [X.Y.Z]`) aus `CHANGELOG.md`
-     * und ignoriert `## [Unreleased]`.
+     * Extrahiert die oberste veröffentlichte SemVer-2.0.0-Release-Überschrift (`## [X.Y.Z]`)
+     * aus `CHANGELOG.md` und ignoriert `## [Unreleased]` sowie Codeblöcke.
      */
     public static function extractLatestChangelogVersion(string $changelogContent): ?string
     {
         $normalized = str_replace(["\r\n", "\r"], "\n", $changelogContent);
-        if (preg_match('/^##\s+\[(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\]/m', $normalized, $matches) === 1) {
-            return $matches[1];
+        $inCodeFence = false;
+        $pattern = '/^##\s+\[(' . AppVersion::SEMVER_PATTERN . ')\](?:\s|$)/';
+
+        foreach (explode("\n", $normalized) as $line) {
+            if (preg_match('/^[ ]{0,3}```/', $line) === 1) {
+                $inCodeFence = !$inCodeFence;
+                continue;
+            }
+            if ($inCodeFence) {
+                continue;
+            }
+            if (preg_match($pattern, $line, $matches) === 1) {
+                return $matches[1];
+            }
         }
 
         return null;
@@ -97,6 +124,185 @@ final class DocumentationHeaderValidator
     {
         $normalized = str_replace(["\r\n", "\r"], "\n", $changelogContent);
         return preg_match('/^##\s+\[Unreleased\]\s*$/m', $normalized) === 1;
+    }
+
+    /**
+     * Validiert `CHANGELOG.md` strikt nach Semantic Versioning 2.0.0 und Keep a Changelog:
+     * - dauerhaftes `## [Unreleased]` vor allen veröffentlichten Releases
+     * - gültige SemVer-2.0.0-Release-Überschriften mit ISO-Datum in absteigender Reihenfolge
+     * - Übereinstimmung des obersten Releases mit `VERSION`
+     * - ausschließlich kanonische Keep-a-Changelog-Kategorien (`### ...`)
+     * - vollständige und konsistente HTTPS-Vergleichslinks (`[Unreleased]`, `[X.Y.Z]`)
+     *
+     * @return list<string> Liste gefundener Verstöße (leer = konform)
+     */
+    public static function validateChangelog(string $changelogContent, string $expectedVersion): array
+    {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $changelogContent);
+        $lines = explode("\n", $normalized);
+        $violations = [];
+
+        $inCodeFence = false;
+        $inVersionSection = false;
+        $currentSectionLabel = '';
+        $unreleasedCount = 0;
+        /** @var list<string> */
+        $releasedVersions = [];
+        /** @var array<string, bool> */
+        $seenVersions = [];
+        /** @var array<string, array{url: string, line: int}> */
+        $refLinks = [];
+
+        foreach ($lines as $idx => $line) {
+            $lineNo = $idx + 1;
+
+            if (preg_match('/^[ ]{0,3}```/', $line) === 1) {
+                $inCodeFence = !$inCodeFence;
+                continue;
+            }
+            if ($inCodeFence) {
+                continue;
+            }
+
+            if (preg_match('/^##\s+(.+)$/', $line, $m) === 1) {
+                $heading = trim($m[1]);
+
+                if ($heading === '[Unreleased]') {
+                    $unreleasedCount++;
+                    $inVersionSection = true;
+                    $currentSectionLabel = 'Unreleased';
+                    if ($unreleasedCount > 1) {
+                        $violations[] = "CHANGELOG.md: Zeile {$lineNo}: Doppelter Abschnitt `## [Unreleased]`";
+                    }
+                    if ($releasedVersions !== []) {
+                        $violations[] = "CHANGELOG.md: Zeile {$lineNo}: `## [Unreleased]` muss vor allen veröffentlichten Releases stehen";
+                    }
+                    continue;
+                }
+
+                if (preg_match('/^\[([^\]]+)\](.*)$/', $heading, $vm) === 1) {
+                    $verCandidate = trim($vm[1]);
+                    $rest = trim($vm[2]);
+                    $inVersionSection = true;
+                    $currentSectionLabel = $verCandidate;
+
+                    if (!AppVersion::isValidSemVer($verCandidate)) {
+                        $violations[] = "CHANGELOG.md: Zeile {$lineNo}: Ungültige SemVer-2.0.0-Version `[{$verCandidate}]` in Release-Überschrift";
+                        continue;
+                    }
+
+                    if (isset($seenVersions[$verCandidate])) {
+                        $violations[] = "CHANGELOG.md: Zeile {$lineNo}: Doppelte Release-Überschrift `## [{$verCandidate}]`";
+                    } else {
+                        $seenVersions[$verCandidate] = true;
+                        $releasedVersions[] = $verCandidate;
+                    }
+
+                    if (preg_match('/^[–-]\s*(\d{4})-(\d{2})-(\d{2})$/u', $rest, $dm) !== 1
+                        || !checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1])
+                    ) {
+                        $violations[] = "CHANGELOG.md: Zeile {$lineNo}: Release `## [{$verCandidate}]` benötigt ein gültiges ISO-Datum (`– YYYY-MM-DD`)";
+                    }
+                    continue;
+                }
+
+                $violations[] = "CHANGELOG.md: Zeile {$lineNo}: Ungültige H2-Überschrift `## {$heading}` (erwartet `## [Unreleased]` oder `## [X.Y.Z] – YYYY-MM-DD`)";
+                $inVersionSection = false;
+                continue;
+            }
+
+            if ($inVersionSection && preg_match('/^###\s+(.+)$/', $line, $cm) === 1) {
+                $category = trim($cm[1]);
+                if (!in_array($category, self::ALLOWED_CHANGELOG_CATEGORIES, true)) {
+                    $violations[] = "CHANGELOG.md: Zeile {$lineNo} (in `[{$currentSectionLabel}]`): Unzulässige Kategorie `### {$category}` (erlaubt: "
+                        . implode(', ', self::ALLOWED_CHANGELOG_CATEGORIES) . ')';
+                }
+                continue;
+            }
+
+            if (preg_match('/^[ ]{0,3}\[([^\[\]\n]+)\]:[ \t]+(\S.*)$/', $line, $lm) === 1) {
+                $label = trim($lm[1]);
+                $url = trim($lm[2]);
+                if (isset($refLinks[$label])) {
+                    $violations[] = "CHANGELOG.md: Zeile {$lineNo}: Doppelte Vergleichslink-Definition `[{$label}]:`";
+                } else {
+                    $refLinks[$label] = ['url' => $url, 'line' => $lineNo];
+                }
+            }
+        }
+
+        if ($unreleasedCount === 0) {
+            $violations[] = 'CHANGELOG.md: Fehlender dauerhafter Abschnitt `## [Unreleased]` (Keep a Changelog)';
+        }
+
+        if ($releasedVersions === []) {
+            $violations[] = 'CHANGELOG.md: Keine gültige SemVer-2.0.0-Release-Überschrift `## [X.Y.Z] – YYYY-MM-DD` gefunden';
+            return $violations;
+        }
+
+        $latestVersion = $releasedVersions[0];
+        if ($latestVersion !== $expectedVersion) {
+            $violations[] = "CHANGELOG.md: Oberstes Release (`{$latestVersion}`) stimmt nicht mit `VERSION` (`{$expectedVersion}`) überein";
+        }
+
+        // Strikte absteigende Versionsreihenfolge prüfen (Build-Metadaten gemäß SemVer §10 ignorieren)
+        $releaseCount = count($releasedVersions);
+        for ($i = 0; $i < $releaseCount - 1; $i++) {
+            $newer = preg_replace('/\+.*$/', '', $releasedVersions[$i]) ?? $releasedVersions[$i];
+            $older = preg_replace('/\+.*$/', '', $releasedVersions[$i + 1]) ?? $releasedVersions[$i + 1];
+            if (version_compare($newer, $older, '<=')) {
+                $violations[] = "CHANGELOG.md: Release-Reihenfolge nicht streng absteigend (`{$releasedVersions[$i]}` vor `{$releasedVersions[$i + 1]}`)";
+            }
+        }
+
+        // Keep-a-Changelog-Vergleichslinks am Dateiende validieren
+        $expectedLinkLabels = ['Unreleased' => true];
+        if (!isset($refLinks['Unreleased'])) {
+            $violations[] = "CHANGELOG.md: Fehlender Vergleichslink `[Unreleased]: https://.../compare/v{$latestVersion}...HEAD`";
+        } else {
+            $unreleasedUrl = $refLinks['Unreleased']['url'];
+            $expectedPattern = '#^https://[^\s]+/compare/v' . preg_quote($latestVersion, '#') . '\.\.\.HEAD$#';
+            if (preg_match($expectedPattern, $unreleasedUrl) !== 1) {
+                $violations[] = "CHANGELOG.md: Ungültiger Vergleichslink `[Unreleased]` (erwartet `https://.../compare/v{$latestVersion}...HEAD`, gefunden `{$unreleasedUrl}`)";
+            }
+        }
+
+        for ($i = 0; $i < $releaseCount; $i++) {
+            $ver = $releasedVersions[$i];
+            $expectedLinkLabels[$ver] = true;
+
+            if (!isset($refLinks[$ver])) {
+                if (isset($releasedVersions[$i + 1])) {
+                    $prev = $releasedVersions[$i + 1];
+                    $violations[] = "CHANGELOG.md: Fehlender Vergleichslink `[{$ver}]: https://.../compare/v{$prev}...v{$ver}`";
+                } else {
+                    $violations[] = "CHANGELOG.md: Fehlender Release-Link `[{$ver}]: https://.../releases/tag/v{$ver}`";
+                }
+                continue;
+            }
+
+            $url = $refLinks[$ver]['url'];
+            if (isset($releasedVersions[$i + 1])) {
+                $prev = $releasedVersions[$i + 1];
+                $pattern = '#^https://[^\s]+/compare/v' . preg_quote($prev, '#') . '\.\.\.v' . preg_quote($ver, '#') . '$#';
+                if (preg_match($pattern, $url) !== 1) {
+                    $violations[] = "CHANGELOG.md: Ungültiger Vergleichslink `[{$ver}]` (erwartet `https://.../compare/v{$prev}...v{$ver}`, gefunden `{$url}`)";
+                }
+            } else {
+                $pattern = '#^https://[^\s]+/(?:releases/tag|tree)/v' . preg_quote($ver, '#') . '$#';
+                if (preg_match($pattern, $url) !== 1) {
+                    $violations[] = "CHANGELOG.md: Ungültiger Release-Link `[{$ver}]` (erwartet `https://.../releases/tag/v{$ver}`, gefunden `{$url}`)";
+                }
+            }
+        }
+
+        foreach ($refLinks as $label => $info) {
+            if (!isset($expectedLinkLabels[$label])) {
+                $violations[] = "CHANGELOG.md: Zeile {$info['line']}: Verwaister Vergleichslink `[{$label}]:` ohne zugehörige Release-Überschrift";
+            }
+        }
+
+        return $violations;
     }
 
     /**

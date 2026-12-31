@@ -9,6 +9,12 @@ Sicherheitsaktualisierungen und Härtungsmaßnahmen werden fortlaufend auf dem H
 | `main` / aktuelles `v1.x`-Release | Unterstützt |
 | Ältere Stände | Bitte auf das aktuelle Release aktualisieren |
 
+### Sicherheits-Fixes & Semantic Versioning
+ServiceAnker folgt **Semantic Versioning 2.0.0** mit klar definierter Public API (siehe [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md), Abschnitt 12.3):
+
+- Reguläre abwärtsinkompatible Änderungen an der Public API erfolgen erst nach mindestens einer Minor-Version Deprecation-Frist und ausschließlich in einer neuen Major-Version (`X.0.0`).
+- **Notfall-Security-Ausnahme:** Ausschließlich bei akuten Sicherheitslücken oder aktiven Angriffsvektoren, bei denen ein Aufschub nicht vertretbar ist, kann ein abwärtsinkompatibler Sicherheits-Fix bereits in einem Minor- oder Patch-Release ausgeliefert werden. Jeder solche Eingriff wird in [`CHANGELOG.md`](CHANGELOG.md) zwingend mit `**BREAKING CHANGE (Security):**` sowie konkreten Upgrade- und Migrationshinweisen gekennzeichnet.
+
 ---
 
 ## Meldung von Sicherheitslücken (Responsible Disclosure)

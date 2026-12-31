@@ -78,7 +78,7 @@ ServiceAnker verfolgt eine strenge **Zero-Dependency-** und **Documentation-as-C
    # Bei neuen, umbenannten oder gelöschten Dateien:
    php bin/generate_folder_tree.php
 
-   # Bei Release-Versionsänderungen (VERSION <-> 86 verwaltete DE/EN-Dokumente):
+   # Bei Release-Versionsänderungen (VERSION <-> verwaltete DE/EN-Dokumente):
    php bin/sync_doc_version.php --check
 
    # Alle 15 Dokumentations-, GUI-, Security-, i18n-, Header-/Versions- & MkDocs-Anker-Prüfungen:
@@ -118,7 +118,24 @@ ServiceAnker unterstützt Deutsch (`de`) und Englisch (`en`) als First-Party-Spr
    ```
    Dadurch fallen noch nicht übersetzte Schlüssel automatisch auf Englisch (und erst danach auf Deutsch) zurück, ohne das strenge CI-Paritäts-Gate zu blockieren.
 3. **Domain-Dateien übersetzen:** Kopiere die gewünschten Domain-Dateien aus `lang/en/*.php` nach `lang/<locale>/` (beginnend mit `common.php`, `auth.php`, `navigation.php`, `enums.php`, `portal.php`, `tickets.php`, `js.php`).
-   - Jede PHP-Datei muss mit `declare(strict_types=1);` beginnen.
-   - Behalte alle benannten Platzhalter (`{name}`, `{count}`, `{#block}...{/block}`, `{{language}}`) exakt bei.
-   - Verwende für Pluralformen gültige ICU-Muster (`{count, plural, one {# …} other {# …}}`) und **keine** HTML-Entities (`&amp;`, `&uuml;` etc. – das Escaping erfolgt automatisch durch `_e()`).
+    - Jede PHP-Datei muss mit `declare(strict_types=1);` beginnen.
+    - Behalte alle benannten Platzhalter (`{name}`, `{count}`, `{#block}...{/block}`, `{{language}}`) exakt bei.
+    - Verwende für Pluralformen gültige ICU-Muster (`{count, plural, one {# …} other {# …}}`) und **keine** HTML-Entities (`&amp;`, `&uuml;` etc. – das Escaping erfolgt automatisch durch `_e()`).
 4. **Prüfen & einreichen:** Führe `php bin/generate_folder_tree.php && php bin/verify_docs.php && php bin/test.php` aus. Prüfung #13 validiert Platzhalter, ICU-Syntax und gibt automatisch den prozentualen Übersetzungs-Abdeckungsgrad für das neue Sprachpaket aus. Reiche den Pull Request anschließend DCO-signiert (`git commit -s`) ein.
+
+---
+
+## 6. Versionierung, Public API & Release-Policy (SemVer 2.0.0)
+
+ServiceAnker folgt **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`, optional `-prerelease`/`+build`, ohne führende Nullen) und **Keep a Changelog 1.1.0**. Die vollständige Spezifikation steht in [`docs/TECHNICAL_DOCUMENTATION.md`](docs/TECHNICAL_DOCUMENTATION.md) (Abschnitt 12.3).
+
+### Was zählt als „Public API“?
+- **Stabilitätsgarantiert (Public API):** Externe Maschinen-APIs (`/api/v1/*`, `/api/scim/*`, `/api/cmdb/external/webhook`), dokumentierte CLI-Kommandos (`bin/worker.php`, `cli/*.php`, `bin/*.php`), dokumentierte `.env.example`-Variablen, dokumentierte Docker-Compose-Defaults sowie dokumentierte PHP-/DBMS-Mindestversionen.
+- **Intern (keine Major-Pflicht):** Interne PHP-Klassen, Services, Repositories, DTOs, Enums, HTML-Views, CSS-Utilities/Design-Tokens, interne ES6-Module, sessiongebundene Web-UI-AJAX-Endpunkte und additive SQL-Migrationen.
+
+### Regeln für Pull Requests & Releases
+- **`PATCH` (`X.Y.(Z+1)`):** Nur rückwärtskompatible Bugfixes, Performance-Fixes und nicht-brechende Sicherheits-Fixes.
+- **`MINOR` (`X.(Y+1).0`):** Rückwärtskompatible Features, optionale API-/`.env`-Erweiterungen sowie Deprecation-Ankündigungen (`### Veraltet`).
+- **`MAJOR` (`(X+1).0.0`):** Reguläre Breaking Changes an der Public API – stets erst nach **mindestens 1 Minor-Release Deprecation-Frist**.
+- **Notfall-Security-Ausnahme:** Ausschließlich bei akuten Sicherheitslücken darf ein Breaking Fix direkt in einem Minor-/Patch-Release erfolgen und **muss** im Changelog als `**BREAKING CHANGE (Security):**` mit Migrationshinweis dokumentiert werden.
+- **Changelog-Format:** Verwende in [`CHANGELOG.md`](CHANGELOG.md) unter `## [Unreleased]` ausschließlich die kanonischen Kategorien `### Hinzugefügt`, `### Geändert`, `### Veraltet`, `### Entfernt`, `### Behoben`, `### Gehärtet` (bzw. `### Sicherheit`) und pflege bei Releases die Vergleichslinks am Dateiende (automatisch geprüft in `php bin/verify_docs.php`).

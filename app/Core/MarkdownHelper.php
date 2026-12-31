@@ -71,6 +71,20 @@ final class MarkdownHelper
             return $key;
         }, $text) ?? $text;
 
+        // 4.2 Markdown-Referenz-Link-Definitionen ([label]: url) extrahieren (z. B. Keep-a-Changelog-Vergleichslinks)
+        $refLinks = [];
+        $text = preg_replace_callback(
+            '/^[ ]{0,3}\[([^\[\]\n]+)\]:[ \t]+<?([^\s<>"]+)>?[ \t]*(?:\n|$)/m',
+            static function (array $matches) use (&$refLinks): string {
+                $key = strtolower(trim($matches[1]));
+                if ($key !== '' && !isset($refLinks[$key])) {
+                    $refLinks[$key] = trim($matches[2]);
+                }
+                return '';
+            },
+            $text
+        ) ?? $text;
+
         // 4.5 Mathematische Formeln & LaTeX-Symbole ($$display$$ und $inline$)
         $text = preg_replace_callback('/\$\$(.+?)\$\$/s', function ($matches): string {
             return self::renderMath($matches[1], true);
@@ -217,6 +231,35 @@ final class MarkdownHelper
             $target = $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
             return "<a href=\"{$escapedUrl}\"{$target} class=\"text-primary text-decoration-none\">{$label}</a>";
         }, $text) ?? $text;
+
+        // 10.2 Referenz-Links ([Text][Label] und [Label]) ausschließlich außerhalb von HTML-Tags auflösen
+        if ($refLinks !== []) {
+            $segments = preg_split('/(<[^>]+>)/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+            if (is_array($segments)) {
+                $buildRefAnchor = static function (string $label, string $rawUrl) use ($docBasePath, $currentDoc): string {
+                    $url = self::normalizeDocLink($rawUrl, $docBasePath, $currentDoc);
+                    $escapedUrl = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                    $isExternal = str_starts_with($url, 'http://') || str_starts_with($url, 'https://');
+                    $target = $isExternal ? ' target="_blank" rel="noopener noreferrer"' : '';
+                    return "<a href=\"{$escapedUrl}\"{$target} class=\"text-primary text-decoration-none\">{$label}</a>";
+                };
+                foreach ($segments as $idx => $seg) {
+                    if ($seg === '' || $seg[0] === '<') {
+                        continue;
+                    }
+                    $seg = preg_replace_callback('/\[([^\[\]\n]+)\]\[([^\[\]\n]+)\]/', static function (array $m) use ($refLinks, $buildRefAnchor): string {
+                        $key = strtolower(trim($m[2]));
+                        return isset($refLinks[$key]) ? $buildRefAnchor($m[1], $refLinks[$key]) : $m[0];
+                    }, $seg) ?? $seg;
+                    $seg = preg_replace_callback('/(?<!!)\[([^\[\]\n]+)\](?![(\[])/', static function (array $m) use ($refLinks, $buildRefAnchor): string {
+                        $key = strtolower(trim($m[1]));
+                        return isset($refLinks[$key]) ? $buildRefAnchor($m[1], $refLinks[$key]) : $m[0];
+                    }, $seg) ?? $seg;
+                    $segments[$idx] = $seg;
+                }
+                $text = implode('', $segments);
+            }
+        }
 
         // 10.5 Vorhandene HTML <a href="..."> Tags ebenfalls standardisieren und Event-Handler entfernen
         $text = preg_replace_callback('/<a\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*?)>/i', function ($matches) use ($docBasePath, $currentDoc): string {

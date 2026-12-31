@@ -6,6 +6,7 @@ namespace Tests\Unit;
 use App\Core\AppVersion;
 use App\Core\Autoloader;
 use App\Core\DocumentationHeaderValidator;
+use App\Core\MarkdownHelper;
 use App\Services\SystemHealthService;
 use RuntimeException;
 
@@ -30,6 +31,8 @@ final class AppVersionAndDocHeaderTest
         $this->testSemVerValidation();
         $this->testReadFromFileAndFallback();
         $this->testChangelogVersionExtraction();
+        $this->testStrictChangelogValidation();
+        $this->testMarkdownReferenceLinksRendering();
         $this->testHeaderValidationAndSync();
         $this->testSystemHealthAndFooterHardening();
 
@@ -57,8 +60,27 @@ final class AppVersionAndDocHeaderTest
 
     private function testSemVerValidation(): void
     {
-        $this->assertTrue(AppVersion::isValidSemVer('1.1.0'), '1.1.0 ist gültiges SemVer');
+        // Gültige SemVer-2.0.0-Versionen
+        $this->assertTrue(AppVersion::isValidSemVer('0.0.0'), '0.0.0 ist gültiges SemVer 2.0.0');
+        $this->assertTrue(AppVersion::isValidSemVer('1.1.0'), '1.1.0 ist gültiges SemVer 2.0.0');
         $this->assertTrue(AppVersion::isValidSemVer('2.0.0-rc.1'), 'Prerelease SemVer ist gültig');
+        $this->assertTrue(AppVersion::isValidSemVer('2.0.0-alpha.0'), 'Einzelne Null in numerischem Prerelease-Bezeichner ist gültig');
+        $this->assertTrue(AppVersion::isValidSemVer('2.0.0-01a'), 'Alphanumerischer Prerelease-Bezeichner mit führender Null ist gültig (§9)');
+        $this->assertTrue(AppVersion::isValidSemVer('1.5.0+20261230'), 'Build-Metadaten (+build) sind gültiges SemVer 2.0.0 (§10)');
+        $this->assertTrue(AppVersion::isValidSemVer('1.5.0-rc.1+exp.sha.0012ab'), 'Kombination aus Prerelease und Build-Metadaten ist gültig');
+
+        // Ungültige SemVer-2.0.0-Versionen
+        $this->assertTrue(!AppVersion::isValidSemVer('01.1.0'), 'Führende Null in MAJOR unzulässig (§2)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.02.0'), 'Führende Null in MINOR unzulässig (§2)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.2.03'), 'Führende Null in PATCH unzulässig (§2)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0-01'), 'Führende Null in numerischem Prerelease-Bezeichner unzulässig (§9)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0-'), 'Leerer Prerelease-Abschnitt unzulässig (§9)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0-.alpha'), 'Leerer Prerelease-Bezeichner am Anfang unzulässig (§9)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0-alpha..1'), 'Leerer Prerelease-Bezeichner dazwischen unzulässig (§9)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0-alpha.'), 'Leerer Prerelease-Bezeichner am Ende unzulässig (§9)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0+'), 'Leere Build-Metadaten unzulässig (§10)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0+build..1'), 'Leerer Build-Bezeichner unzulässig (§10)');
+        $this->assertTrue(!AppVersion::isValidSemVer('1.0.0+build_1'), 'Unterstrich in Build-Metadaten unzulässig (§10)');
         $this->assertTrue(!AppVersion::isValidSemVer('v1.1.0'), 'v-Präfix ist kein reines SemVer');
         $this->assertTrue(!AppVersion::isValidSemVer('1.1'), 'Minor-only ist kein vollständiges SemVer');
         $this->assertTrue(!AppVersion::isValidSemVer('1.0 Enterprise Edition'), 'Editions-Zusatz unzulässig');
@@ -121,6 +143,140 @@ final class AppVersionAndDocHeaderTest
         $this->assertTrue(
             DocumentationHeaderValidator::hasUnreleasedChangelogSection($realChangelog),
             'Projekt-CHANGELOG.md enthält dauerhaft ## [Unreleased]'
+        );
+        $this->assertSame(
+            null,
+            DocumentationHeaderValidator::extractLatestChangelogVersion("# Changelog\n\n## [01.2.0] – 2026-12-20\n"),
+            'Führende Null in Release-Überschrift wird nicht als gültiges SemVer 2.0.0 extrahiert'
+        );
+    }
+
+    private function testStrictChangelogValidation(): void
+    {
+        // Reale Projekt-CHANGELOG.md muss vollständig fehlerfrei bestehen
+        $realVersion = (string) AppVersion::readFromFile(AppVersion::versionFilePath($this->rootDir));
+        $realChangelog = (string) file_get_contents($this->rootDir . '/CHANGELOG.md');
+        $this->assertSame(
+            [],
+            DocumentationHeaderValidator::validateChangelog($realChangelog, $realVersion),
+            'Projekt-CHANGELOG.md besteht strikte SemVer-2.0.0- & Keep-a-Changelog-Validierung'
+        );
+
+        // Minimaler gültiger Changelog inkl. Veraltet, Codeblock-Ignorierung und Vergleichslinks
+        $validChangelog = <<<'MD'
+# Changelog
+
+## [Unreleased]
+
+### Veraltet
+- Alter Endpunkt wird in `2.0.0` entfernt.
+
+```markdown
+## [00.00.00]
+### Unzulässige Überschrift im Codeblock wird ignoriert
+```
+
+## [1.1.0] – 2026-12-10
+
+### Hinzugefügt
+- Neues Feature
+
+## [1.0.0] – 2026-12-05
+
+### Hinzugefügt
+- Initiales Release
+
+[Unreleased]: https://github.com/example/repo/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/example/repo/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/example/repo/releases/tag/v1.0.0
+MD;
+        $this->assertSame(
+            [],
+            DocumentationHeaderValidator::validateChangelog($validChangelog, '1.1.0'),
+            'Gültiger Changelog inkl. Veraltet, Codeblock und Vergleichslinks besteht'
+        );
+
+        // Unzulässige Kategorie (z. B. gemischtes "Behoben & Gehärtet") ablehnen
+        $badCategory = str_replace('### Hinzugefügt', '### Behoben & Gehärtet', $validChangelog);
+        $catErrors = DocumentationHeaderValidator::validateChangelog($badCategory, '1.1.0');
+        $this->assertTrue($catErrors !== [], 'Gemischte Nicht-Standard-Kategorie wird abgelehnt');
+
+        // Ungültige SemVer-2.0.0-Version (führende Null) und fehlendes Datum ablehnen
+        $badSemVer = "# Changelog\n\n## [Unreleased]\n\n## [01.1.0] – 2026-12-10\n\n[Unreleased]: https://github.com/example/repo/compare/v01.1.0...HEAD\n";
+        $this->assertTrue(
+            DocumentationHeaderValidator::validateChangelog($badSemVer, '1.1.0') !== [],
+            'Führende Null in Changelog-Version wird abgelehnt'
+        );
+
+        $badDate = str_replace('2026-12-10', '2026-02-30', $validChangelog);
+        $this->assertTrue(
+            DocumentationHeaderValidator::validateChangelog($badDate, '1.1.0') !== [],
+            'Ungültiges Kalenderdatum (2026-02-30) wird abgelehnt'
+        );
+
+        // Nicht-absteigende Reihenfolge ablehnen
+        $wrongOrder = <<<'MD'
+# Changelog
+
+## [Unreleased]
+
+## [1.0.0] – 2026-12-05
+
+### Hinzugefügt
+- Alt
+
+## [1.1.0] – 2026-12-10
+
+### Hinzugefügt
+- Neu
+
+[Unreleased]: https://github.com/example/repo/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/example/repo/compare/v1.1.0...v1.0.0
+[1.1.0]: https://github.com/example/repo/releases/tag/v1.1.0
+MD;
+        $this->assertTrue(
+            DocumentationHeaderValidator::validateChangelog($wrongOrder, '1.0.0') !== [],
+            'Nicht streng absteigende Release-Reihenfolge wird abgelehnt'
+        );
+
+        // Fehlender Vergleichslink und verwaister Link ablehnen
+        $missingLink = str_replace("[1.1.0]: https://github.com/example/repo/compare/v1.0.0...v1.1.0\n", '', $validChangelog);
+        $this->assertTrue(
+            DocumentationHeaderValidator::validateChangelog($missingLink, '1.1.0') !== [],
+            'Fehlender Vergleichslink wird erkannt'
+        );
+
+        $orphanLink = $validChangelog . "\n[0.9.0]: https://github.com/example/repo/releases/tag/v0.9.0\n";
+        $this->assertTrue(
+            DocumentationHeaderValidator::validateChangelog($orphanLink, '1.1.0') !== [],
+            'Verwaister Vergleichslink wird erkannt'
+        );
+    }
+
+    private function testMarkdownReferenceLinksRendering(): void
+    {
+        $md = "## [1.5.0] – 2026-12-30\n\nSiehe [Doku][doc] und [evil].\n\n"
+            . "[1.5.0]: https://github.com/Hiosher/serviceanker/compare/v1.4.0...v1.5.0\n"
+            . "[doc]: docs/TECHNICAL_DOCUMENTATION.md\n"
+            . "[evil]: javascript:alert(1)\n";
+
+        $html = MarkdownHelper::render($md, '/documentation/admin', 'CHANGELOG.md');
+        $this->assertTrue(
+            str_contains($html, 'href="https://github.com/Hiosher/serviceanker/compare/v1.4.0...v1.5.0"')
+                && str_contains($html, 'rel="noopener noreferrer"'),
+            'Referenz-Link [1.5.0] wird als sicherer externer Link gerendert'
+        );
+        $this->assertTrue(
+            str_contains($html, 'href="/documentation/admin?doc=TECHNICAL_DOCUMENTATION.md"'),
+            'Voller Referenz-Link [Doku][doc] löst auf In-App-Dokumentationslink auf'
+        );
+        $this->assertTrue(
+            !str_contains($html, '[1.5.0]: https://') && !str_contains($html, '[doc]: docs/'),
+            'Referenz-Link-Definitionen werden nicht als Rohtext am Dokumentende ausgegeben'
+        );
+        $this->assertTrue(
+            !str_contains(strtolower($html), 'javascript:alert'),
+            'Unsichere javascript:-Referenz-Links werden fail-closed neutralisiert'
         );
     }
 

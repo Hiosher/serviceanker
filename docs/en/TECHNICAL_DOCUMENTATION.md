@@ -1027,7 +1027,7 @@ Technical documentation is an integral part of the source code (**Documentation-
 > On every code change affecting controllers, services, repositories, models, migrations, seeders, CLI scripts, or environment variables, this documentation (`docs/TECHNICAL_DOCUMENTATION.md` and `docs/en/TECHNICAL_DOCUMENTATION.md`) as well as `CHANGELOG.md` (under `## [Unreleased]`) **must** be updated in the same commit or turn!
 
 #### Automated Verification of Documentation, GUI & Security Integrity
-The script `bin/verify_docs.php` automatically validates across **15 criteria** that all classes, CLI workers, migrations, configuration parameters, manuals, features, RBAC permissions, project structure (`docs/FolderTree.md`), GUI & view guidelines (`docs/gui_guidelines.md`), core security & hardening invariants (CLI SAPI guards, Fail-Closed session, TLS verification, strict CSP), i18n language packs (`lang/{locale}/`), the **central SemVer project version (`VERSION` ↔ `CHANGELOG.md`) together with the unified 4-line header schema across all managed DE/EN documents (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)**, and **all DE/EN MkDocs links, TOC anchors, and `mkdocs*.yml` navigation targets (`website/prepare_docs.py --check`, side-effect-free in a temporary directory)** remain synchronized and compliant:
+The script `bin/verify_docs.php` automatically validates across **15 criteria** that all classes, CLI workers, migrations, configuration parameters, manuals, features, RBAC permissions, project structure (`docs/FolderTree.md`), GUI & view guidelines (`docs/gui_guidelines.md`), core security & hardening invariants (CLI SAPI guards, Fail-Closed session, TLS verification, strict CSP), i18n language packs (`lang/{locale}/`), the **central SemVer 2.0.0 project version (`VERSION` ↔ `CHANGELOG.md` including strict Keep a Changelog categories and comparison links) together with the unified 4-line header schema across all managed DE/EN documents (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)**, and **all DE/EN MkDocs links, TOC anchors, and `mkdocs*.yml` navigation targets (`website/prepare_docs.py --check`, side-effect-free in a temporary directory)** remain synchronized and compliant:
 ```bash
 php bin/verify_docs.php
 ```
@@ -1050,3 +1050,30 @@ This complete technical documentation along with all specifications, role guides
 * **User Documentation Explorer (`/documentation/user`):** Role- and module-status-filtered catalog for requesters and agents (disabled system modules are dynamically hidden via `is_module_enabled()`).
 * **Sidebar Footer Entry & App Footer Changelog:** Direct access via the *"ServiceAnker Documentation"* link (or responsive SVG icon when collapsed) at the bottom of the left navigation bar, as well as via the clickable version number (`vX.Y.Z`) in the authenticated app footer for all internal roles (Agent, Team Lead, Approver, Asset Manager, Auditor, Admin—controllable under `/admin/settings/platform?tab=documentation`), opening the local `CHANGELOG.md` directly at `/documentation?doc=CHANGELOG.md` (fully offline/air-gapped compatible).
 * **Knowledge Base:** Central *"Documentation Center & Manuals"* tile in `/kb`.
+
+### 12.3 Versioning, Public API & Release Policy (SemVer 2.0.0)
+ServiceAnker follows **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`, without leading zeroes in numeric identifiers, optional `-prerelease` and `+build`, enforced by `App\Core\AppVersion::SEMVER_REGEX`) paired with **Keep a Changelog 1.1.0**.
+
+#### Binding Definition of the "Public API" (SemVer §1)
+To draw an unambiguous boundary between backward-compatible changes and breaking changes, ServiceAnker's SemVer stability contract covers exactly the following external interfaces:
+
+| Area | Part of Public API? | Scope |
+| :--- | :--- | :--- |
+| **External Machine APIs** | **Yes** | `/api/v1/*` (CMDB discovery, SBOM ingest, monitoring ingest, vulnerability ingest), `/api/scim/*` (SCIM 2.0), and `/api/cmdb/external/webhook` including authentication, request, and response contracts |
+| **Documented CLI Commands** | **Yes** | `bin/worker.php`, `cli/*.php`, `bin/sync_doc_version.php`, `bin/verify_docs.php`, `bin/generate_folder_tree.php` including documented flags and exit codes |
+| **Configuration & Operational Defaults** | **Yes** | Documented environment variables in `.env.example` as well as documented operational defaults in `docker-compose.yml` and `docker-compose.prod.yml` (e.g., port bindings, TLS/connection defaults) |
+| **Minimum Platform Versions** | **Yes** | Documented minimum versions for PHP, required extensions, and MySQL/MariaDB, PostgreSQL, and MS SQL Server |
+| **Internal Application Core & Web UI** | **No (internal)** | Internal PHP classes (`app/`), services, repositories, DTOs, enums, HTML views, CSS classes/design tokens, ES6 frontend modules, session-bound web UI AJAX endpoints, and additive database migrations (`cli/migrate.php`) |
+
+#### Version Increment, Deprecation & Security Exception Rules
+* **`PATCH` (`X.Y.Z` → `X.Y.(Z+1)`):** Backward-compatible bug fixes, performance fixes, and non-breaking security fixes (hotfixes) only. No new functional features.
+* **`MINOR` (`X.Y.Z` → `X.(Y+1).0`):** Backward-compatible new features, new optional API endpoints/fields, new optional `.env` variables, and deprecation announcements (`### Veraltet` / Deprecated).
+* **`MAJOR` (`X.Y.Z` → `(X+1).0.0`):** Regular backward-incompatible changes to the defined Public API (e.g., removal of deprecated API authentication methods or endpoints, incompatible changes to documented `.env` or Compose defaults, or raising minimum PHP/DBMS versions).
+* **Deprecation Window (SemVer §7):** Regular breaking changes to the Public API are announced **at least 1 minor release in advance** under `### Veraltet` in `CHANGELOG.md` and in the documentation before removal in the next major release.
+* **Emergency Security Exception:** Strictly for **acute security vulnerabilities** (critical flaws or active exploit vectors where deferring to a major release is unacceptable), a backward-incompatible security fix may be shipped in a minor or patch release. Any such change **must** be highlighted in `CHANGELOG.md` with `**BREAKING CHANGE (Security):**` along with concrete upgrade and migration instructions.
+
+#### Changelog Convention (`CHANGELOG.md`)
+* The `## [Unreleased]` section remains permanently at the top of `CHANGELOG.md`; all released versions follow in strictly descending SemVer 2.0.0 order (`## [X.Y.Z] – YYYY-MM-DD`).
+* Only canonical Keep a Changelog category headings (`###`) are permitted: `Hinzugefügt`, `Geändert`, `Veraltet`, `Entfernt`, `Behoben`, `Gehärtet` (or `Sicherheit`).
+* Reference-style HTTPS comparison links (`[Unreleased]: .../compare/vX.Y.Z...HEAD`, `[X.Y.Z]: .../compare/vPrev...vX.Y.Z`, initial `[1.0.0]: .../releases/tag/v1.0.0`) are maintained at the bottom of `CHANGELOG.md` and automatically verified by CI Check #14 (`DocumentationHeaderValidator::validateChangelog()`).
+* Regular breaking changes are marked with `**BREAKING CHANGE:**`, and emergency security breaking changes with `**BREAKING CHANGE (Security):**` including upgrade notes.

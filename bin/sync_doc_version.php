@@ -65,7 +65,7 @@ $versionFile = AppVersion::versionFilePath($rootDir);
 
 if ($setVersion !== null) {
     if (!AppVersion::isValidSemVer($setVersion)) {
-        fwrite(STDERR, "[FEHLER] Ungültige SemVer-Version '{$setVersion}'. Erwartet: X.Y.Z (optional -prerelease).\n");
+        fwrite(STDERR, "[FEHLER] Ungültige SemVer-2.0.0-Version '{$setVersion}'. Erwartet: MAJOR.MINOR.PATCH (ohne führende Nullen, optional -prerelease/+build).\n");
         exit(1);
     }
     if (file_put_contents($versionFile, $setVersion . "\n") === false) {

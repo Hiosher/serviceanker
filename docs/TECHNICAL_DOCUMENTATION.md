@@ -1035,7 +1035,7 @@ Die technische Dokumentation ist integraler Bestandteil des Quellcodes (**Docume
 > Bei jeder Code-Änderung an Controllern, Services, Repositories, Modellen, Migrationen, Seedern, CLI-Skripten oder Umgebungsvariablen **müssen** die vorliegende Dokumentation (`docs/TECHNICAL_DOCUMENTATION.md`) sowie der Änderungsverlauf in `CHANGELOG.md` (unter `## [Unreleased]`) im selben Commit bzw. Turn aktualisiert werden!
 
 #### Automatisierte Verifikation der Dokumentations-, GUI- & Security-Integrität
-Das Skript `bin/verify_docs.php` prüft automatisiert über **15 Kriterien**, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`), die GUI- & View-Richtlinien (`docs/gui_guidelines.md`), die zentralen Security- & Hardening-Invarianten (CLI-SAPI-Guards, Fail-Closed-Session, TLS-Prüfung, strikte CSP), die i18n-Sprachpakete (`lang/{locale}/`), die **zentrale SemVer-Projektversion (`VERSION` ↔ `CHANGELOG.md`) und der einheitliche 4-Zeilen-Kopfbereich aller verwalteten DE-/EN-Dokumente (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)** sowie **sämtliche DE-/EN-MkDocs-Links, TOC-Anker und `mkdocs*.yml`-Navigationsziele (`website/prepare_docs.py --check`, seiteneffektfrei im temporären Verzeichnis)** synchron und regelkonform gehalten sind:
+Das Skript `bin/verify_docs.php` prüft automatisiert über **15 Kriterien**, ob alle Klassen, CLI-Worker, Migrationen, Konfigurationsparameter, Handbücher, Features, RBAC-Berechtigungen, die Projektstruktur (`docs/FolderTree.md`), die GUI- & View-Richtlinien (`docs/gui_guidelines.md`), die zentralen Security- & Hardening-Invarianten (CLI-SAPI-Guards, Fail-Closed-Session, TLS-Prüfung, strikte CSP), die i18n-Sprachpakete (`lang/{locale}/`), die **zentrale SemVer-2.0.0-Projektversion (`VERSION` ↔ `CHANGELOG.md` inkl. strikter Keep-a-Changelog-Kategorien und Vergleichslinks) sowie der einheitliche 4-Zeilen-Kopfbereich aller verwalteten DE-/EN-Dokumente (`App\Core\AppVersion`, `App\Core\DocumentationHeaderValidator`)** sowie **sämtliche DE-/EN-MkDocs-Links, TOC-Anker und `mkdocs*.yml`-Navigationsziele (`website/prepare_docs.py --check`, seiteneffektfrei im temporären Verzeichnis)** synchron und regelkonform gehalten sind:
 ```bash
 php bin/verify_docs.php
 ```
@@ -1058,3 +1058,30 @@ Die vorliegende technische Gesamtdokumentation sowie alle Spezifikationen, Rolle
 * **Benutzer-Dokumentations-Explorer (`/documentation/user`):** Rollen- und modulstatusabhängig gefilterter Katalog für Melder und Fachbearbeiter (deaktivierte Systemmodule werden via `is_module_enabled()` dynamisch ausgeblendet).
 * **Sidebar-Footer-Einstieg & App-Footer-Changelog:** Direktzugriff über den Link *„ServiceAnker Dokumentation“* (bzw. responsives SVG-Icon im eingeklappten Zustand) ganz unten in der linken Navigationsleiste sowie für alle internen Rollen (Bearbeiter, Teamlead, Genehmiger, Asset Manager, Revisor, Admin – steuerbar über `/admin/settings/platform?tab=documentation`) über die verlinkte Versionsnummer (`vX.Y.Z`) im App-Footer direkt zur lokalen `CHANGELOG.md` (`/documentation?doc=CHANGELOG.md`, offline-/air-gapped-fähig).
 * **Wissensdatenbank:** Zentrale Kachel *„Dokumentations-Center & Handbücher“* in `/kb`.
+
+### 12.3 Versionierung, Public API & Release-Policy (SemVer 2.0.0)
+ServiceAnker folgt **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`, ohne führende Nullen bei numerischen Komponenten, optional `-prerelease` und `+build`, geprüft über `App\Core\AppVersion::SEMVER_REGEX`) in Kombination mit **Keep a Changelog 1.1.0**.
+
+#### Verbindliche Definition der „Public API“ (SemVer §1)
+Um die Grenze zwischen rückwärtskompatiblen Erweiterungen und Breaking Changes eindeutig festzulegen, umfasst der SemVer-Stabilitätsvertrag von ServiceAnker genau folgende äußere Schnittstellen:
+
+| Bereich | Teil der Public API? | Geltungsumfang |
+| :--- | :--- | :--- |
+| **Externe Maschinen-APIs** | **Ja** | `/api/v1/*` (CMDB Discovery, SBOM-Ingest, Monitoring-Ingest, Vulnerability-Ingest), `/api/scim/*` (SCIM 2.0) sowie `/api/cmdb/external/webhook` inkl. Authentifizierungs-, Request- und Response-Verträgen |
+| **Dokumentierte CLI-Kommandos** | **Ja** | `bin/worker.php`, `cli/*.php`, `bin/sync_doc_version.php`, `bin/verify_docs.php`, `bin/generate_folder_tree.php` inkl. dokumentierter Flags und Exit-Codes |
+| **Konfiguration & Betriebs-Defaults** | **Ja** | Dokumentierte Umgebungsvariablen in `.env.example` sowie dokumentierte Betriebs-Defaults in `docker-compose.yml` und `docker-compose.prod.yml` (z. B. Port-Bindings, TLS-/Verbindungs-Defaults) |
+| **Plattform-Mindestversionen** | **Ja** | Dokumentierte Mindestversionen für PHP, erforderliche Extensions sowie MySQL/MariaDB, PostgreSQL und MS SQL Server |
+| **Interner Anwendungskern & Web-UI** | **Nein (intern)** | Interne PHP-Klassen (`app/`), Services, Repositories, DTOs, Enums, HTML-Views, CSS-Klassen/Design-Tokens, ES6-Frontend-Module, sessiongebundene Web-UI-AJAX-Endpunkte sowie additive Datenbank-Migrationen (`cli/migrate.php`) |
+
+#### Regeln für Versionssprünge, Deprecation & Security-Ausnahme
+* **`PATCH` (`X.Y.Z` → `X.Y.(Z+1)`):** Ausschließlich rückwärtskompatible Fehlerbehebungen, Performance-Korrekturen und nicht-brechende Sicherheits-Fixes (Hotfixes). Keine neuen funktionalen Features.
+* **`MINOR` (`X.Y.Z` → `X.(Y+1).0`):** Rückwärtskompatible neue Funktionen, neue optionale API-Endpunkte/-Felder, neue optionale `.env`-Variablen sowie Deprecation-Ankündigungen (`### Veraltet`).
+* **`MAJOR` (`X.Y.Z` → `(X+1).0.0`):** Reguläre abwärtsinkompatible Änderungen an der definierten Public API (z. B. Entfernung veralteter API-Auth-Verfahren oder Endpunkte, inkompatible Änderungen an dokumentierten `.env`- bzw. Compose-Defaults oder Anhebung von PHP-/DBMS-Mindestversionen).
+* **Deprecation-Frist (SemVer §7):** Reguläre Breaking Changes an der Public API werden **mindestens 1 Minor-Release vorab** unter `### Veraltet` in `CHANGELOG.md` sowie in der Dokumentation angekündigt, bevor sie in der nächsten Major-Version entfernt werden.
+* **Notfall-Security-Ausnahme:** Ausschließlich bei **akuten Sicherheitslücken** (kritische Schwachstelle oder aktiver Angriffsvektor, bei dem ein Aufschub bis zur nächsten Major-Version nicht vertretbar ist) darf ein abwärtsinkompatibler Sicherheits-Fix bereits in einem Minor- oder Patch-Release erfolgen. Jeder solche Eingriff **muss** in `CHANGELOG.md` explizit mit `**BREAKING CHANGE (Security):**` sowie einem konkreten Upgrade- und Migrationshinweis gekennzeichnet werden.
+
+#### Changelog-Konvention (`CHANGELOG.md`)
+* Der Abschnitt `## [Unreleased]` bleibt dauerhaft am Dateianfang erhalten; alle veröffentlichten Releases stehen darunter in streng absteigender SemVer-2.0.0-Reihenfolge (`## [X.Y.Z] – YYYY-MM-DD`).
+* Als Kategorie-Überschriften (`###`) sind ausschließlich die kanonischen Keep-a-Changelog-Kategorien zulässig: `Hinzugefügt`, `Geändert`, `Veraltet`, `Entfernt`, `Behoben`, `Gehärtet` (bzw. `Sicherheit`).
+* Am Dateiende werden für `[Unreleased]` sowie jedes veröffentlichte Release die HTTPS-Vergleichslinks (`[Unreleased]: .../compare/vX.Y.Z...HEAD`, `[X.Y.Z]: .../compare/vPrev...vX.Y.Z`, initial `[1.0.0]: .../releases/tag/v1.0.0`) gepflegt und in CI-Prüfung #14 (`DocumentationHeaderValidator::validateChangelog()`) automatisiert verifiziert.
+* Reguläre Breaking Changes werden mit `**BREAKING CHANGE:**`, notfallbedingte Sicherheits-Breaking-Changes mit `**BREAKING CHANGE (Security):**` inkl. Migrationshinweis markiert.
