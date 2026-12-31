@@ -45,7 +45,7 @@ Every functional domain can be enabled or disabled individually via feature togg
 <div class="sa-grid" markdown="0">
   <div class="sa-card">
     <h3>Service Desk &amp; Ticketing</h3>
-    <p>Strict Incident vs. Service Request separation, guided 3-step incident intake with CI 1st/2nd-level routing, role-adaptive dashboard, central 5-domain approval hub, dynamic service catalog, self-service orders, co-requesters &amp; on-behalf-of reporting, follow-ups &amp; snooze, auto-close, reclassification with number aliases, business-hour net SLA engine with holidays, canned responses, 1-click macros, real-time collision detection, adaptive viewport pagination with table fullscreen mode, and multi-tenant service centers with scoped teamlead governance and confidentiality isolation.</p>
+    <p>Strict Incident vs. Service Request separation, guided 3-step incident intake with CI 1st/2nd-level routing, role-adaptive dashboard, central 5-domain approval hub, dynamic service catalog, self-service orders, co-requesters &amp; on-behalf-of reporting, follow-ups &amp; snooze, auto-close, reclassification with number aliases, business-hour net SLA engine with holidays, canned responses, 1-click macros, real-time collision detection, unified 2-tier table standard with adaptive viewport pagination &amp; fullscreen mode, universal scroll preservation, and multi-tenant service centers with scoped teamlead governance and confidentiality isolation.</p>
   </div>
   <div class="sa-card">
     <h3>Change, Problem &amp; Major Incidents</h3>
@@ -69,7 +69,7 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>Knowledge, Email &amp; On-Premise AI</h3>
-    <p>Knowledge Base with live ticket deflection, multi-mailbox ingest (IMAP &amp; MS Graph) with RFC 8601 mail auth &amp; ingest quarantine, asynchronous SMTP queue with multilingual system templates, webhooks, CSAT feedback loops, and optional on-premise LLM assistants (Ollama-first, human-in-the-loop).</p>
+    <p>Knowledge Base with live ticket deflection, multi-mailbox ingest (IMAP &amp; MS Graph) with RFC 8601 mail auth, default sender mailbox check &amp; ingest quarantine, asynchronous SMTP queue with multilingual system templates, webhooks, CSAT feedback loops, and optional on-premise LLM assistants (Ollama-first, human-in-the-loop).</p>
   </div>
   <div class="sa-card">
     <h3>Security, Audit &amp; Compliance</h3>
@@ -77,7 +77,7 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>Zero-Dependency, Multi-DBMS &amp; i18n</h3>
-    <p>Zero external frameworks, no <code>vendor/</code>, no <code>node_modules/</code>, no external CDNs — fully air-gapped ready. One portable codebase for MySQL/MariaDB, PostgreSQL, and MS SQL Server with native German &amp; English UI, emails, exports, AI prompts, and manuals.</p>
+    <p>Zero external frameworks, no <code>vendor/</code>, no <code>node_modules/</code>, no external CDNs — including dynamic SVG diagrams and a binding SemVer 2.0.0 / Public API policy, fully air-gapped ready. One portable codebase for MySQL/MariaDB, PostgreSQL, and MS SQL Server with native German &amp; English UI, emails, exports, AI prompts, and manuals.</p>
   </div>
 </div>
 

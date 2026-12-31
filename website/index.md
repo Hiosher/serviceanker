@@ -46,7 +46,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
 <div class="sa-grid" markdown="0">
   <div class="sa-card">
     <h3>Service Desk &amp; Ticketing</h3>
-    <p>Strikte Trennung Störung (Incident) vs. Serviceanfrage, geführte 3-stufige Störungserfassung mit CI-1st-/2nd-Level-Routing, rollenadaptive Startseite, zentraler 5-Domänen-Genehmigungs-Hub, dynamischer Service-Katalog, Self-Service-Aufträge, Mitmelder &amp; „Im Auftrag melden“, Wiedervorlagen, Auto-Close, Umklassifizierung mit Nummern-Alias, Netto-SLA mit Geschäftszeiten &amp; Feiertagen, Textbausteine, 1-Klick-Makros, Echtzeit-Kollisionsschutz, Viewport-Paginierung inkl. Tabellen-Vollbildmodus und mandantenfähige Service-Center mit Scoped-Teamlead-Steuerung und Vertraulichkeitssperren.</p>
+    <p>Strikte Trennung Störung (Incident) vs. Serviceanfrage, geführte 3-stufige Störungserfassung mit CI-1st-/2nd-Level-Routing, rollenadaptive Startseite, zentraler 5-Domänen-Genehmigungs-Hub, dynamischer Service-Katalog, Self-Service-Aufträge, Mitmelder &amp; „Im Auftrag melden“, Wiedervorlagen, Auto-Close, Umklassifizierung mit Nummern-Alias, Netto-SLA mit Geschäftszeiten &amp; Feiertagen, Textbausteine, 1-Klick-Makros, Echtzeit-Kollisionsschutz, durchgängiger 2-Stufen-Tabellenstandard mit Viewport-Paginierung &amp; Vollbildmodus, flächendeckender Scroll-Erhalt und mandantenfähige Service-Center mit Scoped-Teamlead-Steuerung und Vertraulichkeitssperren.</p>
   </div>
   <div class="sa-card">
     <h3>Change, Problem &amp; Major Incident</h3>
@@ -70,7 +70,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>Wissen, E-Mail &amp; On-Premise KI</h3>
-    <p>Wissensdatenbank mit Ticket-Deflection, Multi-Postfach-Ingest (IMAP &amp; MS Graph) mit RFC-8601-Mail-Auth &amp; Ingest-Quarantäne, asynchrone SMTP-Queue, Webhooks, CSAT-Feedback-Loop und optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop).</p>
+    <p>Wissensdatenbank mit Ticket-Deflection, Multi-Postfach-Ingest (IMAP &amp; MS Graph) mit RFC-8601-Mail-Auth, Absender-Abrufpostfach-Prüfung &amp; Ingest-Quarantäne, asynchrone SMTP-Queue, Webhooks, CSAT-Feedback-Loop und optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop).</p>
   </div>
   <div class="sa-card">
     <h3>Sicherheit, Audit &amp; Compliance</h3>
@@ -78,7 +78,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>Zero-Dependency &amp; Multi-DBMS</h3>
-    <p>Kein Framework-Ballast, kein <code>vendor/</code>, kein <code>node_modules/</code>, keine externen CDNs – 100 % offline- und air-gapped-fähig. Eine einheitliche Codebasis für MySQL/MariaDB, PostgreSQL und Microsoft SQL Server.</p>
+    <p>Kein Framework-Ballast, kein <code>vendor/</code>, kein <code>node_modules/</code>, keine externen CDNs – inklusive dynamischer SVG-Diagramme und verbindlicher SemVer-2.0.0-/Public-API-Policy, 100 % offline- und air-gapped-fähig. Eine einheitliche Codebasis für MySQL/MariaDB, PostgreSQL und Microsoft SQL Server.</p>
   </div>
 </div>
 
