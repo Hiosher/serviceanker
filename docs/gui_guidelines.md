@@ -1,6 +1,6 @@
 # ServiceAnker – GUI Design- & Gestaltungsrichtlinien
 
-> **Version:** 1.6.0  
+> **Version:** 1.6.1  
 > **Zielgruppe:** Frontend- & Backend-Entwickler, UI-/UX-Designer, Reviewer & KI-Coding-Agenten  
 > **Gültigkeitsbereich:** Verbindliche Design-, CSS-Token-, Komponenten-, Barrierefreiheits-, Tonalitäts- und View-Richtlinien der WebGUI  
 > **Verwandte Dokumente:** [Architektur- & Projektregeln](architecture_decisions.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Benutzer-Handbuch](USER_MANUAL.md)

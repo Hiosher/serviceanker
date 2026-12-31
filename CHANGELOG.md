@@ -8,6 +8,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+---
+
+## [1.6.1] – 2026-12-31
+
 ### Geändert
 - **Konsolidierter CLI-Seeder-Einstiegspunkt (`cli/seed.php`, `BareMetalSetupService`, `docs/{,en/}hardening.md`):** Die vollständige CLI-Seeder-Logik wurde direkt aus der bisherigen Hilfsdatei `database/seeds/seed.php` in den kanonischen Einstiegspunkt `cli/seed.php` überführt (der dokumentierte Public-API-Aufruf `php cli/seed.php` samt allen Optionen und Exit-Codes bleibt vollständig unverändert); der obsolete Fallback auf `database/seeds/seed.php` in `BareMetalSetupService::initializeDatabase()` wurde bereinigt.
 
@@ -513,7 +517,8 @@ Erstes öffentliches Open-Source-Release von **ServiceAnker** unter der **GNU Af
 - **Kommunikation, Wissen & On-Premise KI:** Multi-Postfach-IMAP/MS-Graph-Ingest, asynchrone SMTP-Queue, Webhooks, Statusseite, Wissensdatenbank mit Ticket-Deflection, CSAT-Umfragen und optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop).
 - **Betrieb & Dokumentation:** Zero-Touch Docker-Deployment (`deploy.sh`, `deploy.ps1`, `deploy.bat`), Bare-Metal-Installationsassistent (`cli/setup_baremetal.php`), modulare Feature-Toggles, komplettes Admin-/Benutzer-/Technik-Handbuch-Ökosystem und automatisierte Documentation-as-Code-Prüfung (`php bin/verify_docs.php`).
 
-[Unreleased]: https://github.com/Hiosher/serviceanker/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/Hiosher/serviceanker/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/Hiosher/serviceanker/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/Hiosher/serviceanker/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Hiosher/serviceanker/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Hiosher/serviceanker/compare/v1.3.0...v1.4.0

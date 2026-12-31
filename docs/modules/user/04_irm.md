@@ -1,6 +1,6 @@
 # Modul-Handbuch (Benutzer): 04. Identity & Rights Management (IRM / IGA)
 
-> **Version:** 1.6.0  
+> **Version:** 1.6.1  
 > **Zielgruppe:** Requester, Approver (Vorgesetzte & Fachverantwortliche), Agent, Teamlead, Revisor, Admin  
 > **Gültigkeitsbereich:** Fachliche Nutzung des Systemmoduls `SystemModule::IRM` (`irm`)  
 > **Verwandte Dokumente:** [Admin-Handbuch: IRM](../admin/04_irm.md) · [Benutzer-Handbuch](../../USER_MANUAL.md)
