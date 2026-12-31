@@ -17,6 +17,11 @@ Options -Indexes
     Header always setifempty Cross-Origin-Resource-Policy "same-origin"
     Header setifempty Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     Header always setifempty Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" "expr=%{REQUEST_STATUS} >= 400"
+
+    # Statische ES6-Module & Stylesheets per If-Modified-Since revalidieren (304 Not Modified statt veraltetem Heuristic-Cache nach Updates)
+    <FilesMatch "\.(?:js|mjs|css)$">
+        Header setifempty Cache-Control "no-cache"
+    </FilesMatch>
 </IfModule>
 
 <IfModule mod_rewrite.c>

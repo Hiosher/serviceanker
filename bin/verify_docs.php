@@ -912,6 +912,20 @@ foreach ($jsToastIter as $jsFile) {
     if ($relJs !== 'public/assets/js/modules/modal.js' && preg_match('/\bsa-toast-container\b|className\s*=\s*[\'"`][^\'"`]*\bsa-toast\b/', $jsContent)) {
         $guiViolations[] = "$relJs: Manuelle .sa-toast-DOM-Erzeugung außerhalb von modal.js gefunden – bitte ServiceAnker.toast / toast() verwenden (§ 5.9.2, F-111)";
     }
+    $jsLines = explode("\n", $jsContent);
+    foreach ($jsLines as $jsLineIdx => $jsLineText) {
+        $trimmedJsLine = ltrim($jsLineText);
+        if (str_starts_with($trimmedJsLine, '//') || str_starts_with($trimmedJsLine, '*') || str_starts_with($trimmedJsLine, '/*')) {
+            continue;
+        }
+        if (preg_match('/\b(?:window\.)?location\.reload\s*\(/', $trimmedJsLine)) {
+            $contextWindow = implode("\n", array_slice($jsLines, max(0, $jsLineIdx - 6), min(7, $jsLineIdx + 1)));
+            if (!str_contains($contextWindow, 'preserveScroll') && !str_contains($contextWindow, 'data-scroll-reset')) {
+                $lineNo = $jsLineIdx + 1;
+                $guiViolations[] = "$relJs:{$lineNo}: location.reload() ohne vorheriges preserveScroll() gefunden – bitte ServiceAnker.preserveScroll() vor Reloads aufrufen (§ 5.9.3, F-111/F-130)";
+            }
+        }
+    }
     if (preg_match('/&(?:r|l|u|d)arr;/', $jsContent, $mJsArr)) {
         $guiViolations[] = "$relJs: HTML-Pfeil-Entität '{$mJsArr[0]}' in JS-Modul gefunden – bitte SVG-Icon verwenden (§ 5.7, GUI-09)";
     }
@@ -989,6 +1003,21 @@ foreach ($jsToastIter as $jsFile) {
                 }
             }
         }
+    }
+}
+
+// 11c. Zero-Jump Scroll-Wiederherstellung in app.js (F-111 / F-130)
+$appEntryPath = $rootDir . '/public/assets/js/app.js';
+if (is_file($appEntryPath)) {
+    $appEntryContent = (string) file_get_contents($appEntryPath);
+    $posInitScroll = strpos($appEntryContent, 'initScrollPreservation();');
+    $posEarlySidebar = strpos($appEntryContent, 'restoreSidebarStateEarly();');
+    $posAwaitI18n = strpos($appEntryContent, 'await initI18n();');
+    if ($posInitScroll === false || $posAwaitI18n === false || $posInitScroll > $posAwaitI18n) {
+        $guiViolations[] = 'public/assets/js/app.js: initScrollPreservation() muss synchron vor await initI18n() ausgeführt werden (§ 5.9.3, F-111/F-130)';
+    }
+    if ($posEarlySidebar === false || $posAwaitI18n === false || $posEarlySidebar > $posAwaitI18n) {
+        $guiViolations[] = 'public/assets/js/app.js: restoreSidebarStateEarly() muss synchron vor await initI18n() ausgeführt werden (§ 5.9.3, F-130)';
     }
 }
 

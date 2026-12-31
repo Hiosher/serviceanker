@@ -433,6 +433,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── ScimPatchOperationDto.php
 │   │   │   └── ScimUserDto.php
 │   │   ├── SendChangeEmailDto.php
+│   │   ├── SenderMailboxCheckResultDto.php
 │   │   ├── SendTicketEmailDto.php
 │   │   ├── SetTicketFollowUpDto.php
 │   │   ├── SlaMetricsDto.php
@@ -642,6 +643,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ScannerIntegrationMode.php
 │   │   ├── ScannerProviderType.php
 │   │   ├── ScanScope.php
+│   │   ├── SenderMailboxCheckStatus.php
 │   │   ├── ServiceCenterMemberRole.php
 │   │   ├── ServiceCenterSupportLevel.php
 │   │   ├── ServiceHealthStatus.php
@@ -1839,6 +1841,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 127-guided-incident-intake-and-ci-routing.md
 │   │   ├── 128-web-gui-system-log-viewer.md
 │   │   ├── 129-unified-table-footer-and-coverage.md
+│   │   ├── 130-universal-sidebar-and-container-scroll-preservation.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1986,6 +1989,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── procurement_blueprint_designer.js
 │   │       │   ├── procurement_email.js
 │   │       │   ├── scroll_preservation.js
+│   │       │   ├── scroll_restoration.js
 │   │       │   ├── searchable_select.js
 │   │       │   ├── sidebar.js
 │   │       │   ├── smart_search.js
@@ -2184,6 +2188,7 @@ serviceanker/                       # Repository-Root
 │       ├── UnifiedTablePaginationTest.php
 │       ├── UnifiedTicketCreateLayoutTest.php
 │       ├── UnifiedToastAndScrollPreservationTest.php
+│       ├── UniversalScrollPreservationTest.php
 │       ├── UserRoleManagementTest.php
 │       ├── ViewTimezoneFormatTest.php
 │       ├── VulnerabilityBulkTriageAndExclusionsTest.php

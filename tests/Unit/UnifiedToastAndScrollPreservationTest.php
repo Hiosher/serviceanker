@@ -152,8 +152,17 @@ final class UnifiedToastAndScrollPreservationTest
     private function testScrollPreservationModuleAndWiring(): void
     {
         $scrollJsPath = $this->rootDir . '/public/assets/js/modules/scroll_preservation.js';
+        $scrollEnginePath = $this->rootDir . '/public/assets/js/modules/scroll_restoration.js';
         $this->assertTrue(is_file($scrollJsPath), 'scroll_preservation.js muss existieren');
-        $scrollJs = (string) file_get_contents($scrollJsPath);
+        $this->assertTrue(is_file($scrollEnginePath), 'scroll_restoration.js muss existieren');
+        $scrollFacadeJs = (string) file_get_contents($scrollJsPath);
+        $scrollJs = (string) file_get_contents($scrollEnginePath);
+
+        $this->assertTrue(str_contains($scrollFacadeJs, "from './scroll_restoration.js';"), 'scroll_preservation.js delegiert an scroll_restoration.js');
+        $this->assertTrue(str_contains($scrollFacadeJs, 'normalizeScrollUrlKey'), 'scroll_preservation.js re-exportiert normalizeScrollUrlKey');
+        $this->assertTrue(str_contains($scrollFacadeJs, 'preserveScroll'), 'scroll_preservation.js re-exportiert preserveScroll');
+        $this->assertTrue(str_contains($scrollFacadeJs, 'restorePreservedScroll'), 'scroll_preservation.js re-exportiert restorePreservedScroll');
+        $this->assertTrue(str_contains($scrollFacadeJs, 'initScrollPreservation'), 'scroll_preservation.js re-exportiert initScrollPreservation');
 
         $this->assertTrue(str_contains($scrollJs, 'export function normalizeScrollUrlKey('), 'normalizeScrollUrlKey exportiert');
         $this->assertTrue(str_contains($scrollJs, 'export function preserveScroll('), 'preserveScroll exportiert');

@@ -149,6 +149,9 @@ export function initDeclarativeUiActions() {
         if (closeUrl) {
             const safeCloseUrl = buildSafeInternalUrl(closeUrl);
             if (safeCloseUrl) {
+                if (modalEl.getAttribute('data-scroll-reset') !== 'true') {
+                    preserveScroll();
+                }
                 window.location.assign(safeCloseUrl);
                 return;
             }

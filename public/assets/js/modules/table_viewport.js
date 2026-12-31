@@ -1632,4 +1632,5 @@ export function initTableViewport() {
 
     bindGlobalFullscreenListeners();
     restoreFullscreenFromSession();
+    window.ServiceAnker?.reapplyPreservedScroll?.();
 }

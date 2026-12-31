@@ -9,6 +9,7 @@
  */
 import { confirm as modalConfirm, toast } from './modal.js';
 import { getLocale, t } from './i18n.js';
+import { restoreDocExplorerScroll, saveDocExplorerScroll } from './scroll_restoration.js';
 
 const SVG_ICONS = {
     checkCircle: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-check-circle" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
@@ -111,7 +112,7 @@ function initDocExplorer() {
         sidebarToggleBtn.setAttribute('aria-label', label);
     }
 
-    function scrollActiveDocIntoSidebarView() {
+    function scrollActiveDocIntoSidebarView(options = {}) {
         if (!catalogList || !sidebar) {
             return;
         }
@@ -121,21 +122,8 @@ function initDocExplorer() {
         if (isCollapsed) {
             return;
         }
-        const activeItem = catalogList.querySelector('.doc-item-link.active');
-        if (!(activeItem instanceof HTMLElement)) {
-            return;
-        }
         window.requestAnimationFrame(() => {
-            const listRect = catalogList.getBoundingClientRect();
-            const itemRect = activeItem.getBoundingClientRect();
-            if (listRect.height <= 0 || itemRect.height <= 0) {
-                return;
-            }
-            if (itemRect.top < listRect.top || itemRect.bottom > listRect.bottom) {
-                const offsetTop = (itemRect.top - listRect.top) + catalogList.scrollTop;
-                const targetTop = Math.max(0, offsetTop - (catalogList.clientHeight / 2) + (itemRect.height / 2));
-                catalogList.scrollTop = targetTop;
-            }
+            restoreDocExplorerScroll(options);
         });
     }
 
@@ -152,8 +140,16 @@ function initDocExplorer() {
 
         const toggleSidebar = () => {
             if (mobileMedia.matches) {
+                const wasExpanded = !sidebar.classList.contains('is-mobile-collapsed');
+                if (wasExpanded) {
+                    saveDocExplorerScroll();
+                }
                 sidebar.classList.toggle('is-mobile-collapsed');
             } else {
+                const wasExpanded = !sidebar.classList.contains('is-collapsed');
+                if (wasExpanded) {
+                    saveDocExplorerScroll();
+                }
                 const nextCollapsed = !sidebar.classList.contains('is-collapsed');
                 sidebar.classList.toggle('is-collapsed', nextCollapsed);
                 writeStorage(SIDEBAR_STORAGE_KEY, nextCollapsed ? '1' : '0');
@@ -212,16 +208,19 @@ function initDocExplorer() {
                 if (!hasQuery && catKey) {
                     storedCategoryMap[catKey] = nextExpanded;
                     writeStorage(CAT_STORAGE_KEY, JSON.stringify(storedCategoryMap));
+                    window.requestAnimationFrame(() => {
+                        saveDocExplorerScroll();
+                    });
                 }
             });
         }
     });
 
-    // 3. Aktives Dokument in der Sidebar sichtbar scrollen (auch bei Tab-Wechsel in den Systemeinstellungen)
+    // 3. Scroll-Position & aktives Dokument in der Sidebar synchronisieren (auch bei Tab-Wechsel)
     scrollActiveDocIntoSidebarView();
     document.querySelectorAll('.tab-btn[data-tab="tab-documentation"]').forEach((tabBtn) => {
         tabBtn.addEventListener('click', () => {
-            window.setTimeout(scrollActiveDocIntoSidebarView, 50);
+            window.setTimeout(() => scrollActiveDocIntoSidebarView({ ensureActiveVisible: true }), 50);
         });
     });
 
@@ -307,6 +306,7 @@ function initDocExplorer() {
                 }
             });
 
+            const wasFiltering = preSearchStates !== null;
             if (!isFiltering) {
                 preSearchStates = null;
             }
@@ -316,6 +316,11 @@ function initDocExplorer() {
             }
 
             updateTotalBadge(totalVisible, isFiltering);
+
+            if (wasFiltering && !isFiltering) {
+                restoreDocExplorerScroll();
+                scrollActiveDocIntoSidebarView();
+            }
         };
 
         filterInput.addEventListener('input', applyFilter);

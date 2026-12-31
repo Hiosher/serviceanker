@@ -981,6 +981,20 @@ final class DocumentationIntegrityTest
             if ($relJs !== 'public/assets/js/modules/modal.js' && preg_match('/\bsa-toast-container\b|className\s*=\s*[\'"`][^\'"`]*\bsa-toast\b/', $jsContent)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.2, F-111) in '$relJs': Manuelle .sa-toast-DOM-Erzeugung außerhalb von modal.js.");
             }
+            $jsLines = explode("\n", $jsContent);
+            foreach ($jsLines as $jsLineIdx => $jsLineText) {
+                $trimmedJsLine = ltrim($jsLineText);
+                if (str_starts_with($trimmedJsLine, '//') || str_starts_with($trimmedJsLine, '*') || str_starts_with($trimmedJsLine, '/*')) {
+                    continue;
+                }
+                if (preg_match('/\b(?:window\.)?location\.reload\s*\(/', $trimmedJsLine)) {
+                    $contextWindow = implode("\n", array_slice($jsLines, max(0, $jsLineIdx - 6), min(7, $jsLineIdx + 1)));
+                    if (!str_contains($contextWindow, 'preserveScroll') && !str_contains($contextWindow, 'data-scroll-reset')) {
+                        $lineNo = $jsLineIdx + 1;
+                        throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.9.3, F-111/F-130) in '$relJs:$lineNo': location.reload() ohne vorheriges preserveScroll().");
+                    }
+                }
+            }
             if (preg_match('/&(?:r|l|u|d)arr;/', $jsContent, $mJsArr)) {
                 throw new RuntimeException("GUI-Richtlinienverstoß (§ 5.7, GUI-09) in '$relJs': HTML-Pfeil-Entität '{$mJsArr[0]}' statt SVG-Icon.");
             }
@@ -1051,6 +1065,18 @@ final class DocumentationIntegrityTest
             }
             $this->assertions++;
         }
+
+        $appEntry = (string) file_get_contents($this->rootDir . '/public/assets/js/app.js');
+        $posInitScroll = strpos($appEntry, 'initScrollPreservation();');
+        $posEarlySidebar = strpos($appEntry, 'restoreSidebarStateEarly();');
+        $posAwaitI18n = strpos($appEntry, 'await initI18n();');
+        if ($posInitScroll === false || $posAwaitI18n === false || $posInitScroll > $posAwaitI18n) {
+            throw new RuntimeException('GUI-Richtlinienverstoß (§ 5.9.3, F-111/F-130) in public/assets/js/app.js: initScrollPreservation() muss synchron vor await initI18n() laufen.');
+        }
+        if ($posEarlySidebar === false || $posAwaitI18n === false || $posEarlySidebar > $posAwaitI18n) {
+            throw new RuntimeException('GUI-Richtlinienverstoß (§ 5.9.3, F-130) in public/assets/js/app.js: restoreSidebarStateEarly() muss synchron vor await initI18n() laufen.');
+        }
+        $this->assertions += 2;
     }
 
     private function testCoreSecurityInvariants(): void

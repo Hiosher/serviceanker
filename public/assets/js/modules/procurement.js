@@ -807,6 +807,9 @@ function initDossierSidebar() {
 
     setActiveTab(savedTab);
     setDossierOpen(savedOpen);
+    if (savedOpen && sidebarBody) {
+        window.ServiceAnker?.reapplyPreservedScroll?.(sidebarBody);
+    }
 }
 
 function initTestMatrix() {

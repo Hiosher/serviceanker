@@ -247,6 +247,7 @@ function initTicketSidebarViewportBounds() {
     };
 
     updateMaxHeight();
+    window.ServiceAnker?.reapplyPreservedScroll?.(sidebar);
     window.addEventListener('resize', scheduleUpdate, { passive: true });
     if (scrollArea instanceof HTMLElement) {
         scrollArea.addEventListener('scroll', scheduleUpdate, { passive: true });

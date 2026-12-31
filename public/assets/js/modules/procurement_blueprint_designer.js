@@ -4719,5 +4719,6 @@ export function initProcurementBlueprintDesigner() {
     renderGovernanceFields();
     renderIntakeFields();
     renderStages();
+    window.ServiceAnker?.reapplyPreservedScroll?.();
     scheduleScrollspyUpdate();
 }

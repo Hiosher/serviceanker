@@ -7,7 +7,7 @@ import { initUserMenu } from './modules/user_menu.js';
 import { initTopbar } from './modules/topbar.js';
 import { initTheme, setTheme } from './modules/theme.js';
 import { confirm, alert, prompt, toast, initModalInterception, initServerErrorModal, initServerFlashToasts } from './modules/modal.js';
-import { initScrollPreservation, preserveScroll } from './modules/scroll_preservation.js';
+import { initScrollPreservation, preserveScroll, reapplyPreservedScroll, restoreSidebarStateEarly } from './modules/scroll_restoration.js';
 
 window.ServiceAnker = {
     apiRequest,
@@ -16,6 +16,7 @@ window.ServiceAnker = {
     initSearchableSelect,
     setTheme,
     preserveScroll,
+    reapplyPreservedScroll,
     confirm,
     alert,
     prompt,
@@ -34,8 +35,9 @@ const MODULE_ASSET_QUERY = (() => {
 const importModule = (relPath) => import(`${relPath}${MODULE_ASSET_QUERY}`);
 
 document.addEventListener('DOMContentLoaded', async () => {
-    // Scroll-Position sofort synchron wiederherstellen (vor asynchronem i18n-Laden, Zero-Jump, F-111)
+    // Scroll-Positionen & Sidebar-Zustand sofort synchron wiederherstellen (vor asynchronem i18n-Laden, Zero-Jump, F-111 / F-130)
     initScrollPreservation();
+    restoreSidebarStateEarly();
 
     // Sprachkatalog vor der Initialisierung interaktiver Module laden (CSP-konformes ES6-Modul)
     await initI18n();

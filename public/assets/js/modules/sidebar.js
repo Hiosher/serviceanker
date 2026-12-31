@@ -1,19 +1,40 @@
 import { t } from './i18n.js';
+import {
+    restoreSidebarStateEarly,
+    saveSidebarScrollPosition,
+    restoreSidebarScrollPosition,
+} from './scroll_restoration.js';
+
+export {
+    restoreSidebarStateEarly,
+    saveSidebarScrollPosition,
+    restoreSidebarScrollPosition,
+};
+
+const COLLAPSED_KEY = 'serviceanker_sidebar_collapsed';
 
 /**
- * Verwaltet den Ein-/Ausklapp-Status der Sidebar und Navigation.
- * - Umschalten Desktop-Sidebar (Icon-Rail via LocalStorage)
+ * Verwaltet den Ein-/Ausklapp-Status der Sidebar, Flyout-Popover und Navigation.
+ * - Umschalten Desktop-Sidebar (Icon-Rail via LocalStorage) inkl. getrennter Scroll-Stände
  * - Flyout-Popover für Navigationsgruppen im eingeklappten Zustand
  * - Mobile Off-Canvas Navigation mit Backdrop
- * - Persistenz einzelner Navigationsgruppen via SessionStorage
+ * - Persistenz einzelner Navigationsgruppen & Scroll-Position via SessionStorage (F-130)
  */
 export function initSidebar() {
+    restoreSidebarStateEarly();
+
     const layout = document.getElementById('app-layout') || document.querySelector('.layout-app');
     const sidebar = document.getElementById('app-sidebar') || document.querySelector('.app-sidebar');
+    const sidebarNav = sidebar ? sidebar.querySelector('.sidebar-nav') : document.querySelector('.sidebar-nav');
     const backdrop = document.getElementById('sidebar-backdrop');
     const toggleBtns = document.querySelectorAll('.sidebar-toggle-btn, #sidebar-toggle-btn, #sidebar-mobile-toggle');
 
-    const collapsedKey = 'serviceanker_sidebar_collapsed';
+    if (sidebar instanceof HTMLElement) {
+        if (sidebar.dataset.sidebarInit === '1') {
+            return;
+        }
+        sidebar.dataset.sidebarInit = '1';
+    }
 
     // Flyout-Element für eingeklappte Sidebar (Icon-Rail)
     let flyout = document.getElementById('sidebar-flyout');
@@ -122,6 +143,12 @@ export function initSidebar() {
         flyout.addEventListener('mouseleave', () => {
             scheduleHideFlyout();
         });
+        flyout.addEventListener('click', (event) => {
+            const link = event.target instanceof Element ? event.target.closest('a.nav-link') : null;
+            if (link) {
+                saveSidebarScrollPosition();
+            }
+        });
     }
 
     const updateButtonTitles = (isCollapsed) => {
@@ -137,10 +164,10 @@ export function initSidebar() {
     const persistCollapsedState = (isCollapsed) => {
         const val = isCollapsed ? 'true' : 'false';
         try {
-            localStorage.setItem(collapsedKey, val);
+            localStorage.setItem(COLLAPSED_KEY, val);
         } catch (e) {}
         const secureAttr = window.location.protocol === 'https:' ? '; Secure' : '';
-        document.cookie = `${collapsedKey}=${val}; path=/; max-age=31536000; SameSite=Lax${secureAttr}`;
+        document.cookie = `${COLLAPSED_KEY}=${val}; path=/; max-age=31536000; SameSite=Lax${secureAttr}`;
     };
 
     const toggleSidebar = () => {
@@ -151,12 +178,28 @@ export function initSidebar() {
         hideFlyout();
 
         if (window.innerWidth <= 768) {
-            layout.classList.toggle('sidebar-mobile-open');
+            const wasMobileOpen = layout.classList.contains('sidebar-mobile-open');
+            if (wasMobileOpen) {
+                saveSidebarScrollPosition('expanded');
+            }
+            const isMobileOpen = layout.classList.toggle('sidebar-mobile-open');
+            if (isMobileOpen) {
+                window.requestAnimationFrame(() => {
+                    restoreSidebarScrollPosition({ force: true });
+                });
+            }
         } else {
+            const prevMode = isCollapsedDesktop() ? 'collapsed' : 'expanded';
+            saveSidebarScrollPosition(prevMode);
+
             layout.classList.add('sidebar-ready');
             const isCollapsed = layout.classList.toggle('sidebar-collapsed');
             persistCollapsedState(isCollapsed);
             updateButtonTitles(isCollapsed);
+
+            window.requestAnimationFrame(() => {
+                restoreSidebarScrollPosition({ force: true });
+            });
         }
     };
 
@@ -169,15 +212,14 @@ export function initSidebar() {
 
     if (backdrop && layout) {
         backdrop.addEventListener('click', () => {
+            saveSidebarScrollPosition('expanded');
             layout.classList.remove('sidebar-mobile-open');
         });
     }
 
-    // Initialen Zustand aus LocalStorage laden und Transition erst nach Initial-Render aktivieren
+    // Cookie & lokalisierte Button-Titel synchronisieren und Transition erst nach Initial-Render aktivieren
     if (layout && window.innerWidth > 768) {
-        const stored = localStorage.getItem(collapsedKey);
-        const isCollapsed = stored !== null ? stored === 'true' : layout.classList.contains('sidebar-collapsed');
-        layout.classList.toggle('sidebar-collapsed', isCollapsed);
+        const isCollapsed = layout.classList.contains('sidebar-collapsed');
         persistCollapsedState(isCollapsed);
         updateButtonTitles(isCollapsed);
         window.requestAnimationFrame(() => {
@@ -197,25 +239,21 @@ export function initSidebar() {
         const navId = group.dataset.navId;
         const summary = group.querySelector('summary.nav-section');
 
-        // Markiere Gruppe, wenn ein aktiver Unterpunkt enthalten ist
-        if (group.querySelector('.nav-link.active')) {
-            group.classList.add('has-active-link');
-            group.open = true;
-        }
-
         if (navId) {
             const storageKey = `serviceanker_sidebar_${navId}`;
-            const savedState = sessionStorage.getItem(storageKey);
-
-            if (savedState === 'open') {
-                group.open = true;
-            } else if (savedState === 'closed' && !group.classList.contains('has-active-link')) {
-                group.open = false;
-            }
 
             group.addEventListener('toggle', () => {
                 if (!isCollapsedDesktop()) {
-                    sessionStorage.setItem(storageKey, group.open ? 'open' : 'closed');
+                    try {
+                        sessionStorage.setItem(storageKey, group.open ? 'open' : 'closed');
+                    } catch {
+                        // Ignoriere Speicherfehler
+                    }
+                    if (sidebarNav instanceof HTMLElement) {
+                        window.requestAnimationFrame(() => {
+                            saveSidebarScrollPosition('expanded');
+                        });
+                    }
                 }
             });
         }
