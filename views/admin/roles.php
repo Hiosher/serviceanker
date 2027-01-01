@@ -12,8 +12,18 @@ declare(strict_types=1);
  */
 $canManageRoles = \App\Core\Session::hasPermission('role.manage')
     && !is_revisor();
+$canManageUsers = (bool) ($canManageUsers ?? (\App\Core\Session::hasPermission('user.manage') && !is_revisor()));
 $isSystemAdmin = (bool) ($isSystemAdmin ?? false);
 $scAssignmentCounts = $scAssignmentCounts ?? [];
+$inlineImpactMap = $inlineImpactMap ?? [];
+$assignableRoleIds = $assignableRoleIds ?? [];
+$roleAssignState = $roleAssignState ?? null;
+$roleAssignStateJson = $roleAssignState !== null
+    ? (string) json_encode(
+        $roleAssignState,
+        JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+    )
+    : '';
 
 $resolveRoleLabel = static function (\App\Models\Role $role): string {
     $key = 'roles_permissions.roles.' . $role->slug . '.name';
@@ -27,6 +37,7 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
     return $role->description;
 };
 ?>
+<div data-admin-users-rbac="true"<?= $roleAssignStateJson !== '' ? ' data-role-assign-state="' . e($roleAssignStateJson) . '"' : '' ?>>
 
 <?php if (!empty($pendingGrants)): ?>
     <section class="card mb-lg adm-rbac-pending-card" data-table-fullscreen-card="true" data-fs-key="admin_roles_pending_grants">
@@ -148,6 +159,7 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
     <div class="card-header flex-between">
         <span class="badge badge-neutral"><?= _e('admin.roles.count_badge', ['count' => count($roles)]) ?></span>
         <div class="action-group">
+            <a href="/admin/access-overview?tab=impact&entity=role" class="btn btn-sm btn-outline"><?= svg_icon('git-branch') ?> <?= _e('navigation.items.access_overview') ?></a>
             <a href="/admin/roles/dual-control" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin.roles.btn_manage_dual_control') ?></a>
             <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> <?= _e('admin.roles.btn_user_management') ?></a>
             <?php if ($canManageRoles): ?>
@@ -227,8 +239,17 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                                     || in_array($r->baseRole, [\App\Enums\UserRole::ADMIN, \App\Enums\UserRole::REVISOR], true);
                                 $canEditRole = $canManageRoles && !$r->isSystem && !$isDemoLockedRole && ($isSystemAdmin || !$isPrivilegedRole);
                                 $scAssignments = (int) ($scAssignmentCounts[$r->id] ?? 0);
+                                $roleImpact = $inlineImpactMap[$r->id] ?? null;
                                 ?>
                                 <div class="action-group">
+                                    <a href="<?= safe_href('/admin/access-overview?tab=impact&entity=role&id=' . (int) $r->id) ?>"
+                                       class="btn btn-sm btn-outline"
+                                       title="<?= e($roleImpact !== null ? $roleImpact->summaryText : __('admin.access_overview.inline.btn_impact_title')) ?>">
+                                        <?= svg_icon('git-branch') ?>
+                                        <?php if ($roleImpact !== null && $roleImpact->warningCount > 0): ?>
+                                            <span class="badge badge-warning"><?= (int) $roleImpact->warningCount ?></span>
+                                        <?php endif; ?>
+                                    </a>
                                     <?php if ($isDemoLockedRole): ?>
                                         <span class="badge badge-neutral" title="<?= _e('admin.roles.badge_demo_title') ?>">
                                             <?= svg_icon('lock') ?> <?= _e('admin.roles.badge_demo_protected') ?>
@@ -249,6 +270,14 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
                                                 data-role-sc-assignments="<?= $scAssignments ?>"
                                                 title="<?= _e('admin.roles.btn_edit_title') ?>">
                                             <?= svg_icon('edit') ?> <?= _e('admin.common.edit') ?>
+                                        </button>
+                                    <?php endif; ?>
+                                    <?php if ($canManageUsers && isset($assignableRoleIds[$r->id])): ?>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline"
+                                                data-role-assign-users="<?= (int) $r->id ?>"
+                                                title="<?= _e('admin.roles.btn_assign_users_title') ?>">
+                                            <?= svg_icon('users') ?> <?= _e('admin.roles.btn_assign_users') ?>
                                         </button>
                                     <?php endif; ?>
                                     <a href="/admin/roles/<?= (int) $r->id ?>/permissions" class="btn btn-sm btn-outline">
@@ -392,3 +421,85 @@ $resolveRoleDesc = static function (\App\Models\Role $role): ?string {
     </div>
 </div>
 <?php endif; ?>
+
+<?php if ($canManageUsers && $roleAssignState !== null): ?>
+<div id="modal-assign-role-users"
+     class="app-modal-overlay"
+     data-modal-overlay="true"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="role-assign-modal-title">
+    <div class="app-modal-dialog adm-sc-modal adm-sc-modal-xl">
+        <div class="adm-sc-modal-header">
+            <h3 id="role-assign-modal-title"><?= _e('admin.roles.assign_modal.title_default') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-assign-role-users" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+
+        <form id="form-assign-role-users" method="post" action="/admin/roles/0/users" class="adm-sc-modal-form">
+            <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
+
+            <div class="adm-rbac-assign-meta-bar">
+                <div class="inline-cluster">
+                    <span><?= _e('admin.roles.edit_slug_label') ?> <code id="role-assign-slug-display"></code></span>
+                    <span class="badge badge-primary" id="role-assign-base-badge"></span>
+                    <span class="badge badge-revisor is-hidden" id="role-assign-4ap-badge"><?= svg_icon('shield') ?> <?= _e('admin.roles.badge_4ap_role') ?></span>
+                </div>
+                <span class="text-muted"><?= _e('admin.roles.assign_modal.meta_hint') ?></span>
+            </div>
+
+            <div class="adm-sc-modal-tabs" role="tablist">
+                <button type="button" role="tab" aria-selected="true" class="adm-sc-modal-tab-btn active" data-role-assign-tab="assign">
+                    <?= svg_icon('plus') ?> <?= _e('admin.roles.assign_modal.tab_assign') ?>
+                    <span class="badge badge-primary" id="role-assign-selected-count">0</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" class="adm-sc-modal-tab-btn" data-role-assign-tab="current">
+                    <?= svg_icon('users') ?> <?= _e('admin.roles.assign_modal.tab_current') ?>
+                    <span class="badge badge-neutral" id="role-assign-current-count">0</span>
+                </button>
+            </div>
+
+            <div class="adm-sc-modal-body">
+                <div id="role-assign-panel-assign" class="adm-sc-modal-panel active" role="tabpanel">
+                    <div id="role-assign-4ap-notice" class="adm-rbac-base-notice mb-md is-hidden" role="status">
+                        <span class="adm-rbac-base-notice-icon"><?= svg_icon('shield') ?></span>
+                        <span id="role-assign-4ap-text"></span>
+                    </div>
+
+                    <div id="role-assign-dual-list"></div>
+
+                    <div class="adm-rbac-assign-impact-stack">
+                        <div id="role-assign-groups-notice" class="adm-rbac-info-notice is-hidden" role="status">
+                            <span class="adm-rbac-info-notice-icon"><?= svg_icon('info') ?></span>
+                            <span id="role-assign-groups-text"></span>
+                        </div>
+                        <div id="role-assign-extra-notice" class="adm-rbac-base-notice is-hidden" role="status">
+                            <span class="adm-rbac-base-notice-icon"><?= svg_icon('warning') ?></span>
+                            <span id="role-assign-extra-text"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="role-assign-panel-current" class="adm-sc-modal-panel" role="tabpanel">
+                    <div class="adm-sc-effective-controls">
+                        <input type="search"
+                               id="role-assign-current-search"
+                               class="form-control form-control-sm"
+                               placeholder="<?= _e('admin.roles.assign_modal.current_search_ph') ?>"
+                               aria-label="<?= _e('admin.roles.assign_modal.current_search_ph') ?>">
+                    </div>
+                    <div id="role-assign-current-list" class="adm-sc-effective-list"></div>
+                </div>
+            </div>
+
+            <div class="adm-sc-modal-footer flex-between">
+                <span id="role-assign-footer-summary" class="text-sm text-muted"></span>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-outline" data-modal-close="modal-assign-role-users"><?= _e('admin.common.cancel') ?></button>
+                    <button type="submit" id="role-assign-submit-btn" class="btn btn-primary" disabled><?= _e('admin.roles.assign_modal.btn_submit_default') ?></button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+</div>

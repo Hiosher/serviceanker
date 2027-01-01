@@ -5,6 +5,22 @@ declare(strict_types=1);
  * Zentrale deutsche Übersetzungen für alle 95 Backed Enums in App\Enums\* (F-074).
  */
 return [
+    'access_governance_entity_type' => [
+        'label' => [
+            'user'           => 'Benutzer',
+            'role'           => 'Rolle',
+            'group'          => 'Gruppe',
+            'service_center' => 'Service-Center',
+            'position'       => 'Organisatorische Stelle',
+        ],
+    ],
+    'access_governance_finding_severity' => [
+        'label' => [
+            'critical' => 'Kritisch',
+            'warning'  => 'Warnung',
+            'info'     => 'Hinweis',
+        ],
+    ],
     'ai_task' => [
         'label' => [
             'smart_search' => 'Suche & Ticket-Deflection',

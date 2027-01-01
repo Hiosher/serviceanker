@@ -289,7 +289,7 @@ final class UnifiedTableCoverageTest
 
         // Clientseitig gefilterte Stufe-2-Tabellen aktivieren Live-Zähler
         foreach ([
-            'views/admin/service_centers/index.php',
+            'views/admin/groups/index.php',
             'views/admin/settings/system.php',
             'views/irm/positions_show.php',
         ] as $liveView) {

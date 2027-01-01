@@ -9,11 +9,13 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AccessGovernance\AccessGovernanceContextDto;
 use App\DTOs\CreateUserRequestDto;
 use App\DTOs\DeactivateUserDto;
 use App\DTOs\PaginationDto;
 use App\DTOs\ResetFailedLoginAttemptsDto;
 use App\DTOs\UpdateUserDto;
+use App\Enums\SystemModule;
 use App\Enums\UserRole;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
@@ -21,9 +23,11 @@ use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
 use App\Repositories\ServiceCenterRepository;
 use App\Repositories\UserRepository;
+use App\Services\AccessGovernanceService;
 use App\Services\AuthService;
 use App\Services\CiAssignmentService;
 use App\Services\LocationService;
+use App\Services\ModuleManagementService;
 use App\Services\PasswordResetService;
 use App\Services\UserService;
 use DateTimeImmutable;
@@ -229,22 +233,43 @@ final readonly class UserController
         $dualControlSlugs = $permRepo->findDualControlSlugs();
         $activeLocations = [];
         $assignedCis = [];
+        $governanceProfile = null;
         try {
             $pdo = Database::getConnection();
             $activeLocations = (new LocationService($pdo))->listTree(onlyActive: true, includeUsageCounts: false);
             $assignedCis = (new CiAssignmentService($pdo))->getActiveAssignedCisForUser($user->id);
+            $actorUid = (int) Session::get('user_id', 0);
+            if ($actorUid > 0) {
+                $modSvc = new ModuleManagementService();
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $govCtx = new AccessGovernanceContextDto(
+                    actorUserId:              $actorUid,
+                    actorRoleSlug:            (string) Session::get('role_slug', 'requester'),
+                    actorPermissions:         $perms,
+                    actorIsRevisor:           Session::isReadOnlyRevisor(),
+                    irmModuleEnabled:         $modSvc->isEnabled(SystemModule::IRM),
+                    procurementModuleEnabled: $modSvc->isEnabled(SystemModule::APP_PROCUREMENT),
+                    changeModuleEnabled:      $modSvc->isEnabled(SystemModule::CHANGE_MANAGEMENT),
+                    cmdbModuleEnabled:        $modSvc->isEnabled(SystemModule::CMDB),
+                    ticketingModuleEnabled:   $modSvc->isEnabled(SystemModule::TICKETING),
+                    scimModuleEnabled:        $modSvc->isEnabled(SystemModule::SCIM),
+                );
+                $governanceProfile = (new AccessGovernanceService($pdo))->inspectUser($govCtx, $user->id);
+            }
         } catch (\Throwable) {
             // Tolerant
         }
 
         View::render('admin/user_edit', [
-            'pageTitle'        => Translator::trans('admin.users.edit_page_title', ['name' => $user->fullName()]),
-            'user'             => $user,
-            'roles'            => $this->roleRepository->findAll(),
-            'dualControlSlugs' => $dualControlSlugs,
-            'activeLocations'  => $activeLocations,
-            'assignedCis'      => $assignedCis,
-            'nowUtc'           => new DateTimeImmutable('now', new DateTimeZone('UTC')),
+            'pageTitle'         => Translator::trans('admin.users.edit_page_title', ['name' => $user->fullName()]),
+            'user'              => $user,
+            'roles'             => $this->roleRepository->findAll(),
+            'dualControlSlugs'  => $dualControlSlugs,
+            'activeLocations'   => $activeLocations,
+            'assignedCis'       => $assignedCis,
+            'governanceProfile' => $governanceProfile,
+            'nowUtc'            => new DateTimeImmutable('now', new DateTimeZone('UTC')),
         ]);
     }
 

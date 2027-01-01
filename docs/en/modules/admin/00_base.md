@@ -15,8 +15,10 @@ The **Application Base** encompasses central system administration, the Role-Bas
 | :--- | :--- | :--- | :--- |
 | **Platform & Interface** (Modules, Colors & Branding, Language, Home, Manual Visibility) | `/admin/settings/platform` | `SystemSettingsController` | `ModuleManagementService`, `BrandingService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService` |
 | **System & Infrastructure** (Diagnostics, Maintenance Mode, SSL/TLS, Database, System Logs) | `/admin/settings/system` (`?tab=system\|maintenance\|ssl\|database\|logs`) | `SystemSettingsController`, `SystemLogController`, `SystemLogApiController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `SystemLogService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
+| **Access & Organization Overview** (Impact Chain, Diagnostics, User Inspector, Impact Analysis) | `/admin/access-overview` | `AccessGovernanceController` | `AccessGovernanceService`, `ServiceCenterScopeService` |
 | **User Management** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Roles, RBAC & Dual Control (4-Eyes Principle)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
+| **Custom Groups** | `/admin/groups` | `CustomGroupController` | `CustomGroupService`, `AccessGovernanceService` |
 | **Service Centers (Tenants / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService`, `ServiceCenterScopeService` |
 | **Central Category Management** | `/admin/categories` | `CategoryController`, `CategoryApiController` | `CategoryService` |
 | **LDAP / Active Directory Integration** | `/admin/ldap` | `LdapController`, `LdapApiController` | `LdapService` |
@@ -61,6 +63,10 @@ Global system settings are divided into two focused areas under **System & Opera
 ### 2.3 Authentication: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
 * **LDAP/LDAPS:** Configuration of host, port (389/636), Bind DN, Base DN, search filter, and group-to-role / Service Center mapping (including Service Center function *Agent* / *Team Lead*), plus a live connection test.
 * **OIDC Single Sign-On:** Configuration of the discovery URL (`.well-known/openid-configuration`), Client ID, Client Secret, scopes, and JIT provisioning rules.
+
+### 2.4 Access & Organization Overview (`/admin/access-overview`) & Custom Groups (`/admin/groups`)
+* **Access Overview (`AccessGovernanceController`):** Read-only analysis interface (also usable by Auditors) under **Users & Access → Access Overview** featuring automated plausibility and conflict diagnostics (including *Capability × Mandate* for Service Center team leads, vacant referenced positions, empty groups, four-eyes-blocked LDAP mappings, and ineffective deputies), an effective 360° User Inspector, and entity-level impact analysis for roles, groups, Service Centers, and organizational positions — strictly enforcing confidential Service Center isolation.
+* **Custom Groups (`CustomGroupController`):** Dedicated administration under **Users & Access → Groups** with active status toggle, dual-list member picker, cross-domain usage overview (Service Centers, workflow templates, IRM connector targets, active ticket collaborations), and direct impact jump links (`/admin/service-centers?tab=groups` redirects transparently).
 
 ---
 

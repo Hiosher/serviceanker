@@ -35,6 +35,7 @@ serviceanker/                       # Repository-Root
 │   │   └── routes.php                      # Zentrale Definition aller HTTP- & API-Routen
 │   ├── Controllers/                        # Controller (Request-Handling, Service-Aufrufe, HTML/JSON)
 │   │   ├── Admin/                          # Admin-spezifische Controller für Systemverwaltung
+│   │   │   ├── AccessGovernanceController.php
 │   │   │   ├── AppProcurementBlueprintController.php
 │   │   │   ├── CannedResponseAdminController.php
 │   │   │   ├── CategoryController.php
@@ -42,6 +43,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── CmdbApiKeyController.php
 │   │   │   ├── CmdbTemplateController.php
 │   │   │   ├── CsatController.php
+│   │   │   ├── CustomGroupController.php
 │   │   │   ├── DeploymentTypeController.php
 │   │   │   ├── ExternalCmdbController.php
 │   │   │   ├── GdprController.php
@@ -172,6 +174,13 @@ serviceanker/                       # Repository-Root
 │   │   ├── UrlSafetyValidator.php
 │   │   └── View.php
 │   ├── DTOs/                               # Typisierte Datentransferobjekte (readonly classes)
+│   │   ├── AccessGovernance/
+│   │   │   ├── AccessGovernanceContextDto.php
+│   │   │   ├── AccessGovernanceFindingDto.php
+│   │   │   ├── AccessGovernanceSummaryDto.php
+│   │   │   ├── EffectiveUserProfileDto.php
+│   │   │   ├── EntityImpactReportDto.php
+│   │   │   └── InlineImpactSummaryDto.php
 │   │   ├── AddChangeCommentDto.php
 │   │   ├── AddTicketCollaborationDto.php
 │   │   ├── AddTicketCommentDto.php
@@ -191,6 +200,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── AssignCiUserDto.php
 │   │   ├── AssignTicketDto.php
 │   │   ├── AssignUserPositionDto.php
+│   │   ├── AssignUsersToRoleDto.php
+│   │   ├── AssignUsersToRoleResultDto.php
 │   │   ├── AuditLogFilterDto.php
 │   │   ├── BareMetalPreFlightResultDto.php
 │   │   ├── BareMetalSetupConfigDto.php
@@ -533,6 +544,8 @@ serviceanker/                       # Repository-Root
 │   │   │   └── WatchlistSuggestionDto.php
 │   │   └── WorkflowStepDefinitionDto.php
 │   ├── Enums/                              # PHP 8.2+ Native Backed Enums (Domänenzustände)
+│   │   ├── AccessGovernanceEntityType.php
+│   │   ├── AccessGovernanceFindingSeverity.php
 │   │   ├── AdvisoryMatchType.php
 │   │   ├── AiTask.php
 │   │   ├── ApplicationDeploymentModel.php
@@ -974,6 +987,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── WebhookRepository.php
 │   │   └── WorkflowRepository.php
 │   └── Services/                           # ITIL-Geschäftslogik & Transaktionshoheit (Services)
+│       ├── AccessGovernanceService.php
 │       ├── AiConfigurationService.php
 │       ├── AppProcurementAccessService.php
 │       ├── AppProcurementAiAssistantService.php
@@ -1840,6 +1854,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 129-unified-table-footer-and-coverage.md
 │   │   ├── 130-universal-sidebar-and-container-scroll-preservation.md
 │   │   ├── 131-native-diagram-renderer-and-website-integration.md
+│   │   ├── 132-access-governance-overview-and-group-navigation.md
 │   │   ├── 133-irm-business-owner-self-grant-and-soll-capture.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
@@ -1961,6 +1976,7 @@ serviceanker/                       # Repository-Root
 │   │       ├── app.js
 │   │       ├── modules/
 │   │       │   ├── admin_catalog_macros.js
+│   │       │   ├── admin_groups.js
 │   │       │   ├── admin_integrations.js
 │   │       │   ├── admin_mail.js
 │   │       │   ├── admin_service_routing.js
@@ -2039,6 +2055,7 @@ serviceanker/                       # Repository-Root
 │       └── .gitkeep
 ├── tests/                                  # Automatisierte Tests
 │   └── Unit/                               # Unit-Tests für ITIL-Logik & Dokumentationsintegrität
+│       ├── AccessGovernanceOverviewAndGroupNavigationTest.php
 │       ├── AdaptiveViewportTablePaginationTest.php
 │       ├── AdminNavigationAndSettingsRestructuringTest.php
 │       ├── AiDomainIntegrationAndAssistantsTest.php
@@ -2209,6 +2226,8 @@ serviceanker/                       # Repository-Root
 ├── VERSION                                 # Zentrale SemVer-Projektversion (Single Source of Truth für App & Dokumentation)
 ├── views/                                  # Serverseitige HTML-Templates (PHP Views)
 │   ├── admin/                              # Admin-Oberflächen & Verwaltungstemplates
+│   │   ├── access_overview/
+│   │   │   └── index.php
 │   │   ├── canned_responses/
 │   │   │   └── index.php
 │   │   ├── categories/
@@ -2228,6 +2247,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── csat/
 │   │   │   └── index.php
 │   │   ├── gdpr.php
+│   │   ├── groups/
+│   │   │   └── index.php
 │   │   ├── incident_intake_areas/
 │   │   │   └── index.php
 │   │   ├── ldap.php

@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
 
+use App\Controllers\Admin\AccessGovernanceController;
 use App\Controllers\Admin\CategoryController;
 use App\Controllers\Admin\CmdbApiKeyController;
 use App\Controllers\Admin\CmdbTemplateController;
 use App\Controllers\Admin\CsatController;
+use App\Controllers\Admin\CustomGroupController;
 use App\Controllers\Admin\DeploymentTypeController;
 use App\Controllers\Admin\ExternalCmdbController;
 use App\Controllers\Admin\GdprController;
@@ -389,6 +391,13 @@ $router->get('/admin/security/sso', [OidcSecurityController::class, 'index'], [A
 $router->post('/admin/security/sso', [OidcSecurityController::class, 'save'], [AuthMiddleware::class, 'can:auth_security.manage']);
 $router->post('/api/security/sso/test', [OidcSecurityController::class, 'testConnection'], [AuthMiddleware::class, 'can:auth_security.manage']);
 
+// F-132: Zugriffs- & Organisations-Governance-Übersicht (rein lesend, Revisor-kompatibel) & eigenständige Gruppenverwaltung
+$router->get('/admin/access-overview', [AccessGovernanceController::class, 'index'], [AuthMiddleware::class, 'can:user.view,service_center.manage,irm.positions.manage,audit.view,system.settings']);
+$router->get('/admin/groups', [CustomGroupController::class, 'index'], [AuthMiddleware::class, 'can:service_center.manage,user.view,audit.view']);
+$router->post('/admin/groups', [CustomGroupController::class, 'store'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/groups/{id}', [CustomGroupController::class, 'update'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/groups/{id}/delete', [CustomGroupController::class, 'delete'], [AuthMiddleware::class, 'can:service_center.manage']);
+
 // F-004, F-042 & F-097: Rollen- & Berechtigungsverwaltung sowie dynamisches 4-Augen-Prinzip
 $router->get('/admin/roles', [RoleController::class, 'index'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/roles', [RoleController::class, 'store'], [AuthMiddleware::class, 'can:role.manage']);
@@ -397,6 +406,7 @@ $router->post('/admin/roles/dual-control', [RoleController::class, 'updateDualCo
 $router->post('/admin/roles/{id}', [RoleController::class, 'update'], [AuthMiddleware::class, 'can:role.manage']);
 $router->get('/admin/roles/{id}/permissions', [RoleController::class, 'editPermissions'], [AuthMiddleware::class, 'can:user.view']);
 $router->post('/admin/roles/{id}/permissions', [RoleController::class, 'updatePermissions'], [AuthMiddleware::class, 'can:role.manage']);
+$router->post('/admin/roles/{id}/users', [RoleController::class, 'assignUsers'], [AuthMiddleware::class, 'can:user.manage']);
 $router->post('/admin/roles/{id}/delete', [RoleController::class, 'delete'], [AuthMiddleware::class, 'can:role.manage']);
 $router->post('/admin/roles/permission-grants/{id}/approve', [RoleController::class, 'approvePermissionGrant'], [AuthMiddleware::class, 'can:role.manage']);
 $router->post('/admin/roles/permission-grants/{id}/reject', [RoleController::class, 'rejectPermissionGrant'], [AuthMiddleware::class, 'can:role.manage']);
@@ -474,9 +484,9 @@ $router->post('/admin/service-centers/{id}', [ServiceCenterController::class, 'u
 $router->post('/admin/service-centers/{id}/agents', [ServiceCenterController::class, 'assignAgents'], [AuthMiddleware::class, 'can:service_center.manage']);
 $router->post('/admin/service-centers/{id}/decommission', [ServiceCenterController::class, 'decommission'], [AuthMiddleware::class, 'can:service_center.manage']);
 $router->post('/admin/service-centers/{id}/reactivate', [ServiceCenterController::class, 'reactivate'], [AuthMiddleware::class, 'can:service_center.manage']);
-$router->post('/admin/service-centers/groups', [ServiceCenterController::class, 'storeGroup'], [AuthMiddleware::class, 'can:service_center.manage']);
-$router->post('/admin/service-centers/groups/{id}', [ServiceCenterController::class, 'updateGroup'], [AuthMiddleware::class, 'can:service_center.manage']);
-$router->post('/admin/service-centers/groups/{id}/delete', [ServiceCenterController::class, 'deleteGroup'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/groups', [CustomGroupController::class, 'store'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/groups/{id}', [CustomGroupController::class, 'update'], [AuthMiddleware::class, 'can:service_center.manage']);
+$router->post('/admin/service-centers/groups/{id}/delete', [CustomGroupController::class, 'delete'], [AuthMiddleware::class, 'can:service_center.manage']);
 
 // F-002 API: Asynchrone Ticket-Übergabe an anderes Service-Center (Transfer)
 $router->post('/api/tickets/{id}/transfer-center', [TicketApiController::class, 'transferCenter'], [AuthMiddleware::class, 'can:ticket.transfer_center', 'module:ticketing']);

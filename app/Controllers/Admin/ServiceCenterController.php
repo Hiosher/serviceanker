@@ -8,18 +8,23 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AccessGovernance\AccessGovernanceContextDto;
 use App\DTOs\DecommissionServiceCenterDto;
 use App\DTOs\SaveCustomGroupDto;
 use App\DTOs\SaveServiceCenterDto;
 use App\DTOs\SyncServiceCenterHandlersDto;
+use App\Enums\AccessGovernanceEntityType;
 use App\Enums\ServiceCenterSupportLevel;
+use App\Enums\SystemModule;
 use App\Exceptions\ValidationException;
 use App\Models\MailCenterProfile;
 use App\Repositories\CsatRepository;
 use App\Repositories\LdapGroupMappingRepository;
 use App\Repositories\MailCenterProfileRepository;
 use App\Repositories\UserRepository;
+use App\Services\AccessGovernanceService;
 use App\Services\CustomGroupService;
+use App\Services\ModuleManagementService;
 use App\Services\ServiceCenterScopeService;
 use App\Services\ServiceCenterService;
 use Throwable;
@@ -37,14 +42,18 @@ final readonly class ServiceCenterController
         private CustomGroupService $customGroupService,
         private LdapGroupMappingRepository $ldapGroupMappingRepository,
         private ?MailCenterProfileRepository $mailCenterProfileRepository = null,
+        private ?AccessGovernanceService $governanceService = null,
+        private ?ModuleManagementService $moduleService = null,
     ) {}
 
     public function index(Request $request): void
     {
-        $activeTab = (string) $request->input('tab', 'centers');
-        if (!in_array($activeTab, ['centers', 'groups'], true)) {
-            $activeTab = 'centers';
+        $requestedTab = strtolower(trim((string) $request->input('tab', 'centers')));
+        // F-132: Benutzerdefinierte Gruppen wurden eigenständig unter „Benutzer & Zugriff“ (/admin/groups) verankert
+        if ($requestedTab === 'groups') {
+            Response::redirect('/admin/groups');
         }
+        $activeTab = 'centers';
 
         $centers = $this->serviceCenterService->listAllCenters();
         $activeCenters = array_values(array_filter($centers, fn($c) => $c->isActive));
@@ -215,6 +224,30 @@ final readonly class ServiceCenterController
             'activeCenters'  => $activeCentersPayload,
         ];
 
+        $inlineImpactMap = [];
+        if ($this->governanceService !== null) {
+            try {
+                $actorUid = (int) Session::get('user_id', 0);
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $govCtx = new AccessGovernanceContextDto(
+                    actorUserId:              $actorUid,
+                    actorRoleSlug:            (string) Session::get('role_slug', 'requester'),
+                    actorPermissions:         $perms,
+                    actorIsRevisor:           $isRevisor,
+                    irmModuleEnabled:         $this->moduleService?->isEnabled(SystemModule::IRM) ?? true,
+                    procurementModuleEnabled: $this->moduleService?->isEnabled(SystemModule::APP_PROCUREMENT) ?? true,
+                    changeModuleEnabled:      $this->moduleService?->isEnabled(SystemModule::CHANGE_MANAGEMENT) ?? true,
+                    cmdbModuleEnabled:        $this->moduleService?->isEnabled(SystemModule::CMDB) ?? true,
+                    ticketingModuleEnabled:   $this->moduleService?->isEnabled(SystemModule::TICKETING) ?? true,
+                    scimModuleEnabled:        $this->moduleService?->isEnabled(SystemModule::SCIM) ?? false,
+                );
+                $inlineImpactMap = $this->governanceService->getInlineImpactMap($govCtx, AccessGovernanceEntityType::SERVICE_CENTER);
+            } catch (Throwable) {
+                $inlineImpactMap = [];
+            }
+        }
+
         View::render('admin/service_centers/index', [
             'pageTitle'              => Translator::trans('admin.service_centers.page_title'),
             'activeTab'              => $activeTab,
@@ -237,6 +270,7 @@ final readonly class ServiceCenterController
             'mailProfilesByCenterId' => $mailProfilesByCenterId,
             'canManageMail'          => $canManageMail,
             'isGlobalCsatEnabled'    => $isGlobalCsatEnabled,
+            'inlineImpactMap'        => $inlineImpactMap,
             'frontendState'          => $frontendState,
         ]);
     }

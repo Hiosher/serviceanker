@@ -21,8 +21,32 @@ foreach ($roles as $r) {
 $userRoleDisplay = $roleNameById[$user->roleId] ?? (string) $user->roleName;
 ?>
 <div class="page-toolbar">
-    <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.common.back') ?></a>
+    <div class="page-toolbar-left">
+        <a href="/admin/users" class="btn btn-sm btn-outline"><?= svg_icon('arrow-left') ?> <?= _e('admin.common.back') ?></a>
+    </div>
+    <div class="page-toolbar-right">
+        <a href="<?= safe_href('/admin/access-overview?tab=user&user_id=' . (int) $user->id) ?>" class="btn btn-sm btn-outline">
+            <?= svg_icon('git-branch') ?> <?= _e('admin.access_overview.inline.btn_open_inspector') ?>
+        </a>
+    </div>
 </div>
+
+<?php if (isset($governanceProfile) && $governanceProfile instanceof \App\DTOs\AccessGovernance\EffectiveUserProfileDto): ?>
+    <div class="adm-gov-inline-strip mb-lg">
+        <div class="inline-cluster">
+            <strong><?= svg_icon('git-branch') ?> <?= _e('admin.access_overview.inline.user_impact_label') ?></strong>
+            <span class="badge badge-neutral"><?= _e('admin.access_overview.inline.user_sc_count', ['count' => count($governanceProfile->serviceCenters)]) ?></span>
+            <span class="badge badge-neutral"><?= _e('admin.access_overview.inline.user_group_count', ['count' => count($governanceProfile->customGroups)]) ?></span>
+            <span class="badge badge-neutral"><?= _e('admin.access_overview.inline.user_pos_count', ['count' => count($governanceProfile->positions)]) ?></span>
+            <?php if ($governanceProfile->findings !== []): ?>
+                <span class="badge badge-warning"><?= svg_icon('alert-triangle') ?> <?= _e('admin.access_overview.inline.warnings_count', ['count' => count($governanceProfile->findings)]) ?></span>
+            <?php endif; ?>
+        </div>
+        <a href="<?= safe_href('/admin/access-overview?tab=user&user_id=' . (int) $user->id) ?>" class="btn btn-sm btn-outline">
+            <?= svg_icon('eye') ?> <?= _e('admin.access_overview.inline.btn_full_analysis') ?>
+        </a>
+    </div>
+<?php endif; ?>
 
 <div class="card">
     <div class="card-header flex-between">
