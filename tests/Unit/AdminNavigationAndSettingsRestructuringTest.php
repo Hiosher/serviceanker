@@ -100,17 +100,19 @@ final class AdminNavigationAndSettingsRestructuringTest
             $this->assert(!in_array('/admin/settings?tab=transitions', $scHrefs, true), 'Kein Legacy-Link /admin/settings?tab=transitions mehr in der Sidebar');
             $this->assert(in_array('/admin/app-procurement/blueprints', $scHrefs, true), 'Beschaffungs-Konfiguration in Service-Konfiguration vorhanden');
 
-            // Benutzer & Zugriff (bei aktivem IRM ohne Stellen-Fallback)
+            // Benutzer & Zugriff (bei aktivem IRM ohne Stellen-Fallback, inkl. Zugriffs-Übersicht & Gruppen F-132)
             $uaHrefs = array_map(static fn (NavigationItemDto $i): string => $i->href, $map['users-access']->items);
             $this->assert($uaHrefs === [
+                '/admin/access-overview',
                 '/admin/users',
                 '/admin/roles',
+                '/admin/groups',
                 '/admin/ldap',
                 '/admin/security/sso',
                 '/admin/scim',
-            ], 'Benutzer & Zugriff enthält genau Konten, Rollen, LDAP, SSO/MFA und SCIM');
+            ], 'Benutzer & Zugriff enthält genau Zugriffs-Übersicht, Konten, Rollen, Gruppen, LDAP, SSO/MFA und SCIM');
 
-            $rolesItem = $map['users-access']->items[1];
+            $rolesItem = $map['users-access']->items[2];
             $this->assert($rolesItem->badgeCount === 3, '4AP-Zähler-Badge wird an Rollen & Berechtigungen unter Benutzer & Zugriff übergeben');
 
             // System & Betrieb (verschlankt, ohne Benutzer-Punkte und ohne redundante Dokumentation)

@@ -22,7 +22,7 @@ declare(strict_types=1);
 $canManage = \App\Core\Session::hasPermission('service_center.manage')
     && !is_revisor();
 $csrfToken = \App\Core\Session::getCsrfToken();
-$activeTab = ($activeTab ?? 'centers') === 'groups' ? 'groups' : 'centers';
+$inlineImpactMap = $inlineImpactMap ?? [];
 $stateJson = (string) json_encode(
     $frontendState ?? [],
     JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
@@ -40,12 +40,17 @@ $stateJson = (string) json_encode(
     <div class="page-toolbar">
         <div class="page-toolbar-left">
             <span class="badge badge-neutral" id="adm-sc-toolbar-count">
-                <?= $activeTab === 'groups'
-                    ? _e('admin.service_centers.groups_count_badge', ['count' => count($customGroups)])
-                    : _e('admin.service_centers.count_badge', ['count' => count($centers)]) ?>
+                <?= _e('admin.service_centers.count_badge', ['count' => count($centers)]) ?>
             </span>
         </div>
         <div class="page-toolbar-right action-group">
+            <a href="/admin/access-overview?tab=impact&entity=service_center" class="btn btn-sm btn-outline">
+                <?= svg_icon('git-branch') ?> <?= _e('navigation.items.access_overview') ?>
+            </a>
+            <a href="/admin/groups" class="btn btn-sm btn-outline">
+                <?= svg_icon('users') ?> <?= _e('navigation.items.custom_groups') ?>
+                <span class="badge badge-neutral"><?= (int) count($customGroups) ?></span>
+            </a>
             <?php if ($canManageMail): ?>
                 <a href="/admin/mail?tab=center-profiles" class="btn btn-sm btn-outline">
                     <?= svg_icon('mail') ?> <?= _e('admin.service_centers.btn_mail_profiles') ?>
@@ -55,43 +60,16 @@ $stateJson = (string) json_encode(
             <?php if ($canManage): ?>
                 <button type="button"
                         id="btn-sc-toolbar-new-center"
-                        class="btn btn-primary btn-sm<?= $activeTab === 'centers' ? '' : ' is-hidden' ?>"
+                        class="btn btn-primary btn-sm"
                         data-sc-create-center="true">
                     <?= svg_icon('plus') ?> <?= _e('admin.service_centers.btn_new_center') ?>
-                </button>
-                <button type="button"
-                        id="btn-sc-toolbar-new-group"
-                        class="btn btn-primary btn-sm<?= $activeTab === 'groups' ? '' : ' is-hidden' ?>"
-                        data-sc-create-group="true">
-                    <?= svg_icon('plus') ?> <?= _e('admin.service_centers.group_btn_new') ?>
                 </button>
             <?php endif; ?>
         </div>
     </div>
 
-    <section class="card adm-sc-card-shell">
-        <div class="adm-sc-tab-nav" role="tablist">
-            <button type="button"
-                    role="tab"
-                    aria-selected="<?= $activeTab === 'centers' ? 'true' : 'false' ?>"
-                    class="adm-sc-tab-btn<?= $activeTab === 'centers' ? ' active' : '' ?>"
-                    data-sc-page-tab="centers">
-                <?= svg_icon('layers') ?> <?= _e('admin.service_centers.tab_centers') ?>
-                <span class="badge badge-neutral"><?= (int) count($centers) ?></span>
-            </button>
-            <button type="button"
-                    role="tab"
-                    aria-selected="<?= $activeTab === 'groups' ? 'true' : 'false' ?>"
-                    class="adm-sc-tab-btn<?= $activeTab === 'groups' ? ' active' : '' ?>"
-                    data-sc-page-tab="groups">
-                <?= svg_icon('users') ?> <?= _e('admin.service_centers.tab_groups') ?>
-                <span class="badge badge-neutral"><?= (int) count($customGroups) ?></span>
-            </button>
-        </div>
-
-        <!-- Tab 1: Service-Center -->
-        <div id="tab-sc-centers" class="adm-sc-tab-panel<?= $activeTab === 'centers' ? ' active' : '' ?>" role="tabpanel">
-            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="admin_service_centers" data-fs-title="<?= _e('admin.service_centers.tab_centers') ?>">
+    <section class="card adm-sc-card-shell" data-table-fullscreen-card="true" data-fs-key="admin_service_centers" data-fs-title="<?= _e('admin.service_centers.tab_centers') ?>">
+        <div id="tab-sc-centers" class="adm-sc-tab-panel active">
             <div class="table-responsive">
                 <table class="table table-hover mb-none">
                     <thead>
@@ -261,8 +239,17 @@ $stateJson = (string) json_encode(
                                         </a>
                                     </td>
                                     <td class="text-right cell-nowrap">
-                                        <?php if ($canManage): ?>
-                                            <div class="action-group">
+                                        <?php $scImpact = $inlineImpactMap[$c->id] ?? null; ?>
+                                        <div class="action-group">
+                                            <a href="<?= safe_href('/admin/access-overview?tab=impact&entity=service_center&id=' . (int) $c->id) ?>"
+                                               class="btn btn-sm btn-outline"
+                                               title="<?= e($scImpact !== null ? $scImpact->summaryText : __('admin.access_overview.inline.btn_impact_title')) ?>">
+                                                <?= svg_icon('git-branch') ?>
+                                                <?php if ($scImpact !== null && $scImpact->warningCount > 0): ?>
+                                                    <span class="badge badge-warning"><?= (int) $scImpact->warningCount ?></span>
+                                                <?php endif; ?>
+                                            </a>
+                                            <?php if ($canManage): ?>
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline"
                                                         data-sc-edit-center="<?= (int) $c->id ?>"
@@ -290,8 +277,8 @@ $stateJson = (string) json_encode(
                                                         </button>
                                                     </form>
                                                 <?php endif; ?>
-                                            </div>
-                                        <?php endif; ?>
+                                            <?php endif; ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -304,103 +291,6 @@ $stateJson = (string) json_encode(
             $tableFooterKey = 'admin_service_centers';
             require __DIR__ . '/../../partials/table_footer.php';
             ?>
-            </div>
-        </div>
-
-        <!-- Tab 2: Benutzerdefinierte Gruppen -->
-        <div id="tab-sc-groups" class="adm-sc-tab-panel<?= $activeTab === 'groups' ? ' active' : '' ?>" role="tabpanel">
-            <div class="adm-sc-groups-toolbar" data-fs-filter-target="admin_sc_groups">
-                <div class="adm-sc-groups-search">
-                    <input type="search"
-                           id="sc-groups-filter-input"
-                           class="form-control form-control-sm"
-                           placeholder="<?= _e('admin.service_centers.groups_search_ph') ?>"
-                           aria-label="<?= _e('admin.service_centers.groups_search_ph') ?>">
-                </div>
-            </div>
-
-            <div class="table-fs-subpanel" data-table-fullscreen-card="true" data-fs-key="admin_sc_groups" data-fs-title="<?= _e('admin.service_centers.tab_groups') ?>" data-table-live-count="true">
-            <div class="table-responsive">
-                <table class="table table-hover mb-none" id="sc-groups-table">
-                    <thead>
-                        <tr>
-                            <th><?= _e('admin.service_centers.th_group_name') ?></th>
-                            <th><?= _e('admin.service_centers.th_group_members') ?></th>
-                            <th><?= _e('admin.service_centers.th_group_usage') ?></th>
-                            <th class="text-right"><?= _e('admin.common.actions') ?></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if ($customGroups === []): ?>
-                            <tr>
-                                <td colspan="4" class="empty-cell"><?= _e('admin.service_centers.groups_empty') ?></td>
-                            </tr>
-                        <?php else: ?>
-                            <?php foreach ($customGroups as $cg): ?>
-                                <?php
-                                $usedCenters = $customGroupUsageMap[$cg->id] ?? [];
-                                $searchKey = mb_strtolower($cg->name . ' ' . $cg->slug . ' ' . ($cg->description ?? '') . ' ' . implode(' ', $usedCenters));
-                                ?>
-                                <tr data-sc-group-row="<?= e($searchKey) ?>">
-                                    <td>
-                                        <strong><?= e($cg->name) ?></strong>
-                                        <div class="text-mono text-muted adm-sc-meta"><?= _e('admin.service_centers.slug_prefix', ['slug' => $cg->slug]) ?></div>
-                                        <?php if ($cg->description !== null && $cg->description !== ''): ?>
-                                            <div class="text-muted adm-sc-desc"><?= e($cg->description) ?></div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <span class="badge badge-info">
-                                            <?= _e('admin.service_centers.members_count', ['count' => (int) $cg->memberCount]) ?>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <?php if ($usedCenters === []): ?>
-                                            <span class="text-muted"><?= _e('admin.service_centers.group_unused') ?></span>
-                                        <?php else: ?>
-                                            <div class="adm-sc-badges">
-                                                <?php foreach ($usedCenters as $centerName): ?>
-                                                    <span class="badge badge-neutral"><?= e($centerName) ?></span>
-                                                <?php endforeach; ?>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="text-right cell-nowrap">
-                                        <?php if ($canManage): ?>
-                                            <div class="action-group">
-                                                <button type="button"
-                                                        class="btn btn-sm btn-outline"
-                                                        data-sc-edit-group="<?= (int) $cg->id ?>"
-                                                        title="<?= _e('admin.service_centers.group_edit_title') ?>">
-                                                    <?= svg_icon('edit') ?>
-                                                </button>
-                                                <form method="post" action="/admin/service-centers/groups/<?= (int) $cg->id ?>/delete" class="inline-form"
-                                                      data-confirm="<?= _e('admin.service_centers.group_confirm_delete', ['name' => $cg->name]) ?>"
-                                                      data-confirm-title="<?= _e('admin.service_centers.group_delete_title') ?>">
-                                                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-                                                    <button type="submit" class="btn btn-sm btn-outline text-danger" title="<?= _e('admin.service_centers.group_delete_title') ?>">
-                                                        <?= svg_icon('trash') ?>
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                            <tr id="sc-groups-no-match-row" class="is-hidden" data-empty-row="true">
-                                <td colspan="4" class="empty-cell"><?= _e('admin.service_centers.groups_no_match') ?></td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-            <?php
-            $tableFooterTotal = count($customGroups);
-            $tableFooterKey = 'admin_sc_groups';
-            $tableFooterLiveCount = true;
-            require __DIR__ . '/../../partials/table_footer.php';
-            ?>
-            </div>
         </div>
     </section>
 
@@ -535,13 +425,13 @@ $stateJson = (string) json_encode(
                             <?= svg_icon('shield') ?> <?= _e('admin.service_centers.assign_tab_leads') ?>
                             <span class="badge badge-primary" id="sc-tab-count-leads">0</span>
                         </button>
-                        <button type="button" role="tab" aria-selected="false" class="adm-sc-modal-tab-btn" data-sc-agents-tab="direct">
-                            <?= svg_icon('user') ?> <?= _e('admin.service_centers.assign_tab_direct') ?>
-                            <span class="badge badge-neutral" id="sc-tab-count-direct">0</span>
-                        </button>
                         <button type="button" role="tab" aria-selected="false" class="adm-sc-modal-tab-btn" data-sc-agents-tab="groups">
                             <?= svg_icon('users') ?> <?= _e('admin.service_centers.assign_tab_groups') ?>
                             <span class="badge badge-neutral" id="sc-tab-count-groups">0</span>
+                        </button>
+                        <button type="button" role="tab" aria-selected="false" class="adm-sc-modal-tab-btn" data-sc-agents-tab="direct">
+                            <?= svg_icon('user') ?> <?= _e('admin.service_centers.assign_tab_direct') ?>
+                            <span class="badge badge-neutral" id="sc-tab-count-direct">0</span>
                         </button>
                         <button type="button" role="tab" aria-selected="false" class="adm-sc-modal-tab-btn" data-sc-agents-tab="effective">
                             <?= svg_icon('check-circle') ?> <?= _e('admin.service_centers.assign_tab_effective') ?>
@@ -555,18 +445,16 @@ $stateJson = (string) json_encode(
                             <div id="sc-direct-leads-dual-list"></div>
                         </div>
 
-                        <!-- Sub-Tab 2: Direkte Bearbeiter (Dual-List) -->
-                        <div id="sc-agents-panel-direct" class="adm-sc-modal-panel" role="tabpanel">
-                            <div id="sc-direct-agents-dual-list"></div>
-                        </div>
-
                         <!-- Sub-Tab 2: Benutzerdefinierte Gruppen & LDAP-Gruppen -->
                         <div id="sc-agents-panel-groups" class="adm-sc-modal-panel" role="tabpanel">
                             <div class="adm-sc-groups-assign-grid">
                                 <div class="adm-sc-checklist-card">
                                     <div class="adm-sc-checklist-head">
                                         <strong><?= _e('admin.service_centers.label_custom_groups') ?></strong>
-                                        <span class="badge badge-neutral" id="sc-custom-groups-selected-count">0</span>
+                                        <div class="inline-cluster">
+                                            <a href="/admin/groups" class="btn btn-sm btn-ghost"><?= svg_icon('external-link') ?> <?= _e('admin.access_overview.actions.manage') ?></a>
+                                            <span class="badge badge-neutral" id="sc-custom-groups-selected-count">0</span>
+                                        </div>
                                     </div>
                                     <div class="adm-sc-checklist-search">
                                         <input type="search"
@@ -605,7 +493,12 @@ $stateJson = (string) json_encode(
                             </div>
                         </div>
 
-                        <!-- Sub-Tab 3: Effektiv zugewiesen (Live Read-Only Übersicht) -->
+                        <!-- Sub-Tab 3: Direkte Bearbeiter (Dual-List) -->
+                        <div id="sc-agents-panel-direct" class="adm-sc-modal-panel" role="tabpanel">
+                            <div id="sc-direct-agents-dual-list"></div>
+                        </div>
+
+                        <!-- Sub-Tab 4: Effektiv zugewiesen (Live Read-Only Übersicht) -->
                         <div id="sc-agents-panel-effective" class="adm-sc-modal-panel" role="tabpanel">
                             <div class="adm-sc-effective-controls">
                                 <input type="search"
@@ -674,56 +567,6 @@ $stateJson = (string) json_encode(
                             <button type="submit" class="btn btn-danger">
                                 <?= svg_icon('power') ?> <?= _e('admin.service_centers.decom_submit_btn') ?>
                             </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal 4: Benutzerdefinierte Gruppe anlegen / bearbeiten (mit Dual-List) -->
-        <div id="modal-sc-group" class="app-modal-overlay" data-modal-overlay="true" role="dialog" aria-modal="true" aria-labelledby="sc-group-modal-title">
-            <div class="app-modal-dialog adm-sc-modal adm-sc-modal-xl">
-                <div class="adm-sc-modal-header">
-                    <h3 id="sc-group-modal-title"><?= _e('admin.service_centers.groups_create_heading') ?></h3>
-                    <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-sc-group" aria-label="<?= _e('admin.common.close') ?>"><?= svg_icon('x') ?></button>
-                </div>
-
-                <form id="form-sc-group" method="post" action="/admin/service-centers/groups" class="adm-sc-modal-form">
-                    <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-
-                    <div class="adm-sc-modal-body">
-                        <div class="adm-sc-form-stack">
-                            <div class="adm-sc-grid-two">
-                                <div class="form-group mb-none">
-                                    <label for="sc_group_name"><?= _e('admin.service_centers.group_field_name') ?></label>
-                                    <input type="text" id="sc_group_name" name="name" class="form-control" required minlength="2" maxlength="100"
-                                           placeholder="<?= _e('admin.service_centers.group_field_name_ph') ?>">
-                                </div>
-
-                                <div class="form-group mb-none">
-                                    <label for="sc_group_slug"><?= _e('admin.service_centers.group_field_slug_create') ?></label>
-                                    <input type="text" id="sc_group_slug" name="slug" class="form-control" required minlength="2" maxlength="50"
-                                           pattern="^[a-z0-9_-]+$" placeholder="<?= _e('admin.service_centers.group_field_slug_ph') ?>">
-                                </div>
-                            </div>
-
-                            <div class="form-group mb-none">
-                                <label for="sc_group_desc"><?= _e('admin.common.description') ?></label>
-                                <textarea id="sc_group_desc" name="description" rows="2" class="form-control"
-                                          placeholder="<?= _e('admin.service_centers.group_field_desc_ph') ?>"></textarea>
-                            </div>
-
-                            <div class="form-group mb-none">
-                                <label><?= _e('admin.service_centers.group_field_members_ed') ?></label>
-                                <div id="sc-group-members-dual-list"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="adm-sc-modal-footer">
-                        <div class="form-actions">
-                            <button type="button" class="btn btn-outline" data-modal-close="modal-sc-group"><?= _e('admin.common.cancel') ?></button>
-                            <button type="submit" id="sc-group-submit-btn" class="btn btn-primary"><?= _e('admin.service_centers.group_btn_create') ?></button>
                         </div>
                     </div>
                 </form>

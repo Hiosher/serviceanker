@@ -28,8 +28,10 @@ foreach ($roles as $r) {
             <span class="badge badge-neutral"><?= _e('admin.users.count_badge', ['count' => isset($pagination) && $pagination instanceof \App\DTOs\PaginationDto ? $pagination->totalItems : count($users)]) ?></span>
         </div>
         <div class="page-toolbar-right action-group">
+            <a href="/admin/access-overview?tab=user" class="btn btn-sm btn-outline"><?= svg_icon('git-branch') ?> <?= _e('navigation.items.access_overview') ?></a>
             <?php if (\App\Core\Session::hasPermission('user.view')): ?>
                 <a href="/admin/roles" class="btn btn-sm btn-outline"><?= svg_icon('shield') ?> <?= _e('admin.users.btn_roles_permissions') ?></a>
+                <a href="/admin/groups" class="btn btn-sm btn-outline"><?= svg_icon('users') ?> <?= _e('navigation.items.custom_groups') ?></a>
             <?php endif; ?>
             <?php if ($canManageUsers): ?>
                 <button type="button" class="btn btn-primary btn-sm" data-modal-open="modal-create-user">
@@ -75,8 +77,10 @@ foreach ($roles as $r) {
                 <label for="filter-auth"><?= _e('admin.users.filter_auth_label') ?></label>
                 <select id="filter-auth" name="auth_source" class="form-control form-control-sm" data-submit-on-change="true">
                     <option value=""><?= _e('admin.users.filter_auth_all') ?></option>
-                    <option value="local" <?= $filters['auth_source'] === 'local' ? 'selected' : '' ?>><?= _e('enums.auth_source.label.local') ?></option>
+                    <option value="local" <?= $filters['auth_source'] === 'local' ? 'selected' : '' ?>><?= _e('admin.users.source_local') ?></option>
                     <option value="ldap" <?= $filters['auth_source'] === 'ldap' ? 'selected' : '' ?>><?= _e('admin.users.source_ldap') ?></option>
+                    <option value="oidc" <?= $filters['auth_source'] === 'oidc' ? 'selected' : '' ?>><?= _e('admin.users.source_oidc') ?></option>
+                    <option value="scim" <?= $filters['auth_source'] === 'scim' ? 'selected' : '' ?>><?= _e('admin.users.source_scim') ?></option>
                 </select>
             </div>
 
@@ -101,15 +105,13 @@ foreach ($roles as $r) {
                             <th><?= _e('admin.users.th_source') ?></th>
                             <th><?= _e('admin.common.status') ?></th>
                             <th><?= _e('admin.users.th_last_login') ?></th>
-                            <?php if ($canManageUsers): ?>
-                                <th class="text-right"><?= _e('admin.common.actions') ?></th>
-                            <?php endif; ?>
+                            <th class="text-right"><?= _e('admin.common.actions') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if ($users === []): ?>
                             <tr>
-                                <td colspan="<?= $canManageUsers ? '8' : '7' ?>" class="empty-cell">
+                                <td colspan="8" class="empty-cell">
                                     <?= _e('admin.users.empty') ?>
                                 </td>
                             </tr>
@@ -155,10 +157,15 @@ foreach ($roles as $r) {
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php if ($u->isManagedExternally()): ?>
+                                    <?php $srcKey = strtolower(trim((string) $u->authSource)); ?>
+                                    <?php if ($srcKey === 'ldap'): ?>
                                         <span class="badge badge-info"><?= _e('admin.users.source_ldap') ?></span>
+                                    <?php elseif ($srcKey === 'oidc'): ?>
+                                        <span class="badge badge-info"><?= _e('admin.users.source_oidc') ?></span>
+                                    <?php elseif ($srcKey === 'scim'): ?>
+                                        <span class="badge badge-info"><?= _e('admin.users.source_scim') ?></span>
                                     <?php else: ?>
-                                        <span class="badge badge-neutral"><?= _e('enums.auth_source.label.local') ?></span>
+                                        <span class="badge badge-neutral"><?= _e('admin.users.source_local') ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td>
@@ -192,10 +199,15 @@ foreach ($roles as $r) {
                                         ? e(format_datetime($u->lastLoginAt))
                                         : '<span class="text-muted">' . _e('admin.common.never') . '</span>' ?>
                                 </td>
-                                <?php if ($canManageUsers): ?>
+                                <td class="adm-usr-actions-cell">
                                     <?php $isDemoLockedUser = \App\Core\DemoMode::isEnabled() && \App\Core\DemoMode::isProtectedUsername((string) $u->username); ?>
-                                    <td class="adm-usr-actions-cell">
-                                        <div class="action-group">
+                                    <div class="action-group">
+                                        <a href="<?= safe_href('/admin/access-overview?tab=user&user_id=' . (int) $u->id) ?>"
+                                           class="btn btn-sm btn-outline"
+                                           title="<?= _e('admin.access_overview.inline.btn_user_inspector_title') ?>">
+                                            <?= svg_icon('eye') ?>
+                                        </a>
+                                        <?php if ($canManageUsers): ?>
                                             <?php if ($isDemoLockedUser): ?>
                                                 <span class="badge badge-neutral" title="<?= _e('admin.users.demo_protected_title') ?>">
                                                     <?= svg_icon('lock') ?> <?= _e('admin.users.demo_protected_badge') ?>
@@ -242,9 +254,9 @@ foreach ($roles as $r) {
                                                 </form>
                                             <?php endif; ?>
                                             <?php endif; ?>
-                                        </div>
-                                    </td>
-                                <?php endif; ?>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

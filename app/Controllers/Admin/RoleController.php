@@ -8,19 +8,29 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AccessGovernance\AccessGovernanceContextDto;
+use App\DTOs\AssignUsersToRoleDto;
 use App\DTOs\CreateRoleDto;
 use App\DTOs\DecidePermissionGrantDto;
 use App\DTOs\UpdateDualControlPermissionsDto;
 use App\DTOs\UpdateRoleDto;
 use App\DTOs\UpdateRolePermissionsDto;
+use App\Enums\AccessGovernanceEntityType;
 use App\Enums\PermissionGrantStatus;
 use App\Enums\PermissionGrantType;
+use App\Enums\SystemModule;
 use App\Enums\UserRole;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
+use App\Repositories\CustomGroupRepository;
 use App\Repositories\PermissionRepository;
 use App\Repositories\RoleRepository;
+use App\Repositories\ServiceCenterRepository;
+use App\Repositories\UserRepository;
+use App\Services\AccessGovernanceService;
+use App\Services\ModuleManagementService;
 use App\Services\RoleService;
+use App\Services\UserService;
 use Throwable;
 
 final readonly class RoleController
@@ -29,6 +39,12 @@ final readonly class RoleController
         private RoleService $roleService,
         private RoleRepository $roleRepository,
         private PermissionRepository $permissionRepository,
+        private ?AccessGovernanceService $governanceService = null,
+        private ?ModuleManagementService $moduleService = null,
+        private ?UserService $userService = null,
+        private ?UserRepository $userRepository = null,
+        private ?CustomGroupRepository $customGroupRepository = null,
+        private ?ServiceCenterRepository $serviceCenterRepository = null,
     ) {}
 
     public function index(Request $request): void
@@ -45,15 +61,196 @@ final readonly class RoleController
             }
         }
 
+        $inlineImpactMap = [];
+        if ($this->governanceService !== null) {
+            try {
+                $actorUid = (int) Session::get('user_id', 0);
+                if ($actorUid > 0) {
+                    $rawPerms = Session::get('permissions', []);
+                    $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                    $govCtx = new AccessGovernanceContextDto(
+                        actorUserId:              $actorUid,
+                        actorRoleSlug:            (string) Session::get('role_slug', 'requester'),
+                        actorPermissions:         $perms,
+                        actorIsRevisor:           Session::isReadOnlyRevisor(),
+                        irmModuleEnabled:         $this->moduleService?->isEnabled(SystemModule::IRM) ?? true,
+                        procurementModuleEnabled: $this->moduleService?->isEnabled(SystemModule::APP_PROCUREMENT) ?? true,
+                        changeModuleEnabled:      $this->moduleService?->isEnabled(SystemModule::CHANGE_MANAGEMENT) ?? true,
+                        cmdbModuleEnabled:        $this->moduleService?->isEnabled(SystemModule::CMDB) ?? true,
+                        ticketingModuleEnabled:   $this->moduleService?->isEnabled(SystemModule::TICKETING) ?? true,
+                        scimModuleEnabled:        $this->moduleService?->isEnabled(SystemModule::SCIM) ?? false,
+                    );
+                    $inlineImpactMap = $this->governanceService->getInlineImpactMap($govCtx, AccessGovernanceEntityType::ROLE);
+                }
+            } catch (Throwable) {
+                $inlineImpactMap = [];
+            }
+        }
+
+        $isSystemAdmin = $this->isActorSystemAdmin();
+        $dualControlSlugs = $this->permissionRepository->findDualControlSlugs();
+        $pendingGrants = $this->roleService->getPendingPermissionGrants();
+        $canManageUsers = Session::hasPermission('user.manage') && !Session::isReadOnlyRevisor() && $this->userService !== null;
+
+        $roleAssignState = null;
+        $assignableRoleIds = [];
+        if ($canManageUsers && $this->userRepository !== null) {
+            $actorUid = (int) Session::get('user_id', 0);
+            $actorPerms = $this->resolveActorPermissions();
+            $actorPermSet = array_flip($actorPerms);
+
+            $roleById = [];
+            $roleIsPrivById = [];
+            $rolePermsById = [];
+            $rolesPayload = [];
+            foreach ($roles as $r) {
+                $roleById[$r->id] = $r;
+                $rPerms = $r->permissionSlugs !== []
+                    ? $r->permissionSlugs
+                    : $this->roleRepository->findPermissionSlugsByRoleId($r->id);
+                $rolePermsById[$r->id] = $rPerms;
+                $rIsPriv = $r->isPrivileged($dualControlSlugs)
+                    || in_array($r->baseRole, [UserRole::ADMIN, UserRole::REVISOR], true);
+                $roleIsPrivById[$r->id] = $rIsPriv;
+
+                $canAssignThisRole = $isSystemAdmin;
+                if (!$canAssignThisRole && !$rIsPriv) {
+                    $canAssignThisRole = true;
+                    foreach ($rPerms as $permSlug) {
+                        if (!isset($actorPermSet[$permSlug])) {
+                            $canAssignThisRole = false;
+                            break;
+                        }
+                    }
+                }
+                if ($canAssignThisRole) {
+                    $assignableRoleIds[$r->id] = true;
+                }
+
+                $rolesPayload[(string) $r->id] = [
+                    'id'            => $r->id,
+                    'slug'          => $r->slug,
+                    'name'          => $this->resolveLocalizedRoleName($r),
+                    'baseRole'      => $r->baseRole->value,
+                    'baseRoleLabel' => $r->baseRole->label(),
+                    'isPrivileged'  => $rIsPriv,
+                    'isSystem'      => $r->isSystem,
+                    'canAssign'     => $canAssignThisRole,
+                ];
+            }
+
+            // Benutzerdefinierte Gruppenmitgliedschaften je Benutzer für transparente Anzeige im Modal laden (F-132)
+            /** @var array<int, list<string>> $userGroupsMap */
+            $userGroupsMap = [];
+            if ($this->customGroupRepository !== null) {
+                try {
+                    foreach ($this->customGroupRepository->findAll() as $cg) {
+                        foreach ($cg->memberUserIds as $memberUid) {
+                            $userGroupsMap[$memberUid][] = $cg->name;
+                        }
+                    }
+                } catch (Throwable) {
+                    $userGroupsMap = [];
+                }
+            }
+
+            /** @var array<int, list<int>> $pendingByRole */
+            $pendingByRole = [];
+            foreach ($pendingGrants as $grant) {
+                if (
+                    $grant->grantType === PermissionGrantType::ROLE_ASSIGNMENT
+                    && $grant->roleId !== null
+                    && $grant->targetUserId !== null
+                ) {
+                    $pendingByRole[$grant->roleId][] = $grant->targetUserId;
+                }
+            }
+
+            $activeUsers = [];
+            try {
+                $activeUsers = $this->userRepository->findAllActive();
+            } catch (Throwable) {
+                $activeUsers = [];
+            }
+
+            /** @var array<int, int> $scCountByUser */
+            $scCountByUser = [];
+            if ($this->serviceCenterRepository !== null && $activeUsers !== []) {
+                try {
+                    $uIds = array_map(static fn($u): int => $u->id, $activeUsers);
+                    $memberships = $this->serviceCenterRepository->findCenterMembershipsForUsers($uIds);
+                    foreach ($memberships as $uid => $list) {
+                        $scCountByUser[(int) $uid] = count($list);
+                    }
+                } catch (Throwable) {
+                    $scCountByUser = [];
+                }
+            }
+
+            $demoEnabled = \App\Core\DemoMode::isEnabled();
+            $usersPayload = [];
+            foreach ($activeUsers as $u) {
+                $displayName = $u->fullName() !== '' ? $u->fullName() : $u->username;
+                $uRoleModel = $roleById[$u->roleId] ?? null;
+                $uRoleLabel = $uRoleModel !== null
+                    ? $this->resolveLocalizedRoleName($uRoleModel)
+                    : ($u->roleName !== '' ? $u->roleName : $u->role->label());
+                $uRoleKey = $uRoleModel !== null ? $uRoleModel->slug : $u->roleSlug;
+                $uIsPrivAccount = $roleIsPrivById[$u->roleId]
+                    ?? ($u->role === UserRole::ADMIN || $u->role === UserRole::REVISOR || in_array($u->roleSlug, ['admin', 'revisor'], true));
+                $uDemoLocked = $demoEnabled && \App\Core\DemoMode::isProtectedAccount($u->username);
+
+                $canSwitchUser = !$uDemoLocked;
+                if ($canSwitchUser && !$isSystemAdmin) {
+                    if ($u->id === $actorUid || $uIsPrivAccount) {
+                        $canSwitchUser = false;
+                    } else {
+                        foreach ($rolePermsById[$u->roleId] ?? [] as $existingPerm) {
+                            if (!isset($actorPermSet[$existingPerm])) {
+                                $canSwitchUser = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                $usersPayload[] = [
+                    'id'                 => $u->id,
+                    'name'               => $displayName,
+                    'username'           => $u->username,
+                    'email'              => $u->email,
+                    'roleId'             => $u->roleId,
+                    'role'               => $uRoleLabel,
+                    'roleKey'            => $uRoleKey,
+                    'baseRole'           => $u->role->value,
+                    'authSource'         => strtolower($u->authSource),
+                    'customGroups'       => $userGroupsMap[$u->id] ?? [],
+                    'serviceCenterCount' => $scCountByUser[$u->id] ?? 0,
+                    'canSwitch'          => $canSwitchUser,
+                ];
+            }
+
+            $roleAssignState = [
+                'roles'             => $rolesPayload,
+                'users'             => $usersPayload,
+                'pendingByRole'     => $pendingByRole,
+                'actorIsSystemAdmin'=> $isSystemAdmin,
+            ];
+        }
+
         View::render('admin/roles', [
             'pageTitle'          => Translator::trans('admin.roles.page_title'),
             'roles'              => $roles,
             'userCounts'         => $userCounts,
             'scAssignmentCounts' => $scAssignmentCounts,
+            'inlineImpactMap'    => $inlineImpactMap,
             'baseRoles'          => UserRole::cases(),
-            'pendingGrants'      => $this->roleService->getPendingPermissionGrants(),
-            'dualControlSlugs'   => $this->permissionRepository->findDualControlSlugs(),
-            'isSystemAdmin'      => $this->isActorSystemAdmin(),
+            'pendingGrants'      => $pendingGrants,
+            'dualControlSlugs'   => $dualControlSlugs,
+            'isSystemAdmin'      => $isSystemAdmin,
+            'canManageUsers'     => $canManageUsers,
+            'assignableRoleIds'  => $assignableRoleIds,
+            'roleAssignState'    => $roleAssignState,
         ]);
     }
 
@@ -404,6 +601,102 @@ final readonly class RoleController
             $returnUrl = '/admin/roles';
         }
         Response::redirect($returnUrl);
+    }
+
+    /**
+     * Weist einer Rolle mehrere aktive Benutzer zu (Rollenwechsel mit Gruppen-Transparenz & 4AP-Schutz, F-132).
+     */
+    public function assignUsers(Request $request, string $id): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0 || !Session::hasPermission('user.manage') || Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('errors.http.403_message'));
+        }
+
+        if ($this->userService === null) {
+            Session::flash('error', Translator::trans('admin.roles.flash.not_found'));
+            Response::redirect('/admin/roles');
+        }
+
+        $roleId = (int) $id;
+        $targetRole = $roleId > 0 ? $this->roleRepository->findById($roleId) : null;
+        if ($targetRole === null) {
+            Session::flash('error', Translator::trans('admin.roles.flash.not_found'));
+            Response::redirect('/admin/roles');
+        }
+
+        $rawUserIds = (array) $request->input('user_ids', []);
+        $userIds = array_values(array_unique(array_map(
+            'intval',
+            array_filter($rawUserIds, static fn($v): bool => is_numeric($v) && (int) $v > 0)
+        )));
+
+        $dto = new AssignUsersToRoleDto(
+            roleId:           $roleId,
+            userIds:          $userIds,
+            actorUserId:      $actorUserId,
+            ipAddress:        $request->ip(),
+            userAgent:        $request->userAgent(),
+            actorBaseRole:    $this->resolveActorBaseRole(),
+            actorPermissions: $this->resolveActorPermissions(),
+        );
+
+        try {
+            $result = $this->userService->assignUsersToRole($dto);
+            $roleLabel = $this->resolveLocalizedRoleName($targetRole);
+
+            if ($result->requiresDualControl) {
+                $reqCount = count($result->requestedDualControlUserIds);
+                $pendingCount = count($result->alreadyPendingUserIds);
+                if ($reqCount > 0 && $pendingCount > 0) {
+                    Session::flash('info', Translator::trans('admin.roles.flash.users_assign_dual_control_partial', [
+                        'count'   => $reqCount,
+                        'pending' => $pendingCount,
+                        'role'    => $roleLabel,
+                    ]));
+                } elseif ($reqCount > 0) {
+                    Session::flash('info', Translator::trans('admin.roles.flash.users_assign_dual_control', [
+                        'count' => $reqCount,
+                        'role'  => $roleLabel,
+                    ]));
+                } elseif ($pendingCount > 0) {
+                    Session::flash('info', Translator::trans('admin.roles.flash.users_assign_already_pending', [
+                        'count' => $pendingCount,
+                        'role'  => $roleLabel,
+                    ]));
+                } else {
+                    Session::flash('info', Translator::trans('admin.roles.flash.users_assign_none_changed', [
+                        'role' => $roleLabel,
+                    ]));
+                }
+            } else {
+                $assignedCount = count($result->assignedUserIds);
+                if ($assignedCount > 0) {
+                    if ($result->usersInCustomGroupsCount > 0) {
+                        Session::flash('success', Translator::trans('admin.roles.flash.users_assigned_with_groups', [
+                            'count'       => $assignedCount,
+                            'role'        => $roleLabel,
+                            'group_users' => $result->usersInCustomGroupsCount,
+                        ]));
+                    } else {
+                        Session::flash('success', Translator::trans('admin.roles.flash.users_assigned', [
+                            'count' => $assignedCount,
+                            'role'  => $roleLabel,
+                        ]));
+                    }
+                } else {
+                    Session::flash('info', Translator::trans('admin.roles.flash.users_assign_none_changed', [
+                        'role' => $roleLabel,
+                    ]));
+                }
+            }
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (ValidationException $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/admin/roles');
     }
 
     public function delete(Request $request, string $id): void

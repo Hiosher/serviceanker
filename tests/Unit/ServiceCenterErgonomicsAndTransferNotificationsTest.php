@@ -740,7 +740,7 @@ final class ServiceCenterErgonomicsAndTransferNotificationsTest
         $scView = (string) file_get_contents($root . '/views/admin/service_centers/index.php');
         $this->assert(!str_contains($scView, '<dialog'), 'Service-Center-View nutzt keine nativen <dialog>-Tags mehr');
         $this->assert(!str_contains($scView, 'name="contact_email"'), 'Service-Center-View enthält kein contact_email-Eingabefeld mehr');
-        $this->assert(str_contains($scView, 'data-sc-page-tab="centers"') && str_contains($scView, 'data-sc-page-tab="groups"'), 'Service-Center-View hat beide Seiten-Tabs');
+        $this->assert(str_contains($scView, 'href="/admin/groups"'), 'Service-Center-View verlinkt auf die eigenständige Gruppenverwaltung (/admin/groups, F-132)');
         $this->assert(str_contains($scView, 'data-sc-agents-tab="direct"') && str_contains($scView, 'data-sc-agents-tab="groups"') && str_contains($scView, 'data-sc-agents-tab="effective"'), 'Zuweisungs-Modal hat alle 3 Tabs');
         $this->assert(str_contains($scView, '/admin/mail/center-profiles/'), 'Service-Center-View verlinkt auf Center-Mail-Profile');
 

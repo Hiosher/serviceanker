@@ -573,12 +573,21 @@ final class NavigationService
             );
         }
 
-        // F-099: Klare Trennung in „Benutzer & Zugriff“ (Konten, Rollen, Stellen-Fallback, Verzeichnis, SSO, SCIM)
+        // F-099 & F-132: Klare Trennung in „Benutzer & Zugriff“ (Zugriffs-Übersicht, Konten, Rollen, Gruppen, Stellen-Fallback, Verzeichnis, SSO, SCIM)
         $canSeeOrgPositionsFallback = !$irm && ($isAdmin || $this->can('irm.positions.manage', 'system.settings', 'irm.audit.view'));
-        if ($isAdmin || $this->can('user.view', 'ldap.view', 'ldap.manage', 'auth_security.view', 'auth_security.manage', 'scim.view', 'scim.manage') || $canSeeOrgPositionsFallback) {
+        $canSeeAccessOverview = $isAdmin || $this->can('user.view', 'service_center.manage', 'irm.positions.manage', 'audit.view', 'system.settings');
+        $canSeeCustomGroups = $isAdmin || $this->can('service_center.manage', 'user.view', 'audit.view');
+        if ($canSeeAccessOverview || $canSeeCustomGroups || $this->can('ldap.view', 'ldap.manage', 'auth_security.view', 'auth_security.manage', 'scim.view', 'scim.manage') || $canSeeOrgPositionsFallback) {
             $isPositionsFallbackPage = str_starts_with($path, '/admin/settings/positions')
                 || ($path === '/admin/settings' && $tab === 'positions');
             $items = [];
+            if ($canSeeAccessOverview) {
+                $items[] = new NavigationItemDto(
+                    Translator::trans('navigation.items.access_overview'),
+                    '/admin/access-overview',
+                    str_starts_with($path, '/admin/access-overview')
+                );
+            }
             if ($this->can('user.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.users'), '/admin/users', str_starts_with($path, '/admin/users'));
                 $rolesBadge = (!$isRevisor && $ctx->pendingDualControlCount > 0 && ($isAdmin || $this->can('role.manage', 'system.settings')))
@@ -595,6 +604,13 @@ final class NavigationService
                     $rolesTitle
                 );
             }
+            if ($canSeeCustomGroups) {
+                $items[] = new NavigationItemDto(
+                    Translator::trans('navigation.items.custom_groups'),
+                    '/admin/groups',
+                    str_starts_with($path, '/admin/groups')
+                );
+            }
             if ($canSeeOrgPositionsFallback) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.org_positions'), '/admin/settings/positions', $isPositionsFallbackPage);
             }
@@ -609,8 +625,10 @@ final class NavigationService
             }
             if ($items !== []) {
                 $groups[] = new NavigationGroupDto('users-access', Translator::trans('navigation.groups.users_access'), 'users', $items,
-                    str_starts_with($path, '/admin/users')
+                    str_starts_with($path, '/admin/access-overview')
+                    || str_starts_with($path, '/admin/users')
                     || str_starts_with($path, '/admin/roles')
+                    || str_starts_with($path, '/admin/groups')
                     || $isPositionsFallbackPage
                     || str_starts_with($path, '/admin/ldap')
                     || str_starts_with($path, '/admin/security/sso')

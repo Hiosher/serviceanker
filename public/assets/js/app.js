@@ -150,6 +150,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (document.querySelector('[data-admin-users-rbac]')) {
         importModule('./modules/admin_users_rbac.js').then((m) => m.initAdminUsersRbac());
     }
+    if (document.querySelector('[data-admin-custom-groups="true"]')) {
+        importModule('./modules/admin_groups.js').then((m) => m.initAdminCustomGroups());
+    }
     if (document.querySelector('[data-admin-service-routing]')) {
         importModule('./modules/admin_service_routing.js').then((m) => m.initAdminServiceRouting());
     }

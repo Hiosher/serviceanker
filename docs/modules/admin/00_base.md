@@ -15,8 +15,10 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 | :--- | :--- | :--- | :--- |
 | **Plattform & Oberfläche** (Module, Farben & Branding, Sprache, Startseite, Handbuch-Sichtbarkeit) | `/admin/settings/platform` | `SystemSettingsController` | `ModuleManagementService`, `BrandingService`, `ColorSchemeService`, `LocaleService`, `DocumentationVisibilityService` |
 | **Systembetrieb & Technik** (Diagnose, Wartungsmodus, SSL/TLS, Datenbank, System-Logs) | `/admin/settings/system` (`?tab=system\|maintenance\|ssl\|database\|logs`) | `SystemSettingsController`, `SystemLogController`, `SystemLogApiController`, `DatabaseMigrationApiController`, `MaintenanceModeApiController` | `SystemHealthService`, `SystemLogService`, `MaintenanceModeService`, `SslCertificateService`, `DatabaseMigrationService`, `DatabaseGrantGeneratorService`, `BareMetalSetupService` |
+| **Zugriffs- & Organisations-Übersicht** (Wirkungskette, Konflikt-Diagnose, Benutzer-Inspektor, Impact-Analyse) | `/admin/access-overview` | `AccessGovernanceController` | `AccessGovernanceService`, `ServiceCenterScopeService` |
 | **Benutzerverwaltung** | `/admin/users` | `UserController` | `UserService`, `TotpService`, `PasswordResetService`, `UserDeputyService`, `NotificationPreferenceService` |
 | **Rollen, RBAC & Vier-Augen-Prinzip (4AP)** | `/admin/roles`, `/admin/roles/dual-control` | `RoleController` | `RoleService`, `NavigationService` |
+| **Benutzerdefinierte Gruppen** | `/admin/groups` | `CustomGroupController` | `CustomGroupService`, `AccessGovernanceService` |
 | **Service-Center (Mandanten / ESM)** | `/admin/service-centers` | `ServiceCenterController` | `ServiceCenterService`, `ServiceCenterScopeService` |
 | **Zentrales Kategorien-Management** | `/admin/categories` | `CategoryController`, `CategoryApiController` | `CategoryService` |
 | **LDAP / Active Directory Integration** | `/admin/ldap` | `LdapController`, `LdapApiController` | `LdapService` |
@@ -61,6 +63,10 @@ Die globalen Systemeinstellungen sind in zwei fokussierte Arbeitsbereiche unter 
 ### 2.3 Authentifizierung: LDAP (`/admin/ldap`) & OIDC/MFA (`/admin/oidc`)
 * **LDAP/LDAPS:** Konfiguration von Host, Port (389/636), Bind-DN, Base-DN, Suchfilter und Gruppen-zu-Rollen/Service-Center-Mapping (inkl. Center-Funktion *Bearbeiter* / *Teamleitung*) sowie Live-Verbindungstest.
 * **OIDC Single Sign-On:** Hinterlegung von Discovery-URL (`.well-known/openid-configuration`), Client-ID, Client-Secret, Scopes und JIT-Provisioning-Regeln.
+
+### 2.4 Zugriffs- & Organisations-Übersicht (`/admin/access-overview`) & Benutzerdefinierte Gruppen (`/admin/groups`)
+* **Zugriffs-Übersicht (`AccessGovernanceController`):** Rein lesende Analyse-Oberfläche (auch für Revisoren nutzbar) unter **Benutzer & Zugriff → Zugriffs-Übersicht** mit automatischer Plausibilitäts- und Konflikt-Diagnose (u. a. *Fähigkeit × Mandat* bei Service-Center-Teamleitungen, vakante referenzierte Stellen, leere Gruppen, 4AP-konflikthafte LDAP-Mappings, wirkungslose Stellvertretungen), effektivem 360°-Benutzer-Inspektor sowie objektbezogener Impact-Analyse für Rollen, Gruppen, Service-Center und organisatorische Stellen – unter strikter Isolation vertraulicher Service-Center.
+* **Benutzerdefinierte Gruppen (`CustomGroupController`):** Eigenständige Pflege unter **Benutzer & Zugriff → Gruppen** inkl. Aktiv-Schalter, Dual-List-Mitgliederauswahl und modulübergreifender Verwendungsanzeige (Service-Center, Vorlagen, IRM-Konnektor, aktive Ticket-Zuarbeiten) samt Sprunglink in die Impact-Analyse (`/admin/service-centers?tab=groups` leitet automatisch weiter).
 
 ---
 

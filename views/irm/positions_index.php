@@ -23,6 +23,7 @@ $csrfToken = \App\Core\Session::getCsrfToken();
 $activePositionsList = $activePositions ?? array_values(array_filter($allPositions ?? $positions, static fn($p): bool => $p->isActive));
 $activeAssignmentsList = $activeAssignments ?? [];
 $activeUsersList = $activeUsers ?? [];
+$inlineImpactMap = $inlineImpactMap ?? [];
 $canDeactivateAccounts = (bool) ($canDeactivateAccounts ?? (
     \App\Core\Session::hasPermission('user.manage')
     || strtolower(trim((string) \App\Core\Session::get('role_slug', ''))) === 'admin'
@@ -87,6 +88,9 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
     </div>
     <?php if ($canManage || $isIrmEnabled): ?>
         <div class="page-toolbar-right action-group">
+            <a href="/admin/access-overview?tab=impact&entity=position" class="btn btn-sm btn-outline">
+                <?= svg_icon('git-branch') ?> <?= _e('navigation.items.access_overview') ?>
+            </a>
             <?php if ($canManage): ?>
                 <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-irm-mover" data-irm-mover-open="true">
                     <?= svg_icon('arrow-right') ?> <?= _e('irm.positions_jml.btn_mover') ?>
@@ -185,10 +189,21 @@ usort($leaverUsersById, static fn(array $a, array $b): int => strcasecmp($a['nam
                                     <?= $pos->isActive ? _e('irm.common.status_active') : _e('irm.common.status_inactive') ?>
                                 </span>
                             </td>
-                            <td class="text-right">
-                                <a href="<?= e($basePositionPath) ?>/<?= (int) $pos->id ?>" class="btn btn-xs btn-outline">
-                                    <?= $isIrmEnabled ? _e('irm.positions_index.btn_details_irm') : _e('irm.positions_index.btn_details_basic') ?>
-                                </a>
+                            <td class="text-right cell-nowrap">
+                                <?php $posImpact = $inlineImpactMap[$pos->id] ?? null; ?>
+                                <div class="action-group">
+                                    <a href="<?= safe_href('/admin/access-overview?tab=impact&entity=position&id=' . (int) $pos->id) ?>"
+                                       class="btn btn-xs btn-outline"
+                                       title="<?= e($posImpact !== null ? $posImpact->summaryText : __('admin.access_overview.inline.btn_impact_title')) ?>">
+                                        <?= svg_icon('git-branch') ?>
+                                        <?php if ($posImpact !== null && $posImpact->warningCount > 0): ?>
+                                            <span class="badge badge-warning"><?= (int) $posImpact->warningCount ?></span>
+                                        <?php endif; ?>
+                                    </a>
+                                    <a href="<?= e($basePositionPath) ?>/<?= (int) $pos->id ?>" class="btn btn-xs btn-outline">
+                                        <?= $isIrmEnabled ? _e('irm.positions_index.btn_details_irm') : _e('irm.positions_index.btn_details_basic') ?>
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

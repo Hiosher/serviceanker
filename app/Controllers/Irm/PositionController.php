@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AccessGovernance\AccessGovernanceContextDto;
 use App\DTOs\AssignUserPositionDto;
 use App\DTOs\AuditLogFilterDto;
 use App\DTOs\CreateOrgPositionDto;
@@ -17,6 +18,7 @@ use App\DTOs\MoveUserPositionDto;
 use App\DTOs\PaginationDto;
 use App\DTOs\ProcessUserDepartureDto;
 use App\DTOs\UpdateOrgPositionDto;
+use App\Enums\AccessGovernanceEntityType;
 use App\Enums\SystemModule;
 use App\Exceptions\AuthorizationException;
 use App\Exceptions\ValidationException;
@@ -24,6 +26,7 @@ use App\Models\User;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\IrmRepository;
 use App\Repositories\UserRepository;
+use App\Services\AccessGovernanceService;
 use App\Services\IrmService;
 use App\Services\ModuleManagementService;
 use Throwable;
@@ -73,12 +76,38 @@ final readonly class PositionController
             viewportKey:     'irm_positions',
         );
 
+        $inlineImpactMap = [];
+        try {
+            $actorUid = (int) Session::get('user_id', 0);
+            if ($actorUid > 0) {
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $govCtx = new AccessGovernanceContextDto(
+                    actorUserId:              $actorUid,
+                    actorRoleSlug:            (string) Session::get('role_slug', 'requester'),
+                    actorPermissions:         $perms,
+                    actorIsRevisor:           Session::isReadOnlyRevisor(),
+                    irmModuleEnabled:         $isIrmEnabled,
+                    procurementModuleEnabled: $this->moduleService->isEnabled(SystemModule::APP_PROCUREMENT),
+                    changeModuleEnabled:      $this->moduleService->isEnabled(SystemModule::CHANGE_MANAGEMENT),
+                    cmdbModuleEnabled:        $this->moduleService->isEnabled(SystemModule::CMDB),
+                    ticketingModuleEnabled:   $this->moduleService->isEnabled(SystemModule::TICKETING),
+                    scimModuleEnabled:        $this->moduleService->isEnabled(SystemModule::SCIM),
+                );
+                $inlineImpactMap = (new AccessGovernanceService(Database::getConnection()))
+                    ->getInlineImpactMap($govCtx, AccessGovernanceEntityType::POSITION);
+            }
+        } catch (Throwable) {
+            $inlineImpactMap = [];
+        }
+
         View::render('irm/positions_index', [
             'positions'             => $paged['items'],
             'allPositions'          => $allPositions,
             'activePositions'       => $activePositions,
             'activeAssignments'     => $activeAssignments,
             'activeUsers'           => $activeUsers,
+            'inlineImpactMap'       => $inlineImpactMap,
             'canDeactivateAccounts' => $this->canCurrentActorDeactivateUsers(),
             'currentUserId'         => (int) Session::get('user_id', 0),
             'pagination'            => $paged['pagination'],
@@ -150,6 +179,31 @@ final readonly class PositionController
             }
         }
 
+        $positionImpact = null;
+        try {
+            $actorUid = (int) Session::get('user_id', 0);
+            if ($actorUid > 0) {
+                $rawPerms = Session::get('permissions', []);
+                $perms = is_array($rawPerms) ? array_values(array_map('strval', $rawPerms)) : [];
+                $govCtx = new AccessGovernanceContextDto(
+                    actorUserId:              $actorUid,
+                    actorRoleSlug:            (string) Session::get('role_slug', 'requester'),
+                    actorPermissions:         $perms,
+                    actorIsRevisor:           Session::isReadOnlyRevisor(),
+                    irmModuleEnabled:         $isIrmEnabled,
+                    procurementModuleEnabled: $this->moduleService->isEnabled(SystemModule::APP_PROCUREMENT),
+                    changeModuleEnabled:      $this->moduleService->isEnabled(SystemModule::CHANGE_MANAGEMENT),
+                    cmdbModuleEnabled:        $this->moduleService->isEnabled(SystemModule::CMDB),
+                    ticketingModuleEnabled:   $this->moduleService->isEnabled(SystemModule::TICKETING),
+                    scimModuleEnabled:        $this->moduleService->isEnabled(SystemModule::SCIM),
+                );
+                $positionImpact = (new AccessGovernanceService(Database::getConnection()))
+                    ->buildEntityImpact($govCtx, AccessGovernanceEntityType::POSITION, $positionId);
+            }
+        } catch (Throwable) {
+            $positionImpact = null;
+        }
+
         View::render('irm/positions_show', [
             'position'              => $position,
             'allPositions'          => $allPositions,
@@ -161,6 +215,7 @@ final readonly class PositionController
             'blueprintHistory'                     => $blueprintHistory,
             'privilegedServiceAnkerEntitlementIds' => $privilegedServiceAnkerEntitlementIds,
             'isSystemAdmin'                        => $isSystemAdmin,
+            'positionImpact'                       => $positionImpact,
             'allUsers'              => $allUsers,
             'activeUsers'           => $activeUsers,
             'supervisor'            => $supervisor,

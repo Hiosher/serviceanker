@@ -273,7 +273,7 @@ function initServiceCentersAdmin() {
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-selected', active ? 'true' : 'false');
         });
-        ['leads', 'direct', 'groups', 'effective'].forEach((key) => {
+        ['leads', 'groups', 'direct', 'effective'].forEach((key) => {
             const panel = document.getElementById(`sc-agents-panel-${key}`);
             if (panel) {
                 panel.classList.toggle('active', key === tabName);

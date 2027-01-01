@@ -59,6 +59,7 @@ In addition to this comprehensive administrative reference, standalone, in-depth
     - 3.4 [Dual Control (4-Eyes Principle) for Critical Permissions & Privileged Roles (PAM)](#34-dual-control-4-eyes-principle-for-critical-permissions--privileged-roles-pam)
     - 3.5 [Password Policies & Secure Reset Tokens](#35-password-policies--secure-reset-tokens)
     - 3.6 [Overview of Ticket Permissions & Status Transitions by Role](#36-overview-of-ticket-permissions--status-transitions-by-role)
+    - 3.7 [Interplay of Users, Roles, Groups, Service Centers and Organizational Positions](#37-interplay-of-users-roles-groups-service-centers-and-organizational-positions)
 4. [Enterprise Service Management (ESM) & Service Centers](#4-enterprise-service-management-esm--service-centers)
     - 4.1 [Multi-Tenancy via Service Centers](#41-multi-tenancy-via-service-centers)
     - 4.2 [Team Leads, Assignment Groups & Scalable User Assignment](#42-team-leads-assignment-groups--scalable-user-assignment)
@@ -181,8 +182,10 @@ The administration navigation is organized into four clear domain groups: **Serv
 | **Ticket Status Transitions** | `/admin/transitions` | `SystemSettingsController` (`TicketStateMachine`) | `can:system.settings` |
 | **Organizational Positions (Fallback when IRM disabled)** | `/admin/settings/positions` | `PositionController` | `can:system.settings` / `can:irm.positions.manage` |
 | **Documentation Center (/docs)** | `/documentation/admin` (Sidebar footer `/documentation`, alias `/admin/documentation`) | `DocumentationController` | `can:system.settings` or role `admin`/`revisor` |
+| **Access & Organization Overview** (Impact Chain, Diagnostics, User Inspector, Impact Analysis) | `/admin/access-overview` | `AccessGovernanceController` (`AccessGovernanceService`) | `can:user.view` / `can:service_center.manage` / `can:irm.positions.manage` / `can:audit.view` / `can:system.settings` (read-only) |
 | **User Management** | `/admin/users` | `UserController` | `can:user.view` / `can:user.manage` |
 | **Roles & Permissions** | `/admin/roles` | `RoleController` | `can:user.view` / `can:role.manage` |
+| **Custom Groups** | `/admin/groups` (legacy redirect from `/admin/service-centers?tab=groups`) | `CustomGroupController` (`CustomGroupService`) | `can:service_center.manage` (read-only also `can:user.view` / `can:audit.view`) |
 | **Service Centers (ESM & 1st/2nd Support Level)** | `/admin/service-centers` | `ServiceCenterController` | `can:system.settings` |
 | **Incident Intake Areas (Step 1)** | `/admin/incident-intake-areas` | `IncidentIntakeAreaController` | `can:system.settings` (max. 8 active areas to prevent sprawl) |
 | **Category Management** | `/admin/categories` | `CategoryController` | `can:category.view` / `can:category.manage` |
@@ -479,6 +482,7 @@ Additional custom roles can be created under **Administration → Roles & Permis
 * **System roles remain protected:** The 7 built-in system roles keep their metadata and base role immutable.
 * **Immediate effect & Service Center visibility:** Changing the base role of a custom role takes effect immediately on the next request for all assigned users (for example, switching from *Requester* or *Asset Manager* to *Agent* or *Teamlead* immediately makes assigned users selectable in Service Center and ticket assignee lists). Before saving, the dialog highlights affected users as well as any existing direct Service Center assignments when switching away from an agent-capable base role.
 * **Protection for privileged base roles:** While users are assigned to a custom role, switching the base role into or out of the privileged **Administrator** or **Auditor** base roles is blocked to protect Dual Control, read-only auditor enforcement, and the minimum administrator count. Name and description remain editable, and every update is recorded in the Audit Log.
+* **Assigning multiple users directly to a role (`/admin/roles` → "Users"):** Authorized administrators (`user.manage`) can use the **Users** action on any role to switch multiple active users into that role in one step via a Dual-List picker (with search and current-role filter) and inspect all current role members in the second tab. Existing memberships in custom groups are highlighted transparently per user badge and in a live impact notice—role changes remain allowed and existing group memberships are preserved (with additional notices when switching to a non-staff base role or for externally synced directory accounts). Privileged / dual-control target roles automatically create individual 4-eyes approval requests instead of applying immediately, and the minimum-two-active-administrators invariant is enforced across the entire batch.
 
 ### 3.3 Granular Permissions & Self-Lockout Protection
 Each role can be assigned fine-grained permissions under `/admin/roles/{id}/permissions` (e.g., `ticket.create`, `ticket.assign`, `cmdb.manage`, `irm.admin`, `system.settings`).
@@ -545,12 +549,32 @@ The following table authoritatively documents which system role holds which perm
 | **Decide approvals (Approvals / CAB)** | `approval.decide` | ❌ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | **Manage status transition matrix & mode** | `system.settings` | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
+### 3.7 Interplay of Users, Roles, Groups, Service Centers and Organizational Positions
+
+Five core governance and organizational concepts interlock closely in ServiceAnker. Changes in one area can have both direct and indirect effects on visibility, approval chains, escalations, and directory synchronization.
+
+Under **Users & Access → Access Overview** (`/admin/access-overview`, served by `AccessGovernanceController`), you have a strictly read-only analysis cockpit (also fully available to Auditors) with direct jump links to every responsible administration screen:
+* **Impact Chain & Diagnostics:** Visualizes live metrics across all five pillars and automatically detects common misconfigurations (such as Service Center team leads lacking RBAC lead permissions, active Service Centers without a team lead or agents, vacant or inactive organizational positions referenced in active workflows/blueprints/CMDB items, empty or inactive custom groups still actively referenced, LDAP mappings targeting four-eyes privileged roles or confidential/inactive Service Centers, and ineffective deputy rules).
+* **Effective User Inspector (`/admin/access-overview?tab=user`):** Displays for any selected user their assigned role, base type, special flags (four-eyes privileged status, global center visibility, `approval.override`), groups, effective Service Centers including function (*Agent* / *Team Lead*) and provenance (*Manual*, *LDAP*, *SCIM*, *IRM Connector*, *Group*), organizational positions with supervisor, deputies in both directions, and direct CMDB or workflow responsibilities.
+* **Usage & Impact Analysis (`/admin/access-overview?tab=impact`):** Shows all dependent users, Service Centers, ticket/change templates, procurement blueprints, LDAP mappings, CMDB responsibilities, and IRM target blueprints for any role, group, Service Center, or position before you modify or deactivate it. Compact inline links across the user, role, group, Service Center, and position screens jump directly to the selected object.
+* **Confidentiality Isolation:** Confidential Service Centers outside your assigned scope remain strictly hidden for scoped viewers (anyone other than System Admins, Auditors, or holders of global Service Center visibility).
+
+#### Impact Matrix Across All Five Pillars
+
+| Pillar & Administration Screen | Directly Controls | Indirectly Impacts | Typical Pitfalls Before Changes |
+| :--- | :--- | :--- | :--- |
+| **Users** (`/admin/users`) | Account status, auth source (`local`/`ldap`/`oidc`), primary role, location, profile deputies | Ticket/Change assignments, approval & deputy chains, personally assigned CMDB devices | Deactivating an account disables active deputy rules; external accounts are updated on directory sync. |
+| **Roles & 4-Eyes** (`/admin/roles`) | Granular permissions, technical base type (`base_role`), Dual Control flags | Service Center staff eligibility, four-eyes privileged status, capability for SC Team Lead actions | Switching `base_role` away from *Agent/Team Lead* removes staff eligibility in Service Centers; adding four-eyes permissions blocks automated LDAP/SCIM/OIDC mappings. |
+| **Groups** (`/admin/groups`, `/admin/ldap`) | Bundled user sets (Custom Groups & LDAP Group Mappings) | Service Center memberships (`agent`/`lead`), workflow approval pools, ticket collaborations, built-in IRM connector targets | Emptying or disabling a group simultaneously affects Service Centers, active approval pools, and collaborations. |
+| **Service Centers** (`/admin/service-centers`) | Tenant boundaries, confidentiality, support level (1st/2nd), Team Lead mandate (`lead`) | Record visibility, SLA escalations, SC-Lead approvals, routing, templates, mail profiles, CI routing, procurement whitelists | Under *Capability × Mandate*, a `lead` mandate only works alongside matching RBAC lead permissions; missing team leads leave SLA escalations without recipients. |
+| **Organizational Positions** (`/irm/positions` or `/admin/settings/positions`) | Position staffing (primary/secondary), supervisor hierarchy, IRM target blueprints | Supervisor & position approvals, procurement gates, CMDB responsibilities, JML deltas, and (with the internal connector active) feedback into roles, groups, and Service Centers | Vacant or inactive positions break approval chains, supervisor resolution, and CMDB ownership governance. |
+
 ---
 
 ## 4. Enterprise Service Management (ESM) & Service Centers
 
 ### 4.1 Multi-Tenancy via Service Centers
-Under **Administration → Service Centers** (`/admin/service-centers`), you partition your organization into logical service domains across two clean tabs (**Service Centers** and **Custom Groups**):
+Under **Service Configuration → Service Centers** (`/admin/service-centers`), you partition your organization into logical service domains (cross-domain **Custom Groups** are managed independently under **Users & Access → Groups** at `/admin/groups`, with an automatic redirect from `/admin/service-centers?tab=groups`):
 * Examples: *IT Service Desk*, *Facility Management*, *Human Resources (HR)*, *Finance / Procurement*.
 * Each Service Center has a technical slug, ticket code prefix (e.g., `IT`, `HR`), description, as well as confidentiality, CSAT, and AI toggles.
 * **Centralized Email Configuration:** Mailboxes, sender display name, signatures, receipt confirmations, and transfer notifications are managed centrally in the Service Center's mail profile under **Administration → Email → Service Centers** (`/admin/mail?tab=center-profiles`). The Service Center overview table displays the configured mailbox and transfer notification mode directly and provides a quick link to the mail profile when authorized.
@@ -559,9 +583,9 @@ Under **Administration → Service Centers** (`/admin/service-centers`), you par
 * Tickets and service catalogs are scoped to their respective Service Center, protecting sensitive records (such as HR requests) from unauthorized access.
 
 ### 4.2 Team Leads, Assignment Groups & Scalable User Assignment
-Within a Service Center, you manage team leads, specialized agents, and teams via a structured 4-tab modal (**Team Lead**, **Direct Agents**, **Groups & LDAP**, **Effective Agents**):
+Within a Service Center, you manage team leads, specialized agents, and teams via a structured 4-tab modal (**Team Lead**, **Groups & LDAP**, **Direct Agents**, **Effective Agents**):
 * **Service Center-Scoped Team Lead Governance (Capability × Mandate):** Global roles (e.g., `teamlead`) define the functional capability, while the actual leadership mandate is granted directly within each Service Center via the membership function (*Agent* or *Team Lead*). Outside the System Administrator role, leadership and configuration actions (such as SLA overrides, template, macro, canned response, status page, CSAT, mail monitor, major incident, problem, and procurement approvals) apply strictly in Service Centers where the user holds an active Team Lead mandate. The overview table at `/admin/service-centers` displays assigned team leads in a dedicated column and highlights active Service Centers without any team lead via a warning badge.
-* **Dedicated "Team Lead" Tab & Two-Column Dual-List:** Both direct team leads and direct Service Center agents, as well as custom group memberships (managed in the dedicated **Custom Groups** page tab), use a two-column transfer picker: **Available** on the left with full-text search, role filter, and *"Add all visible"*; **Assigned (N)** on the right with its own search, role/email metadata, 1-click remove, and *"Remove all"*.
+* **Dedicated "Team Lead" Tab & Two-Column Dual-List:** Both direct team leads and direct Service Center agents, as well as custom group memberships (managed independently under **Users & Access → Groups**, `/admin/groups`), use a two-column transfer picker: **Available** on the left with full-text search, role filter, and *"Add all visible"*; **Assigned (N)** on the right with its own search, role/email metadata, 1-click remove, and *"Remove all"*.
 * **Custom & LDAP Security Groups with Role Selection:** Custom groups (with member counts and Service Center usage indicators) and LDAP security groups are managed via searchable checkbox lists; for each selected group, a dropdown sets whether members act as **Agent** or **Team Lead** in that Service Center. Additional LDAP group names can be added right inside the modal.
 * **Transparent Effective Overview:** Direct assignments and group memberships stay strictly separated in storage. The read-only **Effective Agents** tab displays all resulting members live with source and role badges (*Direct* / *Group: …*, highlighted for *Team Lead*), making duplicate assignments and effective team leads immediately visible.
 * **Dynamic SLA Escalation:** On approaching or actual SLA breaches, ServiceAnker automatically notifies all active team leads of the affected Service Center (honoring individual notification preferences and language settings, deduplicating when the assigned agent is also a team lead; if no active team lead is configured, the transfer notification address of the Service Center's mail profile serves as an optional fallback).

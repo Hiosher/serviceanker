@@ -3,6 +3,7 @@
  * 4-Augen-Prinzip (Dual Control) und OIDC Single Sign-On (Teilpaket 6A).
  */
 import { t } from './i18n.js';
+import { DualListPicker } from './dual_list.js';
 
 const PERM_STORAGE_KEY = 'serviceanker_roles_perm_modules_state';
 const DC_STORAGE_KEY = 'serviceanker_dual_control_modules_state';
@@ -686,9 +687,435 @@ function initRoleEditModal() {
     );
 }
 
+function initRoleAssignUsersModal() {
+    const root = document.querySelector('[data-admin-users-rbac][data-role-assign-state]');
+    const modal = document.getElementById('modal-assign-role-users');
+    const form = document.getElementById('form-assign-role-users');
+    const titleEl = document.getElementById('role-assign-modal-title');
+    const slugEl = document.getElementById('role-assign-slug-display');
+    const baseBadgeEl = document.getElementById('role-assign-base-badge');
+    const fourApBadgeEl = document.getElementById('role-assign-4ap-badge');
+    const fourApNoticeEl = document.getElementById('role-assign-4ap-notice');
+    const fourApTextEl = document.getElementById('role-assign-4ap-text');
+    const dualListEl = document.getElementById('role-assign-dual-list');
+    const selectedCountBadge = document.getElementById('role-assign-selected-count');
+    const currentCountBadge = document.getElementById('role-assign-current-count');
+    const groupsNoticeEl = document.getElementById('role-assign-groups-notice');
+    const groupsTextEl = document.getElementById('role-assign-groups-text');
+    const extraNoticeEl = document.getElementById('role-assign-extra-notice');
+    const extraTextEl = document.getElementById('role-assign-extra-text');
+    const currentSearchInput = document.getElementById('role-assign-current-search');
+    const currentListEl = document.getElementById('role-assign-current-list');
+    const footerSummaryEl = document.getElementById('role-assign-footer-summary');
+    const submitBtn = document.getElementById('role-assign-submit-btn');
+
+    if (
+        !(root instanceof HTMLElement)
+        || !(modal instanceof HTMLElement)
+        || !(form instanceof HTMLFormElement)
+        || !(dualListEl instanceof HTMLElement)
+        || modal.dataset.roleAssignInit === 'true'
+    ) {
+        return;
+    }
+    modal.dataset.roleAssignInit = 'true';
+
+    let state = {
+        roles: {},
+        users: [],
+        pendingByRole: {},
+        actorIsSystemAdmin: false,
+    };
+    try {
+        const parsed = JSON.parse(root.getAttribute('data-role-assign-state') || '{}');
+        if (parsed && typeof parsed === 'object') {
+            state = { ...state, ...parsed };
+        }
+    } catch {
+        return;
+    }
+
+    const usersById = new Map();
+    (state.users || []).forEach((u) => {
+        usersById.set(Number(u.id), u);
+    });
+
+    const staffBases = new Set(['agent', 'teamlead', 'admin']);
+    const tabBtns = modal.querySelectorAll('[data-role-assign-tab]');
+
+    let activeRole = null;
+    let activePendingSet = new Set();
+    let currentMembers = [];
+
+    function showModal() {
+        modal.style.display = 'flex';
+    }
+
+    function hideModal() {
+        modal.style.display = 'none';
+    }
+
+    function activateTab(tabKey) {
+        tabBtns.forEach((btn) => {
+            const isActive = btn.getAttribute('data-role-assign-tab') === tabKey;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+        ['assign', 'current'].forEach((key) => {
+            const panel = document.getElementById(`role-assign-panel-${key}`);
+            if (panel) {
+                panel.classList.toggle('active', key === tabKey);
+            }
+        });
+    }
+
+    tabBtns.forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            activateTab(btn.getAttribute('data-role-assign-tab') || 'assign');
+        });
+    });
+
+    function formatGroupBadgeText(groups) {
+        if (!Array.isArray(groups) || groups.length === 0) {
+            return '';
+        }
+        if (groups.length === 1) {
+            return t('admin_rbac.role_assign_group_badge_one', { group: groups[0] });
+        }
+        return t('admin_rbac.role_assign_group_badge_many', {
+            count: groups.length,
+            first: groups[0],
+        });
+    }
+
+    function formatAuthSourceBadge(source) {
+        if (source === 'ldap') return 'LDAP';
+        if (source === 'oidc') return 'OIDC / SSO';
+        if (source === 'scim') return 'SCIM';
+        return '';
+    }
+
+    function updateImpactPreview(selectedIds) {
+        if (!activeRole) {
+            return;
+        }
+        const count = selectedIds.length;
+        if (selectedCountBadge) {
+            selectedCountBadge.textContent = String(count);
+        }
+        if (submitBtn instanceof HTMLButtonElement) {
+            submitBtn.disabled = count === 0;
+            if (count === 0) {
+                submitBtn.textContent = activeRole.isPrivileged
+                    ? t('admin_rbac.role_assign_submit_4ap_empty')
+                    : t('admin_rbac.role_assign_submit_empty');
+            } else if (activeRole.isPrivileged) {
+                submitBtn.textContent = t(
+                    count === 1 ? 'admin_rbac.role_assign_submit_4ap_one' : 'admin_rbac.role_assign_submit_4ap_other',
+                    { count }
+                );
+            } else {
+                submitBtn.textContent = t(
+                    count === 1 ? 'admin_rbac.role_assign_submit_one' : 'admin_rbac.role_assign_submit_other',
+                    { count }
+                );
+            }
+        }
+
+        if (footerSummaryEl) {
+            if (count === 0) {
+                footerSummaryEl.textContent = t('admin_rbac.role_assign_summary_none');
+            } else {
+                footerSummaryEl.textContent = t(
+                    count === 1 ? 'admin_rbac.role_assign_summary_one' : 'admin_rbac.role_assign_summary_other',
+                    { count, role: activeRole.name }
+                );
+            }
+        }
+
+        const selectedUsers = selectedIds.map((id) => usersById.get(Number(id))).filter(Boolean);
+        const targetIsStaff = staffBases.has(activeRole.baseRole);
+
+        // 1. Gruppen-Transparenz-Hinweis: Benutzer mit Gruppenmitgliedschaften klar ausweisen
+        const usersInGroups = selectedUsers.filter((u) => Array.isArray(u.customGroups) && u.customGroups.length > 0);
+        if (groupsNoticeEl && groupsTextEl) {
+            if (usersInGroups.length > 0) {
+                const previewItems = usersInGroups.slice(0, 4).map((u) => `${u.name} (${u.customGroups.join(', ')})`);
+                const suffix = usersInGroups.length > 4
+                    ? ' ' + t('admin_rbac.role_assign_groups_more', { count: usersInGroups.length - 4 })
+                    : '';
+                const baseMsg = t(
+                    usersInGroups.length === 1
+                        ? 'admin_rbac.role_assign_groups_notice_one'
+                        : 'admin_rbac.role_assign_groups_notice_other',
+                    {
+                        count: usersInGroups.length,
+                        details: previewItems.join('; ') + suffix,
+                    }
+                );
+                const nonStaffHint = !targetIsStaff
+                    ? ' ' + t('admin_rbac.role_assign_groups_non_staff_hint')
+                    : '';
+                groupsTextEl.textContent = baseMsg + nonStaffHint;
+                groupsNoticeEl.classList.remove('is-hidden');
+            } else {
+                groupsTextEl.textContent = '';
+                groupsNoticeEl.classList.add('is-hidden');
+            }
+        }
+
+        // 2. Weitere Wirkungs-Hinweise (SC-Zuweisungen beim Verlassen von Staff-Basisrollen, Verzeichnis-Sync, Stellvertretung)
+        const extraWarnings = [];
+        const leavingStaffWithSc = !targetIsStaff
+            ? selectedUsers.filter((u) => staffBases.has(u.baseRole) && Number(u.serviceCenterCount || 0) > 0)
+            : [];
+        if (leavingStaffWithSc.length > 0) {
+            extraWarnings.push(
+                t(
+                    leavingStaffWithSc.length === 1
+                        ? 'admin_rbac.role_assign_sc_leaving_one'
+                        : 'admin_rbac.role_assign_sc_leaving_other',
+                    { count: leavingStaffWithSc.length }
+                )
+            );
+        }
+
+        const externalUsers = selectedUsers.filter((u) => u.authSource && u.authSource !== 'local');
+        if (externalUsers.length > 0) {
+            extraWarnings.push(
+                t(
+                    externalUsers.length === 1
+                        ? 'admin_rbac.role_assign_external_sync_one'
+                        : 'admin_rbac.role_assign_external_sync_other',
+                    { count: externalUsers.length }
+                )
+            );
+        }
+
+        if (activeRole.baseRole === 'requester' || activeRole.baseRole === 'revisor') {
+            if (selectedUsers.length > 0) {
+                extraWarnings.push(t('admin_rbac.role_assign_deputy_deactivation_hint'));
+            }
+        }
+
+        if (extraNoticeEl && extraTextEl) {
+            if (extraWarnings.length > 0) {
+                extraTextEl.textContent = extraWarnings.join(' ');
+                extraNoticeEl.classList.remove('is-hidden');
+            } else {
+                extraTextEl.textContent = '';
+                extraNoticeEl.classList.add('is-hidden');
+            }
+        }
+    }
+
+    function renderCurrentMembersList() {
+        if (!currentListEl) {
+            return;
+        }
+        const q = currentSearchInput instanceof HTMLInputElement ? currentSearchInput.value.trim().toLowerCase() : '';
+        const filtered = currentMembers.filter((u) => {
+            if (q === '') return true;
+            const hay = `${u.name} ${u.email} ${u.username || ''} ${(u.customGroups || []).join(' ')}`.toLowerCase();
+            return hay.includes(q);
+        });
+
+        currentListEl.innerHTML = '';
+        if (filtered.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'dl-empty';
+            empty.textContent = currentMembers.length === 0
+                ? t('admin_rbac.role_assign_current_empty')
+                : t('admin_rbac.role_assign_current_no_match');
+            currentListEl.appendChild(empty);
+            return;
+        }
+
+        const frag = document.createDocumentFragment();
+        filtered.forEach((u) => {
+            const row = document.createElement('div');
+            row.className = 'adm-sc-effective-row';
+
+            const userCol = document.createElement('div');
+            userCol.className = 'adm-sc-effective-user';
+
+            const nameEl = document.createElement('strong');
+            nameEl.textContent = u.name;
+            userCol.appendChild(nameEl);
+
+            if (u.email) {
+                const emailEl = document.createElement('div');
+                emailEl.className = 'text-muted text-sm';
+                emailEl.textContent = u.email;
+                userCol.appendChild(emailEl);
+            }
+
+            const badgesCol = document.createElement('div');
+            badgesCol.className = 'inline-cluster';
+
+            if (Array.isArray(u.customGroups) && u.customGroups.length > 0) {
+                const grpBadge = document.createElement('span');
+                grpBadge.className = 'badge badge-info';
+                grpBadge.title = u.customGroups.join(', ');
+                grpBadge.textContent = formatGroupBadgeText(u.customGroups);
+                badgesCol.appendChild(grpBadge);
+            }
+
+            const authBadgeText = formatAuthSourceBadge(u.authSource);
+            if (authBadgeText !== '') {
+                const authBadge = document.createElement('span');
+                authBadge.className = 'badge badge-neutral';
+                authBadge.textContent = authBadgeText;
+                badgesCol.appendChild(authBadge);
+            }
+
+            const inspectLink = document.createElement('a');
+            inspectLink.href = `/admin/access-overview?tab=user&user_id=${encodeURIComponent(String(u.id))}`;
+            inspectLink.className = 'btn btn-sm btn-outline';
+            inspectLink.textContent = t('admin_rbac.role_assign_link_inspector');
+            badgesCol.appendChild(inspectLink);
+
+            const editLink = document.createElement('a');
+            editLink.href = `/admin/users/${encodeURIComponent(String(u.id))}/edit`;
+            editLink.className = 'btn btn-sm btn-outline';
+            editLink.textContent = t('admin_rbac.role_assign_link_edit');
+            badgesCol.appendChild(editLink);
+
+            row.appendChild(userCol);
+            row.appendChild(badgesCol);
+            frag.appendChild(row);
+        });
+        currentListEl.appendChild(frag);
+    }
+
+    function openForRole(roleId) {
+        const role = state.roles ? state.roles[String(roleId)] : null;
+        if (!role || !role.canAssign) {
+            return;
+        }
+        activeRole = role;
+        activePendingSet = new Set(
+            ((state.pendingByRole && state.pendingByRole[String(role.id)]) || []).map((id) => Number(id))
+        );
+
+        form.action = `/admin/roles/${encodeURIComponent(String(role.id))}/users`;
+        if (titleEl) {
+            titleEl.textContent = t('admin_rbac.role_assign_modal_title', { role: role.name });
+        }
+        if (slugEl) {
+            slugEl.textContent = role.slug;
+        }
+        if (baseBadgeEl) {
+            baseBadgeEl.textContent = role.baseRoleLabel;
+        }
+        if (fourApBadgeEl) {
+            fourApBadgeEl.classList.toggle('is-hidden', !role.isPrivileged);
+        }
+        if (fourApNoticeEl && fourApTextEl) {
+            if (role.isPrivileged) {
+                fourApTextEl.textContent = t('admin_rbac.role_assign_4ap_notice', { role: role.name });
+                fourApNoticeEl.classList.remove('is-hidden');
+            } else {
+                fourApTextEl.textContent = '';
+                fourApNoticeEl.classList.add('is-hidden');
+            }
+        }
+
+        const allUsers = state.users || [];
+        currentMembers = allUsers.filter((u) => Number(u.roleId) === Number(role.id));
+        const candidateUsers = allUsers.filter(
+            (u) => Number(u.roleId) !== Number(role.id) && u.canSwitch !== false
+        );
+
+        if (currentCountBadge) {
+            currentCountBadge.textContent = String(currentMembers.length);
+        }
+        if (currentSearchInput instanceof HTMLInputElement) {
+            currentSearchInput.value = '';
+        }
+        renderCurrentMembersList();
+
+        new DualListPicker(dualListEl, {
+            inputName: 'user_ids[]',
+            items: candidateUsers,
+            selectedIds: [],
+            getExtraBadges: (item) => {
+                const user = usersById.get(Number(item.id));
+                if (!user) {
+                    return [];
+                }
+                const badges = [];
+                if (Array.isArray(user.customGroups) && user.customGroups.length > 0) {
+                    badges.push({
+                        text: formatGroupBadgeText(user.customGroups),
+                        variant: 'info',
+                    });
+                }
+                if (activePendingSet.has(Number(user.id))) {
+                    badges.push({
+                        text: t('admin_rbac.role_assign_pending_badge'),
+                        variant: 'warning',
+                    });
+                }
+                const authLabel = formatAuthSourceBadge(user.authSource);
+                if (authLabel !== '') {
+                    badges.push({
+                        text: authLabel,
+                        variant: 'neutral',
+                    });
+                }
+                return badges;
+            },
+            onChange: (selectedIds) => {
+                updateImpactPreview(selectedIds);
+            },
+        });
+
+        updateImpactPreview([]);
+        activateTab('assign');
+        showModal();
+    }
+
+    if (currentSearchInput instanceof HTMLInputElement) {
+        currentSearchInput.addEventListener('input', () => renderCurrentMembersList());
+    }
+
+    document.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) {
+            return;
+        }
+        const trigger = target.closest('[data-role-assign-users]');
+        if (trigger) {
+            event.preventDefault();
+            const rid = trigger.getAttribute('data-role-assign-users');
+            if (rid) {
+                openForRole(rid);
+            }
+            return;
+        }
+        if (target.closest('[data-modal-close="modal-assign-role-users"]')) {
+            event.preventDefault();
+            hideModal();
+            return;
+        }
+        if (target === modal) {
+            hideModal();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && modal.style.display === 'flex') {
+            hideModal();
+        }
+    });
+}
+
 export function initAdminUsersRbac() {
     initUserDeactivateModal();
     initRoleEditModal();
+    initRoleAssignUsersModal();
     initRolePermissionsMatrix();
     initDualControlMatrix();
     initSsoConnectionTest();

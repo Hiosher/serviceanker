@@ -8488,6 +8488,45 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     color: var(--warning);
 }
 
+.adm-rbac-info-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--info-sky-bg);
+    border: 1px solid var(--info-sky-border);
+    color: var(--info-sky-text);
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.adm-rbac-info-notice-icon {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    color: var(--info-sky-text);
+}
+
+.adm-rbac-assign-impact-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.adm-rbac-assign-meta-bar {
+    padding: 0.6rem 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-surface-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+
 .adm-rbac-control-bar {
     display: flex;
     justify-content: space-between;
@@ -18706,6 +18745,201 @@ body.is-syslog-fullscreen-lock {
     justify-content: center;
     padding-top: 0.25rem;
 }
+
+/* =========================================================================
+ * Zugriffs- & Organisations-Governance-Übersicht (F-132)
+ * ========================================================================= */
+.adm-gov-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.5rem;
+}
+
+.adm-gov-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.adm-gov-tab:hover {
+    background-color: var(--bg-surface-hover);
+    color: var(--text-main);
+}
+
+.adm-gov-tab.active {
+    background-color: var(--bg-surface);
+    color: var(--primary);
+    border-color: var(--border-color);
+    box-shadow: var(--shadow-sm);
+}
+
+.adm-gov-flow-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.65rem;
+    align-items: stretch;
+}
+
+.adm-gov-pillar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.9rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-body);
+}
+
+.adm-gov-pillar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+}
+
+.adm-gov-pillar-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 600;
+    color: var(--text-main);
+    font-size: 0.9rem;
+}
+
+.adm-gov-pillar-kpi {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.2;
+}
+
+.adm-gov-pillar-links {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.adm-gov-flow-connector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+}
+
+.adm-gov-rules-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.adm-gov-rule-card {
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--primary);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.adm-gov-filter-bar {
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+    background-color: var(--bg-body);
+}
+
+.adm-gov-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.adm-gov-meta-box {
+    padding: 0.85rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-body);
+}
+
+.adm-gov-subhead {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    margin: 0 0 0.5rem;
+    color: var(--text-main);
+}
+
+.adm-gov-ref-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.adm-gov-ref-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background-color: var(--bg-body);
+}
+
+.adm-gov-consequence-list {
+    margin: 0;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: var(--text-secondary);
+}
+
+.adm-gov-inline-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--primary);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-body);
+}
+
+@media (max-width: 1180px) {
+    .adm-gov-flow-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .adm-gov-flow-connector {
+        display: none;
+    }
+
+    .adm-gov-rules-grid,
+    .adm-gov-meta-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 
 
 

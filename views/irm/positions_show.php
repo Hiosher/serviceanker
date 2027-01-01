@@ -62,6 +62,9 @@ $targetMovePositions = array_values(array_filter(
         </a>
     </div>
     <div class="page-toolbar-right action-group">
+        <a href="<?= safe_href('/admin/access-overview?tab=impact&entity=position&id=' . (int) $position->id) ?>" class="btn btn-sm btn-outline">
+            <?= svg_icon('git-branch') ?> <?= _e('admin.access_overview.inline.btn_full_analysis') ?>
+        </a>
         <span class="badge <?= $position->isActive ? 'badge-success' : 'badge-neutral' ?>">
             <?= $position->isActive ? _e('irm.positions_show.status_active') : _e('irm.positions_show.status_inactive') ?>
         </span>
@@ -75,6 +78,21 @@ $targetMovePositions = array_values(array_filter(
         <?php endif; ?>
     </div>
 </div>
+
+<?php if (isset($positionImpact) && $positionImpact instanceof \App\DTOs\AccessGovernance\EntityImpactReportDto): ?>
+    <div class="adm-gov-inline-strip mb-lg">
+        <div class="inline-cluster">
+            <strong><?= svg_icon('git-branch') ?> <?= _e('admin.access_overview.inline.position_impact_label') ?></strong>
+            <span class="badge badge-info"><?= _e('admin.access_overview.impact.total_refs_badge', ['count' => $positionImpact->totalReferenceCount]) ?></span>
+            <?php if ($positionImpact->findings !== []): ?>
+                <span class="badge badge-warning"><?= svg_icon('alert-triangle') ?> <?= _e('admin.access_overview.inline.warnings_count', ['count' => count($positionImpact->findings)]) ?></span>
+            <?php endif; ?>
+        </div>
+        <a href="<?= safe_href('/admin/access-overview?tab=impact&entity=position&id=' . (int) $position->id) ?>" class="btn btn-sm btn-outline">
+            <?= svg_icon('eye') ?> <?= _e('admin.access_overview.inline.btn_full_analysis') ?>
+        </a>
+    </div>
+<?php endif; ?>
 
 <div class="grid-two-col mb-lg">
     <div class="card">
