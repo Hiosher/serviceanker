@@ -10,6 +10,7 @@
  */
 import { confirm as modalConfirm, toast } from './modal.js';
 import { t } from './i18n.js';
+import { buildSafeInternalUrl } from './forms.js';
 
 const PREFS_KEY = 'sa_syslog_prefs_v1';
 const LIVE_TAIL_INTERVAL_MS = 5000;
@@ -138,11 +139,11 @@ export function initSystemLogs() {
     const loadOlderWrap = document.getElementById('syslog-load-older-wrap');
     const loadOlderBtn = document.getElementById('syslog-load-older-btn');
 
-    const apiFilesUrl = root.getAttribute('data-api-files') || '/api/admin/logs/files';
-    const apiEntriesUrl = root.getAttribute('data-api-entries') || '/api/admin/logs/entries';
-    const apiTailUrl = root.getAttribute('data-api-tail') || '/api/admin/logs/tail';
-    const downloadBaseUrl = root.getAttribute('data-download-url') || '/admin/settings/system/logs/download';
-    const rotateUrl = root.getAttribute('data-rotate-url') || '/admin/settings/system/logs/rotate';
+    const apiFilesUrl = buildSafeInternalUrl(root.getAttribute('data-api-files')) || '/api/admin/logs/files';
+    const apiEntriesUrl = buildSafeInternalUrl(root.getAttribute('data-api-entries')) || '/api/admin/logs/entries';
+    const apiTailUrl = buildSafeInternalUrl(root.getAttribute('data-api-tail')) || '/api/admin/logs/tail';
+    const downloadBaseUrl = buildSafeInternalUrl(root.getAttribute('data-download-url')) || '/admin/settings/system/logs/download';
+    const rotateUrl = buildSafeInternalUrl(root.getAttribute('data-rotate-url')) || '/admin/settings/system/logs/rotate';
 
     const savedPrefs = readPrefs();
     const state = {
@@ -214,8 +215,13 @@ export function initSystemLogs() {
             file: state.file,
             mode: 'full',
         });
-        downloadFullBtn.href = `${downloadBaseUrl}?${fullParams.toString()}`;
-        downloadFullBtn.classList.remove('is-hidden');
+        const safeFullDownloadUrl = buildSafeInternalUrl(`${downloadBaseUrl}?${fullParams.toString()}`);
+        if (safeFullDownloadUrl) {
+            downloadFullBtn.href = safeFullDownloadUrl;
+            downloadFullBtn.classList.remove('is-hidden');
+        } else {
+            downloadFullBtn.classList.add('is-hidden');
+        }
 
         const filteredParams = new URLSearchParams({
             file: state.file,
@@ -229,8 +235,13 @@ export function initSystemLogs() {
         if (state.query) {
             filteredParams.set('q', state.query);
         }
-        downloadFilteredBtn.href = `${downloadBaseUrl}?${filteredParams.toString()}`;
-        downloadFilteredBtn.classList.remove('is-hidden');
+        const safeFilteredDownloadUrl = buildSafeInternalUrl(`${downloadBaseUrl}?${filteredParams.toString()}`);
+        if (safeFilteredDownloadUrl) {
+            downloadFilteredBtn.href = safeFilteredDownloadUrl;
+            downloadFilteredBtn.classList.remove('is-hidden');
+        } else {
+            downloadFilteredBtn.classList.add('is-hidden');
+        }
     }
 
     function syncUrlParams() {

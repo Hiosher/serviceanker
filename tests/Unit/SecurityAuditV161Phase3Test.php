@@ -957,6 +957,13 @@ final class SecurityAuditV161Phase3Test
             str_contains($routingJsSrc, 'buildSafeInternalUrl(center.mailProfileUrl)'),
             'L10: admin_service_routing.js validiert mailProfileUrl via buildSafeInternalUrl()'
         );
+        $sysLogsJsSrc = $this->readProjectFile('public/assets/js/modules/system_logs.js');
+        $this->assertTrue(
+            str_contains($sysLogsJsSrc, "buildSafeInternalUrl(root.getAttribute('data-download-url'))")
+            && str_contains($sysLogsJsSrc, 'downloadFullBtn.href = safeFullDownloadUrl;')
+            && str_contains($sysLogsJsSrc, 'downloadFilteredBtn.href = safeFilteredDownloadUrl;'),
+            'L10: system_logs.js validiert data-*-url-Attribute und Download-hrefs via buildSafeInternalUrl()'
+        );
     }
 
     // =========================================================================
