@@ -1232,13 +1232,25 @@ $allPhase2AutoResolved = $isCombined
 <?php endif; ?>
 
 <?php if ($canReview && $isInPhase1): ?>
+<?php
+$selfPositionIdsJson = (string) json_encode(array_values(array_map('intval', $selfPositionIds ?? [])));
+$ciAmStatus = $ciAccessManagerStatus ?? ['configured' => false, 'distinct_user_id' => null, 'is_same_as_actor' => false];
+?>
 <div id="modal-capture-soll" class="app-modal-overlay" data-modal-overlay="true">
     <div class="app-modal-dialog">
         <div class="flex-between mb-lg">
             <h3 class="mt-none mb-none"><?= _e('irm.combined.modal_capture_title') ?></h3>
             <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-capture-soll" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
         </div>
-        <form method="POST" action="/irm/certification/<?= (int) $campaign->id ?>/capture-soll" class="form-stack" data-irm-capture-soll-form="true">
+        <form method="POST"
+              action="/irm/certification/<?= (int) $campaign->id ?>/capture-soll"
+              class="form-stack"
+              data-irm-capture-soll-form="true"
+              data-current-user-id="<?= (int) $currentUserId ?>"
+              data-self-position-ids="<?= e($selfPositionIdsJson) ?>"
+              data-allow-self-grant="<?= !empty($allowBusinessOwnerSelfGrant) ? '1' : '0' ?>"
+              data-am-configured="<?= !empty($ciAmStatus['configured']) ? '1' : '0' ?>"
+              data-am-distinct="<?= ($ciAmStatus['distinct_user_id'] ?? null) !== null ? '1' : '0' ?>">
             <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
 
             <div class="form-group mb-none">
@@ -1272,9 +1284,8 @@ $allPhase2AutoResolved = $isCombined
                 <select id="capture_user_id" name="target_user_id" class="form-control" data-capture-user-select="true">
                     <option value=""><?= _e('irm.combined.capture_select_user') ?></option>
                     <?php foreach ($activeUsers as $u): ?>
-                        <?php if ($u->id === $currentUserId) { continue; } ?>
                         <option value="<?= (int) $u->id ?>">
-                            <?= e($u->fullName()) ?> (<?= e($u->username) ?>)
+                            <?= e($u->fullName()) ?> (<?= e($u->username) ?>)<?= $u->id === $currentUserId ? ' – ' . _e('irm.self_grant.option_self_suffix') : '' ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -1298,11 +1309,16 @@ $allPhase2AutoResolved = $isCombined
 
             <div class="form-group mb-none">
                 <label for="capture_provision_mode"><?= _e('irm.combined.capture_field_provision_mode') ?></label>
-                <select id="capture_provision_mode" name="provision_mode" class="form-control" required>
+                <select id="capture_provision_mode" name="provision_mode" class="form-control" data-capture-provision-select="true" required>
                     <?php foreach ($provisionModes as $pm): ?>
                         <option value="<?= e($pm->value) ?>"><?= e($pm->label()) ?></option>
                     <?php endforeach; ?>
                 </select>
+            </div>
+
+            <div id="capture-soll-self-notice" class="alert alert-warning irm-special-rights-alert is-hidden" role="status" aria-live="polite">
+                <?= svg_icon('warning', ['class' => 'irm-alert-icon']) ?>
+                <div id="capture-soll-self-notice-text"></div>
             </div>
 
             <div class="form-group mb-none is-hidden" data-capture-valid-until-group="true">
@@ -1319,7 +1335,7 @@ $allPhase2AutoResolved = $isCombined
 
             <div class="form-actions-end">
                 <button type="button" class="btn btn-outline" data-modal-close="modal-capture-soll"><?= _e('cmdb.common.btn_cancel') ?></button>
-                <button type="submit" class="btn btn-primary" <?= empty($ciEntitlements) ? 'disabled' : '' ?>>
+                <button type="submit" class="btn btn-primary" data-capture-submit-btn="true" <?= empty($ciEntitlements) ? 'disabled' : '' ?>>
                     <?= svg_icon('plus') ?> <?= _e('irm.combined.capture_btn_submit') ?>
                 </button>
             </div>

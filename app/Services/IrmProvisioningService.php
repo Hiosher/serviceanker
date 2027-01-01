@@ -150,7 +150,57 @@ final readonly class IrmProvisioningService
                     }
                 }
 
-                if ($item->provisioningType === IrmProvisioningType::LDAP_GROUP) {
+                // F-133: Bei erzwungenem manuellem Auftrag (z. B. Selbstvergabe durch Fachverantwortlichen)
+                // werden alle automatischen Konnektoren (LDAP, Webhook, interner ServiceAnker-Konnektor)
+                // zwingend umgangen und ein manueller Auftrag an den personenverschiedenen Berechtigungsmanager erzeugt.
+                if ($item->forceManualTicket) {
+                    $forcedAssigneeId = $this->resolveDistinctAccessManagerUserIdForForcedManual($item);
+                    if ($forcedAssigneeId === null) {
+                        $sodError = Translator::trans('irm.self_grant.worker_error_no_distinct_access_manager', [
+                            'ci' => (string) ($item->ciName ?? ('#' . (int) $item->ciId)),
+                        ]);
+                        $this->irmRepository->updateQueueItemStatus(
+                            id:           $item->id,
+                            status:       IrmQueueStatus::FAILED,
+                            attempts:     max(3, $item->attempts + 1),
+                            errorMessage: $sodError,
+                            processedAt:  $this->clock->now(),
+                        );
+                        $this->auditLogger->record(new RecordAuditLogDto(
+                            actorUserId: $item->requestedByUserId,
+                            entityType:  'irm_provisioning_queue',
+                            entityId:    $item->id,
+                            action:      'irm_provisioning_sod_blocked',
+                            oldValues:   ['status' => IrmQueueStatus::PROCESSING->value],
+                            newValues:   [
+                                'status'               => IrmQueueStatus::FAILED->value,
+                                'action'               => $item->action->value,
+                                'user_entitlement_id'  => $item->userEntitlementId,
+                                'force_manual_ticket'  => true,
+                                'manual_ticket_reason' => $item->manualTicketReason,
+                                'error_message'        => $sodError,
+                            ],
+                            ipAddress:   '127.0.0.1',
+                            userAgent:   'CLI/IrmWorker',
+                        ));
+                        if ($ownTx) {
+                            $this->pdo->commit();
+                        }
+                        $counts['failed']++;
+                        continue;
+                    }
+
+                    $selfGrantContext = Translator::trans('irm.self_grant.worker_ticket_context', [
+                        'original_type' => $item->provisioningType?->label() ?? Translator::trans('irm.common.manual_fallback'),
+                    ]);
+                    $manualTicketInfo = $this->processManualTicketProvisioning(
+                        item:                 $item,
+                        escalationContext:    $selfGrantContext,
+                        forcedAssigneeUserId: $forcedAssigneeId,
+                        titlePrefixOverride:  '[IRM Auftrag – Selbstvergabe Fachverantwortlicher]',
+                    );
+                    $isManual = true;
+                } elseif ($item->provisioningType === IrmProvisioningType::LDAP_GROUP) {
                     $this->processLdapProvisioning($item);
                 } elseif ($item->provisioningType === IrmProvisioningType::MANUAL_TICKET) {
                     $manualTicketInfo = $this->processManualTicketProvisioning($item);
@@ -260,6 +310,10 @@ final readonly class IrmProvisioningService
                     if ($manualTicketInfo !== null) {
                         $auditNewValues['manual_ticket_id'] = $manualTicketInfo['ticket_id'];
                         $auditNewValues['manual_ticket_number'] = $manualTicketInfo['ticket_number'];
+                        if ($item->forceManualTicket) {
+                            $auditNewValues['force_manual_ticket'] = true;
+                            $auditNewValues['manual_ticket_reason'] = $item->manualTicketReason ?? 'business_owner_self_grant';
+                        }
                     }
                     if ($webhookDispatchInfo !== null) {
                         $auditNewValues['connector_id'] = $webhookDispatchInfo['connector_id'];
@@ -533,10 +587,16 @@ final readonly class IrmProvisioningService
     private function processManualTicketProvisioning(
         IrmProvisioningQueueItem $item,
         ?string $escalationContext = null,
+        ?int $forcedAssigneeUserId = null,
+        ?string $titlePrefixOverride = null,
     ): array {
         $actionVerb = ($item->action === IrmQueueAction::GRANT) ? 'vergeben' : 'entziehen';
+        $titlePrefix = $titlePrefixOverride !== null && trim($titlePrefixOverride) !== ''
+            ? trim($titlePrefixOverride)
+            : '[IRM Auftrag]';
         $title = sprintf(
-            "[IRM Auftrag] Berechtigung %s: %s für %s",
+            "%s Berechtigung %s: %s für %s",
+            $titlePrefix,
             $actionVerb,
             $item->entitlementName,
             $item->userName
@@ -568,7 +628,9 @@ final readonly class IrmProvisioningService
         $now = $this->clock->now();
         $tempNum = 'TMP-' . bin2hex(random_bytes(8));
 
-        $assigneeId = $this->resolveAccessManagerUserId($item);
+        $assigneeId = ($forcedAssigneeUserId !== null && $forcedAssigneeUserId > 0)
+            ? $forcedAssigneeUserId
+            : $this->resolveAccessManagerUserId($item);
 
         $requesterId = $item->userId ?? $assigneeId ?? 0;
         if ($requesterId <= 0) {
@@ -610,7 +672,13 @@ final readonly class IrmProvisioningService
         if ($provisioningTarget !== null && trim($provisioningTarget) !== '') {
             $customFields['provisioning_target'] = trim($provisioningTarget);
         }
-        if ($escalationContext !== null) {
+        if ($item->forceManualTicket) {
+            $customFields['forced_manual_self_grant'] = true;
+            $customFields['manual_ticket_reason'] = $item->manualTicketReason ?? 'business_owner_self_grant';
+            if ($item->provisioningType !== null) {
+                $customFields['original_provisioning_type'] = $item->provisioningType->value;
+            }
+        } elseif ($escalationContext !== null) {
             $customFields['escalated_from_failed'] = true;
             if ($item->provisioningType !== null) {
                 $customFields['original_provisioning_type'] = $item->provisioningType->value;
@@ -899,5 +967,65 @@ final readonly class IrmProvisioningService
         }
 
         return null;
+    }
+
+    /**
+     * Löst für erzwungene manuelle Aufträge (F-133) strikt fail-closed einen aktiven,
+     * sowohl vom Antragsteller als auch vom begünstigten Empfänger personenverschiedenen
+     * Berechtigungsmanager auf.
+     */
+    private function resolveDistinctAccessManagerUserIdForForcedManual(IrmProvisioningQueueItem $item): ?int
+    {
+        $excluded = [];
+        if ($item->requestedByUserId !== null && $item->requestedByUserId > 0) {
+            $excluded[$item->requestedByUserId] = true;
+        }
+        if ($item->userId !== null && $item->userId > 0) {
+            $excluded[$item->userId] = true;
+        }
+
+        $candidates = [];
+        if ($item->accessManagerId !== null && $item->accessManagerId > 0) {
+            $candidates[$item->accessManagerId] = $item->accessManagerId;
+        }
+        if ($item->accessManagerPositionId !== null && $item->accessManagerPositionId > 0) {
+            $holders = $this->irmRepository->findUsersByPosition($item->accessManagerPositionId, onlyActive: true);
+            foreach ($holders as $holder) {
+                if ($holder->isPrimary && $holder->userId > 0) {
+                    $candidates[$holder->userId] = $holder->userId;
+                }
+            }
+            foreach ($holders as $holder) {
+                if (!$holder->isPrimary && $holder->userId > 0) {
+                    $candidates[$holder->userId] = $holder->userId;
+                }
+            }
+        }
+
+        foreach ($candidates as $uid) {
+            if (!isset($excluded[$uid]) && $this->isCandidateAccessManagerActive($uid)) {
+                return $uid;
+            }
+        }
+
+        return null;
+    }
+
+    private function isCandidateAccessManagerActive(int $userId): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare("SELECT `is_active`, `is_anonymized` FROM `users` WHERE `id` = :id LIMIT 1");
+            if ($stmt === false) {
+                return !DatabaseConnection::isRealConnection($this->pdo);
+            }
+            $stmt->execute([':id' => $userId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row)) {
+                return !DatabaseConnection::isRealConnection($this->pdo);
+            }
+            return (int) ($row['is_active'] ?? 0) === 1 && (int) ($row['is_anonymized'] ?? 0) === 0;
+        } catch (Throwable) {
+            return !DatabaseConnection::isRealConnection($this->pdo);
+        }
     }
 }

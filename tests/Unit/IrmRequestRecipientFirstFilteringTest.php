@@ -222,8 +222,8 @@ final class IrmRequestRecipientFirstFilteringTest
         );
         $ci = new ConfigurationItem(
             id: 20, ciNumber: 'CI-SAP', name: 'SAP ERP', type: CiType::SOFTWARE, status: CiStatus::OPERATIONAL,
-            ownerId: 12, ownerName: 'Erika Muster', location: null, ipAddress: null, attributes: null,
-            createdAt: $this->now, updatedAt: $this->now, businessOwnerId: 12
+            ownerId: 99, ownerName: 'Max Fachverantwortlicher', location: null, ipAddress: null, attributes: null,
+            createdAt: $this->now, updatedAt: $this->now, businessOwnerId: 99
         );
 
         $makeEnt = fn(int $id, string $name, string $ident): IrmEntitlement => new IrmEntitlement(

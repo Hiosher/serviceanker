@@ -52,10 +52,11 @@ use Throwable;
  */
 final readonly class IrmCertificationScheduleService
 {
-    public const SETTING_DEFAULT_DEADLINE_DAYS   = 'irm.certification.default_deadline_days';
-    public const SETTING_SOLL_IST_REMINDER_DAYS  = 'irm.certification.soll_ist_reminder_days';
-    public const SETTING_SNAPSHOT_FRESHNESS_DAYS = 'irm.certification.snapshot_freshness_days';
-    public const SETTING_DEADLINE_WARNING_DAYS   = 'irm.certification.deadline_warning_days';
+    public const SETTING_DEFAULT_DEADLINE_DAYS             = 'irm.certification.default_deadline_days';
+    public const SETTING_SOLL_IST_REMINDER_DAYS            = 'irm.certification.soll_ist_reminder_days';
+    public const SETTING_SNAPSHOT_FRESHNESS_DAYS           = 'irm.certification.snapshot_freshness_days';
+    public const SETTING_DEADLINE_WARNING_DAYS             = 'irm.certification.deadline_warning_days';
+    public const SETTING_ALLOW_BUSINESS_OWNER_SELF_GRANT   = 'irm.governance.allow_business_owner_self_grant';
 
     public const BLOCKER_NO_REVIEWER             = 'no_reviewer';
     public const BLOCKER_NO_ACTIVE_ENTITLEMENTS  = 'no_active_entitlements';
@@ -85,13 +86,14 @@ final readonly class IrmCertificationScheduleService
             $stmt = $this->pdo->prepare("
                 SELECT `setting_key`, `setting_value`
                 FROM `system_settings`
-                WHERE `setting_key` IN (:k1, :k2, :k3, :k4)
+                WHERE `setting_key` IN (:k1, :k2, :k3, :k4, :k5)
             ");
             $stmt->execute([
                 ':k1' => self::SETTING_DEFAULT_DEADLINE_DAYS,
                 ':k2' => self::SETTING_SOLL_IST_REMINDER_DAYS,
                 ':k3' => self::SETTING_SNAPSHOT_FRESHNESS_DAYS,
                 ':k4' => self::SETTING_DEADLINE_WARNING_DAYS,
+                ':k5' => self::SETTING_ALLOW_BUSINESS_OWNER_SELF_GRANT,
             ]);
             $rows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
             if (!is_array($rows)) {
@@ -110,12 +112,16 @@ final readonly class IrmCertificationScheduleService
             $warningDays = isset($rows[self::SETTING_DEADLINE_WARNING_DAYS])
                 ? max(1, min(60, (int) $rows[self::SETTING_DEADLINE_WARNING_DAYS]))
                 : $defaults->deadlineWarningDays;
+            // Fail-Closed: Fachverantwortlichen-Selbstvergabe nur bei explizitem Wert '1' zulässig (F-133)
+            $allowSelfGrant = isset($rows[self::SETTING_ALLOW_BUSINESS_OWNER_SELF_GRANT])
+                && trim((string) $rows[self::SETTING_ALLOW_BUSINESS_OWNER_SELF_GRANT]) === '1';
 
             return new CertificationScheduleSettingsDto(
-                defaultDeadlineDays:   $deadlineDays,
-                sollIstReminderDays:   $reminderDays,
-                snapshotFreshnessDays: $freshnessDays,
-                deadlineWarningDays:   $warningDays,
+                defaultDeadlineDays:         $deadlineDays,
+                sollIstReminderDays:         $reminderDays,
+                snapshotFreshnessDays:       $freshnessDays,
+                deadlineWarningDays:         $warningDays,
+                allowBusinessOwnerSelfGrant: $allowSelfGrant,
             );
         } catch (Throwable) {
             return $defaults;
@@ -146,10 +152,11 @@ final readonly class IrmCertificationScheduleService
         $nowStr = $nowUtc->format('Y-m-d H:i:s');
 
         $pairs = [
-            self::SETTING_DEFAULT_DEADLINE_DAYS   => (string) $dto->defaultDeadlineDays,
-            self::SETTING_SOLL_IST_REMINDER_DAYS  => (string) $dto->sollIstReminderDays,
-            self::SETTING_SNAPSHOT_FRESHNESS_DAYS => (string) $dto->snapshotFreshnessDays,
-            self::SETTING_DEADLINE_WARNING_DAYS   => (string) $dto->deadlineWarningDays,
+            self::SETTING_DEFAULT_DEADLINE_DAYS           => (string) $dto->defaultDeadlineDays,
+            self::SETTING_SOLL_IST_REMINDER_DAYS          => (string) $dto->sollIstReminderDays,
+            self::SETTING_SNAPSHOT_FRESHNESS_DAYS         => (string) $dto->snapshotFreshnessDays,
+            self::SETTING_DEADLINE_WARNING_DAYS           => (string) $dto->deadlineWarningDays,
+            self::SETTING_ALLOW_BUSINESS_OWNER_SELF_GRANT => $dto->allowBusinessOwnerSelfGrant ? '1' : '0',
         ];
 
         $this->pdo->beginTransaction();
@@ -182,16 +189,18 @@ final readonly class IrmCertificationScheduleService
                 entityId:    0,
                 action:      'irm_certification_schedule_settings_updated',
                 oldValues:   [
-                    'default_deadline_days'   => $oldSettings->defaultDeadlineDays,
-                    'soll_ist_reminder_days'  => $oldSettings->sollIstReminderDays,
-                    'snapshot_freshness_days' => $oldSettings->snapshotFreshnessDays,
-                    'deadline_warning_days'   => $oldSettings->deadlineWarningDays,
+                    'default_deadline_days'           => $oldSettings->defaultDeadlineDays,
+                    'soll_ist_reminder_days'          => $oldSettings->sollIstReminderDays,
+                    'snapshot_freshness_days'         => $oldSettings->snapshotFreshnessDays,
+                    'deadline_warning_days'           => $oldSettings->deadlineWarningDays,
+                    'allow_business_owner_self_grant' => $oldSettings->allowBusinessOwnerSelfGrant,
                 ],
                 newValues:   [
-                    'default_deadline_days'   => $dto->defaultDeadlineDays,
-                    'soll_ist_reminder_days'  => $dto->sollIstReminderDays,
-                    'snapshot_freshness_days' => $dto->snapshotFreshnessDays,
-                    'deadline_warning_days'   => $dto->deadlineWarningDays,
+                    'default_deadline_days'           => $dto->defaultDeadlineDays,
+                    'soll_ist_reminder_days'          => $dto->sollIstReminderDays,
+                    'snapshot_freshness_days'         => $dto->snapshotFreshnessDays,
+                    'deadline_warning_days'           => $dto->deadlineWarningDays,
+                    'allow_business_owner_self_grant' => $dto->allowBusinessOwnerSelfGrant,
                 ],
                 ipAddress:   $ipAddress,
                 userAgent:   $userAgent,

@@ -363,10 +363,11 @@ final readonly class CertificationController
         }
 
         $dto = new CertificationScheduleSettingsDto(
-            defaultDeadlineDays:   (int) $request->input('default_deadline_days', 14),
-            sollIstReminderDays:   (int) $request->input('soll_ist_reminder_days', 14),
-            snapshotFreshnessDays: (int) $request->input('snapshot_freshness_days', 14),
-            deadlineWarningDays:   (int) $request->input('deadline_warning_days', 3),
+            defaultDeadlineDays:         (int) $request->input('default_deadline_days', 14),
+            sollIstReminderDays:         (int) $request->input('soll_ist_reminder_days', 14),
+            snapshotFreshnessDays:       (int) $request->input('snapshot_freshness_days', 14),
+            deadlineWarningDays:         (int) $request->input('deadline_warning_days', 3),
+            allowBusinessOwnerSelfGrant: filter_var($request->input('allow_business_owner_self_grant', '0'), FILTER_VALIDATE_BOOL),
         );
 
         try {
@@ -381,7 +382,12 @@ final readonly class CertificationController
             Session::flash('error', $e->getMessage());
         }
 
-        Response::redirect('/irm/certification?tab=schedules');
+        $returnTab = trim((string) $request->input('return_tab', 'schedules'));
+        $redirectUrl = $returnTab === 'campaigns'
+            ? '/irm/certification'
+            : '/irm/certification?tab=schedules';
+
+        Response::redirect($redirectUrl);
     }
 
     /**
@@ -520,6 +526,20 @@ final readonly class CertificationController
         $ciPositionEntitlements = $this->irmRepository->findPositionEntitlementsByCiId($campaign->ciId);
         $positions = $canReviewCampaign ? $this->irmRepository->findAllPositions(onlyActive: true) : [];
         $activeUsers = $canReviewCampaign ? $this->userRepository->findAllActive() : [];
+        $allowBusinessOwnerSelfGrant = $canReviewCampaign && $this->irmService->isBusinessOwnerSelfGrantAllowed();
+        $selfPositionIds = [];
+        if ($canReviewCampaign && $currentUserId > 0) {
+            try {
+                foreach ($this->irmRepository->findUserPositions($currentUserId, onlyActive: true) as $up) {
+                    $selfPositionIds[] = $up->positionId;
+                }
+            } catch (Throwable) {
+                $selfPositionIds = [];
+            }
+        }
+        $ciAccessManagerStatus = ($canReviewCampaign && $ci !== null)
+            ? $this->irmService->resolveAccessManagerStatusForSelfGrant($ci, $currentUserId)
+            : ['configured' => false, 'distinct_user_id' => null, 'is_same_as_actor' => false];
         $ciSnapshots = ($this->targetSystemRepository !== null && $campaign->campaignType->requiresSnapshot())
             ? $this->targetSystemRepository->findSnapshots($campaign->ciId)
             : [];
@@ -581,10 +601,13 @@ final readonly class CertificationController
             'provisionModes'         => IrmSollCaptureProvisionMode::cases(),
             'riskLevels'             => IrmRiskLevel::cases(),
             'provisioningTypes'      => IrmProvisioningType::cases(),
-            'currentUserId'          => $currentUserId,
-            'canReviewCampaign'      => $canReviewCampaign,
-            'isOverrideReviewer'     => $reviewerAuth['is_override'],
-            'canExportCsv'           => $canExportCsv,
+            'currentUserId'                => $currentUserId,
+            'canReviewCampaign'            => $canReviewCampaign,
+            'isOverrideReviewer'           => $reviewerAuth['is_override'],
+            'canExportCsv'                 => $canExportCsv,
+            'allowBusinessOwnerSelfGrant'  => $allowBusinessOwnerSelfGrant,
+            'selfPositionIds'              => array_values(array_unique($selfPositionIds)),
+            'ciAccessManagerStatus'        => $ciAccessManagerStatus,
             'pageTitle'              => Translator::trans('irm.page_titles.certification_show', [
                 'name' => $campaign->name,
                 'ci'   => (string) ($campaign->ciName ?? ''),
@@ -935,7 +958,17 @@ final readonly class CertificationController
 
         try {
             $res = $this->irmService->captureSollEntitlementInCampaign($dto);
-            if ($recipientType === 'user') {
+            $forcedManual = (int) ($res['forced_manual_tickets'] ?? 0);
+            $isSelfCapture = (bool) ($res['is_self_capture'] ?? false);
+            if ($forcedManual > 0) {
+                Session::flash('success', Translator::trans('irm.self_grant.flash_soll_captured_forced_manual', [
+                    'items' => (int) ($res['created_items'] ?? 0),
+                ]));
+            } elseif ($isSelfCapture) {
+                Session::flash('success', Translator::trans('irm.self_grant.flash_soll_captured_self_doc', [
+                    'items' => (int) ($res['created_items'] ?? 0),
+                ]));
+            } elseif ($recipientType === 'user') {
                 Session::flash('success', Translator::trans('irm.combined.msg_soll_captured_user'));
             } else {
                 Session::flash('success', Translator::trans('irm.combined.msg_soll_captured_position', [

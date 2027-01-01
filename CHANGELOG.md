@@ -8,6 +8,12 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **IRM-Governance für Fachverantwortlichen-Selbstvergabe mit erzwungenem manuellem Auftrag & Soll-Soll-Nachdokumentation (F-133, Migration `110_add_irm_queue_force_manual_ticket.sql`):**
+  - Neue zentrale, standardmäßig deaktivierte (Fail-Closed) IRM-Einstellung `irm.governance.allow_business_owner_self_grant` (`CertificationScheduleSettingsDto`, `IrmCertificationScheduleService`, `#modal-irm-schedule-settings` unter `/irm/certification?tab=schedules`, `irm.admin` / System-Admin, voll auditiert).
+  - Bei aktivierter Option dürfen Fachverantwortliche für sich selbst oder ihre eigene aktive Stelle Berechtigungen beantragen (`/irm/request`) bzw. in der Soll-Soll-Prüfung zur Bereitstellung nacherfassen (`provision`), sofern am CI ein aktiver, **personenverschiedener Berechtigungsmanager** hinterlegt ist und keine privilegierte 4-Augen-ServiceAnker-Rolle bzw. kein vertrauliches Service-Center betroffen ist. Bei Anträgen bleibt die Vorgesetzten-Freigabe (Stufe 1) verpflichtend; `IrmService` markiert resultierende Queue-Aufträge atomar mit `irm_provisioning_queue.force_manual_ticket = 1` (`manual_ticket_reason = 'business_owner_self_grant'`), und `IrmProvisioningService::processBatch()` umgeht alle automatischen Konnektoren (LDAP, Webhook, interner ServiceAnker-Konnektor) zugunsten eines manuellen Arbeitsauftrags an den personenverschiedenen Berechtigungsmanager (inkl. fail-closed SoD-Laufzeitprüfung und Queue-Badge unter `/irm/queue`).
+  - **Soll-Soll-Rezertifizierung (`IrmService::captureSollEntitlementInCampaign()`, `views/irm/certification_show.php`):** Reine Nachdokumentationen im Modus `document_only` (*Nur im Soll dokumentieren*, ohne Provisionierung) sind für ein vollständiges Sollkonzept nun auch für die eigene Person sowie für selbst aktiv besetzte Stellen zulässig (inkl. eigenem User-Entitlement und transparenter Audit-Markierung `is_self_capture = true`); reguläre Entscheidungen über bestehende Review-Einträge bleiben unverändert der 4-Augen-Selbstrezertifizierungssperre unterworfen.
+
 ---
 
 ## [1.6.2] – 2027-01-01

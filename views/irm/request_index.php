@@ -30,6 +30,12 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
         'ci_number' => $ci->ciNumber,
     ];
 }, $cis ?? [])), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+
+$selfPosJson = (string) json_encode(array_values(array_map('intval', $selfPositionIds ?? [])));
+$boCiMetaJson = (string) json_encode(
+    (object) ($businessOwnerCiMeta ?? []),
+    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP
+);
 ?>
 <div class="card">
     <div class="card-body">
@@ -42,6 +48,10 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
             data-cis="<?= e((string) $cisJson) ?>"
             data-recipient-endpoint="/irm/request/recipient-entitlements"
             data-initial-ci-id="<?= (int) $selectedCiId ?>"
+            data-current-user-id="<?= (int) $currentUserId ?>"
+            data-self-position-ids="<?= e($selfPosJson) ?>"
+            data-allow-self-grant="<?= !empty($allowBusinessOwnerSelfGrant) ? '1' : '0' ?>"
+            data-bo-ci-meta="<?= e($boCiMetaJson) ?>"
         >
             <input type="hidden" name="_csrf_token" value="<?= e(\App\Core\Session::getCsrfToken()) ?>">
 
@@ -144,8 +154,13 @@ $cisJson = json_encode(array_values(array_map(static function (\App\Models\Confi
                 <textarea id="exception_justification" name="exception_justification" class="form-control" rows="3" placeholder="<?= _e('irm.request.field_exception_ph') ?>"></textarea>
             </div>
 
+            <div id="irm-self-grant-notice" class="alert alert-warning irm-special-rights-alert is-hidden" role="status" aria-live="polite">
+                <?= svg_icon('warning', ['class' => 'irm-alert-icon']) ?>
+                <div id="irm-self-grant-notice-text"></div>
+            </div>
+
             <div class="form-actions-end">
-                <button type="submit" class="btn btn-primary" <?= empty($cis) ? 'disabled' : '' ?>><?= _e('irm.request.btn_submit') ?></button>
+                <button type="submit" id="irm-request-submit-btn" class="btn btn-primary" <?= empty($cis) ? 'disabled' : '' ?>><?= _e('irm.request.btn_submit') ?></button>
             </div>
         </form>
     </div>

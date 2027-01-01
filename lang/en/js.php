@@ -276,6 +276,13 @@ return [
         'schedule_reason_required_postpone'      => 'Reason (required when postponing the due date) *',
         'access_control_reason_optional'         => 'Reason (optional)',
         'access_control_reason_required'         => 'Reason (required when changing from "Yes" to "No") *',
+        'self_grant_disabled_notice'             => 'Notice: You are the business owner of this application. Self-granting for yourself or your own position is currently disabled in the central IRM settings.',
+        'self_grant_no_am_notice'                => 'Segregation of duties: No active access manager is configured for this application. Business owner self-granting is therefore blocked.',
+        'self_grant_same_am_notice'              => 'Segregation of duties violated: You are both the business owner and the access manager for this application. Self-granting is therefore blocked.',
+        'self_grant_manual_ticket_notice'        => 'Business owner self-grant: Your request requires supervisor approval and will then always create a manual task for the access manager (no automated provisioning).',
+        'soll_self_capture_doc_notice'           => 'Self target documentation (own account/position): Permitted to build a complete target blueprint. No provisioning job is queued, and the entry is transparently marked in the audit trail.',
+        'soll_self_capture_provision_disabled_notice' => 'Active provisioning for yourself or your own position is centrally disabled. Switch to "Document in target blueprint only" to keep the target concept complete.',
+        'soll_self_capture_provision_manual_notice'   => 'Self-grant in "Provision" mode: Automated connectors are bypassed – a mandatory manual task will be created for the distinct access manager.',
     ],
 
     'procurement_email' => [

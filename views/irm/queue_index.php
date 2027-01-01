@@ -115,6 +115,13 @@ $canViewRoles = \App\Core\Session::hasPermission('role.manage')
                                 <span class="badge irm-queue-badge <?= $item->provisioningType !== \App\Enums\IrmProvisioningType::MANUAL_TICKET ? 'badge-info' : 'badge-neutral' ?>">
                                     <?= e($item->provisioningType?->label() ?? __('irm.common.manual_fallback')) ?>
                                 </span>
+                                <?php if ($item->forceManualTicket): ?>
+                                    <div class="mt-xs">
+                                        <span class="badge badge-warning" title="<?= _e('irm.self_grant.queue_forced_manual_title') ?>">
+                                            <?= svg_icon('shield') ?> <?= _e('irm.self_grant.queue_forced_manual_badge') ?>
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
                                 <?php if ($item->manualTicketId !== null): ?>
                                     <div class="irm-queue-ticket-link">
                                         <a href="<?= safe_href('/tickets/' . (int) $item->manualTicketId) ?>" class="text-mono text-bold">

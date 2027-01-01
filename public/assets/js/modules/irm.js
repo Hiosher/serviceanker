@@ -541,9 +541,84 @@ function initIrmRequestForm() {
         }
     }
 
+    const selfGrantNotice = document.getElementById('irm-self-grant-notice');
+    const selfGrantNoticeText = document.getElementById('irm-self-grant-notice-text');
+    const requestSubmitBtn = document.getElementById('irm-request-submit-btn');
+    const currentUserId = Number(form.getAttribute('data-current-user-id') || '0');
+    const allowSelfGrant = form.getAttribute('data-allow-self-grant') === '1';
+    let selfPosIds = new Set();
+    let boCiMeta = {};
+    try {
+        const parsedPos = JSON.parse(form.getAttribute('data-self-position-ids') || '[]');
+        if (Array.isArray(parsedPos)) {
+            selfPosIds = new Set(parsedPos.map((v) => Number(v)));
+        }
+        const parsedMeta = JSON.parse(form.getAttribute('data-bo-ci-meta') || '{}');
+        if (parsedMeta && typeof parsedMeta === 'object') {
+            boCiMeta = parsedMeta;
+        }
+    } catch {
+        // Fallback auf leere Metadaten
+    }
+
+    function updateSelfGrantNotice() {
+        if (!selfGrantNotice || !selfGrantNoticeText) {
+            return;
+        }
+        const ciId = ciSelect ? String(ciSelect.value || '') : '';
+        const meta = ciId !== '' ? boCiMeta[ciId] : null;
+        if (!meta) {
+            selfGrantNotice.classList.add('is-hidden');
+            selfGrantNoticeText.textContent = '';
+            if (requestSubmitBtn instanceof HTMLButtonElement) {
+                requestSubmitBtn.disabled = false;
+            }
+            return;
+        }
+
+        const rType = getSelectedRecipientType();
+        let isSelfTarget = false;
+        if (rType === 'user' && targetUserSelect) {
+            isSelfTarget = Number(targetUserSelect.value || '0') === currentUserId;
+        } else if (rType === 'position' && targetPosSelect) {
+            isSelfTarget = selfPosIds.has(Number(targetPosSelect.value || '0'));
+        }
+
+        if (!isSelfTarget) {
+            selfGrantNotice.classList.add('is-hidden');
+            selfGrantNoticeText.textContent = '';
+            if (requestSubmitBtn instanceof HTMLButtonElement) {
+                requestSubmitBtn.disabled = false;
+            }
+            return;
+        }
+
+        let blocked = false;
+        let msg = '';
+        if (!allowSelfGrant) {
+            blocked = true;
+            msg = t('irm.self_grant_disabled_notice');
+        } else if (!meta.am_configured) {
+            blocked = true;
+            msg = t('irm.self_grant_no_am_notice');
+        } else if (!meta.am_distinct) {
+            blocked = true;
+            msg = t('irm.self_grant_same_am_notice');
+        } else {
+            msg = t('irm.self_grant_manual_ticket_notice');
+        }
+
+        selfGrantNoticeText.textContent = msg;
+        selfGrantNotice.classList.remove('is-hidden');
+        if (requestSubmitBtn instanceof HTMLButtonElement) {
+            requestSubmitBtn.disabled = blocked;
+        }
+    }
+
     if (ciSelect) {
         ciSelect.addEventListener('change', () => {
             filterEntitlements(ciSelect.value);
+            updateSelfGrantNotice();
         });
     }
 
@@ -558,6 +633,7 @@ function initIrmRequestForm() {
             if (getSelectedRecipientType() === 'position') {
                 loadRecipientEntitlements();
             }
+            updateSelfGrantNotice();
         });
     }
 
@@ -566,6 +642,7 @@ function initIrmRequestForm() {
             if (getSelectedRecipientType() === 'user') {
                 loadRecipientEntitlements();
             }
+            updateSelfGrantNotice();
         });
     }
 
@@ -573,6 +650,7 @@ function initIrmRequestForm() {
         radio.addEventListener('change', () => {
             if (radio.checked) {
                 toggleRecipientType(radio.value);
+                updateSelfGrantNotice();
             }
         });
     });
@@ -585,6 +663,7 @@ function initIrmRequestForm() {
     }
 
     toggleRecipientType(getSelectedRecipientType(), { triggerLoad: true });
+    updateSelfGrantNotice();
 }
 
 function initIrmCampaignForm() {
@@ -1673,6 +1752,73 @@ function initIrmSollCaptureModals() {
     const validUntilGroup = form.querySelector('[data-capture-valid-until-group]');
     const posSelect = form.querySelector('[data-capture-position-select]');
     const userSelect = form.querySelector('[data-capture-user-select]');
+    const provisionSelect = form.querySelector('[data-capture-provision-select]');
+    const selfNotice = document.getElementById('capture-soll-self-notice');
+    const selfNoticeText = document.getElementById('capture-soll-self-notice-text');
+    const submitBtn = form.querySelector('[data-capture-submit-btn]');
+
+    const currentUserId = Number(form.getAttribute('data-current-user-id') || '0');
+    const allowSelfGrant = form.getAttribute('data-allow-self-grant') === '1';
+    const amConfigured = form.getAttribute('data-am-configured') === '1';
+    const amDistinct = form.getAttribute('data-am-distinct') === '1';
+    const initiallyDisabled = submitBtn instanceof HTMLButtonElement && submitBtn.hasAttribute('disabled');
+
+    let selfPosIds = new Set();
+    try {
+        const parsed = JSON.parse(form.getAttribute('data-self-position-ids') || '[]');
+        if (Array.isArray(parsed)) {
+            selfPosIds = new Set(parsed.map((v) => Number(v)));
+        }
+    } catch {
+        // Fallback
+    }
+
+    function updateSelfCaptureNotice() {
+        if (!selfNotice || !selfNoticeText) {
+            return;
+        }
+        const checked = form.querySelector('input[name="recipient_type"]:checked');
+        const isUser = checked instanceof HTMLInputElement && checked.value === 'user';
+        let isSelf = false;
+        if (isUser && userSelect instanceof HTMLSelectElement) {
+            isSelf = currentUserId > 0 && Number(userSelect.value || '0') === currentUserId;
+        } else if (!isUser && posSelect instanceof HTMLSelectElement) {
+            isSelf = selfPosIds.has(Number(posSelect.value || '0'));
+        }
+
+        if (!isSelf) {
+            selfNotice.classList.add('is-hidden');
+            selfNoticeText.textContent = '';
+            if (submitBtn instanceof HTMLButtonElement && !initiallyDisabled) {
+                submitBtn.disabled = false;
+            }
+            return;
+        }
+
+        const mode = provisionSelect instanceof HTMLSelectElement ? provisionSelect.value : 'document_only';
+        let blocked = false;
+        let msg = '';
+        if (mode === 'document_only') {
+            msg = t('irm.soll_self_capture_doc_notice');
+        } else if (!allowSelfGrant) {
+            blocked = true;
+            msg = t('irm.soll_self_capture_provision_disabled_notice');
+        } else if (!amConfigured) {
+            blocked = true;
+            msg = t('irm.self_grant_no_am_notice');
+        } else if (!amDistinct) {
+            blocked = true;
+            msg = t('irm.self_grant_same_am_notice');
+        } else {
+            msg = t('irm.soll_self_capture_provision_manual_notice');
+        }
+
+        selfNoticeText.textContent = msg;
+        selfNotice.classList.remove('is-hidden');
+        if (submitBtn instanceof HTMLButtonElement && !initiallyDisabled) {
+            submitBtn.disabled = blocked;
+        }
+    }
 
     function syncRecipientMode() {
         const checked = form.querySelector('input[name="recipient_type"]:checked');
@@ -1692,11 +1838,21 @@ function initIrmSollCaptureModals() {
         if (userSelect instanceof HTMLSelectElement) {
             userSelect.required = isUser;
         }
+        updateSelfCaptureNotice();
     }
 
     form.querySelectorAll('input[name="recipient_type"]').forEach((radio) => {
         radio.addEventListener('change', syncRecipientMode);
     });
+    if (posSelect instanceof HTMLSelectElement) {
+        posSelect.addEventListener('change', updateSelfCaptureNotice);
+    }
+    if (userSelect instanceof HTMLSelectElement) {
+        userSelect.addEventListener('change', updateSelfCaptureNotice);
+    }
+    if (provisionSelect instanceof HTMLSelectElement) {
+        provisionSelect.addEventListener('change', updateSelfCaptureNotice);
+    }
     syncRecipientMode();
 }
 

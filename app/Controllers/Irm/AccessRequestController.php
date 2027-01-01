@@ -77,15 +77,36 @@ final readonly class AccessRequestController
             $selectedCiId = 0;
         }
 
+        // F-133: Metadaten für Live-Hinweis bei Fachverantwortlichen-Selbstvergabe im Antragsformular
+        $allowBusinessOwnerSelfGrant = $this->irmService->isBusinessOwnerSelfGrantAllowed();
+        $selfPositionIds = array_values(array_unique(array_map(
+            static fn(\App\Models\UserPosition $up): int => $up->positionId,
+            $userPositions
+        )));
+        $businessOwnerCiMeta = [];
+        foreach ($cis as $ciItem) {
+            if ($this->irmService->isBusinessOwnerOfCi($ciItem, $currentUserId)) {
+                $amStatus = $this->irmService->resolveAccessManagerStatusForSelfGrant($ciItem, $currentUserId);
+                $businessOwnerCiMeta[(string) $ciItem->id] = [
+                    'am_configured'    => $amStatus['configured'],
+                    'am_distinct'      => $amStatus['distinct_user_id'] !== null,
+                    'am_same_as_actor' => $amStatus['is_same_as_actor'],
+                ];
+            }
+        }
+
         View::render('irm/request_index', [
-            'userPositions'   => $userPositions,
-            'allPositions'    => $allPositions,
-            'cis'             => $cis,
-            'allEntitlements' => $allEntitlements,
-            'allUsers'        => $allUsers,
-            'currentUserId'   => $currentUserId,
-            'selectedCiId'    => $selectedCiId,
-            'pageTitle'       => Translator::trans('irm.page_titles.request_index'),
+            'userPositions'               => $userPositions,
+            'allPositions'                => $allPositions,
+            'cis'                         => $cis,
+            'allEntitlements'             => $allEntitlements,
+            'allUsers'                    => $allUsers,
+            'currentUserId'               => $currentUserId,
+            'selectedCiId'                => $selectedCiId,
+            'allowBusinessOwnerSelfGrant' => $allowBusinessOwnerSelfGrant,
+            'selfPositionIds'             => $selfPositionIds,
+            'businessOwnerCiMeta'         => $businessOwnerCiMeta,
+            'pageTitle'                   => Translator::trans('irm.page_titles.request_index'),
         ]);
     }
 
@@ -222,9 +243,13 @@ final readonly class AccessRequestController
         try {
             $result = $this->irmService->requestEntitlement($dto);
 
-            $msg = $result['is_exception']
-                ? Translator::trans('irm.messages.request_exception_submitted')
-                : Translator::trans('irm.messages.request_position_submitted');
+            if (!empty($result['force_manual_ticket'])) {
+                $msg = Translator::trans('irm.self_grant.flash_request_submitted_manual');
+            } else {
+                $msg = $result['is_exception']
+                    ? Translator::trans('irm.messages.request_exception_submitted')
+                    : Translator::trans('irm.messages.request_position_submitted');
+            }
 
             Session::flash('success', $msg);
             Response::redirect('/tickets/' . $result['ticket_id']);

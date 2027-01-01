@@ -1311,6 +1311,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │   ├── 108_add_ticket_intake_snapshot.sql
 │   │   ├── 109_add_system_logs_permission.sql
+│   │   ├── 110_add_irm_queue_force_manual_ticket.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1419,7 +1420,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │   │   ├── 108_add_ticket_intake_snapshot.sql
-│   │   │   └── 109_add_system_logs_permission.sql
+│   │   │   ├── 109_add_system_logs_permission.sql
+│   │   │   └── 110_add_irm_queue_force_manual_ticket.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1528,7 +1530,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │   │   ├── 108_add_ticket_intake_snapshot.sql
-│   │   │   └── 109_add_system_logs_permission.sql
+│   │   │   ├── 109_add_system_logs_permission.sql
+│   │   │   └── 110_add_irm_queue_force_manual_ticket.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1637,7 +1640,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 106_add_locations_and_personal_ci_assignments.sql
 │   │       ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │       ├── 108_add_ticket_intake_snapshot.sql
-│   │       └── 109_add_system_logs_permission.sql
+│   │       ├── 109_add_system_logs_permission.sql
+│   │       └── 110_add_irm_queue_force_manual_ticket.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── DatabaseSeeder.php
 │       └── IrmSeeder.php
@@ -1836,6 +1840,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 129-unified-table-footer-and-coverage.md
 │   │   ├── 130-universal-sidebar-and-container-scroll-preservation.md
 │   │   ├── 131-native-diagram-renderer-and-website-integration.md
+│   │   ├── 133-irm-business-owner-self-grant-and-soll-capture.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2096,6 +2101,7 @@ serviceanker/                       # Repository-Root
 │       ├── IrmInternalServiceAnkerConnectorTest.php
 │       ├── IrmPositionsMoverAndLeaverTest.php
 │       ├── IrmRequestRecipientFirstFilteringTest.php
+│       ├── IrmSelfGrantAndSollCaptureTest.php
 │       ├── IrmSollIstReconciliationTest.php
 │       ├── IrmUsabilityAndConnectorsTest.php
 │       ├── ItsmCoreUxAndAccessibilityTest.php
