@@ -10,5 +10,6 @@ final readonly class CertificationScheduleSettingsDto
         public int $sollIstReminderDays = 14,
         public int $snapshotFreshnessDays = 14,
         public int $deadlineWarningDays = 3,
+        public bool $allowBusinessOwnerSelfGrant = false,
     ) {}
 }

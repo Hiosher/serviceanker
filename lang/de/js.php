@@ -276,6 +276,13 @@ return [
         'schedule_reason_required_postpone'      => 'Begründung (Pflicht beim Verschieben des Stichtags nach hinten) *',
         'access_control_reason_optional'         => 'Begründung (optional)',
         'access_control_reason_required'         => 'Begründung (Pflicht bei Wechsel von „Ja“ auf „Nein“) *',
+        'self_grant_disabled_notice'             => 'Hinweis: Du bist Fachverantwortlicher dieser Anwendung. Die Selbstvergabe für dich selbst oder deine eigene Stelle ist in den zentralen IRM-Einstellungen aktuell deaktiviert.',
+        'self_grant_no_am_notice'                => 'Funktionstrennung: Für diese Anwendung ist kein aktiver Berechtigungsmanager hinterlegt. Eine Selbstvergabe durch den Fachverantwortlichen ist daher nicht möglich.',
+        'self_grant_same_am_notice'              => 'Funktionstrennung verletzt: Du bist für diese Anwendung gleichzeitig Fachverantwortlicher und Berechtigungsmanager. Eine Selbstvergabe ist daher gesperrt.',
+        'self_grant_manual_ticket_notice'        => 'Selbstvergabe als Fachverantwortlicher: Dein Antrag erfordert die Freigabe durch den Vorgesetzten und erzeugt anschließend zwingend einen manuellen Auftrag an den Berechtigungsmanager (keine automatische Provisionierung).',
+        'soll_self_capture_doc_notice'           => 'Soll-Nachdokumentation (eigene Person/Stelle): Zulässig zur Vervollständigung des Sollkonzepts. Es wird kein Provisionierungsauftrag ausgelöst; die Erfassung wird transparent im Audit-Trail markiert.',
+        'soll_self_capture_provision_disabled_notice' => 'Die aktive Bereitstellung für dich selbst oder deine eigene Stelle ist zentral deaktiviert. Wähle „Nur im Soll dokumentieren“, um das Sollkonzept dennoch vollständig zu pflegen.',
+        'soll_self_capture_provision_manual_notice'   => 'Selbstvergabe im Modus „Bereitstellen“: Automatische Konnektoren werden umgangen – es wird zwingend ein manueller Auftrag an den personenverschiedenen Berechtigungsmanager erzeugt.',
     ],
 
     'procurement_email' => [

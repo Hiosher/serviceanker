@@ -1692,6 +1692,20 @@ final readonly class IrmService
         $ticketServiceCenterId = $confidentialCenter !== null ? $confidentialCenter->id : 1;
 
         $today = $this->clock->now()->format('Y-m-d');
+
+        // F-133: Selbstvergabe durch den Fachverantwortlichen für seine eigene aktive Stelle erkennen & prüfen
+        $isBusinessOwnerSelfGrant = $this->isBusinessOwnerOfCi($ci, $dto->requesterId)
+            && $this->irmRepository->isUserActiveHolderOfPosition($dto->requesterId, $position->id, $today);
+        $forcedAccessManagerId = null;
+        if ($isBusinessOwnerSelfGrant) {
+            $forcedAccessManagerId = $this->assertBusinessOwnerSelfGrantAllowedAndResolveAccessManager(
+                ci:          $ci,
+                entitlement: $entitlement,
+                actorUserId: $dto->requesterId,
+                context:     'request',
+            );
+        }
+
         $tempNum = 'TMP-' . bin2hex(random_bytes(8));
 
         $this->pdo->beginTransaction();
@@ -1716,6 +1730,10 @@ final readonly class IrmService
                 $justification
             );
 
+            if ($isBusinessOwnerSelfGrant) {
+                $ticketDesc .= "\n\n" . Translator::trans('irm.self_grant.request_ticket_notice');
+            }
+
             $catalogItem = $this->ticketRepository->findCatalogItemBySlug('irm-access-request');
             $catalogItemId = $catalogItem?->id;
 
@@ -1733,6 +1751,11 @@ final readonly class IrmService
             ];
             if ($validUntil !== null && $validUntil !== '') {
                 $positionCustomFields['valid_until'] = $validUntil;
+            }
+            if ($isBusinessOwnerSelfGrant) {
+                $positionCustomFields['business_owner_self_grant'] = true;
+                $positionCustomFields['force_manual_ticket'] = true;
+                $positionCustomFields['forced_access_manager_id'] = $forcedAccessManagerId;
             }
 
             $ticketId = $this->ticketRepository->insertTicket(
@@ -1771,15 +1794,18 @@ final readonly class IrmService
                     status:     ApprovalStatus::PENDING,
                 );
 
-                // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (Fallback ohne Admin-Privileg: Rolle approver, F-079)
-                $boId = $ci->businessOwnerId ?? $ci->ownerId;
-                $this->cmdbRepository->insertApproval(
-                    ticketId:   $ticketId,
-                    stepNumber: 2,
-                    approverId: $boId,
-                    roleSlug:   'approver',
-                    status:     ApprovalStatus::PENDING,
-                );
+                // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (bei zugelassener Selbstvergabe ersetzt durch
+                // zwingenden manuellen Auftrag an den personenverschiedenen Berechtigungsmanager, F-133)
+                if (!$isBusinessOwnerSelfGrant) {
+                    $boId = $ci->businessOwnerId ?? $ci->ownerId;
+                    $this->cmdbRepository->insertApproval(
+                        ticketId:   $ticketId,
+                        stepNumber: 2,
+                        approverId: $boId,
+                        roleSlug:   'approver',
+                        status:     ApprovalStatus::PENDING,
+                    );
+                }
             }
 
             // Bestehende Nutzer der Stelle ermitteln und User-Entitlements in 'pending_provisioning' anlegen
@@ -1808,14 +1834,17 @@ final readonly class IrmService
                 action:      'irm_position_access_requested',
                 oldValues:   null,
                 newValues:   [
-                    'ticket_id'          => $ticketId,
-                    'ticket_number'      => $ticketNumber,
-                    'target_position_id' => $position->id,
-                    'entitlement_id'     => $dto->entitlementId,
-                    'assignment_type'    => $assignmentType->value,
-                    'valid_until'        => $validUntil,
-                    'justification'      => $justification,
-                    'is_exception'       => false,
+                    'ticket_id'                 => $ticketId,
+                    'ticket_number'             => $ticketNumber,
+                    'target_position_id'        => $position->id,
+                    'entitlement_id'            => $dto->entitlementId,
+                    'assignment_type'           => $assignmentType->value,
+                    'valid_until'               => $validUntil,
+                    'justification'             => $justification,
+                    'is_exception'              => false,
+                    'business_owner_self_grant' => $isBusinessOwnerSelfGrant,
+                    'force_manual_ticket'       => $isBusinessOwnerSelfGrant,
+                    'forced_access_manager_id'  => $forcedAccessManagerId,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -1824,9 +1853,11 @@ final readonly class IrmService
             $this->pdo->commit();
 
             return [
-                'ticket_id'           => $ticketId,
-                'user_entitlement_id' => $firstUeId,
-                'is_exception'        => false,
+                'ticket_id'                 => $ticketId,
+                'user_entitlement_id'       => $firstUeId,
+                'is_exception'              => false,
+                'business_owner_self_grant' => $isBusinessOwnerSelfGrant,
+                'force_manual_ticket'       => $isBusinessOwnerSelfGrant,
             ];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -1907,6 +1938,19 @@ final readonly class IrmService
         $supervisor = $this->irmRepository->findSupervisorUserForUser($dto->targetUserId);
         $primaryPos = $this->irmRepository->findPrimaryPositionForUser($dto->targetUserId);
 
+        // F-133: Selbstvergabe durch den Fachverantwortlichen für sich selbst erkennen & zentral prüfen
+        $isBusinessOwnerSelfGrant = ($dto->requesterId === $dto->targetUserId)
+            && $this->isBusinessOwnerOfCi($ci, $dto->requesterId);
+        $forcedAccessManagerId = null;
+        if ($isBusinessOwnerSelfGrant) {
+            $forcedAccessManagerId = $this->assertBusinessOwnerSelfGrantAllowedAndResolveAccessManager(
+                ci:          $ci,
+                entitlement: $entitlement,
+                actorUserId: $dto->requesterId,
+                context:     'request',
+            );
+        }
+
         $today = $this->clock->now()->format('Y-m-d');
         $tempNum = 'TMP-' . bin2hex(random_bytes(8));
 
@@ -1936,6 +1980,9 @@ final readonly class IrmService
             if ($exceptionJustification !== null) {
                 $ticketDesc .= sprintf("\n\nGesonderte Begründung für das Sonderrecht (Ausnahme):\n%s", $exceptionJustification);
             }
+            if ($isBusinessOwnerSelfGrant) {
+                $ticketDesc .= "\n\n" . Translator::trans('irm.self_grant.request_ticket_notice');
+            }
 
             $catalogItem = $this->ticketRepository->findCatalogItemBySlug('irm-access-request');
             $catalogItemId = $catalogItem?->id;
@@ -1958,6 +2005,11 @@ final readonly class IrmService
 
             if ($exceptionJustification !== null) {
                 $customFields['exception_justification'] = $exceptionJustification;
+            }
+            if ($isBusinessOwnerSelfGrant) {
+                $customFields['business_owner_self_grant'] = true;
+                $customFields['force_manual_ticket'] = true;
+                $customFields['forced_access_manager_id'] = $forcedAccessManagerId;
             }
 
             $ticketServiceCenterId = $confidentialCenter !== null ? $confidentialCenter->id : 1;
@@ -1999,8 +2051,10 @@ final readonly class IrmService
                     status:     ApprovalStatus::PENDING,
                 );
 
-                // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (nur bei Sonderberechtigung / Ausnahme, Fallback: approver)
-                if (!$isSoll) {
+                // Stufe 2: Fachverantwortlicher (Business Owner) des CIs (nur bei Sonderberechtigung / Ausnahme
+                // und nicht bei zugelassener Selbstvergabe, da dort stets der manuelle Auftrag an den
+                // personenverschiedenen Berechtigungsmanager erzwungen wird, F-133)
+                if (!$isSoll && !$isBusinessOwnerSelfGrant) {
                     $boId = $ci->businessOwnerId ?? $ci->ownerId;
                     $this->cmdbRepository->insertApproval(
                         ticketId:   $ticketId,
@@ -2024,14 +2078,17 @@ final readonly class IrmService
             );
 
             $newValues = [
-                'ticket_id'       => $ticketId,
-                'ticket_number'   => $ticketNumber,
-                'target_user_id'  => $dto->targetUserId,
-                'entitlement_id'  => $dto->entitlementId,
-                'assignment_type' => $assignmentType->value,
-                'valid_until'     => $validUntil,
-                'justification'   => $justification,
-                'is_exception'    => !$isSoll,
+                'ticket_id'                 => $ticketId,
+                'ticket_number'             => $ticketNumber,
+                'target_user_id'            => $dto->targetUserId,
+                'entitlement_id'            => $dto->entitlementId,
+                'assignment_type'           => $assignmentType->value,
+                'valid_until'               => $validUntil,
+                'justification'             => $justification,
+                'is_exception'              => !$isSoll,
+                'business_owner_self_grant' => $isBusinessOwnerSelfGrant,
+                'force_manual_ticket'       => $isBusinessOwnerSelfGrant,
+                'forced_access_manager_id'  => $forcedAccessManagerId,
             ];
             if ($exceptionJustification !== null) {
                 $newValues['exception_justification'] = $exceptionJustification;
@@ -2051,9 +2108,11 @@ final readonly class IrmService
             $this->pdo->commit();
 
             return [
-                'ticket_id'           => $ticketId,
-                'user_entitlement_id' => $ueId,
-                'is_exception'        => !$isSoll,
+                'ticket_id'                 => $ticketId,
+                'user_entitlement_id'       => $ueId,
+                'is_exception'              => !$isSoll,
+                'business_owner_self_grant' => $isBusinessOwnerSelfGrant,
+                'force_manual_ticket'       => $isBusinessOwnerSelfGrant,
             ];
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {
@@ -2071,6 +2130,7 @@ final readonly class IrmService
         $targetPositionId = null;
         $entitlementId = null;
         $ticketRequesterId = null;
+        $forceManualTicket = false;
 
         try {
             $ticket = $this->ticketRepository->findById($ticketId);
@@ -2078,8 +2138,22 @@ final readonly class IrmService
             $targetPositionId = isset($customFields['target_position_id']) ? (int) $customFields['target_position_id'] : null;
             $entitlementId = isset($customFields['entitlement_id']) ? (int) $customFields['entitlement_id'] : null;
             $ticketRequesterId = ($ticket !== null && $ticket->requesterId > 0) ? $ticket->requesterId : null;
+            $forceManualTicket = !empty($customFields['force_manual_ticket']) || !empty($customFields['business_owner_self_grant']);
         } catch (Throwable) {
             // Ignore if ticket repository lookup is not possible in mock environment
+        }
+
+        // Defense-in-Depth (F-133): Privilegierte 4AP-ServiceAnker-Rechte dürfen niemals per force_manual_ticket
+        // die interne 4-Augen-Brücke (F-125) umgehen.
+        if ($forceManualTicket && $entitlementId !== null && $entitlementId > 0) {
+            try {
+                $entObj = $this->irmRepository->findEntitlementById($entitlementId);
+                if ($entObj !== null && $this->isPrivilegedServiceAnkerEntitlement($entObj)) {
+                    $forceManualTicket = false;
+                }
+            } catch (Throwable) {
+                $forceManualTicket = false;
+            }
         }
 
         $this->pdo->beginTransaction();
@@ -2114,7 +2188,10 @@ final readonly class IrmService
 
             foreach ($userEntitlements as $ue) {
                 if ($ue->status === IrmEntitlementStatus::PENDING_PROVISIONING) {
-                    $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $ticketRequesterId);
+                    $queueId = $this->irmRepository->insertQueueItem($ue->id, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $ticketRequesterId);
+                    if ($forceManualTicket && $queueId > 0) {
+                        $this->irmRepository->markQueueItemForceManualTicket($queueId, 'business_owner_self_grant');
+                    }
 
                     $this->auditLogger->record(new RecordAuditLogDto(
                         actorUserId: null,
@@ -2122,7 +2199,10 @@ final readonly class IrmService
                         entityId:    $ue->id,
                         action:      'irm_ticket_approved_queued_for_provisioning',
                         oldValues:   ['ticket_id' => $ticketId],
-                        newValues:   ['queue_action' => 'grant'],
+                        newValues:   [
+                            'queue_action'        => 'grant',
+                            'force_manual_ticket' => $forceManualTicket,
+                        ],
                         ipAddress:   '127.0.0.1',
                         userAgent:   'System/ApprovalEngine',
                     ));
@@ -2969,15 +3049,33 @@ final readonly class IrmService
         $createdItems = 0;
         $addedBlueprint = false;
         $queuedGrants = 0;
+        $forcedManualTickets = 0;
 
         if ($recipientType === 'user') {
             $targetUserId = (int) ($dto->targetUserId ?? 0);
             if ($targetUserId <= 0) {
                 throw new ValidationException(Translator::trans('irm.combined.error_target_user_required'));
             }
-            if ($targetUserId === $dto->reviewerId) {
-                throw new AuthorizationException(Translator::trans('irm.combined.error_self_capture_blocked'));
+            $isSelfCapture = ($targetUserId === $dto->reviewerId);
+            $forceManualTicket = false;
+            $forcedAccessManagerId = null;
+
+            // F-133: Im Modus document_only ist Selbst-Nacherfassung für ein vollständiges Sollkonzept stets zulässig;
+            // im Modus provision greift die zentrale Governance-Policy + zwingender manueller Auftrag an den Berechtigungsmanager.
+            if ($isSelfCapture && $dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
+                $ci = $this->cmdbRepository->findById($campaign->ciId);
+                if ($ci === null) {
+                    throw new NotFoundException("Anwendung / CI #{$campaign->ciId} nicht gefunden.");
+                }
+                $forcedAccessManagerId = $this->assertBusinessOwnerSelfGrantAllowedAndResolveAccessManager(
+                    ci:          $ci,
+                    entitlement: $entitlement,
+                    actorUserId: $dto->reviewerId,
+                    context:     'soll_provision',
+                );
+                $forceManualTicket = true;
             }
+
             $targetUser = $this->userRepository->findById($targetUserId);
             if ($targetUser === null || !$targetUser->isActive || $targetUser->isAnonymized) {
                 throw new ValidationException(Translator::trans('irm.combined.error_target_user_invalid'));
@@ -3003,7 +3101,11 @@ final readonly class IrmService
                 $this->irmRepository->certifyUserEntitlement($ueId, $dto->reviewerId, $now);
 
                 if ($dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
-                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $dto->reviewerId > 0 ? $dto->reviewerId : null);
+                    $queueId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $dto->reviewerId > 0 ? $dto->reviewerId : null);
+                    if ($forceManualTicket && $queueId > 0) {
+                        $this->irmRepository->markQueueItemForceManualTicket($queueId, 'business_owner_self_grant');
+                        $forcedManualTickets++;
+                    }
                     $queuedGrants++;
                 }
 
@@ -3030,14 +3132,17 @@ final readonly class IrmService
                     action:      'irm_soll_captured_in_review',
                     oldValues:   null,
                     newValues:   [
-                        'recipient_type'      => 'user',
-                        'target_user_id'      => $targetUserId,
-                        'entitlement_id'      => $entitlement->id,
-                        'user_entitlement_id' => $ueId,
-                        'provision_mode'      => $dto->provisionMode->value,
-                        'valid_until'         => $validUntil,
-                        'justification'       => $justification,
-                        'is_override'         => $isOverride,
+                        'recipient_type'           => 'user',
+                        'target_user_id'           => $targetUserId,
+                        'entitlement_id'           => $entitlement->id,
+                        'user_entitlement_id'      => $ueId,
+                        'provision_mode'           => $dto->provisionMode->value,
+                        'valid_until'              => $validUntil,
+                        'justification'            => $justification,
+                        'is_override'              => $isOverride,
+                        'is_self_capture'          => $isSelfCapture,
+                        'force_manual_ticket'      => $forceManualTicket,
+                        'forced_access_manager_id' => $forcedAccessManagerId,
                     ],
                     ipAddress:   $dto->ipAddress,
                     userAgent:   $dto->userAgent,
@@ -3055,6 +3160,8 @@ final readonly class IrmService
                 'created_items'            => $createdItems,
                 'added_position_blueprint' => false,
                 'queued_grants'            => $queuedGrants,
+                'forced_manual_tickets'    => $forcedManualTickets,
+                'is_self_capture'          => $isSelfCapture,
             ];
         }
 
@@ -3075,9 +3182,23 @@ final readonly class IrmService
             throw new ValidationException(Translator::trans('irm.combined.error_target_position_invalid'));
         }
 
-        // Strikte 4AP-Selbstbegünstigungssperre auch auf Stellenebene (F-106)
-        if ($this->irmRepository->isUserActiveHolderOfPosition($dto->reviewerId, $targetPositionId, $todayYmd)) {
-            throw new AuthorizationException(Translator::trans('irm.combined.error_self_position_capture_blocked'));
+        // F-133: Selbst-Nacherfassung auf eigener Stelle im Modus document_only zulässig (vollständiges Sollkonzept);
+        // im Modus provision greift die zentrale Governance-Policy + zwingender manueller Auftrag an den Berechtigungsmanager.
+        $isSelfPositionCapture = $this->irmRepository->isUserActiveHolderOfPosition($dto->reviewerId, $targetPositionId, $todayYmd);
+        $forceManualTicket = false;
+        $forcedAccessManagerId = null;
+        if ($isSelfPositionCapture && $dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
+            $ci = $this->cmdbRepository->findById($campaign->ciId);
+            if ($ci === null) {
+                throw new NotFoundException("Anwendung / CI #{$campaign->ciId} nicht gefunden.");
+            }
+            $forcedAccessManagerId = $this->assertBusinessOwnerSelfGrantAllowedAndResolveAccessManager(
+                ci:          $ci,
+                entitlement: $entitlement,
+                actorUserId: $dto->reviewerId,
+                context:     'soll_provision',
+            );
+            $forceManualTicket = true;
         }
 
         $holders = $this->irmRepository->findUsersByPosition($targetPositionId, onlyActive: true);
@@ -3098,6 +3219,7 @@ final readonly class IrmService
                         'added_labels'          => [$entitlement->name . ' (' . $entitlement->identifier . ')'],
                         'campaign_id'           => $campaign->id,
                         'comment'               => $justification,
+                        'is_self_capture'       => $isSelfPositionCapture,
                     ],
                     ipAddress:   $dto->ipAddress,
                     userAgent:   $dto->userAgent,
@@ -3105,9 +3227,6 @@ final readonly class IrmService
             }
 
             foreach ($holders as $uPos) {
-                if ($uPos->userId === $dto->reviewerId) {
-                    continue;
-                }
                 $existingStatuses = $this->irmRepository->findActiveOrPendingEntitlementStatusesForUser($uPos->userId);
                 if (isset($existingStatuses[$entitlement->id])) {
                     continue;
@@ -3126,7 +3245,11 @@ final readonly class IrmService
                 $this->irmRepository->certifyUserEntitlement($ueId, $dto->reviewerId, $now);
 
                 if ($dto->provisionMode === IrmSollCaptureProvisionMode::PROVISION) {
-                    $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $dto->reviewerId > 0 ? $dto->reviewerId : null);
+                    $queueId = $this->irmRepository->insertQueueItem($ueId, IrmQueueAction::GRANT, IrmQueueStatus::PENDING, $dto->reviewerId > 0 ? $dto->reviewerId : null);
+                    if ($forceManualTicket && $queueId > 0) {
+                        $this->irmRepository->markQueueItemForceManualTicket($queueId, 'business_owner_self_grant');
+                        $forcedManualTickets++;
+                    }
                     $queuedGrants++;
                 }
 
@@ -3164,9 +3287,13 @@ final readonly class IrmService
                     'added_position_blueprint' => $addedBlueprint,
                     'created_items'            => $createdItems,
                     'queued_grants'            => $queuedGrants,
+                    'forced_manual_tickets'    => $forcedManualTickets,
                     'provision_mode'           => $dto->provisionMode->value,
                     'justification'            => $justification,
                     'is_override'              => $isOverride,
+                    'is_self_capture'          => $isSelfPositionCapture,
+                    'force_manual_ticket'      => $forceManualTicket,
+                    'forced_access_manager_id' => $forcedAccessManagerId,
                 ],
                 ipAddress:   $dto->ipAddress,
                 userAgent:   $dto->userAgent,
@@ -3184,6 +3311,8 @@ final readonly class IrmService
             'created_items'            => $createdItems,
             'added_position_blueprint' => $addedBlueprint,
             'queued_grants'            => $queuedGrants,
+            'forced_manual_tickets'    => $forcedManualTickets,
+            'is_self_capture'          => $isSelfPositionCapture,
         ];
     }
 
@@ -3721,5 +3850,181 @@ final readonly class IrmService
             ipAddress:      $ipAddress,
             userAgent:      $userAgent,
         );
+    }
+
+    // =========================================================================
+    // 6. Fachverantwortlichen-Selbstvergabe & Funktionstrennungs-Prüfung (F-133)
+    // =========================================================================
+
+    /**
+     * Prüft fail-closed anhand von `system_settings`, ob die Selbstvergabe von Berechtigungen
+     * durch Fachverantwortliche (mit zwingendem manuellem Auftrag an den Berechtigungsmanager)
+     * zentral zugelassen ist (Standard: false, F-133).
+     */
+    public function isBusinessOwnerSelfGrantAllowed(): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT `setting_value`
+                FROM `system_settings`
+                WHERE `setting_key` = :key
+                LIMIT 1
+            ");
+            if ($stmt === false) {
+                return false;
+            }
+            $stmt->execute([
+                ':key' => IrmCertificationScheduleService::SETTING_ALLOW_BUSINESS_OWNER_SELF_GRANT,
+            ]);
+            $val = $stmt->fetchColumn();
+            return $val !== false && trim((string) $val) === '1';
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Ermittelt alle Benutzer-IDs, die als Fachverantwortliche (Business Owner) für ein CI gelten
+     * (Stellenbesetzung über `business_owner_position_id`, direkte Person `business_owner_id` oder Fallback `owner_id`).
+     *
+     * @return list<int>
+     */
+    public function resolveBusinessOwnerUserIds(ConfigurationItem $ci): array
+    {
+        $ids = [];
+        if ($ci->businessOwnerPositionId !== null && $ci->businessOwnerPositionId > 0) {
+            try {
+                foreach ($this->irmRepository->findUsersByPosition($ci->businessOwnerPositionId, onlyActive: true) as $holder) {
+                    if ($holder->userId > 0) {
+                        $ids[$holder->userId] = $holder->userId;
+                    }
+                }
+            } catch (Throwable) {
+                // Tolerant bei isolierten Tests
+            }
+        }
+        if ($ci->businessOwnerId !== null && $ci->businessOwnerId > 0) {
+            $ids[$ci->businessOwnerId] = $ci->businessOwnerId;
+        }
+        if ($ids === [] && $ci->ownerId !== null && $ci->ownerId > 0) {
+            $ids[$ci->ownerId] = $ci->ownerId;
+        }
+
+        return array_values($ids);
+    }
+
+    public function isBusinessOwnerOfCi(ConfigurationItem $ci, int $userId): bool
+    {
+        return $userId > 0 && in_array($userId, $this->resolveBusinessOwnerUserIds($ci), true);
+    }
+
+    /**
+     * Prüft, ob am CI ein aktiver, personenverschiedener Berechtigungsmanager (Access Manager)
+     * hinterlegt ist (Funktionstrennung für Fachverantwortlichen-Selbstvergabe, F-133).
+     *
+     * @return array{configured: bool, distinct_user_id: ?int, is_same_as_actor: bool}
+     */
+    public function resolveAccessManagerStatusForSelfGrant(ConfigurationItem $ci, int $actorUserId): array
+    {
+        $candidateIds = [];
+        if ($ci->accessManagerId !== null && $ci->accessManagerId > 0) {
+            $candidateIds[$ci->accessManagerId] = $ci->accessManagerId;
+        }
+        if ($ci->accessManagerPositionId !== null && $ci->accessManagerPositionId > 0) {
+            try {
+                $holders = $this->irmRepository->findUsersByPosition($ci->accessManagerPositionId, onlyActive: true);
+                foreach ($holders as $holder) {
+                    if ($holder->isPrimary && $holder->userId > 0) {
+                        $candidateIds[$holder->userId] = $holder->userId;
+                    }
+                }
+                foreach ($holders as $holder) {
+                    if (!$holder->isPrimary && $holder->userId > 0) {
+                        $candidateIds[$holder->userId] = $holder->userId;
+                    }
+                }
+            } catch (Throwable) {
+                // Fail-closed
+            }
+        }
+
+        $activeCandidates = [];
+        foreach ($candidateIds as $uid) {
+            try {
+                $u = $this->userRepository->findById($uid);
+                if ($u !== null && $u->isActive && !$u->isAnonymized) {
+                    $activeCandidates[] = $u->id;
+                }
+            } catch (Throwable) {
+                // Fail-closed: nicht auflösbarer Benutzer gilt nicht als aktiver Berechtigungsmanager
+            }
+        }
+
+        if ($activeCandidates === []) {
+            return [
+                'configured'       => false,
+                'distinct_user_id' => null,
+                'is_same_as_actor' => false,
+            ];
+        }
+
+        foreach ($activeCandidates as $uid) {
+            if ($uid !== $actorUserId) {
+                return [
+                    'configured'       => true,
+                    'distinct_user_id' => $uid,
+                    'is_same_as_actor' => false,
+                ];
+            }
+        }
+
+        return [
+            'configured'       => true,
+            'distinct_user_id' => null,
+            'is_same_as_actor' => true,
+        ];
+    }
+
+    /**
+     * Erzwingt sämtliche F-133-Schutzleitplanken für eine Fachverantwortlichen-Selbstvergabe
+     * und liefert die Benutzer-ID des personenverschiedenen Berechtigungsmanagers.
+     */
+    private function assertBusinessOwnerSelfGrantAllowedAndResolveAccessManager(
+        ConfigurationItem $ci,
+        IrmEntitlement $entitlement,
+        int $actorUserId,
+        string $context,
+    ): int {
+        // 1. 4AP-ServiceAnker-Rollen & vertrauliche Service-Center sind strikt ausgeschlossen
+        if ($this->isPrivilegedServiceAnkerEntitlement($entitlement)) {
+            throw new AuthorizationException(
+                Translator::trans('irm.self_grant.error_privileged_4ap_excluded'),
+                403
+            );
+        }
+
+        // 2. Zentrale Governance-Einstellung (Standard: false / Fail-Closed)
+        if (!$this->isBusinessOwnerSelfGrantAllowed()) {
+            $msgKey = $context === 'soll_provision'
+                ? 'irm.self_grant.error_soll_provision_disabled'
+                : 'irm.self_grant.error_disabled_by_policy';
+            throw new AuthorizationException(Translator::trans($msgKey), 403);
+        }
+
+        // 3. Funktionstrennung (SoD): Zwingend aktiver, personenverschiedener Berechtigungsmanager am CI
+        $amStatus = $this->resolveAccessManagerStatusForSelfGrant($ci, $actorUserId);
+        if (!$amStatus['configured']) {
+            throw new ValidationException(
+                Translator::trans('irm.self_grant.error_no_access_manager', ['ci' => $ci->name])
+            );
+        }
+        if ($amStatus['distinct_user_id'] === null) {
+            throw new AuthorizationException(
+                Translator::trans('irm.self_grant.error_same_access_manager', ['ci' => $ci->name]),
+                403
+            );
+        }
+
+        return $amStatus['distinct_user_id'];
     }
 }

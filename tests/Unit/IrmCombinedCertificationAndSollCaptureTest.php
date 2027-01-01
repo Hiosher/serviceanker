@@ -990,32 +990,33 @@ final class IrmCombinedCertificationAndSollCaptureTest
         );
         $this->assertEquals(101, $newEnt->ciId, 'In-campaign created entitlement is strictly scoped to campaign CI');
 
-        // 4AP-Selbstbegünstigungssperre: Einzelperson = Reviewer (User 2) -> AuthorizationException!
+        // F-133 Fail-Closed Default: Aktive Selbst-Bereitstellung (PROVISION) für Einzelperson = Reviewer (User 2) -> AuthorizationException!
         $selfUserBlocked = false;
         try {
             $irmService->captureSollEntitlementInCampaign(new CaptureSollEntitlementDto(
                 campaignId: $camp->id, reviewerId: 2, recipientType: 'user',
-                entitlementId: $newEnt->id, provisionMode: IrmSollCaptureProvisionMode::DOCUMENT_ONLY,
+                entitlementId: $newEnt->id, provisionMode: IrmSollCaptureProvisionMode::PROVISION,
                 justification: 'Eigenbedarf im Review', targetUserId: 2,
+                actorPermissions: ['irm.entitlements.manage'], actorRoleSlug: 'teamlead',
             ));
         } catch (AuthorizationException) {
             $selfUserBlocked = true;
         }
-        $this->assertTrue($selfUserBlocked, '4AP blocks reviewer from capturing entitlement for themselves');
+        $this->assertTrue($selfUserBlocked, 'Fail-Closed default blocks reviewer from self-provisioning entitlement for themselves');
 
-        // 4AP-Selbstbegünstigungssperre: Stelle 10 wird vom Reviewer (User 2) selbst aktiv besetzt -> AuthorizationException!
+        // F-133 Fail-Closed Default: Aktive Selbst-Bereitstellung (PROVISION) für Stelle 10 (vom Reviewer aktiv besetzt) -> AuthorizationException!
         $selfPosBlocked = false;
         try {
             $irmService->captureSollEntitlementInCampaign(new CaptureSollEntitlementDto(
                 campaignId: $camp->id, reviewerId: 2, recipientType: 'position',
-                entitlementId: $newEnt->id, provisionMode: IrmSollCaptureProvisionMode::DOCUMENT_ONLY,
+                entitlementId: $newEnt->id, provisionMode: IrmSollCaptureProvisionMode::PROVISION,
                 justification: 'Versuch für eigene Stelle', targetPositionId: 10,
-                actorPermissions: ['irm.positions.manage'], actorRoleSlug: 'teamlead',
+                actorPermissions: ['irm.positions.manage', 'irm.entitlements.manage'], actorRoleSlug: 'teamlead',
             ));
         } catch (AuthorizationException) {
             $selfPosBlocked = true;
         }
-        $this->assertTrue($selfPosBlocked, '4AP blocks reviewer from capturing entitlement for a position they actively hold');
+        $this->assertTrue($selfPosBlocked, 'Fail-Closed default blocks reviewer from self-provisioning entitlement for a position they actively hold');
 
         // Nacherfassung für Einzelperson (Alice, User 5) im Modus document_only -> active, 0 Queue-Jobs, isCapturedInReview = true
         $resUserDoc = $irmService->captureSollEntitlementInCampaign(new CaptureSollEntitlementDto(

@@ -96,17 +96,15 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         <?php endif; ?>
     </div>
     <div class="page-toolbar-right action-group">
-        <?php if ($activeTab === 'schedules'): ?>
-            <?php if ($canEditGlobalSettings): ?>
-                <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-irm-schedule-settings">
-                    <?= svg_icon('settings') ?> <?= _e('irm.schedules.btn_global_settings') ?>
-                </button>
-            <?php endif; ?>
-            <?php if ($canExportSchedules): ?>
-                <a href="<?= safe_href($scheduleExportUrl) ?>" class="btn btn-sm btn-outline">
-                    <?= svg_icon('download') ?> <?= _e('irm.schedules.btn_export_csv') ?>
-                </a>
-            <?php endif; ?>
+        <?php if ($canEditGlobalSettings): ?>
+            <button type="button" class="btn btn-sm btn-outline" data-modal-open="modal-irm-schedule-settings">
+                <?= svg_icon('settings') ?> <?= _e('irm.schedules.btn_global_settings') ?>
+            </button>
+        <?php endif; ?>
+        <?php if ($activeTab === 'schedules' && $canExportSchedules): ?>
+            <a href="<?= safe_href($scheduleExportUrl) ?>" class="btn btn-sm btn-outline">
+                <?= svg_icon('download') ?> <?= _e('irm.schedules.btn_export_csv') ?>
+            </a>
         <?php endif; ?>
         <?php if ($canViewActualImports): ?>
             <a href="/irm/actual-entitlements" class="btn btn-sm btn-outline"><?= svg_icon('database') ?> <?= _e('irm.certification_index.btn_actual_imports') ?></a>
@@ -517,47 +515,6 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         </div>
     </div>
 
-    <?php if ($canEditGlobalSettings): ?>
-    <div id="modal-irm-schedule-settings" class="app-modal-overlay" data-modal-overlay="true">
-        <div class="app-modal-dialog">
-            <div class="flex-between mb-lg">
-                <h3 class="mt-none mb-none"><?= _e('irm.schedules.modal_settings_title') ?></h3>
-                <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-schedule-settings" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
-            </div>
-            <form method="POST" action="/irm/certification/schedules/settings" class="form-stack">
-                <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
-
-                <div class="grid-two-col">
-                    <div class="form-group mb-none">
-                        <label for="global_deadline_days"><?= _e('irm.schedules.field_global_deadline_days') ?></label>
-                        <input type="number" id="global_deadline_days" name="default_deadline_days" class="form-control" min="1" max="365" required value="<?= (int) $scheduleSettings->defaultDeadlineDays ?>">
-                    </div>
-                    <div class="form-group mb-none">
-                        <label for="global_reminder_days"><?= _e('irm.schedules.field_global_reminder_days') ?></label>
-                        <input type="number" id="global_reminder_days" name="soll_ist_reminder_days" class="form-control" min="0" max="90" required value="<?= (int) $scheduleSettings->sollIstReminderDays ?>">
-                    </div>
-                </div>
-
-                <div class="grid-two-col">
-                    <div class="form-group mb-none">
-                        <label for="global_freshness_days"><?= _e('irm.schedules.field_global_freshness_days') ?></label>
-                        <input type="number" id="global_freshness_days" name="snapshot_freshness_days" class="form-control" min="1" max="90" required value="<?= (int) $scheduleSettings->snapshotFreshnessDays ?>">
-                    </div>
-                    <div class="form-group mb-none">
-                        <label for="global_warning_days"><?= _e('irm.schedules.field_global_warning_days') ?></label>
-                        <input type="number" id="global_warning_days" name="deadline_warning_days" class="form-control" min="1" max="60" required value="<?= (int) $scheduleSettings->deadlineWarningDays ?>">
-                    </div>
-                </div>
-
-                <div class="form-actions-end">
-                    <button type="button" class="btn btn-outline" data-modal-close="modal-irm-schedule-settings"><?= _e('cmdb.common.btn_cancel') ?></button>
-                    <button type="submit" class="btn btn-primary"><?= _e('irm.schedules.btn_save_settings') ?></button>
-                </div>
-            </form>
-        </div>
-    </div>
-    <?php endif; ?>
-
 <?php else: ?>
 <div class="card<?= table_viewport_class($pagination ?? null) ?>"<?= table_viewport_attrs($pagination ?? null) ?>>
 
@@ -748,6 +705,56 @@ $csrfToken = \App\Core\Session::getCsrfToken();
         </table>
     </div>
     <?php $paginationItemCount = count($campaigns); require dirname(__DIR__) . '/partials/pagination.php'; ?>
+</div>
+<?php endif; ?>
+
+<?php if ($canEditGlobalSettings): ?>
+<div id="modal-irm-schedule-settings" class="app-modal-overlay" data-modal-overlay="true">
+    <div class="app-modal-dialog">
+        <div class="flex-between mb-lg">
+            <h3 class="mt-none mb-none"><?= _e('irm.schedules.modal_settings_title') ?></h3>
+            <button type="button" class="btn btn-ghost btn-sm" data-modal-close="modal-irm-schedule-settings" aria-label="<?= _e('cmdb.common.btn_close') ?>"><?= svg_icon('x') ?></button>
+        </div>
+        <form method="POST" action="/irm/certification/schedules/settings" class="form-stack">
+            <input type="hidden" name="_csrf_token" value="<?= e($csrfToken) ?>">
+            <input type="hidden" name="return_tab" value="<?= e($activeTab) ?>">
+
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="global_deadline_days"><?= _e('irm.schedules.field_global_deadline_days') ?></label>
+                    <input type="number" id="global_deadline_days" name="default_deadline_days" class="form-control" min="1" max="365" required value="<?= (int) $scheduleSettings->defaultDeadlineDays ?>">
+                </div>
+                <div class="form-group mb-none">
+                    <label for="global_reminder_days"><?= _e('irm.schedules.field_global_reminder_days') ?></label>
+                    <input type="number" id="global_reminder_days" name="soll_ist_reminder_days" class="form-control" min="0" max="90" required value="<?= (int) $scheduleSettings->sollIstReminderDays ?>">
+                </div>
+            </div>
+
+            <div class="grid-two-col">
+                <div class="form-group mb-none">
+                    <label for="global_freshness_days"><?= _e('irm.schedules.field_global_freshness_days') ?></label>
+                    <input type="number" id="global_freshness_days" name="snapshot_freshness_days" class="form-control" min="1" max="90" required value="<?= (int) $scheduleSettings->snapshotFreshnessDays ?>">
+                </div>
+                <div class="form-group mb-none">
+                    <label for="global_warning_days"><?= _e('irm.schedules.field_global_warning_days') ?></label>
+                    <input type="number" id="global_warning_days" name="deadline_warning_days" class="form-control" min="1" max="60" required value="<?= (int) $scheduleSettings->deadlineWarningDays ?>">
+                </div>
+            </div>
+
+            <div class="form-group mb-none">
+                <label class="irm-checkbox-label">
+                    <input type="checkbox" id="global_allow_bo_self_grant" name="allow_business_owner_self_grant" value="1"<?= $scheduleSettings->allowBusinessOwnerSelfGrant ? ' checked' : '' ?>>
+                    <span><?= _e('irm.self_grant.setting_allow_label') ?></span>
+                </label>
+                <small class="form-hint"><?= _e('irm.self_grant.setting_allow_hint') ?></small>
+            </div>
+
+            <div class="form-actions-end">
+                <button type="button" class="btn btn-outline" data-modal-close="modal-irm-schedule-settings"><?= _e('cmdb.common.btn_cancel') ?></button>
+                <button type="submit" class="btn btn-primary"><?= _e('irm.schedules.btn_save_settings') ?></button>
+            </div>
+        </form>
+    </div>
 </div>
 <?php endif; ?>
 </div>

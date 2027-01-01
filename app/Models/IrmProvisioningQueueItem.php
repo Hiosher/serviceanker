@@ -39,6 +39,8 @@ final readonly class IrmProvisioningQueueItem
         public ?int $permissionGrantRequestId = null,
         public ?string $permissionGrantStatus = null,
         public ?int $requestedByUserId = null,
+        public bool $forceManualTicket = false,
+        public ?string $manualTicketReason = null,
     ) {}
 
     /**
@@ -91,6 +93,10 @@ final readonly class IrmProvisioningQueueItem
                 : null,
             requestedByUserId: isset($data['requested_by_user_id']) && $data['requested_by_user_id'] !== null && (int) $data['requested_by_user_id'] > 0
                 ? (int) $data['requested_by_user_id']
+                : null,
+            forceManualTicket: isset($data['force_manual_ticket']) && in_array($data['force_manual_ticket'], [true, 1, '1', 't', 'true'], true),
+            manualTicketReason: isset($data['manual_ticket_reason']) && $data['manual_ticket_reason'] !== null && trim((string) $data['manual_ticket_reason']) !== ''
+                ? trim((string) $data['manual_ticket_reason'])
                 : null,
         );
     }

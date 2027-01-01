@@ -1038,6 +1038,28 @@ class IrmRepository
     }
 
     /**
+     * Markiert einen Provisionierungs-Auftrag atomar als zwingend manuell an den
+     * Berechtigungsmanager zuzustellen (F-133, z. B. bei Fachverantwortlichen-Selbstvergabe).
+     */
+    public function markQueueItemForceManualTicket(int $id, string $reason): void
+    {
+        $cleanReason = trim($reason);
+        if (strlen($cleanReason) > 100) {
+            $cleanReason = substr($cleanReason, 0, 100);
+        }
+        $stmt = $this->pdo->prepare("
+            UPDATE irm_provisioning_queue
+            SET force_manual_ticket = 1,
+                manual_ticket_reason = :reason
+            WHERE id = :id
+        ");
+        $stmt->execute([
+            ':reason' => $cleanReason !== '' ? $cleanReason : 'business_owner_self_grant',
+            ':id'     => $id,
+        ]);
+    }
+
+    /**
      * @return list<IrmProvisioningQueueItem>
      */
     public function findPendingQueueItems(int $limit = 50): array
