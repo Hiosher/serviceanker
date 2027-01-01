@@ -2418,5 +2418,7 @@ serviceanker/                       # Repository-Root
     │   └── privacy.md
     ├── impressum.md
     ├── index.md
-    └── prepare_docs.py                     # Staging-Skript zur Bündelung von Website & kuratierten Handbüchern für MkDocs
+    ├── prepare_docs.py                     # Staging-Skript zur Bündelung von Website & kuratierten Handbüchern für MkDocs
+    ├── requirements-docs.in
+    └── requirements-docs.txt
 ```

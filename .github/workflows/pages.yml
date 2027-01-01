@@ -52,10 +52,8 @@ jobs:
           php-version: '8.4'
           extensions: mbstring, json
 
-      - name: Install MkDocs Material
-        run: |
-          python -m pip install --upgrade pip
-          pip install "mkdocs-material>=9.5,<10"
+      - name: Install MkDocs Material (hash-verified)
+        run: pip install --require-hashes -r website/requirements-docs.txt
 
       - name: Stage curated documentation & website sources (DE & EN)
         run: python website/prepare_docs.py

@@ -1341,6 +1341,63 @@ if (preg_match('/substr\s*\(\s*\$key\s*,\s*0\s*,\s*8\s*\)/', $setupBaremetalSrc)
     $securityViolations[] = "cli/setup_baremetal.php: APP_KEY-Präfix darf nicht im Klartext ausgegeben werden (SA-AUD-L09)";
 }
 
+$dockerfileSrc = (string) file_get_contents($rootDir . '/Dockerfile');
+if (!preg_match('/^ARG\s+PHP_BASE_IMAGE=[^\s]+@sha256:[a-f0-9]{64}\s*$/m', $dockerfileSrc)) {
+    $securityViolations[] = "Dockerfile: PHP_BASE_IMAGE muss per unveränderlichem @sha256-Digest gepinnt sein (SA-AUD-L09)";
+}
+if (!preg_match('/^\s*image:\s*mysql:[^\s]+@sha256:[a-f0-9]{64}\s*$/m', $composeYmlSrc)
+    || !preg_match('/^\s*image:\s*axllent\/mailpit:[^\s]+@sha256:[a-f0-9]{64}\s*$/m', $composeYmlSrc)) {
+    $securityViolations[] = "docker-compose.yml: Basis-Images (mysql, axllent/mailpit) müssen per unveränderlichem @sha256-Digest gepinnt sein (SA-AUD-L09)";
+}
+
+$docsReqPath = $rootDir . '/website/requirements-docs.txt';
+if (!is_file($docsReqPath)) {
+    $securityViolations[] = "website/requirements-docs.txt fehlt – MkDocs-Abhängigkeiten müssen mit SHA-256-Hashes gepinnt sein (SA-AUD-L09)";
+} else {
+    $docsReqLines = file($docsReqPath, FILE_IGNORE_NEW_LINES) ?: [];
+    $reqPkgCount = 0;
+    $reqCurrentPkg = null;
+    $reqCurrentHashes = 0;
+    foreach ($docsReqLines as $reqLineIdx => $reqRawLine) {
+        $reqTrim = trim($reqRawLine);
+        if ($reqTrim === '' || str_starts_with($reqTrim, '#')) {
+            continue;
+        }
+        if (str_starts_with($reqTrim, '--hash=')) {
+            if ($reqCurrentPkg === null || !preg_match('/^--hash=sha256:[a-f0-9]{64}(?:\s+\\\\)?$/', $reqTrim)) {
+                $securityViolations[] = "website/requirements-docs.txt:" . ($reqLineIdx + 1) . ": Ungültiger SHA-256-Hash-Eintrag (SA-AUD-L09)";
+            } else {
+                $reqCurrentHashes++;
+            }
+            continue;
+        }
+        if ($reqCurrentPkg !== null && $reqCurrentHashes === 0) {
+            $securityViolations[] = "website/requirements-docs.txt: Paket '{$reqCurrentPkg}' besitzt keinen SHA-256-Hash (SA-AUD-L09)";
+        }
+        if (!preg_match('/^[A-Za-z0-9_.-]+==[A-Za-z0-9_.-]+\s+\\\\$/', $reqTrim)) {
+            $securityViolations[] = "website/requirements-docs.txt:" . ($reqLineIdx + 1) . ": Ungepinnter oder ungültiger Paket-Eintrag (SA-AUD-L09)";
+            $reqCurrentPkg = null;
+            $reqCurrentHashes = 0;
+            continue;
+        }
+        $reqCurrentPkg = $reqTrim;
+        $reqCurrentHashes = 0;
+        $reqPkgCount++;
+    }
+    if ($reqCurrentPkg !== null && $reqCurrentHashes === 0) {
+        $securityViolations[] = "website/requirements-docs.txt: Paket '{$reqCurrentPkg}' besitzt keinen SHA-256-Hash (SA-AUD-L09)";
+    }
+    if ($reqPkgCount < 1) {
+        $securityViolations[] = "website/requirements-docs.txt enthält keine gepinnten Pakete (SA-AUD-L09)";
+    }
+}
+foreach (['.github/workflows/documentation-check.yml', '.github/workflows/pages.yml'] as $mkdocsWfRel) {
+    $mkdocsWfSrc = (string) file_get_contents($rootDir . '/' . $mkdocsWfRel);
+    if (!str_contains($mkdocsWfSrc, 'pip install --require-hashes -r website/requirements-docs.txt')) {
+        $securityViolations[] = "{$mkdocsWfRel}: MkDocs-Installation muss 'pip install --require-hashes -r website/requirements-docs.txt' verwenden (SA-AUD-L09)";
+    }
+}
+
 // 12c. Strikte CSP ohne 'unsafe-inline' in script-src sowie Apache Header setifempty (Schutz von CSP: sandbox)
 foreach ([
     'app/Core/Response.php',

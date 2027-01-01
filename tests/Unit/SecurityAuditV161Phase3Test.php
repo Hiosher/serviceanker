@@ -707,6 +707,20 @@ final class SecurityAuditV161Phase3Test
         $this->assertTrue(str_contains($sbomSh, '-L "$OUTPUT_FILE"'), 'L09: serviceanker-linux-sbom.sh verweigert Symlink-Ausgabedateien');
         $this->assertTrue(str_contains($sbomSh, '--tlsv1.2'), 'L09: serviceanker-linux-sbom.sh erzwingt --tlsv1.2');
 
+        $dockerfile = $this->readProjectFile('Dockerfile');
+        $this->assertTrue(preg_match('/^ARG\s+PHP_BASE_IMAGE=php:8\.4\.4-apache-bookworm@sha256:[a-f0-9]{64}\s*$/m', $dockerfile) === 1, 'L09: Dockerfile pinnt PHP_BASE_IMAGE per Multi-Arch-SHA256-Digest');
+        $composeYml = $this->readProjectFile('docker-compose.yml');
+        $this->assertTrue(preg_match('/^\s*image:\s*mysql:8\.4\.4@sha256:[a-f0-9]{64}\s*$/m', $composeYml) === 1, 'L09: docker-compose.yml pinnt mysql:8.4.4 per SHA256-Digest');
+        $this->assertTrue(preg_match('/^\s*image:\s*axllent\/mailpit:v1\.22\.3@sha256:[a-f0-9]{64}\s*$/m', $composeYml) === 1, 'L09: docker-compose.yml pinnt axllent/mailpit:v1.22.3 per SHA256-Digest');
+
+        $docsReq = $this->readProjectFile('website/requirements-docs.txt');
+        $this->assertTrue(str_contains($docsReq, 'mkdocs-material==') && str_contains($docsReq, '--hash=sha256:'), 'L09: website/requirements-docs.txt pinnt mkdocs-material mit SHA-256-Hashes');
+        foreach (['.github/workflows/documentation-check.yml', '.github/workflows/pages.yml'] as $wfRel) {
+            $wfSrc = $this->readProjectFile($wfRel);
+            $this->assertTrue(str_contains($wfSrc, 'pip install --require-hashes -r website/requirements-docs.txt'), "L09: {$wfRel} nutzt --require-hashes mit website/requirements-docs.txt");
+            $this->assertTrue(!str_contains($wfSrc, 'mkdocs-material>=9.5'), "L09: {$wfRel} installiert mkdocs-material nicht mehr ungepinnt");
+        }
+
         // SmtpQueueService respektiert MAIL_FROM_ADDRESS / MAIL_FROM_NAME als Fallback wenn SMTP_FROM_* leer ist
         $origSmtpAddr = getenv('SMTP_FROM_ADDRESS');
         $origSmtpName = getenv('SMTP_FROM_NAME');
