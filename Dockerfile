@@ -1,5 +1,5 @@
 # Verbindliches Multi-Arch-Digest-Pinning (optional überschreibbar per Build-Arg --build-arg PHP_BASE_IMAGE=...)
-ARG PHP_BASE_IMAGE=php:8.4.4-apache-bookworm@sha256:bb2864e94951e980a3e9217f89b3820dc115f6c5cfff051c20428e0688552de7
+ARG PHP_BASE_IMAGE=php:8.4.29-apache-bookworm@sha256:98d1970c5c3496f512afbc95e9aca9f7f6aaf901a54429e5dca31c07ab139c24
 FROM ${PHP_BASE_IMAGE}
 
 # Optionaler proprietärer MS-SQL-Treiber (msodbcsql18): Standardmäßig deaktiviert, damit das

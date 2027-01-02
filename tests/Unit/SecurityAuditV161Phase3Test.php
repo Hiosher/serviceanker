@@ -708,10 +708,10 @@ final class SecurityAuditV161Phase3Test
         $this->assertTrue(str_contains($sbomSh, '--tlsv1.2'), 'L09: serviceanker-linux-sbom.sh erzwingt --tlsv1.2');
 
         $dockerfile = $this->readProjectFile('Dockerfile');
-        $this->assertTrue(preg_match('/^ARG\s+PHP_BASE_IMAGE=php:8\.4\.4-apache-bookworm@sha256:[a-f0-9]{64}\s*$/m', $dockerfile) === 1, 'L09: Dockerfile pinnt PHP_BASE_IMAGE per Multi-Arch-SHA256-Digest');
+        $this->assertTrue(preg_match('/^ARG\s+PHP_BASE_IMAGE=php:8\.4\.29-apache-bookworm@sha256:[a-f0-9]{64}\s*$/m', $dockerfile) === 1, 'L09: Dockerfile pinnt PHP_BASE_IMAGE per Multi-Arch-SHA256-Digest');
         $composeYml = $this->readProjectFile('docker-compose.yml');
-        $this->assertTrue(preg_match('/^\s*image:\s*mysql:8\.4\.4@sha256:[a-f0-9]{64}\s*$/m', $composeYml) === 1, 'L09: docker-compose.yml pinnt mysql:8.4.4 per SHA256-Digest');
-        $this->assertTrue(preg_match('/^\s*image:\s*axllent\/mailpit:v1\.22\.3@sha256:[a-f0-9]{64}\s*$/m', $composeYml) === 1, 'L09: docker-compose.yml pinnt axllent/mailpit:v1.22.3 per SHA256-Digest');
+        $this->assertTrue(preg_match('/^\s*image:\s*mysql:8\.4\.13\.1@sha256:[a-f0-9]{64}\s*$/m', $composeYml) === 1, 'L09: docker-compose.yml pinnt mysql:8.4.13.1 per SHA256-Digest');
+        $this->assertTrue(preg_match('/^\s*image:\s*axllent\/mailpit:v1\.35\.2@sha256:[a-f0-9]{64}\s*$/m', $composeYml) === 1, 'L09: docker-compose.yml pinnt axllent/mailpit:v1.35.2 per SHA256-Digest');
 
         $docsReq = $this->readProjectFile('website/requirements-docs.txt');
         $this->assertTrue(str_contains($docsReq, 'mkdocs-material==') && str_contains($docsReq, '--hash=sha256:'), 'L09: website/requirements-docs.txt pinnt mkdocs-material mit SHA-256-Hashes');

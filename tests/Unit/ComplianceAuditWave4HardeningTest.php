@@ -54,7 +54,7 @@ final class ComplianceAuditWave4HardeningTest
             $h = (string) file_get_contents($this->rootDir . '/' . $rel);
             $this->assertTrue(!str_contains($h, '`SAMEORIGIN`'), "DOC-03: {$rel} dokumentiert kein veraltetes SAMEORIGIN mehr");
             $this->assertTrue(!str_contains($h, "frame-ancestors 'self'"), "DOC-03: {$rel} dokumentiert kein veraltetes frame-ancestors 'self' mehr");
-            $this->assertTrue(str_contains($h, 'axllent/mailpit:v1.22.3'), "DOC-08: {$rel} nennt einheitlich mailpit:v1.22.3");
+            $this->assertTrue(str_contains($h, 'axllent/mailpit:v1.35.2'), "DOC-08: {$rel} nennt einheitlich mailpit:v1.35.2");
         }
 
         $compose = (string) file_get_contents($this->rootDir . '/docker-compose.yml');

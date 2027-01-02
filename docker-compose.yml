@@ -118,7 +118,7 @@ services:
   db:
     profiles: ["local-db"]
     platform: linux/amd64
-    image: mysql:8.4.4@sha256:23818b7d7de427096ab1427b2e3d9d5e14a5b933f9a4431a482d6414bc879091
+    image: mysql:8.4.13.1@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
     container_name: serviceanker_db
     restart: unless-stopped
     cap_drop:
@@ -160,7 +160,7 @@ services:
 
   # 4. Mailpit (Lokaler SMTP-Fänger & Webmail-UI für Ticket-Benachrichtigungen) – Dev-Tool
   mailpit:
-    image: axllent/mailpit:v1.22.3@sha256:f7f7c31de4de59540ad6515a0ca057a77525bca2069b6e747d873ca66c10fe08
+    image: axllent/mailpit:v1.35.2@sha256:6193f8a6c9c055a0534a217790bfd6249f03d8ae08c3a12b92f6816c66459b88
     container_name: serviceanker_mail
     restart: unless-stopped
     cap_drop:
