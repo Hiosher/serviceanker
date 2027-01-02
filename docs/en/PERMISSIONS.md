@@ -348,16 +348,27 @@ Controls the Enterprise Identity Governance & Administration module (`F-014` & `
 
 ### 4.14 Module `data` – Configurable Data Import & Export Module
 
-Controls generic bulk data import and export (`F-017`) featuring field mapping, dry-run preview, and transactional execution.
+Controls generic bulk data import and export (`F-017`, `F-134`) featuring hybrid permission control (domain RBAC + granular target-object matrix under `/data/permissions`), Quick Import with column auto-mapping, Quick Export with dynamic filters, 1-click sample files, dry-run preview, and transactional execution.
 
 | Permission Slug | Official Short Description | Detailed Purpose & Technical Effect | Default Roles |
 | :--- | :--- | :--- | :--- |
-| **`data.templates.manage`** | Manage import and export templates for all domains | Permits creating, editing, and deleting reusable column-mapping and transformation templates under `/data/templates/import`, `/data/templates/export`, `/data/templates/create`, and `POST /data/templates`. | `admin` |
-| **`data.history.view`** | View history and audit logs of all data imports | Grants access to the audit-proof import archive (`/data/history`), including downloading original source files (`/data/history/{id}/source`) and detailed row-level error logs (`/data/history/{id}/errors`). | `teamlead`, `revisor`, `admin` |
-| **`data.cmdb.import`** | Import Configuration Items and inventory data | Authorizes bulk import and update of CMDB assets from CSV/JSON files via the Import Wizard (`/data/import`, `POST /data/import/preview`, `POST /data/import/execute`). | `admin` |
-| **`data.cmdb.export`** | Export Configuration Items and inventory data | Authorizes structured export of CMDB inventory data using customizable templates via the Export Center (`/data/export`, `POST /data/export/download`). | `teamlead`, `admin` |
-| **`data.irm.import`** | Import organizational positions and entitlements (IRM) | Authorizes bulk import of organizational positions, entitlement profiles, and assignments for the IRM module via the Import Wizard (`/data/import`). | `admin` |
-| **`data.irm.export`** | Export organizational positions and entitlements (IRM) | Authorizes exporting IRM position charts, target matrices, and entitlement assignments via the Export Center (`/data/export`). | `teamlead`, `admin` |
+| **`data.templates.manage`** | Manage import and export templates for all domains | Permits creating, editing, and deleting reusable column-mapping and filter templates under `/data/templates/*` and `POST /data/templates` for authorized domains and target objects. | `admin` |
+| **`data.policies.manage`** *(4-Eyes)* | Manage granular target-object import, export, and template policies per role | Allows configuring and resetting per-role, per-target-object import, export, and template permissions under `/data/permissions` (`POST /data/permissions`, `POST /data/permissions/reset`). Protected by 4-eyes dual control by default. | `admin` |
+| **`data.history.view`** | View history and audit logs of all data imports | Grants access to the audit-proof import archive (`/data/history`), including downloading original source files (`/data/history/{id}/source`) and row-level error logs (`/data/history/{id}/errors`), scoped to authorized domains and target objects (auditors additionally get read-only access to `/data/permissions`). | `teamlead`, `revisor`, `asset_manager`, `admin` |
+| **`data.cmdb.import`** | Import Configuration Items and inventory data | Authorizes bulk import and update of CMDB objects from CSV/JSON files via the Import Wizard (`/data/import`, including Quick Import & sample downloads; optionally narrowed per target object via `/data/permissions`). | `asset_manager`, `admin` |
+| **`data.cmdb.export`** | Export Configuration Items and inventory data | Authorizes structured export of CMDB inventory data via the Export Center (`/data/export`, including Quick Export & filters). | `teamlead`, `asset_manager`, `admin` |
+| **`data.locations.import`** | Import hierarchical locations, buildings, floors, and rooms | Authorizes bulk import and update of hierarchical locations in the *Locations & Rooms* domain (optionally scoped per target object via `/data/permissions`). | `asset_manager`, `admin` |
+| **`data.locations.export`** | Export hierarchical locations, buildings, floors, and rooms | Authorizes structured export of the location hierarchy in the Export Center. | `teamlead`, `asset_manager`, `admin` |
+| **`data.irm.import`** | Import organizational positions and entitlements (IRM) | Authorizes bulk import of organizational positions, entitlement profiles, and assignments for the IRM module via `/data/import` (separately controllable per target object via `/data/permissions`). | `admin` |
+| **`data.irm.export`** | Export organizational positions and entitlements (IRM) | Authorizes exporting IRM position charts, target matrices, and entitlement assignments via `/data/export`. | `teamlead`, `admin` |
+| **`data.contracts.import`** | Import contracts and software licenses | Authorizes bulk import and update of IT contracts and software licenses in the *Contracts & Licenses* domain. | `asset_manager`, `admin` |
+| **`data.contracts.export`** | Export contracts and software licenses | Authorizes structured export of contracts and software licenses. | `teamlead`, `asset_manager`, `admin` |
+| **`data.users.import`** *(4-Eyes)* | Import user master data and custom groups | Authorizes bulk import of user master data and custom groups (strictly without credentials or 4-eyes privilege escalation). Protected by 4-eyes dual control by default. | `admin` |
+| **`data.users.export`** | Export user master data and custom groups | Authorizes exporting user master data and group memberships (excluding password hashes and MFA secrets). | `admin` |
+| **`data.knowledge.import`** | Import knowledge base articles | Authorizes bulk import and update of knowledge base articles. | `admin` |
+| **`data.knowledge.export`** | Export knowledge base articles | Authorizes structured export of knowledge base articles. | `teamlead`, `admin` |
+| **`data.service_desk.import`** | Import service desk master data | Authorizes bulk import of ticket categories, canned responses, and service center master data. | `admin` |
+| **`data.service_desk.export`** | Export service desk master data | Authorizes structured export of service desk master data. | `admin` |
 
 ---
 
@@ -550,10 +561,21 @@ The following matrix shows the out-of-the-box default assignment to the ITIL sys
 | 37 | `csat.view` | `audit` | – | – | ✅ | – | 📖 | – | ✅ |
 | 38 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
 | 39 | `data.cmdb.import` | `data` | – | – | – | – | – | ✅ | ✅ |
-| 40 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | ✅ | ✅ |
-| 41 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
-| 42 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
-| 43 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
+| 40 | `data.contracts.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
+| 41 | `data.contracts.import` | `data` | – | – | – | – | – | ✅ | ✅ |
+| 42 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | ✅ | ✅ |
+| 43 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
+| 44 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
+| 45 | `data.knowledge.export` | `data` | – | – | ✅ | – | – | – | ✅ |
+| 46 | `data.knowledge.import` | `data` | – | – | – | – | – | – | ✅ |
+| 47 | `data.locations.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
+| 48 | `data.locations.import` | `data` | – | – | – | – | – | ✅ | ✅ |
+| 49 | `data.policies.manage` | `data` | – | – | – | – | – | – | ✅ |
+| 50 | `data.service_desk.export` | `data` | – | – | – | – | – | – | ✅ |
+| 51 | `data.service_desk.import` | `data` | – | – | – | – | – | – | ✅ |
+| 52 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
+| 53 | `data.users.export` | `data` | – | – | – | – | – | – | ✅ |
+| 54 | `data.users.import` | `data` | – | – | – | – | – | – | ✅ |
 | 44 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 45 | `deflection.view` | `deflection` | – | – | ✅ | – | 📖 | – | ✅ |
 | 46 | `gdpr.execute` | `admin` | – | – | – | – | – | – | ✅ |

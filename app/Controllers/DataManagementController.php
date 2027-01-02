@@ -8,18 +8,27 @@ use App\Core\Response;
 use App\Core\Session;
 use App\Core\Translator;
 use App\Core\View;
+use App\DTOs\AdHocExportRequestDto;
+use App\DTOs\AdHocImportPreviewRequestDto;
+use App\DTOs\DataAccessPolicyEntryDto;
+use App\DTOs\ExportDocumentDto;
 use App\DTOs\ExportExecutionRequestDto;
 use App\DTOs\FieldMappingItemDto;
 use App\DTOs\ImportExecutionRequestDto;
 use App\DTOs\ImportPreviewRequestDto;
 use App\DTOs\PaginationDto;
 use App\DTOs\SaveImportExportTemplateDto;
+use App\DTOs\SaveRoleDataAccessPoliciesDto;
+use App\Enums\DataAccessAction;
 use App\Enums\ExportFormat;
 use App\Enums\ImportExportDomain;
 use App\Enums\ImportExportType;
 use App\Enums\ImportMode;
 use App\Enums\ImportTransactionMode;
 use App\Repositories\ImportJobRepository;
+use App\Repositories\RoleRepository;
+use App\Services\DataAccessPolicyService;
+use App\Services\DataSampleGeneratorService;
 use App\Services\ExportService;
 use App\Services\ImportExportTemplateService;
 use App\Services\ImportService;
@@ -31,35 +40,49 @@ final readonly class DataManagementController
         private ImportExportTemplateService $templateService,
         private ImportService $importService,
         private ExportService $exportService,
-        private ImportJobRepository $jobRepository
+        private ImportJobRepository $jobRepository,
+        private DataAccessPolicyService $policyService,
+        private DataSampleGeneratorService $sampleGenerator,
+        private RoleRepository $roleRepository,
     ) {}
 
     public function index(Request $request): void
     {
-        if (Session::hasPermission('data.templates.manage')) {
+        if ($this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES) !== []) {
             Response::redirect('/data/templates/import');
         }
-        if (Session::hasPermission('data.cmdb.import') || Session::hasPermission('data.irm.import')) {
+        if ($this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::IMPORT) !== []) {
             Response::redirect('/data/import');
         }
-        if (Session::hasPermission('data.cmdb.export') || Session::hasPermission('data.irm.export')) {
+        if ($this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::EXPORT) !== []) {
             Response::redirect('/data/export');
         }
         if (Session::hasPermission('data.history.view')) {
             Response::redirect('/data/history');
         }
+        if ($this->policyService->canCurrentUserViewPolicies()) {
+            Response::redirect('/data/permissions');
+        }
         Response::abort($request, 403, Translator::trans('common.errors.forbidden_default'));
     }
 
-    /**
-     * Tab 1: Import-Vorlagen
-     */
+    // =========================================================================
+    // 1. VORLAGEN-VERWALTUNG (IMPORT & EXPORT)
+    // =========================================================================
+
     public function importTemplates(Request $request): void
     {
+        $allowedDomains = $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES);
         $domainStr = trim((string) $request->input('domain', ''));
         $domain = $domainStr !== '' ? ImportExportDomain::tryFrom($domainStr) : null;
+        if ($domain !== null && !in_array($domain, $allowedDomains, true)) {
+            $domain = null;
+        }
 
-        $allTemplates = $this->templateService->listTemplates($domain, ImportExportType::IMPORT);
+        $allTemplates = $this->policyService->filterTemplatesForCurrentUser(
+            $this->templateService->listTemplates($domain, ImportExportType::IMPORT),
+            DataAccessAction::MANAGE_TEMPLATES
+        );
         $pagedTemplates = PaginationDto::paginateArray(
             allItems:        $allTemplates,
             request:         $request,
@@ -74,20 +97,24 @@ final readonly class DataManagementController
             'templates'       => $pagedTemplates['items'],
             'pagination'      => $pagedTemplates['pagination'],
             'selectedDomain'  => $domain,
-            'domains'         => ImportExportDomain::cases(),
+            'domains'         => $allowedDomains,
             'activeTab'       => 'import_templates',
         ]);
     }
 
-    /**
-     * Tab 3: Export-Vorlagen
-     */
     public function exportTemplates(Request $request): void
     {
+        $allowedDomains = $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES);
         $domainStr = trim((string) $request->input('domain', ''));
         $domain = $domainStr !== '' ? ImportExportDomain::tryFrom($domainStr) : null;
+        if ($domain !== null && !in_array($domain, $allowedDomains, true)) {
+            $domain = null;
+        }
 
-        $allTemplates = $this->templateService->listTemplates($domain, ImportExportType::EXPORT);
+        $allTemplates = $this->policyService->filterTemplatesForCurrentUser(
+            $this->templateService->listTemplates($domain, ImportExportType::EXPORT),
+            DataAccessAction::MANAGE_TEMPLATES
+        );
         $pagedTemplates = PaginationDto::paginateArray(
             allItems:        $allTemplates,
             request:         $request,
@@ -102,28 +129,42 @@ final readonly class DataManagementController
             'templates'       => $pagedTemplates['items'],
             'pagination'      => $pagedTemplates['pagination'],
             'selectedDomain'  => $domain,
-            'domains'         => ImportExportDomain::cases(),
+            'domains'         => $allowedDomains,
             'activeTab'       => 'export_templates',
         ]);
     }
 
-    /**
-     * Vorlage erstellen (Formular)
-     */
     public function createTemplate(Request $request): void
     {
         $typeStr = trim((string) $request->input('type', 'import'));
         $type = ImportExportType::tryFrom($typeStr) ?? ImportExportType::IMPORT;
 
-        $domainStr = trim((string) $request->input('domain', 'cmdb'));
-        $domain = ImportExportDomain::tryFrom($domainStr) ?? ImportExportDomain::CMDB;
+        $allowedDomains = $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES);
+        if ($allowedDomains === []) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.no_allowed_domains'));
+            return;
+        }
 
-        $entities = $this->templateService->getSupportedEntities($domain);
+        $domainStr = trim((string) $request->input('domain', ''));
+        $requestedDomain = $domainStr !== '' ? ImportExportDomain::tryFrom($domainStr) : null;
+        $domain = ($requestedDomain !== null && in_array($requestedDomain, $allowedDomains, true))
+            ? $requestedDomain
+            : $allowedDomains[0];
+
+        $entities = $this->policyService->getAllowedEntitiesForCurrentUser($domain, DataAccessAction::MANAGE_TEMPLATES);
+        if ($entities === []) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.no_allowed_domains'));
+            return;
+        }
+
         $requestedEntity = trim((string) $request->input('entity_type', ''));
         $firstEntity = ($requestedEntity !== '' && array_key_exists($requestedEntity, $entities))
             ? $requestedEntity
-            : (array_key_first($entities) ?: 'configuration_item');
+            : (string) array_key_first($entities);
         $fields = $this->templateService->getAvailableFields($domain, $firstEntity);
+        $exportFilters = $type === ImportExportType::EXPORT
+            ? $this->templateService->getExportFilterDefinitions($domain, $firstEntity)
+            : [];
 
         View::render('data/template_form', [
             'pageTitle'      => Translator::trans(
@@ -134,46 +175,48 @@ final readonly class DataManagementController
             'template'       => null,
             'type'           => $type,
             'domain'         => $domain,
-            'domains'        => ImportExportDomain::cases(),
+            'domains'        => $allowedDomains,
             'entities'       => $entities,
             'selectedEntity' => $firstEntity,
             'fields'         => $fields,
+            'exportFilters'  => $exportFilters,
             'formats'        => [ExportFormat::CSV, ExportFormat::JSON],
             'activeTab'      => $type === ImportExportType::IMPORT ? 'import_templates' : 'export_templates',
         ]);
     }
 
-    /**
-     * Vorlage bearbeiten (Formular)
-     */
     public function editTemplate(Request $request, string|int|array $params): void
     {
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $template = $this->templateService->getTemplate($id);
         if ($template === null) {
             Response::abort($request, 404, Translator::trans('admin_templates.data.messages.template_not_found', ['id' => $id]));
+            return;
         }
 
-        $entities = $this->templateService->getSupportedEntities($template->domain);
+        $this->assertEntityPermission($request, $template->domain, $template->entityType, DataAccessAction::MANAGE_TEMPLATES);
+
+        $entities = $this->policyService->getAllowedEntitiesForCurrentUser($template->domain, DataAccessAction::MANAGE_TEMPLATES);
         $fields = $this->templateService->getAvailableFields($template->domain, $template->entityType);
+        $exportFilters = $template->type === ImportExportType::EXPORT
+            ? $this->templateService->getExportFilterDefinitions($template->domain, $template->entityType)
+            : [];
 
         View::render('data/template_form', [
             'pageTitle'      => Translator::trans('admin_templates.page_titles.data_edit_template', ['name' => $template->name]),
             'template'       => $template,
             'type'           => $template->type,
             'domain'         => $template->domain,
-            'domains'        => ImportExportDomain::cases(),
+            'domains'        => $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES),
             'entities'       => $entities,
             'selectedEntity' => $template->entityType,
             'fields'         => $fields,
+            'exportFilters'  => $exportFilters,
             'formats'        => [ExportFormat::CSV, ExportFormat::JSON],
             'activeTab'      => $template->type === ImportExportType::IMPORT ? 'import_templates' : 'export_templates',
         ]);
     }
 
-    /**
-     * Vorlage speichern (POST)
-     */
     public function saveTemplate(Request $request): void
     {
         $id = $request->has('id') && trim((string) $request->input('id')) !== '' ? (int) $request->input('id') : null;
@@ -186,10 +229,30 @@ final readonly class DataManagementController
         $description = trim((string) $request->input('description', '')) ?: null;
 
         $type = ImportExportType::tryFrom($typeStr) ?? ImportExportType::IMPORT;
-        $domain = ImportExportDomain::tryFrom($domainStr) ?? ImportExportDomain::CMDB;
+        $domain = ImportExportDomain::tryFrom($domainStr);
         $format = ExportFormat::tryFrom($formatStr) ?? ExportFormat::CSV;
 
-        // Mappings verarbeiten
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
+            return;
+        }
+        if ($domain === null) {
+            Session::flash('error', Translator::trans('admin_templates.api.data.invalid_domain', ['domain' => $domainStr]));
+            Response::redirect('/data/templates/import');
+            return;
+        }
+
+        if ($id !== null) {
+            $existing = $this->templateService->getTemplate($id);
+            if ($existing === null) {
+                Response::abort($request, 404, Translator::trans('admin_templates.data.messages.template_not_found', ['id' => $id]));
+                return;
+            }
+            $this->assertEntityPermission($request, $existing->domain, $existing->entityType, DataAccessAction::MANAGE_TEMPLATES);
+        }
+        $this->assertEntityPermission($request, $domain, $entityType, DataAccessAction::MANAGE_TEMPLATES);
+
         $rawMappings = $request->input('mappings', []);
         $mappings = [];
         if (is_array($rawMappings)) {
@@ -200,10 +263,15 @@ final readonly class DataManagementController
             }
         }
 
-        $actorUserId = (int) Session::get('user_id', 0);
-        if ($actorUserId <= 0) {
-            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
-            return;
+        $filterCriteria = null;
+        if ($type === ImportExportType::EXPORT) {
+            $rawFilters = $request->input('filters', []);
+            if (is_array($rawFilters)) {
+                $cleanFilters = $this->extractCleanFilterInput($rawFilters);
+                if ($cleanFilters !== []) {
+                    $filterCriteria = $cleanFilters;
+                }
+            }
         }
 
         $dto = new SaveImportExportTemplateDto(
@@ -215,13 +283,12 @@ final readonly class DataManagementController
             format: $format,
             matchingKey: $matchingKey,
             fieldMappings: $mappings,
-            filterCriteria: null,
+            filterCriteria: $filterCriteria,
             description: $description,
             createdBy: $actorUserId
         );
 
         try {
-            $this->assertDomainModuleEnabled($request, $domain);
             $this->templateService->saveTemplate($dto);
             Session::flash('success', Translator::trans('admin_templates.data.messages.template_saved', ['name' => $name]));
             Response::redirect($type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
@@ -231,45 +298,105 @@ final readonly class DataManagementController
         }
     }
 
-    /**
-     * Vorlage löschen (POST)
-     */
     public function deleteTemplate(Request $request, string|int|array $params): void
     {
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $template = $this->templateService->getTemplate($id);
         if ($template !== null) {
-            $this->assertDomainModuleEnabled($request, $template->domain);
+            $this->assertEntityPermission($request, $template->domain, $template->entityType, DataAccessAction::MANAGE_TEMPLATES);
             $this->templateService->deleteTemplate($id, (int) Session::get('user_id', 0));
             Session::flash('success', Translator::trans('admin_templates.data.messages.template_deleted', ['name' => $template->name]));
             Response::redirect($template->type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export');
+            return;
         }
 
         Response::redirect('/data/templates/import');
     }
 
-    /**
-     * Tab 2: Import-Assistent
-     */
+    // =========================================================================
+    // 2. MUSTERDATEI-DOWNLOAD (CSV / JSON, F-134)
+    // =========================================================================
+
+    public function downloadSample(Request $request): void
+    {
+        $templateId = (int) $request->query('template_id', 0);
+
+        try {
+            if ($templateId > 0) {
+                $template = $this->templateService->getTemplate($templateId);
+                if ($template === null) {
+                    Response::abort($request, 404, Translator::trans('admin_templates.data.messages.template_not_found', ['id' => $templateId]));
+                    return;
+                }
+                if (
+                    !$this->policyService->canCurrentUserAccessEntity($template->domain, $template->entityType, DataAccessAction::IMPORT)
+                    && !$this->policyService->canCurrentUserAccessEntity($template->domain, $template->entityType, DataAccessAction::MANAGE_TEMPLATES)
+                ) {
+                    Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_entity_permission', [
+                        'domain' => $template->domain->label(),
+                        'entity' => $template->entityType,
+                    ]));
+                    return;
+                }
+                $doc = $this->sampleGenerator->generateForTemplate($template);
+            } else {
+                $domainStr = trim((string) $request->query('domain', ''));
+                $entityType = trim((string) $request->query('entity_type', ''));
+                $formatStr = trim((string) $request->query('format', 'csv'));
+                $domain = ImportExportDomain::tryFrom($domainStr);
+                if ($domain === null || $entityType === '') {
+                    Response::abort($request, 422, Translator::trans('admin_templates.api.data.invalid_domain', ['domain' => $domainStr]));
+                    return;
+                }
+                if (
+                    !$this->policyService->canCurrentUserAccessEntity($domain, $entityType, DataAccessAction::IMPORT)
+                    && !$this->policyService->canCurrentUserAccessEntity($domain, $entityType, DataAccessAction::MANAGE_TEMPLATES)
+                ) {
+                    Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_entity_permission', [
+                        'domain' => $domain->label(),
+                        'entity' => $entityType,
+                    ]));
+                    return;
+                }
+                $format = ExportFormat::tryFrom($formatStr) ?? ExportFormat::CSV;
+                $doc = $this->sampleGenerator->generateForEntity($domain, $entityType, $format);
+            }
+
+            $this->streamDownloadDocument($doc);
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.sample_failed', ['message' => $e->getMessage()]));
+            Response::redirect('/data/import');
+        }
+    }
+
+    // =========================================================================
+    // 3. IMPORT-ASSISTENT (VORLAGE + SCHNELL-IMPORT MIT AUTO-MAPPING, F-134)
+    // =========================================================================
+
     public function importWizard(Request $request): void
     {
-        $templates = $this->filterTemplatesByDomainPermission(
+        $templates = $this->policyService->filterTemplatesForCurrentUser(
             $this->templateService->listTemplates(null, ImportExportType::IMPORT),
-            'import'
+            DataAccessAction::IMPORT
         );
+        $allowedImportTargets = $this->policyService->getAllowedTargetsForCurrentUser(DataAccessAction::IMPORT);
+        $selectedTplId = (int) $request->query('template_id', 0);
+        $requestedMode = trim((string) $request->query('wizard_mode', ''));
+        $wizardMode = ($requestedMode === 'quick' || ($selectedTplId <= 0 && $templates === [])) ? 'quick' : 'template';
 
         View::render('data/import_wizard', [
-            'pageTitle'          => Translator::trans('admin_templates.page_titles.data_import_wizard'),
-            'templates'          => $templates,
-            'activeTab'          => 'import_wizard',
-            'preview'            => null,
-            'selectedTemplateId' => (int) $request->query('template_id', 0),
+            'pageTitle'             => Translator::trans('admin_templates.page_titles.data_import_wizard'),
+            'templates'             => $templates,
+            'allowedImportTargets'  => $allowedImportTargets,
+            'canSaveImportTemplate' => $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES) !== [],
+            'wizardMode'            => $wizardMode,
+            'activeTab'             => 'import_wizard',
+            'quickInspect'          => null,
+            'preview'               => null,
+            'selectedTemplateId'    => $selectedTplId,
         ]);
     }
 
-    /**
-     * Import: Dry-Run Vorschau
-     */
     public function previewImport(Request $request): void
     {
         $templateId = (int) $request->input('template_id', 0);
@@ -283,15 +410,13 @@ final readonly class DataManagementController
         if ($uploadedFile === null || !$uploadedFile->isValidUpload() || !is_uploaded_file($uploadedFile->tmpPath)) {
             Session::flash('error', Translator::trans('admin_templates.data.messages.select_import_file'));
             Response::redirect('/data/import');
+            return;
         }
-
-        $tmpPath = $uploadedFile->tmpPath;
-        $originalFilename = $uploadedFile->originalName;
 
         $dto = new ImportPreviewRequestDto(
             templateId: $templateId,
-            uploadedTmpPath: $tmpPath,
-            originalFilename: $originalFilename,
+            uploadedTmpPath: $uploadedFile->tmpPath,
+            originalFilename: $uploadedFile->originalName,
             mode: $mode,
             transactionMode: $txMode,
             userId: (int) Session::get('user_id', 0)
@@ -300,20 +425,24 @@ final readonly class DataManagementController
         try {
             $template = $this->templateService->getTemplate($templateId);
             if ($template !== null) {
-                $this->assertDomainPermission($request, $template->domain, 'import');
+                $this->assertEntityPermission($request, $template->domain, $template->entityType, DataAccessAction::IMPORT);
             }
             $previewResult = $this->importService->preview($dto);
-            $templates = $this->filterTemplatesByDomainPermission(
+            $templates = $this->policyService->filterTemplatesForCurrentUser(
                 $this->templateService->listTemplates(null, ImportExportType::IMPORT),
-                'import'
+                DataAccessAction::IMPORT
             );
 
             View::render('data/import_wizard', [
-                'pageTitle'          => Translator::trans('admin_templates.page_titles.data_import_wizard'),
-                'templates'          => $templates,
-                'activeTab'          => 'import_wizard',
-                'preview'            => $previewResult,
-                'selectedTemplateId' => $previewResult->templateId,
+                'pageTitle'             => Translator::trans('admin_templates.page_titles.data_import_wizard'),
+                'templates'             => $templates,
+                'allowedImportTargets'  => $this->policyService->getAllowedTargetsForCurrentUser(DataAccessAction::IMPORT),
+                'canSaveImportTemplate' => $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES) !== [],
+                'wizardMode'            => 'template',
+                'activeTab'             => 'import_wizard',
+                'quickInspect'          => null,
+                'preview'               => $previewResult,
+                'selectedTemplateId'    => $previewResult->templateId,
             ]);
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('admin_templates.data.messages.preview_error', ['message' => $e->getMessage()]));
@@ -322,8 +451,165 @@ final readonly class DataManagementController
     }
 
     /**
-     * Import: Ausführen
+     * Schnell-Import Schritt 1: Datei hochladen, Header auslesen & Auto-Mapping vorschlagen (F-134).
      */
+    public function quickInspectImport(Request $request): void
+    {
+        $targetKey = trim((string) $request->input('target_key', ''));
+        [$domainStr, $entityType] = array_pad(explode(':', $targetKey, 2), 2, '');
+        if ($domainStr === '') {
+            $domainStr = trim((string) $request->input('domain', ''));
+            $entityType = trim((string) $request->input('entity_type', ''));
+        }
+
+        $domain = ImportExportDomain::tryFrom($domainStr);
+        if ($domain === null || $entityType === '') {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.select_target_entity'));
+            Response::redirect('/data/import?wizard_mode=quick');
+            return;
+        }
+
+        $this->assertEntityPermission($request, $domain, $entityType, DataAccessAction::IMPORT);
+
+        $uploadedFile = $request->file('import_file');
+        if ($uploadedFile === null || !$uploadedFile->isValidUpload() || !is_uploaded_file($uploadedFile->tmpPath)) {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.select_import_file'));
+            Response::redirect('/data/import?wizard_mode=quick');
+            return;
+        }
+
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
+            return;
+        }
+
+        try {
+            $quickInspect = $this->importService->inspectForQuickImport(
+                domain:           $domain,
+                entityType:       $entityType,
+                uploadedTmpPath:  $uploadedFile->tmpPath,
+                originalFilename: $uploadedFile->originalName,
+                userId:           $actorUserId,
+            );
+
+            $templates = $this->policyService->filterTemplatesForCurrentUser(
+                $this->templateService->listTemplates(null, ImportExportType::IMPORT),
+                DataAccessAction::IMPORT
+            );
+            $canSaveForTarget = $this->policyService->canCurrentUserAccessEntity($domain, $entityType, DataAccessAction::MANAGE_TEMPLATES);
+
+            View::render('data/import_wizard', [
+                'pageTitle'             => Translator::trans('admin_templates.page_titles.data_import_wizard'),
+                'templates'             => $templates,
+                'allowedImportTargets'  => $this->policyService->getAllowedTargetsForCurrentUser(DataAccessAction::IMPORT),
+                'canSaveImportTemplate' => $canSaveForTarget,
+                'wizardMode'            => 'quick',
+                'activeTab'             => 'import_wizard',
+                'quickInspect'          => $quickInspect,
+                'preview'               => null,
+                'selectedTemplateId'    => 0,
+            ]);
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.preview_error', ['message' => $e->getMessage()]));
+            Response::redirect('/data/import?wizard_mode=quick');
+        }
+    }
+
+    /**
+     * Schnell-Import Schritt 2: Gewählte Zuordnung im Dry-Run prüfen (+ optional als Vorlage speichern, F-134).
+     */
+    public function quickPreviewImport(Request $request): void
+    {
+        $stagingToken = trim((string) $request->input('staging_token', ''));
+        $domainStr = trim((string) $request->input('domain', ''));
+        $entityType = trim((string) $request->input('entity_type', ''));
+        $matchingKey = trim((string) $request->input('matching_key', '')) ?: null;
+        $mode = ImportMode::tryFrom((string) $request->input('mode', ImportMode::UPSERT->value)) ?? ImportMode::UPSERT;
+        $txMode = ImportTransactionMode::tryFrom((string) $request->input('transaction_mode', ImportTransactionMode::ROLLBACK_ON_ERROR->value)) ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
+        $saveAsTemplate = filter_var($request->input('save_as_template', '0'), FILTER_VALIDATE_BOOL);
+        $templateName = trim((string) $request->input('template_name', '')) ?: null;
+        $templateDesc = trim((string) $request->input('template_description', '')) ?: null;
+
+        $domain = ImportExportDomain::tryFrom($domainStr);
+        if ($domain === null || $entityType === '') {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.select_target_entity'));
+            Response::redirect('/data/import?wizard_mode=quick');
+            return;
+        }
+
+        $this->assertEntityPermission($request, $domain, $entityType, DataAccessAction::IMPORT);
+        if ($saveAsTemplate) {
+            $this->assertEntityPermission($request, $domain, $entityType, DataAccessAction::MANAGE_TEMPLATES);
+        }
+
+        $rawMappings = $request->input('mappings', []);
+        $mappings = [];
+        if (is_array($rawMappings)) {
+            foreach ($rawMappings as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $src = trim((string) ($item['source_column'] ?? ''));
+                $tgt = trim((string) ($item['target_field'] ?? ''));
+                if ($src !== '' && $tgt !== '') {
+                    $mappings[] = FieldMappingItemDto::fromArray([
+                        'source_column' => $src,
+                        'target_field'  => $tgt,
+                        'default_value' => $item['default_value'] ?? null,
+                        'is_required'   => !empty($item['is_required']),
+                        'is_identifier' => ($matchingKey !== null && $tgt === $matchingKey),
+                    ]);
+                }
+            }
+        }
+
+        $actorUserId = (int) Session::get('user_id', 0);
+        $dto = new AdHocImportPreviewRequestDto(
+            stagingToken:        $stagingToken,
+            domain:              $domain,
+            entityType:          $entityType,
+            matchingKey:         $matchingKey,
+            fieldMappings:       $mappings,
+            mode:                $mode,
+            transactionMode:     $txMode,
+            userId:              $actorUserId,
+            saveAsTemplate:      $saveAsTemplate,
+            templateName:        $templateName,
+            templateDescription: $templateDesc,
+        );
+
+        try {
+            $previewResult = $this->importService->previewAdHoc(
+                $dto,
+                $saveAsTemplate ? $this->templateService : null
+            );
+            if ($saveAsTemplate && $previewResult->templateId > 0) {
+                Session::flash('success', Translator::trans('admin_templates.data.messages.template_saved', ['name' => $previewResult->templateName]));
+            }
+
+            $templates = $this->policyService->filterTemplatesForCurrentUser(
+                $this->templateService->listTemplates(null, ImportExportType::IMPORT),
+                DataAccessAction::IMPORT
+            );
+
+            View::render('data/import_wizard', [
+                'pageTitle'             => Translator::trans('admin_templates.page_titles.data_import_wizard'),
+                'templates'             => $templates,
+                'allowedImportTargets'  => $this->policyService->getAllowedTargetsForCurrentUser(DataAccessAction::IMPORT),
+                'canSaveImportTemplate' => $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES) !== [],
+                'wizardMode'            => 'quick',
+                'activeTab'             => 'import_wizard',
+                'quickInspect'          => null,
+                'preview'               => $previewResult,
+                'selectedTemplateId'    => $previewResult->templateId,
+            ]);
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.preview_error', ['message' => $e->getMessage()]));
+            Response::redirect('/data/import?wizard_mode=quick');
+        }
+    }
+
     public function executeImport(Request $request): void
     {
         $stagingToken = trim((string) $request->input('staging_token', ''));
@@ -333,20 +619,39 @@ final readonly class DataManagementController
 
         $mode = ImportMode::tryFrom($modeStr) ?? ImportMode::UPSERT;
         $txMode = ImportTransactionMode::tryFrom($txModeStr) ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
+        $actorUserId = (int) Session::get('user_id', 0);
 
         $dto = new ImportExecutionRequestDto(
             stagingToken: $stagingToken,
             templateId: $templateId,
             mode: $mode,
             transactionMode: $txMode,
-            userId: (int) Session::get('user_id', 0)
+            userId: $actorUserId
         );
 
         try {
-            $template = $this->templateService->getTemplate($templateId);
-            if ($template !== null) {
-                $this->assertDomainPermission($request, $template->domain, 'import');
+            if ($templateId > 0) {
+                $template = $this->templateService->getTemplate($templateId);
+                if ($template !== null) {
+                    $this->assertEntityPermission($request, $template->domain, $template->entityType, DataAccessAction::IMPORT);
+                }
+            } else {
+                $meta = $this->importService->readStagingMeta($stagingToken, $actorUserId);
+                if ($meta === null || empty($meta['is_ad_hoc'])) {
+                    Response::abort($request, 403, Translator::trans('admin_templates.data.messages.import_execute_error', [
+                        'message' => 'Ungültiger oder abgelaufener Import-Token.',
+                    ]));
+                    return;
+                }
+                $adHocDomain = ImportExportDomain::tryFrom((string) ($meta['domain'] ?? ''));
+                $adHocEntity = trim((string) ($meta['entity_type'] ?? ''));
+                if ($adHocDomain === null || $adHocEntity === '') {
+                    Response::abort($request, 403, Translator::trans('admin_templates.data.messages.select_target_entity'));
+                    return;
+                }
+                $this->assertEntityPermission($request, $adHocDomain, $adHocEntity, DataAccessAction::IMPORT);
             }
+
             $result = $this->importService->execute($dto);
             Session::flash('info', $result->message ?? Translator::trans('admin_templates.data.messages.import_processed'));
             Response::redirect(Session::hasPermission('data.history.view') ? '/data/history' : '/data/import');
@@ -356,77 +661,139 @@ final readonly class DataManagementController
         }
     }
 
-    /**
-     * Tab 4: Export
-     */
+    // =========================================================================
+    // 4. EXPORT-CENTER (VORLAGEN + SCHNELL-EXPORT & FILTER, F-134)
+    // =========================================================================
+
     public function exportIndex(Request $request): void
     {
-        $templates = $this->filterTemplatesByDomainPermission(
+        $templates = $this->policyService->filterTemplatesForCurrentUser(
             $this->templateService->listTemplates(null, ImportExportType::EXPORT),
-            'export'
+            DataAccessAction::EXPORT
         );
+        $allowedExportTargets = $this->policyService->getAllowedTargetsForCurrentUser(DataAccessAction::EXPORT);
+        $canSaveExportTemplate = $this->policyService->getAllowedDomainsForCurrentUser(DataAccessAction::MANAGE_TEMPLATES) !== [];
+        $requestedMode = trim((string) $request->query('export_mode', ''));
+        $exportMode = ($requestedMode === 'quick' || $templates === []) ? 'quick' : 'template';
 
         View::render('data/export_index', [
-            'pageTitle' => Translator::trans('admin_templates.page_titles.data_export'),
-            'templates' => $templates,
-            'activeTab' => 'export',
+            'pageTitle'             => Translator::trans('admin_templates.page_titles.data_export'),
+            'templates'             => $templates,
+            'allowedExportTargets'  => $allowedExportTargets,
+            'canSaveExportTemplate' => $canSaveExportTemplate,
+            'exportMode'            => $exportMode,
+            'activeTab'             => 'export',
         ]);
     }
 
-    /**
-     * Export: Datei erzeugen & herunterladen
-     */
     public function downloadExport(Request $request): void
     {
         $templateId = (int) $request->input('template_id', 0);
         $userId = (int) Session::get('user_id', 0);
+        $rawFilters = $request->input('filters', []);
+        $runtimeFilters = is_array($rawFilters) ? $this->extractCleanFilterInput($rawFilters) : [];
 
         $dto = new ExportExecutionRequestDto(
             templateId: $templateId,
-            filters: null,
+            filters: $runtimeFilters !== [] ? $runtimeFilters : null,
             userId: $userId
         );
 
         try {
             $template = $this->templateService->getTemplate($templateId);
             if ($template !== null) {
-                $this->assertDomainPermission($request, $template->domain, 'export');
+                $this->assertEntityPermission($request, $template->domain, $template->entityType, DataAccessAction::EXPORT);
             }
             $doc = $this->exportService->generateExport($dto);
-
-            $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($doc->filename)) ?: 'export.csv';
-            header('Content-Type: ' . $doc->mimeType);
-            header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
-            header('Content-Length: ' . $doc->sizeBytes);
-            header('X-Content-Type-Options: nosniff');
-            header('Content-Security-Policy: sandbox');
-            header('Cache-Control: no-cache, no-store, must-revalidate, private');
-            header('Pragma: no-cache');
-            header('Expires: 0');
-
-            echo $doc->content;
-            exit;
+            $this->streamDownloadDocument($doc);
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('admin_templates.data.messages.export_failed', ['message' => $e->getMessage()]));
             Response::redirect('/data/export');
         }
     }
 
-    /**
-     * Tab 5: Verlauf / Historie
-     */
-    public function history(Request $request): void
+    public function quickDownloadExport(Request $request): void
     {
-        $allowedDomains = $this->resolveAllowedDomainsForCurrentUser();
-        $domainStr = trim((string) $request->input('domain', ''));
-        $domainFilter = $domainStr !== '' ? $domainStr : null;
-        if ($domainFilter !== null && !in_array($domainFilter, $allowedDomains, true)) {
-            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_domain_permission', [
-                'permission' => $domainFilter === ImportExportDomain::IRM->value ? 'data.irm.*' : 'data.cmdb.*',
-            ]));
+        $targetKey = trim((string) $request->input('target_key', ''));
+        [$domainStr, $entityType] = array_pad(explode(':', $targetKey, 2), 2, '');
+        if ($domainStr === '') {
+            $domainStr = trim((string) $request->input('domain', ''));
+            $entityType = trim((string) $request->input('entity_type', ''));
         }
 
-        $totalJobs = $this->jobRepository->countAll($domainFilter, $allowedDomains);
+        $domain = ImportExportDomain::tryFrom($domainStr);
+        if ($domain === null || $entityType === '') {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.select_target_entity'));
+            Response::redirect('/data/export?export_mode=quick');
+            return;
+        }
+
+        $this->assertEntityPermission($request, $domain, $entityType, DataAccessAction::EXPORT);
+
+        $saveAsTemplate = filter_var($request->input('save_as_template', '0'), FILTER_VALIDATE_BOOL);
+        if ($saveAsTemplate) {
+            $this->assertEntityPermission($request, $domain, $entityType, DataAccessAction::MANAGE_TEMPLATES);
+        }
+
+        $format = ExportFormat::tryFrom((string) $request->input('format', 'csv')) ?? ExportFormat::CSV;
+        $rawFields = $request->input('fields', []);
+        $selectedFields = [];
+        if (is_array($rawFields)) {
+            foreach ($rawFields as $f) {
+                if (is_string($f) && trim($f) !== '') {
+                    $selectedFields[] = trim($f);
+                }
+            }
+        }
+
+        $rawFilters = $request->input('filters', []);
+        $filters = is_array($rawFilters) ? $this->extractCleanFilterInput($rawFilters) : [];
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        $dto = new AdHocExportRequestDto(
+            domain:              $domain,
+            entityType:          $entityType,
+            format:              $format,
+            selectedFields:      $selectedFields,
+            filters:             $filters !== [] ? $filters : null,
+            userId:              $actorUserId,
+            saveAsTemplate:      $saveAsTemplate,
+            templateName:        trim((string) $request->input('template_name', '')) ?: null,
+            templateDescription: trim((string) $request->input('template_description', '')) ?: null,
+        );
+
+        try {
+            $doc = $this->exportService->generateAdHocExport(
+                $dto,
+                $saveAsTemplate ? $this->templateService : null
+            );
+            $this->streamDownloadDocument($doc);
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.export_failed', ['message' => $e->getMessage()]));
+            Response::redirect('/data/export?export_mode=quick');
+        }
+    }
+
+    // =========================================================================
+    // 5. IMPORT-VERLAUF & ARCHIV
+    // =========================================================================
+
+    public function history(Request $request): void
+    {
+        $scope = $this->policyService->resolveHistoryScopeForCurrentUser();
+        $allowedDomains = $scope['domains'];
+        $allowedEntityKeys = $scope['unrestricted'] ? null : $scope['entity_keys'];
+
+        $domainStr = trim((string) $request->input('domain', ''));
+        $domainFilter = $domainStr !== '' ? $domainStr : null;
+        if ($domainFilter !== null && !$scope['unrestricted'] && !in_array($domainFilter, $allowedDomains, true)) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_domain_permission', [
+                'permission' => "data.{$domainFilter}.*",
+            ]));
+            return;
+        }
+
+        $totalJobs = $this->jobRepository->countAll($domainFilter, $allowedDomains, $allowedEntityKeys);
         $pagination = PaginationDto::fromRequest(
             request:         $request,
             totalItems:      $totalJobs,
@@ -435,10 +802,10 @@ final readonly class DataManagementController
             autoModeEnabled: true,
             viewportKey:     'data_history',
         );
-        $jobs = $this->jobRepository->findAll($domainFilter, $pagination->limit(), $pagination->offset(), $allowedDomains);
+        $jobs = $this->jobRepository->findAll($domainFilter, $pagination->limit(), $pagination->offset(), $allowedDomains, $allowedEntityKeys);
         $visibleDomains = array_values(array_filter(
-            ImportExportDomain::cases(),
-            static fn(ImportExportDomain $d): bool => in_array($d->value, $allowedDomains, true)
+            $this->templateService->getRegisteredDomains(),
+            static fn(ImportExportDomain $d): bool => $scope['unrestricted'] || in_array($d->value, $allowedDomains, true)
         ));
 
         View::render('data/history', [
@@ -452,17 +819,15 @@ final readonly class DataManagementController
         ]);
     }
 
-    /**
-     * Originale archivierte Import-Datei herunterladen
-     */
     public function downloadSourceFile(Request $request, string|int|array $params): void
     {
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $job = $this->jobRepository->findById($id);
         if ($job === null) {
             Response::abort($request, 404, Translator::trans('admin_templates.data.messages.job_not_found', ['id' => $id]));
+            return;
         }
-        $this->assertCanAccessHistoryDomain($request, $job->domain);
+        $this->assertCanAccessHistoryDomain($request, $job->domain, $job->entityType);
 
         $basePath = dirname(__DIR__, 2) . '/storage/imports';
         $baseReal = realpath($basePath);
@@ -470,22 +835,21 @@ final readonly class DataManagementController
 
         if ($baseReal === false || $fullPath === false || !str_starts_with($fullPath, $baseReal . DIRECTORY_SEPARATOR) || !is_file($fullPath) || !is_readable($fullPath)) {
             Response::abort($request, 404, Translator::trans('admin_templates.data.messages.source_file_missing'));
+            return;
         }
 
         Response::download($fullPath, $job->sourceFilename, 'application/octet-stream', filesize($fullPath));
     }
 
-    /**
-     * Generierte Fehler-CSV herunterladen
-     */
     public function downloadErrorFile(Request $request, string|int|array $params): void
     {
         $id = is_array($params) ? (int) ($params['id'] ?? 0) : (int) $params;
         $job = $this->jobRepository->findById($id);
         if ($job === null || $job->errorFilepath === null) {
             Response::abort($request, 404, Translator::trans('admin_templates.data.messages.error_file_not_found', ['id' => $id]));
+            return;
         }
-        $this->assertCanAccessHistoryDomain($request, $job->domain);
+        $this->assertCanAccessHistoryDomain($request, $job->domain, $job->entityType);
 
         $basePath = dirname(__DIR__, 2) . '/storage/imports';
         $baseReal = realpath($basePath);
@@ -493,104 +857,248 @@ final readonly class DataManagementController
 
         if ($baseReal === false || $fullPath === false || !str_starts_with($fullPath, $baseReal . DIRECTORY_SEPARATOR) || !is_file($fullPath) || !is_readable($fullPath)) {
             Response::abort($request, 404, Translator::trans('admin_templates.data.messages.error_file_missing'));
+            return;
         }
 
         Response::download($fullPath, "errors_job_{$id}.csv", 'text/csv; charset=UTF-8', filesize($fullPath));
     }
 
-    /**
-     * @param list<\App\Models\ImportExportTemplate> $templates
-     * @return list<\App\Models\ImportExportTemplate>
-     */
-    private function filterTemplatesByDomainPermission(array $templates, string $action): array
+    // =========================================================================
+    // 6. GRANULARE ZIELOBJEKT-BERECHTIGUNGSMATRIX (/data/permissions, F-134)
+    // =========================================================================
+
+    public function permissions(Request $request): void
     {
-        if ((string) Session::get('role_slug', 'requester') === 'admin') {
-            return $templates;
+        if (!$this->policyService->canCurrentUserViewPolicies()) {
+            Response::abort($request, 403, Translator::trans('common.errors.forbidden_default'));
+            return;
         }
 
-        return array_values(array_filter(
-            $templates,
-            static function (\App\Models\ImportExportTemplate $tpl) use ($action): bool {
-                $requiredPerm = match ($tpl->domain) {
-                    ImportExportDomain::IRM => "data.irm.{$action}",
-                    default => "data.cmdb.{$action}",
-                };
-                return Session::hasPermission($requiredPerm);
+        $roles = $this->roleRepository->findAll();
+        $requestedRoleId = (int) $request->query('role_id', 0);
+        $selectedRole = null;
+
+        foreach ($roles as $role) {
+            if ($role->id === $requestedRoleId) {
+                $selectedRole = $role;
+                break;
             }
-        ));
+        }
+        if ($selectedRole === null) {
+            foreach ($roles as $role) {
+                if ($role->slug !== 'admin') {
+                    $selectedRole = $role;
+                    break;
+                }
+            }
+        }
+        if ($selectedRole === null && $roles !== []) {
+            $selectedRole = $roles[0];
+        }
+
+        $matrix = $selectedRole !== null
+            ? $this->policyService->buildMatrixForRole($selectedRole)
+            : [];
+
+        View::render('data/permissions', [
+            'pageTitle'       => Translator::trans('admin_templates.page_titles.data_permissions'),
+            'roles'           => $roles,
+            'selectedRole'    => $selectedRole,
+            'matrix'          => $matrix,
+            'canEditPolicies' => $this->policyService->canCurrentUserManagePolicies(),
+            'activeTab'       => 'permissions',
+        ]);
     }
 
-    /**
-     * Ermittelt die erlaubten Datenverwaltungs-Domänen des aktuellen Benutzers (SA-H07, Fail-Closed).
-     *
-     * @return list<string>
-     */
-    private function resolveAllowedDomainsForCurrentUser(): array
+    public function savePermissions(Request $request): void
     {
-        $roleSlug = (string) Session::get('role_slug', 'requester');
-        if ($roleSlug === 'admin' || Session::isReadOnlyRevisor() || Session::hasPermission('data.templates.manage')) {
-            return array_map(static fn(ImportExportDomain $d): string => $d->value, ImportExportDomain::cases());
+        if (!$this->policyService->canCurrentUserManagePolicies()) {
+            Response::abort($request, 403, Translator::trans('common.errors.forbidden_default'));
+            return;
         }
 
-        $allowed = [];
-        if (
-            Session::hasPermission('data.cmdb.import')
-            || Session::hasPermission('data.cmdb.export')
-            || Session::hasPermission('cmdb.view')
-        ) {
-            $allowed[] = ImportExportDomain::CMDB->value;
-        }
-        if (
-            Session::hasPermission('data.irm.import')
-            || Session::hasPermission('data.irm.export')
-            || Session::hasPermission('irm.audit.view')
-            || Session::hasPermission('irm.admin')
-        ) {
-            $allowed[] = ImportExportDomain::IRM->value;
+        $roleId = (int) $request->input('role_id', 0);
+        $actorUserId = (int) Session::get('user_id', 0);
+        $rawDomains = $request->input('configured_domains', []);
+        $rawPolicies = $request->input('policies', []);
+
+        $configuredDomains = [];
+        if (is_array($rawDomains)) {
+            foreach ($rawDomains as $dStr) {
+                $d = ImportExportDomain::tryFrom(trim((string) $dStr));
+                if ($d !== null) {
+                    $configuredDomains[$d->value] = $d;
+                }
+            }
         }
 
-        return $allowed;
+        $entries = [];
+        if (is_array($rawPolicies)) {
+            foreach ($rawPolicies as $domainKey => $entityMap) {
+                $domain = ImportExportDomain::tryFrom((string) $domainKey);
+                if ($domain === null || !isset($configuredDomains[$domain->value]) || !is_array($entityMap)) {
+                    continue;
+                }
+                foreach ($entityMap as $entityType => $flags) {
+                    if (!is_array($flags)) {
+                        continue;
+                    }
+                    $entries[] = new DataAccessPolicyEntryDto(
+                        domain:             $domain,
+                        entityType:         (string) $entityType,
+                        canImport:          !empty($flags['import']),
+                        canExport:          !empty($flags['export']),
+                        canManageTemplates: !empty($flags['templates']),
+                    );
+                }
+            }
+        }
+
+        try {
+            $previouslyGranular = $roleId > 0
+                ? $this->policyService->getGranularDomainsForRole($roleId)
+                : [];
+            $resetDomains = array_values(array_filter(
+                $previouslyGranular,
+                static fn(ImportExportDomain $d): bool => !isset($configuredDomains[$d->value])
+            ));
+
+            if ($configuredDomains === [] && $resetDomains === []) {
+                Session::flash('info', Translator::trans('admin_templates.data.policies.msg_none_selected'));
+                Response::redirect('/data/permissions?role_id=' . $roleId);
+                return;
+            }
+
+            $this->policyService->saveRolePolicies(
+                new SaveRoleDataAccessPoliciesDto(
+                    roleId:      $roleId,
+                    entries:     $entries,
+                    actorUserId: $actorUserId,
+                    ipAddress:   $request->ip(),
+                    userAgent:   $request->userAgent(),
+                ),
+                array_values($configuredDomains),
+                $resetDomains,
+            );
+            Session::flash('success', Translator::trans('admin_templates.data.policies.msg_saved'));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/data/permissions?role_id=' . $roleId);
     }
 
-    private function assertCanAccessHistoryDomain(Request $request, ImportExportDomain $domain): void
+    public function resetPermissions(Request $request): void
     {
-        $allowedDomains = $this->resolveAllowedDomainsForCurrentUser();
-        if (!in_array($domain->value, $allowedDomains, true)) {
-            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_domain_permission', [
-                'permission' => $domain === ImportExportDomain::IRM ? 'data.irm.*' : 'data.cmdb.*',
+        if (!$this->policyService->canCurrentUserManagePolicies()) {
+            Response::abort($request, 403, Translator::trans('common.errors.forbidden_default'));
+            return;
+        }
+
+        $roleId = (int) $request->input('role_id', 0);
+        $domainStr = trim((string) $request->input('domain', ''));
+        $domain = ImportExportDomain::tryFrom($domainStr);
+        $actorUserId = (int) Session::get('user_id', 0);
+
+        if ($roleId <= 0 || $domain === null) {
+            Session::flash('error', Translator::trans('admin_templates.api.data.invalid_domain', ['domain' => $domainStr]));
+            Response::redirect('/data/permissions?role_id=' . $roleId);
+            return;
+        }
+
+        try {
+            $this->policyService->resetRoleDomainPolicies(
+                roleId:      $roleId,
+                domain:      $domain,
+                actorUserId: $actorUserId,
+                ipAddress:   $request->ip(),
+                userAgent:   $request->userAgent(),
+            );
+            Session::flash('success', Translator::trans('admin_templates.data.policies.msg_reset', ['domain' => $domain->label()]));
+        } catch (Throwable $e) {
+            Session::flash('error', $e->getMessage());
+        }
+
+        Response::redirect('/data/permissions?role_id=' . $roleId);
+    }
+
+    // =========================================================================
+    // 7. HELFER
+    // =========================================================================
+
+    private function assertDomainModuleEnabled(Request $request, ImportExportDomain $domain): void
+    {
+        if (!$this->policyService->isDomainModuleEnabled($domain)) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.module_disabled'));
+        }
+    }
+
+    private function assertCanAccessHistoryDomain(Request $request, string $domainValue, string $entityType = ''): void
+    {
+        $jobDomain = ImportExportDomain::tryFrom($domainValue);
+        if ($jobDomain === null) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_entity_permission', [
+                'domain' => $domainValue,
+                'entity' => $entityType,
+            ]));
+            return;
+        }
+        $this->assertDomainModuleEnabled($request, $jobDomain);
+        if (!$this->policyService->canCurrentUserAccessHistoryItem($jobDomain, $entityType)) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_entity_permission', [
+                'domain' => $jobDomain->label(),
+                'entity' => $entityType,
             ]));
         }
     }
 
-    private function assertDomainModuleEnabled(Request $request, ImportExportDomain $domain): void
-    {
-        // SA-L03: Datenverwaltungs-Operationen für deaktivierte Fachmodule (CMDB/IRM) blockieren
-        $requiredModule = match ($domain) {
-            ImportExportDomain::IRM => \App\Enums\SystemModule::IRM,
-            default                 => \App\Enums\SystemModule::CMDB,
-        };
-        try {
-            $modService = new \App\Services\ModuleManagementService();
-            if (!$modService->isEnabled($requiredModule)) {
-                Response::abort($request, 403, 'Das zugehörige Fachmodul ist derzeit deaktiviert.');
-            }
-        } catch (Throwable) {
+    private function assertEntityPermission(
+        Request $request,
+        ImportExportDomain $domain,
+        string $entityType,
+        DataAccessAction $action,
+    ): void {
+        $this->assertDomainModuleEnabled($request, $domain);
+        if (!$this->policyService->canCurrentUserAccessEntity($domain, $entityType, $action)) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_entity_permission', [
+                'domain' => $domain->label(),
+                'entity' => $entityType,
+            ]));
         }
     }
 
-    private function assertDomainPermission(Request $request, ImportExportDomain $domain, string $action): void
+    /**
+     * @param array<mixed, mixed> $raw
+     * @return array<string, string>
+     */
+    private function extractCleanFilterInput(array $raw): array
     {
-        $this->assertDomainModuleEnabled($request, $domain);
-        $roleSlug = (string) Session::get('role_slug', 'requester');
-        if ($roleSlug === 'admin') {
-            return;
+        $clean = [];
+        foreach ($raw as $k => $v) {
+            if (!is_string($k) || !is_scalar($v)) {
+                continue;
+            }
+            $val = trim((string) $v);
+            if ($val !== '') {
+                $clean[$k] = $val;
+            }
         }
-        $requiredPerm = match ($domain) {
-            ImportExportDomain::IRM => "data.irm.{$action}",
-            default => "data.cmdb.{$action}",
-        };
-        if (!Session::hasPermission($requiredPerm)) {
-            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.missing_domain_permission', ['permission' => $requiredPerm]));
-        }
+        return $clean;
+    }
+
+    private function streamDownloadDocument(ExportDocumentDto $doc): never
+    {
+        $safeFilename = str_replace(["\r", "\n", '"', '/', '\\'], '', basename($doc->filename)) ?: 'export.csv';
+        header('Content-Type: ' . $doc->mimeType);
+        header('Content-Disposition: attachment; filename="' . $safeFilename . '"');
+        header('Content-Length: ' . $doc->sizeBytes);
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
+        header('Cache-Control: no-cache, no-store, must-revalidate, private');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        echo $doc->content;
+        exit;
     }
 }

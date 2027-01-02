@@ -92,6 +92,7 @@ return [
         'export_templates'         => 'Export-Vorlagen',
         'export'                   => 'Export',
         'data_history'             => 'Verlauf & Historie',
+        'data_permissions'         => 'Berechtigungen',
         'service_centers'          => 'Service-Center',
         'incident_intake_areas'    => 'Störungs-Einstiegsbereiche',
         'categories'               => 'Kategorien',

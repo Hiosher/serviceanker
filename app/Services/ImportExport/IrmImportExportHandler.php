@@ -20,7 +20,7 @@ use PDO;
  * - `irm_entitlement`: Anwendungsberechtigungen inkl. CMDB-CI-Referenzauflösung (`ci_name` / `ci_number`),
  *   Risikoeinstufung (`IrmRiskLevel`) und Bereitstellungsweg (`IrmProvisioningType`).
  */
-final class IrmImportExportHandler implements DomainImportExportHandlerInterface
+final class IrmImportExportHandler implements DomainImportExportHandlerInterface, DomainImportExportCapabilitiesInterface
 {
     private bool $canManageTechnicalProvisioning = true;
     private bool $canManageInternalServiceAnker = false;
@@ -696,16 +696,36 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
 
     public function getExportData(string $entityType, ?array $filters = null): array
     {
+        $params = [];
         if ($entityType === 'org_position') {
-            $stmt = $this->pdo->prepare("
+            $sql = "
                 SELECT p.code, p.name, p.department, p.description,
                        sup.code as supervisor_position_code,
                        p.is_active, p.created_at, p.updated_at
                 FROM `org_positions` p
                 LEFT JOIN `org_positions` sup ON p.supervisor_position_id = sup.id
-                ORDER BY p.code ASC
-            ");
-            $stmt->execute();
+                WHERE 1=1
+            ";
+            if (isset($filters['is_active']) && $filters['is_active'] !== '' && $filters['is_active'] !== null) {
+                $sql .= " AND p.is_active = :is_active";
+                $params[':is_active'] = in_array(strtolower((string) $filters['is_active']), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
+            }
+            if (!empty($filters['department'])) {
+                $deptNeedle = '%' . strtr(trim((string) $filters['department']), ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+                $sql .= " AND p.department LIKE :dept ESCAPE '!'";
+                $params[':dept'] = $deptNeedle;
+            }
+            if (!empty($filters['search'])) {
+                $needle = '%' . strtr(trim((string) $filters['search']), ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+                $sql .= " AND (p.code LIKE :q1 ESCAPE '!' OR p.name LIKE :q2 ESCAPE '!' OR p.department LIKE :q3 ESCAPE '!')";
+                $params[':q1'] = $needle;
+                $params[':q2'] = $needle;
+                $params[':q3'] = $needle;
+            }
+            $sql .= " ORDER BY p.code ASC";
+
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
             $rows = [];
             while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $rows[] = $row;
@@ -713,20 +733,174 @@ final class IrmImportExportHandler implements DomainImportExportHandlerInterface
             return $rows;
         }
 
-        $stmt = $this->pdo->prepare("
+        $sql = "
             SELECT e.identifier, e.name, ci.name as ci_name, e.description,
                    e.risk_level, e.provisioning_type, e.provisioning_target,
                    e.is_active, e.created_at, e.updated_at
             FROM `irm_entitlements` e
             LEFT JOIN `configuration_items` ci ON e.ci_id = ci.id
-            ORDER BY e.identifier ASC
-        ");
-        $stmt->execute();
+            WHERE 1=1
+        ";
+        if (isset($filters['is_active']) && $filters['is_active'] !== '' && $filters['is_active'] !== null) {
+            $sql .= " AND e.is_active = :is_active";
+            $params[':is_active'] = in_array(strtolower((string) $filters['is_active']), ['1', 'true', 'ja', 'yes'], true) ? 1 : 0;
+        }
+        if (!empty($filters['risk_level'])) {
+            $sql .= " AND e.risk_level = :risk_level";
+            $params[':risk_level'] = trim((string) $filters['risk_level']);
+        }
+        if (!empty($filters['provisioning_type'])) {
+            $sql .= " AND e.provisioning_type = :provisioning_type";
+            $params[':provisioning_type'] = trim((string) $filters['provisioning_type']);
+        }
+        if (!empty($filters['search'])) {
+            $needle = '%' . strtr(trim((string) $filters['search']), ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $sql .= " AND (e.identifier LIKE :q1 ESCAPE '!' OR e.name LIKE :q2 ESCAPE '!' OR ci.name LIKE :q3 ESCAPE '!')";
+            $params[':q1'] = $needle;
+            $params[':q2'] = $needle;
+            $params[':q3'] = $needle;
+        }
+        $sql .= " ORDER BY e.identifier ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
         $rows = [];
         while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
             $rows[] = $row;
         }
         return $rows;
+    }
+
+    public function getExportFilterDefinitions(string $entityType): array
+    {
+        if ($entityType === 'org_position') {
+            return [
+                'is_active' => [
+                    'label'   => 'Aktiv-Status',
+                    'type'    => 'select',
+                    'options' => ['1' => 'Aktiv', '0' => 'Inaktiv'],
+                ],
+                'department' => [
+                    'label'       => 'Abteilung',
+                    'type'        => 'text',
+                    'placeholder' => 'z. B. Finanzen oder IT',
+                ],
+                'search' => [
+                    'label'       => 'Suchbegriff (Kürzel, Bezeichnung, Abteilung)',
+                    'type'        => 'text',
+                    'placeholder' => 'z. B. POS-IT',
+                ],
+            ];
+        }
+
+        $riskOptions = [];
+        foreach (IrmRiskLevel::cases() as $r) {
+            $riskOptions[$r->value] = $r->label();
+        }
+        $provOptions = [];
+        foreach (IrmProvisioningType::cases() as $p) {
+            $provOptions[$p->value] = $p->label();
+        }
+
+        return [
+            'is_active' => [
+                'label'   => 'Aktiv-Status',
+                'type'    => 'select',
+                'options' => ['1' => 'Aktiv', '0' => 'Inaktiv'],
+            ],
+            'risk_level' => [
+                'label'   => 'Risikostufe',
+                'type'    => 'select',
+                'options' => $riskOptions,
+            ],
+            'provisioning_type' => [
+                'label'   => 'Bereitstellungsweg',
+                'type'    => 'select',
+                'options' => $provOptions,
+            ],
+            'search' => [
+                'label'       => 'Suchbegriff (Bezeichner, Name, Anwendung)',
+                'type'        => 'text',
+                'placeholder' => 'z. B. SAP oder role:',
+            ],
+        ];
+    }
+
+    public function getSampleRows(string $entityType): array
+    {
+        if ($entityType === 'org_position') {
+            return [
+                [
+                    'code'                     => 'POS-IT-LEAD',
+                    'name'                     => 'Leitung IT-Betrieb',
+                    'department'               => 'IT',
+                    'description'              => 'Fachliche und disziplinarische Leitung des IT-Betriebs',
+                    'supervisor_position_code' => '',
+                    'is_active'                => '1',
+                ],
+                [
+                    'code'                     => 'POS-IT-ADM-01',
+                    'name'                     => 'Systemadministrator',
+                    'department'               => 'IT',
+                    'description'              => 'Betrieb der zentralen Server- und Netzwerkinfrastruktur',
+                    'supervisor_position_code' => 'POS-IT-LEAD',
+                    'is_active'                => '1',
+                ],
+            ];
+        }
+
+        return [
+            [
+                'identifier'          => 'erp_fi_read',
+                'name'                => 'ERP Finanzen (Lesend)',
+                'ci_name'             => 'ERP-Kernsystem',
+                'description'         => 'Lesezugriff auf Buchungsjournale und Auswertungen',
+                'risk_level'          => 'low',
+                'provisioning_type'   => 'manual_ticket',
+                'provisioning_target' => '',
+                'is_active'           => '1',
+            ],
+            [
+                'identifier'          => 'erp_fi_post',
+                'name'                => 'ERP Finanzen (Buchen)',
+                'ci_name'             => 'ERP-Kernsystem',
+                'description'         => 'Erfassung und Buchung von Kreditorenbelegen',
+                'risk_level'          => 'high',
+                'provisioning_type'   => 'manual_ticket',
+                'provisioning_target' => '',
+                'is_active'           => '1',
+            ],
+        ];
+    }
+
+    public function getFieldAliases(string $entityType): array
+    {
+        if ($entityType === 'org_position') {
+            return [
+                'code'                     => ['kuerzel', 'stellencode', 'stellennummer', 'pos_code', 'position_code', 'id'],
+                'name'                     => ['bezeichnung', 'stellenbezeichnung', 'stelle', 'title', 'position_name'],
+                'department'               => ['abteilung', 'bereich', 'fachbereich', 'org_unit', 'oe'],
+                'description'              => ['beschreibung', 'aufgaben', 'details', 'notes'],
+                'supervisor_position_code' => ['vorgesetzter', 'vorgesetzten_stelle', 'parent_code', 'parent_position', 'supervisor'],
+                'is_active'                => ['aktiv', 'active', 'status'],
+            ];
+        }
+
+        return [
+            'identifier'          => ['bezeichner', 'tech_id', 'key', 'slug', 'entitlement_key', 'recht_id'],
+            'name'                => ['bezeichnung', 'berechtigung', 'rolle', 'entitlement_name', 'title'],
+            'ci_name'             => ['anwendung', 'system', 'ci', 'ci_number', 'ci_nummer', 'application', 'app'],
+            'description'         => ['beschreibung', 'umfang', 'details', 'notes'],
+            'risk_level'          => ['risiko', 'risikostufe', 'risk', 'kritikalitaet'],
+            'provisioning_type'   => ['bereitstellungsweg', 'provisionierung', 'channel', 'provisioning'],
+            'provisioning_target' => ['bereitstellungsziel', 'ziel', 'ldap_gruppe', 'target', 'dn'],
+            'is_active'           => ['aktiv', 'active', 'status'],
+        ];
+    }
+
+    public function getDefaultMatchingKey(string $entityType): ?string
+    {
+        return $entityType === 'org_position' ? 'code' : 'identifier';
     }
 
     /**

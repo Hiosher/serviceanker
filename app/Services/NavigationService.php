@@ -468,10 +468,15 @@ final class NavigationService
             }
         }
 
-        if ($isAdmin || $this->can('data.templates.manage', 'data.history.view', 'data.cmdb.import', 'data.cmdb.export', 'data.irm.import', 'data.irm.export')) {
+        $allDataImportPerms = \App\Enums\ImportExportDomain::allImportPermissions();
+        $allDataExportPerms = \App\Enums\ImportExportDomain::allExportPermissions();
+        $allDataAnyPerms = array_merge(['data.templates.manage', 'data.policies.manage', 'data.history.view'], $allDataImportPerms, $allDataExportPerms);
+
+        if ($isAdmin || $this->can(...$allDataAnyPerms)) {
             $canTemplates = !$isRevisor && ($isAdmin || $this->can('data.templates.manage'));
-            $canImport    = !$isRevisor && ($isAdmin || $this->can('data.cmdb.import', 'data.irm.import'));
-            $canExport    = $isAdmin || $this->can('data.cmdb.export', 'data.irm.export');
+            $canImport    = !$isRevisor && ($isAdmin || $this->can(...$allDataImportPerms));
+            $canExport    = $isAdmin || $this->can(...$allDataExportPerms);
+            $canPolicies  = $isAdmin || $isRevisor || $this->can('data.policies.manage');
             $items = [];
             if ($canTemplates) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.import_templates'), '/data/templates/import', $path === '/data' || str_starts_with($path, '/data/templates/import'));
@@ -487,6 +492,9 @@ final class NavigationService
             }
             if ($isAdmin || $this->can('data.history.view')) {
                 $items[] = new NavigationItemDto(Translator::trans('navigation.items.data_history'), '/data/history', str_starts_with($path, '/data/history'));
+            }
+            if ($canPolicies) {
+                $items[] = new NavigationItemDto(Translator::trans('navigation.items.data_permissions'), '/data/permissions', str_starts_with($path, '/data/permissions'));
             }
             if ($items !== []) {
                 $groups[] = new NavigationGroupDto('data-management', Translator::trans('navigation.groups.data_management'), 'database', $items, str_starts_with($path, '/data'));

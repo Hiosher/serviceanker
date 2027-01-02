@@ -9,7 +9,7 @@ use App\Enums\ImportExportType;
 use App\Models\ImportExportTemplate;
 use PDO;
 
-final class ImportExportTemplateRepository
+class ImportExportTemplateRepository
 {
     public function __construct(
         private PDO $pdo

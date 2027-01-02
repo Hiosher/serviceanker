@@ -50,9 +50,15 @@ foreach ($fields as $fKey => $fMeta) {
 }
 $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
-<div class="card">
+<div class="card" data-data-mgmt-root="true">
     <div class="card-header flex-between flex-end">
         <div class="action-group">
+            <?php if ($type === ImportExportType::IMPORT): ?>
+                <a href="<?= safe_href($isEdit ? ('/data/sample?template_id=' . (int) $template->id) : ('/data/sample?domain=' . rawurlencode($domain->value) . '&entity_type=' . rawurlencode($selectedEntity))) ?>"
+                   class="btn btn-outline btn-sm">
+                    <?= svg_icon('download') ?> <?= _e('admin_templates.data.quick.btn_download_sample') ?>
+                </a>
+            <?php endif; ?>
             <a href="<?= $type === ImportExportType::IMPORT ? '/data/templates/import' : '/data/templates/export' ?>" class="btn btn-outline btn-sm">
                 <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.common.back_to_overview') ?>
             </a>
@@ -147,6 +153,40 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                 <label for="description"><?= _e('admin_templates.common.description') ?></label>
                 <input type="text" id="description" name="description" class="form-control" value="<?= e($template?->description ?? '') ?>" placeholder="<?= _e('admin_templates.data.template_form.field_description_ph') ?>">
             </div>
+
+            <?php $exportFilters = $exportFilters ?? []; ?>
+            <?php if ($type === ImportExportType::EXPORT && $exportFilters !== []): ?>
+                <hr class="section-divider">
+                <div class="data-subpanel">
+                    <h3 class="mt-none mb-sm"><?= _e('admin_templates.data.template_form.heading_export_filters') ?></h3>
+                    <div class="grid-two-col">
+                        <?php $savedFilters = $template?->filterCriteria ?? []; ?>
+                        <?php foreach ($exportFilters as $filterKey => $filterDef): ?>
+                            <?php $curVal = isset($savedFilters[$filterKey]) ? (string) $savedFilters[$filterKey] : ''; ?>
+                            <div class="form-group mb-none">
+                                <label for="tpl_filter_<?= e($filterKey) ?>"><?= e($filterDef['label']) ?></label>
+                                <?php if (($filterDef['type'] ?? 'text') === 'select' && !empty($filterDef['options'])): ?>
+                                    <select id="tpl_filter_<?= e($filterKey) ?>" name="filters[<?= e($filterKey) ?>]" class="form-control form-control-sm">
+                                        <option value=""><?= _e('admin_templates.data.export_index.filter_all') ?></option>
+                                        <?php foreach ($filterDef['options'] as $optVal => $optLabel): ?>
+                                            <option value="<?= e((string) $optVal) ?>" <?= ($curVal === (string) $optVal) ? 'selected' : '' ?>>
+                                                <?= e((string) $optLabel) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                <?php else: ?>
+                                    <input type="text"
+                                           id="tpl_filter_<?= e($filterKey) ?>"
+                                           name="filters[<?= e($filterKey) ?>]"
+                                           class="form-control form-control-sm"
+                                           value="<?= e($curVal) ?>"
+                                           placeholder="<?= e((string) ($filterDef['placeholder'] ?? '')) ?>">
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
 
             <hr class="section-divider">
 

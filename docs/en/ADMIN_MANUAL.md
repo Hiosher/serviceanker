@@ -1062,11 +1062,12 @@ Administrators govern and supervise the MIM crisis workflow for business-critica
 ## 15. Data Management, Import/Export & GDPR
 
 ### 15.1 Configurable CSV/JSON Import with Field Mapping
-Under **Data Management** (`/data/import`, `/data/export`, `/data/templates`, `/data/history`, `DataManagementController`):
-1. Upload file (CSV or JSON).
-2. **Field Mapping:** Map source columns to ServiceAnker attributes (e.g., column `Serial_No` → attribute `serial_number`).
-3. **Validation Preview:** The system validates data types and referential integrity prior to committing the import.
-4. **Conflict Resolution:** Choose between *Overwrite existing* or *Skip*.
+Under **Data Management** (`/data/import`, `/data/export`, `/data/templates/import`, `/data/templates/export`, `/data/history`, `/data/permissions`, `DataManagementController`):
+1. **Reusable Templates or Quick Import (Auto-Mapping):** Work either with reusable import templates or switch to **Quick Import** to select a domain and target object and upload a CSV/JSON file directly. ServiceAnker inspects the headers, automatically maps columns to system attributes using keys, labels, and synonyms (displaying sample values and match confidence badges), and lets you optionally save the mapping as a reusable template.
+2. **1-Click Sample File (`GET /data/sample`):** Every authorized target object and import template provides a downloadable CSV or JSON sample file with valid headers and realistic example rows.
+3. **Validation Preview (Dry Run) & Transactional Safety:** Prior to writing any data, ServiceAnker validates types, required fields, and referential integrity. Choose between *Upsert*, *Insert Only*, or *Update Only* as well as strict full rollback (default) or row-by-row processing with a downloadable error CSV and audit-proof file archive under `/data/history`.
+4. **Quick Export & Dynamic Export Filters (`/data/export`):** In addition to reusable export templates (whose default filters can now be configured in the template form and refined at download time), **Quick Export** lets you choose any authorized target object, format (CSV/JSON), individual columns, and dynamic filters (e.g., CI type, status, search term, risk level, active flag) — optionally saving the configuration as a new export template.
+5. **Granular Target-Object Permissions (`/data/permissions`):** Using the hybrid permission model, you can decide per role and domain whether the domain RBAC permission covers all target objects or whether an explicit target-object matrix (separately controlling **Import**, **Export**, and **Templates**, fail-closed) applies. For example, a role can be allowed to import organizational positions while entitlement imports remain blocked. The `admin` system role always retains full access; auditor roles remain strictly read-only. Every change is recorded in the audit log.
 
 ### 15.2 Secure Exports & Formula Injection Protection
 * Exports of tickets, CMDB, and IRM data can be generated as CSV or JSON.

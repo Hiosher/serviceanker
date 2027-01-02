@@ -1216,4 +1216,10 @@ return [
         'counts_summary'          => '{active} active, {archives} archives',
         'filter_by_ref_title'     => 'Filter by this error ID',
     ],
+
+    'data' => [
+        'filter_all'           => '– All –',
+        'policy_mode_granular' => 'Granular active',
+        'policy_mode_default'  => 'Default (Domain RBAC)',
+    ],
 ];

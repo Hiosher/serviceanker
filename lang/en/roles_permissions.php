@@ -170,11 +170,22 @@ return [
 
         // Data Import & Export
         'data__templates__manage'            => 'Manage import and export templates across all domains',
+        'data__policies__manage'             => 'Manage granular target-object import, export, and template policies per role',
         'data__history__view'                => 'View import job history and audit logs',
         'data__cmdb__import'                 => 'Import configuration items and inventory data',
         'data__cmdb__export'                 => 'Export configuration items and inventory data',
+        'data__locations__import'            => 'Import hierarchical locations, buildings, floors, and rooms',
+        'data__locations__export'            => 'Export hierarchical locations, buildings, floors, and rooms',
         'data__irm__import'                  => 'Import organizational positions and entitlements (IRM)',
         'data__irm__export'                  => 'Export organizational positions and entitlements (IRM)',
+        'data__contracts__import'            => 'Import contracts and software licenses',
+        'data__contracts__export'            => 'Export contracts and software licenses',
+        'data__users__import'                => 'Import user master data and custom groups (without 4-eyes privilege escalation)',
+        'data__users__export'                => 'Export user master data and custom groups (without credentials)',
+        'data__knowledge__import'            => 'Import knowledge base articles',
+        'data__knowledge__export'            => 'Export knowledge base articles',
+        'data__service_desk__import'         => 'Import service desk master data (categories, canned responses, service centers)',
+        'data__service_desk__export'         => 'Export service desk master data (categories, canned responses, service centers)',
 
         // Reporting, CSAT, Webhooks & Audit
         'report__view'                       => 'View KPI dashboards and SLA reports',

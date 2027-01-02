@@ -12,7 +12,22 @@ declare(strict_types=1);
     <div class="page-toolbar-left">
         <?php require __DIR__ . '/partials/tabs.php'; ?>
     </div>
-    <?php if (!is_revisor() && (\App\Core\Session::hasPermission('data.cmdb.import') || \App\Core\Session::hasPermission('data.irm.import'))): ?>
+    <?php
+    $canStartNewImport = false;
+    if (!is_revisor()) {
+        if ((string) \App\Core\Session::get('role_slug', 'requester') === 'admin') {
+            $canStartNewImport = true;
+        } else {
+            foreach (\App\Enums\ImportExportDomain::allImportPermissions() as $pSlug) {
+                if (\App\Core\Session::hasPermission($pSlug)) {
+                    $canStartNewImport = true;
+                    break;
+                }
+            }
+        }
+    }
+    ?>
+    <?php if ($canStartNewImport): ?>
     <div class="page-toolbar-right action-group">
         <a href="/data/import" class="btn btn-primary btn-sm">
             <?= svg_icon('upload') ?> <?= _e('admin_templates.data.history.btn_new_import') ?>

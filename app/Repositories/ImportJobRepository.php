@@ -6,7 +6,7 @@ namespace App\Repositories;
 use App\Models\ImportJob;
 use PDO;
 
-final class ImportJobRepository
+class ImportJobRepository
 {
     public function __construct(
         private PDO $pdo
@@ -32,10 +32,16 @@ final class ImportJobRepository
 
     /**
      * @param list<string>|null $allowedDomains
+     * @param list<array{domain: string, entity_type: string}>|null $allowedEntityKeys
      * @return list<ImportJob>
      */
-    public function findAll(?string $domain = null, int $limit = 50, int $offset = 0, ?array $allowedDomains = null): array
-    {
+    public function findAll(
+        ?string $domain = null,
+        int $limit = 50,
+        int $offset = 0,
+        ?array $allowedDomains = null,
+        ?array $allowedEntityKeys = null,
+    ): array {
         $sql = "
             SELECT j.*, 
                    CONCAT(u.first_name, ' ', u.last_name) AS user_name,
@@ -47,7 +53,21 @@ final class ImportJobRepository
         ";
         $params = [];
 
-        if ($allowedDomains !== null) {
+        if ($allowedEntityKeys !== null) {
+            if ($allowedEntityKeys === []) {
+                $sql .= " AND 1 = 0";
+            } else {
+                $pairs = [];
+                foreach (array_values($allowedEntityKeys) as $idx => $pair) {
+                    $dk = ':ek_d_' . $idx;
+                    $ek = ':ek_e_' . $idx;
+                    $pairs[] = "(j.domain = {$dk} AND j.entity_type = {$ek})";
+                    $params[$dk] = $pair['domain'];
+                    $params[$ek] = $pair['entity_type'];
+                }
+                $sql .= " AND (" . implode(' OR ', $pairs) . ")";
+            }
+        } elseif ($allowedDomains !== null) {
             if ($allowedDomains === []) {
                 $sql .= " AND 1 = 0";
             } else {
@@ -83,13 +103,31 @@ final class ImportJobRepository
 
     /**
      * @param list<string>|null $allowedDomains
+     * @param list<array{domain: string, entity_type: string}>|null $allowedEntityKeys
      */
-    public function countAll(?string $domain = null, ?array $allowedDomains = null): int
-    {
+    public function countAll(
+        ?string $domain = null,
+        ?array $allowedDomains = null,
+        ?array $allowedEntityKeys = null,
+    ): int {
         $sql = "SELECT COUNT(*) FROM `import_jobs` WHERE 1=1";
         $params = [];
 
-        if ($allowedDomains !== null) {
+        if ($allowedEntityKeys !== null) {
+            if ($allowedEntityKeys === []) {
+                $sql .= " AND 1 = 0";
+            } else {
+                $pairs = [];
+                foreach (array_values($allowedEntityKeys) as $idx => $pair) {
+                    $dk = ':ek_d_' . $idx;
+                    $ek = ':ek_e_' . $idx;
+                    $pairs[] = "(domain = {$dk} AND entity_type = {$ek})";
+                    $params[$dk] = $pair['domain'];
+                    $params[$ek] = $pair['entity_type'];
+                }
+                $sql .= " AND (" . implode(' OR ', $pairs) . ")";
+            }
+        } elseif ($allowedDomains !== null) {
             if ($allowedDomains === []) {
                 $sql .= " AND 1 = 0";
             } else {

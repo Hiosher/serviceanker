@@ -185,6 +185,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── AddTicketCollaborationDto.php
 │   │   ├── AddTicketCommentDto.php
 │   │   ├── AddTicketCoRequesterDto.php
+│   │   ├── AdHocExportRequestDto.php
+│   │   ├── AdHocImportPreviewRequestDto.php
 │   │   ├── AdvanceChangePhaseDto.php
 │   │   ├── AiKbDraftResponseDto.php
 │   │   ├── AiModelDto.php
@@ -203,6 +205,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── AssignUsersToRoleDto.php
 │   │   ├── AssignUsersToRoleResultDto.php
 │   │   ├── AuditLogFilterDto.php
+│   │   ├── AutoMappingSuggestionDto.php
 │   │   ├── BareMetalPreFlightResultDto.php
 │   │   ├── BareMetalSetupConfigDto.php
 │   │   ├── BrandingSettingsDto.php
@@ -263,6 +266,7 @@ serviceanker/                       # Repository-Root
 │   │   │   └── SubmitFeedbackDto.php
 │   │   ├── CustomFieldDefinitionDto.php
 │   │   ├── CustomModePaletteDto.php
+│   │   ├── DataAccessPolicyEntryDto.php
 │   │   ├── Database/
 │   │   │   ├── DatabaseHardeningCheckItemDto.php
 │   │   │   ├── DatabaseHardeningStatusDto.php
@@ -387,6 +391,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── SubmitGateVoteDto.php
 │   │   │   ├── UpdateProcurementRequestDto.php
 │   │   │   └── UploadProcurementAttachmentDto.php
+│   │   ├── QuickInspectResultDto.php
 │   │   ├── QuickLinkCreateDto.php
 │   │   ├── QuickLinkUpdateDto.php
 │   │   ├── ReclassifyAndDeclareMajorDto.php
@@ -432,6 +437,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── SaveMonitoredServiceDto.php
 │   │   ├── SaveNotificationPreferencesDto.php
 │   │   ├── SaveOidcConfigDto.php
+│   │   ├── SaveRoleDataAccessPoliciesDto.php
 │   │   ├── SaveServiceCenterDto.php
 │   │   ├── SaveSslCertificateDto.php
 │   │   ├── SaveTicketTemplateDto.php
@@ -586,6 +592,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ContractType.php
 │   │   ├── CustomFieldType.php
 │   │   ├── DarkModeMood.php
+│   │   ├── DataAccessAction.php
 │   │   ├── DeflectionAction.php
 │   │   ├── DeflectionResultType.php
 │   │   ├── DeploymentEnvironment.php
@@ -789,6 +796,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ContractPolicyViolation.php
 │   │   ├── CustomCiType.php
 │   │   ├── CustomGroup.php
+│   │   ├── DataAccessPolicy.php
 │   │   ├── EmailNotificationTemplate.php
 │   │   ├── GdprCleanupLog.php
 │   │   ├── Holiday.php
@@ -923,6 +931,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── ContractRepository.php
 │   │   ├── CsatRepository.php
 │   │   ├── CustomGroupRepository.php
+│   │   ├── DataAccessPolicyRepository.php
 │   │   ├── EmailNotificationTemplateRepository.php
 │   │   ├── ImportExportTemplateRepository.php
 │   │   ├── ImportJobRepository.php
@@ -1034,8 +1043,10 @@ serviceanker/                       # Repository-Root
 │       ├── ContractService.php
 │       ├── CsatService.php
 │       ├── CustomGroupService.php
+│       ├── DataAccessPolicyService.php
 │       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
+│       ├── DataSampleGeneratorService.php
 │       ├── DemoModeService.php
 │       ├── DocumentationLocaleService.php
 │       ├── DocumentationVisibilityService.php
@@ -1051,8 +1062,10 @@ serviceanker/                       # Repository-Root
 │       ├── ImportExport/                   # Domänen-spezifische Import/Export-Handler
 │       │   ├── CmdbImportExportHandler.php
 │       │   ├── CsvParser.php
+│       │   ├── DomainImportExportCapabilitiesInterface.php
 │       │   ├── DomainImportExportHandlerInterface.php
 │       │   ├── ImportExportRegistry.php
+│       │   ├── ImportFieldAutoMapper.php
 │       │   ├── IrmImportExportHandler.php
 │       │   ├── JsonParser.php
 │       │   └── ValidationResultDto.php
@@ -1326,6 +1339,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 108_add_ticket_intake_snapshot.sql
 │   │   ├── 109_add_system_logs_permission.sql
 │   │   ├── 110_add_irm_queue_force_manual_ticket.sql
+│   │   ├── 111_add_data_access_policies_and_permissions.sql
 │   │   ├── mysql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1435,7 +1449,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │   │   ├── 108_add_ticket_intake_snapshot.sql
 │   │   │   ├── 109_add_system_logs_permission.sql
-│   │   │   └── 110_add_irm_queue_force_manual_ticket.sql
+│   │   │   ├── 110_add_irm_queue_force_manual_ticket.sql
+│   │   │   └── 111_add_data_access_policies_and_permissions.sql
 │   │   ├── pgsql/
 │   │   │   ├── 001_init_core_rbac_audit.sql
 │   │   │   ├── 002_create_tickets_and_comments.sql
@@ -1545,7 +1560,8 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │   │   ├── 108_add_ticket_intake_snapshot.sql
 │   │   │   ├── 109_add_system_logs_permission.sql
-│   │   │   └── 110_add_irm_queue_force_manual_ticket.sql
+│   │   │   ├── 110_add_irm_queue_force_manual_ticket.sql
+│   │   │   └── 111_add_data_access_policies_and_permissions.sql
 │   │   └── sqlsrv/
 │   │       ├── 001_init_core_rbac_audit.sql
 │   │       ├── 002_create_tickets_and_comments.sql
@@ -1655,7 +1671,8 @@ serviceanker/                       # Repository-Root
 │   │       ├── 107_add_guided_incident_intake_and_ci_routing.sql
 │   │       ├── 108_add_ticket_intake_snapshot.sql
 │   │       ├── 109_add_system_logs_permission.sql
-│   │       └── 110_add_irm_queue_force_manual_ticket.sql
+│   │       ├── 110_add_irm_queue_force_manual_ticket.sql
+│   │       └── 111_add_data_access_policies_and_permissions.sql
 │   └── seeds/                              # Initiale Stammdaten & Entwicklungs-Testdaten
 │       ├── DatabaseSeeder.php
 │       └── IrmSeeder.php
@@ -1856,6 +1873,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 131-native-diagram-renderer-and-website-integration.md
 │   │   ├── 132-access-governance-overview-and-group-navigation.md
 │   │   ├── 133-irm-business-owner-self-grant-and-soll-capture.md
+│   │   ├── 134-data-access-policies-and-quick-ux.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -1989,6 +2007,7 @@ serviceanker/                       # Repository-Root
 │   │       │   ├── cmdb_health.js
 │   │       │   ├── collision.js
 │   │       │   ├── contracts.js
+│   │       │   ├── data_management.js
 │   │       │   ├── deflection.js
 │   │       │   ├── docs.js
 │   │       │   ├── dual_list.js
@@ -2092,6 +2111,7 @@ serviceanker/                       # Repository-Root
 │       ├── CorporateDesignStudioAndBrandingTest.php
 │       ├── CsatFeedbackLoopTest.php
 │       ├── CustomCmdbDeviceTypesTest.php
+│       ├── DataAccessPoliciesAndQuickUxTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
 │       ├── DeepLinkPostLoginRedirectTest.php
 │       ├── DemoModeTest.php
@@ -2337,6 +2357,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── import_wizard.php
 │   │   ├── partials/
 │   │   │   └── tabs.php
+│   │   ├── permissions.php
 │   │   ├── templates_export.php
 │   │   ├── templates_import.php
 │   │   └── template_form.php

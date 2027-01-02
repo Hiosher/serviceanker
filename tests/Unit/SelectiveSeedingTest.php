@@ -53,7 +53,9 @@ final class SelectiveSeedingTest
         $this->assertSame(1, $mockPdo->roles['admin']['is_system'] ?? 0, 'Core-Modus: admin ist Systemrolle (is_system=1)');
         $this->assertSame('admin', $mockPdo->roles['admin']['base_role'] ?? '', 'Core-Modus: admin base_role synchronisiert');
         $this->assertSame('revisor', $mockPdo->roles['revisor']['base_role'] ?? '', 'Core-Modus: revisor base_role synchronisiert');
-        $this->assertSame(154, count($mockPdo->permissions), 'Core-Modus: Alle 154 Berechtigungen synchronisiert');
+        $this->assertSame(165, count($mockPdo->permissions), 'Core-Modus: Alle 165 Berechtigungen synchronisiert');
+        $this->assertSame(1, $mockPdo->permissions['data.policies.manage']['requires_dual_control'] ?? 0, 'Core-Modus: data.policies.manage 4AP-Flag aktiv');
+        $this->assertSame(1, $mockPdo->permissions['data.users.import']['requires_dual_control'] ?? 0, 'Core-Modus: data.users.import 4AP-Flag aktiv');
         $this->assertSame(1, $mockPdo->permissions['user.manage']['requires_dual_control'] ?? 0, 'Core-Modus: user.manage 4AP-Flag aktiv');
         $this->assertSame(1, $mockPdo->permissions['system.settings']['requires_dual_control'] ?? 0, 'Core-Modus: system.settings 4AP-Flag aktiv');
         $this->assertSame(1, $mockPdo->permissions['system.logs.view']['requires_dual_control'] ?? 0, 'Core-Modus: system.logs.view 4AP-Flag aktiv');
@@ -61,7 +63,7 @@ final class SelectiveSeedingTest
         $adminRoleId = (string) ($mockPdo->roles['admin']['id'] ?? '');
         $overridePermId = (string) ($mockPdo->permissions['approval.override']['id'] ?? '');
         $this->assertFalse(isset($mockPdo->rolePermissions[$adminRoleId . ':' . $overridePermId]), 'Core-Modus: admin erhält approval.override nicht standardmäßig');
-        $this->assertTrue(count($mockPdo->rolePermissions) >= 154, 'Core-Modus: Vollständige Rollen-Berechtigungs-Matrix verknüpft');
+        $this->assertTrue(count($mockPdo->rolePermissions) >= 165, 'Core-Modus: Vollständige Rollen-Berechtigungs-Matrix verknüpft');
 
         // 2. Benutzer: Zwei Admin-Konten ('admin' & 'admin2' für das 4-Augen-Prinzip)
         $this->assertSame(2, count($mockPdo->users), 'Core-Modus: Genau 2 Admin-Benutzer angelegt');

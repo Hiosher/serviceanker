@@ -4,13 +4,19 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ClockInterface;
+use App\DTOs\AdHocImportPreviewRequestDto;
+use App\DTOs\FieldMappingItemDto;
 use App\DTOs\ImportExecutionRequestDto;
 use App\DTOs\ImportExecutionResultDto;
 use App\DTOs\ImportPreviewRequestDto;
 use App\DTOs\ImportPreviewResultDto;
 use App\DTOs\ImportRowPreviewDto;
+use App\DTOs\QuickInspectResultDto;
 use App\DTOs\RecordAuditLogDto;
+use App\DTOs\SaveImportExportTemplateDto;
 use App\Enums\ExportFormat;
+use App\Enums\ImportExportDomain;
+use App\Enums\ImportExportType;
 use App\Enums\ImportJobStatus;
 use App\Enums\ImportMode;
 use App\Enums\ImportTransactionMode;
@@ -19,8 +25,10 @@ use App\Repositories\AuditLogRepository;
 use App\Repositories\ImportExportTemplateRepository;
 use App\Repositories\ImportJobRepository;
 use App\Services\ImportExport\CsvParser;
+use App\Services\ImportExport\DomainImportExportCapabilitiesInterface;
 use App\Services\ImportExport\DomainImportExportHandlerInterface;
 use App\Services\ImportExport\ImportExportRegistry;
+use App\Services\ImportExport\ImportFieldAutoMapper;
 use App\Services\ImportExport\JsonParser;
 use InvalidArgumentException;
 use PDO;
@@ -230,6 +238,323 @@ final class ImportService
     }
 
     // =========================================================================
+    // 1b. SCHNELL-IMPORT OHNE VORLAGE (INSPECT & AUTO-MAPPING + AD-HOC-PREVIEW, F-134)
+    // =========================================================================
+
+    public function inspectForQuickImport(
+        ImportExportDomain $domain,
+        string $entityType,
+        string $uploadedTmpPath,
+        string $originalFilename,
+        int $userId,
+    ): QuickInspectResultDto {
+        $handler = $this->registry->getHandler($domain);
+        $supported = $handler->getSupportedEntities();
+        if (!array_key_exists($entityType, $supported)) {
+            throw new InvalidArgumentException("Ungültiges Zielobjekt '{$entityType}' für Fachbereich '{$domain->value}'.");
+        }
+
+        if (!file_exists($uploadedTmpPath) || !is_readable($uploadedTmpPath)) {
+            throw new RuntimeException('Die hochgeladene Datei konnte nicht gelesen werden.');
+        }
+
+        $fileSize = (int) (@filesize($uploadedTmpPath) ?: 0);
+        if ($fileSize <= 0 || $fileSize > CsvParser::MAX_FILE_BYTES) {
+            throw new InvalidArgumentException('Import-Datei ist leer oder überschreitet das Limit von 10 MB.');
+        }
+
+        $stagingDir = $this->storageBasePath . '/staging';
+        $cutoff = time() - 7200;
+        foreach (glob($stagingDir . '/*') ?: [] as $staleFile) {
+            if (is_file($staleFile) && (@filemtime($staleFile) ?: 0) < $cutoff) {
+                @unlink($staleFile);
+            }
+        }
+
+        $ext = strtolower(pathinfo($originalFilename, PATHINFO_EXTENSION));
+        $format = $ext === 'json' ? ExportFormat::JSON : ExportFormat::CSV;
+        $safeExt = $format === ExportFormat::JSON ? 'json' : 'csv';
+
+        $stagingToken = bin2hex(random_bytes(16));
+        $stagingFile = $stagingDir . '/' . $stagingToken . '.' . $safeExt;
+        if (!copy($uploadedTmpPath, $stagingFile)) {
+            throw new RuntimeException('Konnte Datei nicht im Staging-Verzeichnis zwischenspeichern.');
+        }
+        @chmod($stagingFile, 0640);
+
+        $metaFile = $stagingDir . '/' . $stagingToken . '.meta.json';
+        try {
+            $parsed = $this->parseFile($stagingFile, $format);
+            $headers = $parsed['headers'];
+            $rawRows = $parsed['rows'];
+            if ($headers === []) {
+                throw new InvalidArgumentException('Die hochgeladene Datei enthält keine erkennbaren Spaltenüberschriften.');
+            }
+            if (count($rawRows) > 25000) {
+                throw new InvalidArgumentException('Die Import-Datei überschreitet das Zeilenlimit von 25.000 Datensätzen.');
+            }
+        } catch (Throwable $e) {
+            @unlink($stagingFile);
+            @unlink($metaFile);
+            throw $e;
+        }
+
+        file_put_contents($metaFile, json_encode([
+            'is_ad_hoc'         => true,
+            'template_id'       => 0,
+            'domain'            => $domain->value,
+            'entity_type'       => $entityType,
+            'format'            => $format->value,
+            'original_filename' => $originalFilename,
+            'extension'         => $safeExt,
+            'user_id'           => $userId,
+            'created_at'        => $this->clock->now()->format('Y-m-d H:i:s'),
+        ], JSON_THROW_ON_ERROR));
+        @chmod($metaFile, 0640);
+
+        $availableFields = $handler->getAvailableFields($entityType);
+        $aliases = $handler instanceof DomainImportExportCapabilitiesInterface
+            ? $handler->getFieldAliases($entityType)
+            : [];
+        $defaultMatchingKey = $handler instanceof DomainImportExportCapabilitiesInterface
+            ? $handler->getDefaultMatchingKey($entityType)
+            : null;
+
+        $autoMapper = new ImportFieldAutoMapper();
+        $suggestions = $autoMapper->suggestMappings($headers, $rawRows, $availableFields, $aliases);
+
+        $mappedTargets = [];
+        foreach ($suggestions as $s) {
+            if ($s->targetField !== null) {
+                $mappedTargets[$s->targetField] = true;
+            }
+        }
+
+        $suggestedMatchingKey = null;
+        if ($defaultMatchingKey !== null && isset($mappedTargets[$defaultMatchingKey])) {
+            $suggestedMatchingKey = $defaultMatchingKey;
+        } else {
+            foreach ($availableFields as $fKey => $fMeta) {
+                if (!empty($fMeta['is_identifier']) && isset($mappedTargets[$fKey])) {
+                    $suggestedMatchingKey = (string) $fKey;
+                    break;
+                }
+            }
+            if ($suggestedMatchingKey === null) {
+                $suggestedMatchingKey = $defaultMatchingKey;
+            }
+        }
+
+        return new QuickInspectResultDto(
+            stagingToken:         $stagingToken,
+            domain:               $domain,
+            entityType:           $entityType,
+            entityLabel:          $supported[$entityType],
+            format:               $format,
+            filename:             $originalFilename,
+            totalRows:            count($rawRows),
+            headers:              $headers,
+            suggestions:          $suggestions,
+            suggestedMatchingKey: $suggestedMatchingKey,
+            availableFields:      $availableFields,
+        );
+    }
+
+    public function previewAdHoc(
+        AdHocImportPreviewRequestDto $dto,
+        ?ImportExportTemplateService $templateService = null,
+    ): ImportPreviewResultDto {
+        if (!preg_match('/^[a-f0-9]{32}$/', $dto->stagingToken)) {
+            throw new RuntimeException('Ungültiger Import-Token.');
+        }
+
+        $stagingDir = $this->storageBasePath . '/staging';
+        $metaFile = $stagingDir . '/' . $dto->stagingToken . '.meta.json';
+        if (!is_file($metaFile)) {
+            throw new RuntimeException('Der Staging-Token ist ungültig oder abgelaufen. Bitte lade die Datei erneut hoch.');
+        }
+
+        $meta = json_decode((string) file_get_contents($metaFile), true);
+        if (!is_array($meta) || empty($meta['is_ad_hoc'])) {
+            throw new RuntimeException('Ungültige Staging-Metadaten für Schnell-Import.');
+        }
+        if ((int) ($meta['user_id'] ?? 0) !== $dto->userId) {
+            throw new RuntimeException('Dieser Import-Token ist nicht für deinen Benutzer autorisiert.');
+        }
+        if ((string) ($meta['domain'] ?? '') !== $dto->domain->value || (string) ($meta['entity_type'] ?? '') !== $dto->entityType) {
+            throw new RuntimeException('Fachbereich oder Zielobjekt stimmt nicht mit der hochgeladenen Datei überein.');
+        }
+
+        $ext = strtolower((string) ($meta['extension'] ?? 'csv'));
+        if (!in_array($ext, ['csv', 'json'], true)) {
+            throw new RuntimeException('Ungültige Dateierweiterung im Import-Token.');
+        }
+        $stagingFile = $stagingDir . '/' . $dto->stagingToken . '.' . $ext;
+        if (!is_file($stagingFile)) {
+            throw new RuntimeException('Quelldatei für Token nicht mehr vorhanden.');
+        }
+
+        $handler = $this->registry->getHandler($dto->domain);
+        $supported = $handler->getSupportedEntities();
+        if (!array_key_exists($dto->entityType, $supported)) {
+            throw new InvalidArgumentException("Ungültiges Zielobjekt '{$dto->entityType}' für Fachbereich '{$dto->domain->value}'.");
+        }
+        $availableFields = $handler->getAvailableFields($dto->entityType);
+
+        if ($dto->fieldMappings === []) {
+            throw new InvalidArgumentException('Bitte ordne mindestens eine Dateispalte einem Zielfeld zu.');
+        }
+        foreach ($dto->fieldMappings as $m) {
+            if (!array_key_exists($m->targetField, $availableFields)) {
+                throw new InvalidArgumentException("Ungültiges Zielfeld '{$m->targetField}' für Zielobjekt '{$dto->entityType}'.");
+            }
+        }
+        if ($dto->matchingKey !== null && $dto->matchingKey !== '' && !array_key_exists($dto->matchingKey, $availableFields)) {
+            throw new InvalidArgumentException("Ungültiger Abgleichschlüssel '{$dto->matchingKey}'.");
+        }
+
+        $format = ExportFormat::tryFrom((string) ($meta['format'] ?? 'csv')) ?? ExportFormat::CSV;
+        $originalFilename = (string) ($meta['original_filename'] ?? 'import.' . $ext);
+
+        $savedTemplateId = 0;
+        $displayTemplateName = $supported[$dto->entityType] . ' (Schnell-Import)';
+        if ($dto->saveAsTemplate && $templateService !== null) {
+            $tplName = trim((string) ($dto->templateName ?? ''));
+            if ($tplName === '') {
+                $tplName = $supported[$dto->entityType] . ' Import';
+            }
+            $savedTemplateId = $templateService->saveTemplate(new SaveImportExportTemplateDto(
+                id:             null,
+                name:           $tplName,
+                type:           ImportExportType::IMPORT,
+                domain:         $dto->domain,
+                entityType:     $dto->entityType,
+                format:         $format,
+                matchingKey:    $dto->matchingKey ?: null,
+                fieldMappings:  $dto->fieldMappings,
+                filterCriteria: null,
+                description:    $dto->templateDescription,
+                createdBy:      $dto->userId,
+            ));
+            $displayTemplateName = $tplName;
+        }
+
+        // Bindet das geprüfte Mapping serverseitig an den Staging-Token (Tamper-Schutz für execute)
+        $meta['template_id'] = $savedTemplateId;
+        $meta['is_ad_hoc'] = ($savedTemplateId === 0);
+        $meta['matching_key'] = $dto->matchingKey ?: null;
+        $meta['field_mappings'] = array_map(
+            static fn(FieldMappingItemDto $m): array => $m->toArray(),
+            $dto->fieldMappings
+        );
+        file_put_contents($metaFile, json_encode($meta, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        @chmod($metaFile, 0640);
+
+        $parsed = $this->parseFile($stagingFile, $format);
+        $headers = $parsed['headers'];
+        $rawRows = $parsed['rows'];
+
+        $this->configureHandlerActorContext($handler, $dto->userId);
+
+        $samplePreviews = [];
+        $insertCount = 0;
+        $updateCount = 0;
+        $skipCount = 0;
+        $errorCount = 0;
+
+        foreach ($rawRows as $index => $row) {
+            $rowNumber = $index + 1;
+            $mappedData = $this->applyFieldMappings($row, $dto->fieldMappings);
+
+            $valResult = $handler->validateRow(
+                $dto->entityType,
+                $mappedData,
+                $dto->matchingKey ?: null,
+                $dto->mode
+            );
+
+            if (!$valResult->isValid) {
+                $errorCount++;
+                $action = 'error';
+            } elseif ($valResult->action === 'update') {
+                $updateCount++;
+                $action = 'update';
+            } elseif ($valResult->action === 'skip') {
+                $skipCount++;
+                $action = 'skip';
+            } else {
+                $insertCount++;
+                $action = 'insert';
+            }
+
+            $shouldIncludeInPreview = ($rowNumber <= 50) || ($action === 'error' && $errorCount <= 50);
+            if ($shouldIncludeInPreview) {
+                $identifierVal = null;
+                if ($dto->matchingKey !== null && $dto->matchingKey !== '' && isset($mappedData[$dto->matchingKey])) {
+                    $identifierVal = (string) $mappedData[$dto->matchingKey];
+                }
+
+                $samplePreviews[] = new ImportRowPreviewDto(
+                    rowNumber: $rowNumber,
+                    action: $action,
+                    identifierValue: $identifierVal,
+                    mappedData: $mappedData,
+                    errors: $valResult->errors
+                );
+            }
+        }
+
+        $totalRows = count($rawRows);
+        $canExecute = false;
+        if ($totalRows > 0) {
+            $canExecute = $dto->transactionMode === ImportTransactionMode::ROLLBACK_ON_ERROR
+                ? ($errorCount === 0)
+                : (($insertCount + $updateCount) > 0);
+        }
+
+        return new ImportPreviewResultDto(
+            stagingToken: $dto->stagingToken,
+            templateId: $savedTemplateId,
+            templateName: $displayTemplateName,
+            domain: $dto->domain->value,
+            entityType: $dto->entityType,
+            filename: $originalFilename,
+            totalRows: $totalRows,
+            insertCount: $insertCount,
+            updateCount: $updateCount,
+            skipCount: $skipCount,
+            errorCount: $errorCount,
+            sampleRows: $samplePreviews,
+            fileHeaders: $headers,
+            canExecute: $canExecute,
+            mode: $dto->mode,
+            transactionMode: $dto->transactionMode,
+            isAdHoc: ($savedTemplateId === 0),
+        );
+    }
+
+    /**
+     * Liest die serverseitigen Metadaten eines Staging-Tokens ohne Konsumierung (für Controller-Rechteprüfung).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function readStagingMeta(string $stagingToken, int $userId): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{32}$/', $stagingToken)) {
+            return null;
+        }
+        $metaFile = $this->storageBasePath . '/staging/' . $stagingToken . '.meta.json';
+        if (!is_file($metaFile)) {
+            return null;
+        }
+        $meta = json_decode((string) file_get_contents($metaFile), true);
+        if (!is_array($meta) || (int) ($meta['user_id'] ?? 0) !== $userId) {
+            return null;
+        }
+        return $meta;
+    }
+
+    // =========================================================================
     // 2. IMPORT-AUSFÜHRUNG (STRIKT ATOMAR VS. BEST-EFFORT)
     // =========================================================================
 
@@ -271,13 +596,48 @@ final class ImportService
         }
 
         try {
-            $template = $this->templateRepository->findById($dto->templateId);
-            if ($template === null) {
-                throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
-            }
-            // SA-L03: Vorlagentyp strikt auf IMPORT prüfen
-            if ($template->type !== \App\Enums\ImportExportType::IMPORT) {
-                throw new InvalidArgumentException('Die gewählte Vorlage ist keine Import-Vorlage.');
+            $isAdHoc = !empty($meta['is_ad_hoc']) && $dto->templateId === 0;
+            if ($isAdHoc) {
+                $adHocDomain = ImportExportDomain::tryFrom((string) ($meta['domain'] ?? ''));
+                $adHocEntity = trim((string) ($meta['entity_type'] ?? ''));
+                $adHocFormat = ExportFormat::tryFrom((string) ($meta['format'] ?? $ext)) ?? ExportFormat::CSV;
+                $rawMetaMappings = is_array($meta['field_mappings'] ?? null) ? $meta['field_mappings'] : [];
+                $adHocMappings = [];
+                foreach ($rawMetaMappings as $item) {
+                    if (is_array($item)) {
+                        $adHocMappings[] = FieldMappingItemDto::fromArray($item);
+                    }
+                }
+                if ($adHocDomain === null || $adHocEntity === '' || $adHocMappings === []) {
+                    throw new InvalidArgumentException('Unvollständige Ad-hoc-Import-Konfiguration im Staging-Token.');
+                }
+                $nowObj = $this->clock->now();
+                $template = new ImportExportTemplate(
+                    id:             0,
+                    name:           $adHocEntity . ' (Schnell-Import)',
+                    type:           ImportExportType::IMPORT,
+                    domain:         $adHocDomain,
+                    entityType:     $adHocEntity,
+                    format:         $adHocFormat,
+                    matchingKey:    isset($meta['matching_key']) && is_string($meta['matching_key']) && trim($meta['matching_key']) !== ''
+                        ? trim($meta['matching_key'])
+                        : null,
+                    fieldMappings:  $adHocMappings,
+                    filterCriteria: null,
+                    description:    null,
+                    createdBy:      $dto->userId,
+                    createdAt:      $nowObj,
+                    updatedAt:      $nowObj,
+                );
+            } else {
+                $template = $this->templateRepository->findById($dto->templateId);
+                if ($template === null) {
+                    throw new InvalidArgumentException("Vorlage mit ID #{$dto->templateId} wurde nicht gefunden.");
+                }
+                // SA-L03: Vorlagentyp strikt auf IMPORT prüfen
+                if ($template->type !== \App\Enums\ImportExportType::IMPORT) {
+                    throw new InvalidArgumentException('Die gewählte Vorlage ist keine Import-Vorlage.');
+                }
             }
 
             $fileHash = hash_file('sha256', $stagingFile);
@@ -306,7 +666,7 @@ final class ImportService
 
             // Job initial in DB registrieren
             $jobId = $this->jobRepository->insert([
-                'template_id'       => $template->id,
+                'template_id'       => $template->id > 0 ? $template->id : null,
                 'domain'            => $template->domain->value,
                 'entity_type'       => $template->entityType,
                 'mode'              => $dto->mode->value,

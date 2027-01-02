@@ -92,6 +92,7 @@ return [
         'export_templates'         => 'Export Templates',
         'export'                   => 'Export',
         'data_history'             => 'History & Logs',
+        'data_permissions'         => 'Permissions',
         'service_centers'          => 'Service Centers',
         'incident_intake_areas'    => 'Incident Intake Areas',
         'categories'               => 'Categories',

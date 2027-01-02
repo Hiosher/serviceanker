@@ -90,6 +90,9 @@ $canManage = \App\Core\Session::hasPermission('data.templates.manage')
                                     <?= _e('admin_templates.data.templates_import.mappings_count', ['count' => count($tpl->fieldMappings)]) ?>
                                 </td>
                                 <td class="text-right cell-nowrap">
+                                    <a href="/data/sample?template_id=<?= (int) $tpl->id ?>" class="btn btn-sm btn-ghost" title="<?= _e('admin_templates.data.quick.btn_download_sample') ?>">
+                                        <?= svg_icon('download') ?>
+                                    </a>
                                     <a href="/data/import?template_id=<?= (int) $tpl->id ?>" class="btn btn-sm btn-outline" title="<?= _e('admin_templates.data.templates_import.btn_import_title') ?>">
                                         <?= svg_icon('upload') ?> <?= _e('admin_templates.data.templates_import.btn_import') ?>
                                     </a>
