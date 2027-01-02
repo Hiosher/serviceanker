@@ -8,6 +8,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+---
+
+## [1.8.1] – 2027-01-02
+
 ### Behoben
 - **Online-Update-Prüfung (`SystemUpdateApiController`, `public/assets/js/modules/admin_settings.js`):** Korrigiert den Methodenaufruf `RateLimiter::consume()` auf die reale Methode `RateLimiter::attempt('admin_system_update_check', ...)` (behebt HTTP 500 bei `POST /api/admin/system/update-check`), vereinheitlicht das JSON-Fehler-Envelope (`error: { code, message }`) und liest strukturierte Fehlermeldungen in `admin_settings.js` sauber über `payload.error.message` aus (kein `[object Object]` im Fehler-Toast).
 
@@ -615,7 +619,8 @@ Erstes öffentliches Open-Source-Release von **ServiceAnker** unter der **GNU Af
 - **Kommunikation, Wissen & On-Premise KI:** Multi-Postfach-IMAP/MS-Graph-Ingest, asynchrone SMTP-Queue, Webhooks, Statusseite, Wissensdatenbank mit Ticket-Deflection, CSAT-Umfragen und optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop).
 - **Betrieb & Dokumentation:** Zero-Touch Docker-Deployment (`deploy.sh`, `deploy.ps1`, `deploy.bat`), Bare-Metal-Installationsassistent (`cli/setup_baremetal.php`), modulare Feature-Toggles, komplettes Admin-/Benutzer-/Technik-Handbuch-Ökosystem und automatisierte Documentation-as-Code-Prüfung (`php bin/verify_docs.php`).
 
-[Unreleased]: https://github.com/Hiosher/serviceanker/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/Hiosher/serviceanker/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/Hiosher/serviceanker/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/Hiosher/serviceanker/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Hiosher/serviceanker/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/Hiosher/serviceanker/compare/v1.6.1...v1.6.2

@@ -1,6 +1,6 @@
 # ServiceAnker – Permissions & Roles Reference (RBAC Guide)
 
-> **Version:** 1.8.0  
+> **Version:** 1.8.1  
 > **Target Audience:** System Administrators, Security Officers, Auditors (Revisors) & Developers  
 > **Scope:** RBAC permission model (140 active permissions across 22 functional modules, 7 ITIL base types & dual-control governance)  
 > **Related Documents:** [Complete Technical Documentation](TECHNICAL_DOCUMENTATION.md) · [Administrator Manual](ADMIN_MANUAL.md) · [User Manual](USER_MANUAL.md) · [Security & Hardening Guide](hardening.md)
