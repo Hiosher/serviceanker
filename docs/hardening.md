@@ -1,6 +1,6 @@
 # Härtung: PHP, Apache, IIS & Docker
 
-> **Version:** 1.6.2  
+> **Version:** 1.7.0  
 > **Zielgruppe:** Systemadministratoren, IT-Sicherheitsbeauftragte, DevOps-Ingenieure & Revisoren  
 > **Gültigkeitsbereich:** Produktions-Härtung für Docker, Linux (Apache/Nginx), Windows Server (IIS/PHP-FastCGI), Datenbanken & Transport-/Session-Sicherheit  
 > **Verwandte Dokumente:** [Administrator-Handbuch](ADMIN_MANUAL.md) · [Technische Gesamtdokumentation](TECHNICAL_DOCUMENTATION.md) · [Berechtigungs- & Rollenreferenz](PERMISSIONS.md)

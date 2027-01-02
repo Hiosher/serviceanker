@@ -62,7 +62,7 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
-    <p>Organigramm, Stellenprofile &amp; JML-Workflows (Mover/Leaver), anwendungsbezogene Sollkonzepte, Soll-/Ist-Abgleich (Delta- &amp; Wildwuchs-Erkennung), empfängergeführte Berechtigungsanträge, integrierter ServiceAnker-Konnektor mit 4AP-Brücke &amp; Live-Ist-Snapshot, turnusgesteuerte &amp; zweistufige Kombi-Rezertifizierung, LDAP- &amp; Webhook-Provisionierung sowie SCIM 2.0.</p>
+    <p>Organigramm, Stellenprofile &amp; JML-Workflows (Mover/Leaver), anwendungsbezogene Sollkonzepte, Soll-/Ist-Abgleich (Delta- &amp; Wildwuchs-Erkennung), empfängergeführte Berechtigungsanträge, zentral steuerbare Fachverantwortlichen-Selbstvergabe mit erzwungenem manuellem Berechtigungsauftrag, integrierter ServiceAnker-Konnektor mit 4AP-Brücke &amp; Live-Ist-Snapshot, turnusgesteuerte &amp; zweistufige Kombi-Rezertifizierung inkl. Soll-Soll-Nachdokumentation, LDAP- &amp; Webhook-Provisionierung sowie SCIM 2.0.</p>
   </div>
   <div class="sa-card">
     <h3>Anwendungsbeschaffung &amp; Governance</h3>
@@ -74,11 +74,11 @@ Alle Fachbereiche lassen sich einzeln über Feature-Toggles (Admin-Oberfläche m
   </div>
   <div class="sa-card">
     <h3>Sicherheit, Audit &amp; Compliance</h3>
-    <p>Feingranulares RBAC inkl. Read-Only-Revisor &amp; Evidence-Hub, revisionssicherer Append-Only Audit-Trail, technisches 4-Augen-Prinzip mit Selbstfreigabesperre, LDAP/AD, OIDC-SSO, TOTP-MFA, AES-256-GCM Secrets-at-Rest, Lazy Sessions &amp; granulare API-Scopes, Web-GUI-System-Log-Viewer (4AP), Dual-Mode Corporate-Design-Studio &amp; White-Labeling, automatische Log-Rotation, Read-Only-Härtungsdiagnose und DSGVO-Pseudonymisierung.</p>
+    <p>Feingranulares RBAC inkl. Read-Only-Revisor &amp; Evidence-Hub, zentrale Zugriffs- &amp; Organisations-Governance-Übersicht (360°-Benutzer-Inspektor, Impact-Analyse &amp; Konflikt-Checks), eigenständige Gruppenverwaltung &amp; Mehrfach-Rollenzuweisung, revisionssicherer Append-Only Audit-Trail, technisches 4-Augen-Prinzip mit Selbstfreigabesperre, LDAP/AD, OIDC-SSO, TOTP-MFA, AES-256-GCM Secrets-at-Rest, Lazy Sessions &amp; granulare API-Scopes, Web-GUI-System-Log-Viewer (4AP), Dual-Mode Corporate-Design-Studio &amp; White-Labeling, automatische Log-Rotation, Read-Only-Härtungsdiagnose und DSGVO-Pseudonymisierung.</p>
   </div>
   <div class="sa-card">
-    <h3>Zero-Dependency &amp; Multi-DBMS</h3>
-    <p>Kein Framework-Ballast, kein <code>vendor/</code>, kein <code>node_modules/</code>, keine externen CDNs – inklusive dynamischer SVG-Diagramme und verbindlicher SemVer-2.0.0-/Public-API-Policy, 100 % offline- und air-gapped-fähig. Eine einheitliche Codebasis für MySQL/MariaDB, PostgreSQL und Microsoft SQL Server.</p>
+    <h3>Zero-Dependency, Multi-DBMS &amp; Datenpakete</h3>
+    <p>Kein Framework-Ballast, kein <code>vendor/</code>, kein <code>node_modules/</code>, keine externen CDNs – inklusive dynamischer SVG-Diagramme, verbindlicher SemVer-2.0.0-/Public-API-Policy sowie fachbereichsübergreifendem Import/Export über alle 7 Domänen (16 Zielobjekte) mit granularen Zielobjekt-Berechtigungen, 1-Klick-Musterdateien und portablen ZIP-/JSON-Datenpaketen. Eine einheitliche, 100 % offline-fähige Codebasis für MySQL/MariaDB, PostgreSQL und Microsoft SQL Server.</p>
   </div>
 </div>
 

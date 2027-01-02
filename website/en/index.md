@@ -61,7 +61,7 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>Identity &amp; Rights Management (IRM)</h3>
-    <p>Org chart, job positions &amp; JML workflows (Mover/Leaver), target permission blueprints, target-vs-actual reconciliation, recipient-first access requests, built-in ServiceAnker connector with 4-eyes bridge &amp; live actual snapshot, scheduled &amp; two-phase combined recertification campaigns, LDAP &amp; webhook provisioning, and SCIM 2.0 API.</p>
+    <p>Org chart, job positions &amp; JML workflows (Mover/Leaver), target permission blueprints, target-vs-actual reconciliation, recipient-first access requests, centrally controllable business-owner self-grant with forced manual fulfillment tickets, built-in ServiceAnker connector with 4-eyes bridge &amp; live actual snapshot, scheduled &amp; two-phase combined recertification campaigns with Soll-Soll capture, LDAP &amp; webhook provisioning, and SCIM 2.0 API.</p>
   </div>
   <div class="sa-card">
     <h3>Application Procurement</h3>
@@ -73,11 +73,11 @@ Every functional domain can be enabled or disabled individually via feature togg
   </div>
   <div class="sa-card">
     <h3>Security, Audit &amp; Compliance</h3>
-    <p>Fine-grained RBAC including read-only Auditor &amp; Evidence Hub, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, lazy sessions &amp; granular machine API scopes, Web GUI system log viewer (4-eyes), dual-mode Corporate Design Studio &amp; white-labeling, automatic log rotation, read-only hardening diagnostics, and GDPR anonymization.</p>
+    <p>Fine-grained RBAC including read-only Auditor &amp; Evidence Hub, central Access &amp; Organization Governance Overview (360° user inspector, impact analysis &amp; conflict diagnostics), standalone custom groups &amp; bulk role assignment, append-only audit trail (<code>TIMESTAMP(3)</code>), dual control (4-eyes principle) with self-approval prevention, LDAP/AD, OIDC SSO, TOTP MFA, AES-256-GCM secrets-at-rest, lazy sessions &amp; granular machine API scopes, Web GUI system log viewer (4-eyes), dual-mode Corporate Design Studio &amp; white-labeling, automatic log rotation, read-only hardening diagnostics, and GDPR anonymization.</p>
   </div>
   <div class="sa-card">
-    <h3>Zero-Dependency, Multi-DBMS &amp; i18n</h3>
-    <p>Zero external frameworks, no <code>vendor/</code>, no <code>node_modules/</code>, no external CDNs — including dynamic SVG diagrams and a binding SemVer 2.0.0 / Public API policy, fully air-gapped ready. One portable codebase for MySQL/MariaDB, PostgreSQL, and MS SQL Server with native German &amp; English UI, emails, exports, AI prompts, and manuals.</p>
+    <h3>Zero-Dependency, Multi-DBMS &amp; Data Packages</h3>
+    <p>Zero external frameworks, no <code>vendor/</code>, no <code>node_modules/</code>, no external CDNs — including dynamic SVG diagrams, a binding SemVer 2.0.0 / Public API policy, and cross-domain Import/Export across all 7 domains (16 target entities) with granular target-object permissions, 1-click samples, and portable ZIP/JSON data packages. One fully air-gapped-ready codebase for MySQL/MariaDB, PostgreSQL, and MS SQL Server with native German &amp; English UI, emails, exports, AI prompts, and manuals.</p>
   </div>
 </div>
 
