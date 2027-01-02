@@ -602,9 +602,13 @@ final class SecurityAuditPhase4Wave2Test
         $this->assertTrue(str_contains($pdo->executed[0]['sql'], 'AND 1 = 0'), 'SA-H07: Leere allowedDomains erzwingen Fail-Closed 1 = 0');
 
         $ctrlSrc = (string) file_get_contents($this->rootDir . '/app/Controllers/DataManagementController.php');
-        $this->assertTrue(str_contains($ctrlSrc, '$this->assertCanAccessHistoryDomain($request, $job->domain);'), 'SA-H07: downloadSourceFile & downloadErrorFile prüfen Domänenberechtigung');
+        $this->assertTrue(str_contains($ctrlSrc, '$this->assertCanAccessHistoryDomain($request, $job->domain, $job->entityType);'), 'SA-H07: downloadSourceFile & downloadErrorFile prüfen Domänen- und Zielobjektberechtigung');
         $apiSrc = (string) file_get_contents($this->rootDir . '/app/Controllers/Api/DataManagementApiController.php');
-        $this->assertTrue(str_contains($apiSrc, '$this->canAccessDomain($domain)'), 'SA-H07: DataManagementApiController prüft Domänenberechtigung');
+        $this->assertTrue(
+            str_contains($apiSrc, '$this->canAccessEntity($domain, $entityType, $action)')
+            && str_contains($apiSrc, 'getAllowedEntitiesForCurrentUser($domain, $action)'),
+            'SA-H07: DataManagementApiController prüft Domänen- und Zielobjektberechtigung'
+        );
     }
 
     private function testSaH08IrmImportPrivilegeAndIntegrityHardening(): void

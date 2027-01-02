@@ -28,6 +28,7 @@ final readonly class ImportPreviewResultDto
         public array $fileHeaders,
         public bool $canExecute,
         public ImportMode $mode,
-        public ImportTransactionMode $transactionMode
+        public ImportTransactionMode $transactionMode,
+        public bool $isAdHoc = false
     ) {}
 }

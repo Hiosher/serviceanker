@@ -131,6 +131,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     ) {
         importModule('./modules/cmdb_assets.js').then((m) => m.initCmdbAndAssets());
     }
+    if (document.querySelector('[data-data-mgmt-root="true"]')) {
+        importModule('./modules/data_management.js').then((m) => m.initDataManagement());
+    }
     if (document.querySelector('[data-cmdb-health-root="true"]')) {
         importModule('./modules/cmdb_health.js').then((m) => m.initCmdbHealth());
     }

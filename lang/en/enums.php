@@ -457,10 +457,20 @@ return [
     ],
     'import_export_domain' => [
         'label' => [
-            'cmdb'      => 'Inventory (CMDB)',
-            'irm'       => 'Identity & Rights (IRM)',
-            'knowledge' => 'Knowledge Base',
-            'users'     => 'Users & Accounts',
+            'cmdb'         => 'Inventory (CMDB)',
+            'locations'    => 'Locations & Rooms',
+            'irm'          => 'Identity & Rights (IRM)',
+            'contracts'    => 'Contracts & Licenses',
+            'users'        => 'Users & Groups',
+            'knowledge'    => 'Knowledge Base',
+            'service_desk' => 'Service Desk Master Data',
+        ],
+    ],
+    'data_access_action' => [
+        'label' => [
+            'import'           => 'Import',
+            'export'           => 'Export',
+            'manage_templates' => 'Manage Templates',
         ],
     ],
     'import_export_type' => [

@@ -134,6 +134,7 @@ final class DatabaseMigrationService
         'category_service_centers',
         'import_export_templates',
         'import_jobs',
+        'data_access_policies',
         'contracts',
         'contract_asset_links',
         'contract_attachments',

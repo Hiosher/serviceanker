@@ -53,4 +53,20 @@ final class ImportExportRegistry
     {
         return $this->handlers;
     }
+
+    /**
+     * Liefert ausschließlich die aktuell in der Registry registrierten Fachbereiche (F-134).
+     *
+     * @return list<ImportExportDomain>
+     */
+    public function getRegisteredDomains(): array
+    {
+        $domains = [];
+        foreach (ImportExportDomain::cases() as $domain) {
+            if (isset($this->handlers[$domain->value])) {
+                $domains[] = $domain;
+            }
+        }
+        return $domains;
+    }
 }

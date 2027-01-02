@@ -347,16 +347,27 @@ Steuert das Enterprise Identity Governance & Administration Modul (`F-014` & `F-
 
 ### 4.14 Modul `data` – Konfigurierbares Daten-Import- & Export-Modul
 
-Steuert den generischen Massen-Datenimport und -export (`F-017`) mit Feld-Mapping, Dry-Run-Vorschau und Transaktionssteuerung.
+Steuert den generischen Massen-Datenimport und -export (`F-017`, `F-134`) mit hybrider Berechtigungssteuerung (Domain-RBAC + granulare Zielobjekt-Matrix unter `/data/permissions`), Schnell-Import mit Spalten-Auto-Mapping, Schnell-Export inkl. Filtern, 1-Klick-Musterdateien, Dry-Run-Vorschau und Transaktionssteuerung.
 
 | Berechtigungs-Slug | Offizielle Kurzbeschreibung | Detaillierter Zweck & Technische Wirkung | Standard-Rollen |
 | :--- | :--- | :--- | :--- |
-| **`data.templates.manage`** | Import- und Export-Vorlagen für alle Bereiche verwalten | Erlaubt das Anlegen, Bearbeiten und Löschen wiederverwendbarer Spalten-Mapping- und Transformations-Vorlagen unter `/data/templates/import`, `/data/templates/export`, `/data/templates/create` und `POST /data/templates`. | `admin` |
-| **`data.history.view`** | Verlauf und Prüfprotokolle aller Datenimporte einsehen | Erlaubt den Zugriff auf das revisionssichere Import-Archiv (`/data/history`), inklusive Download der eingespielten Original-Quelldatei (`/data/history/{id}/source`) sowie des detaillierten Zeilen-Fehlerprotokolls (`/data/history/{id}/errors`). | `teamlead`, `revisor`, `admin` |
-| **`data.cmdb.import`** | Configuration Items und Inventardaten importieren | Berechtigt im Import-Assistenten (`/data/import`, `POST /data/import/preview`, `POST /data/import/execute`) zum Massenimport und Update von CMDB-Assets aus CSV-/JSON-Dateien. | `admin` |
-| **`data.cmdb.export`** | Configuration Items und Inventardaten exportieren | Berechtigt im Export-Center (`/data/export`, `POST /data/export/download`) zum strukturierten Export von CMDB-Inventardaten nach frei wählbaren Vorlagen. | `teamlead`, `admin` |
-| **`data.irm.import`** | Stellen und Berechtigungen (IRM) importieren | Berechtigt im Import-Assistenten (`/data/import`) zum Massenimport von organisatorischen Stellen, Berechtigungsprofilen und Zuordnungen für das IRM-Modul. | `admin` |
+| **`data.templates.manage`** | Import- und Export-Vorlagen für alle Bereiche verwalten | Erlaubt das Anlegen, Bearbeiten und Löschen wiederverwendbarer Spalten-Mapping- und Filter-Vorlagen unter `/data/templates/*` und `POST /data/templates` für die jeweils freigegebenen Fachbereiche und Zielobjekte. | `admin` |
+| **`data.policies.manage`** *(4AP)* | Granulare Zielobjekt-Berechtigungsmatrix für Import, Export und Vorlagen je Rolle verwalten | Ermöglicht das Konfigurieren und Zurücksetzen zielobjektfeiner Import-, Export- und Vorlagen-Freigaben je Rolle unter `/data/permissions` (`POST /data/permissions`, `POST /data/permissions/reset`). Unterliegt standardmäßig dem Vier-Augen-Prinzip. | `admin` |
+| **`data.history.view`** | Verlauf und Prüfprotokolle aller Datenimporte einsehen | Erlaubt den Zugriff auf das revisionssichere Import-Archiv (`/data/history`), inklusive Download der eingespielten Original-Quelldatei (`/data/history/{id}/source`) sowie des detaillierten Zeilen-Fehlerprotokolls (`/data/history/{id}/errors`), gefiltert nach den erlaubten Fachbereichen und Zielobjekten (Revisoren erhalten zusätzlich Leseansicht auf `/data/permissions`). | `teamlead`, `revisor`, `asset_manager`, `admin` |
+| **`data.cmdb.import`** | Configuration Items und Inventardaten importieren | Berechtigt im Import-Assistenten (`/data/import`, inkl. Schnell-Import & Musterdatei) zum Massenimport und Update von CMDB-Objekten aus CSV-/JSON-Dateien (optional weiter einschränkbar je Zielobjekt via `/data/permissions`). | `asset_manager`, `admin` |
+| **`data.cmdb.export`** | Configuration Items und Inventardaten exportieren | Berechtigt im Export-Center (`/data/export`, inkl. Schnell-Export & Filter) zum strukturierten Export von CMDB-Inventardaten. | `teamlead`, `asset_manager`, `admin` |
+| **`data.locations.import`** | Hierarchische Standorte, Gebäude, Etagen und Räume importieren | Berechtigt zum Massenimport und Update hierarchischer Standorte im Fachbereich *Standorte & Räume* (optional je Zielobjekt steuerbar via `/data/permissions`). | `asset_manager`, `admin` |
+| **`data.locations.export`** | Hierarchische Standorte, Gebäude, Etagen und Räume exportieren | Berechtigt zum strukturierten Export der Standort-Hierarchie im Export-Center. | `teamlead`, `asset_manager`, `admin` |
+| **`data.irm.import`** | Stellen und Berechtigungen (IRM) importieren | Berechtigt im Import-Assistenten (`/data/import`) zum Massenimport von organisatorischen Stellen, Berechtigungsprofilen und Zuordnungen für das IRM-Modul (zielobjektfein trennbar via `/data/permissions`). | `admin` |
 | **`data.irm.export`** | Stellen und Berechtigungen (IRM) exportieren | Berechtigt im Export-Center (`/data/export`) zum Export von IRM-Stellenplänen, Soll-Matrizen und Berechtigungszuweisungen. | `teamlead`, `admin` |
+| **`data.contracts.import`** | Verträge und Software-Lizenzen importieren | Berechtigt zum Massenimport und Update von IT-Verträgen und Software-Lizenzen im Fachbereich *Verträge & Lizenzen*. | `asset_manager`, `admin` |
+| **`data.contracts.export`** | Verträge und Software-Lizenzen exportieren | Berechtigt zum strukturierten Export von Verträgen und Software-Lizenzen. | `teamlead`, `asset_manager`, `admin` |
+| **`data.users.import`** *(4AP)* | Benutzer-Stammdaten und benutzerdefinierte Gruppen importieren | Berechtigt zum Massenimport von Benutzer-Stammdaten und benutzerdefinierten Gruppen (stets ohne Passwort-Übernahme und ohne 4-Augen-Privilegieneskalation). Unterliegt standardmäßig dem Vier-Augen-Prinzip. | `admin` |
+| **`data.users.export`** | Benutzer-Stammdaten und benutzerdefinierte Gruppen exportieren | Berechtigt zum Export von Benutzer-Stammdaten und Gruppenmitgliedschaften (ohne Passwort-Hashes oder MFA-Secrets). | `admin` |
+| **`data.knowledge.import`** | Wissensdatenbank-Artikel importieren | Berechtigt zum Massenimport und Update von Wissensdatenbank-Artikeln. | `admin` |
+| **`data.knowledge.export`** | Wissensdatenbank-Artikel exportieren | Berechtigt zum strukturierten Export von Wissensdatenbank-Artikeln. | `teamlead`, `admin` |
+| **`data.service_desk.import`** | Service-Desk-Stammdaten importieren | Berechtigt zum Massenimport von Ticket-Kategorien, Textbausteinen und Service-Center-Stammdaten. | `admin` |
+| **`data.service_desk.export`** | Service-Desk-Stammdaten exportieren | Berechtigt zum strukturierten Export von Service-Desk-Stammdaten. | `admin` |
 
 ---
 
@@ -547,10 +558,21 @@ Die folgende Matrix zeigt für alle **139 aktiven Berechtigungen** die ausgelief
 | 35 | `csat.view` | `audit` | – | – | ✅ | – | 📖 | – | ✅ |
 | 36 | `data.cmdb.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
 | 37 | `data.cmdb.import` | `data` | – | – | – | – | – | ✅ | ✅ |
-| 38 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | ✅ | ✅ |
-| 39 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
-| 40 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
-| 41 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
+| 38 | `data.contracts.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
+| 39 | `data.contracts.import` | `data` | – | – | – | – | – | ✅ | ✅ |
+| 40 | `data.history.view` | `data` | – | – | ✅ | – | 📖 | ✅ | ✅ |
+| 41 | `data.irm.export` | `data` | – | – | ✅ | – | – | – | ✅ |
+| 42 | `data.irm.import` | `data` | – | – | – | – | – | – | ✅ |
+| 43 | `data.knowledge.export` | `data` | – | – | ✅ | – | – | – | ✅ |
+| 44 | `data.knowledge.import` | `data` | – | – | – | – | – | – | ✅ |
+| 45 | `data.locations.export` | `data` | – | – | ✅ | – | – | ✅ | ✅ |
+| 46 | `data.locations.import` | `data` | – | – | – | – | – | ✅ | ✅ |
+| 47 | `data.policies.manage` | `data` | – | – | – | – | – | – | ✅ |
+| 48 | `data.service_desk.export` | `data` | – | – | – | – | – | – | ✅ |
+| 49 | `data.service_desk.import` | `data` | – | – | – | – | – | – | ✅ |
+| 50 | `data.templates.manage` | `data` | – | – | – | – | – | – | ✅ |
+| 51 | `data.users.export` | `data` | – | – | – | – | – | – | ✅ |
+| 52 | `data.users.import` | `data` | – | – | – | – | – | – | ✅ |
 | 42 | `deflection.use` | `deflection` | ✅ | ✅ | ✅ | ✅ | 📖 | ✅ | ✅ |
 | 43 | `deflection.view` | `deflection` | – | – | ✅ | – | 📖 | – | ✅ |
 | 44 | `gdpr.execute` | `admin` | – | – | – | – | – | – | ✅ |

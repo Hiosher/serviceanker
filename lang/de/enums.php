@@ -457,10 +457,20 @@ return [
     ],
     'import_export_domain' => [
         'label' => [
-            'cmdb' => 'Inventar (CMDB)',
-            'irm' => 'Identitäten & Berechtigungen (IRM)',
-            'knowledge' => 'Wissensdatenbank (Knowledge)',
-            'users' => 'Benutzer & Konten',
+            'cmdb'         => 'Inventar (CMDB)',
+            'locations'    => 'Standorte & Räume',
+            'irm'          => 'Identitäten & Berechtigungen (IRM)',
+            'contracts'    => 'Verträge & Lizenzen',
+            'users'        => 'Benutzer & Gruppen',
+            'knowledge'    => 'Wissensdatenbank (Knowledge)',
+            'service_desk' => 'Service-Desk-Stammdaten',
+        ],
+    ],
+    'data_access_action' => [
+        'label' => [
+            'import'           => 'Import',
+            'export'           => 'Export',
+            'manage_templates' => 'Vorlagen verwalten',
         ],
     ],
     'import_export_type' => [

@@ -722,7 +722,12 @@ $router->post('/irm/queue/{id}/convert-manual', [\App\Controllers\Irm\Provisioni
 $router->post('/irm/queue/{id}/reset-stuck', [\App\Controllers\Irm\ProvisioningQueueController::class, 'resetStuck'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 $router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 
-// F-017: Konfigurierbares Import- & Export-Modul (Datenverwaltung)
+// F-017 & F-134: Konfigurierbares Import- & Export-Modul (Datenverwaltung, Zielobjekt-Policies & Quick-UX)
+$dataImportPerms = 'can:' . implode(',', \App\Enums\ImportExportDomain::allImportPermissions());
+$dataExportPerms = 'can:' . implode(',', \App\Enums\ImportExportDomain::allExportPermissions());
+$dataSamplePerms = 'can:' . implode(',', array_merge(\App\Enums\ImportExportDomain::allImportPermissions(), ['data.templates.manage']));
+$dataApiPerms = 'can:' . implode(',', array_merge(\App\Enums\ImportExportDomain::allDomainPermissions(), ['data.templates.manage', 'data.policies.manage']));
+
 $router->get('/data', [DataManagementController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/data/templates/import', [DataManagementController::class, 'importTemplates'], [AuthMiddleware::class, 'can:data.templates.manage']);
 $router->get('/data/templates/export', [DataManagementController::class, 'exportTemplates'], [AuthMiddleware::class, 'can:data.templates.manage']);
@@ -731,20 +736,30 @@ $router->get('/data/templates/{id}/edit', [DataManagementController::class, 'edi
 $router->post('/data/templates', [DataManagementController::class, 'saveTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
 $router->post('/data/templates/{id}/delete', [DataManagementController::class, 'deleteTemplate'], [AuthMiddleware::class, 'can:data.templates.manage']);
 
-$router->get('/data/import', [DataManagementController::class, 'importWizard'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import']);
-$router->post('/data/import/preview', [DataManagementController::class, 'previewImport'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import']);
-$router->post('/data/import/execute', [DataManagementController::class, 'executeImport'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import']);
+$router->get('/data/sample', [DataManagementController::class, 'downloadSample'], [AuthMiddleware::class, $dataSamplePerms]);
 
-$router->get('/data/export', [DataManagementController::class, 'exportIndex'], [AuthMiddleware::class, 'can:data.cmdb.export,data.irm.export']);
-$router->post('/data/export/download', [DataManagementController::class, 'downloadExport'], [AuthMiddleware::class, 'can:data.cmdb.export,data.irm.export']);
+$router->get('/data/import', [DataManagementController::class, 'importWizard'], [AuthMiddleware::class, $dataImportPerms]);
+$router->post('/data/import/preview', [DataManagementController::class, 'previewImport'], [AuthMiddleware::class, $dataImportPerms]);
+$router->post('/data/import/quick-inspect', [DataManagementController::class, 'quickInspectImport'], [AuthMiddleware::class, $dataImportPerms]);
+$router->post('/data/import/quick-preview', [DataManagementController::class, 'quickPreviewImport'], [AuthMiddleware::class, $dataImportPerms]);
+$router->post('/data/import/execute', [DataManagementController::class, 'executeImport'], [AuthMiddleware::class, $dataImportPerms]);
+
+$router->get('/data/export', [DataManagementController::class, 'exportIndex'], [AuthMiddleware::class, $dataExportPerms]);
+$router->post('/data/export/download', [DataManagementController::class, 'downloadExport'], [AuthMiddleware::class, $dataExportPerms]);
+$router->post('/data/export/quick-download', [DataManagementController::class, 'quickDownloadExport'], [AuthMiddleware::class, $dataExportPerms]);
 
 $router->get('/data/history', [DataManagementController::class, 'history'], [AuthMiddleware::class, 'can:data.history.view']);
 $router->get('/data/history/{id}/source', [DataManagementController::class, 'downloadSourceFile'], [AuthMiddleware::class, 'can:data.history.view']);
 $router->get('/data/history/{id}/errors', [DataManagementController::class, 'downloadErrorFile'], [AuthMiddleware::class, 'can:data.history.view']);
 
-// API-Endpunkte für dynamische Schemata & Vorlagen
-$router->get('/api/data/fields', [DataManagementApiController::class, 'fields'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import,data.cmdb.export,data.irm.export,data.templates.manage']);
-$router->get('/api/data/entities', [DataManagementApiController::class, 'entities'], [AuthMiddleware::class, 'can:data.cmdb.import,data.irm.import,data.cmdb.export,data.irm.export,data.templates.manage']);
+$router->get('/data/permissions', [DataManagementController::class, 'permissions'], [AuthMiddleware::class, 'can:data.policies.manage,data.history.view']);
+$router->post('/data/permissions', [DataManagementController::class, 'savePermissions'], [AuthMiddleware::class, 'can:data.policies.manage']);
+$router->post('/data/permissions/reset', [DataManagementController::class, 'resetPermissions'], [AuthMiddleware::class, 'can:data.policies.manage']);
+
+// API-Endpunkte für dynamische Schemata, Filter & Vorlagen
+$router->get('/api/data/fields', [DataManagementApiController::class, 'fields'], [AuthMiddleware::class, $dataApiPerms]);
+$router->get('/api/data/entities', [DataManagementApiController::class, 'entities'], [AuthMiddleware::class, $dataApiPerms]);
+$router->get('/api/data/template-meta', [DataManagementApiController::class, 'templateMeta'], [AuthMiddleware::class, $dataApiPerms]);
 
 // F-035 & F-110: IT-Vertragsmanagement, Vertragsdokumente, Contract Health & Software-Lizenz-Compliance (SAM)
 $router->get('/contracts', [ContractController::class, 'index'], [AuthMiddleware::class, 'can:contract.view', 'module:contract_and_license_management']);

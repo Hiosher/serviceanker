@@ -22,7 +22,7 @@ use PDO;
  * (JSON-Pfad `$.serial_number`), löst Benutzerreferenzen über `owner_email` auf und protokolliert
  * jede eingefügte oder aktualisierte Zeile im Audit-Trail.
  */
-final class CmdbImportExportHandler implements DomainImportExportHandlerInterface
+final class CmdbImportExportHandler implements DomainImportExportHandlerInterface, DomainImportExportCapabilitiesInterface
 {
     private CmdbNumberingService $numberingService;
 
@@ -429,11 +429,20 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
 
         if (!empty($filters['type'])) {
             $sql .= " AND ci.type = :type";
-            $params[':type'] = $filters['type'];
+            $params[':type'] = trim((string) $filters['type']);
         }
         if (!empty($filters['status'])) {
             $sql .= " AND ci.status = :status";
-            $params[':status'] = $filters['status'];
+            $params[':status'] = trim((string) $filters['status']);
+        }
+        if (!empty($filters['search'])) {
+            $needle = '%' . strtr(trim((string) $filters['search']), ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $sql .= " AND (ci.name LIKE :q1 ESCAPE '!' OR ci.ci_number LIKE :q2 ESCAPE '!' OR ci.asset_tag LIKE :q3 ESCAPE '!' OR ci.ip_address LIKE :q4 ESCAPE '!' OR ci.location LIKE :q5 ESCAPE '!')";
+            $params[':q1'] = $needle;
+            $params[':q2'] = $needle;
+            $params[':q3'] = $needle;
+            $params[':q4'] = $needle;
+            $params[':q5'] = $needle;
         }
 
         $sql .= " ORDER BY ci.name ASC";
@@ -450,6 +459,87 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
             $rows[] = $row;
         }
         return $rows;
+    }
+
+    public function getExportFilterDefinitions(string $entityType): array
+    {
+        $typeOptions = [];
+        foreach ($this->getAvailableCiTypes() as $t) {
+            $typeOptions[$t->value] = $t->label();
+        }
+        $statusOptions = [];
+        foreach (CiStatus::cases() as $s) {
+            $statusOptions[$s->value] = $s->label();
+        }
+
+        return [
+            'type' => [
+                'label'   => 'CI-Typ',
+                'type'    => 'select',
+                'options' => $typeOptions,
+            ],
+            'status' => [
+                'label'   => 'Status',
+                'type'    => 'select',
+                'options' => $statusOptions,
+            ],
+            'search' => [
+                'label'       => 'Suchbegriff (Name, CI-Nr., Inventarnr., IP, Standort)',
+                'type'        => 'text',
+                'placeholder' => 'z. B. SRV-01 oder 10.0.',
+            ],
+        ];
+    }
+
+    public function getSampleRows(string $entityType): array
+    {
+        return [
+            [
+                'name'             => 'app-srv-01',
+                'asset_tag'        => 'INV-2026-0001',
+                'ci_number'        => 'CI-SRV-260001',
+                'type'             => 'server',
+                'status'           => 'operational',
+                'serial_number'    => 'SN-DL380-9001',
+                'location'         => 'Rechenzentrum 1 / Rack A2',
+                'ip_address'       => '10.10.20.11',
+                'owner_email'      => 'admin@serviceanker.local',
+                'discovery_source' => 'CSV-Import',
+            ],
+            [
+                'name'             => 'ERP-Kernsystem',
+                'asset_tag'        => 'INV-2026-0002',
+                'ci_number'        => 'CI-SW-260001',
+                'type'             => 'software',
+                'status'           => 'operational',
+                'serial_number'    => '',
+                'location'         => 'Rechenzentrum 1',
+                'ip_address'       => '',
+                'owner_email'      => 'admin@serviceanker.local',
+                'discovery_source' => 'CSV-Import',
+            ],
+        ];
+    }
+
+    public function getFieldAliases(string $entityType): array
+    {
+        return [
+            'name'             => ['hostname', 'host', 'bezeichnung', 'ci_name', 'asset_name', 'device_name', 'geraetename', 'titel'],
+            'asset_tag'        => ['inventarnummer', 'inventarnr', 'inv_nr', 'assettag', 'asset_id', 'tag'],
+            'ci_number'        => ['ci_nr', 'cinummer', 'ci_id', 'nummer'],
+            'type'             => ['ci_type', 'ci_typ', 'geraetetyp', 'kategorie', 'typ', 'asset_type'],
+            'status'           => ['ci_status', 'betriebsstatus', 'zustand', 'state'],
+            'serial_number'    => ['seriennummer', 'seriennr', 'sn', 'serial', 'serialno'],
+            'location'         => ['standort', 'ort', 'raum', 'room', 'site', 'standort_raum'],
+            'ip_address'       => ['ip', 'ipadresse', 'ipv4', 'ipv6', 'ip_addr'],
+            'owner_email'      => ['owner', 'besitzer', 'verantwortlicher', 'zustaendiger', 'owner_mail', 'email', 'e_mail'],
+            'discovery_source' => ['quelle', 'erfassungsquelle', 'source', 'herkunft'],
+        ];
+    }
+
+    public function getDefaultMatchingKey(string $entityType): ?string
+    {
+        return 'asset_tag';
     }
 
     /**

@@ -126,4 +126,38 @@ final class ImportExportTemplateService
         $handler = $this->registry->getHandler($domain);
         return $handler->getSupportedEntities();
     }
+
+    /**
+     * @return array<string, array{label: string, type: 'select'|'boolean'|'text', options?: array<string, string>, placeholder?: string}>
+     */
+    public function getExportFilterDefinitions(ImportExportDomain $domain, string $entityType): array
+    {
+        $handler = $this->registry->getHandler($domain);
+        if ($handler instanceof \App\Services\ImportExport\DomainImportExportCapabilitiesInterface) {
+            return $handler->getExportFilterDefinitions($entityType);
+        }
+        return [];
+    }
+
+    public function getDefaultMatchingKey(ImportExportDomain $domain, string $entityType): ?string
+    {
+        $handler = $this->registry->getHandler($domain);
+        if ($handler instanceof \App\Services\ImportExport\DomainImportExportCapabilitiesInterface) {
+            return $handler->getDefaultMatchingKey($entityType);
+        }
+        foreach ($handler->getAvailableFields($entityType) as $key => $meta) {
+            if (!empty($meta['is_identifier'])) {
+                return (string) $key;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @return list<ImportExportDomain>
+     */
+    public function getRegisteredDomains(): array
+    {
+        return $this->registry->getRegisteredDomains();
+    }
 }

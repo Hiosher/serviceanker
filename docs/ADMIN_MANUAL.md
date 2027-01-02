@@ -1059,11 +1059,12 @@ Administratoren steuern und überwachen den MIM-Krisenprozess für geschäftskri
 ## 15. Datenverwaltung, Import/Export & DSGVO
 
 ### 15.1 Konfigurierbarer CSV/JSON-Import mit Feld-Mapping
-Unter **Datenverwaltung** (`/data/import`, `/data/export`, `/data/templates`, `/data/history`, `DataManagementController`):
-1. Datei hochladen (CSV oder JSON).
-2. **Feld-Mapping:** Weise die Spalten der Datei den ServiceAnker-Feldern zu (z. B. Spalte `Serien_Nr` → Attribut `serial_number`).
-3. **Validierungsvorschau:** Das System prüft Datentypen und referenzielle Integrität vor dem Import.
-4. **Konfliktbehandlung:** Auswahl zwischen *Bestehende überschreiben* oder *Überspringen*.
+Unter **Datenverwaltung** (`/data/import`, `/data/export`, `/data/templates/import`, `/data/templates/export`, `/data/history`, `/data/permissions`, `DataManagementController`):
+1. **Mit Vorlage oder Schnell-Import (Auto-Mapping):** Du kannst entweder mit einer wiederverwendbaren Import-Vorlage arbeiten oder im Modus **Schnell-Import** direkt Fachbereich und Zielobjekt wählen und eine CSV-/JSON-Datei hochladen. ServiceAnker liest die Kopfzeilen automatisch aus, schlägt passende Ziel-Attribute anhand von Schlüsseln, Bezeichnungen und Synonymen vor (inkl. Beispielwerten und Erkennungs-Badge) und erlaubt auf Wunsch das direkte Speichern der Zuordnung als neue Vorlage.
+2. **1-Klick-Musterdatei (`GET /data/sample`):** Für jedes freigegebene Zielobjekt sowie jede bestehende Import-Vorlage steht eine sofort herunterladbare CSV- oder JSON-Musterdatei mit gültigen Spaltenköpfen und Beispieldaten bereit.
+3. **Validierungsvorschau (Dry-Run) & Transaktionsschutz:** Vor dem Schreiben prüft das System Datentypen, Pflichtfelder und referenzielle Integrität. Du wählst zwischen *Upsert*, *Nur Neu* oder *Nur Aktualisieren* sowie striktem Gesamt-Rollback (Standard) oder zeilenweiser Ausführung inkl. herunterladbarer Fehler-CSV und revisionssicherem Datei-Archiv unter `/data/history`.
+4. **Schnell-Export & dynamische Export-Filter (`/data/export`):** Neben gespeicherten Export-Vorlagen (deren Standard-Filter jetzt im Vorlagen-Formular pflegbar sind und beim Download bei Bedarf verfeinert werden können) bietet der **Schnell-Export** die freie Auswahl von Zielobjekt, Format (CSV/JSON), Spalten und dynamischen Filtern (z. B. CI-Typ, Status, Suchbegriff, Risikostufe, Aktiv-Status) – optional direkt als neue Export-Vorlage speicherbar.
+5. **Granulare Zielobjekt-Berechtigungen (`/data/permissions`):** Über das Hybrid-Berechtigungsmodell steuerst du je Rolle und Fachbereich, ob der Domain-RBAC-Standard für alle Zielobjekte gilt oder ob eine explizite Zielobjekt-Matrix (getrennt nach **Import**, **Export** und **Vorlagen**, strikt Fail-Closed) greift. So kann eine Rolle z. B. im IRM organisatorische Stellen importieren, während der Import von Anwendungsberechtigungen gesperrt bleibt. Die Systemrolle `admin` behält stets Vollzugriff; Revisor-Rollen bleiben strikt lesend. Alle Änderungen werden revisionssicher im Änderungsprotokoll protokolliert.
 
 ### 15.2 Sichere Exporte & Schutz vor Formula Injection
 * Exporte von Tickets, CMDB- und IRM-Daten können als CSV oder JSON erzeugt werden.

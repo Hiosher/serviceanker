@@ -170,11 +170,22 @@ return [
 
         // Daten-Import & -Export
         'data__templates__manage'            => 'Import- und Export-Vorlagen für alle Bereiche verwalten',
+        'data__policies__manage'             => 'Granulare Zielobjekt-Berechtigungsmatrix für Import, Export und Vorlagen je Rolle verwalten',
         'data__history__view'                => 'Verlauf und Prüfprotokolle aller Datenimporte einsehen',
         'data__cmdb__import'                 => 'Configuration Items und Inventardaten importieren',
         'data__cmdb__export'                 => 'Configuration Items und Inventardaten exportieren',
+        'data__locations__import'            => 'Hierarchische Standorte, Gebäude, Etagen und Räume importieren',
+        'data__locations__export'            => 'Hierarchische Standorte, Gebäude, Etagen und Räume exportieren',
         'data__irm__import'                  => 'Stellen und Berechtigungen (IRM) importieren',
         'data__irm__export'                  => 'Stellen und Berechtigungen (IRM) exportieren',
+        'data__contracts__import'            => 'Verträge und Software-Lizenzen importieren',
+        'data__contracts__export'            => 'Verträge und Software-Lizenzen exportieren',
+        'data__users__import'                => 'Benutzer-Stammdaten und benutzerdefinierte Gruppen importieren (ohne 4AP-Eskalation)',
+        'data__users__export'                => 'Benutzer-Stammdaten und benutzerdefinierte Gruppen exportieren (ohne Zugangsdaten)',
+        'data__knowledge__import'            => 'Wissensdatenbank-Artikel importieren',
+        'data__knowledge__export'            => 'Wissensdatenbank-Artikel exportieren',
+        'data__service_desk__import'         => 'Service-Desk-Stammdaten (Kategorien, Textbausteine, Service-Center) importieren',
+        'data__service_desk__export'         => 'Service-Desk-Stammdaten (Kategorien, Textbausteine, Service-Center) exportieren',
 
         // Reporting, CSAT, Webhooks & Audit
         'report__view'                       => 'KPI-Dashboards und SLA-Auswertungen einsehen',
