@@ -35,6 +35,7 @@ final class SystemHealthService
         ?string $basePath = null,
         private ?string $appEnvOverride = null,
         private ?bool $demoModeOverride = null,
+        private ?SystemUpdateCheckService $updateCheckService = null,
     ) {
         $this->basePath = $basePath ?? dirname(__DIR__, 2);
     }
@@ -55,6 +56,7 @@ final class SystemHealthService
         $storageInfo    = $this->getStorageInfo();
         $workersInfo    = $this->getWorkersInfo();
         $queuesInfo     = $this->getQueuesInfo();
+        $updatesInfo    = $this->resolveUpdateCheckService()->getStatusSnapshot($databaseInfo)->toArray();
 
         $warningsCount = 0;
         $dangerCount   = 0;
@@ -70,6 +72,7 @@ final class SystemHealthService
         $checkStatus($phpInfo['status']);
         $checkStatus($databaseInfo['status']);
         $checkStatus($storageInfo['status']);
+        $warningsCount += (int) ($updatesInfo['rebuild_required_count'] ?? 0);
         foreach ($extensionsInfo['items'] as $ext) {
             if ($ext['required'] && !$ext['loaded']) {
                 $dangerCount++;
@@ -87,7 +90,7 @@ final class SystemHealthService
             $overallLabel  = "Hinweise oder Updates empfohlen ({$warningsCount} Meldung" . ($warningsCount > 1 ? 'en' : '') . ')';
         }
 
-        $actionItems = $this->buildActionItems($phpInfo, $extensionsInfo, $databaseInfo, $storageInfo);
+        $actionItems = $this->buildActionItems($phpInfo, $extensionsInfo, $databaseInfo, $storageInfo, $updatesInfo);
 
         return [
             'app_version'    => AppVersion::current($this->basePath),
@@ -103,6 +106,7 @@ final class SystemHealthService
             'storage'        => $storageInfo,
             'workers'        => $workersInfo,
             'queues'         => $queuesInfo,
+            'updates'        => $updatesInfo,
             'webserver'      => $this->isDemoModeEnabled()
                 ? 'Demo-Webserver (verborgen)'
                 : (($serverSoftware !== null && trim($serverSoftware) !== '')
@@ -131,7 +135,8 @@ final class SystemHealthService
         array $phpInfo,
         array $extensionsInfo,
         array $databaseInfo,
-        array $storageInfo
+        array $storageInfo,
+        ?array $updatesInfo = null
     ): array {
         $items = [];
 
@@ -357,6 +362,44 @@ final class SystemHealthService
                     ],
                 ],
             ];
+        }
+
+        // 6. Lokaler Docker-Container-Drift (laufender Container veraltet gegenüber Dockerfile / docker-compose.yml, F-137)
+        if (is_array($updatesInfo) && !empty($updatesInfo['is_docker'])) {
+            $driftComponents = array_values(array_filter(
+                is_array($updatesInfo['components'] ?? null) ? $updatesInfo['components'] : [],
+                static fn($c): bool => is_array($c) && ($c['status'] ?? '') === 'rebuild_required'
+            ));
+
+            if ($driftComponents !== []) {
+                $driftLabels = [];
+                $driftSteps = [];
+                $seenCmds = [];
+                foreach ($driftComponents as $comp) {
+                    $label = (string) ($comp['label'] ?? '');
+                    $runVer = (string) ($comp['running_version'] ?? '–');
+                    $pinVer = (string) ($comp['pinned_version'] ?? '–');
+                    $driftLabels[] = "{$label} ({$runVer} -> {$pinVer})";
+
+                    $cmd = is_string($comp['update_command'] ?? null) ? $comp['update_command'] : null;
+                    if ($cmd !== null && $cmd !== '' && !isset($seenCmds[$cmd])) {
+                        $seenCmds[$cmd] = true;
+                        $driftSteps[] = [
+                            'label'   => $label,
+                            'command' => $cmd,
+                            'note'    => (string) ($comp['note'] ?? ''),
+                        ];
+                    }
+                }
+
+                $items[] = [
+                    'severity' => 'warning',
+                    'category' => 'Container & Updates',
+                    'title'    => 'Docker-Container läuft auf einer älteren Image-Version als konfiguriert',
+                    'summary'  => 'Betroffene Komponenten: ' . implode(', ', $driftLabels) . '. Das lokale Dockerfile bzw. die docker-compose.yml sieht bereits neuere gepinnte Basis-Images vor – ein Container-Neubau bzw. Image-Pull ist erforderlich.',
+                    'steps'    => $driftSteps,
+                ];
+            }
         }
 
         return $items;
@@ -671,6 +714,7 @@ final class SystemHealthService
 
             return [
                 'connected'           => true,
+                'driver'              => $driver,
                 'raw_version'         => $rawVersion,
                 'version'             => $lifecycle['version'],
                 'branch'              => $lifecycle['branch'],
@@ -1184,6 +1228,19 @@ final class SystemHealthService
         }
 
         return $info;
+    }
+
+    private function resolveUpdateCheckService(): SystemUpdateCheckService
+    {
+        if ($this->updateCheckService !== null) {
+            return $this->updateCheckService;
+        }
+
+        return new SystemUpdateCheckService(
+            basePath:         $this->basePath,
+            appEnvOverride:   $this->appEnvOverride,
+            demoModeOverride: $this->demoModeOverride,
+        );
     }
 
     private function getPdo(): ?PDO

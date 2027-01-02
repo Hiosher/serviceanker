@@ -94,6 +94,7 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── SmartSearchApiController.php
 │   │   │   ├── StatusApiController.php
 │   │   │   ├── SystemLogApiController.php
+│   │   │   ├── SystemUpdateApiController.php
 │   │   │   ├── TemplateApiController.php
 │   │   │   ├── TicketAiApiController.php
 │   │   │   ├── TicketApiController.php
@@ -462,6 +463,8 @@ serviceanker/                       # Repository-Root
 │   │   ├── SslSettingsDto.php
 │   │   ├── SubscribeBroadcastDto.php
 │   │   ├── SyncServiceCenterHandlersDto.php
+│   │   ├── SystemUpdateComponentDto.php
+│   │   ├── SystemUpdateReportDto.php
 │   │   ├── TablePreferencesDto.php
 │   │   ├── TestLdapBindDto.php
 │   │   ├── TestLdapConnectionDto.php
@@ -674,6 +677,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── StateMachineMode.php
 │   │   ├── SystemEmailTemplate.php
 │   │   ├── SystemModule.php
+│   │   ├── SystemUpdateStatus.php
 │   │   ├── TicketCollaborationStatus.php
 │   │   ├── TicketCollaborationTargetType.php
 │   │   ├── TicketFollowUpStatus.php
@@ -1139,6 +1143,7 @@ serviceanker/                       # Repository-Root
 │       ├── StatusPageService.php
 │       ├── SystemHealthService.php
 │       ├── SystemLogService.php
+│       ├── SystemUpdateCheckService.php
 │       ├── TemplateManagementService.php
 │       ├── TicketAiAssistantService.php
 │       ├── TicketAutoCloseService.php
@@ -1891,6 +1896,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 134-data-access-policies-and-quick-ux.md
 │   │   ├── 135-data-domain-expansion-and-relations.md
 │   │   ├── 136-cross-domain-data-packages.md
+│   │   ├── 137-system-version-and-docker-update-check.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2228,6 +2234,7 @@ serviceanker/                       # Repository-Root
 │       ├── SystemLogViewerTest.php
 │       ├── SystemSettingsDocumentationIntegrationTest.php
 │       ├── SystemSettingsOrgPositionsFallbackTest.php
+│       ├── SystemUpdateCheckTest.php
 │       ├── TableFullscreenModeTest.php
 │       ├── TemplateManagementTest.php
 │       ├── TicketActivityTrackingTest.php

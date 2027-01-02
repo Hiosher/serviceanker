@@ -12815,6 +12815,66 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     line-height: 1.4;
 }
 
+/* Versions- & Docker-Update-Prüfung (F-137) */
+.adm-set-update-header-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.adm-set-update-subline {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 0.15rem;
+    line-height: 1.35;
+}
+
+.adm-set-update-note {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+    line-height: 1.35;
+}
+
+.adm-set-update-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+
+.adm-set-update-link .icon {
+    width: 13px;
+    height: 13px;
+}
+
+.adm-set-update-commands {
+    padding: 0.85rem 1rem;
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-surface);
+}
+
+.adm-set-update-commands-title {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 0.35rem;
+}
+
+.adm-set-update-footer {
+    padding: 0.65rem 1rem;
+    border-top: 1px solid var(--border-color);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
 /* Metadaten-Raster (PHP, DB, SSL) */
 .adm-set-meta-grid {
     display: grid;

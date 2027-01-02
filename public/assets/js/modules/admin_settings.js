@@ -22,6 +22,7 @@ const SVG_ICONS = {
     copy: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-copy" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     refresh: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-refresh" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
     warning: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-warning" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    externalLink: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="icon icon-external-link" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
 };
 
 function escapeHtmlText(str) {
@@ -3009,10 +3010,203 @@ function initAppearanceSettings() {
     updateStudioPreviewAndWcag(false);
 }
 
+function initSystemUpdateCheck() {
+    const card = document.querySelector('[data-system-update-check]');
+    const checkBtn = document.getElementById('btn-system-update-check');
+    const tbody = document.getElementById('system-update-table-body');
+    const overallBadge = document.getElementById('system-update-overall-badge');
+    const commandsBox = document.getElementById('system-update-commands-box');
+    const commandsList = document.getElementById('system-update-commands-list');
+    const footerMeta = document.getElementById('system-update-footer-meta');
+
+    if (!card || !(checkBtn instanceof HTMLButtonElement) || !tbody) {
+        return;
+    }
+
+    const endpoint = card.getAttribute('data-update-check-url') || '/api/admin/system/update-check';
+    const allowedBadges = new Set(['badge-success', 'badge-warning', 'badge-info', 'badge-danger', 'badge-neutral']);
+    const allowedReleasePrefixes = [
+        'https://github.com/Hiosher/serviceanker/',
+        'https://www.php.net/',
+        'https://hub.docker.com/',
+    ];
+
+    function sanitizeExternalUrl(url) {
+        if (typeof url !== 'string') {
+            return null;
+        }
+        const trimmed = url.trim();
+        if (!trimmed) {
+            return null;
+        }
+        return allowedReleasePrefixes.some((prefix) => trimmed.startsWith(prefix)) ? trimmed : null;
+    }
+
+    function renderComponents(components) {
+        if (!Array.isArray(components)) {
+            return;
+        }
+        tbody.innerHTML = components.map((comp) => {
+            const badgeClass = allowedBadges.has(comp?.badge_class) ? comp.badge_class : 'badge-neutral';
+            const optBadge = comp?.is_optional_dev
+                ? ` <span class="badge badge-neutral">${escapeHtmlText(t('admin_settings.update_optional_dev_badge'))}</span>`
+                : '';
+            const sourceHtml = comp?.source_label
+                ? `<div class="adm-set-update-subline">${escapeHtmlText(comp.source_label)}</div>`
+                : '';
+            const noteHtml = comp?.note
+                ? `<div class="adm-set-update-note">${escapeHtmlText(comp.note)}</div>`
+                : '';
+
+            let activeHtml = '';
+            if (comp?.running_version) {
+                activeHtml += `<div class="text-bold">${escapeHtmlText(comp.running_version)}</div>`;
+            }
+            if (comp?.pinned_image) {
+                activeHtml += `<div class="adm-set-update-subline">${escapeHtmlText(t('admin_settings.update_pin_label', { image: comp.pinned_image }))}</div>`;
+            } else if (!comp?.running_version) {
+                activeHtml += '<span class="text-muted">–</span>';
+            }
+            if (comp?.short_pinned_digest) {
+                activeHtml += `<div class="adm-set-update-subline" title="${escapeHtmlText(comp.pinned_digest || '')}">${escapeHtmlText(comp.short_pinned_digest)}</div>`;
+            }
+
+            let upstreamHtml = '';
+            const latestLabel = comp?.latest_tag || comp?.latest_version || '';
+            if (latestLabel) {
+                upstreamHtml += `<div class="text-bold">${escapeHtmlText(latestLabel)}</div>`;
+                if (comp?.short_latest_digest) {
+                    const driftSpan = comp?.digest_drift
+                        ? ` &middot; <span class="text-warning text-bold">${escapeHtmlText(t('admin_settings.update_digest_changed'))}</span>`
+                        : '';
+                    upstreamHtml += `<div class="adm-set-update-subline" title="${escapeHtmlText(comp.latest_digest || '')}">${escapeHtmlText(comp.short_latest_digest)}${driftSpan}</div>`;
+                }
+                if (comp?.published_at_display) {
+                    upstreamHtml += `<div class="adm-set-update-subline">${escapeHtmlText(t('admin_settings.update_published_at', { date: comp.published_at_display }))}</div>`;
+                }
+                const safeUrl = sanitizeExternalUrl(comp?.release_url);
+                if (safeUrl) {
+                    upstreamHtml += `<div class="adm-set-update-subline"><a href="${escapeHtmlText(safeUrl)}" target="_blank" rel="noopener noreferrer" class="adm-set-update-link">${SVG_ICONS.externalLink} ${escapeHtmlText(t('admin_settings.update_release_link'))}</a></div>`;
+                }
+            } else if (comp?.status === 'unchecked') {
+                upstreamHtml = `<span class="text-muted">${escapeHtmlText(t('admin_settings.update_not_checked_yet'))}</span>`;
+            } else {
+                upstreamHtml = '<span class="text-muted">–</span>';
+            }
+
+            return `<tr>
+                <td>
+                    <div class="text-bold">${escapeHtmlText(comp?.label || '')}${optBadge}</div>
+                    ${sourceHtml}
+                    ${noteHtml}
+                </td>
+                <td class="text-mono">${activeHtml}</td>
+                <td class="text-mono">${upstreamHtml}</td>
+                <td class="text-right"><span class="badge ${badgeClass}">${escapeHtmlText(comp?.status_label || '')}</span></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function renderCommands(commands) {
+        if (!commandsBox || !commandsList) {
+            return;
+        }
+        if (!Array.isArray(commands) || commands.length === 0) {
+            commandsBox.classList.add('is-hidden');
+            commandsList.innerHTML = '';
+            return;
+        }
+
+        const copyLabel = escapeHtmlText(t('admin_settings.update_copy_btn'));
+        commandsList.innerHTML = commands.map((item) => {
+            const cmd = String(item?.command || '');
+            const noteHtml = item?.note
+                ? `<div class="adm-set-action-step-note">${escapeHtmlText(item.note)}</div>`
+                : '';
+            return `<div class="adm-set-action-step">
+                <div class="adm-set-action-step-label">${escapeHtmlText(item?.label || '')}</div>
+                <div class="adm-set-env-cmd-row">
+                    <pre class="adm-set-env-cmd-code"><code>${escapeHtmlText(cmd)}</code></pre>
+                    <button type="button" class="btn btn-outline btn-sm" data-copy-text="${escapeHtmlText(cmd)}">${SVG_ICONS.copy} ${copyLabel}</button>
+                </div>
+                ${noteHtml}
+            </div>`;
+        }).join('');
+        commandsBox.classList.remove('is-hidden');
+    }
+
+    checkBtn.addEventListener('click', async () => {
+        if (checkBtn.disabled) {
+            return;
+        }
+        const originalHtml = checkBtn.innerHTML;
+        checkBtn.disabled = true;
+        checkBtn.innerHTML = `${SVG_ICONS.spinner} ${escapeHtmlText(t('admin_settings.update_checking_btn'))}`;
+
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-Token': getCsrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
+
+            const payload = await response.json().catch(() => null);
+            if (!response.ok || !payload?.success || !payload?.data) {
+                const errMsg = payload?.error || `HTTP ${response.status}`;
+                toast.error(t('admin_settings.update_toast_error', { message: errMsg }));
+                return;
+            }
+
+            const report = payload.data;
+            renderComponents(report.components || []);
+            renderCommands(report.recommended_commands || []);
+
+            if (overallBadge) {
+                overallBadge.className = 'badge ' + (
+                    report.overall_status === 'ok'
+                        ? 'badge-success'
+                        : (report.overall_status === 'warning' ? 'badge-warning' : 'badge-neutral')
+                );
+                overallBadge.textContent = report.overall_label || '';
+            }
+
+            if (footerMeta && report.online_checked_at_display) {
+                footerMeta.textContent = t('admin_settings.update_footer_checked_at', {
+                    time: report.online_checked_at_display,
+                });
+            }
+
+            if ((report.rebuild_required_count || 0) > 0) {
+                toast.warning(t('admin_settings.update_toast_rebuild'));
+            } else if ((report.updates_available_count || 0) > 0) {
+                toast.warning(t('admin_settings.update_toast_updates'));
+            } else if ((report.unreachable_count || 0) > 0) {
+                toast.info(t('admin_settings.update_toast_partial'));
+            } else {
+                toast.success(t('admin_settings.update_toast_ok'));
+            }
+
+            if (window.ServiceAnker && typeof window.ServiceAnker.reapplyPreservedScroll === 'function') {
+                window.ServiceAnker.reapplyPreservedScroll();
+            }
+        } catch (err) {
+            toast.error(t('admin_settings.update_toast_error', { message: err?.message || 'HTTP' }));
+        } finally {
+            checkBtn.disabled = false;
+            checkBtn.innerHTML = originalHtml;
+        }
+    });
+}
+
 export function initAdminSettings() {
     const initializers = [
         initTabsAndMaintenance,
         initProgressBars,
+        initSystemUpdateCheck,
         initDocExplorer,
         initInlineDrawers,
         initStateMachineMatrix,

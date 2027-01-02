@@ -159,6 +159,178 @@ $csrfToken = e(\App\Core\Session::getCsrfToken());
             </div>
         <?php endif; ?>
 
+        <?php
+        $updates             = is_array($health['updates'] ?? null) ? $health['updates'] : [];
+        $updateComponents    = is_array($updates['components'] ?? null) ? $updates['components'] : [];
+        $updateCommands      = is_array($updates['recommended_commands'] ?? null) ? $updates['recommended_commands'] : [];
+        $updateIsDocker      = !empty($updates['is_docker']);
+        $updateOverallStatus = (string) ($updates['overall_status'] ?? 'info');
+        $updateOverallBadge  = match ($updateOverallStatus) {
+            'ok'      => 'badge-success',
+            'warning' => 'badge-warning',
+            default   => 'badge-neutral',
+        };
+        $updateOnlineAllowed = !empty($updates['online_check_allowed']) && empty($isDemoMode);
+        $updateBtnDisabledTitle = !empty($isDemoMode)
+            ? __('admin_settings.system.update_check_btn_demo_title')
+            : __('admin_settings.system.update_check_btn_revisor_title');
+        ?>
+        <div class="card bg-subtle mb-lg"
+             id="system-update-check-card"
+             data-system-update-check
+             data-update-check-url="/api/admin/system/update-check"
+             data-table-fullscreen-card="true"
+             data-fs-key="admin_system_updates"
+             data-fs-title="<?= _e('admin_settings.system.update_heading') ?>">
+            <div class="card-header flex-between">
+                <h3 class="adm-set-card-title"><?= svg_icon('refresh-cw') ?> <?= _e('admin_settings.system.update_heading') ?></h3>
+                <div class="adm-set-update-header-actions">
+                    <span class="badge <?= $updateIsDocker ? 'badge-info' : 'badge-neutral' ?>" id="system-update-runtime-badge">
+                        <?= $updateIsDocker ? _e('admin_settings.system.update_runtime_docker') : _e('admin_settings.system.update_runtime_baremetal') ?>
+                    </span>
+                    <span class="badge <?= e($updateOverallBadge) ?>" id="system-update-overall-badge">
+                        <?= e((string) ($updates['overall_label'] ?? __('admin_settings.system.update_overall_unchecked'))) ?>
+                    </span>
+                    <button type="button"
+                            id="btn-system-update-check"
+                            class="btn btn-primary btn-sm"
+                            <?= $updateOnlineAllowed ? '' : 'disabled title="' . e($updateBtnDisabledTitle) . '"' ?>>
+                        <?= svg_icon('refresh-cw') ?> <?= _e('admin_settings.system.update_check_btn') ?>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card-body p-none">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-none">
+                        <thead>
+                            <tr>
+                                <th><?= _e('admin_settings.system.update_col_component') ?></th>
+                                <th><?= _e('admin_settings.system.update_col_active') ?></th>
+                                <th><?= _e('admin_settings.system.update_col_upstream') ?></th>
+                                <th class="text-right"><?= _e('admin_settings.system.update_col_status') ?></th>
+                            </tr>
+                        </thead>
+                        <tbody id="system-update-table-body">
+                            <?php foreach ($updateComponents as $comp): ?>
+                                <?php
+                                $compBadge = (string) ($comp['badge_class'] ?? 'badge-neutral');
+                                $compAllowedBadges = ['badge-success', 'badge-warning', 'badge-info', 'badge-danger', 'badge-neutral'];
+                                if (!in_array($compBadge, $compAllowedBadges, true)) {
+                                    $compBadge = 'badge-neutral';
+                                }
+                                $compReleaseUrl = is_string($comp['release_url'] ?? null) && $comp['release_url'] !== ''
+                                    ? $comp['release_url']
+                                    : null;
+                                ?>
+                                <tr>
+                                    <td>
+                                        <div class="text-bold">
+                                            <?= e((string) ($comp['label'] ?? '')) ?>
+                                            <?php if (!empty($comp['is_optional_dev'])): ?>
+                                                <span class="badge badge-neutral"><?= _e('admin_settings.system.update_optional_dev_badge') ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php if (!empty($comp['source_label'])): ?>
+                                            <div class="adm-set-update-subline"><?= e((string) $comp['source_label']) ?></div>
+                                        <?php endif; ?>
+                                        <?php if (!empty($comp['note'])): ?>
+                                            <div class="adm-set-update-note"><?= e((string) $comp['note']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-mono">
+                                        <?php if (!empty($comp['running_version'])): ?>
+                                            <div class="text-bold"><?= e((string) $comp['running_version']) ?></div>
+                                        <?php endif; ?>
+                                        <?php if (!empty($comp['pinned_image'])): ?>
+                                            <div class="adm-set-update-subline"><?= _e('admin_settings.system.update_pin_label', ['image' => (string) $comp['pinned_image']]) ?></div>
+                                        <?php elseif (empty($comp['running_version'])): ?>
+                                            <span class="text-muted">–</span>
+                                        <?php endif; ?>
+                                        <?php if (!empty($comp['short_pinned_digest'])): ?>
+                                            <div class="adm-set-update-subline" title="<?= e((string) ($comp['pinned_digest'] ?? '')) ?>"><?= e((string) $comp['short_pinned_digest']) ?></div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-mono">
+                                        <?php if (!empty($comp['latest_version']) || !empty($comp['latest_tag'])): ?>
+                                            <div class="text-bold"><?= e((string) ($comp['latest_tag'] ?: $comp['latest_version'])) ?></div>
+                                            <?php if (!empty($comp['short_latest_digest'])): ?>
+                                                <div class="adm-set-update-subline" title="<?= e((string) ($comp['latest_digest'] ?? '')) ?>">
+                                                    <?= e((string) $comp['short_latest_digest']) ?>
+                                                    <?php if (!empty($comp['digest_drift'])): ?>
+                                                        &middot; <span class="text-warning text-bold"><?= _e('admin_settings.system.update_digest_changed') ?></span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($comp['published_at_display'])): ?>
+                                                <div class="adm-set-update-subline"><?= _e('admin_settings.system.update_published_at', ['date' => (string) $comp['published_at_display']]) ?></div>
+                                            <?php endif; ?>
+                                            <?php if ($compReleaseUrl !== null): ?>
+                                                <div class="adm-set-update-subline">
+                                                    <a href="<?= safe_href($compReleaseUrl) ?>" target="_blank" rel="noopener noreferrer" class="adm-set-update-link">
+                                                        <?= svg_icon('external-link') ?> <?= _e('admin_settings.system.update_release_link') ?>
+                                                    </a>
+                                                </div>
+                                            <?php endif; ?>
+                                        <?php elseif (($comp['status'] ?? '') === 'unchecked'): ?>
+                                            <span class="text-muted"><?= _e('admin_settings.system.update_not_checked_yet') ?></span>
+                                        <?php else: ?>
+                                            <span class="text-muted">–</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-right">
+                                        <span class="badge <?= e($compBadge) ?>"><?= e((string) ($comp['status_label'] ?? '')) ?></span>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="system-update-commands-box" class="adm-set-update-commands <?= $updateCommands === [] ? 'is-hidden' : '' ?>">
+                    <div class="adm-set-update-commands-title"><?= _e('admin_settings.system.update_commands_heading') ?></div>
+                    <div class="adm-set-update-subline mb-sm"><?= _e('admin_settings.system.update_commands_hint') ?></div>
+                    <div class="adm-set-action-steps" id="system-update-commands-list">
+                        <?php foreach ($updateCommands as $cmdItem): ?>
+                            <div class="adm-set-action-step">
+                                <div class="adm-set-action-step-label"><?= e((string) ($cmdItem['label'] ?? '')) ?></div>
+                                <div class="adm-set-env-cmd-row">
+                                    <pre class="adm-set-env-cmd-code"><code><?= e((string) ($cmdItem['command'] ?? '')) ?></code></pre>
+                                    <button type="button" class="btn btn-outline btn-sm" data-copy-text="<?= e((string) ($cmdItem['command'] ?? '')) ?>">
+                                        <?= svg_icon('copy') ?> <?= _e('admin_settings.common.copy') ?>
+                                    </button>
+                                </div>
+                                <?php if (!empty($cmdItem['note'])): ?>
+                                    <div class="adm-set-action-step-note"><?= e((string) $cmdItem['note']) ?></div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <div class="adm-set-update-footer">
+                    <span id="system-update-footer-meta">
+                        <?php if (!empty($updates['online_checked_at_display'])): ?>
+                            <?= _e('admin_settings.system.update_footer_checked_at', ['time' => (string) $updates['online_checked_at_display']]) ?>
+                            <?php if (!empty($updates['from_cache'])): ?>
+                                <?= _e('admin_settings.system.update_footer_cached_suffix') ?>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <?= _e('admin_settings.system.update_footer_never_checked') ?>
+                        <?php endif; ?>
+                    </span>
+                    <?php if (!empty($updates['corporate_proxy_configured'])): ?>
+                        <span class="badge badge-neutral"><?= _e('admin_settings.system.update_footer_proxy_active') ?></span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php
+            $tableFooterTotal = count($updateComponents);
+            $tableFooterKey = 'admin_system_updates';
+            require __DIR__ . '/../../partials/table_footer.php';
+            ?>
+        </div>
+
         <?php $php = is_array($health['php'] ?? null) ? $health['php'] : []; ?>
         <div class="card bg-subtle mb-lg">
             <div class="card-header flex-between">

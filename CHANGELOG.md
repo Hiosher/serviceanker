@@ -8,6 +8,14 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **Versions- & Docker-Image-Update-Prüfung unter `/admin/settings/system` (F-137):**
+  - **Lokale Laufzeit- & Docker-Drift-Erkennung (`SystemUpdateCheckService`, `SystemHealthService`, `SystemUpdateStatus`, `SystemUpdateComponentDto`, `SystemUpdateReportDto`):** Erkennt automatisch Docker-Container- vs. Bare-Metal-Betrieb, liest die per Multi-Arch-`@sha256`-Digest gepinnten Basis-Images aus `Dockerfile` (`php`) und `docker-compose.yml` (`mysql`, `axllent/mailpit`) vollständig offline aus und warnt im Docker-Betrieb sofort (inkl. konkreter kopierbarer `docker compose`-Rebuild-/Pull-Befehle in der neuen Karte *„Versionen & Update-Prüfung“* sowie in den *„Empfohlenen Handlungsschritten“*), sobald ein laufender App- oder MySQL-Container hinter dem konfigurierten Image-Pin zurückliegt (mit 3-Segment-Normalisierung für 4-stellige MySQL-Hotfixes und ohne Fehlalarme auf Bare-Metal).
+  - **Explizite 1-Klick-Online-Prüfung (`POST /api/admin/system/update-check`, `SystemUpdateApiController`, `views/admin/settings/system.php`, `public/assets/js/modules/admin_settings.js`, `lang/{de,en}/{admin_settings,js}.php`):** Prüft ausschließlich auf aktiven Admin-Klick (null automatisches Phone-Home beim Seitenaufruf; fail-closed gesperrt für Revisoren und im Demo-Modus; Rate-Limit & `Session::releaseLock()`) per `UrlSafetyValidator` (feste Host-Allowlist `api.github.com`, `www.php.net`, `hub.docker.com`, 256-KiB-Limit, kurze Timeouts & automatische `OUTBOUND_HTTP_PROXY`-Unterstützung) auf neuere ServiceAnker-Releases, PHP-Patch-Releases samt Docker-Hub-Multi-Arch-Digest-Rebuilds, Datenbank-Updates (MySQL/MariaDB/PostgreSQL; MS-SQL/SQLite als manueller Hinweis) sowie das optionale Dev-Tool Mailpit – inklusive atomarem, symlink-geschütztem JSON-Cache (`storage/cache/system_update_check.json`) und sauberer Offline-Degradation.
+
+### Gehärtet
+- **Docker-Basis-Images aktualisiert (`Dockerfile`, `docker-compose.yml`, `docs/hardening.md`, `docs/en/hardening.md`, `tests/Unit/SecurityAuditV161Phase3Test.php`, `tests/Unit/ComplianceAuditWave4HardeningTest.php`):** Aktualisiert alle drei per Multi-Arch-`@sha256`-Digest gepinnten Docker-Basis-Images auf die aktuellen Patch-Releases: `php:8.4.29-apache-bookworm` (`sha256:98d1970c5c3496f512afbc95e9aca9f7f6aaf901a54429e5dca31c07ab139c24`, zuvor `8.4.4`), `mysql:8.4.13.1` (`sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea`, zuvor `8.4.4`) und `axllent/mailpit:v1.35.2` (`sha256:6193f8a6c9c055a0534a217790bfd6249f03d8ae08c3a12b92f6816c66459b88`, zuvor `v1.22.3`).
+
 ---
 
 ## [1.7.0] – 2027-01-02

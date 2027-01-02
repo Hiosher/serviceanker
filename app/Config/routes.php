@@ -599,6 +599,7 @@ $router->post('/admin/settings/system/logs/rotate', [\App\Controllers\Admin\Syst
 $router->get('/api/admin/logs/files', [\App\Controllers\Api\SystemLogApiController::class, 'files'], [AuthMiddleware::class, 'can:system.logs.view']);
 $router->get('/api/admin/logs/entries', [\App\Controllers\Api\SystemLogApiController::class, 'entries'], [AuthMiddleware::class, 'can:system.logs.view']);
 $router->get('/api/admin/logs/tail', [\App\Controllers\Api\SystemLogApiController::class, 'tail'], [AuthMiddleware::class, 'can:system.logs.view']);
+$router->post('/api/admin/system/update-check', [\App\Controllers\Api\SystemUpdateApiController::class, 'check'], [AuthMiddleware::class, 'can:system.settings']);
 $router->get('/admin/transitions', [SystemSettingsController::class, 'transitions'], [AuthMiddleware::class, 'can:system.settings', 'module:ticketing']);
 $router->get('/admin/modules', function() { \App\Core\Response::redirect('/admin/settings/platform?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
 $router->get('/admin/settings/modules', function() { \App\Core\Response::redirect('/admin/settings/platform?tab=modules'); }, [AuthMiddleware::class, 'can:system.settings,system.modules.manage']);
