@@ -8,6 +8,10 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+---
+
+## [1.8.0] – 2027-01-02
+
 ### Hinzugefügt
 - **Versions- & Docker-Image-Update-Prüfung unter `/admin/settings/system` (F-137):**
   - **Lokale Laufzeit- & Docker-Drift-Erkennung (`SystemUpdateCheckService`, `SystemHealthService`, `SystemUpdateStatus`, `SystemUpdateComponentDto`, `SystemUpdateReportDto`):** Erkennt automatisch Docker-Container- vs. Bare-Metal-Betrieb, liest die per Multi-Arch-`@sha256`-Digest gepinnten Basis-Images aus `Dockerfile` (`php`) und `docker-compose.yml` (`mysql`, `axllent/mailpit`) vollständig offline aus und warnt im Docker-Betrieb sofort (inkl. konkreter kopierbarer `docker compose`-Rebuild-/Pull-Befehle in der neuen Karte *„Versionen & Update-Prüfung“* sowie in den *„Empfohlenen Handlungsschritten“*), sobald ein laufender App- oder MySQL-Container hinter dem konfigurierten Image-Pin zurückliegt (mit 3-Segment-Normalisierung für 4-stellige MySQL-Hotfixes und ohne Fehlalarme auf Bare-Metal).
@@ -608,7 +612,8 @@ Erstes öffentliches Open-Source-Release von **ServiceAnker** unter der **GNU Af
 - **Kommunikation, Wissen & On-Premise KI:** Multi-Postfach-IMAP/MS-Graph-Ingest, asynchrone SMTP-Queue, Webhooks, Statusseite, Wissensdatenbank mit Ticket-Deflection, CSAT-Umfragen und optionale On-Premise-LLM-Assistenz (Ollama-First, Human-in-the-Loop).
 - **Betrieb & Dokumentation:** Zero-Touch Docker-Deployment (`deploy.sh`, `deploy.ps1`, `deploy.bat`), Bare-Metal-Installationsassistent (`cli/setup_baremetal.php`), modulare Feature-Toggles, komplettes Admin-/Benutzer-/Technik-Handbuch-Ökosystem und automatisierte Documentation-as-Code-Prüfung (`php bin/verify_docs.php`).
 
-[Unreleased]: https://github.com/Hiosher/serviceanker/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/Hiosher/serviceanker/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/Hiosher/serviceanker/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Hiosher/serviceanker/compare/v1.6.2...v1.7.0
 [1.6.2]: https://github.com/Hiosher/serviceanker/compare/v1.6.1...v1.6.2
 [1.6.1]: https://github.com/Hiosher/serviceanker/compare/v1.6.0...v1.6.1
