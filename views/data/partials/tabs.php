@@ -60,6 +60,12 @@ $canViewDataPolicies = $isAdmin || $isRevisor || \App\Core\Session::hasPermissio
         <span><?= _e('admin_templates.data.tabs.export') ?></span>
     </a>
     <?php endif; ?>
+    <?php if ($canImportData || $canExportData): ?>
+    <a href="/data/packages" class="data-tab-link <?= $activeTab === 'packages' ? 'active' : '' ?>">
+        <?= svg_icon('package') ?>
+        <span><?= _e('admin_templates.data.tabs.packages') ?></span>
+    </a>
+    <?php endif; ?>
     <?php if ($canViewDataHistory): ?>
     <a href="/data/history" class="data-tab-link <?= $activeTab === 'history' ? 'active' : '' ?>">
         <?= svg_icon('clock') ?>

@@ -722,9 +722,10 @@ $router->post('/irm/queue/{id}/convert-manual', [\App\Controllers\Irm\Provisioni
 $router->post('/irm/queue/{id}/reset-stuck', [\App\Controllers\Irm\ProvisioningQueueController::class, 'resetStuck'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 $router->post('/irm/queue/run-batch', [\App\Controllers\Irm\ProvisioningQueueController::class, 'runBatch'], [AuthMiddleware::class, 'can:irm.fulfillment.process', 'module:irm']);
 
-// F-017 & F-134: Konfigurierbares Import- & Export-Modul (Datenverwaltung, Zielobjekt-Policies & Quick-UX)
+// F-017, F-134 & F-136: Konfigurierbares Import- & Export-Modul (Datenverwaltung, Zielobjekt-Policies, Quick-UX & Datenpakete)
 $dataImportPerms = 'can:' . implode(',', \App\Enums\ImportExportDomain::allImportPermissions());
 $dataExportPerms = 'can:' . implode(',', \App\Enums\ImportExportDomain::allExportPermissions());
+$dataDomainAnyPerms = 'can:' . implode(',', \App\Enums\ImportExportDomain::allDomainPermissions());
 $dataSamplePerms = 'can:' . implode(',', array_merge(\App\Enums\ImportExportDomain::allImportPermissions(), ['data.templates.manage']));
 $dataApiPerms = 'can:' . implode(',', array_merge(\App\Enums\ImportExportDomain::allDomainPermissions(), ['data.templates.manage', 'data.policies.manage']));
 
@@ -747,6 +748,12 @@ $router->post('/data/import/execute', [DataManagementController::class, 'execute
 $router->get('/data/export', [DataManagementController::class, 'exportIndex'], [AuthMiddleware::class, $dataExportPerms]);
 $router->post('/data/export/download', [DataManagementController::class, 'downloadExport'], [AuthMiddleware::class, $dataExportPerms]);
 $router->post('/data/export/quick-download', [DataManagementController::class, 'quickDownloadExport'], [AuthMiddleware::class, $dataExportPerms]);
+
+$router->get('/data/packages', [DataManagementController::class, 'packagesIndex'], [AuthMiddleware::class, $dataDomainAnyPerms]);
+$router->post('/data/packages/export', [DataManagementController::class, 'exportPackage'], [AuthMiddleware::class, $dataExportPerms]);
+$router->get('/data/packages/sample', [DataManagementController::class, 'downloadSamplePackage'], [AuthMiddleware::class, $dataDomainAnyPerms]);
+$router->post('/data/packages/preview', [DataManagementController::class, 'previewPackage'], [AuthMiddleware::class, $dataImportPerms]);
+$router->post('/data/packages/execute', [DataManagementController::class, 'executePackage'], [AuthMiddleware::class, $dataImportPerms]);
 
 $router->get('/data/history', [DataManagementController::class, 'history'], [AuthMiddleware::class, 'can:data.history.view']);
 $router->get('/data/history/{id}/source', [DataManagementController::class, 'downloadSourceFile'], [AuthMiddleware::class, 'can:data.history.view']);

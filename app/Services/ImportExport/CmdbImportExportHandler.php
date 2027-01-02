@@ -399,16 +399,35 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
         $errors = [];
         $normalized = [];
 
-        // 1. Identifikator prüfen
+        // 1. Identifikator prüfen (inkl. Fallback auf eindeutige ci_number / asset_tag für verlustfreie Re-Imports)
         $existingId = null;
         $identifierVal = null;
+        $resolvedMatchingKey = $matchingKey;
         if ($matchingKey !== null && isset($data[$matchingKey]) && trim((string) $data[$matchingKey]) !== '') {
             $identifierVal = trim((string) $data[$matchingKey]);
             $existingId = $this->findExistingIdentifier('configuration_item', $matchingKey, $identifierVal);
         }
+        if ($existingId === null && $matchingKey !== 'ci_number' && isset($data['ci_number']) && trim((string) $data['ci_number']) !== '') {
+            $ciNumVal = trim((string) $data['ci_number']);
+            $byCiNum = $this->findExistingIdentifier('configuration_item', 'ci_number', $ciNumVal);
+            if ($byCiNum !== null) {
+                $existingId = $byCiNum;
+                $identifierVal = $ciNumVal;
+                $resolvedMatchingKey = 'ci_number';
+            }
+        }
+        if ($existingId === null && $matchingKey !== 'asset_tag' && isset($data['asset_tag']) && trim((string) $data['asset_tag']) !== '') {
+            $assetTagVal = trim((string) $data['asset_tag']);
+            $byAssetTag = $this->findExistingIdentifier('configuration_item', 'asset_tag', $assetTagVal);
+            if ($byAssetTag !== null) {
+                $existingId = $byAssetTag;
+                $identifierVal = $assetTagVal;
+                $resolvedMatchingKey = 'asset_tag';
+            }
+        }
 
         if ($mode === ImportMode::INSERT_ONLY && $existingId !== null) {
-            $errors[] = "Datensatz mit Identifikator '{$identifierVal}' ({$matchingKey}) existiert bereits (Modus: Nur Neu).";
+            $errors[] = "Datensatz mit Identifikator '{$identifierVal}' ({$resolvedMatchingKey}) existiert bereits (Modus: Nur Neu).";
             return ValidationResultDto::error($errors, $data, $existingId);
         }
 
@@ -627,10 +646,24 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
 
         // 12. Weitere Basis-Felder & dynamische Custom-Attribute (`attr:<key>`)
         if (array_key_exists('asset_tag', $data) || $existingId === null) {
-            $normalized['asset_tag'] = !empty($data['asset_tag']) ? trim((string) $data['asset_tag']) : null;
+            $assetTagNorm = !empty($data['asset_tag']) ? trim((string) $data['asset_tag']) : null;
+            if ($assetTagNorm !== null) {
+                $assetOwner = $this->findExistingIdentifier('configuration_item', 'asset_tag', $assetTagNorm);
+                if ($assetOwner !== null && $assetOwner !== $existingId) {
+                    $errors[] = "Inventarnummer (Asset-Tag) '{$assetTagNorm}' ist bereits einem anderen CI zugeordnet.";
+                }
+            }
+            $normalized['asset_tag'] = $assetTagNorm;
         }
         if (array_key_exists('ci_number', $data) || $existingId === null) {
-            $normalized['ci_number'] = !empty($data['ci_number']) ? trim((string) $data['ci_number']) : null;
+            $ciNumNorm = !empty($data['ci_number']) ? trim((string) $data['ci_number']) : null;
+            if ($ciNumNorm !== null) {
+                $ciNumOwner = $this->findExistingIdentifier('configuration_item', 'ci_number', $ciNumNorm);
+                if ($ciNumOwner !== null && $ciNumOwner !== $existingId) {
+                    $errors[] = "CI-Nummer '{$ciNumNorm}' ist bereits einem anderen CI zugeordnet.";
+                }
+            }
+            $normalized['ci_number'] = $ciNumNorm;
         }
         if (array_key_exists('location', $data) && !isset($normalized['location'])) {
             $normalized['location'] = !empty($data['location']) ? trim((string) $data['location']) : null;
@@ -1317,7 +1350,7 @@ final class CmdbImportExportHandler implements DomainImportExportHandlerInterfac
 
     public function getDefaultMatchingKey(string $entityType): ?string
     {
-        return $entityType === 'ci_relationship' ? 'parent_ci' : 'asset_tag';
+        return $entityType === 'ci_relationship' ? 'parent_ci' : 'ci_number';
     }
 
     // =========================================================================

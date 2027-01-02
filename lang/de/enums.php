@@ -447,6 +447,12 @@ return [
             'json' => 'JSON (Strukturiertes Datenformat)',
         ],
     ],
+    'data_package_format' => [
+        'label' => [
+            'zip'  => 'ZIP-Paket (manifest.json + CSV-Dateien je Zielobjekt)',
+            'json' => 'Multi-Entity-JSON-Bundle (.json)',
+        ],
+    ],
     'impact' => [
         'label' => [
             'low' => 'Niedrig',

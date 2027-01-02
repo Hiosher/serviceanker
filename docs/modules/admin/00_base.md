@@ -25,7 +25,7 @@ Die **Anwendungs-Basis** umfasst die zentrale Systemverwaltung, das Rollen- und 
 | **OIDC Single Sign-On & MFA-Policy** | `/admin/oidc` | `OidcSecurityController` | `OidcAuthService`, `TotpService` |
 | **Webhooks & Event-Automation** | `/admin/webhooks` | `WebhookController`, `MonitoringAlertApiController` | `WebhookQueueService`, `MonitoringIngestService` |
 | **DSGVO-Aufbewahrung & Pseudonymisierung** | `/admin/gdpr` | `GdprController` | `GdprService` |
-| **Daten-Import & Export Vorlagen** | `/data`, `/api/data/*` | `DataManagementController`, `DataManagementApiController` | `DataImportExportService` |
+| **Datenverwaltung (Import, Export, Datenpakete & Zielobjekt-Berechtigungen)** | `/data`, `/data/packages`, `/data/permissions`, `/api/data/*` | `DataManagementController`, `DataManagementApiController` | `ImportService`, `ExportService`, `DataPackageService`, `DataAccessPolicyService`, `DataSampleGeneratorService` |
 | **Audit-Log & Dokumentations-Center** | `/audit`, `/documentation/admin` | `AuditLogController`, `DocumentationController` | `MarkdownHelper` |
 
 ### Wichtige `.env`-Parameter der Anwendungs-Basis

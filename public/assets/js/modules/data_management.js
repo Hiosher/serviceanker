@@ -103,6 +103,7 @@ function initModeSwitches(root) {
 
     bindSwitch('data-wizard-mode-btn', 'data-wizard-panel');
     bindSwitch('data-export-mode-btn', 'data-export-panel');
+    bindSwitch('data-package-mode-btn', 'data-package-panel');
 
     root.querySelectorAll('[data-save-template-toggle]').forEach((checkbox) => {
         if (!(checkbox instanceof HTMLInputElement)) {
@@ -350,11 +351,120 @@ function initPolicyMatrix(root) {
     });
 }
 
+function initDataPackagesUx(root) {
+    const pkgRoot = root.matches('[data-packages-root="true"]')
+        ? root
+        : root.querySelector('[data-packages-root="true"]');
+    if (!pkgRoot) {
+        return;
+    }
+
+    const form = pkgRoot.querySelector('#data-package-export-form');
+    if (!form) {
+        return;
+    }
+
+    const presetInput = form.querySelector('#package_preset_key');
+    const formatSelect = form.querySelector('[data-package-format-select="true"]');
+    const sampleBtn = form.querySelector('#btn-download-sample-package');
+    const countBadge = form.querySelector('[data-package-selected-count="true"]');
+    const presetBtns = Array.from(form.querySelectorAll('[data-package-preset]'));
+    const targetCbs = Array.from(form.querySelectorAll('input[type="checkbox"][data-package-target-cb="true"]'));
+
+    const syncPackageUi = () => {
+        const selectedKeys = targetCbs
+            .filter((cb) => cb instanceof HTMLInputElement && !cb.disabled && cb.checked)
+            .map((cb) => cb.value);
+
+        if (countBadge) {
+            countBadge.textContent = t(
+                'data.packages_selected_count',
+                { count: String(selectedKeys.length) },
+                `${selectedKeys.length} Zielobjekte ausgewählt`
+            );
+        }
+
+        if (sampleBtn instanceof HTMLAnchorElement) {
+            if (selectedKeys.length === 0) {
+                sampleBtn.href = '#';
+                sampleBtn.classList.add('is-hidden');
+            } else {
+                const fmt = formatSelect instanceof HTMLSelectElement ? formatSelect.value : 'zip';
+                const presetKey = presetInput instanceof HTMLInputElement ? presetInput.value.trim() : '';
+                const base = `/data/packages/sample?format=${encodeURIComponent(fmt)}`;
+                const queryPart = presetKey !== ''
+                    ? `&preset=${encodeURIComponent(presetKey)}`
+                    : `&targets=${encodeURIComponent(selectedKeys.join(','))}`;
+                const safeHref = buildSafeDataUrl(base + queryPart);
+                if (safeHref) {
+                    sampleBtn.href = safeHref;
+                    sampleBtn.classList.remove('is-hidden');
+                }
+            }
+        }
+    };
+
+    const setActivePreset = (presetKey) => {
+        if (presetInput instanceof HTMLInputElement) {
+            presetInput.value = presetKey;
+        }
+        presetBtns.forEach((btn) => {
+            const active = presetKey !== '' && btn.getAttribute('data-package-preset') === presetKey;
+            btn.classList.toggle('is-active', active);
+        });
+    };
+
+    presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const pKey = btn.getAttribute('data-package-preset') || '';
+            const rawTargets = (btn.getAttribute('data-preset-targets') || '')
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+            const targetSet = new Set(rawTargets);
+            targetCbs.forEach((cb) => {
+                if (cb instanceof HTMLInputElement && !cb.disabled) {
+                    cb.checked = targetSet.has(cb.value);
+                }
+            });
+            setActivePreset(pKey);
+            syncPackageUi();
+        });
+    });
+
+    targetCbs.forEach((cb) => {
+        cb.addEventListener('change', () => {
+            setActivePreset('');
+            syncPackageUi();
+        });
+    });
+
+    form.querySelectorAll('[data-package-targets-toggle]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const selectAll = btn.getAttribute('data-package-targets-toggle') === 'all';
+            targetCbs.forEach((cb) => {
+                if (cb instanceof HTMLInputElement && !cb.disabled) {
+                    cb.checked = selectAll;
+                }
+            });
+            setActivePreset('');
+            syncPackageUi();
+        });
+    });
+
+    if (formatSelect instanceof HTMLSelectElement) {
+        formatSelect.addEventListener('change', syncPackageUi);
+    }
+
+    syncPackageUi();
+}
+
 export function initDataManagement() {
     document.querySelectorAll('[data-data-mgmt-root="true"]').forEach((root) => {
         initModeSwitches(root);
         initImportWizardQuickUx(root);
         initExportCenterQuickUx(root);
         initPolicyMatrix(root);
+        initDataPackagesUx(root);
     });
 }
