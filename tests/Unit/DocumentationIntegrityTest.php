@@ -44,6 +44,7 @@ final class DocumentationIntegrityTest
         $this->testI18nLanguagePacksIntegrity();
         $this->testProjectVersionAndUnifiedDocumentationHeaders();
         $this->testMkdocsPortalLinksAndAnchorsIntegrity();
+        $this->testImportExportSchemaSyncAndCoverage();
 
         echo "[OK] DocumentationIntegrityTest: Alle {$this->assertions} Assertions erfolgreich bestanden." . PHP_EOL;
     }
@@ -1488,5 +1489,24 @@ final class DocumentationIntegrityTest
             }
             $this->assertions++;
         }
+    }
+
+    private function testImportExportSchemaSyncAndCoverage(): void
+    {
+        require_once $this->rootDir . '/app/Core/Autoloader.php';
+        \App\Core\Autoloader::register($this->rootDir);
+
+        $res = \App\Core\ImportExportSchemaSyncValidator::validate($this->rootDir);
+        if (!$res['ok']) {
+            throw new RuntimeException(
+                "Import-/Export-Schema-Sync fehlgeschlagen:\n - " . implode("\n - ", $res['violations'])
+            );
+        }
+        $this->assertions++;
+
+        if (($res['stats']['domains'] ?? 0) < 7 || ($res['stats']['entities'] ?? 0) < 16 || ($res['stats']['columns_checked'] ?? 0) < 150) {
+            throw new RuntimeException('ImportExportSchemaSyncValidator hat unerwartet niedrige Abdeckungszahlen geliefert.');
+        }
+        $this->assertions++;
     }
 }

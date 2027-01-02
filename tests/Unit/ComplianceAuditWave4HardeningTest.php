@@ -47,7 +47,7 @@ final class ComplianceAuditWave4HardeningTest
         }
         $this->assertTrue(!str_contains($adr, '`SLA_ESCALATION`') && !str_contains($adr, '`WEBHOOKS`'), 'DOC-01: ADR §13 enthält keine nicht-existenten Module mehr');
         $this->assertTrue(str_contains($adr, 'X-Frame-Options: DENY') && str_contains($adr, "frame-ancestors 'none'"), 'DOC-03: ADR §4 dokumentiert DENY & frame-ancestors none');
-        $this->assertTrue(str_contains($adr, '15 Prüfungen'), 'DOC-05: ADR §12 nennt 15 CI-Prüfungen');
+        $this->assertTrue(str_contains($adr, '16 Prüfungen'), 'DOC-05: ADR §12 nennt 16 CI-Prüfungen');
         $this->assertTrue(str_contains($adr, "ESCAPE '!'"), 'DOC-05: ADR §8 dokumentiert portables ESCAPE \'!\'');
 
         foreach (['docs/hardening.md', 'docs/en/hardening.md'] as $rel) {

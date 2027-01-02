@@ -7260,6 +7260,92 @@ details.broadcast-accordion-item[open] summary .accordion-chevron {
     color: var(--text-muted);
 }
 
+.data-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.35rem;
+}
+
+.data-preset-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    text-align: left;
+    padding: 0.8rem 0.95rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.data-preset-card:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--bg-input);
+}
+
+.data-preset-card.is-active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+}
+
+.data-preset-card:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.data-preset-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--text-main);
+}
+
+.data-preset-desc {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.data-package-domains-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 0.85rem;
+}
+
+.data-package-domain-group {
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+}
+
+.data-package-domain-title {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text-main);
+    margin-bottom: 0.55rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.data-package-order-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    padding: 0.05rem 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-family: var(--font-mono, monospace);
+    border-radius: var(--radius-sm);
+    background: var(--bg-input);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+}
+
 /* --- Verträge & Lizenzverwaltung (SAM) --- */
 .contract-traffic-box {
     padding: 1rem;

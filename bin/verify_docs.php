@@ -25,6 +25,7 @@ declare(strict_types=1);
  * 13. Integrität der i18n-Sprachpakete (lang/{locale}/) sowie der lokalisierten Kerndokumentation (docs/en/)
  * 14. Einheitlicher Dokumentations-Kopfbereich (4-Zeilen-Schema DE & EN), zentrale Projektversion (VERSION <-> CHANGELOG.md) & Querverweis-Integrität
  * 15. Vollständige Link-, Anker- & Navigations-Integrität des zweisprachigen MkDocs-Portals (DE & EN, website/prepare_docs.py --check)
+ * 16. Import-/Export-Abdeckung & Fachbereichs-Schema-Synchronisation (App\Core\ImportExportSchemaSyncValidator: SQL-Spalten, Enums, SystemModule, Paket-Topologie & Secret-Schutz)
  *
  * Exit-Codes:
  * 0 = Alle Prüfungen erfolgreich bestanden
@@ -1684,6 +1685,26 @@ if (!isset($installedLocales['de'])) {
             }
         }
     }
+}
+
+// 16. Import-/Export-Abdeckung & Fachbereichs-Schema-Synchronisation (F-136)
+require_once $rootDir . '/app/Core/Autoloader.php';
+\App\Core\Autoloader::register($rootDir);
+$importExportSync = \App\Core\ImportExportSchemaSyncValidator::validate($rootDir);
+if (!$importExportSync['ok']) {
+    $errors[] = "Import-/Export-Schema- oder Fachbereichs-Drift festgestellt (App\\Core\\ImportExportSchemaSyncValidator):\n  - "
+        . implode("\n  - ", $importExportSync['violations']);
+} else {
+    $ieStats = $importExportSync['stats'];
+    echo sprintf(
+        "[OK] Import-/Export-Abdeckung & Fachbereichs-Schema synchron (%d Domänen, %d Zielobjekte, %d SQL-Spalten, %d Enums, %d SystemModule, 0 Drift)." . PHP_EOL,
+        $ieStats['domains'],
+        $ieStats['entities'],
+        $ieStats['columns_checked'],
+        $ieStats['enums_checked'],
+        $ieStats['modules_checked']
+    );
+    $checksPassed++;
 }
 
 echo PHP_EOL;

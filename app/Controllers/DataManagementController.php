@@ -11,6 +11,8 @@ use App\Core\View;
 use App\DTOs\AdHocExportRequestDto;
 use App\DTOs\AdHocImportPreviewRequestDto;
 use App\DTOs\DataAccessPolicyEntryDto;
+use App\DTOs\DataPackageExecutionRequestDto;
+use App\DTOs\DataPackageExportRequestDto;
 use App\DTOs\ExportDocumentDto;
 use App\DTOs\ExportExecutionRequestDto;
 use App\DTOs\FieldMappingItemDto;
@@ -20,14 +22,18 @@ use App\DTOs\PaginationDto;
 use App\DTOs\SaveImportExportTemplateDto;
 use App\DTOs\SaveRoleDataAccessPoliciesDto;
 use App\Enums\DataAccessAction;
+use App\Enums\DataPackageFormat;
 use App\Enums\ExportFormat;
 use App\Enums\ImportExportDomain;
 use App\Enums\ImportExportType;
+use App\Enums\ImportJobStatus;
 use App\Enums\ImportMode;
 use App\Enums\ImportTransactionMode;
+use App\Exceptions\AuthorizationException;
 use App\Repositories\ImportJobRepository;
 use App\Repositories\RoleRepository;
 use App\Services\DataAccessPolicyService;
+use App\Services\DataPackageService;
 use App\Services\DataSampleGeneratorService;
 use App\Services\ExportService;
 use App\Services\ImportExportTemplateService;
@@ -44,6 +50,7 @@ final readonly class DataManagementController
         private DataAccessPolicyService $policyService,
         private DataSampleGeneratorService $sampleGenerator,
         private RoleRepository $roleRepository,
+        private DataPackageService $packageService,
     ) {}
 
     public function index(Request $request): void
@@ -771,6 +778,227 @@ final readonly class DataManagementController
         } catch (Throwable $e) {
             Session::flash('error', Translator::trans('admin_templates.data.messages.export_failed', ['message' => $e->getMessage()]));
             Response::redirect('/data/export?export_mode=quick');
+        }
+    }
+
+    // =========================================================================
+    // 4b. FACHBEREICHSÜBERGREIFENDE DATENPAKETE (BUNDLES: ZIP & JSON, F-136)
+    // =========================================================================
+
+    public function packagesIndex(Request $request): void
+    {
+        $exportCatalog = $this->packageService->getOrderedCatalogForCurrentUser(DataAccessAction::EXPORT);
+        $importCatalog = $this->packageService->getOrderedCatalogForCurrentUser(DataAccessAction::IMPORT);
+        $exportPresets = $this->packageService->getPresetsForCurrentUser(DataAccessAction::EXPORT);
+
+        $canExportAny = false;
+        foreach ($exportCatalog as $item) {
+            if ($item['allowed']) {
+                $canExportAny = true;
+                break;
+            }
+        }
+        $canImportAny = !Session::isReadOnlyRevisor();
+        if ($canImportAny) {
+            $canImportAny = false;
+            foreach ($importCatalog as $item) {
+                if ($item['allowed']) {
+                    $canImportAny = true;
+                    break;
+                }
+            }
+        }
+
+        if (!$canExportAny && !$canImportAny) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.no_allowed_domains'));
+            return;
+        }
+
+        $requestedMode = trim((string) $request->query('package_mode', ''));
+        $packageMode = match (true) {
+            $requestedMode === 'import' && $canImportAny => 'import',
+            $requestedMode === 'export' && $canExportAny => 'export',
+            $canExportAny                                => 'export',
+            default                                      => 'import',
+        };
+
+        View::render('data/packages', [
+            'pageTitle'      => Translator::trans('admin_templates.page_titles.data_packages'),
+            'exportCatalog'  => $exportCatalog,
+            'importCatalog'  => $importCatalog,
+            'exportPresets'  => $exportPresets,
+            'canExportAny'   => $canExportAny,
+            'canImportAny'   => $canImportAny,
+            'packageMode'    => $packageMode,
+            'packagePreview' => null,
+            'activeTab'      => 'packages',
+        ]);
+    }
+
+    public function exportPackage(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
+            return;
+        }
+
+        $format = DataPackageFormat::tryFrom(trim((string) $request->input('format', 'zip'))) ?? DataPackageFormat::ZIP;
+        $presetKey = trim((string) $request->input('preset_key', '')) ?: null;
+        $rawTargets = $request->input('target_keys', []);
+        $targetKeys = [];
+        if (is_array($rawTargets)) {
+            foreach ($rawTargets as $k) {
+                if (is_string($k) && trim($k) !== '') {
+                    $targetKeys[] = trim($k);
+                }
+            }
+        }
+
+        try {
+            $doc = $this->packageService->exportPackage(new DataPackageExportRequestDto(
+                format:     $format,
+                targetKeys: $targetKeys,
+                presetKey:  $presetKey,
+                userId:     $actorUserId,
+                ipAddress:  $request->ip(),
+                userAgent:  $request->userAgent(),
+            ));
+            $this->streamDownloadDocument($doc);
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.packages.msg_export_error', ['message' => $e->getMessage()]));
+            Response::redirect('/data/packages?package_mode=export');
+        }
+    }
+
+    public function downloadSamplePackage(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
+            return;
+        }
+
+        $format = DataPackageFormat::tryFrom(trim((string) $request->query('format', 'zip'))) ?? DataPackageFormat::ZIP;
+        $presetKey = trim((string) $request->query('preset', '')) ?: null;
+        $rawTargets = trim((string) $request->query('targets', ''));
+        $targetKeys = $rawTargets !== ''
+            ? array_values(array_filter(array_map('trim', explode(',', $rawTargets))))
+            : [];
+
+        try {
+            $doc = $this->packageService->generateSamplePackage(
+                format:      $format,
+                targetKeys:  $targetKeys,
+                presetKey:   $presetKey,
+                actorUserId: $actorUserId,
+            );
+            $this->streamDownloadDocument($doc);
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.messages.sample_failed', ['message' => $e->getMessage()]));
+            Response::redirect('/data/packages?package_mode=export');
+        }
+    }
+
+    public function previewPackage(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
+            return;
+        }
+        if (Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('common.errors.forbidden_default'));
+            return;
+        }
+
+        $uploadedFile = $request->file('package_file');
+        if ($uploadedFile === null || !$uploadedFile->isValidUpload() || !is_uploaded_file($uploadedFile->tmpPath)) {
+            Session::flash('error', Translator::trans('admin_templates.data.packages.msg_select_file'));
+            Response::redirect('/data/packages?package_mode=import');
+            return;
+        }
+
+        $mode = ImportMode::tryFrom((string) $request->input('mode', ImportMode::UPSERT->value)) ?? ImportMode::UPSERT;
+        $txMode = ImportTransactionMode::tryFrom((string) $request->input('transaction_mode', ImportTransactionMode::ROLLBACK_ON_ERROR->value))
+            ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
+
+        try {
+            $packagePreview = $this->packageService->previewPackage(
+                uploadedTmpPath:  $uploadedFile->tmpPath,
+                originalFilename: $uploadedFile->originalName,
+                mode:             $mode,
+                transactionMode:  $txMode,
+                actorUserId:      $actorUserId,
+            );
+
+            $exportCatalog = $this->packageService->getOrderedCatalogForCurrentUser(DataAccessAction::EXPORT);
+            $importCatalog = $this->packageService->getOrderedCatalogForCurrentUser(DataAccessAction::IMPORT);
+            $exportPresets = $this->packageService->getPresetsForCurrentUser(DataAccessAction::EXPORT);
+
+            View::render('data/packages', [
+                'pageTitle'      => Translator::trans('admin_templates.page_titles.data_packages'),
+                'exportCatalog'  => $exportCatalog,
+                'importCatalog'  => $importCatalog,
+                'exportPresets'  => $exportPresets,
+                'canExportAny'   => count(array_filter($exportCatalog, static fn(array $i): bool => $i['allowed'])) > 0,
+                'canImportAny'   => true,
+                'packageMode'    => 'import',
+                'packagePreview' => $packagePreview,
+                'activeTab'      => 'packages',
+            ]);
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.packages.msg_preview_error', ['message' => $e->getMessage()]));
+            Response::redirect('/data/packages?package_mode=import');
+        }
+    }
+
+    public function executePackage(Request $request): void
+    {
+        $actorUserId = (int) Session::get('user_id', 0);
+        if ($actorUserId <= 0) {
+            Response::abort($request, 403, Translator::trans('admin_templates.data.messages.unauthenticated'));
+            return;
+        }
+        if (Session::isReadOnlyRevisor()) {
+            Response::abort($request, 403, Translator::trans('common.errors.forbidden_default'));
+            return;
+        }
+
+        $stagingToken = trim((string) $request->input('staging_token', ''));
+        $mode = ImportMode::tryFrom((string) $request->input('mode', ImportMode::UPSERT->value)) ?? ImportMode::UPSERT;
+        $txMode = ImportTransactionMode::tryFrom((string) $request->input('transaction_mode', ImportTransactionMode::ROLLBACK_ON_ERROR->value))
+            ?? ImportTransactionMode::ROLLBACK_ON_ERROR;
+
+        try {
+            $result = $this->packageService->executePackage(new DataPackageExecutionRequestDto(
+                stagingToken:    $stagingToken,
+                mode:            $mode,
+                transactionMode: $txMode,
+                userId:          $actorUserId,
+                ipAddress:       $request->ip(),
+                userAgent:       $request->userAgent(),
+            ));
+
+            $flashType = match ($result->status) {
+                ImportJobStatus::COMPLETED   => $result->failedCount > 0 ? 'warning' : 'success',
+                ImportJobStatus::ROLLED_BACK,
+                ImportJobStatus::FAILED      => 'error',
+                default                      => 'info',
+            };
+            Session::flash($flashType, $result->message);
+            Response::redirect(Session::hasPermission('data.history.view') ? '/data/history' : '/data/packages?package_mode=import');
+        } catch (AuthorizationException $e) {
+            Response::abort($request, 403, $e->getMessage());
+        } catch (Throwable $e) {
+            Session::flash('error', Translator::trans('admin_templates.data.packages.msg_execute_error', ['message' => $e->getMessage()]));
+            Response::redirect('/data/packages?package_mode=import');
         }
     }
 

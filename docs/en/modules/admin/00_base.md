@@ -25,7 +25,7 @@ The **Application Base** encompasses central system administration, the Role-Bas
 | **OIDC Single Sign-On & MFA Policy** | `/admin/oidc` | `OidcSecurityController` | `OidcAuthService`, `TotpService` |
 | **Webhooks & Event Automation** | `/admin/webhooks` | `WebhookController`, `MonitoringAlertApiController` | `WebhookQueueService`, `MonitoringIngestService` |
 | **GDPR Retention & Pseudonymization** | `/admin/gdpr` | `GdprController` | `GdprService` |
-| **Data Import & Export Templates** | `/data`, `/api/data/*` | `DataManagementController`, `DataManagementApiController` | `DataImportExportService` |
+| **Data Management (Import, Export, Data Packages & Target-Object Permissions)** | `/data`, `/data/packages`, `/data/permissions`, `/api/data/*` | `DataManagementController`, `DataManagementApiController` | `ImportService`, `ExportService`, `DataPackageService`, `DataAccessPolicyService`, `DataSampleGeneratorService` |
 | **Audit Log & Documentation Center** | `/audit`, `/documentation/admin` | `AuditLogController`, `DocumentationController` | `MarkdownHelper` |
 
 ### Important `.env` Parameters of the Application Base

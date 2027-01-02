@@ -154,6 +154,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── Env.php
 │   │   ├── EventDispatcher.php
 │   │   ├── IconHelper.php
+│   │   ├── ImportExportSchemaSyncValidator.php
 │   │   ├── LocaleContext.php
 │   │   ├── LocaleFormatter.php
 │   │   ├── LocaleRegistry.php
@@ -271,6 +272,11 @@ serviceanker/                       # Repository-Root
 │   │   │   ├── DatabaseHardeningCheckItemDto.php
 │   │   │   ├── DatabaseHardeningStatusDto.php
 │   │   │   └── GenerateDatabaseGrantsDto.php
+│   │   ├── DataPackageEntityPreviewDto.php
+│   │   ├── DataPackageExecutionRequestDto.php
+│   │   ├── DataPackageExecutionResultDto.php
+│   │   ├── DataPackageExportRequestDto.php
+│   │   ├── DataPackagePreviewResultDto.php
 │   │   ├── DeactivateUserDto.php
 │   │   ├── DecideApprovalDto.php
 │   │   ├── DecideCertificationItemDto.php
@@ -593,6 +599,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── CustomFieldType.php
 │   │   ├── DarkModeMood.php
 │   │   ├── DataAccessAction.php
+│   │   ├── DataPackageFormat.php
 │   │   ├── DeflectionAction.php
 │   │   ├── DeflectionResultType.php
 │   │   ├── DeploymentEnvironment.php
@@ -1046,6 +1053,7 @@ serviceanker/                       # Repository-Root
 │       ├── DataAccessPolicyService.php
 │       ├── DatabaseGrantGeneratorService.php
 │       ├── DatabaseMigrationService.php
+│       ├── DataPackageService.php
 │       ├── DataSampleGeneratorService.php
 │       ├── DemoModeService.php
 │       ├── DocumentationLocaleService.php
@@ -1064,6 +1072,7 @@ serviceanker/                       # Repository-Root
 │       │   ├── CmdbImportExportHandler.php
 │       │   ├── ContractImportExportHandler.php
 │       │   ├── CsvParser.php
+│       │   ├── DataPackageArchiveCodec.php
 │       │   ├── DomainImportExportCapabilitiesInterface.php
 │       │   ├── DomainImportExportHandlerInterface.php
 │       │   ├── ImportExportRegistry.php
@@ -1881,6 +1890,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 133-irm-business-owner-self-grant-and-soll-capture.md
 │   │   ├── 134-data-access-policies-and-quick-ux.md
 │   │   ├── 135-data-domain-expansion-and-relations.md
+│   │   ├── 136-cross-domain-data-packages.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2121,6 +2131,7 @@ serviceanker/                       # Repository-Root
 │       ├── DataAccessPoliciesAndQuickUxTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
 │       ├── DataDomainExpansionAndRelationsTest.php
+│       ├── DataPackagesTest.php
 │       ├── DeepLinkPostLoginRedirectTest.php
 │       ├── DemoModeTest.php
 │       ├── DocumentationIntegrityTest.php
@@ -2140,6 +2151,7 @@ serviceanker/                       # Repository-Root
 │       ├── HybridErrorModalTest.php
 │       ├── I18nIntegrityTest.php
 │       ├── IdentityAndRightsManagementIrmTest.php
+│       ├── ImportExportSchemaSyncTest.php
 │       ├── IrmCertificationScheduleTest.php
 │       ├── IrmCombinedCertificationAndSollCaptureTest.php
 │       ├── IrmDualControlBridgeTest.php
@@ -2363,6 +2375,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── export_index.php
 │   │   ├── history.php
 │   │   ├── import_wizard.php
+│   │   ├── packages.php
 │   │   ├── partials/
 │   │   │   └── tabs.php
 │   │   ├── permissions.php

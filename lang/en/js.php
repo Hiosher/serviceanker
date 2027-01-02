@@ -1218,8 +1218,9 @@ return [
     ],
 
     'data' => [
-        'filter_all'           => '– All –',
-        'policy_mode_granular' => 'Granular active',
-        'policy_mode_default'  => 'Default (Domain RBAC)',
+        'filter_all'              => '– All –',
+        'policy_mode_granular'    => 'Granular active',
+        'policy_mode_default'     => 'Default (Domain RBAC)',
+        'packages_selected_count' => '{count} target objects selected',
     ],
 ];

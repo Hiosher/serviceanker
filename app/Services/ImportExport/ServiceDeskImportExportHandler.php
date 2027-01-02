@@ -435,6 +435,10 @@ final class ServiceDeskImportExportHandler implements
         } elseif ($shortcut !== '') {
             $existingId = $this->findExistingIdentifier('canned_response', 'shortcut', $shortcut);
         }
+        // Fallback für Textbausteine ohne Kürzel (idempotenter Export->Upsert-Roundtrip ohne Duplikate)
+        if ($existingId === null && $shortcut === '' && $title !== '') {
+            $existingId = $this->findExistingIdentifier('canned_response', 'title', $title);
+        }
 
         if ($mode === ImportMode::INSERT_ONLY && $existingId !== null) {
             return ValidationResultDto::error(["Textbaustein '{$title}' existiert bereits (Modus: Nur Neu)."], $data, $existingId);
