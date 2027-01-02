@@ -3156,7 +3156,10 @@ function initSystemUpdateCheck() {
 
             const payload = await response.json().catch(() => null);
             if (!response.ok || !payload?.success || !payload?.data) {
-                const errMsg = payload?.error || `HTTP ${response.status}`;
+                const errMsg = (typeof payload?.error === 'string' && payload.error)
+                    || (typeof payload?.error?.message === 'string' && payload.error.message)
+                    || (typeof payload?.message === 'string' && payload.message)
+                    || `HTTP ${response.status}`;
                 toast.error(t('admin_settings.update_toast_error', { message: errMsg }));
                 return;
             }

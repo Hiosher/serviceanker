@@ -48,7 +48,10 @@ final class SystemUpdateApiController
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => Translator::trans('admin_settings.system.update_api_forbidden'),
+                'error'   => [
+                    'code'    => 403,
+                    'message' => Translator::trans('admin_settings.system.update_api_forbidden'),
+                ],
             ], 403);
             return;
         }
@@ -57,7 +60,10 @@ final class SystemUpdateApiController
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => Translator::trans('admin_settings.system.update_api_revisor_blocked'),
+                'error'   => [
+                    'code'    => 403,
+                    'message' => Translator::trans('admin_settings.system.update_api_revisor_blocked'),
+                ],
             ], 403);
             return;
         }
@@ -66,19 +72,25 @@ final class SystemUpdateApiController
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => Translator::trans('admin_settings.system.update_api_demo_blocked'),
+                'error'   => [
+                    'code'    => 403,
+                    'message' => Translator::trans('admin_settings.system.update_api_demo_blocked'),
+                ],
             ], 403);
             return;
         }
 
-        $rateResult = RateLimiter::consume('admin_system_update_check_u' . $userId, 10, 600);
+        $rateResult = RateLimiter::attempt('admin_system_update_check', (string) $userId, 10, 600);
         if (!$rateResult['allowed']) {
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => Translator::trans('admin_settings.system.update_api_rate_limited', [
-                    'seconds' => (int) ($rateResult['retry_after'] ?? 60),
-                ]),
+                'error'   => [
+                    'code'    => 429,
+                    'message' => Translator::trans('admin_settings.system.update_api_rate_limited', [
+                        'seconds' => (int) ($rateResult['retry_after'] ?? 60),
+                    ]),
+                ],
             ], 429);
             return;
         }
@@ -100,7 +112,10 @@ final class SystemUpdateApiController
             Response::json([
                 'success' => false,
                 'data'    => null,
-                'error'   => Translator::trans('admin_settings.system.update_api_error'),
+                'error'   => [
+                    'code'    => 500,
+                    'message' => Translator::trans('admin_settings.system.update_api_error'),
+                ],
             ], 500);
         }
     }

@@ -606,8 +606,24 @@ final class SystemUpdateCheckTest
         $this->assertStringContains('declare(strict_types=1);', $ctrlSrc);
         $this->assertStringContains('Session::isReadOnlyRevisor()', $ctrlSrc);
         $this->assertStringContains('DemoMode::isEnabled()', $ctrlSrc);
-        $this->assertStringContains('RateLimiter::consume(', $ctrlSrc);
+        $this->assertStringContains('RateLimiter::attempt(', $ctrlSrc);
+        $this->assertTrue(!str_contains($ctrlSrc, 'RateLimiter::consume('), 'Kein nicht-existentes RateLimiter::consume()');
         $this->assertStringContains('Session::releaseLock()', $ctrlSrc);
+
+        // Echte Laufzeitprüfung: RateLimiter::attempt() & SystemUpdateApiController instanziierbar
+        $rlDir = sys_get_temp_dir() . '/sa_update_rl_' . bin2hex(random_bytes(4));
+        mkdir($rlDir, 0750, true);
+        try {
+            $rl1 = \App\Core\RateLimiter::attempt('admin_system_update_check', '42', 2, 600, null, $rlDir);
+            $rl2 = \App\Core\RateLimiter::attempt('admin_system_update_check', '42', 2, 600, null, $rlDir);
+            $rl3 = \App\Core\RateLimiter::attempt('admin_system_update_check', '42', 2, 600, null, $rlDir);
+            $this->assertTrue($rl1['allowed'] && $rl2['allowed'], 'Erste zwei RateLimiter::attempt()-Aufrufe erlaubt');
+            $this->assertFalse($rl3['allowed'], 'Dritter Aufruf über Limit wird gedrosselt');
+        } finally {
+            $this->removeDir($rlDir);
+        }
+        $controller = new \App\Controllers\Api\SystemUpdateApiController();
+        $this->assertTrue(method_exists($controller, 'check'), 'SystemUpdateApiController::check() existiert');
 
         $demoSrc = (string) file_get_contents($this->rootDir . '/app/Core/DemoMode.php');
         $this->assertStringContains("'/api/admin/system/update-check'", $demoSrc);
@@ -626,6 +642,7 @@ final class SystemUpdateCheckTest
         $this->assertStringContains('function initSystemUpdateCheck()', $jsSrc);
         $this->assertStringContains('initSystemUpdateCheck,', $jsSrc);
         $this->assertStringContains('X-CSRF-Token', $jsSrc);
+        $this->assertStringContains('payload?.error?.message', $jsSrc);
     }
 
     /**

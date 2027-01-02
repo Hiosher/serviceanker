@@ -8,6 +8,9 @@ Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1
 
 ## [Unreleased]
 
+### Behoben
+- **Online-Update-Prüfung (`SystemUpdateApiController`, `public/assets/js/modules/admin_settings.js`):** Korrigiert den Methodenaufruf `RateLimiter::consume()` auf die reale Methode `RateLimiter::attempt('admin_system_update_check', ...)` (behebt HTTP 500 bei `POST /api/admin/system/update-check`), vereinheitlicht das JSON-Fehler-Envelope (`error: { code, message }`) und liest strukturierte Fehlermeldungen in `admin_settings.js` sauber über `payload.error.message` aus (kein `[object Object]` im Fehler-Toast).
+
 ---
 
 ## [1.8.0] – 2027-01-02
