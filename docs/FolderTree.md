@@ -1060,7 +1060,9 @@ serviceanker/                       # Repository-Root
 │       ├── GlobalSearchService.php
 │       ├── ImapIngestService.php
 │       ├── ImportExport/                   # Domänen-spezifische Import/Export-Handler
+│       │   ├── ActorScopedImportExportHandlerInterface.php
 │       │   ├── CmdbImportExportHandler.php
+│       │   ├── ContractImportExportHandler.php
 │       │   ├── CsvParser.php
 │       │   ├── DomainImportExportCapabilitiesInterface.php
 │       │   ├── DomainImportExportHandlerInterface.php
@@ -1068,6 +1070,10 @@ serviceanker/                       # Repository-Root
 │       │   ├── ImportFieldAutoMapper.php
 │       │   ├── IrmImportExportHandler.php
 │       │   ├── JsonParser.php
+│       │   ├── KnowledgeImportExportHandler.php
+│       │   ├── LocationImportExportHandler.php
+│       │   ├── ServiceDeskImportExportHandler.php
+│       │   ├── UserImportExportHandler.php
 │       │   └── ValidationResultDto.php
 │       ├── ImportExportTemplateService.php
 │       ├── ImportService.php
@@ -1874,6 +1880,7 @@ serviceanker/                       # Repository-Root
 │   │   ├── 132-access-governance-overview-and-group-navigation.md
 │   │   ├── 133-irm-business-owner-self-grant-and-soll-capture.md
 │   │   ├── 134-data-access-policies-and-quick-ux.md
+│   │   ├── 135-data-domain-expansion-and-relations.md
 │   │   └── _template.md
 │   ├── FolderTree.md                       # Automatisierte Projekt- und Verzeichnisstruktur
 │   ├── gui_guidelines.md                   # GUI Design- & Gestaltungsrichtlinien
@@ -2113,6 +2120,7 @@ serviceanker/                       # Repository-Root
 │       ├── CustomCmdbDeviceTypesTest.php
 │       ├── DataAccessPoliciesAndQuickUxTest.php
 │       ├── DatabasePrivilegeHardeningTest.php
+│       ├── DataDomainExpansionAndRelationsTest.php
 │       ├── DeepLinkPostLoginRedirectTest.php
 │       ├── DemoModeTest.php
 │       ├── DocumentationIntegrityTest.php

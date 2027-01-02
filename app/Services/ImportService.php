@@ -699,16 +699,70 @@ final class ImportService
     }
 
     /**
-     * Überträgt die fachliche Berechtigungsprüfung des ausführenden Benutzers an den IRM-Handler (SA-H08).
+     * Überträgt die fachliche Berechtigungsprüfung und den SC-Kontext des ausführenden Benutzers
+     * an IRM- sowie Akteur-gescopte Domänen-Handler (SA-H08, F-135).
      */
     private function configureHandlerActorContext(DomainImportExportHandlerInterface $handler, int $actorUserId): void
     {
-        if (!($handler instanceof \App\Services\ImportExport\IrmImportExportHandler)) {
-            return;
+        $isAdmin = $this->isUserSystemAdmin($actorUserId);
+
+        if ($handler instanceof \App\Services\ImportExport\IrmImportExportHandler) {
+            $handler->setCanManageTechnicalProvisioning($this->canUserManageIrmTechnicalProvisioning($actorUserId));
+            $handler->setCanManageInternalServiceAnker($isAdmin);
         }
 
-        $handler->setCanManageTechnicalProvisioning($this->canUserManageIrmTechnicalProvisioning($actorUserId));
-        $handler->setCanManageInternalServiceAnker($this->isUserSystemAdmin($actorUserId));
+        if ($handler instanceof \App\Services\ImportExport\ActorScopedImportExportHandlerInterface) {
+            $handler->setActorContext(
+                actorUserId:              $actorUserId,
+                isSystemAdmin:            $isAdmin,
+                canViewAllServiceCenters: $isAdmin || $this->canUserViewAllServiceCenters($actorUserId),
+            );
+        }
+    }
+
+    private function canUserViewAllServiceCenters(int $actorUserId): bool
+    {
+        if ($actorUserId <= 0) {
+            return false;
+        }
+        if (\App\Core\Session::has('user_id') && (int) \App\Core\Session::get('user_id', 0) === $actorUserId) {
+            return (string) \App\Core\Session::get('role_slug', 'requester') === 'admin'
+                || \App\Core\Session::hasPermission('service_center.view_all')
+                || \App\Core\Session::isReadOnlyRevisor();
+        }
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT u.`is_active`, u.`is_anonymized`, u.`role_id`, r.`slug` AS `role_slug`
+                FROM `users` u
+                INNER JOIN `roles` r ON r.`id` = u.`role_id`
+                WHERE u.`id` = :uid
+                LIMIT 1
+            ");
+            if ($stmt === false) {
+                return false;
+            }
+            $stmt->execute([':uid' => $actorUserId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($row) || !(bool) ($row['is_active'] ?? false) || (bool) ($row['is_anonymized'] ?? false)) {
+                return false;
+            }
+            if ((string) ($row['role_slug'] ?? '') === 'admin') {
+                return true;
+            }
+            $permStmt = $this->pdo->prepare("
+                SELECT COUNT(*)
+                FROM `role_permissions` rp
+                INNER JOIN `permissions` p ON p.`id` = rp.`permission_id`
+                WHERE rp.`role_id` = :rid AND p.`slug` = 'service_center.view_all'
+            ");
+            if ($permStmt === false) {
+                return false;
+            }
+            $permStmt->execute([':rid' => (int) $row['role_id']]);
+            return ((int) $permStmt->fetchColumn()) > 0;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function isUserSystemAdmin(int $actorUserId): bool
@@ -829,7 +883,7 @@ final class ImportService
                 if ($val->action === 'update' && $val->existingId !== null) {
                     $handler->executeUpdate($template->entityType, $val->existingId, $val->normalizedData, $dto->userId);
                     $updated++;
-                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB) {
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $template->entityType === 'configuration_item') {
                         $touchedCmdbIds[] = $val->existingId;
                     }
                 } elseif ($val->action === 'skip') {
@@ -837,7 +891,7 @@ final class ImportService
                 } else {
                     $newId = $handler->executeInsert($template->entityType, $val->normalizedData, $dto->userId);
                     $inserted++;
-                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $newId > 0) {
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $template->entityType === 'configuration_item' && $newId > 0) {
                         $touchedCmdbIds[] = $newId;
                     }
                 }
@@ -962,7 +1016,7 @@ final class ImportService
                 if ($val->action === 'update' && $val->existingId !== null) {
                     $handler->executeUpdate($template->entityType, $val->existingId, $val->normalizedData, $dto->userId);
                     $updated++;
-                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB) {
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $template->entityType === 'configuration_item') {
                         $touchedCmdbIds[] = $val->existingId;
                     }
                 } elseif ($val->action === 'skip') {
@@ -970,7 +1024,7 @@ final class ImportService
                 } else {
                     $newId = $handler->executeInsert($template->entityType, $val->normalizedData, $dto->userId);
                     $inserted++;
-                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $newId > 0) {
+                    if ($template->domain === \App\Enums\ImportExportDomain::CMDB && $template->entityType === 'configuration_item' && $newId > 0) {
                         $touchedCmdbIds[] = $newId;
                     }
                 }

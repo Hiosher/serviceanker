@@ -16,16 +16,21 @@ use App\Enums\ExportFormat;
 use App\Enums\ImportExportType;
 use App\Repositories\AuditLogRepository;
 use App\Repositories\ImportExportTemplateRepository;
+use App\Services\ImportExport\ActorScopedImportExportHandlerInterface;
 use App\Services\ImportExport\DomainImportExportCapabilitiesInterface;
+use App\Services\ImportExport\DomainImportExportHandlerInterface;
 use App\Services\ImportExport\ImportExportRegistry;
 use InvalidArgumentException;
+use PDO;
+use Throwable;
 
 /**
- * Domänen-Service für den vorlagenbasierten Datenexport aus CMDB und IRM (F-019).
+ * Domänen-Service für den vorlagenbasierten und vorlagenfreien Datenexport über alle Fachbereiche (F-017, F-134, F-135).
  *
  * Transformiert die vom zuständigen `DomainImportExportHandlerInterface` gelieferten Rohdaten
- * gemäß den Feldzuordnungen der Vorlage wahlweise in formatiertes JSON oder eine
- * Excel-kompatible Semikolon-CSV (inkl. UTF-8 BOM `\xEF\xBB\xBF`) und protokolliert
+ * gemäß den Feldzuordnungen wahlweise in formatiertes JSON oder eine Excel-kompatible Semikolon-CSV
+ * (inkl. UTF-8 BOM `\xEF\xBB\xBF` & CSV-Injection-Schutz), überträgt den Akteur-Kontext für
+ * vertrauliche Service-Center (`ActorScopedImportExportHandlerInterface`) und protokolliert
  * jeden Exportvorgang im Audit-Trail.
  */
 final class ExportService
@@ -34,7 +39,8 @@ final class ExportService
         private ImportExportTemplateRepository $templateRepository,
         private ImportExportRegistry $registry,
         private AuditLogRepository $auditLogRepository,
-        private ClockInterface $clock
+        private ClockInterface $clock,
+        private ?PDO $pdo = null,
     ) {}
 
     public function generateExport(ExportExecutionRequestDto $dto, ?string $locale = null): ExportDocumentDto
@@ -53,6 +59,7 @@ final class ExportService
         }
 
         $handler = $this->registry->getHandler($template->domain);
+        $this->configureHandlerActorContext($handler, $dto->userId);
         $effectiveFilters = $this->mergeAndSanitizeFilters(
             $handler,
             $template->entityType,
@@ -152,6 +159,7 @@ final class ExportService
         }
 
         $handler = $this->registry->getHandler($dto->domain);
+        $this->configureHandlerActorContext($handler, $dto->userId);
         $supported = $handler->getSupportedEntities();
         if (!array_key_exists($dto->entityType, $supported)) {
             throw new InvalidArgumentException("Ungültiges Zielobjekt '{$dto->entityType}' für Fachbereich '{$dto->domain->value}'.");
@@ -263,6 +271,60 @@ final class ExportService
             content:   $content,
             sizeBytes: strlen($content)
         );
+    }
+
+    private function configureHandlerActorContext(DomainImportExportHandlerInterface $handler, int $actorUserId): void
+    {
+        if (!($handler instanceof ActorScopedImportExportHandlerInterface)) {
+            return;
+        }
+
+        $isAdmin = false;
+        $canViewAllSc = false;
+
+        if ($actorUserId > 0) {
+            if (\App\Core\Session::has('user_id') && (int) \App\Core\Session::get('user_id', 0) === $actorUserId) {
+                $isAdmin = (string) \App\Core\Session::get('role_slug', 'requester') === 'admin';
+                $canViewAllSc = $isAdmin
+                    || \App\Core\Session::hasPermission('service_center.view_all')
+                    || \App\Core\Session::isReadOnlyRevisor();
+            } elseif ($this->pdo !== null) {
+                try {
+                    $stmt = $this->pdo->prepare("
+                        SELECT u.`is_active`, u.`is_anonymized`, u.`role_id`, r.`slug` AS `role_slug`
+                        FROM `users` u
+                        INNER JOIN `roles` r ON r.`id` = u.`role_id`
+                        WHERE u.`id` = :uid
+                        LIMIT 1
+                    ");
+                    if ($stmt !== false) {
+                        $stmt->execute([':uid' => $actorUserId]);
+                        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                        if (is_array($row) && (bool) ($row['is_active'] ?? false) && !(bool) ($row['is_anonymized'] ?? false)) {
+                            $isAdmin = (string) ($row['role_slug'] ?? '') === 'admin';
+                            if ($isAdmin) {
+                                $canViewAllSc = true;
+                            } else {
+                                $pStmt = $this->pdo->prepare("
+                                    SELECT COUNT(*)
+                                    FROM `role_permissions` rp
+                                    INNER JOIN `permissions` p ON p.`id` = rp.`permission_id`
+                                    WHERE rp.`role_id` = :rid AND p.`slug` = 'service_center.view_all'
+                                ");
+                                if ($pStmt !== false) {
+                                    $pStmt->execute([':rid' => (int) $row['role_id']]);
+                                    $canViewAllSc = ((int) $pStmt->fetchColumn()) > 0;
+                                }
+                            }
+                        }
+                    }
+                } catch (Throwable) {
+                    // Fail-Closed
+                }
+            }
+        }
+
+        $handler->setActorContext($actorUserId, $isAdmin, $canViewAllSc);
     }
 
     /**
