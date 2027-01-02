@@ -35,7 +35,7 @@ if (!$canExportData) {
 $canViewDataHistory = $isAdmin || \App\Core\Session::hasPermission('data.history.view');
 $canViewDataPolicies = $isAdmin || $isRevisor || \App\Core\Session::hasPermission('data.policies.manage');
 ?>
-<nav class="data-tabs-nav" aria-label="<?= _e('admin_templates.data.tabs.nav_aria') ?>">
+<nav class="data-tabs-nav mb-none" aria-label="<?= _e('admin_templates.data.tabs.nav_aria') ?>">
     <?php if ($canManageDataTemplates): ?>
     <a href="/data/templates/import" class="data-tab-link <?= $activeTab === 'import_templates' ? 'active' : '' ?>">
         <?= svg_icon('layers') ?>

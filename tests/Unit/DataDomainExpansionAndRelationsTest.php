@@ -1342,6 +1342,29 @@ final class DataDomainExpansionAndRelationsTest
             !str_contains($importSvcSrc, "if (\$template->domain === \\App\\Enums\\ImportExportDomain::CMDB) {"),
             'ImportService begrenzt CMDB-Policy-Nachbewertung strikt auf configuration_item (nicht ci_relationship)'
         );
+
+        // Einheitliche Seiten-Aktionsleiste (.page-toolbar, F-069): Alle 7 /data-Views rendern Reiter konsistent außerhalb der .card
+        $dataViews = [
+            'templates_import.php',
+            'templates_export.php',
+            'import_wizard.php',
+            'export_index.php',
+            'template_form.php',
+            'history.php',
+            'permissions.php',
+        ];
+        foreach ($dataViews as $viewFile) {
+            $src = (string) file_get_contents(dirname(__DIR__, 2) . '/views/data/' . $viewFile);
+            $toolbarPos = strpos($src, 'class="page-toolbar"');
+            $tabsPos = strpos($src, "partials/tabs.php");
+            $cardPos = strpos($src, 'class="card');
+            $this->assert(
+                $toolbarPos !== false && $tabsPos !== false && $cardPos !== false && $toolbarPos < $tabsPos && $tabsPos < $cardPos,
+                "View views/data/{$viewFile} platziert partials/tabs.php konsistent in .page-toolbar oberhalb der .card"
+            );
+        }
+        $tabsPartialSrc = (string) file_get_contents(dirname(__DIR__, 2) . '/views/data/partials/tabs.php');
+        $this->assert(str_contains($tabsPartialSrc, 'data-tabs-nav mb-none'), 'views/data/partials/tabs.php nutzt mb-none gegen doppelten Abstand in .page-toolbar');
     }
 }
 

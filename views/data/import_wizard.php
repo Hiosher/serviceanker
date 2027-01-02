@@ -20,17 +20,20 @@ $wizardMode = ($wizardMode ?? 'template') === 'quick' ? 'quick' : 'template';
 $quickInspect = $quickInspect ?? null;
 $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage');
 ?>
-<div class="card" data-data-mgmt-root="true" data-import-wizard-root="true">
-    <?php if ($canManageImportTemplates): ?>
-    <div class="card-header flex-between flex-end">
-        <div class="action-group">
-            <a href="/data/templates/import" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.import_wizard.btn_manage_templates') ?></a>
+<div data-data-mgmt-root="true" data-import-wizard-root="true">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <?php require __DIR__ . '/partials/tabs.php'; ?>
         </div>
+        <?php if ($canManageImportTemplates): ?>
+            <div class="page-toolbar-right action-group">
+                <a href="/data/templates/import" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.import_wizard.btn_manage_templates') ?></a>
+            </div>
+        <?php endif; ?>
     </div>
-    <?php endif; ?>
 
-    <div class="card-body">
-        <?php require __DIR__ . '/partials/tabs.php'; ?>
+    <div class="card">
+        <div class="card-body">
 
         <?php if ($preview === null && $quickInspect === null): ?>
             <div class="data-mode-switch" role="tablist" aria-label="<?= _e('admin_templates.data.import_wizard.mode_switch_aria') ?>">
@@ -497,5 +500,6 @@ $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('d
                 </form>
             </div>
         <?php endif; ?>
+        </div>
     </div>
 </div>
