@@ -13,17 +13,20 @@ $canSaveExportTemplate = isset($canSaveExportTemplate) ? (bool) $canSaveExportTe
 $exportMode = ($exportMode ?? 'template') === 'quick' ? 'quick' : 'template';
 $canManageExportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage');
 ?>
-<div class="card" data-data-mgmt-root="true" data-export-center-root="true">
-    <?php if ($canManageExportTemplates): ?>
-    <div class="card-header flex-between flex-end">
-        <div class="action-group">
-            <a href="/data/templates/export" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.export_index.btn_manage_templates') ?></a>
+<div data-data-mgmt-root="true" data-export-center-root="true">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <?php require __DIR__ . '/partials/tabs.php'; ?>
         </div>
+        <?php if ($canManageExportTemplates): ?>
+            <div class="page-toolbar-right action-group">
+                <a href="/data/templates/export" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.export_index.btn_manage_templates') ?></a>
+            </div>
+        <?php endif; ?>
     </div>
-    <?php endif; ?>
 
-    <div class="card-body">
-        <?php require __DIR__ . '/partials/tabs.php'; ?>
+    <div class="card">
+        <div class="card-body">
 
         <div class="data-mode-switch" role="tablist" aria-label="<?= _e('admin_templates.data.export_index.mode_switch_aria') ?>">
             <button type="button"
@@ -158,6 +161,7 @@ $canManageExportTemplates = !is_revisor() && \App\Core\Session::hasPermission('d
                     </div>
                 </form>
             <?php endif; ?>
+        </div>
         </div>
     </div>
 </div>

@@ -20,17 +20,20 @@ $wizardMode = ($wizardMode ?? 'template') === 'quick' ? 'quick' : 'template';
 $quickInspect = $quickInspect ?? null;
 $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('data.templates.manage');
 ?>
-<div class="card" data-data-mgmt-root="true" data-import-wizard-root="true">
-    <?php if ($canManageImportTemplates): ?>
-    <div class="card-header flex-between flex-end">
-        <div class="action-group">
-            <a href="/data/templates/import" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.import_wizard.btn_manage_templates') ?></a>
+<div data-data-mgmt-root="true" data-import-wizard-root="true">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <?php require __DIR__ . '/partials/tabs.php'; ?>
         </div>
+        <?php if ($canManageImportTemplates): ?>
+            <div class="page-toolbar-right action-group">
+                <a href="/data/templates/import" class="btn btn-outline btn-sm"><?= _e('admin_templates.data.import_wizard.btn_manage_templates') ?></a>
+            </div>
+        <?php endif; ?>
     </div>
-    <?php endif; ?>
 
-    <div class="card-body">
-        <?php require __DIR__ . '/partials/tabs.php'; ?>
+    <div class="card">
+        <div class="card-body">
 
         <?php if ($preview === null && $quickInspect === null): ?>
             <div class="data-mode-switch" role="tablist" aria-label="<?= _e('admin_templates.data.import_wizard.mode_switch_aria') ?>">
@@ -169,6 +172,29 @@ $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('d
             </div>
 
         <?php elseif ($quickInspect !== null): ?>
+            <?php
+            $qiTotalCols = count($quickInspect->suggestions);
+            $qiMatchedTargets = [];
+            foreach ($quickInspect->suggestions as $sugItem) {
+                if ($sugItem->targetField !== null && $sugItem->targetField !== '') {
+                    $qiMatchedTargets[$sugItem->targetField] = true;
+                }
+            }
+            $qiMatchedCount = count($qiMatchedTargets);
+            $qiMissingRequired = [];
+            foreach ($quickInspect->availableFields as $fKey => $fMeta) {
+                if (!empty($fMeta['required']) && !isset($qiMatchedTargets[$fKey])) {
+                    $qiMissingRequired[] = $fMeta['label'] . ' (' . $fKey . ')';
+                }
+            }
+            $qiIsLowMatch = $qiTotalCols > 0 && (
+                $qiMatchedCount === 0
+                || ($qiMatchedCount / $qiTotalCols) < 0.5
+            );
+            $qiSampleCsvUrl = '/data/sample?domain=' . rawurlencode($quickInspect->domain->value)
+                . '&entity_type=' . rawurlencode($quickInspect->entityType)
+                . '&format=csv';
+            ?>
             <form method="post" action="/data/import/quick-preview" class="form-stack">
                 <?= \App\Core\Csrf::fields() ?>
                 <input type="hidden" name="staging_token" value="<?= e($quickInspect->stagingToken) ?>">
@@ -177,17 +203,56 @@ $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('d
 
                 <div class="flex-between mb-md">
                     <div>
-                        <h3 class="mt-none mb-none"><?= _e('admin_templates.data.quick.mapping_heading', ['filename' => $quickInspect->filename]) ?></h3>
-                        <small class="text-muted">
-                            <?= e($quickInspect->domain->label()) ?> / <strong><?= e($quickInspect->entityLabel) ?></strong> &middot;
-                            <?= e(strtoupper($quickInspect->format->value)) ?> &middot;
-                            <?= _e('admin_templates.data.history.rows_total', ['count' => $quickInspect->totalRows, 'formatted' => format_number($quickInspect->totalRows)]) ?>
-                        </small>
+                        <h3 class="mt-none mb-xs"><?= _e('admin_templates.data.quick.mapping_heading', ['filename' => $quickInspect->filename]) ?></h3>
+                        <div class="inline-cluster gap-sm">
+                            <span class="badge badge-info">
+                                <?= e($quickInspect->domain->label()) ?>: <?= e($quickInspect->entityLabel) ?>
+                            </span>
+                            <span class="badge <?= $qiIsLowMatch ? 'badge-warning' : 'badge-success' ?>">
+                                <?= _e('admin_templates.data.quick.match_summary_badge', [
+                                    'matched' => format_number($qiMatchedCount),
+                                    'total'   => format_number($qiTotalCols),
+                                ]) ?>
+                            </span>
+                            <small class="text-muted">
+                                <?= e(strtoupper($quickInspect->format->value)) ?> &middot;
+                                <?= _e('admin_templates.data.history.rows_total', ['count' => $quickInspect->totalRows, 'formatted' => format_number($quickInspect->totalRows)]) ?>
+                            </small>
+                        </div>
                     </div>
-                    <a href="/data/import?wizard_mode=quick" class="btn btn-outline btn-sm">
-                        <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.data.import_wizard.btn_choose_new_file') ?>
-                    </a>
+                    <div class="action-group">
+                        <a href="<?= safe_href($qiSampleCsvUrl) ?>" class="btn btn-outline btn-sm">
+                            <?= svg_icon('download') ?> <?= _e('admin_templates.data.quick.btn_sample_csv') ?>
+                        </a>
+                        <a href="/data/import?wizard_mode=quick" class="btn btn-outline btn-sm">
+                            <?= svg_icon('arrow-left') ?> <?= _e('admin_templates.data.import_wizard.btn_choose_new_file') ?>
+                        </a>
+                    </div>
                 </div>
+
+                <?php if ($qiIsLowMatch): ?>
+                    <div class="alert alert-warning mb-md" role="status">
+                        <strong><?= _e('admin_templates.data.quick.mismatch_warning_title') ?></strong>
+                        <?= _e('admin_templates.data.quick.mismatch_warning_body', [
+                            'matched'  => format_number($qiMatchedCount),
+                            'total'    => format_number($qiTotalCols),
+                            'filename' => $quickInspect->filename,
+                            'domain'   => $quickInspect->domain->label(),
+                            'entity'   => $quickInspect->entityLabel,
+                        ]) ?>
+                        <?php if ($qiMissingRequired !== []): ?>
+                            <div class="mt-xs text-sm">
+                                <strong><?= _e('admin_templates.data.quick.missing_required_label') ?></strong>
+                                <?= e(implode(', ', $qiMissingRequired)) ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php elseif ($qiMissingRequired !== []): ?>
+                    <div class="alert alert-warning mb-md" role="status">
+                        <strong><?= _e('admin_templates.data.quick.missing_required_label') ?></strong>
+                        <?= e(implode(', ', $qiMissingRequired)) ?>
+                    </div>
+                <?php endif; ?>
 
                 <div class="table-responsive">
                     <table class="table table-hover table-sm mapping-table mb-none">
@@ -435,5 +500,6 @@ $canManageImportTemplates = !is_revisor() && \App\Core\Session::hasPermission('d
                 </form>
             </div>
         <?php endif; ?>
+        </div>
     </div>
 </div>

@@ -58,7 +58,12 @@ $container->singleton(
     static function (Container $c): \App\Services\ImportExport\ImportExportRegistry {
         return new \App\Services\ImportExport\ImportExportRegistry([
             $c->get(\App\Services\ImportExport\CmdbImportExportHandler::class),
+            $c->get(\App\Services\ImportExport\LocationImportExportHandler::class),
             $c->get(\App\Services\ImportExport\IrmImportExportHandler::class),
+            $c->get(\App\Services\ImportExport\ContractImportExportHandler::class),
+            $c->get(\App\Services\ImportExport\UserImportExportHandler::class),
+            $c->get(\App\Services\ImportExport\KnowledgeImportExportHandler::class),
+            $c->get(\App\Services\ImportExport\ServiceDeskImportExportHandler::class),
         ]);
     }
 );

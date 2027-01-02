@@ -50,9 +50,12 @@ foreach ($fields as $fKey => $fMeta) {
 }
 $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 ?>
-<div class="card" data-data-mgmt-root="true">
-    <div class="card-header flex-between flex-end">
-        <div class="action-group">
+<div data-data-mgmt-root="true">
+    <div class="page-toolbar">
+        <div class="page-toolbar-left">
+            <?php require __DIR__ . '/partials/tabs.php'; ?>
+        </div>
+        <div class="page-toolbar-right action-group">
             <?php if ($type === ImportExportType::IMPORT): ?>
                 <a href="<?= safe_href($isEdit ? ('/data/sample?template_id=' . (int) $template->id) : ('/data/sample?domain=' . rawurlencode($domain->value) . '&entity_type=' . rawurlencode($selectedEntity))) ?>"
                    class="btn btn-outline btn-sm">
@@ -65,8 +68,8 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
         </div>
     </div>
 
-    <div class="card-body">
-        <?php require __DIR__ . '/partials/tabs.php'; ?>
+    <div class="card">
+        <div class="card-body">
 
         <form method="post" action="/data/templates" class="form-stack" id="template-form">
             <?= \App\Core\Csrf::fields() ?>
@@ -252,5 +255,6 @@ $fieldOptionsJson = json_encode($fieldOptionsData, JSON_UNESCAPED_UNICODE | JSON
                 </button>
             </div>
         </form>
+        </div>
     </div>
 </div>
